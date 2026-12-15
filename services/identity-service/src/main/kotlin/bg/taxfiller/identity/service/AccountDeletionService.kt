@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.service
 
+import bg.taxfiller.identity.entity.DeletableAccountEntity
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.DeletionRequester
 import bg.taxfiller.identity.repository.AccountErasureRepository
@@ -19,13 +20,16 @@ import java.time.Instant
 
 /**
  * Deletes an account at its owner's request (M14). Only the owner in person, with a fresh password
- * confirmation; never a delegate. One transaction turns the account into a tombstone, removes everything
+ * confirmation, or, for an account without a password, a fresh Google sign-in of its linked Google account recorded by
+ * [AccountReauthenticationService] from the same session; never a delegate. One transaction turns the account into a tombstone, removes everything
  * hanging off it, ends its delegation grants and writes `user.deleted` to the outbox; then every session of the account is ended.
  */
+@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
 class AccountDeletionService(
     private val accounts: AccountErasureRepository,
     private val encoder: PasswordEncoder,
+    private val reauthentication: AccountReauthenticationService,
     private val events: UserEventRecorder,
     private val sessions: UserSessions,
     private val grants: DelegationGrantService,
@@ -33,11 +37,14 @@ class AccountDeletionService(
 ) {
     private val log = LoggerFactory.getLogger(AccountDeletionService::class.java)
 
-    /** Returns the deletion time. A wrong password counts like a failed sign-in, so it is kept when the request fails. */
+    /**
+     * Returns the deletion time. A wrong password counts like a failed sign-in, so it is kept when the request fails. [password]
+     * is null or blank only for an account without one, which needs a live re-authentication proof of this session instead.
+     */
     @Transactional(noRollbackFor = [ProblemException::class])
     fun delete(
         requester: DeletionRequester,
-        password: String,
+        password: String?,
     ): Instant {
         if (requester.delegated) throw ForbiddenException(DenyReason.OWNER_IN_PERSON_REQUIRED.code)
         val account = accounts.find(requester.userId) ?: throw NotFoundException("user_not_found")
@@ -46,10 +53,7 @@ class AccountDeletionService(
         if (account.lockedUntil?.isAfter(now) == true) {
             throw ProblemException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts", "Try again later")
         }
-        if (!encoder.matches(password, account.passwordHash)) {
-            accounts.recordFailedConfirmation(account.id, MAX_FAILURES, LOCK_FOR)
-            throw ForbiddenException("wrong_password")
-        }
+        confirmPerson(requester, account, password)
         if (!accounts.markDeleted(account.id, now)) throw ConflictException("already_deleted", "This account is already deleted")
         accounts.deleteDependents(account.id)
         events.userDeleted(account.id, now)
@@ -61,7 +65,29 @@ class AccountDeletionService(
         return now
     }
 
+    /** The proof of the person: the password when the account has one, else a fresh Google re-authentication of this session. */
+    private fun confirmPerson(
+        requester: DeletionRequester,
+        account: DeletableAccountEntity,
+        password: String?,
+    ) {
+        if (!account.passwordHash.startsWith(PASSWORD_HASH_PREFIX)) {
+            if (!reauthentication.consume(account.id, requester.sessionId)) {
+                throw ForbiddenException("reauthentication_required")
+            }
+            return
+        }
+        if (password.isNullOrBlank()) {
+            throw ProblemException(HttpStatus.BAD_REQUEST, "validation_failed", "The password is required")
+        }
+        if (!encoder.matches(password, account.passwordHash)) {
+            accounts.recordFailedConfirmation(account.id, MAX_FAILURES, LOCK_FOR)
+            throw ForbiddenException("wrong_password")
+        }
+    }
+
     private companion object {
+        const val PASSWORD_HASH_PREFIX = "\$argon2"
         const val STATUS_DELETED = "deleted"
         const val MAX_FAILURES = 5
         val LOCK_FOR: Duration = Duration.ofMinutes(15)

@@ -2,7 +2,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountScreen } from '../src/features/account/components/AccountScreen';
-import { noticeOf, sectionVisible, signInView } from '../src/features/account/model/signIn';
+import {
+  deletionReturnOf,
+  noticeOf,
+  sectionVisible,
+  signInView,
+} from '../src/features/account/model/signIn';
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
@@ -255,5 +260,80 @@ describe('model', () => {
     ).toBe(false);
     expect(noticeOf(['linked', 'x'])).toBe('linked');
     expect(noticeOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('deleting an account without a password', () => {
+  const REAUTH = '/api/v1/account/deletion/reauthentication';
+  const DELETION = '/api/v1/account/deletion';
+  const CONFIRM_URL = 'http://localhost:8081/login/google/confirm?ticket=t';
+
+  beforeEach(() => {
+    replies[`GET ${METHODS}`] = methods([GOOGLE]);
+    replies[`POST ${REAUTH}`] = {
+      status: 200,
+      body: { url: CONFIRM_URL, expiresAt: '2026-11-24T10:10:00Z' },
+    };
+    replies[`POST ${DELETION}`] = { status: 202, body: { status: 'erasure_started' } };
+    replies['POST /api/v1/auth/logout'] = { status: 204 };
+    router.replace.mockClear();
+  });
+
+  it('asks for Google instead of a password and sends the window to the confirmation page', async () => {
+    await open();
+    fireEvent.click(screen.getByTestId('delete-start'));
+    await waitFor(() => expect(screen.getByTestId('delete-google')).toBeTruthy());
+    gone('delete-password');
+    gone('delete-confirm');
+    expect(text('delete-google-hint')).toContain('Google');
+    fireEvent.click(screen.getByTestId('delete-google'));
+    await waitFor(() => expect(nav.urls).toEqual([CONFIRM_URL]));
+    expect(calls.find((c) => c.path === REAUTH)?.csrf).toBe('csrf-1');
+    expect(calls.some((c) => c.path === DELETION)).toBe(false);
+  });
+
+  it('back from Google confirmed: deletes without a password, signs out and clears the query', async () => {
+    search.params = { deletion: 'reauthenticated' };
+    await open();
+    await waitFor(() => expect(screen.getByTestId('delete-google-confirmed')).toBeTruthy());
+    expect(router.setParams).toHaveBeenCalledWith({ deletion: undefined });
+    gone('delete-password');
+    fireEvent.click(screen.getByTestId('delete-confirm'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/account-deleted'));
+    expect(calls.filter((c) => c.path === DELETION)).toHaveLength(1);
+  });
+
+  it('a proof that no longer counts asks for Google again', async () => {
+    search.params = { deletion: 'reauthenticated' };
+    replies[`POST ${DELETION}`] = { status: 403, body: { code: 'reauthentication_required' } };
+    await open();
+    await waitFor(() => expect(screen.getByTestId('delete-google-confirmed')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('delete-confirm'));
+    await waitFor(() => expect(screen.getByTestId('delete-google')).toBeTruthy());
+    expect(text('delete-google-notice')).toContain('Google');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('another Google account: says so, nothing is deleted', async () => {
+    search.params = { deletion: 'google_other_account' };
+    await open();
+    await waitFor(() => expect(screen.getByTestId('delete-google-notice')).toBeTruthy());
+    expect(text('delete-google-notice')).toContain('Нищо не е изтрито');
+    gone('delete-confirm');
+    expect(calls.some((c) => c.path === DELETION)).toBe(false);
+  });
+
+  it('an unknown value opens nothing', async () => {
+    search.params = { deletion: 'deleted' };
+    await open();
+    gone('delete-google');
+    expect(screen.getByTestId('delete-start')).toBeTruthy();
+  });
+
+  it('reads the way back', () => {
+    expect(deletionReturnOf('reauthenticated')).toBe('reauthenticated');
+    expect(deletionReturnOf(['google_cancelled', 'x'])).toBe('google_cancelled');
+    expect(deletionReturnOf('linked')).toBeUndefined();
+    expect(deletionReturnOf(undefined)).toBeUndefined();
   });
 });

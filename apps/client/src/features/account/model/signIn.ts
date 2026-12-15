@@ -42,3 +42,23 @@ export function noticeOf(param: string | string[] | undefined): GoogleNotice | u
     ? (value as GoogleNotice)
     : undefined;
 }
+
+/** What identity puts in `?deletion=` after the Google confirmation before a deletion (`GoogleLoginHandlers`, `Reauthentication.kt`). */
+export const DELETION_RETURN_REASONS = [
+  'google_other_account',
+  'google_unverified',
+  'google_cancelled',
+  'google_unavailable',
+  'google_failed',
+] as const;
+
+export type DeletionReturn = 'reauthenticated' | (typeof DELETION_RETURN_REASONS)[number];
+
+/** The value of `deletion`; anything unknown (or a list from a hand-made address) is nothing. */
+export function deletionReturnOf(param: string | string[] | undefined): DeletionReturn | undefined {
+  const value = Array.isArray(param) ? param[0] : param;
+  if (value === 'reauthenticated') return 'reauthenticated';
+  return (DELETION_RETURN_REASONS as readonly string[]).includes(value ?? '')
+    ? (value as DeletionReturn)
+    : undefined;
+}

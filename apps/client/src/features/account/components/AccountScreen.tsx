@@ -7,7 +7,12 @@ import { useAccountDeletion } from '../hooks/useAccountDeletion';
 import { useDataExport } from '../hooks/useDataExport';
 import { useSessions } from '../hooks/useSessions';
 import { useSignInMethods } from '../hooks/useSignInMethods';
-import { type GoogleNotice, noticeOf } from '../model/signIn';
+import {
+  type DeletionReturn,
+  deletionReturnOf,
+  type GoogleNotice,
+  noticeOf,
+} from '../model/signIn';
 import { AccountView } from './AccountView';
 
 /** Signed in: the account screen. Anyone else goes back to the start. */
@@ -29,6 +34,18 @@ export function AccountScreen() {
     );
   }
   return <SignedInAccount />;
+}
+
+/** Identity's way back after confirming with Google before a deletion (`?deletion=`): handed on once, the query cleared. */
+function useDeletionReturn(onReturn: (value: DeletionReturn) => void) {
+  const router = useRouter();
+  const { deletion } = useLocalSearchParams<{ deletion?: string | string[] }>();
+  useEffect(() => {
+    if (deletion === undefined) return;
+    const value = deletionReturnOf(deletion);
+    if (value) onReturn(value);
+    router.setParams({ deletion: undefined });
+  }, [deletion, onReturn, router]);
 }
 
 /** The one-time notice from `?google=` (identity's return): kept in state, the query is cleared. */
@@ -60,6 +77,9 @@ function SignedInAccount() {
   const { notice, dismiss } = useGoogleNotice();
   const data = useDataExport();
   const deletion = useAccountDeletion(afterDeletion);
+  useDeletionReturn(deletion.returned);
+  // an account without a password confirms the deletion with Google; known once the sign-in methods are loaded
+  const withGoogle = signIn.state.status === 'ready' && !signIn.state.view.hasPassword;
   return (
     <AccountView
       sessions={{
@@ -88,10 +108,15 @@ function SignedInAccount() {
         step: deletion.step,
         password: deletion.password,
         error: deletion.error,
+        withGoogle,
+        googleConfirmed: deletion.googleConfirmed,
+        redirecting: deletion.redirecting,
+        notice: deletion.notice,
         onPassword: deletion.setPassword,
         onOpen: deletion.open,
         onCancel: deletion.cancel,
         onConfirm: () => void deletion.confirm(),
+        onConfirmWithGoogle: () => void deletion.confirmWithGoogle(),
       }}
       onHome={goHome}
       onDataAccess={() => router.push('/data-access' as Href)}

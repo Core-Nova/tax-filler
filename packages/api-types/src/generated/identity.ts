@@ -119,6 +119,12 @@ export interface paths {
          *     `auth_time` claim in the access tokens, so a recent sign-in cannot be checked instead). Wrong
          *     passwords count like failed sign-ins: five lock the confirmation for 15 minutes (429).
          *
+         *     An account without a password (made through Google) leaves `password` out and proves the person with
+         *     a fresh sign-in of its linked Google account instead (`POST /v1/users/me/reauthentication`): the proof
+         *     is taken once, must come from the same session as this token (`sid`) and lives 5 minutes; without
+         *     one the answer is 403 `reauthentication_required`. An account with a password that leaves it out
+         *     gets 400 `validation_failed`.
+         *
          *     In one transaction the account becomes a tombstone: only the id and the deletion time stay;
          *     the e-mail is replaced by `deleted:<id>`, the password hash by an unusable value; one-time
          *     links, consents, second factor, recovery codes and roles are deleted; `user.deleted
@@ -129,6 +135,32 @@ export interface paths {
          *     Signing in afterwards fails like an unknown account; the address can be registered again.
          */
         delete: operations["deleteMe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/reauthentication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove the person again before deleting an account without a password (ADR 0002 follow-up)
+         * @description Answers the identity page the browser opens (`/login/google/confirm?ticket=...`, `Cache-Control: no-store`). The
+         *     ticket is 32 random bytes, single use, 10 minutes, only its SHA-256 stored, and bound to this token's session
+         *     (`sid`); a new start replaces an open one. The page needs no identity session: a form post uses the ticket up, the
+         *     browser signs in at Google (`prompt=select_account`) and comes back to `<web app>/account/security?deletion=reauthenticated`,
+         *     or `?deletion=<reason>` (`google_other_account`: not the linked Google account; `google_unverified`, `google_cancelled`,
+         *     `google_unavailable`, `google_failed`). The browser's own identity sign-in is left as it was. The proof then lets
+         *     `DELETE /v1/users/me` without a password from the same session within 5 minutes, once.
+         */
+        post: operations["startReauthentication"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1277,6 +1309,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/login/google/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirm it is you with Google before deleting the account (HTML)
+         * @description A used, run out or replaced ticket is 400. Needs no identity session.
+         */
+        get: operations["googleReauthPage"];
+        put?: never;
+        /** Use the ticket and go to Google to sign in again */
+        post: operations["submitGoogleReauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/logout": {
         parameters: {
             query?: never;
@@ -1741,7 +1794,7 @@ export interface components {
         LinkStart: {
             /**
              * Format: uri
-             * @description `<issuer>/login/google/link?ticket=...`
+             * @description `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication)
              */
             url: string;
             /** Format: date-time */
@@ -2267,8 +2320,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description The current password */
-                    password: string;
+                    /** @description The current password; left out only by an account without one (see the description) */
+                    password?: string;
                 };
             };
         };
@@ -2289,7 +2342,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
-            /** @description `owner_in_person_required` (a delegated token, a deny reason) or `wrong_password` */
+            /** @description `owner_in_person_required` (a delegated token, a deny reason), `wrong_password`, or `reauthentication_required` (an account without a password with no live re-authentication of this session) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2318,6 +2371,47 @@ export interface operations {
             };
             /** @description `too_many_attempts`: too many wrong passwords, try again later */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    startReauthentication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStart"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` while Google is not available (flag off or no client), or `user_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `password_set` (the account confirms with its password), `not_linked` (no Google account linked), or `session_required` (a token without a session id) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4301,7 +4395,7 @@ export interface operations {
     startGoogleSignIn: {
         parameters: {
             query?: {
-                purpose?: "link";
+                purpose?: "link" | "confirm";
             };
             header?: never;
             path?: never;
@@ -4513,6 +4607,85 @@ export interface operations {
         };
         responses: {
             /** @description `/oauth2/authorization/google?purpose=link` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not usable (HTML) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleReauthPage: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HTML form */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Ticket not usable (HTML) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitGoogleReauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    ticket: string;
+                    _csrf?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `/oauth2/authorization/google?purpose=confirm` */
             302: {
                 headers: {
                     [name: string]: unknown;

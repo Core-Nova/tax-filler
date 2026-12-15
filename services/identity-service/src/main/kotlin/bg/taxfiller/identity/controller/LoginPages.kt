@@ -35,7 +35,8 @@ enum class LoginError(
 
 /**
  * What the sign-in page shows besides the form: the error, the signed-out notice, the base of the web app's links,
- * whether the Google button is drawn ([google]) and whether a Google link waits for this password sign-in ([googleLinkPending]).
+ * whether the Google button is drawn ([google]), whether a Google link waits for this password sign-in ([googleLinkPending]) and
+ * the address to fill the e-mail field with ([email]: the account of that waiting link, read from the session).
  */
 data class LoginView(
     val error: LoginError?,
@@ -43,7 +44,11 @@ data class LoginView(
     val webBaseUrl: String,
     val google: Boolean = false,
     val googleLinkPending: Boolean = false,
-)
+    val email: String? = null,
+) {
+    /** Never prints the address. */
+    override fun toString(): String = "LoginView(error=$error, googleLinkPending=$googleLinkPending)"
+}
 
 /** The sign-in and sign-out pages. The form posts to Spring Security's `/login`; field names stay `username` and `password`. */
 object LoginPages {
@@ -62,9 +67,10 @@ object LoginPages {
               ${csrfField(csrf)}
               <div class="field"><label for="username">${esc(Msg.EMAIL.text(lang))}</label>
               <input id="username" name="username" type="email" autocomplete="username" autocapitalize="none"
-                spellcheck="false" inputmode="email" autofocus required$invalid></div>
+                spellcheck="false" inputmode="email"${emailValue(view)} required$invalid></div>
               <div class="field"><label for="password">${esc(Msg.PASSWORD.text(lang))}</label>
-              <input id="password" name="password" type="password" autocomplete="current-password" required$invalid></div>
+              <input id="password" name="password" type="password" autocomplete="current-password"
+                ${passwordFocus(view)}required$invalid></div>
               <button class="btn" type="submit">${esc(Msg.LOGIN_SUBMIT.text(lang))}</button>
             </form>
             ${if (view.google && !view.googleLinkPending) GooglePages.button(lang) else ""}
@@ -84,6 +90,14 @@ object LoginPages {
             }
         return PageLayout.render(lang, Msg.LOGIN_TITLE.text(lang), body, keep, Msg.LOGIN_HEADING.text(lang))
     }
+
+    /**
+     * The e-mail field: filled with the linked account's address (editable: another address just signs in to that account and
+     * drops the waiting link) and then the focus goes to the password; otherwise empty and focused.
+     */
+    private fun emailValue(view: LoginView): String = view.email?.let { """ value="${esc(it)}"""" } ?: " autofocus"
+
+    private fun passwordFocus(view: LoginView): String = if (view.email != null) "autofocus " else ""
 
     private fun notice(
         lang: PageLang,

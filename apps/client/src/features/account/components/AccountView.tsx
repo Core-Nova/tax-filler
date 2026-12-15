@@ -2,10 +2,9 @@ import { ScrollView, View } from 'react-native';
 import { LinkButton, Screen, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import type { DeletionStep } from '../hooks/useAccountDeletion';
 import type { ExportState } from '../hooks/useDataExport';
 import type { SessionsState } from '../hooks/useSessions';
-import { DeleteSection } from './DeleteSection';
+import { DeleteSection, type DeleteSectionProps } from './DeleteSection';
 import { ExportSection } from './ExportSection';
 import type { GoogleNotice } from '../model/signIn';
 import { GoogleNoticeBanner } from './GoogleNoticeBanner';
@@ -25,15 +24,7 @@ export interface AccountViewProps {
   /** The one-time result of linking Google, from the return address. */
   notice: { value: GoogleNotice | undefined; onDismiss: () => void };
   data: { state: ExportState; onStart: () => void };
-  deletion: {
-    step: DeletionStep;
-    password: string;
-    error: string | undefined;
-    onPassword: (value: string) => void;
-    onOpen: () => void;
-    onCancel: () => void;
-    onConfirm: () => void;
-  };
+  deletion: DeleteSectionProps;
   onHome: () => void;
   /** Opens "Who saw my data". */
   onDataAccess: () => void;

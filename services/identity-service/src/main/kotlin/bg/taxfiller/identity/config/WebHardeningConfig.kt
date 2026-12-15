@@ -50,6 +50,14 @@ class SessionCookieCustomizer(
         cookie.httpOnly = true
         cookie.sameSite = SameSite.LAX
         cookie.secure = props.cookieSecure ?: props.issuer.startsWith("https://")
+        // a browser drops a __Host- cookie that is not Secure, so every sign-in would fail without a word (P09): refuse to start
+        check(cookie.name?.startsWith(HOST_PREFIX) != true || cookie.secure == true) {
+            "IDENTITY_COOKIE_NAME has the $HOST_PREFIX prefix but the cookie is not Secure: set IDENTITY_COOKIE_SECURE=true"
+        }
+    }
+
+    private companion object {
+        const val HOST_PREFIX = "__Host-"
     }
 
     override fun getOrder(): Int = Ordered.LOWEST_PRECEDENCE

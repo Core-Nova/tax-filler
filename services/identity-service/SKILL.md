@@ -357,7 +357,22 @@ admin-service's durable consumers keep working; only the delivery changed: the r
 - `DELETE /v1/users/me {password}`: the owner in person only, `@Requires("account.delete")` (a delegated token gets 403
   `owner_in_person_required`, PV07; formerly `delegated_token_refused`); the current password is typed again because access tokens carry no
   `auth_time`. Wrong passwords count like failed sign-ins (five lock it for 15 minutes, 429).
-  Answers 202 `{status: "erasure_started", deletedAt}`; 409 `already_deleted` on a repeat.
+  Answers 202 `{status: "erasure_started", deletedAt}`; 409 `already_deleted` on a repeat. An account with a password that
+  leaves it out gets 400 `validation_failed`.
+- **An account without a password** (made through Google) proves the person with a fresh sign-in of its linked Google account
+  (`AccountReauthenticationService`, `ReauthenticationRepository`, table `account_reauthentication`, V14):
+  `POST /v1/users/me/reauthentication` (`account.delete`, owner in person) answers `{url, expiresAt}` for
+  `/login/google/confirm?ticket=...` (32 random bytes, SHA-256 stored, single use, 10 minutes, bound to the token's `sid`; a new
+  start replaces an open one; 409 `password_set`, `not_linked`, `session_required`; 404 while Google is off). The page
+  (`GoogleReauthController`, no identity session needed) uses the ticket with a CSRF form post, then `oauth2Login` with
+  `purpose=confirm` and `prompt=select_account`; the callback records the proof only when Google's `sub` is the one linked to
+  that account (else `google_other_account`) and `email_verified` is true, puts the browser's own identity sign-in back unchanged
+  (it signs nobody in) and redirects to `<web>/account/security?deletion=reauthenticated|<reason>`. `DELETE /v1/users/me` without
+  a password then takes the proof once, from the same `sid`, within `taxfiller.identity.google.reauth-minutes` (5); otherwise 403
+  `reauthentication_required`. **Why Google and not an e-mail link:** it fits the existing synchronous deletion (one call with
+  proof, 202) and the link flow's ticket-plus-round-trip pattern; it proves the very sign-in method the account has; an e-mail
+  link would make deletion asynchronous, needs a new notification-service template, and proves only the mailbox, which is
+  already what the password reset (the other way for such an account) rests on. Tests: `AccountReauthenticationTest`.
 - One transaction: `app_user` becomes a tombstone (status `deleted`, `deleted_at`, email
   `deleted:<id>`, unusable password hash); one-time links, consents, TOTP secret, recovery codes and
   roles are deleted; `user.deleted {eventId, occurredAt, userId}` goes to the outbox (`outbox_event`,
@@ -418,10 +433,19 @@ the grace window covers the replay.
   GET paths only (no credentials), never a wildcard on the API.
 - **Session cookie** (`SessionCookieCustomizer`): `HttpOnly`; `SameSite=Lax`; `Secure` when the issuer is https (or as
   `IDENTITY_COOKIE_SECURE` says, a real override either way); name `IDENTITY_COOKIE_NAME` (`__Host-` prefix only together with
-  Secure). Lax is what the redirect flow needs: the BFF sends the browser to `/oauth2/authorize` with a top-level GET, which a Lax
-  cookie accompanies, so an existing sign-in is recognised; the sign-in form posts to the same site; the redirect back to the BFF
-  needs no identity cookie. `Strict` would drop the cookie on that first cross-site navigation and break single sign-on;
-  `None` would send it on cross-site subrequests for no benefit. CSRF protection (form token) stays on for the session pages.
+  Secure: identity refuses to start with a `__Host-` name and a cookie that is not Secure, since browsers drop it). Lax is what
+  the redirect flow needs: the BFF sends the browser to `/oauth2/authorize` with a top-level GET, which a Lax cookie accompanies,
+  so a sign-in in progress (saved request, Google state, pending link) carries on; the sign-in form posts to the same site; the
+  redirect back to the BFF needs no identity cookie. `None` would send it on cross-site subrequests for no benefit. CSRF
+  protection (form token) stays on for the session pages.
+- **The identity session lasts one sign-in** (P09, `SignInSessionEnd`): once `/oauth2/authorize` hands the client its code,
+  identity invalidates its HTTP session. The client (BFF, admin BFF) holds the sign-in from there; identity keeps no single
+  sign-on, so after "Sign out" on a shared computer the next "Sign in" asks for the password again, and "sign out everywhere"
+  leaves no identity session that could issue new tokens. Consequence: linking Google from the account page always starts with
+  the password at identity (the link page needs a signed-in identity session), and the deletion proof of a Google-only account
+  starts a fresh session (`/login/google/confirm` needs none). Every sign-in made here gets a new session id: the form login
+  and `oauth2Login` through Spring's session fixation protection, sign-ins stored by `AccountAuthentications.store` through
+  `changeSessionId()` (`SessionSecurityTest`).
 
 ## Sign-in, consent and second-step pages (D20)
 
@@ -512,7 +536,11 @@ client id: either missing makes every Google path 404 and hides the button.
   belongs to an account goes to the sign-in page with "sign in with your password to link" (`?google=link`): the password of
   that account in this browser session makes the link (an address match alone never merges); an unknown `sub` with a new address
   goes to the terms page (`/login/google/terms`), whose acceptance creates the account. The pending state is in the session,
-  10 minutes, single use, cleared by any other sign-in start.
+  10 minutes, single use, cleared by any other sign-in start. While the link waits, the sign-in page fills the e-mail field
+  with the address of that account, read by the account id held in the session (never from the query string), and puts the
+  focus on the password. The field stays **editable**: the link is bound to the account id, not to the typed address, so
+  typing another address only signs in to that other account and drops the waiting link, while a read-only field would
+  leave a person who came here by mistake no way to use another account on this page.
 - **New account**: e-mail = the Google address at creation, counted verified; no password (`password_hash = "!"`); consent
   `terms` recorded with `TERMS_VERSION`; `user.registered` and `user.verified` with `method: google`. The person may set a
   password later through the password reset (the address is theirs).
@@ -527,8 +555,8 @@ client id: either missing makes every Google path 404 and hides the button.
 - **Self-service** (`/v1/users/me/sign-in-methods`, `account.manage` on SELF): list, start a link (a 10-minute single-use ticket
   for `/login/google/link`, which also needs an identity session of the same account; the way back is
   `<web>/account/security?google=linked|<reason>`), unlink. **A Google-only account cannot unlink** (409 `last_sign_in_method`)
-  until it sets a password through the reset. Link and unlink send `sign_in_method_changed`. Deleting the account needs the
-  password, so a Google-only account sets one first (follow-up).
+  until it sets a password through the reset. Link and unlink send `sign_in_method_changed`. Deleting a Google-only account
+  needs a fresh Google sign-in of the linked account (section "Account deletion and erasure").
 - **Events and admin**: `user.registered`, `user.verified`, `user.login_failed` carry `method` (`password`|`google`), never an
   address or `sub`. The admin API shows `signInMethods`; staff never see Google's `sub`. Logs carry OAuth error codes only.
 - **Config**: `GOOGLE_ISSUER` (default `https://accounts.google.com`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (must be set
@@ -536,7 +564,7 @@ client id: either missing makes every Google path 404 and hides the button.
   `taxfiller.identity.google.*` (pending-minutes 10, link-ticket-minutes 10, connect-timeout 5s, read-timeout 10s, terms-url,
   privacy-url).
 - **Tests**: `FakeOidcProvider` (in-process discovery, JWKS and token endpoint that checks PKCE and client auth),
-  `GoogleSignInTest`, `GoogleLinkingTest`, `GoogleSignInOffTest`. By hand: the optional `mock-oidc` compose service (profile
+  `GoogleSignInTest`, `GoogleLinkingTest`, `GoogleSignInOffTest`, `AccountReauthenticationTest`. By hand: the optional `mock-oidc` compose service (profile
   `mock-oidc`, `ghcr.io/navikt/mock-oauth2-server`): `GOOGLE_ISSUER=http://localhost:8189/google`, any client id and secret, flag
   on; its login page takes any subject and makes `<subject>@example.test` with `email_verified` true [verify against the mock's
   token-callback docs].

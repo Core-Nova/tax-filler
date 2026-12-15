@@ -12,6 +12,11 @@ export interface Session {
   csrfToken: string;
   createdAt: number;
   lastSeenAt: number;
+  /**
+   * identity's session id (`sid` of the access token): which of identity's signed-in sessions this one is, so ending that
+   * session from "Your devices" also ends this one. Absent in sessions made before it was kept.
+   */
+  sid?: string;
 }
 
 /**
@@ -48,6 +53,8 @@ export interface SessionStore {
   touch(id: string, lastSeenAt: number, ttlSeconds: number): Promise<void>;
   /** Deletes the session and its acting context. */
   delete(id: string): Promise<void>;
+  /** The live sessions of one person (every device), for "sign out everywhere" and account deletion. */
+  sessionsOf(userId: string): Promise<Session[]>;
   /** The acting context of the session, if the accountant opened a client. */
   getActing(sessionId: string): Promise<ActingContext | undefined>;
   setActing(sessionId: string, acting: ActingContext, ttlSeconds: number): Promise<void>;
@@ -92,6 +99,13 @@ export class MemorySessionStore implements SessionStore {
     this.sessions.delete(id);
     this.acting.delete(id);
   }
+  async sessionsOf(userId: string) {
+    const live: Session[] = [];
+    for (const e of this.sessions.values()) {
+      if (e.value.userId === userId && e.expires > this.now()) live.push(structuredClone(e.value));
+    }
+    return live;
+  }
   async getActing(sessionId: string) {
     const e = this.acting.get(sessionId);
     if (!e || e.expires <= this.now()) return undefined;
@@ -134,6 +148,13 @@ redis.call('SET', KEYS[1], updated, 'EX', tonumber(ARGV[2]))
 return 1
 `;
 
+/**
+ * How long the per-person index of session ids lives after its last write. Every token refresh writes the session (at
+ * least every access token lifetime while it is used), so an index outlives its sessions; ids of ended sessions in it
+ * are skipped on read and removed on delete.
+ */
+const USER_INDEX_TTL_SECONDS = 24 * 3600;
+
 export class RedisSessionStore implements SessionStore {
   constructor(
     private redis: Redis,
@@ -145,12 +166,32 @@ export class RedisSessionStore implements SessionStore {
     return raw ? (JSON.parse(raw) as Session) : undefined;
   }
   async set(session: Session, ttlSeconds: number) {
-    await this.redis.set(
-      `${this.prefix}sess:${session.id}`,
-      JSON.stringify(session),
-      'EX',
-      Math.max(1, Math.floor(ttlSeconds)),
-    );
+    const index = `${this.prefix}user:${session.userId}`;
+    await this.redis
+      .multi()
+      .set(
+        `${this.prefix}sess:${session.id}`,
+        JSON.stringify(session),
+        'EX',
+        Math.max(1, Math.floor(ttlSeconds)),
+      )
+      .sadd(index, session.id)
+      .expire(index, USER_INDEX_TTL_SECONDS)
+      .exec();
+  }
+  async sessionsOf(userId: string) {
+    const index = `${this.prefix}user:${userId}`;
+    const ids = await this.redis.smembers(index);
+    if (ids.length === 0) return [];
+    const raws = await this.redis.mget(ids.map((id) => `${this.prefix}sess:${id}`));
+    const live: Session[] = [];
+    const gone: string[] = [];
+    raws.forEach((raw, i) => {
+      if (raw) live.push(JSON.parse(raw) as Session);
+      else gone.push(ids[i] as string);
+    });
+    if (gone.length > 0) await this.redis.srem(index, ...gone);
+    return live.filter((s) => s.userId === userId);
   }
   async touch(id: string, lastSeenAt: number, ttlSeconds: number) {
     await this.redis.eval(
@@ -162,7 +203,10 @@ export class RedisSessionStore implements SessionStore {
     );
   }
   async delete(id: string) {
+    const raw = await this.redis.get(`${this.prefix}sess:${id}`);
+    const userId = raw ? (JSON.parse(raw) as Session).userId : undefined;
     await this.redis.del(`${this.prefix}sess:${id}`, `${this.prefix}acting:${id}`);
+    if (userId) await this.redis.srem(`${this.prefix}user:${userId}`, id);
   }
   async getActing(sessionId: string) {
     const raw = await this.redis.get(`${this.prefix}acting:${sessionId}`);
@@ -186,4 +230,20 @@ export class RedisSessionStore implements SessionStore {
     const raw = await this.redis.getdel(`${this.prefix}login:${state}`);
     return raw ? (JSON.parse(raw) as LoginAttempt) : undefined;
   }
+}
+
+/**
+ * Ends the BFF sessions of a person on every device once identity has ended theirs (sign out everywhere, account deletion),
+ * or only those of one identity session (`sid`), so a device signed out from "Your devices" does not keep working until its
+ * access token runs out (P09). Returns how many ended.
+ */
+export async function endSessionsOf(
+  store: SessionStore,
+  userId: string,
+  sid?: string,
+): Promise<number> {
+  const sessions = await store.sessionsOf(userId);
+  const ended = sid === undefined ? sessions : sessions.filter((s) => s.sid === sid);
+  await Promise.all(ended.map((s) => store.delete(s.id)));
+  return ended.length;
 }

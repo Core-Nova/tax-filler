@@ -12,7 +12,8 @@ import java.util.UUID
 @Component
 class ErasureMapper {
     /** The token's subject; a token with an `act` claim is a delegate's, whatever else it says. */
-    fun requester(jwt: Jwt): DeletionRequester = DeletionRequester(UUID.fromString(jwt.subject), jwt.hasClaim("act"))
+    fun requester(jwt: Jwt): DeletionRequester =
+        DeletionRequester(UUID.fromString(jwt.subject), jwt.hasClaim("act"), jwt.getClaimAsString("sid"))
 
     fun toDto(status: ErasureStatus) =
         ErasureStatusDto(

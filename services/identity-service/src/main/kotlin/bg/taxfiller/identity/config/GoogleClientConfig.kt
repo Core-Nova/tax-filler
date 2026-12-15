@@ -3,6 +3,7 @@ package bg.taxfiller.identity.config
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.FeatureFlags
 import bg.taxfiller.identity.service.ExternalSignInAvailability
+import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -21,12 +22,14 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
@@ -232,6 +235,33 @@ class ForgetfulAuthorizedClientRepository : OAuth2AuthorizedClientRepository {
     ) = Unit
 }
 
+/**
+ * Asks Google to show its account chooser (`prompt=select_account`) when the start is a re-authentication from the account
+ * page, so the person picks the Google account themselves instead of a silent pass through an open Google session. Google
+ * has no `prompt=login`; whether it asks for the password again is Google's choice [verify]. Other starts are unchanged.
+ */
+class GoogleAuthorizationRequests(
+    private val delegate: OAuth2AuthorizationRequestResolver,
+) : OAuth2AuthorizationRequestResolver {
+    override fun resolve(request: HttpServletRequest): OAuth2AuthorizationRequest? = adjust(request, delegate.resolve(request))
+
+    override fun resolve(
+        request: HttpServletRequest,
+        clientRegistrationId: String?,
+    ): OAuth2AuthorizationRequest? = adjust(request, delegate.resolve(request, clientRegistrationId))
+
+    private fun adjust(
+        request: HttpServletRequest,
+        resolved: OAuth2AuthorizationRequest?,
+    ): OAuth2AuthorizationRequest? {
+        if (resolved == null || request.getParameter(GoogleGateFilter.PURPOSE) != GoogleGateFilter.PURPOSE_CONFIRM) return resolved
+        return OAuth2AuthorizationRequest
+            .from(resolved)
+            .additionalParameters { it["prompt"] = "select_account" }
+            .build()
+    }
+}
+
 /** Wiring of identity-service as an OpenID Connect client of Google (GS04, ADR 0002). */
 @Configuration
 class GoogleClientConfig {
@@ -315,7 +345,7 @@ class GoogleLogin(
             .loginPage("/login")
             .clientRegistrationRepository(registrations)
             .authorizedClientRepository(authorizedClients)
-            .authorizationEndpoint { it.authorizationRequestResolver(resolver) }
+            .authorizationEndpoint { it.authorizationRequestResolver(GoogleAuthorizationRequests(resolver)) }
             .tokenEndpoint { it.accessTokenResponseClient(tokenClient) }
             .userInfoEndpoint { it.oidcUserService(IdTokenOnlyUserService()) }
             .successHandler(onSuccess)

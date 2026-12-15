@@ -54,6 +54,8 @@ class ServedContractTest {
                 "POST /login/google/terms:",
                 "POST /login/google/terms query",
                 "POST /login/google/link",
+                // the re-authentication before deleting an account without a password: a form post like the link
+                "POST /login/google/confirm",
             )
     }
 

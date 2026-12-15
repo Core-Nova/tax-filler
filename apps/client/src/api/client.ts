@@ -192,9 +192,17 @@ export class Api {
     return this.request('POST', '/api/v1/account/sessions/sign-out-everywhere');
   }
 
-  /** Deletes the account for good. The password is typed again; a wrong one is 403 `wrong_password`. */
-  deleteAccount(password: string): Promise<void> {
-    return this.request('POST', '/api/v1/account/deletion', { password });
+  /**
+   * Deletes the account for good. The password is typed again; a wrong one is 403 `wrong_password`. An account
+   * without a password sends none, after confirming with Google (else 403 `reauthentication_required`).
+   */
+  deleteAccount(password?: string): Promise<void> {
+    return this.request('POST', '/api/v1/account/deletion', password ? { password } : {});
+  }
+
+  /** The identity page that confirms an account without a password with Google before deletion (web only). */
+  startDeletionReauthentication(): Promise<LinkStart> {
+    return this.request('POST', '/api/v1/account/deletion/reauthentication');
   }
 
   /**

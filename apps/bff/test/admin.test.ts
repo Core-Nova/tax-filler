@@ -610,6 +610,24 @@ describe('AdminSessionService', () => {
     expect(await service.authenticate(id)).toBeUndefined();
   });
 
+  it('ends after 15 idle minutes and after 8 hours however active (P09)', async () => {
+    const clock = { now: 1_800_000_000_000 };
+    const idle = await signedIn(clock, new FakeAdminOidc());
+    clock.now += 14 * 60_000;
+    expect(await idle.service.authenticate(idle.id)).toBeDefined();
+    clock.now += 15 * 60_000 + 1000;
+    expect(await idle.service.authenticate(idle.id)).toBeUndefined();
+
+    const busy = await signedIn(clock, new FakeAdminOidc());
+    const end = clock.now + 8 * 3600_000;
+    while (clock.now + 10 * 60_000 < end) {
+      clock.now += 10 * 60_000;
+      expect(await busy.service.authenticate(busy.id)).toBeDefined();
+    }
+    clock.now = end + 1000;
+    expect(await busy.service.authenticate(busy.id)).toBeUndefined();
+  });
+
   it('uses a state value once', async () => {
     const service = new AdminSessionService(new FakeAdminOidc(), new MemorySessionStore(), options);
     const { state } = await service.begin();

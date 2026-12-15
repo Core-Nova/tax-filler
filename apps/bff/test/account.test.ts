@@ -69,8 +69,11 @@ class FakeIdentity implements IdentityAccountClient {
   signOutEverywhere() {
     return this.pick('signOutEverywhere');
   }
-  deleteAccount(_t: string, password: string) {
+  deleteAccount(_t: string, password: string | undefined) {
     return this.pick('deleteAccount', password);
+  }
+  startReauthentication() {
+    return this.pick('startReauthentication');
   }
   signInMethods() {
     return this.pick('signInMethods');
@@ -442,8 +445,25 @@ describe('POST /api/v1/account/deletion', () => {
     expect(res.json().code).toBe('too_many_attempts');
   });
 
-  it('refuses a body without a password and never logs the password', async () => {
-    expect((await del({})).statusCode).toBe(400);
+  it('passes a body without a password on as none: identity decides whether a Google proof stands in', async () => {
+    identity.by.deleteAccount = { status: 403, body: { code: 'reauthentication_required' } };
+    const res = await del({});
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('reauthentication_required');
+    expect(identity.calls).toEqual([{ op: 'deleteAccount', args: [undefined] }]);
+    expect(await store.get('sess-1')).toBeDefined();
+
+    identity.by.deleteAccount = {
+      status: 202,
+      body: { status: 'erasure_started', deletedAt: '2026-11-24T10:00:00Z' },
+    };
+    expect((await del({})).statusCode).toBe(202);
+    expect(await store.get('sess-1')).toBeUndefined();
+  });
+
+  it('refuses a malformed body and never logs the password', async () => {
+    expect((await del({ password: '' })).statusCode).toBe(400);
+    expect((await del({ password: 'x'.repeat(129) })).statusCode).toBe(400);
     expect((await del({ password: 'x', extra: 1 })).statusCode).toBe(400);
     identity.by.deleteAccount = { status: 403, body: { code: 'wrong_password' } };
     await del({ password: 'secret-password-marker' });
@@ -455,5 +475,156 @@ describe('POST /api/v1/account/deletion', () => {
     const res = await del({ password: 'x' });
     expect(res.statusCode).toBe(502);
     expect(await store.get('sess-1')).toBeDefined();
+  });
+});
+
+const REAUTH = '/api/v1/account/deletion/reauthentication';
+const CONFIRM_URL = 'http://localhost:8081/login/google/confirm?ticket=t-123';
+
+describe('POST /api/v1/account/deletion/reauthentication', () => {
+  it('returns the confirmation address when it is on the identity origin, with the session token', async () => {
+    identity.by.startReauthentication = {
+      status: 200,
+      body: { url: CONFIRM_URL, expiresAt: '2026-11-24T10:10:00Z' },
+    };
+    const res = await app.inject({ method: 'POST', url: REAUTH, headers });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ url: CONFIRM_URL, expiresAt: '2026-11-24T10:10:00Z' });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(identity.calls).toEqual([{ op: 'startReauthentication', args: [] }]);
+  });
+
+  it.each([
+    ['another host', 'https://evil.example/login/google/confirm?ticket=t'],
+    ['the link page instead', 'http://localhost:8081/login/google/link?ticket=t'],
+    ['credentials before the host', 'http://localhost:8081@evil.example/login/google/confirm'],
+    ['no address', ''],
+  ])('refuses %s: 502 and the address never reaches the browser', async (_n, url) => {
+    identity.by.startReauthentication = {
+      status: 200,
+      body: { url, expiresAt: '2026-11-24T10:10:00Z' },
+    };
+    const res = await app.inject({ method: 'POST', url: REAUTH, headers });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().code).toBe('upstream_error');
+    expect(res.body).not.toContain('ticket');
+  });
+
+  it.each([
+    [409, 'password_set'],
+    [409, 'not_linked'],
+    [409, 'session_required'],
+    [403, 'owner_in_person_required'],
+    [404, 'not_found'],
+  ])('keeps identity refusal %i %s', async (status, code) => {
+    identity.by.startReauthentication = { status, body: { code } };
+    const res = await app.inject({ method: 'POST', url: REAUTH, headers });
+    expect(res.statusCode).toBe(status);
+    expect(res.json().code).toBe(code);
+  });
+
+  it('needs a session and the CSRF header', async () => {
+    expect((await app.inject({ method: 'POST', url: REAUTH })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ method: 'POST', url: REAUTH, headers: { cookie } })).statusCode,
+    ).toBe(403);
+    expect(identity.calls).toEqual([]);
+  });
+});
+
+/** Another BFF session of a person (another device), as the callback stores it. */
+async function otherSession(id: string, userId: string, sid?: string) {
+  await store.set(
+    {
+      id,
+      userId,
+      roles: ['TAX_USER'],
+      accessToken: `access-${id}`,
+      refreshToken: 'r',
+      accessExpiresAt: CLOCK + 600_000,
+      csrfToken: `csrf-${id}`,
+      createdAt: CLOCK,
+      lastSeenAt: CLOCK,
+      ...(sid ? { sid } : {}),
+    },
+    1800,
+  );
+}
+
+describe('P09: ending sessions ends the BFF sessions of those devices at once', () => {
+  it('sign out everywhere ends every BFF session of the person, and no one else', async () => {
+    await otherSession('phone', 'user-1', 'sid-phone');
+    await otherSession('laptop', 'user-1');
+    await otherSession('stranger', 'user-2');
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/account/sessions/sign-out-everywhere',
+      headers,
+    });
+    expect(res.statusCode).toBe(204);
+    for (const id of ['sess-1', 'phone', 'laptop']) expect(await store.get(id)).toBeUndefined();
+    expect(await store.get('stranger')).toBeDefined();
+  });
+
+  it('a refused sign out everywhere ends nothing', async () => {
+    await otherSession('phone', 'user-1');
+    identity.by.signOutEverywhere = { status: 403, body: { code: 'owner_in_person_required' } };
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/account/sessions/sign-out-everywhere',
+      headers,
+    });
+    expect(await store.get('phone')).toBeDefined();
+    expect(await store.get('sess-1')).toBeDefined();
+  });
+
+  it('signing out one device ends the BFF session of that identity session only', async () => {
+    await otherSession('phone', 'user-1', 'sid-phone');
+    await otherSession('tablet', 'user-1', 'sid-tablet');
+    await otherSession('stranger', 'user-2', 'sid-phone');
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/api/v1/account/sessions/sid-phone',
+      headers,
+    });
+    expect(res.statusCode).toBe(204);
+    expect(await store.get('phone')).toBeUndefined();
+    expect(await store.get('tablet')).toBeDefined();
+    expect(await store.get('stranger')).toBeDefined();
+    expect(await store.get('sess-1')).toBeDefined();
+  });
+
+  it('account deletion ends every BFF session of the person', async () => {
+    await otherSession('phone', 'user-1', 'sid-phone');
+    identity.by.deleteAccount = {
+      status: 202,
+      body: { status: 'erasure_started', deletedAt: '2026-11-24T10:00:00Z' },
+    };
+    expect((await del({ password: 'x' })).statusCode).toBe(202);
+    expect(await store.get('phone')).toBeUndefined();
+    expect(await store.get('sess-1')).toBeUndefined();
+  });
+
+  it('sign-out ends identity session too (its sid), and the BFF session even when identity is down', async () => {
+    await otherSession('mine', 'user-1', 'sid-mine');
+    const mine = { cookie: `${sessionCookieName(config)}=mine`, 'x-csrf-token': 'csrf-mine' };
+    const res = await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: mine });
+    expect(res.statusCode).toBe(204);
+    expect(identity.calls).toEqual([{ op: 'revokeSession', args: ['sid-mine'] }]);
+    expect(await store.get('mine')).toBeUndefined();
+
+    await otherSession('down', 'user-1', 'sid-down');
+    identity.by.revokeSession = 'throw';
+    const down = { cookie: `${sessionCookieName(config)}=down`, 'x-csrf-token': 'csrf-down' };
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: down })).statusCode,
+    ).toBe(204);
+    expect(await store.get('down')).toBeUndefined();
+    // a session without a sid (made before it was kept) just ends here
+    identity.calls = [];
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers })).statusCode,
+    ).toBe(204);
+    expect(identity.calls).toEqual([]);
   });
 });

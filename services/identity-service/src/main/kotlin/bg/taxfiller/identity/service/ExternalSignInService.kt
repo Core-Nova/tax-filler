@@ -85,6 +85,13 @@ class ExternalSignInService(
     fun isLive(pending: PendingExternal): Boolean = pending.expiresAt.isAfter(clock.instant())
 
     /**
+     * The address of the account a waiting link needs the password of, to fill the sign-in form with. Read from the account
+     * named in this browser's own interim state (never from the request), so it is shown only to the browser that has just
+     * signed in at Google with a verified address equal to it. Null when the state ran out or the account is gone.
+     */
+    fun linkAddress(pending: PendingExternal.Link): String? = if (isLive(pending)) users.findById(pending.userId)?.email else null
+
+    /**
      * Makes the account of a Google sign-up after the terms were accepted: verified address, no password, the terms
      * consent, the link. Null when the address got an account in the meantime; [ExternalLinkConflictException] (rolled
      * back) when the subject got linked in the meantime.

@@ -245,6 +245,12 @@ paths:
         `auth_time` claim in the access tokens, so a recent sign-in cannot be checked instead). Wrong
         passwords count like failed sign-ins: five lock the confirmation for 15 minutes (429).
 
+        An account without a password (made through Google) leaves `password` out and proves the person with
+        a fresh sign-in of its linked Google account instead (`POST /v1/users/me/reauthentication`): the proof
+        is taken once, must come from the same session as this token (`sid`) and lives 5 minutes; without
+        one the answer is 403 `reauthentication_required`. An account with a password that leaves it out
+        gets 400 `validation_failed`.
+
         In one transaction the account becomes a tombstone: only the id and the deletion time stay;
         the e-mail is replaced by `deleted:<id>`, the password hash by an unusable value; one-time
         links, consents, second factor, recovery codes and roles are deleted; `user.deleted
@@ -260,9 +266,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [password]
               properties:
-                password: { type: string, maxLength: 128, description: The current password }
+                password:
+                  type: string
+                  maxLength: 128
+                  description: The current password; left out only by an account without one (see the description)
       responses:
         '202':
           description: Account deleted; erasure in the other services has started
@@ -277,7 +285,9 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: "`owner_in_person_required` (a delegated token, a deny reason) or `wrong_password`"
+          description: >-
+            `owner_in_person_required` (a delegated token, a deny reason), `wrong_password`, or
+            `reauthentication_required` (an account without a password with no live re-authentication of this session)
           content:
             application/problem+json:
               schema:
@@ -296,6 +306,41 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429':
           description: "`too_many_attempts`: too many wrong passwords, try again later"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/reauthentication:
+    post:
+      tags: [accounts]
+      operationId: startReauthentication
+      summary: Prove the person again before deleting an account without a password (ADR 0002 follow-up)
+      description: |
+        Answers the identity page the browser opens (`/login/google/confirm?ticket=...`, `Cache-Control: no-store`). The
+        ticket is 32 random bytes, single use, 10 minutes, only its SHA-256 stored, and bound to this token's session
+        (`sid`); a new start replaces an open one. The page needs no identity session: a form post uses the ticket up, the
+        browser signs in at Google (`prompt=select_account`) and comes back to `<web app>/account/security?deletion=reauthenticated`,
+        or `?deletion=<reason>` (`google_other_account`: not the linked Google account; `google_unverified`, `google_cancelled`,
+        `google_unavailable`, `google_failed`). The browser's own identity sign-in is left as it was. The proof then lets
+        `DELETE /v1/users/me` without a password from the same session within 5 minutes, once.
+      x-permission: account.delete
+      responses:
+        '200':
+          description: Where to send the browser
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkStart' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` while Google is not available (flag off or no client), or `user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: >-
+            `password_set` (the account confirms with its password), `not_linked` (no Google account linked), or
+            `session_required` (a token without a session id)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1754,7 +1799,7 @@ paths:
       x-permission: none
       x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       parameters:
-        - { name: purpose, in: query, required: false, schema: { type: string, enum: [link] } }
+        - { name: purpose, in: query, required: false, schema: { type: string, enum: [link, confirm] } }
       responses:
         '302': { description: 'To Google, or back to the sign-in page with a reason' }
         '404': { description: Google sign-in is off }
@@ -1877,6 +1922,54 @@ paths:
                 _csrf: { type: string }
       responses:
         '302': { description: '`/oauth2/authorization/google?purpose=link`' }
+        '400':
+          description: Ticket not usable (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { description: Google sign-in is off }
+  /login/google/confirm:
+    get:
+      tags: [login]
+      operationId: googleReauthPage
+      summary: Confirm it is you with Google before deleting the account (HTML)
+      description: A used, run out or replaced ticket is 400. Needs no identity session.
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      parameters:
+        - { name: ticket, in: query, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: HTML form
+          content:
+            text/html:
+              schema: { type: string }
+        '400':
+          description: Ticket not usable (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { description: Google sign-in is off }
+    post:
+      tags: [login]
+      operationId: submitGoogleReauth
+      summary: Use the ticket and go to Google to sign in again
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [ticket]
+              properties:
+                ticket: { type: string, maxLength: 64 }
+                _csrf: { type: string }
+      responses:
+        '302': { description: '`/oauth2/authorization/google?purpose=confirm`' }
         '400':
           description: Ticket not usable (HTML)
           content:
@@ -2369,7 +2462,10 @@ components:
       type: object
       required: [url, expiresAt]
       properties:
-        url: { type: string, format: uri, description: '`<issuer>/login/google/link?ticket=...`' }
+        url:
+          type: string
+          format: uri
+          description: '`<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication)'
         expiresAt: { type: string, format: date-time }
     ContactPoints:
       type: object

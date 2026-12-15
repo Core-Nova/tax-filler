@@ -181,6 +181,43 @@ class GoogleSignInTest : GoogleTestBase() {
     }
 
     @Test
+    fun `the sign-in page of a waiting link holds the linked account's address from the session, never from the query`() {
+        val (_, email) = createUser()
+        val (_, otherEmail) = createUser()
+        val google = FakeGoogleUser(email = email)
+        val browser = Browser()
+        startClient(browser)
+        signInWithGoogle(browser, google) shouldBe "/login?google=link"
+        val page =
+            mvc
+                .get("/login?google=link&username=$otherEmail&email=$otherEmail") { session = browser.session }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString
+        // the account's own address as stored, editable, and the focus on the password
+        page shouldContain "name=\"username\" type=\"email\""
+        page shouldContain "value=\"$email\""
+        page shouldNotContain otherEmail
+        page shouldNotContain "readonly"
+        Regex("<input id=\"password\"[^>]*autofocus").containsMatchIn(page) shouldBe true
+        Regex("<input id=\"username\"[^>]*autofocus").containsMatchIn(page) shouldBe false
+
+        // another browser, or the same page without a waiting link, shows an empty field
+        mvc.get("/login?google=link") { session = Browser().session }.andExpect {
+            content { string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(email))) }
+        }
+        // once the waiting link has run out the address is gone too
+        clock.advance(Duration.ofMinutes(11))
+        try {
+            mvc.get("/login?google=link") { session = browser.session }.andExpect {
+                content { string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(email))) }
+            }
+        } finally {
+            clock.advance(Duration.ofMinutes(-11))
+        }
+    }
+
+    @Test
     fun `a takeover attempt is refused, proving another account, or no proof at all, links nothing`() {
         val (victim, victimEmail) = createUser()
         val (_, attackerEmail) = createUser()

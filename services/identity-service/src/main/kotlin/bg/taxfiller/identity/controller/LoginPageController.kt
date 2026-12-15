@@ -5,6 +5,7 @@ import bg.taxfiller.identity.config.AdminClientRequest
 import bg.taxfiller.identity.config.GoogleLoginSession
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.service.ExternalSignInAvailability
+import bg.taxfiller.identity.service.ExternalSignInService
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.versioning.Unversioned
 import jakarta.servlet.http.HttpServletRequest
@@ -21,7 +22,8 @@ internal const val SIGN_IN_PAGE = "sign-in page: an HTML form before any token, 
 /**
  * The sign-in form and the sign-out confirmation (D20). The form itself is handled by Spring Security
  * (`POST /login`, `POST /logout`); these two GETs only draw the pages. The failure reason arrives as `?error=`.
- * The Google button (GS08) is drawn only while Google is available and the sign-in is not for the admin client.
+ * The Google button (GS08) is drawn only while Google is available and the sign-in is not for the admin client. While a
+ * Google link waits for the password, the e-mail field holds the address of the account being linked (from the session).
  */
 @RestController
 @Unversioned
@@ -31,6 +33,7 @@ class LoginPageController(
     private val availability: ExternalSignInAvailability,
     private val google: GoogleLoginSession,
     private val adminClient: AdminClientRequest,
+    private val service: ExternalSignInService,
 ) {
     @GetMapping("/login")
     @NoPermission(SIGN_IN_PAGE)
@@ -40,6 +43,7 @@ class LoginPageController(
         csrf: CsrfToken,
     ): ResponseEntity<String> {
         val googleOn = availability.google()
+        val pendingLink = if (googleOn) google.live(request) as? PendingExternal.Link else null
         val view =
             LoginView(
                 // a bare ?error has no value: presence is what counts
@@ -47,7 +51,8 @@ class LoginPageController(
                 signedOut = request.parameterMap.containsKey("logout"),
                 webBaseUrl = props.publicBaseUrl.trimEnd('/'),
                 google = googleOn && !adminClient.requested(request, response),
-                googleLinkPending = googleOn && google.live(request) is PendingExternal.Link,
+                googleLinkPending = pendingLink != null,
+                email = pendingLink?.let { service.linkAddress(it) },
             )
         return PageLayout.response(HttpStatus.OK, LoginPages.login(languages.of(request), csrf, view))
     }

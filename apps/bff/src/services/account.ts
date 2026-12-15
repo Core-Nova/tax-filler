@@ -5,13 +5,15 @@ import { asObject, attempt, passThrough } from './upstreamOutcome.js';
 
 /** The identity page that starts a Google link (identity's `GooglePageController`). */
 const LINK_PATH = '/login/google/link';
+/** The identity page that confirms the person with Google before a deletion (identity's `GoogleReauthController`). */
+const CONFIRM_PATH = '/login/google/confirm';
 
 const run = async (call: () => Promise<UpstreamResponse>): Promise<Outcome<unknown>> =>
   passThrough(await attempt(call));
 
 /**
  * Sessions and account deletion, passed on to identity-service with the caller's own token. Identity
- * decides: owner only, fresh password for the deletion. The password goes through and is never kept
+ * decides: owner only, fresh password for the deletion (or a fresh Google sign-in for an account without one). The password goes through and is never kept
  * or logged (this class has no logger).
  */
 export class AccountService {
@@ -33,7 +35,7 @@ export class AccountService {
   signOutEverywhere(token: string) {
     return run(() => this.identity.signOutEverywhere(token));
   }
-  deleteAccount(token: string, password: string) {
+  deleteAccount(token: string, password: string | undefined) {
     return run(() => this.identity.deleteAccount(token, password));
   }
 
@@ -45,24 +47,36 @@ export class AccountService {
   }
 
   /** Starts linking Google; the address identity answers is checked before it reaches the browser. */
-  async startGoogleLink(token: string): Promise<Outcome<unknown>> {
-    const outcome = await run(() => this.identity.startGoogleLink(token));
+  startGoogleLink(token: string): Promise<Outcome<unknown>> {
+    return this.ticketAddress(() => this.identity.startGoogleLink(token), LINK_PATH);
+  }
+
+  /** Starts the Google confirmation before deleting an account without a password; the address is checked the same way. */
+  startReauthentication(token: string): Promise<Outcome<unknown>> {
+    return this.ticketAddress(() => this.identity.startReauthentication(token), CONFIRM_PATH);
+  }
+
+  private async ticketAddress(
+    call: () => Promise<UpstreamResponse>,
+    path: string,
+  ): Promise<Outcome<unknown>> {
+    const outcome = await run(call);
     if (!outcome.ok) return outcome;
     const value = asObject(outcome.value);
     const url = typeof value.url === 'string' ? value.url : '';
-    if (!this.isLinkAddress(url) || typeof value.expiresAt !== 'string') {
+    if (!this.isIdentityPage(url, path) || typeof value.expiresAt !== 'string') {
       return { ok: false, status: 502, code: 'upstream_error' };
     }
     return { ok: true, status: outcome.status, value: { url, expiresAt: value.expiresAt } };
   }
 
-  private isLinkAddress(url: string): boolean {
+  private isIdentityPage(url: string, path: string): boolean {
     if (!this.linkOrigin) return false;
     try {
       const parsed = new URL(url);
       return (
         parsed.origin === new URL(this.linkOrigin).origin &&
-        parsed.pathname === LINK_PATH &&
+        parsed.pathname === path &&
         !parsed.username &&
         !parsed.password
       );

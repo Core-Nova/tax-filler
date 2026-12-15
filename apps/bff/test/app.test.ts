@@ -36,7 +36,10 @@ class FakeOidc implements OidcClient {
   }
   async verifyAccessToken(token: string): Promise<Identity> {
     if (!token.startsWith('access-')) throw new Error('bad token');
-    return { userId: 'user-1', roles: ['TAX_USER'] };
+    // a code ending in `-sid` stands for a token carrying identity's session id
+    return token.endsWith('-sid')
+      ? { userId: 'user-1', roles: ['TAX_USER'], sid: `sid-of-${token}` }
+      : { userId: 'user-1', roles: ['TAX_USER'] };
   }
   async register(email: string, password: string) {
     if (password.length < 10) return { status: 400, body: { code: 'weak_password' } };
@@ -308,6 +311,18 @@ describe('BFF session and sign-in', () => {
       headers: { cookie: 'tf_session=attacker-chosen-id' },
     });
     expect(planted.statusCode).toBe(401);
+  });
+
+  it("keeps identity's session id with the session, never in the browser", async () => {
+    const { jar } = await signIn('c3-sid');
+    const id = jar['tf_session']!;
+    expect((await store.get(id))?.sid).toBe('sid-of-access-for-c3-sid');
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/v1/me',
+      headers: { cookie: cookieHeader(jar) },
+    });
+    expect(me.body).not.toContain('sid-of');
   });
 
   it('changing requests need the CSRF token; reads do not', async () => {
@@ -823,6 +838,21 @@ describe('Redis session store (needs `pnpm infra:up`)', () => {
     expect(ttl).toBeLessThanOrEqual(30);
     await store.delete('sid-1');
     expect(await store.get('sid-1')).toBeUndefined();
+  });
+
+  it('lists the live sessions of one person and forgets ended ones (sign out everywhere)', async () => {
+    await store.set({ ...session, id: 'p1' }, 30);
+    await store.set({ ...session, id: 'p2' }, 30);
+    await store.set({ ...session, id: 'q1', userId: 'u2' }, 30);
+    expect((await store.sessionsOf('u1')).map((s) => s.id).sort()).toEqual(['p1', 'p2']);
+    await store.delete('p1');
+    expect((await store.sessionsOf('u1')).map((s) => s.id)).toEqual(['p2']);
+    // a session that ran out is skipped and dropped from the index
+    await redis.del(`${(store as unknown as { prefix: string }).prefix}sess:p2`);
+    expect(await store.sessionsOf('u1')).toEqual([]);
+    expect(await redis.scard(`${(store as unknown as { prefix: string }).prefix}user:u1`)).toBe(0);
+    expect((await store.sessionsOf('u2')).map((s) => s.id)).toEqual(['q1']);
+    await store.delete('q1');
   });
 
   it('a login attempt can be taken exactly once', async () => {

@@ -76,6 +76,19 @@ export const accountMessages = {
     'account.delete.passwordHint': 'Пишеш я отново, за да сме сигурни, че си ти.',
     'account.delete.confirm': 'Да, изтрий завинаги',
     'account.delete.cancel': 'Не, запази профила',
+    'account.delete.googleHint':
+      'Нямаш парола, затова потвърди с Google, че си ти. След това се връщаш тук и изтриваш профила.',
+    'account.delete.googleConfirm': 'Потвърди с Google',
+    'account.delete.googleConfirmed':
+      'Потвърди с Google, че си ти. Изтрий профила в следващите 5 минути.',
+    'account.delete.notice.google_other_account':
+      'Това не е профилът в Google, свързан с твоя. Нищо не е изтрито.',
+    'account.delete.notice.google_unverified':
+      'Google не потвърди имейла на този профил. Нищо не е изтрито.',
+    'account.delete.notice.google_cancelled':
+      'Потвърждението с Google беше прекъснато. Нищо не е изтрито.',
+    'account.delete.notice.google_unavailable': 'Google не е достъпен в момента. Опитай по-късно.',
+    'account.delete.notice.google_failed': 'Потвърждението с Google не успя. Опитай отново.',
     'account.deleted.title': 'Профилът е изтрит',
     'account.deleted.body':
       'Изтриваме данните ти от всички наши системи. Излязохме от всички устройства. Можеш да създадеш нов профил по всяко време.',
@@ -102,6 +115,9 @@ export const accountMessages = {
     'account.access.refused': 'Опитът беше отказан.',
     'account.access.actorId': 'Номер: {id}',
     'error.wrong_password': 'Паролата не е вярна.',
+    'error.reauthentication_required':
+      'Потвърди отново с Google, че си ти (в браузъра), и опитай пак.',
+    'error.password_set': 'Профилът ти има парола: потвърди с нея.',
     'error.too_many_attempts': 'Твърде много опити. Опитай по-късно.',
     'error.session_not_found': 'Това устройство вече не е в списъка.',
     'error.export_rate_limited': 'Данните могат да се свалят до 3 пъти на час. Опитай по-късно.',
@@ -180,6 +196,20 @@ export const accountMessages = {
     'account.delete.passwordHint': 'You type it again so we know it is you.',
     'account.delete.confirm': 'Yes, delete for good',
     'account.delete.cancel': 'No, keep my account',
+    'account.delete.googleHint':
+      'You have no password, so confirm with Google that it is you. Then you come back here and delete the account.',
+    'account.delete.googleConfirm': 'Confirm with Google',
+    'account.delete.googleConfirmed':
+      'You confirmed with Google that it is you. Delete the account within the next 5 minutes.',
+    'account.delete.notice.google_other_account':
+      'That is not the Google account linked to yours. Nothing was deleted.',
+    'account.delete.notice.google_unverified':
+      'Google has not confirmed the email of that account. Nothing was deleted.',
+    'account.delete.notice.google_cancelled':
+      'Confirming with Google was cancelled. Nothing was deleted.',
+    'account.delete.notice.google_unavailable':
+      'Google is not available right now. Try again later.',
+    'account.delete.notice.google_failed': 'Confirming with Google did not work. Try again.',
     'account.deleted.title': 'Your account is deleted',
     'account.deleted.body':
       'We are deleting your data from all our systems. We signed you out of all devices. You can create a new account at any time.',
@@ -206,6 +236,9 @@ export const accountMessages = {
     'account.access.refused': 'The attempt was refused.',
     'account.access.actorId': 'Number: {id}',
     'error.wrong_password': 'The password is not right.',
+    'error.reauthentication_required':
+      'Confirm with Google again that it is you (in the browser), then try again.',
+    'error.password_set': 'Your account has a password: confirm with it.',
     'error.too_many_attempts': 'Too many attempts. Try again later.',
     'error.session_not_found': 'That device is no longer in the list.',
     'error.export_rate_limited':

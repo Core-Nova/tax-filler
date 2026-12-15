@@ -164,7 +164,7 @@ export interface paths {
         put?: never;
         /**
          * End the cookie session
-         * @description Answers 204 even when nobody is signed in. With a cookie session the CSRF header is required.
+         * @description Answers 204 even when nobody is signed in. With a cookie session the CSRF header is required; the BFF session ends and identity's session of this sign-in (its refresh token, its entry under "Your devices") is ended too, best effort.
          */
         post: operations["logout"];
         delete?: never;
@@ -1103,7 +1103,7 @@ export interface paths {
         post?: never;
         /**
          * Sign out one device
-         * @description The id is a session id from the list. 404 `session_not_found` when it is not one of the caller's.
+         * @description The id is a session id from the list. 404 `session_not_found` when it is not one of the caller's. The BFF session of that device ends at once, not when its access token runs out.
          */
         delete: operations["signOutAccountSession"];
         options?: never;
@@ -1122,7 +1122,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out of every device, this one included
-         * @description When identity has ended all sessions the BFF session is destroyed too and the cookie cleared.
+         * @description When identity has ended all sessions every BFF session of the person (every device, this one included) is destroyed too and the cookie cleared.
          */
         post: operations["signOutAccountEverywhere"];
         delete?: never;
@@ -1194,12 +1194,42 @@ export interface paths {
         /**
          * Delete the account and its data everywhere
          * @description Passed on to identity-service `DELETE /v1/users/me` (owner in person, current password typed again).
+         *     An account without a password (made through Google) sends `{}` after confirming with Google
+         *     (`POST /api/v1/account/deletion/reauthentication`); identity takes that proof once, from the same
+         *     session, within 5 minutes.
          *     On 202 the BFF session is destroyed and the cookie cleared; the services erase their data on
-         *     `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `owner_in_person_required`,
+         *     `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `reauthentication_required`,
+         *     403 `owner_in_person_required`, 400 `validation_failed` (an account with a password left it out),
          *     429 `too_many_attempts`, 409 `already_deleted`. The password is never logged. It is a POST with a
          *     body, not a DELETE, because some proxies drop DELETE bodies.
          */
         post: operations["deleteAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/deletion/reauthentication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm with Google before deleting an account without a password
+         * @description Passed on from identity-service `POST /v1/users/me/reauthentication`. The answer is a one-use ticket address on
+         *     identity-service's own pages, bound to this session; the app navigates the browser window there. The BFF returns
+         *     it only when it points at the configured identity issuer origin and the path `/login/google/confirm`; anything
+         *     else is 502 `upstream_error`. Identity sends the browser back to `/account/security?deletion=reauthenticated` or
+         *     `?deletion=<reason>` (`google_other_account`, `google_unverified`, `google_cancelled`, `google_unavailable`,
+         *     `google_failed`); the app then offers the deletion without a password. Errors keep identity's code: 409
+         *     `password_set`, `not_linked`, `session_required`, 403 `owner_in_person_required`, 404 while Google sign-in is off.
+         */
+        post: operations["startAccountReauthentication"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1675,7 +1705,7 @@ export interface components {
         LinkStart: {
             /**
              * Format: uri
-             * @description An address on the identity issuer's origin: `<issuer>/login/google/link?ticket=...`
+             * @description An address on the identity issuer's origin: `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication before deletion)
              */
             url: string;
             /** Format: date-time */
@@ -4493,7 +4523,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    password: string;
+                    /** @description The current password; left out only by an account without one */
+                    password?: string;
                 };
             };
         };
@@ -4514,7 +4545,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            /** @description A deny reason (`owner_in_person_required` for a delegate), `csrf_token_invalid` or `wrong_password` */
+            /** @description A deny reason (`owner_in_person_required` for a delegate), `csrf_token_invalid`, `wrong_password` or `reauthentication_required` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4525,6 +4556,37 @@ export interface operations {
             };
             409: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    startAccountReauthentication: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStart"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

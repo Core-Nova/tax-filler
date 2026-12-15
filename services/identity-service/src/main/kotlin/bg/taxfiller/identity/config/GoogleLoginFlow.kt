@@ -3,6 +3,7 @@ package bg.taxfiller.identity.config
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.PendingExternal
+import bg.taxfiller.identity.model.Reauthenticate
 import bg.taxfiller.identity.service.ExternalSignInService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -76,6 +77,30 @@ class GoogleLoginSession(
         request.getSession(true).setAttribute(RESUME, current)
     }
 
+    /**
+     * Starts a re-authentication from the account page: remembers [current], whatever sign-in this browser had (maybe none,
+     * maybe another account's), to put back unchanged after Google. The round trip proves the person; it signs nobody in.
+     */
+    fun holdReauthentication(
+        request: HttpServletRequest,
+        pending: Reauthenticate,
+        current: Authentication?,
+    ) {
+        hold(request, pending)
+        val session = request.getSession(true)
+        if (current == null) session.removeAttribute(RESUME) else session.setAttribute(RESUME, current)
+    }
+
+    /** The sign-in a re-authentication started from, whoever it belongs to (null when there was none). */
+    fun previous(request: HttpServletRequest): Authentication? = request.getSession(false)?.getAttribute(RESUME) as? Authentication
+
+    /** True while the waiting state goes back to the web app's account page (a link or a re-authentication from there). */
+    fun fromAccountPage(request: HttpServletRequest): Boolean =
+        live(request).let {
+            it is PendingExternal.LinkFromAccount ||
+                it is Reauthenticate
+        }
+
     /** The sign-in the account link started from, when it belongs to [userId]. */
     fun resumeOf(
         request: HttpServletRequest,
@@ -126,6 +151,8 @@ class AccountAuthentications(
         response: HttpServletResponse,
         authentication: Authentication?,
     ) {
+        // a new session id with every sign-in made here, as the sign-in filters do (no session fixation, P09)
+        if (authentication != null) request.getSession(false)?.let { request.changeSessionId() }
         val context = SecurityContextHolder.createEmptyContext().also { it.authentication = authentication }
         SecurityContextHolder.setContext(context)
         contexts.saveContext(context, request, response)

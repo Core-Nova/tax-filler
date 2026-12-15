@@ -110,20 +110,25 @@ async function googleSignUp(page: Page, subject: string): Promise<void> {
   await expectSignedInApp(page);
 }
 
-async function expectGoogleLinkPending(page: Page): Promise<void> {
+async function expectGoogleLinkPending(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/login\?.*google=link/);
   await baseExpect(page.getByRole('status')).toContainText('Вече има акаунт с имейла от Google');
   await baseExpect(page.locator('input[name="password"]')).toBeVisible();
+  // the address of the account being linked comes from identity's session (never the query), editable, focus on the password
+  await baseExpect(page.locator('input[name="username"]')).toHaveValue(email);
+  await baseExpect(page.locator('input[name="username"]')).toBeEditable();
+  await baseExpect(page.locator('input[name="password"]')).toBeFocused();
   // the address alone never merges: no Google button while the password proof is pending
   await baseExpect(page.getByRole('link', { name: GOOGLE_BUTTON })).toHaveCount(0);
 }
 
 async function submitPasswordProof(
   page: Page,
-  email: string,
+  email: string | undefined,
   password: string = PASSWORD,
 ): Promise<void> {
-  await page.locator('input[name="username"]').fill(email);
+  // undefined: keep the address the page was filled with
+  if (email !== undefined) await page.locator('input[name="username"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"], form input[type="submit"]').first().click();
 }
@@ -165,11 +170,11 @@ test('3. a matching address is not merged: the password proves the account once,
 
   await startGoogleFromApp(page);
   await mockLogin(page, subject);
-  await expectGoogleLinkPending(page);
+  await expectGoogleLinkPending(page, addressOf(subject));
   await expectNotSignedIn(page, context);
 
-  // a wrong password links nothing
-  await submitPasswordProof(page, addressOf(subject), 'not the password');
+  // a wrong password links nothing (the address is the one the page was filled with)
+  await submitPasswordProof(page, undefined, 'not the password');
   await baseExpect(page.getByRole('alert')).toBeVisible();
   await expectNotSignedIn(page, context);
 
@@ -249,7 +254,7 @@ test('6b. unlink works for an account with a password, and Google then goes to t
   await registerPasswordAccount(request, addressOf(subject));
   await startGoogleFromApp(page);
   await mockLogin(page, subject);
-  await expectGoogleLinkPending(page);
+  await expectGoogleLinkPending(page, addressOf(subject));
   await submitPasswordProof(page, addressOf(subject));
   await expectSignedInApp(page);
 
@@ -268,7 +273,7 @@ test('6b. unlink works for an account with a password, and Google then goes to t
   await forgetBrowser(context);
   await startGoogleFromApp(page);
   await mockLogin(page, subject);
-  await expectGoogleLinkPending(page);
+  await expectGoogleLinkPending(page, addressOf(subject));
   await expectNotSignedIn(page, context);
 });
 
@@ -282,6 +287,9 @@ test('7. a password account links Google from the account screen and returns wit
   await baseExpect(page.getByTestId('signin-google')).toContainText('Не е свързан');
 
   await page.getByTestId('signin-link').click();
+  // identity keeps no session after sign-in (P09), so adding a way in starts with the password at identity
+  await page.waitForURL(/\/login(\?|$)/);
+  await submitPasswordProof(page, user.email);
   await page.getByRole('button', { name: 'Продължи към Google' }).click();
   await mockLogin(page, randomSubject());
 
@@ -290,6 +298,41 @@ test('7. a password account links Google from the account screen and returns wit
     'Google е свързан с профила ти',
   );
   await baseExpect(page.getByTestId('signin-google')).toContainText('Свързан от');
+});
+
+test('7b. an account made with Google deletes itself after signing in at Google again', async ({
+  context,
+}) => {
+  const page = await freshPage(context);
+  const subject = randomSubject();
+  await googleSignUp(page, subject);
+  await openAccount(page);
+  await page.getByTestId('delete-start').click();
+  // no password to type: the proof is a fresh Google sign-in
+  await baseExpect(page.getByTestId('delete-password')).toHaveCount(0);
+  await page.getByTestId('delete-google').click();
+  await page.waitForURL(/\/login\/google\/confirm/);
+  await expectAccessible(page, 'Google confirmation page before deletion');
+  await page.getByRole('button', { name: 'Продължи към Google' }).click();
+
+  // another Google account proves nothing
+  await mockLogin(page, randomSubject());
+  await page.waitForURL(APP_ORIGIN_RE);
+  await baseExpect(page.getByTestId('delete-google-notice')).toContainText('Нищо не е изтрито');
+
+  await page.getByTestId('delete-google').click();
+  await page.getByRole('button', { name: 'Продължи към Google' }).click();
+  await mockLogin(page, subject);
+  await page.waitForURL(APP_ORIGIN_RE);
+  await baseExpect(page.getByTestId('delete-google-confirmed')).toBeVisible();
+  await page.getByTestId('delete-confirm').click();
+  await page.waitForURL(/\/account-deleted/);
+
+  // the Google account no longer signs in to the deleted account: it would make a new one
+  await forgetBrowser(context);
+  await startGoogleFromApp(page);
+  await mockLogin(page, subject);
+  await page.waitForURL(/\/login\/google\/terms/);
 });
 
 test.describe('8. accessibility and keyboard', () => {
@@ -322,7 +365,7 @@ test.describe('8. accessibility and keyboard', () => {
     await forgetBrowser(context);
     await startGoogleFromApp(page);
     await mockLogin(page, subject);
-    await expectGoogleLinkPending(page);
+    await expectGoogleLinkPending(page, addressOf(subject));
     await expectAccessible(page, 'sign-in page, Google link waits for the password');
 
     // link-confirm state 2: the confirmation page of a link started from the account screen
@@ -330,6 +373,8 @@ test.describe('8. accessibility and keyboard', () => {
     await signIn(page, user.email);
     await openAccount(page);
     await page.getByTestId('signin-link').click();
+    await page.waitForURL(/\/login(\?|$)/);
+    await submitPasswordProof(page, user.email);
     await baseExpect(page.getByRole('button', { name: 'Продължи към Google' })).toBeVisible();
     await expectAccessible(page, 'Google link confirmation page');
   });

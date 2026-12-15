@@ -133,6 +133,18 @@ enum class Msg(
         "This link no longer works or is for another account. Start again from the security page.",
     ),
 
+    REAUTH_TITLE("Потвърди, че си ти", "Confirm it is you"),
+    REAUTH_LEAD(
+        "Преди да изтрием акаунта, влез отново с акаунта в Google, свързан с него. " +
+            "След това ще се върнеш в профила, за да потвърдиш изтриването.",
+        "Before we delete the account, sign in again with the Google account linked to it. " +
+            "You will then go back to your account to confirm the deletion.",
+    ),
+    REAUTH_EXPIRED(
+        "Връзката не важи вече. Започни отново от страницата на профила.",
+        "This link no longer works. Start again from the account page.",
+    ),
+
     LOGOUT_TITLE("Изход", "Sign out"),
     LOGOUT_LEAD("Искаш ли да излезеш от профила си?", "Do you want to sign out?"),
     LOGOUT_SUBMIT("Излез", "Sign out"),

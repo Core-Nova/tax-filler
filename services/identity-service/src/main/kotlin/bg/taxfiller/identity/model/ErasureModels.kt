@@ -3,10 +3,14 @@ package bg.taxfiller.identity.model
 import java.time.Instant
 import java.util.UUID
 
-/** Who asks to delete an account: the token's subject, and whether the token was a delegate's (has `act`). */
+/**
+ * Who asks to delete an account: the token's subject, whether the token was a delegate's (has `act`), and the token's
+ * session (`sid`), to which a re-authentication proof is bound.
+ */
 data class DeletionRequester(
     val userId: UUID,
     val delegated: Boolean,
+    val sessionId: String? = null,
 )
 
 /** One expected service and when it confirmed the erasure (null while it has not). */

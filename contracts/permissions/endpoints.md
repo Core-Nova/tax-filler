@@ -150,6 +150,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/deletion` | `account.delete` (in person) | not compared |
+| POST | `/api/v1/account/deletion/reauthentication` | `account.delete` (in person) | not compared |
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
 | GET | `/api/v1/delegations` | `grant.read.own` | not compared |
@@ -338,6 +339,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/password-reset/confirm` | none (anonymous: the reset link token is the proof) | @NoPermission |
 | GET | `/v1/users/me` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/users/me` | `account.delete` (in person) | @Requires |
+| POST | `/v1/users/me/reauthentication` | `account.delete` (in person) | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/v1/users/me/mfa` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/mfa/enrol` | `account.manage` (in person) | @Requires |
@@ -401,6 +403,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/login/google/terms/cancel` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | GET | `/login/google/link` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login/google/link` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| GET | `/login/google/confirm` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/google/confirm` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | GET | `/logout` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | GET | `/.well-known/openid-configuration` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
 | GET | `/oauth2/authorize` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |

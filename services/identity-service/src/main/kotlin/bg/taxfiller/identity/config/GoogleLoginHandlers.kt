@@ -7,6 +7,8 @@ import bg.taxfiller.identity.model.ExternalProvider
 import bg.taxfiller.identity.model.ExternalRefusal
 import bg.taxfiller.identity.model.ExternalSignInOutcome
 import bg.taxfiller.identity.model.PendingExternal
+import bg.taxfiller.identity.model.Reauthenticate
+import bg.taxfiller.identity.service.AccountReauthenticationService
 import bg.taxfiller.identity.service.ExternalSignInAvailability
 import bg.taxfiller.identity.service.ExternalSignInService
 import jakarta.servlet.FilterChain
@@ -37,10 +39,22 @@ class GoogleRedirects(
     fun toAccount(
         response: HttpServletResponse,
         result: String,
+    ) = toSecurityPage(response, "google", result)
+
+    /** The way back of a re-authentication for account deletion: `?deletion=reauthenticated` or a reason. */
+    fun toAccountDeletion(
+        response: HttpServletResponse,
+        result: String,
+    ) = toSecurityPage(response, "deletion", result)
+
+    private fun toSecurityPage(
+        response: HttpServletResponse,
+        param: String,
+        result: String,
     ) = response.sendRedirect(
         UriComponentsBuilder
             .fromUriString("${props.publicBaseUrl.trimEnd('/')}$SECURITY_PATH")
-            .queryParam("google", result)
+            .queryParam(param, result)
             .build()
             .toUriString(),
     )
@@ -77,9 +91,11 @@ class ExternalSignIn(
  * has put Google's sign-in in the session; it never stays there: it is replaced by our account's sign-in, by nothing (an
  * interim state or a refusal), or by the owner's own sign-in again (a link from the account page).
  */
+@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Component
 class GoogleSignInSuccessHandler(
     private val service: ExternalSignInService,
+    private val reauthentication: AccountReauthenticationService,
     private val session: GoogleLoginSession,
     private val authentications: AccountAuthentications,
     private val signIn: ExternalSignIn,
@@ -92,6 +108,14 @@ class GoogleSignInSuccessHandler(
         authentication: Authentication,
     ) {
         val identity = identityOf(authentication)
+        val reauth = session.take(request, Reauthenticate::class.java)
+        if (reauth != null) {
+            // the browser's own sign-in goes back unchanged: a re-authentication proves the person, it signs nobody in
+            authentications.store(request, response, session.previous(request))
+            session.clear(request)
+            redirects.toAccountDeletion(response, reauthentication.confirm(reauth, identity).param)
+            return
+        }
         val accountLink = session.take(request, PendingExternal.LinkFromAccount::class.java)
         if (accountLink != null) {
             finishAccountLink(request, response, accountLink, identity)
@@ -163,6 +187,12 @@ class GoogleSignInFailureHandler(
         val code = (exception as? OAuth2AuthenticationException)?.error?.errorCode ?: "unknown"
         val reason = reasonOf(code)
         log.info("google sign-in failed code={}", code)
+        if (session.take(request, Reauthenticate::class.java) != null) {
+            authentications.store(request, response, session.previous(request))
+            session.clear(request)
+            redirects.toAccountDeletion(response, reason)
+            return
+        }
         val accountLink = session.take(request, PendingExternal.LinkFromAccount::class.java)
         if (accountLink != null) {
             session.resumeOf(request, accountLink.userId)?.let { authentications.store(request, response, it) }
@@ -228,20 +258,22 @@ class GoogleGateFilter(
             mfa.redirectToStepPage(request, response, it)
             return false
         }
-        // only the account page's own start keeps a waiting account link; a plain start drops it
-        if (request.getParameter(PURPOSE) != PURPOSE_LINK) session.clear(request)
+        // only the account page's own starts keep a waiting link or re-authentication; a plain start drops it
+        if (request.getParameter(PURPOSE) !in ACCOUNT_PURPOSES) session.clear(request)
+        val fromAccount = session.fromAccountPage(request)
         val refusal =
             when {
-                session.live(request) !is PendingExternal.LinkFromAccount && adminClient.requested(request, response) ->
+                !fromAccount && adminClient.requested(request, response) ->
                     ExternalRefusal.NOT_ALLOWED.param
                 registrations.findByRegistrationId(GoogleClientRegistrations.REGISTRATION_ID) == null ->
                     GoogleSignInFailureHandler.UNAVAILABLE
                 else -> null
             }
         if (refusal == null) return true
-        if (session.live(request) is PendingExternal.LinkFromAccount) {
+        if (fromAccount) {
+            val reauth = session.live(request) is Reauthenticate
             session.clear(request)
-            redirects.toAccount(response, refusal)
+            if (reauth) redirects.toAccountDeletion(response, refusal) else redirects.toAccount(response, refusal)
         } else {
             redirects.toLogin(response, "error=$refusal")
         }
@@ -254,6 +286,8 @@ class GoogleGateFilter(
         const val PAGES = "/login/google"
         const val PURPOSE = "purpose"
         const val PURPOSE_LINK = "link"
+        const val PURPOSE_CONFIRM = "confirm"
+        private val ACCOUNT_PURPOSES = setOf(PURPOSE_LINK, PURPOSE_CONFIRM)
         private val PREFIXES = listOf("/oauth2/authorization/", "/login/oauth2/", PAGES)
     }
 }

@@ -10,6 +10,7 @@ import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
 import bg.taxfiller.identity.config.MfaLoginSession
 import bg.taxfiller.identity.config.SecurityHeaders
+import bg.taxfiller.identity.config.SignInSessionEnd
 import bg.taxfiller.identity.config.TokenExchangeTools
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.messaging.LoginFailureReason
@@ -76,6 +77,8 @@ class SecurityConfig(
             .oidc(Customizer.withDefaults())
             // the delegation token exchange (RFC 8693, PV10): our converter and provider come before the built-in ones
             .tokenEndpoint { it.accessTokenRequestConverter(DelegationExchangeConverter()).authenticationProvider(exchangeProvider) }
+            // the client holds the sign-in once it has its code: identity's browser session ends there (P09, no silent re-sign-in)
+            .authorizationEndpoint { it.authorizationResponseHandler(SignInSessionEnd()) }
         http
             .exceptionHandling {
                 it.defaultAuthenticationEntryPointFor(
@@ -123,6 +126,10 @@ class SecurityConfig(
                     .permitAll()
                     // GS05: the terms page of a Google sign-up; its only state is the interim one in this session
                     .requestMatchers(GoogleGateFilter.PAGES + "/terms", GoogleGateFilter.PAGES + "/terms/cancel")
+                    .permitAll()
+                    // the re-authentication step before deleting an account without a password: its ticket and the Google
+                    // account linked to that ticket's account are the proof, so it needs no identity session
+                    .requestMatchers(GoogleGateFilter.PAGES + "/confirm")
                     .permitAll()
                     .anyRequest()
                     .authenticated()

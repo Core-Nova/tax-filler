@@ -161,7 +161,11 @@ minimum, override the flag in admin-service with one of the registry's `variants
 - Consumer-driven contract tests (Pact): the client's expectations of the BFF,
   and the BFF's expectations of each service.
 - Session security tests: cookie flags, CSRF, session fixation, logout
-  invalidation.
+  invalidation, idle and absolute timeouts (user and admin). `test/csrfRoutes.test.ts` walks the whole route
+  table (every optional part wired) and fails when a POST, PUT, PATCH or DELETE route answers a live cookie
+  session without `x-csrf-token` with anything but 403 `csrf_token_invalid`; the anonymous routes are an
+  explicit list with reasons (a signed webhook would go there with its signature test). Review: P09,
+  `docs/security/session-review-2026-12.md`.
 - Acting-context tests: an accountant session can never reach a client without
   a successful exchange; switching clients drops the previous acting token.
 - Resilience tests with downstream faults injected (timeouts, 5xx).
@@ -169,9 +173,12 @@ minimum, override the flag in admin-service with one of the registry's `variants
 ## Account and privacy routes (M13, M14)
 
 `routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
-`DELETE /api/v1/account/sessions/:id`, `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys the
-BFF session), `POST /api/v1/account/deletion` (`{password}`; on 202 destroys the BFF session; identity's codes
-`wrong_password`, `too_many_attempts`, `owner_in_person_required` pass through) and
+`DELETE /api/v1/account/sessions/:id` (also ends the BFF sessions of that identity session, matched on the `sid` the
+callback keeps), `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys every BFF session of the person, all
+devices: the stores keep a per-person index, `SessionStore.sessionsOf`), `POST /api/v1/account/deletion` (`{password}`, or `{}` for an account without a password after
+`POST /api/v1/account/deletion/reauthentication`, whose identity address is checked like the link address: issuer origin,
+path `/login/google/confirm`; on 202 destroys every BFF session of the person; identity's codes `wrong_password`,
+`reauthentication_required`, `too_many_attempts`, `owner_in_person_required` pass through) and
 `GET /api/v1/account/export`. The export asks the five services for `GET /v1/users/me/export` with the user's own
 token, all at once, joins the answers (`services/accountExport.ts`, `accountExportShape.ts`) and sends one JSON
 attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 502 `export_incomplete` with

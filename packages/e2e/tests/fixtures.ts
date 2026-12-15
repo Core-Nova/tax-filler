@@ -26,7 +26,8 @@ function escapeRegExp(text: string): string {
  */
 export async function linkTokenFromMail(email: string, path: string): Promise<string> {
   const pattern = new RegExp(`${escapeRegExp(path)}\\?token=([A-Za-z0-9_-]+)`);
-  for (let i = 0; i < 40; i += 1) {
+  // Up to 30 s: under parallel runs on a freshly started stack the outbox and the mail hop can take over 10 s.
+  for (let i = 0; i < 120; i += 1) {
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
     const list = (await res.json()) as { messages?: { ID: string }[] };
     for (const { ID } of list.messages ?? []) {

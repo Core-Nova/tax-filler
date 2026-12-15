@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
 import type { BuildInfo } from './models/version.js';
 import { type OidcClient, newPkce } from './oidc.js';
-import { type Session, type SessionStore, randomId } from './session.js';
+import { type Session, type SessionStore, endSessionsOf, randomId } from './session.js';
 import {
   type SessionRefresher,
   SessionRefreshBusyError,
@@ -67,7 +67,7 @@ export interface Deps {
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
-  account?: Omit<AccountDeps, 'endSession'>;
+  account?: Omit<AccountDeps, 'endAllSessions' | 'endSessionsOf'>;
   /** Invitations, grants and "acting as" a client (PV10); when absent those routes do not exist. */
   delegation?: DelegationDeps;
   /** The firm workspace `/api/firm/v1` (AX13): screens, me, firm and records; when absent those routes do not exist. */
@@ -282,7 +282,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.account) {
     registerAccountRoutes(app, {
       ...deps.account,
-      endSession: (req, reply) => destroySession(reply, req.auth?.session?.id),
+      endAllSessions: async (req, reply) => {
+        if (req.auth) await endSessionsOf(store, req.auth.userId);
+        await destroySession(reply, req.auth?.session?.id);
+      },
+      endSessionsOf: async (userId, sid) => {
+        await endSessionsOf(store, userId, sid);
+      },
     });
   }
   registerPasswordResetRoutes(app, oidc);
@@ -330,6 +336,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         csrfToken: randomId(24),
         createdAt: now(),
         lastSeenAt: now(),
+        ...(identity.sid ? { sid: identity.sid } : {}),
       };
     } catch (e) {
       req.log.warn({ err: (e as Error).message }, 'code exchange failed');
@@ -344,7 +351,18 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.post('/api/v1/auth/logout', async (req, reply) => {
-    if (req.auth?.via === 'cookie') await destroySession(reply, req.auth.session?.id);
+    if (req.auth?.via !== 'cookie') return reply.code(204).send();
+    const { session, token } = req.auth;
+    // identity's side of this sign-in ends too (its refresh token, its entry under "Your devices"); best effort: the
+    // BFF session goes either way, and with it the only copy of the refresh token
+    if (session?.sid && deps.account) {
+      const ended = await deps.account.account
+        .revokeSession(token, session.sid)
+        .catch(() => undefined);
+      if (!ended?.ok)
+        req.log.warn({ userId: req.auth.userId }, 'identity session not ended at sign-out');
+    }
+    await destroySession(reply, session?.id);
     return reply.code(204).send();
   });
 

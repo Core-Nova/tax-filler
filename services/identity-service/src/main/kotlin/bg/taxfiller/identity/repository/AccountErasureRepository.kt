@@ -101,6 +101,15 @@ class AccountErasureRepository(
     companion object {
         /** Every table that holds rows of one account and goes with it; `AccountDeletionTest` checks no table with `user_id` is missing. */
         val DEPENDENT_TABLES =
-            listOf("one_time_token", "consent", "user_totp", "recovery_code", "role_assignment", "known_device", "external_identity")
+            listOf(
+                "one_time_token",
+                "consent",
+                "user_totp",
+                "recovery_code",
+                "role_assignment",
+                "known_device",
+                "external_identity",
+                "account_reauthentication",
+            )
     }
 }

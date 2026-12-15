@@ -11,8 +11,10 @@ export interface AccountDeps {
   export: AccountExportService;
   /** "Who saw my data" (audit-service); when absent the route does not exist. */
   dataAccess?: DataAccessService;
-  /** Ends the BFF session of the request and clears its cookie (after sign-out everywhere or deletion). */
-  endSession: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  /** Ends every BFF session of the caller, this one included (after sign-out everywhere or deletion). */
+  endAllSessions: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  /** Ends the BFF sessions of [userId] that belong to identity session [sid] (after "sign out" of one device). */
+  endSessionsOf: (userId: string, sid: string) => Promise<void>;
 }
 
 /** Sends a service outcome: the value as JSON, or the failure as a problem. Nothing is logged. */
@@ -22,7 +24,10 @@ function send<T>(req: FastifyRequest, reply: FastifyReply, outcome: Outcome<T>) 
   return reply.code(outcome.status).send(outcome.value);
 }
 
-function registerSessionRoutes(app: FastifyInstance, { account, endSession }: AccountDeps): void {
+function registerSessionRoutes(
+  app: FastifyInstance,
+  { account, endAllSessions, endSessionsOf }: AccountDeps,
+): void {
   app.get('/api/v1/account/sessions', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     return send(req, reply, await account.sessions(req.auth.token));
@@ -32,14 +37,17 @@ function registerSessionRoutes(app: FastifyInstance, { account, endSession }: Ac
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = SessionParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'session_not_found', 'Not found');
-    return send(req, reply, await account.revokeSession(req.auth.token, params.data.id));
+    const outcome = await account.revokeSession(req.auth.token, params.data.id);
+    // the BFF session of that device ends now, not when its access token runs out
+    if (outcome.ok) await endSessionsOf(req.auth.userId, params.data.id);
+    return send(req, reply, outcome);
   });
 
-  // identity ends every session, this one too: the BFF session goes with it
+  // identity ends every session, this one too: every BFF session of the person goes with it
   app.post('/api/v1/account/sessions/sign-out-everywhere', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const outcome = await account.signOutEverywhere(req.auth.token);
-    if (outcome.ok) await endSession(req, reply);
+    if (outcome.ok) await endAllSessions(req, reply);
     return send(req, reply, outcome);
   });
 }
@@ -61,7 +69,16 @@ function registerSignInMethodRoutes(app: FastifyInstance, { account }: AccountDe
   });
 }
 
-function registerDeletionRoute(app: FastifyInstance, { account, endSession }: AccountDeps): void {
+function registerDeletionRoute(
+  app: FastifyInstance,
+  { account, endAllSessions }: AccountDeps,
+): void {
+  // an account without a password confirms with Google first; identity binds the proof to this session's token
+  app.post('/api/v1/account/deletion/reauthentication', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.startReauthentication(req.auth.token));
+  });
+
   // POST, not DELETE with a body: some proxies drop DELETE bodies, and the password must arrive
   app.post('/api/v1/account/deletion', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
@@ -70,7 +87,7 @@ function registerDeletionRoute(app: FastifyInstance, { account, endSession }: Ac
     const outcome = await account.deleteAccount(req.auth.token, body.data.password);
     if (outcome.ok) {
       req.log.info({ userId: req.auth.userId }, 'account deletion accepted');
-      await endSession(req, reply);
+      await endAllSessions(req, reply);
     }
     return send(req, reply, outcome);
   });

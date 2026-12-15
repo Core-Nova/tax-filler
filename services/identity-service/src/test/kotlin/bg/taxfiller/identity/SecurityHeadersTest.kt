@@ -2,6 +2,7 @@ package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.SessionCookieCustomizer
 import bg.taxfiller.security.Role
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -125,8 +126,10 @@ class SecurityHeadersTest : IdentityTestBase() {
     private fun cookieFor(
         issuer: String,
         secure: Boolean? = null,
+        name: String? = null,
     ): TomcatServletWebServerFactory {
         val factory = TomcatServletWebServerFactory()
+        factory.session.cookie.name = name
         factory.session.cookie.secure = !(secure ?: false) // start from the opposite so the choice is visible
         SessionCookieCustomizer(props.copy(issuer = issuer, cookieSecure = secure)).customize(factory)
         return factory
@@ -142,6 +145,15 @@ class SecurityHeadersTest : IdentityTestBase() {
             httpOnly shouldBe true
             sameSite shouldBe SameSite.LAX
         }
+    }
+
+    @Test
+    fun `a __Host- cookie name needs a Secure cookie, or identity does not start (P09)`() {
+        cookieFor("https://id.example.test", name = "__Host-identity").session.cookie.secure shouldBe true
+        cookieFor("http://localhost:8081", secure = true, name = "__Host-identity").session.cookie.secure shouldBe true
+        shouldThrow<IllegalStateException> { cookieFor("http://localhost:8081", name = "__Host-identity") }
+        shouldThrow<IllegalStateException> { cookieFor("https://id.example.test", secure = false, name = "__Host-identity") }
+        cookieFor("http://localhost:8081", name = "identity_session").session.cookie.secure shouldBe false
     }
 }
 

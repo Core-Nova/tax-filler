@@ -13,7 +13,7 @@ data class LegalLinks(
 
 /**
  * The Google pages (GS08): the "Sign in with Google" button, the terms page of a Google sign-up and the confirmation page of a
- * link started from the account page. No script and no inline style (the CSP); the G mark is inline SVG with fill attributes.
+ * link started from the account page, and the re-authentication step before deleting an account without a password. No script and no inline style (the CSP); the G mark is inline SVG with fill attributes.
  */
 object GooglePages {
     /**
@@ -36,6 +36,7 @@ object GooglePages {
     const val START_PATH = "/oauth2/authorization/google"
     const val TERMS_PATH = "/login/google/terms"
     const val LINK_PATH = "/login/google/link"
+    const val CONFIRM_PATH = "/login/google/confirm"
 
     /** A plain link (keyboard and screen reader friendly), drawn after the password form with an "or" between them. */
     fun button(lang: PageLang): String =
@@ -93,6 +94,43 @@ object GooglePages {
             """.trimIndent()
         return PageLayout.render(lang, Msg.LINK_TITLE.text(lang), body)
     }
+
+    /**
+     * The step before a re-authentication for account deletion goes to Google. Nothing is deleted here: the person comes back
+     * to the account page and confirms the deletion there.
+     */
+    fun confirm(
+        lang: PageLang,
+        csrf: CsrfToken,
+        ticket: String,
+        cancelUrl: String,
+    ): String {
+        val body =
+            """
+            <p class="lead">${esc(Msg.REAUTH_LEAD.text(lang))}</p>
+            <form method="post" action="$CONFIRM_PATH">
+              ${csrfField(csrf)}
+              <input type="hidden" name="ticket" value="${esc(ticket)}">
+              <button class="btn-google" type="submit">$G_MARK<span>${esc(Msg.LINK_SUBMIT.text(lang))}</span></button>
+            </form>
+            <div class="divider"><a class="btn btn-secondary" href="${esc(cancelUrl)}">${esc(Msg.CANCEL.text(lang))}</a></div>
+            """.trimIndent()
+        return PageLayout.render(lang, Msg.REAUTH_TITLE.text(lang), body)
+    }
+
+    /** A re-authentication ticket that is used, run out or replaced by a newer one. */
+    fun confirmExpired(
+        lang: PageLang,
+        cancelUrl: String,
+    ): String =
+        PageLayout.render(
+            lang,
+            Msg.REAUTH_TITLE.text(lang),
+            """
+            ${alert(lang, Msg.REAUTH_EXPIRED.text(lang))}
+            <a class="btn btn-secondary" href="${esc(cancelUrl)}">${esc(Msg.CANCEL.text(lang))}</a>
+            """.trimIndent(),
+        )
 
     /** A link ticket that is used, run out, or belongs to another account. */
     fun linkExpired(

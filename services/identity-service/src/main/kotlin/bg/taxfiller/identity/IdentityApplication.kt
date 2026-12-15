@@ -148,6 +148,8 @@ data class IdentityProperties(
         val clientSecret: String = "",
         val pendingMinutes: Long = 10,
         val linkTicketMinutes: Long = 10,
+        /** How long a fresh Google sign-in counts as proof for deleting an account without a password. */
+        val reauthMinutes: Long = 5,
         val connectTimeout: java.time.Duration = java.time.Duration.ofSeconds(5),
         val readTimeout: java.time.Duration = java.time.Duration.ofSeconds(10),
         val termsUrl: String = "",

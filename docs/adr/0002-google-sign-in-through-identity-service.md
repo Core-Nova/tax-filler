@@ -77,6 +77,24 @@ password, if any). A new account's address is the Google address at the moment i
 - Tests use an in-process fake provider; the dev stack can use an optional mock OIDC container. Real Google is
   never called in tests.
 
+## Follow-ups
+
+- **Deleting an account without a password (done 2026-12-15).** Account deletion asks for the current password, which a
+  Google-made account does not have. Chosen: a fresh sign-in of the **linked Google account**, recorded by identity-service. The
+  owner asks for a one-use ticket with their own token (`POST /v1/users/me/reauthentication`, bound to the token's `sid`), opens
+  `/login/google/confirm`, posts the form (CSRF) and signs in at Google (`prompt=select_account`). The proof is recorded only when
+  Google's `sub` is the one linked to that account and `email_verified` is true; it lives 5 minutes, is taken once, and only
+  by a `DELETE /v1/users/me` from the same session. The browser's identity sign-in is put back unchanged: the round trip signs
+  nobody in. Rejected: an **e-mail confirmation link**. It would turn the synchronous deletion into a two-step asynchronous one,
+  need a new notification-service template, and prove only control of the mailbox (already the basis of the password reset),
+  not of the sign-in method the account actually uses. Google may let an open Google session pass without a new password;
+  the account chooser is the person's deliberate act, and the proof is bound to the session that asked [verify whether Google
+  honours `max_age` for a stricter check].
+- **Linking from the account page needs the password each time (2026-12-15, P09).** identity now ends its browser session
+  once the client has its code (no single sign-on behind the BFF; see `docs/security/session-review-2026-12.md`). The
+  "identity session of the same account" that the account-page link requires is therefore always a fresh password sign-in
+  at identity, which is a stronger proof than before; the ticket and the CSRF form post are unchanged.
+
 ## Alternatives considered
 
 - **Let the BFF or the apps talk to Google directly** and accept Google ID tokens downstream: two issuers to check in

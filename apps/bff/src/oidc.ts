@@ -12,6 +12,8 @@ export interface TokenSet {
 export interface Identity {
   userId: string;
   roles: string[];
+  /** identity's session id (`sid`): which signed-in session of the person the token belongs to. */
+  sid?: string;
 }
 
 /** What the BFF needs from the identity provider. An interface so tests can substitute it. */
@@ -130,7 +132,8 @@ export class HttpOidcClient implements OidcClient {
     const roles = Array.isArray(payload['roles'])
       ? payload['roles'].filter((r): r is string => typeof r === 'string')
       : [];
-    return { userId: payload.sub, roles };
+    const sid = typeof payload['sid'] === 'string' ? payload['sid'] : undefined;
+    return { userId: payload.sub, roles, ...(sid ? { sid } : {}) };
   }
 
   register(email: string, password: string) {
