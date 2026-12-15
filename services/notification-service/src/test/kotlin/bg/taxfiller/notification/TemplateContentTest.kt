@@ -39,6 +39,7 @@ class TemplateContentTest {
                 "sign_in_method_changed",
                 "document_ready",
                 "return_unfinished",
+                "deadline_reminder",
                 "notification_digest",
             )
     }

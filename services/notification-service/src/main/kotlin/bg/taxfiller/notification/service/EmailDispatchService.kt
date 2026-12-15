@@ -5,6 +5,7 @@ import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.entity.MessageLogEntity
 import bg.taxfiller.notification.model.EmailDeliveryException
 import bg.taxfiller.notification.model.EmailRequest
+import bg.taxfiller.notification.model.MessageBusyException
 import bg.taxfiller.notification.model.MessageStatus
 import bg.taxfiller.notification.model.OutgoingEmail
 import bg.taxfiller.notification.model.RefusedException
@@ -13,6 +14,7 @@ import bg.taxfiller.notification.repository.MessageLogRepository
 import bg.taxfiller.notification.repository.Outcome
 import org.slf4j.LoggerFactory
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 
 /** What the dispatch service hands a finished email to: the provider, the usage events and the send policy. */
@@ -47,7 +49,19 @@ class EmailDispatchService(
             log.info("message already handled id={}", request.messageId)
             return
         }
-        messageLog.recordAttempt(request.messageId, now)
+        if (!messageLog.claim(request.messageId, now, now.plus(LEASE))) {
+            log.info("message is being sent by another delivery id={}", request.messageId)
+            throw MessageBusyException()
+        }
+        try {
+            process(request)
+        } catch (e: RuntimeException) {
+            messageLog.release(request.messageId)
+            throw e
+        }
+    }
+
+    private fun process(request: EmailRequest) {
         val email =
             try {
                 composer.compose(request)
@@ -70,10 +84,11 @@ class EmailDispatchService(
     /** Called when the queue gives up on a message after its last delivery. */
     fun giveUp(messageId: String) {
         val before = messageLog.find(messageId)
+        // a message that already ended (sent, refused) keeps its result
+        if (before != null && MessageStatus.fromCode(before.status).isFinal) return
         messageLog.finish(messageId, MessageStatus.DEAD, Outcome(failure = "gave_up"), clock.instant())
         log.error("message given up id={}", messageId)
-        // a message that already ended (sent, refused) is not reported as failed
-        if (before != null && !MessageStatus.fromCode(before.status).isFinal) events.failed(before.template)
+        if (before != null) events.failed(before.template)
     }
 
     /** The address is suppressed or the account unsubscribed: nothing is sent, the log says why (a code, no address). */
@@ -121,6 +136,8 @@ class EmailDispatchService(
     )
 
     private companion object {
+        /** How long a delivery may hold a message before another one may take it over (a replica that died mid-send). */
+        val LEASE: Duration = Duration.ofSeconds(60)
         const val MAX_LOGGED = 64
         const val MAX_LOCALE = 8
     }

@@ -1,8 +1,14 @@
 package bg.taxfiller.filing.config
 
+import bg.taxfiller.filing.client.ClientCredentialsTokenSource
 import bg.taxfiller.filing.client.EmailRequester
 import bg.taxfiller.filing.client.NatsEmailRequester
+import bg.taxfiller.filing.client.NoServiceToken
+import bg.taxfiller.filing.client.TaxEngineDeadlineSource
 import bg.taxfiller.filing.event.ReminderScheduler
+import bg.taxfiller.filing.model.DeadlineSource
+import bg.taxfiller.filing.model.ServiceTokenSource
+import bg.taxfiller.filing.service.DeadlineReminderService
 import bg.taxfiller.filing.service.ReminderService
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
@@ -13,6 +19,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.EnableScheduling
+import org.springframework.web.client.RestClient
+import java.time.Clock
 import java.time.Duration
 
 /**
@@ -34,6 +42,20 @@ data class ReminderProperties(
     val batchSize: Int = 200,
     val sweepIntervalMs: Long = 3_600_000,
     val schedulerEnabled: Boolean = true,
+    /** The flag `email.deadline_reminders`: reminders before the filing deadline (O07). Also needs [enabled]. */
+    val deadlineEnabled: Boolean = false,
+    /** Days before the deadline at which a reminder goes out; the nearest one already reached is sent. */
+    val deadlineOffsetsDays: List<Int> = listOf(30, 7, 1),
+    /** The rule of tax-engine's deadlines whose date is the filing deadline of the annual return. */
+    val deadlineRuleKey: String = "annual_personal_return",
+    val deadlineZone: String = "Europe/Sofia",
+    val deadlineWindowFromHour: Int = 8,
+    val deadlineWindowToHour: Int = 20,
+    /** filing-service's own client for tax-engine (client credentials); blank: no deadline, so no reminder. */
+    val engineTokenUrl: String = "",
+    val engineClientId: String = "taxfiller-filing-service",
+    val engineClientSecret: String = "",
+    val engineScope: String = "",
 )
 
 @Configuration
@@ -48,6 +70,30 @@ class ReminderConfig {
         notifyPublisher: JetStreamCommandPublisher,
         json: ObjectMapper,
     ): EmailRequester = NatsEmailRequester(notifyPublisher, json)
+
+    @Bean
+    fun serviceTokenSource(
+        props: ReminderProperties,
+        clock: Clock,
+    ): ServiceTokenSource =
+        if (props.engineTokenUrl.isBlank() || props.engineClientSecret.isBlank()) {
+            NoServiceToken()
+        } else {
+            ClientCredentialsTokenSource(
+                RestClient.builder().baseUrl(props.engineTokenUrl).build(),
+                props.engineClientId,
+                props.engineClientSecret,
+                props.engineScope,
+                clock,
+            )
+        }
+
+    @Bean
+    fun deadlineSource(
+        filing: bg.taxfiller.filing.FilingProperties,
+        props: ReminderProperties,
+        tokens: ServiceTokenSource,
+    ): DeadlineSource = TaxEngineDeadlineSource(RestClient.builder().baseUrl(filing.engineUrl).build(), tokens, props.deadlineRuleKey)
 }
 
 @Configuration
@@ -55,5 +101,8 @@ class ReminderConfig {
 @ConditionalOnProperty(prefix = "taxfiller.filing.reminders", name = ["scheduler-enabled"], havingValue = "true", matchIfMissing = true)
 class ReminderSchedulingConfig {
     @Bean
-    fun reminderScheduler(reminders: ReminderService): ReminderScheduler = ReminderScheduler(reminders)
+    fun reminderScheduler(
+        reminders: ReminderService,
+        deadlineReminders: DeadlineReminderService,
+    ): ReminderScheduler = ReminderScheduler(reminders, deadlineReminders)
 }

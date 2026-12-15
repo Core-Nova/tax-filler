@@ -52,14 +52,22 @@ class JdbcMessageLogRepository(
             .optional()
             .orElse(null)
 
-    override fun recordAttempt(
+    override fun claim(
         messageId: String,
         now: Instant,
-    ) {
+        until: Instant,
+    ): Boolean =
         jdbc
-            .sql("update message_log set attempts = attempts + 1, updated_at = ? where message_id = ?")
-            .params(utc(now), messageId)
-            .update()
+            .sql(
+                """
+                update message_log set attempts = attempts + 1, updated_at = ?, claimed_until = ?
+                 where message_id = ? and status in ('pending', 'failed') and (claimed_until is null or claimed_until <= ?)
+                """.trimIndent(),
+            ).params(utc(now), utc(until), messageId, utc(now))
+            .update() == 1
+
+    override fun release(messageId: String) {
+        jdbc.sql("update message_log set claimed_until = null where message_id = ?").param(messageId).update()
     }
 
     override fun finish(
@@ -69,8 +77,9 @@ class JdbcMessageLogRepository(
         now: Instant,
     ) {
         jdbc
-            .sql("update message_log set status = ?, provider_id = ?, failure = ?, updated_at = ? where message_id = ?")
-            .params(status.code, detail.providerId, detail.failure, utc(now), messageId)
+            .sql(
+                "update message_log set status = ?, provider_id = ?, failure = ?, updated_at = ?, claimed_until = null where message_id = ?",
+            ).params(status.code, detail.providerId, detail.failure, utc(now), messageId)
             .update()
     }
 

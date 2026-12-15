@@ -1,6 +1,7 @@
 package bg.taxfiller.filing.repository
 
 import bg.taxfiller.filing.model.IdleCase
+import bg.taxfiller.filing.model.OpenCase
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.Timestamp
@@ -72,4 +73,27 @@ class ReminderRepository(
                     rs.getTimestamp("updated_at").toInstant(),
                 )
             }.list()
+
+    /** The tax years that have an open (`in_progress`) case. */
+    fun openTaxYears(): List<Int> =
+        jdbc.sql("select distinct tax_year from tax_case where status = 'in_progress' order by tax_year").query(Int::class.java).list()
+
+    /** Open cases of [taxYear] with no `reminder_log` row of [kind] at [marker] or later (so claimed ones never fill a batch). */
+    fun openCasesUnclaimed(
+        taxYear: Int,
+        kind: String,
+        marker: Instant,
+        limit: Int,
+    ): List<OpenCase> =
+        jdbc
+            .sql(
+                """
+                select c.id, c.taxpayer_id from tax_case c
+                 where c.status = 'in_progress' and c.tax_year = ?
+                   and not exists (select 1 from reminder_log r where r.subject = c.id and r.kind = ? and r.marker >= ?)
+                 order by c.id limit ?
+                """.trimIndent(),
+            ).params(taxYear, kind, Timestamp.from(marker), limit)
+            .query { rs, _ -> OpenCase(rs.getObject("id", UUID::class.java), rs.getObject("taxpayer_id", UUID::class.java), taxYear) }
+            .list()
 }

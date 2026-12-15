@@ -1,0 +1,100 @@
+package bg.taxfiller.filing
+
+import bg.taxfiller.filing.client.ClientCredentialsTokenSource
+import bg.taxfiller.filing.client.NoServiceToken
+import bg.taxfiller.filing.client.TaxEngineDeadlineSource
+import bg.taxfiller.filing.model.DeadlineUnavailableException
+import com.sun.net.httpserver.HttpServer
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.web.client.RestClient
+import java.net.InetSocketAddress
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+
+/** O07: the deadline read from tax-engine's rule pack over HTTP, with a client credentials token. */
+class TaxEngineDeadlineSourceTest {
+    private lateinit var server: HttpServer
+    private val seenAuth = mutableListOf<String?>()
+    private var tokenCalls = 0
+    private val pack =
+        """{"deadlines":[{"ruleKey":"vat_return_monthly","period":"2026-01","due":"2026-02-14"},
+           {"ruleKey":"annual_personal_return","period":"2026","due":"2027-04-30"}]}"""
+
+    @BeforeEach
+    fun start() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/token") {
+            tokenCalls++
+            val body = """{"access_token":"t$tokenCalls","expires_in":300}""".toByteArray()
+            it.responseHeaders.add("Content-Type", "application/json")
+            it.sendResponseHeaders(200, body.size.toLong())
+            it.responseBody.use { out -> out.write(body) }
+        }
+        server.createContext("/v1/2026/deadlines") {
+            seenAuth.add(it.requestHeaders.getFirst("Authorization"))
+            val body = pack.toByteArray()
+            it.responseHeaders.add("Content-Type", "application/json")
+            it.sendResponseHeaders(200, body.size.toLong())
+            it.responseBody.use { out -> out.write(body) }
+        }
+        server.start()
+    }
+
+    @AfterEach
+    fun stop() = server.stop(0)
+
+    private fun client() = RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build()
+
+    private val clock =
+        object : java.time.Clock() {
+            var now: Instant = Instant.parse("2027-01-01T00:00:00Z")
+
+            override fun getZone() = java.time.ZoneOffset.UTC
+
+            override fun withZone(zone: java.time.ZoneId?): java.time.Clock = this
+
+            override fun instant(): Instant = now
+        }
+
+    @Test
+    fun `the annual return date is read from the rule pack with the service token, which is reused until it is stale`() {
+        val tokens =
+            ClientCredentialsTokenSource(
+                client().mutate().baseUrl("http://127.0.0.1:${server.address.port}/token").build(),
+                "c",
+                "s",
+                "",
+                clock,
+            )
+        val source = TaxEngineDeadlineSource(client(), tokens, "annual_personal_return")
+        source.filingDeadline(2026) shouldBe LocalDate.parse("2027-04-30")
+        source.filingDeadline(2026) shouldBe LocalDate.parse("2027-04-30")
+        tokenCalls shouldBe 1
+        seenAuth shouldBe listOf("Bearer t1", "Bearer t1")
+        clock.now = clock.now.plus(Duration.ofSeconds(280))
+        source.filingDeadline(2026)
+        tokenCalls shouldBe 2
+    }
+
+    @Test
+    fun `a year without a pack has no deadline, an unknown rule has none, a missing client is unavailable`() {
+        val tokens =
+            ClientCredentialsTokenSource(
+                client().mutate().baseUrl("http://127.0.0.1:${server.address.port}/token").build(),
+                "c",
+                "s",
+                "",
+                clock,
+            )
+        TaxEngineDeadlineSource(client(), tokens, "annual_personal_return").filingDeadline(2031) shouldBe null
+        TaxEngineDeadlineSource(client(), tokens, "no_such_rule").filingDeadline(2026) shouldBe null
+        shouldThrow<DeadlineUnavailableException> {
+            TaxEngineDeadlineSource(client(), NoServiceToken(), "annual_personal_return").filingDeadline(2026)
+        }.code shouldBe "no_service_client"
+    }
+}

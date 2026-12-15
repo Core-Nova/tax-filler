@@ -29,6 +29,7 @@ class TemplateCategoryTest {
         templates.filter { it.category.optional }.map { it.name }.shouldContainExactlyInAnyOrder(
             "document_ready",
             "return_unfinished",
+            "deadline_reminder",
             "notification_digest",
         )
         templates.filter { it.name.endsWith("_invitation") }.all { it.category == EmailCategory.TRANSACTIONAL } shouldBe true

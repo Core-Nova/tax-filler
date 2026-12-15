@@ -682,7 +682,7 @@ operations:
   filingService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
-    title: filing-service asks for reminder e-mails (templates `document_ready` when a document waits for checking, at most one an hour per person, and `return_unfinished` after 3 and 10 days without a change; link only; U08, U09)
+    title: filing-service asks for reminder e-mails (templates `document_ready` when a document waits for checking, at most one an hour per person, and `return_unfinished` after 3 and 10 days without a change; link only; U08, U09; and `deadline_reminder` at 30, 7 and 1 days before the filing deadline, date and link only, O07)
   notificationService_receiveEmailRequested:
     action: receive
     channel: { $ref: '#/channels/notifyEmailRequested' }

@@ -67,5 +67,8 @@ class RefusedException(
 /** Sending failed after all in-process retries; the message goes back to the queue. No cause text on purpose. */
 class EmailDeliveryException : RuntimeException("email delivery failed")
 
+/** Another delivery of the same message is sending it right now; the queue tries again later. */
+class MessageBusyException : RuntimeException("message is being sent")
+
 /** A command that is not valid JSON of the expected shape; nothing useful can be logged or retried. */
 class MalformedCommandException : RuntimeException("malformed command")

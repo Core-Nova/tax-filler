@@ -139,6 +139,10 @@ Mailpit and identity-service only. `/dev/templates` needs the `dev` Spring profi
 
 - Idempotent by `messageId`: the `message_log` row is the guard; a redelivery of a sent, refused or
   dead message does nothing.
+- A delivery holds a 60 s lease on the message (`claimed_until`): an overlapping delivery of the same id (replica, redelivery,
+  duplicate publish) gets `MessageBusyException` and is retried later, so one e-mail leaves. One duplicate remains possible and is
+  accepted: a crash after the provider took the mail and before `sent` was written is sent again after the lease (notices: after
+  10 minutes). `IdempotentDeliveryTest` covers both.
 - A refused request (unknown template, bad locale, parameter not allowed, bad link) is logged as
   `refused` and acknowledged: retrying cannot help.
 - A provider failure is retried in process (3 attempts, doubling waits), then the message returns

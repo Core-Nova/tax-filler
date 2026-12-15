@@ -23,6 +23,7 @@ class AccountAndReminderTemplatesTest {
             "sign_in_method_changed" to listOf("date", "link"),
             "document_ready" to listOf("link"),
             "return_unfinished" to listOf("link"),
+            "deadline_reminder" to listOf("date", "link"),
         )
 
     private fun render(
@@ -70,7 +71,7 @@ class AccountAndReminderTemplatesTest {
 
     @Test
     fun `the reminders do not say what the document or the return contains`() {
-        listOf("document_ready", "return_unfinished").forEach { name ->
+        listOf("document_ready", "return_unfinished", "deadline_reminder").forEach { name ->
             TemplateLocale.entries.forEach { locale ->
                 val out = render(name, locale)
                 listOf("EGN", "ЕГН", "salary", "заплата", "employer", "работодател").forEach { out.text shouldNotContain it }

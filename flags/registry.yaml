@@ -49,6 +49,14 @@ flags:
     client: false
     removeBy: '2027-06-30'
 
+  email.deadline_reminders:
+    description: E-mail reminders at set days before the filing deadline for people whose return is not filed (filing-service sweep; the date comes from tax-engine)
+    owner: notification
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-06-30'
+
   cookies.consent_banner:
     description: Cookie consent banner in the web app
     owner: client

@@ -324,3 +324,17 @@ type, value or amount) through `EmailRequester` (NATS, `NOTIFY` stream). Off unl
 idempotent: `document_ready` at most once an hour per taxpayer (`ProposalIntake` calls `DocumentReminders` after a pending proposal is
 stored); `return_unfinished` for an `in_progress` case unchanged 3 days and again 10 days (not once idle 30 days), once per last
 change, found by `ReminderScheduler` (hourly). A publish that fails releases its claim. Test: `ReminderTest` (fake clock).
+
+### Deadline reminders (O07)
+
+`DeadlineReminderService` (same scheduler tick) sends template `deadline_reminder` (params `date`, `link`; reason `return.deadline_<n>d`) to the owner of an
+`in_progress` case at `taxfiller.filing.reminders.deadline-offsets-days` (default 30, 7, 1) days before the filing deadline, once per case and offset
+(`reminder_log` kind `deadline_<n>d`, marker the deadline, so a deadline moved later asks again). Off unless `deadline-enabled` (flag
+`email.deadline_reminders`, default off) and `enabled`. The date is **not** in this service: `TaxEngineDeadlineSource` reads rule `annual_personal_return`
+(`deadline-rule-key`) of tax-engine's `GET /v1/{year}/deadlines` for the case's tax year (`[verify]`: the whole pack is unchecked, 30 April of
+Y+1, and a weekend or holiday is not moved). tax-engine needs a bearer token and no user is present, so filing-service uses its own client credentials
+(`engine-token-url`, `engine-client-id`, `engine-client-secret`, `engine-scope`); blank means the deadline is unavailable and nothing is sent.
+A sweep sends only the nearest offset already reached (a service that was away does not send three mails), nothing after the deadline, and only
+08:00 to 20:00 Europe/Sofia. Unsubscribing from `reminders` is applied by notification-service; mutes, quiet hours per key and the urgent mark belong to the
+catalogue path (firm members and portal contacts) and do not apply to a taxpayer's own mail. Tests: `DeadlineReminderTest` (fake clock across the
+offsets, restart, three replicas, failed publish), `TaxEngineDeadlineSourceTest`.

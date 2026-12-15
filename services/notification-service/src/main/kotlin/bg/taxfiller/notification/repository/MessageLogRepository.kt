@@ -17,11 +17,18 @@ interface MessageLogRepository {
     /** The account a message was sent to, found by the provider's message id; null when unknown. */
     fun recipientOfProvider(providerId: String): UUID?
 
-    /** Counts a delivery attempt on a message that is not final yet. */
-    fun recordAttempt(
+    /**
+     * Takes the lease on a message that is not final yet and counts a delivery attempt. False when another delivery holds
+     * a lease that has not run out: that one is sending it now.
+     */
+    fun claim(
         messageId: String,
         now: Instant,
-    )
+        until: Instant,
+    ): Boolean
+
+    /** Gives the lease back without a result (the attempt ended on an error, so the next delivery can go at once). */
+    fun release(messageId: String)
 
     fun finish(
         messageId: String,

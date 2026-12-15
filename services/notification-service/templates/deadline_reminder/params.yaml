@@ -1,0 +1,8 @@
+category: reminders
+params:
+  date:
+    kind: date
+    sample: '2027-04-30'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/return

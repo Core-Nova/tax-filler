@@ -52,7 +52,13 @@ with its sealed text; it is not a notice. Every system notice (sign-in, reminder
   refused, a listed one is checked by kind (`link` on an allowed host, `first_name`, `date`).
   There is no kind for amounts or identifiers, on purpose.
 - **Idempotent by `messageId`** through `message_log`. Refused messages are logged and acknowledged;
-  provider failures retry (in process, then via the queue, then `dead`).
+  provider failures retry (in process, then via the queue, then `dead`). A delivery first takes a 60 s lease (`message_log.claimed_until`, V6):
+  a second delivery of the same id that overlaps it (redelivery after the ack wait, a second replica, a duplicate publish) throws
+  `MessageBusyException` and the queue brings it back later, so two deliveries never reach the provider together. `giveUp` never
+  overwrites a `sent` or `refused` result.
+- **What cannot be prevented (at-least-once).** A crash after the provider accepted the mail and before `sent` is written looks like
+  a crash before the send: the next delivery after the lease sends again, one duplicate at most. The same holds for notices: a row
+  left `sending` is taken again after 10 minutes. Both are accepted and covered by `IdempotentDeliveryTest`.
 - **`message_log` has no address and no body**: template, locale, user id, status, provider id.
 - Sender is behind `EmailSender` (SMTP, log-only, retrying decorator). Time comes from a `Clock`.
 - Preview: `GET /dev/templates` and `/dev/templates/{name}/{locale}` exist only in profiles
@@ -68,7 +74,7 @@ invites a client's contact to its portal; the same params, `link` to `<web app>/
 `email_change_confirm` and `email_changed_notice` (templates only: identity has no e-mail change flow yet), `new_sign_in` and
 `two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
 (identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
-filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content).
+filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content), and `deadline_reminder` (O07: params `date`, the filing deadline, and `link`; category `reminders`, so an unsubscribe applies; no amounts or return content).
 `welcome` has no flow yet.
 
 ## The catalogue path (AX11): `notify.requested`
