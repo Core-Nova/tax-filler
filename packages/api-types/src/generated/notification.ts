@@ -1200,7 +1200,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Taken in */
+            /** @description Taken in, or a repeat, or a type that is ignored */
             202: {
                 headers: {
                     [name: string]: unknown;

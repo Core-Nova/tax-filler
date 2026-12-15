@@ -287,8 +287,19 @@ export async function newAccount(label: string, withMfa = true): Promise<Account
   return account;
 }
 
-/** Gives the account the ACCOUNTANT role through the admin API (an admin token with its second factor). */
-export async function grantAccountant(admin: Account, target: Account): Promise<void> {
+/** The accountant profile of the account, asked for through identity (owner in person), waiting for staff. */
+export async function submitAccountantProfile(target: Account, displayName: string): Promise<void> {
+  const tokens = await signInMobile(target);
+  const res = await api(IDENTITY, tokens.accessToken, 'POST', '/v1/users/me/accountant-profile', {
+    displayName,
+    registrationNumber: null,
+  });
+  if (res.status >= 300 && res.body?.code !== 'accountant_profile_locked')
+    throw new Error(`accountant profile: ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
+}
+
+/** An admin token (its second factor is kept for the next run) and the id of the account with this address. */
+async function adminSessionFor(admin: Account, email: string) {
   const tokens = await signInAdmin(admin);
   const keep = (admin as Account & { keep?: string }).keep;
   if (keep && admin.totpSecret) writeFileSync(keep, admin.totpSecret);
@@ -296,17 +307,32 @@ export async function grantAccountant(admin: Account, target: Account): Promise<
     IDENTITY,
     tokens.accessToken,
     'GET',
-    `/v1/admin/users?email=${encodeURIComponent(target.email)}`,
+    `/v1/admin/users?email=${encodeURIComponent(email)}`,
   );
   const id = found.body?.users?.[0]?.id;
   if (!id)
     throw new Error(
-      `admin lookup of ${target.email}: ${found.status} ${JSON.stringify(found.body).slice(0, 200)}`,
+      `admin lookup of ${email}: ${found.status} ${JSON.stringify(found.body).slice(0, 200)}`,
     );
-  const put = await api(IDENTITY, tokens.accessToken, 'PUT', `/v1/admin/users/${id}/roles`, {
-    roles: ['TAX_USER', 'ACCOUNTANT'],
-  });
-  if (put.status >= 300) throw new Error(`roles: ${put.status} ${JSON.stringify(put.body)}`);
+  return { token: tokens.accessToken, id: id as string };
+}
+
+/** Staff verify the accountant profile the account asked for; that also gives the ACCOUNTANT role (N01). */
+export async function approveAccountant(admin: Account, target: Account): Promise<void> {
+  const { token, id } = await adminSessionFor(admin, target.email);
+  const res = await api(IDENTITY, token, 'POST', `/v1/admin/accountants/${id}/approve`);
+  // approving a profile that is already verified is a no-op for this helper's callers
+  if (res.status >= 300 && res.body?.code !== 'transition_not_allowed')
+    throw new Error(`approve accountant: ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
+}
+
+/**
+ * Makes the account an accountant: it submits the profile (identity refuses the ACCOUNTANT role without a verified
+ * one) and an admin token with its second factor approves it.
+ */
+export async function grantAccountant(admin: Account, target: Account): Promise<void> {
+  await submitAccountantProfile(target, 'E2E Test Accountant');
+  await approveAccountant(admin, target);
 }
 
 export { MAILPIT_URL };

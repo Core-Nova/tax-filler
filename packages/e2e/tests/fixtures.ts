@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 
 import {
   API_URL as BFF,
@@ -24,8 +24,12 @@ function escapeRegExp(text: string): string {
  * Reads the token out of the newest mail Mailpit caught for this address whose text holds the
  * link `<path>?token=...` (the address can have several mails: verification, then reset).
  */
-export async function linkTokenFromMail(email: string, path: string): Promise<string> {
-  const pattern = new RegExp(`${escapeRegExp(path)}\\?token=([A-Za-z0-9_-]+)`);
+export async function linkTokenFromMail(
+  email: string,
+  path: string,
+  param = 'token',
+): Promise<string> {
+  const pattern = new RegExp(`${escapeRegExp(path)}\\?${param}=([A-Za-z0-9_-]+)`);
   // Up to 30 s: under parallel runs on a freshly started stack the outbox and the mail hop can take over 10 s.
   for (let i = 0; i < 120; i += 1) {
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
@@ -116,21 +120,28 @@ export async function pinFlags(page: Page, pinned: Record<string, boolean>): Pro
   });
 }
 
+/** Registers a new account through the BFF and verifies its address from the mail Mailpit caught. */
+export async function registerUser(
+  request: APIRequestContext,
+): Promise<{ email: string; password: string }> {
+  const email = randomEmail();
+  const reg = await request.post(`${BFF}/api/v1/auth/register`, {
+    data: { email, password: PASSWORD },
+  });
+  expect(reg.status()).toBe(202);
+  const token = await tokenFromMail(email);
+  const ver = await request.post(`${BFF}/api/v1/auth/verify-email`, { data: { token } });
+  expect(ver.status()).toBe(204);
+  return { email, password: PASSWORD };
+}
+
 export const test = base.extend<{
   user: { email: string; password: string };
   flags: Record<string, boolean>;
 }>({
   flags: [PINNED_FLAGS, { option: true }],
   user: async ({ request }, use) => {
-    const email = randomEmail();
-    const reg = await request.post(`${BFF}/api/v1/auth/register`, {
-      data: { email, password: PASSWORD },
-    });
-    expect(reg.status()).toBe(202);
-    const token = await tokenFromMail(email);
-    const ver = await request.post(`${BFF}/api/v1/auth/verify-email`, { data: { token } });
-    expect(ver.status()).toBe(204);
-    await use({ email, password: PASSWORD });
+    await use(await registerUser(request));
   },
   page: async ({ page, user, flags }, use) => {
     await pinFlags(page, flags);

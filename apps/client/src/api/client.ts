@@ -222,14 +222,25 @@ export class Api {
     this.csrfToken = undefined;
   }
 
-  /** Creates the case for the tax year, or returns the one that exists. */
-  createCase(taxYear: number): Promise<CaseInfo> {
-    return this.request(
-      'POST',
-      '/api/v1/cases',
-      { taxYear },
-      { idempotencyKey: newIdempotencyKey() },
-    );
+  /**
+   * Creates the case for the tax year, or returns the one that exists. An accountant acting for a client may not start
+   * a case (that is the owner's, in person): refused, this looks the client's case up instead and gives the refusal
+   * back when there is none.
+   */
+  async createCase(taxYear: number): Promise<CaseInfo> {
+    try {
+      return await this.request<CaseInfo>(
+        'POST',
+        '/api/v1/cases',
+        { taxYear },
+        { idempotencyKey: newIdempotencyKey() },
+      );
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 403) throw e;
+      const existing = (await this.listCases().catch(() => [])).find((c) => c.taxYear === taxYear);
+      if (existing) return existing;
+      throw e;
+    }
   }
 
   /** The five stages of the return, where each stands, and the one place to continue. */

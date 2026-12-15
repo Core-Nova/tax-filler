@@ -1075,7 +1075,7 @@ export interface components {
             }[];
         };
         NotificationDeviceInput: {
-            /** @description The push token of this install; stored sealed */
+            /** @description The push token of this install; stored sealed, never returned */
             token: string;
             /** @enum {string} */
             platform: "ios" | "android" | "web";
@@ -1118,7 +1118,7 @@ export interface components {
                 /** @enum {string|null} */
                 relationship: "owner" | "delegate" | "staff" | "service" | "member" | "contact" | null;
                 bundle: string | null;
-                /** @description The acting party's id (an account or service id) */
+                /** @description The acting party's id (an account or service id), never a name */
                 id: string;
             };
             service: string;
@@ -1160,7 +1160,7 @@ export interface components {
             rules: components["schemas"]["PenaltyRule"][];
         };
         SendProposalRequest: {
-            /** @description Cover text */
+            /** @description Cover text, passed to the e-signature provider only */
             message?: string;
             /**
              * @description How the signer is reached (default `portal`)
