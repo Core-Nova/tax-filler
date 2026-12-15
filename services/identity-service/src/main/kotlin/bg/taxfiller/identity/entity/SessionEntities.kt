@@ -22,3 +22,9 @@ data class PurgeResult(
     val authorizations: Int,
     val retiredTokens: Int,
 )
+
+/** An account's status and the last time every session of it was ended (browser_session_cutoff), if ever. */
+data class BrowserSignInStateEntity(
+    val status: String,
+    val sessionsEndedAt: Instant?,
+)

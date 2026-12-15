@@ -37,14 +37,17 @@ abstract class GoogleTestBase : IdentityTestBase() {
         const val CALLBACK = "/login/oauth2/code/google"
     }
 
-    /** The BFF's authorize request (saved by identity while the browser signs in), as in [bffTokens]. */
+    /**
+     * The BFF's authorize request (saved by identity while the browser signs in), as in [bffTokens]; where identity sends the
+     * browser (the sign-in page, or the client with a code when the identity session is signed in).
+     */
     protected fun startClient(
         browser: Browser,
         clientId: String = props.clients.bff.id,
         redirectUri: String =
             props.clients.bff.redirectUris
                 .first(),
-    ) {
+    ): String? {
         val challenge =
             Base64.getUrlEncoder().withoutPadding().encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(browser.verifier.toByteArray()),
@@ -61,10 +64,12 @@ abstract class GoogleTestBase : IdentityTestBase() {
                 .queryParam("code_challenge_method", "S256")
                 .build()
                 .toUriString()
-        mvc.get(url) {
-            session = browser.session
-            accept = MediaType.TEXT_HTML
-        }
+        return mvc
+            .get(url) {
+                session = browser.session
+                accept = MediaType.TEXT_HTML
+            }.andReturn()
+            .response.redirectedUrl
     }
 
     /** Clicks "Sign in with Google": the address identity sends the browser to at the provider. */

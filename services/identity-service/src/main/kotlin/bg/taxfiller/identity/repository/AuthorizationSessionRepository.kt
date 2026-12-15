@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.repository
 
 import bg.taxfiller.identity.entity.AuthorizationSessionEntity
+import bg.taxfiller.identity.entity.BrowserSignInStateEntity
 import bg.taxfiller.identity.entity.PurgeResult
 import bg.taxfiller.identity.entity.RetiredRefreshTokenEntity
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -9,6 +10,8 @@ import java.sql.ResultSet
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 private fun utc(at: Instant): OffsetDateTime = OffsetDateTime.ofInstant(at, ZoneOffset.UTC)
 
@@ -81,6 +84,53 @@ class AuthorizationSessionRepository(
                 """.trimIndent(),
             ).param(principalName)
             .update()
+
+    /**
+     * Records that every session of the person ended at [at]: identity browser sessions signed in before then are refused.
+     * Truncated to the database's microseconds, never rounded up past a sign-in that came right after.
+     */
+    fun endBrowserSessions(
+        userId: UUID,
+        at: Instant,
+    ) {
+        jdbc
+            .sql(
+                """
+                insert into browser_session_cutoff (user_id, ended_at) values (?, ?)
+                on conflict (user_id) do update set ended_at = greatest(browser_session_cutoff.ended_at, excluded.ended_at)
+                """.trimIndent(),
+            ).params(userId, utc(at.truncatedTo(ChronoUnit.MICROS)))
+            .update()
+    }
+
+    /** The account's status and when its sessions were last all ended; null when there is no such account. */
+    fun browserSignInState(userId: UUID): BrowserSignInStateEntity? =
+        jdbc
+            .sql(
+                """
+                select u.status, c.ended_at from app_user u left join browser_session_cutoff c on c.user_id = u.id
+                 where u.id = ?
+                """.trimIndent(),
+            ).param(userId)
+            .query { rs, _ ->
+                BrowserSignInStateEntity(
+                    rs.getString("status"),
+                    rs.getObject("ended_at", OffsetDateTime::class.java)?.toInstant(),
+                )
+            }.list()
+            .firstOrNull()
+
+    /** How many of [authorizationIds] still exist (not ended, not expired and purged). */
+    fun countExisting(authorizationIds: Collection<String>): Int =
+        if (authorizationIds.isEmpty()) {
+            0
+        } else {
+            jdbc
+                .sql("select count(*) from oauth2_authorization where id in (:ids)")
+                .param("ids", authorizationIds)
+                .query(Int::class.java)
+                .single()
+        }
 
     fun deleteAuthorization(authorizationId: String) {
         jdbc.sql("delete from oauth2_authorization where id = ?").param(authorizationId).update()

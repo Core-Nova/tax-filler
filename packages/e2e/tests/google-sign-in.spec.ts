@@ -122,6 +122,16 @@ async function expectGoogleLinkPending(page: Page, email: string): Promise<void>
   await baseExpect(page.getByRole('link', { name: GOOGLE_BUTTON })).toHaveCount(0);
 }
 
+/**
+ * The confirmation page of a link started from the account screen, reached on the live identity session (single sign-on):
+ * no sign-in form on the way and none on the page.
+ */
+async function expectLinkConfirmationWithoutPassword(page: Page): Promise<void> {
+  await page.waitForURL(/\/login\/google\/link/);
+  await baseExpect(page.getByRole('button', { name: 'Продължи към Google' })).toBeVisible();
+  await baseExpect(page.locator('input[name="password"]')).toHaveCount(0);
+}
+
 async function submitPasswordProof(
   page: Page,
   email: string | undefined,
@@ -287,9 +297,8 @@ test('7. a password account links Google from the account screen and returns wit
   await baseExpect(page.getByTestId('signin-google')).toContainText('Не е свързан');
 
   await page.getByTestId('signin-link').click();
-  // identity keeps no session after sign-in (P09), so adding a way in starts with the password at identity
-  await page.waitForURL(/\/login(\?|$)/);
-  await submitPasswordProof(page, user.email);
+  // single sign-on: identity's session of this sign-in is still live, so the link page opens without a password
+  await expectLinkConfirmationWithoutPassword(page);
   await page.getByRole('button', { name: 'Продължи към Google' }).click();
   await mockLogin(page, randomSubject());
 
@@ -373,9 +382,7 @@ test.describe('8. accessibility and keyboard', () => {
     await signIn(page, user.email);
     await openAccount(page);
     await page.getByTestId('signin-link').click();
-    await page.waitForURL(/\/login(\?|$)/);
-    await submitPasswordProof(page, user.email);
-    await baseExpect(page.getByRole('button', { name: 'Продължи към Google' })).toBeVisible();
+    await expectLinkConfirmationWithoutPassword(page);
     await expectAccessible(page, 'Google link confirmation page');
   });
 

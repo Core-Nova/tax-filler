@@ -172,6 +172,11 @@ minimum, override the flag in admin-service with one of the registry's `variants
 
 ## Account and privacy routes (M13, M14)
 
+`POST /api/v1/auth/logout` ends identity's session of that sign-in too (`AccountService.endSignIn`, by the `sid` the callback
+keeps; tried a second time when identity does not answer or fails, a 4xx answer is final; the BFF session ends either way).
+identity keeps single sign-on but refuses its browser session once that `sid` has ended, so the next "Sign in" on that browser
+asks for the password (identity `SKILL.md`, `docs/security/session-review-2026-12.md`).
+
 `routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
 `DELETE /api/v1/account/sessions/:id` (also ends the BFF sessions of that identity session, matched on the `sid` the
 callback keeps), `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys every BFF session of the person, all

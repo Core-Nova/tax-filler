@@ -234,6 +234,45 @@ class StaffSignInTest : IdentityTestBase() {
     }
 
     @Test
+    fun `staff get no single sign-on into the admin client, while a user client keeps it in the same browser`() {
+        val (_, email) = createUser(Role.ADMIN)
+        val adminUrl = authorizeUrl(props.clients.admin.id, adminRedirect, Pkce())
+        val (secret, _) = enrolDuringSignIn(MockHttpSession(), email, adminUrl)
+        clock.advance(Duration.ofSeconds(Totp.STEP_SECONDS))
+
+        // a user client: password and code once, then single sign-on within the identity session
+        val browser = MockHttpSession()
+        browse(browser, authorizeUrl(props.clients.bff.id, bffRedirect, Pkce()))
+        passwordLogin(browser, email) shouldBe "/login/otp"
+        val accepted = post(browser, "/login/otp", "code" to codeFor(secret))
+        codeFrom(browse(browser, accepted.response.redirectedUrl!!)) shouldNotBe null
+        codeFrom(browse(browser, authorizeUrl(props.clients.bff.id, bffRedirect, Pkce()))) shouldNotBe null
+        browser.isInvalid shouldBe false
+
+        // the admin client in that browser does not ride on it: the session ends and the sign-in page asks again
+        val refused = browse(browser, adminUrl)
+        codeFrom(refused) shouldBe null
+        refused.response.redirectedUrl!! shouldContain "/login"
+        browser.isInvalid shouldBe true
+
+        // a sign-in made for the admin client gets its code, and identity's session ends right after it
+        clock.advance(Duration.ofSeconds(Totp.STEP_SECONDS))
+        val staff = MockHttpSession()
+        browse(staff, adminUrl)
+        passwordLogin(staff, email) shouldBe "/login/otp"
+        val second = post(staff, "/login/otp", "code" to codeFor(secret))
+        codeFrom(browse(staff, second.response.redirectedUrl!!)) shouldNotBe null
+        staff.isInvalid shouldBe true
+
+        // the next admin sign-in asks for the password and the second factor again
+        val next = MockHttpSession()
+        val again = browse(next, adminUrl)
+        codeFrom(again) shouldBe null
+        again.response.redirectedUrl!! shouldContain "/login"
+        passwordLogin(next, email) shouldBe "/login/otp"
+    }
+
+    @Test
     fun `an enrolled admin signs in with a code, a used code is refused and a recovery code works once`() {
         val (_, email) = createUser(Role.ADMIN)
         val pkce = Pkce()

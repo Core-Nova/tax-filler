@@ -135,6 +135,7 @@ class GoogleLoginSession(
 @Component
 class AccountAuthentications(
     private val users: UserRepository,
+    private val marks: BrowserSignInMarks,
 ) {
     private val contexts = HttpSessionSecurityContextRepository()
 
@@ -153,6 +154,8 @@ class AccountAuthentications(
     ) {
         // a new session id with every sign-in made here, as the sign-in filters do (no session fixation, P09)
         if (authentication != null) request.getSession(false)?.let { request.changeSessionId() }
+        // single sign-on: the same account keeps its sign-in mark (a link or a re-authentication puts it back), another starts one
+        request.getSession(authentication != null)?.let { marks.carryOrStamp(it, authentication) }
         val context = SecurityContextHolder.createEmptyContext().also { it.authentication = authentication }
         SecurityContextHolder.setContext(context)
         contexts.saveContext(context, request, response)

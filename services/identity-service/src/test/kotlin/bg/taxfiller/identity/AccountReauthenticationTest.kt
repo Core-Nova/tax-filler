@@ -5,6 +5,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -293,9 +294,9 @@ class AccountReauthenticationTest : GoogleTestBase() {
                 contentType = MediaType.APPLICATION_JSON
                 content = "{}"
             }.andExpect { status { isForbidden() } }
-        // identity's session of that browser ended with the code (P09), so the confirmation starts a fresh one
-        browser.session.isInvalid shouldBe true
-        confirmWithGoogle(url, google) shouldContain "reauthenticated"
+        // single sign-on: identity's session of that browser lives on; the confirmation runs in it and puts it back unchanged
+        browser.session.isInvalid shouldBe false
+        confirmWithGoogle(url, google, browser) shouldContain "reauthenticated"
         mvc
             .delete("/v1/users/me") {
                 header("Authorization", bearer)
@@ -303,6 +304,9 @@ class AccountReauthenticationTest : GoogleTestBase() {
                 content = "{}"
             }.andExpect { status { isAccepted() } }
         status(id) shouldBe "deleted"
+        // the deletion ends every identity browser session of the account: this one hands out no new code
+        startClient(browser)!! shouldEndWith "/login"
+        browser.session.isInvalid shouldBe true
     }
 
     private companion object {

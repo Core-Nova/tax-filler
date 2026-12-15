@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.AdminClientGuardFilter
+import bg.taxfiller.identity.config.BrowserSessionGuards
 import bg.taxfiller.identity.config.DelegationExchangeConverter
 import bg.taxfiller.identity.config.DelegationExchangeProvider
 import bg.taxfiller.identity.config.GoogleGateFilter
@@ -10,7 +11,6 @@ import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
 import bg.taxfiller.identity.config.MfaLoginSession
 import bg.taxfiller.identity.config.SecurityHeaders
-import bg.taxfiller.identity.config.SignInSessionEnd
 import bg.taxfiller.identity.config.TokenExchangeTools
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.messaging.LoginFailureReason
@@ -46,6 +46,7 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.AuthorizationFilter
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.stereotype.Component
@@ -68,6 +69,7 @@ class SecurityConfig(
         mfa: MfaLoginSession,
         users: UserRepository,
         exchangeTools: TokenExchangeTools,
+        browserSessions: BrowserSessionGuards,
     ): SecurityFilterChain {
         // built here, not a bean: a lone AuthenticationProvider bean would take over the sign-in form's authentication
         val exchangeProvider = DelegationExchangeProvider(exchangeTools, props)
@@ -77,8 +79,9 @@ class SecurityConfig(
             .oidc(Customizer.withDefaults())
             // the delegation token exchange (RFC 8693, PV10): our converter and provider come before the built-in ones
             .tokenEndpoint { it.accessTokenRequestConverter(DelegationExchangeConverter()).authenticationProvider(exchangeProvider) }
-            // the client holds the sign-in once it has its code: identity's browser session ends there (P09, no silent re-sign-in)
-            .authorizationEndpoint { it.authorizationResponseHandler(SignInSessionEnd()) }
+            // single sign-on: identity's browser session lives on; the response records which session (sid) it handed a code
+            // for, so that ending that session ("Sign out") ends this browser session too (BrowserSessionGuardFilter)
+            .authorizationEndpoint { it.authorizationResponseHandler(browserSessions.responseHandler()) }
         http
             .exceptionHandling {
                 it.defaultAuthenticationEntryPointFor(
@@ -88,6 +91,8 @@ class SecurityConfig(
             }.oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
             .headers { SecurityHeaders.apply(it, https) }
             .cors { it.disable() }
+            // an identity browser session whose sign-in was ended (sign out, sign out everywhere, lock, deletion) is dropped
+            .addFilterBefore(browserSessions.filter(), SecurityContextHolderFilter::class.java)
             // a session that still owes its second factor, and people without a staff role asking for the admin client, stop here
             // the authorize endpoint filter sits right after AbstractPreAuthenticatedProcessingFilter and answers before
             // AuthorizationFilter runs, so both checks go in front of it
@@ -104,8 +109,12 @@ class SecurityConfig(
         mfa: MfaLoginSession,
         onPasswordAccepted: MfaAuthenticationSuccessHandler,
         google: GoogleLogin,
+        browserSessions: BrowserSessionGuards,
     ): SecurityFilterChain {
         http
+            .addFilterBefore(browserSessions.filter(), SecurityContextHolderFilter::class.java)
+            // every sign-in gets a new session id (Spring's default) and a sign-in mark the guard filter reads
+            .sessionManagement { it.sessionAuthenticationStrategy(browserSessions.stampStrategy()) }
             .addFilterBefore(MfaGateFilter(mfa), AuthorizationFilter::class.java)
             // the Google paths are 404 while the flag is off or no client id is set (GS04), before Spring's OAuth2 filters see them
             .addFilterBefore(google.gate, OAuth2AuthorizationRequestRedirectFilter::class.java)

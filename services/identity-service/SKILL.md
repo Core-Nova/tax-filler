@@ -393,7 +393,9 @@ The authorization store is `PersistentAuthorizationService` (config): Spring Aut
 last seen, device label; one row per signed-in client) and `retired_refresh_token` (SHA-256, authorization, retired and expiry
 times). Both extra tables reference the authorization with `on delete cascade`, so ending an authorization ends everything about it.
 Sessions therefore survive a restart and are the same on every replica; access tokens already issued live out their 10 minutes.
-Registered clients stay in memory (`ClientsConfig`, fixed ids). `save` runs in a transaction. A scheduled job
+`revokeAll` (end every session of a person) also writes `browser_session_cutoff` (V15; account id and time, kept on account
+deletion on purpose), which makes every identity browser session signed in before then unusable (single sign-on, section
+"Web hardening: headers, CORS, cookie"). Registered clients stay in memory (`ClientsConfig`, fixed ids). `save` runs in a transaction. A scheduled job
 (`AuthorizationPurgeJob`, `taxfiller.identity.sessions.purge-interval`, 1 h) deletes authorizations whose every token has expired and
 rotated tokens past their expiry. Known limits: SAS stores token values in clear (as its standard schema does), so database read
 access is session access; two replicas refreshing the same token in the same instant both succeed (the second rotation wins) and
@@ -438,14 +440,23 @@ the grace window covers the replay.
   so a sign-in in progress (saved request, Google state, pending link) carries on; the sign-in form posts to the same site; the
   redirect back to the BFF needs no identity cookie. `None` would send it on cross-site subrequests for no benefit. CSRF
   protection (form token) stays on for the session pages.
-- **The identity session lasts one sign-in** (P09, `SignInSessionEnd`): once `/oauth2/authorize` hands the client its code,
-  identity invalidates its HTTP session. The client (BFF, admin BFF) holds the sign-in from there; identity keeps no single
-  sign-on, so after "Sign out" on a shared computer the next "Sign in" asks for the password again, and "sign out everywhere"
-  leaves no identity session that could issue new tokens. Consequence: linking Google from the account page always starts with
-  the password at identity (the link page needs a signed-in identity session), and the deletion proof of a Google-only account
-  starts a fresh session (`/login/google/confirm` needs none). Every sign-in made here gets a new session id: the form login
-  and `oauth2Login` through Spring's session fixation protection, sign-ins stored by `AccountAuthentications.store` through
-  `changeSessionId()` (`SessionSecurityTest`).
+- **Single sign-on that ends with the sign-in** (owner's decision 2026-12-15, replacing P09's `SignInSessionEnd`): identity's
+  HTTP session lives on after `/oauth2/authorize` hands the client its code (Spring Authorization Server's default answer,
+  30 idle minutes, Tomcat default, no absolute limit), so a new BFF sign-in or a link from the account page passes without a
+  password while it lives. Each session carries a sign-in mark (`BrowserSignInMarks`, `model/BrowserSignIn`): the account,
+  when it signed in (stamped by the session strategy of the form and `oauth2Login`, and by `AccountAuthentications.store`;
+  a re-authentication puts the same mark back) and every authorization (`sid`) it handed a code for
+  (`AuthorizationResponseRecorder`). `BrowserSessionGuardFilter` runs in both chains before the security context is read
+  and invalidates the session when `BrowserSessionService` says no: an authorization it handed a code for no longer exists
+  (the BFF's "Sign out" ends it by `sid`, a device signed out from the list, refresh token reuse, expiry), every session of
+  the person was ended after the mark (`browser_session_cutoff`, written by `UserSessions.revokeAll`: sign out everywhere,
+  account deletion, admin lock and sign out everywhere, password reset, a lost role, a member removed), or the account is
+  locked, deleted or gone. **Staff get no single sign-on**: a code for the admin client ends the identity session right after
+  it is issued, and a session that already handed codes to another client is ended when it asks for an admin code, so every
+  admin sign-in asks for the password and the second factor (`StaffSignInTest`). The request goes on signed out, so `/oauth2/authorize` and the link page send to `/login`, which
+  asks again (`SessionSecurityTest`). Every sign-in made here gets a new session id: the form login and `oauth2Login`
+  through Spring's session fixation protection (kept in the composite strategy), sign-ins stored by
+  `AccountAuthentications.store` through `changeSessionId()`.
 
 ## Sign-in, consent and second-step pages (D20)
 

@@ -140,8 +140,9 @@ class AccountDeletionTest : IdentityTestBase() {
                 .query(String::class.java)
                 .list()
                 .toSet()
-        // membership is ended by the firm rules; user_erasure is the record of the erasure itself
-        val keptOnPurpose = setOf("membership", "user_erasure")
+        // membership is ended by the firm rules; user_erasure is the record of the erasure itself; browser_session_cutoff (an
+        // id and a time) keeps every identity browser session of the deleted account refused
+        val keptOnPurpose = setOf("membership", "user_erasure", "browser_session_cutoff")
         (withUserId - keptOnPurpose) shouldBe AccountErasureRepository.DEPENDENT_TABLES.toSet()
     }
 

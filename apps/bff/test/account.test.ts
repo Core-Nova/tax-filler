@@ -605,7 +605,7 @@ describe('P09: ending sessions ends the BFF sessions of those devices at once', 
     expect(await store.get('sess-1')).toBeUndefined();
   });
 
-  it('sign-out ends identity session too (its sid), and the BFF session even when identity is down', async () => {
+  it('sign-out ends identity session too (its sid, tried twice), and the BFF session even when identity is down', async () => {
     await otherSession('mine', 'user-1', 'sid-mine');
     const mine = { cookie: `${sessionCookieName(config)}=mine`, 'x-csrf-token': 'csrf-mine' };
     const res = await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: mine });
@@ -615,11 +615,27 @@ describe('P09: ending sessions ends the BFF sessions of those devices at once', 
 
     await otherSession('down', 'user-1', 'sid-down');
     identity.by.revokeSession = 'throw';
+    identity.calls = [];
     const down = { cookie: `${sessionCookieName(config)}=down`, 'x-csrf-token': 'csrf-down' };
     expect(
       (await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: down })).statusCode,
     ).toBe(204);
     expect(await store.get('down')).toBeUndefined();
+    // identity did not answer: tried a second time, then the BFF session goes anyway
+    expect(identity.calls).toEqual([
+      { op: 'revokeSession', args: ['sid-down'] },
+      { op: 'revokeSession', args: ['sid-down'] },
+    ]);
+    // an answer is final: a session identity already ended (404) is not asked for again
+    await otherSession('gone', 'user-1', 'sid-gone');
+    identity.by.revokeSession = { status: 404, body: { code: 'session_not_found' } };
+    identity.calls = [];
+    const gone = { cookie: `${sessionCookieName(config)}=gone`, 'x-csrf-token': 'csrf-gone' };
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: gone })).statusCode,
+    ).toBe(204);
+    expect(identity.calls).toEqual([{ op: 'revokeSession', args: ['sid-gone'] }]);
+    expect(await store.get('gone')).toBeUndefined();
     // a session without a sid (made before it was kept) just ends here
     identity.calls = [];
     expect(

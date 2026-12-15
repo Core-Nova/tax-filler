@@ -32,6 +32,15 @@ export class AccountService {
   revokeSession(token: string, sessionId: string) {
     return run(() => this.identity.revokeSession(token, sessionId));
   }
+  /**
+   * "Sign out": ends identity's session of this sign-in (its `sid`), which also ends identity's browser session of it, so
+   * the next "Sign in" on this computer asks for the password again. Tried a second time when identity did not answer
+   * or failed (5xx); an answer such as 404 (already ended) is final.
+   */
+  async endSignIn(token: string, sessionId: string) {
+    const first = await this.revokeSession(token, sessionId);
+    return first.ok || first.status < 500 ? first : this.revokeSession(token, sessionId);
+  }
   signOutEverywhere(token: string) {
     return run(() => this.identity.signOutEverywhere(token));
   }

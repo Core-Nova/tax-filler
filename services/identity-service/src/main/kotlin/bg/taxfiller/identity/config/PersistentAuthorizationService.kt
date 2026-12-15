@@ -89,7 +89,12 @@ class PersistentAuthorizationService(
         sessionId: String,
     ): Boolean = sessions.deleteOwned(userId.toString(), sessionId)
 
-    override fun revokeAll(userId: UUID): Int = sessions.deleteAllOf(userId.toString())
+    /** Ends every session of the person, and with them every identity browser session signed in until now (single sign-on). */
+    override fun revokeAll(userId: UUID): Int =
+        transactions.inTransaction {
+            sessions.endBrowserSessions(userId, clock.instant())
+            sessions.deleteAllOf(userId.toString())
+        }
 
     private fun retireRotatedToken(authorization: OAuth2Authorization) {
         val (before, expiresAt) = sessions.currentRefreshToken(authorization.id) ?: return

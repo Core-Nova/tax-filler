@@ -353,12 +353,11 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   app.post('/api/v1/auth/logout', async (req, reply) => {
     if (req.auth?.via !== 'cookie') return reply.code(204).send();
     const { session, token } = req.auth;
-    // identity's side of this sign-in ends too (its refresh token, its entry under "Your devices"); best effort: the
-    // BFF session goes either way, and with it the only copy of the refresh token
+    // identity's side of this sign-in ends too: its refresh token, its entry under "Your devices" and identity's browser
+    // session of it (single sign-on; identity refuses that browser session from then on). Tried twice; the BFF session
+    // goes either way, and with it the only copy of the refresh token
     if (session?.sid && deps.account) {
-      const ended = await deps.account.account
-        .revokeSession(token, session.sid)
-        .catch(() => undefined);
+      const ended = await deps.account.account.endSignIn(token, session.sid).catch(() => undefined);
       if (!ended?.ok)
         req.log.warn({ userId: req.auth.userId }, 'identity session not ended at sign-out');
     }

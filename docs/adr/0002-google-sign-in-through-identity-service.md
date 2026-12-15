@@ -90,10 +90,14 @@ password, if any). A new account's address is the Google address at the moment i
   not of the sign-in method the account actually uses. Google may let an open Google session pass without a new password;
   the account chooser is the person's deliberate act, and the proof is bound to the session that asked [verify whether Google
   honours `max_age` for a stricter check].
-- **Linking from the account page needs the password each time (2026-12-15, P09).** identity now ends its browser session
-  once the client has its code (no single sign-on behind the BFF; see `docs/security/session-review-2026-12.md`). The
-  "identity session of the same account" that the account-page link requires is therefore always a fresh password sign-in
-  at identity, which is a stronger proof than before; the ticket and the CSRF form post are unchanged.
+- **Linking from the account page needs the password each time (2026-12-15, P09) — reverted the same day.** P09 ended
+  identity's browser session once the client had its code, so the "identity session of the same account" that the
+  account-page link requires was always a fresh password sign-in. **Owner's decision (2026-12-15): single sign-on stays at
+  identity.** The link page opens on the live identity session again (no password while it lives, 30 idle minutes); the
+  ticket and the CSRF form post are unchanged. What P09 protected is kept another way: identity's browser session remembers
+  the sessions (`sid`) it handed codes for and when it signed in, and is refused as soon as one of those ends ("Sign out" in
+  the app) or every session of the person ends (sign out everywhere, deletion, admin lock), so the next sign-in asks for the
+  password (`docs/security/session-review-2026-12.md`, identity `SKILL.md`).
 
 ## Alternatives considered
 

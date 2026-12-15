@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { IS_CLUSTER, SESSION_COOKIE } from './env';
+import { APP_ORIGIN_RE, IS_CLUSTER, SESSION_COOKIE } from './env';
 import { PASSWORD, randomEmail, signIn, tokenFromMail } from './fixtures';
 
-test('sign up, confirm by mail, sign in, sign out', async ({ page, context }) => {
+test('sign up, confirm by mail, sign in, sign out, and the next sign in asks for the password', async ({
+  page,
+  context,
+}) => {
   const email = randomEmail();
 
   await page.goto('/');
@@ -32,4 +35,11 @@ test('sign up, confirm by mail, sign in, sign out', async ({ page, context }) =>
 
   await page.getByRole('link', { name: 'Изход' }).click();
   await expect(page.getByRole('button', { name: 'Вход' })).toBeVisible();
+
+  // identity keeps single sign-on, but "Sign out" ended identity's session of this sign-in too: the next "Sign in" on
+  // this browser stops at identity's form and asks for the password instead of passing silently back into the app
+  await page.getByRole('button', { name: 'Вход' }).click();
+  await page.waitForURL((url) => !APP_ORIGIN_RE.test(url.href) && url.pathname === '/login');
+  await expect(page.locator('input[name="password"]')).toBeVisible();
+  expect(page.url()).not.toMatch(APP_ORIGIN_RE);
 });
