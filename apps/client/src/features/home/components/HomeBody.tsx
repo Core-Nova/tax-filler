@@ -44,6 +44,7 @@ export function HomeBody({
   const isAccountant = me.roles.includes('ACCOUNTANT');
   return (
     <Screen
+      scroll
       footer={
         <>
           <PrimaryButton

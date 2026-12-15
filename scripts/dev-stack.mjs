@@ -4,13 +4,16 @@
 //   pnpm dev:stack -- --only identity,bff  just these (names below)
 //   pnpm dev:stack -- --e2e                raises identity's password-reset limit for repeated e2e runs
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)
+//   pnpm dev:stack -- --logs [folder]      also write each service's output, unprefixed, to <folder>/<service>.log
+//                                          (default .dev-logs, git-ignored, emptied at start); the log audit reads them:
+//                                          node scripts/log-audit.mjs --dir .dev-logs (P04)
 // Feature flags: each service reads the flags its environment turns on from its own *_FLAGS_ENABLED variable
 // (PRACTICE_FLAGS_ENABLED=firm.practice, ..., DOCUMENT_FLAGS_ENABLED=firm.files); set them in the shell before the
 // command, they are inherited by every child. Default: none, so the firm features answer 404.
 // Builds the Kotlin services once with Gradle (one build, no lock contention), then runs each jar. Output is
 // prefixed with the service name. Ctrl+C stops everything.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +49,15 @@ const OTHER = {
   bff: { cmd: 'pnpm', args: ['--filter', '@taxfiller/bff', 'start'], cwd: root, port: 8080 },
   web: { cmd: 'pnpm', args: ['--filter', '@taxfiller/client', 'web'], cwd: root, port: 8082 },
 };
+const logsAt = args.indexOf('--logs');
+const logDir =
+  logsAt < 0
+    ? null
+    : path.resolve(
+        root,
+        args[logsAt + 1] && !args[logsAt + 1].startsWith('--') ? args[logsAt + 1] : '.dev-logs',
+      );
+if (logDir) mkdirSync(logDir, { recursive: true });
 const wanted = (name) => !only || only.includes(name);
 
 function buildKotlin(names) {
@@ -71,12 +83,15 @@ function jarOf(service) {
 }
 
 /** Copies a child's output line by line, each line prefixed with the service name. */
-function pipeLines(stream, out, prefix) {
+function pipeLines(stream, out, prefix, file = null) {
   let rest = '';
   stream.on('data', (chunk) => {
     const lines = (rest + chunk).split(/\r?\n/);
     rest = lines.pop();
-    for (const line of lines) out.write(`${prefix}${line}\n`);
+    for (const line of lines) {
+      out.write(`${prefix}${line}\n`);
+      file?.write(`${line}\n`);
+    }
   });
 }
 
@@ -89,8 +104,9 @@ function start(name, cmd, cmdArgs, cwd, env = {}) {
     detached: !isWindows,
   });
   const prefix = `[${name}] `;
-  pipeLines(child.stdout, process.stdout, prefix);
-  pipeLines(child.stderr, process.stderr, prefix);
+  const file = logDir ? createWriteStream(path.join(logDir, `${name}.log`), { flags: 'w' }) : null;
+  pipeLines(child.stdout, process.stdout, prefix, file);
+  pipeLines(child.stderr, process.stderr, prefix, file);
   child.on('exit', (code) => console.log(`${prefix}exited (${code})`));
   children.push(child);
 }

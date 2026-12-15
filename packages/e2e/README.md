@@ -53,6 +53,18 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
   from the account screen) and axe on the Google pages. Skipped with a reason when the mock does not answer. The mock's
   configured claims win over claims typed on its login form, so the unverified-address case needs a request mapping for subjects
   starting with `unverified-`; without it that case skips.
+- `log-audit.spec.ts` (P04, desktop project): one journey (sign-up, answers, a typed document, Your details, the prepared return, a
+  password-reset request, the data export) with synthetic marker values (names, EGN, address, IBAN, amounts, an e-mail with a random tag).
+  Afterwards `scripts/log-audit.mjs` scans the service logs for the markers and for EGN, IBAN, e-mail and card patterns; the spec fails
+  with service, line and kind (never a value). Logs: start the stack with `pnpm dev:stack -- --logs` (folder `.dev-logs`, or `LOG_AUDIT_DIR`),
+  or save the stack output to a file and set `LOG_AUDIT_FILE` (lines prefixed `[service] `). Without logs the journey still runs and writes
+  `.dev-logs/audit-markers.json` for a later `node scripts/log-audit.mjs --dir .dev-logs`; `LOG_AUDIT_REQUIRE=1` makes missing logs a failure.
+- `i18n.spec.ts` (Q06, both projects): the main screens (home, documents, details, review, finish, account, security, data access,
+  delegations, update-app, not-found, the first questions, and signed out: welcome, sign-up, forgot and reset password, verify, account
+  deleted) in Bulgarian and in English. Fails on raw message keys, unfilled `{placeholders}`, `undefined`/`NaN`, Latin words on a Bulgarian
+  screen and Cyrillic on an English one (allow lists in `i18n.ts`: format and brand names, key names, the language switch). The language
+  is kept in memory only, so the walk switches once and then navigates inside the app (`goInApp`). The unit-level check of the catalogues
+  is `apps/client/test/catalogue.test.ts`.
 - `desktop-frame.spec.ts` (Z01, desktop project, sets its own window sizes): the questionnaire frame. At 1024 and 1920
   pixels the stage list (240), the question column (up to 640) and the side panel (280) sit side by side, the stage
   states are words, the panel shows the amount before the help and is no live region, the primary button is under the

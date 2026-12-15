@@ -69,3 +69,6 @@ expo-env.d.ts
 packages/e2e/playwright-report/
 packages/e2e/test-results/
 
+
+# per-service logs written by pnpm dev:stack -- --logs (log audit, P04)
+.dev-logs/
