@@ -37,6 +37,11 @@ export type Localized = Schemas['Localized'];
 export type EditTarget = Schemas['EditTarget'];
 export type Case = Schemas['Case'];
 export type SavedOutcome = Schemas['SavedOutcome'];
+/** Document requests of the accountant network (N12). */
+export type DocumentRequest = Schemas['DocumentRequest'];
+export type DocumentRequestItem = Schemas['DocumentRequestItem'];
+export type DocumentRequestList = Schemas['DocumentRequestList'];
+export type DocumentRequestCreate = Schemas['DocumentRequestCreate'];
 export type AccountSessions = Schemas['AccountSessions'];
 export type SignInMethods = Schemas['SignInMethods'];
 export type LinkStart = Schemas['LinkStart'];

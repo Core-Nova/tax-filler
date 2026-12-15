@@ -47,6 +47,8 @@ below are what the code serves today. The full contract is
 GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sign-in (own client, cookie tf_admin; admin origin only)
 /api/admin/flags* → admin-service (ADMIN) · /api/admin/users* → identity admin API (SUPPORT, ADMIN; roles PUT ADMIN)
 /api/admin/usage/* → admin-service (ADMIN, ANALYST)
+/api/admin/accountants[?status=] (SUPPORT, ADMIN) · POST /api/admin/accountants/{userId}/approve|reject|suspend (ADMIN) → identity (N01)
+GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 
@@ -102,6 +104,15 @@ the send-back, the optional note (at most 500 characters, never logged). filing-
 asking to approve or send back gets 403 `owner_in_person_required`, relayed. The answer is the case (`Case`, with
 `statusNote` after a send-back). Prepare leaves a case `awaiting_client_approval` or `approved` in its status. Tests:
 `test/finishApproval.test.ts`.
+`Case` also carries `preparedBy`, `preparedAt` and `approvedAt` (N07) when filing-service sends them (`toCase`).
+
+Document requests (N12) live in `routes/documentRequests.ts`, `services/documentRequests.ts`,
+`clients/documentRequests.ts` and `schemas/documentRequests.ts` (dep `documentRequests` in `buildApp`):
+`GET|POST /api/v1/cases/{id}/document-requests`, `POST .../{requestId}/items/{itemId}/dismiss`, `POST
+.../{requestId}/cancel`, each one filing call with the caller's token (the acting token while acting, since they are
+case routes). The body is checked with zod first (1 to 20 kinds, note at most 200 characters, reason code only; else 400
+`validation_failed`, nothing called); refusals (`delegate_required`, `not_requester`, `owner_in_person_required`, ...)
+are relayed; answers are `no-store`; notes are never logged. Tests: `test/documentRequests.test.ts`.
 
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 
@@ -176,6 +187,13 @@ minimum, override the flag in admin-service with one of the registry's `variants
 keeps; tried a second time when identity does not answer or fails, a 4xx answer is final; the BFF session ends either way).
 identity keeps single sign-on but refuses its browser session once that `sid` has ended, so the next "Sign in" on that browser
 asks for the password (identity `SKILL.md`, `docs/security/session-review-2026-12.md`).
+
+Accountant verification (N01): `routes/accountantProfile.ts` (deps `accountantProfile`) passes `GET|POST
+/api/v1/accountant/profile` to identity with the person's own token (body `{displayName, registrationNumber?}`, strict,
+trimmed, an empty number sent as null; nothing logged); `routes/adminAccountants.ts` (`admin.accountants`) serves the
+queue (`users` area: SUPPORT, ADMIN) and the decisions (`users.roles` area: ADMIN; `reject` and `suspend` need a reason
+from the closed list, else 400 `reason_required`). Client `clients/accountants.ts`, services `services/accountants.ts`,
+test `test/accountants.test.ts`.
 
 `routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
 `DELETE /api/v1/account/sessions/:id` (also ends the BFF sessions of that identity session, matched on the `sid` the

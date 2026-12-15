@@ -482,6 +482,145 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/document-requests:
+    post:
+      tags: [documents]
+      operationId: createDocumentRequest
+      summary: Ask the client for documents (accountant acting for the client)
+      description: |
+        N12, the individual accountant network. A delegate (token with `act.sub`) whose grant holds `filing:prepare`
+        for the case's year asks the client for documents by kind (`docType` of the year's rule pack, as in
+        `RequiredDocument`), each with an optional note of at most 200 characters (sealed when stored). The client
+        cannot ask themself: 403 `delegate_required`. 1 to 20 items, else 400 `validation_failed` (`detail` names the
+        field); a kind the year's rule pack does not know is 400 `unknown_document_type`. Not case data: the `version`
+        stays and an approval is not voided. Recorded in the case history (`document_requested`, actor `act.sub`).
+        No event is published (no notification template yet).
+      x-permission: filing.prepare
+      x-permission-note: 'delegates only: the owner gets 403 `delegate_required`; a locked case is 403 `case_locked`'
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocumentRequestCreate' }
+      responses:
+        '201':
+          description: The request with its items
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequest' }
+        '400':
+          description: "`validation_failed` or `unknown_document_type`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: "`delegate_required` (the client asks themself), or a deny reason (`DenyReason`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      tags: [documents]
+      operationId: listDocumentRequests
+      summary: The documents asked for on this case
+      description: |
+        Every request of the case, newest first, with its items in the order asked. For the client and for a delegate
+        who may read the case. An item is `requested`, `received` (a document of its kind was scanned, confirmed or
+        typed into the case; `receivedDocumentId` names it) or `dismissed` (the client will not send it, with a reason
+        code). A request is `open`, `complete` (nothing left to send) or `cancelled`. Never cached.
+      x-permission: case.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss:
+    post:
+      tags: [documents]
+      operationId: dismissDocumentRequestItem
+      summary: The client says they will not send one requested document
+      description: |
+        The taxpayer in person only (a delegated token gets 403 `owner_in_person_required`). `reason` is one of
+        `dont_have`, `not_applicable`, `other` (else 400 `validation_failed`). An item that is no longer `requested` is
+        409 `request_item_not_open`; a request that is not `open` 409 `request_not_open`. The request becomes
+        `complete` when no item is left `requested`. Recorded in the case history (`document_request_item_dismissed`).
+      x-permission: document.upload
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/RequestId' }
+        - { $ref: '#/components/parameters/RequestItemId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DismissRequestItem' }
+      responses:
+        '200':
+          description: The request after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`case_not_found`, `request_not_found` or `request_item_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`request_item_not_open` or `request_not_open`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/document-requests/{requestId}/cancel:
+    post:
+      tags: [documents]
+      operationId: cancelDocumentRequest
+      summary: The requester withdraws an open request
+      description: |
+        Only whoever asked (`requestedBy` = the caller's `act.sub`, else `sub`): anyone else holding `filing.prepare`
+        gets 403 `not_requester`. A request that is not `open` is 409 `request_not_open`. Recorded in the case history
+        (`document_request_cancelled`).
+      x-permission: filing.prepare
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/RequestId' }
+      responses:
+        '200':
+          description: The cancelled request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: "`not_requester`, or a deny reason (`DenyReason`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`case_not_found` or `request_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`request_not_open`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/cases/{id}/details:
     get:
       tags: [details]
@@ -708,7 +847,7 @@ components:
       bearerFormat: JWT
       description: |
         Access token from identity-service. Delegated tokens carry `act.sub`, `scope` and `tax_years`.
-        Scopes used here: case:read, case:write, documents:read, documents:write.
+        Scopes used here: case:read, case:write, documents:read, documents:write, filing:prepare.
   parameters:
     CaseId:
       name: id
@@ -717,6 +856,16 @@ components:
       schema: { type: string, format: uuid }
     DocumentId:
       name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RequestItemId:
+      name: itemId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -780,7 +929,7 @@ components:
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
         record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
     DenyProblem:
       description: A 403 from the permission check
       allOf:
@@ -860,7 +1009,8 @@ components:
             unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
             proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
             unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, case_locked, owner_in_person_required, permission_missing,
-            grant_year_mismatch, grant_expired,
+            grant_year_mismatch, grant_expired, delegate_required, not_requester, request_not_found,
+            request_item_not_found, request_not_open, request_item_not_open,
             the field codes listed under `FieldProblem`, the engine's answer codes
             (not_an_option, too_large, ...), engine_unavailable, internal_error. On the
             interview endpoints a tax-engine that cannot be reached is not mapped to a dedicated code: it
@@ -898,6 +1048,16 @@ components:
           maxLength: 500
           description: Why the client sent the return back (`awaiting_client_approval` to `in_progress`, PV11); cleared by the next status change. Never in an event or a log
         version: { type: integer, description: "Bumped by every change of the case data (answers, items, details); a status transition does not bump it. Send it in If-Match" }
+        preparedBy:
+          type: [string, 'null']
+          format: uuid
+          description: Who sent the return to the client (N07; `act.sub` of the move to `awaiting_client_approval`, else `sub`); cleared, with the approval, when the case drops back to `in_progress` (any data change, or the client's send-back). An id only, never a name
+        preparedAt: { type: [string, 'null'], format: date-time, description: When it was sent to the client (N07) }
+        approvedBy:
+          type: [string, 'null']
+          format: uuid
+          description: The client (`sub`) who approved it (N07); cleared by any change to the case data
+        approvedAt: { type: [string, 'null'], format: date-time, description: When the client approved it (N07) }
         outcome:
           oneOf:
             - { $ref: '#/components/schemas/SavedOutcome' }
@@ -906,6 +1066,52 @@ components:
             The stop screen the case's interview ended in (J20), else null. Saved when an interview step ends in a
             rule pack outcome, cleared when an answer change leaves a question open again; revisiting an earlier
             question with `?at=` leaves it as it is. Keys only; the title and text come from `step.outcome`.
+    DocumentRequestCreate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [docType]
+            properties:
+              docType: { type: string, pattern: '^[a-z0-9_]{1,64}$', description: A document kind of the year's rule pack (`RequiredDocument.docType`) }
+              note: { type: string, maxLength: 200, description: Optional short note for the client; blank is no note }
+    DismissRequestItem:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [dont_have, not_applicable, other] }
+    DocumentRequestItem:
+      type: object
+      required: [id, docType, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        docType: { type: string }
+        note: { type: [string, 'null'], maxLength: 200 }
+        status: { type: string, enum: [requested, received, dismissed] }
+        dismissReason: { type: [string, 'null'], enum: [dont_have, not_applicable, other, null] }
+        receivedDocumentId: { type: [string, 'null'], format: uuid }
+        updatedAt: { type: string, format: date-time }
+    DocumentRequest:
+      type: object
+      required: [id, caseId, requestedBy, status, createdAt, updatedAt, items]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        requestedBy: { type: string, format: uuid, description: The delegate who asked (`act.sub`) }
+        status: { type: string, enum: [open, complete, cancelled] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        items: { type: array, items: { $ref: '#/components/schemas/DocumentRequestItem' } }
+    DocumentRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests: { type: array, items: { $ref: '#/components/schemas/DocumentRequest' } }
     SavedOutcome:
       type: object
       required: [key, reason]

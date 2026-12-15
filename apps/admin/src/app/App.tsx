@@ -4,6 +4,7 @@ import { AppShell } from '../components/AppShell';
 import { SessionGate } from '../features/session/components/SessionGate';
 import { SessionProvider, useMe } from '../features/session/hooks/useSession';
 import { SECTIONS, type Section, canUse } from '../features/session/model/access';
+import { AccountantsPage } from '../pages/AccountantsPage';
 import { ComingSoonPage } from '../pages/ComingSoonPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
@@ -18,6 +19,7 @@ const PAGES: Record<string, () => ReactElement> = {
   overview: () => <OverviewPage />,
   flags: () => <FlagsPage />,
   users: () => <UsersPage />,
+  accountants: () => <AccountantsPage />,
   usage: () => <UsagePage />,
   reports: () => <ReportsPage />,
   system: () => <SystemPage />,

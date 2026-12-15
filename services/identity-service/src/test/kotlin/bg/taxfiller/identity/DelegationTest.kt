@@ -159,7 +159,7 @@ class DelegationTest : IdentityTestBase() {
         val client = bffTokens(clientEmail)
         invite(client, accountantEmail).andExpect { status { isCreated() } }
         val code = invitesSent.codeFor(accountantEmail)
-        accept(bffTokens(plainEmail), code).andExpect { jsonPath("$.code") { value("permission_missing") } }
+        accept(bffTokens(plainEmail), code).andExpect { jsonPath("$.code") { value("accountant_not_verified") } }
         accept(bffTokens(otherAccountantEmail), code).andExpect { jsonPath("$.code") { value("invitation_not_found") } }
 
         val second = body(invite(client, otherAccountantEmail))

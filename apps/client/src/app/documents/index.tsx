@@ -23,6 +23,7 @@ import type { DocumentsResponse } from '../../documents/types';
 import { useAuth, useColors, useI18n } from '../../providers';
 import { DocumentDropZone } from '../../features/documents/components/DocumentDropZone';
 import { DocumentGroups } from '../../features/documents/components/DocumentGroups';
+import { DocumentRequestsSection } from '../../features/documentRequests/components/DocumentRequestsSection';
 import {
   DocumentsLoadFailed,
   DocumentsLoading,
@@ -67,6 +68,8 @@ export default function DocumentsScreen() {
   const [status, setStatus] = useState<string | undefined>(undefined);
   // bumps when the user comes back from another screen, so the tiles show what happened there
   const [, setTick] = useState(0);
+  // bumps on every fresh list, so the document requests (N12) show what was received
+  const [revision, setRevision] = useState(0);
   const caseId = useRef<string | undefined>(undefined);
 
   const refresh = useCallback(
@@ -76,6 +79,7 @@ export default function DocumentsScreen() {
         const fresh = await api.documents(caseId.current);
         trackFirstSeen(sessionMemory.firstSeen, fresh.documents, Date.now());
         setData(fresh);
+        setRevision((n) => n + 1);
         setLoad({ status: 'ready' });
       } catch (e) {
         // a failed background refresh keeps what is on screen
@@ -281,6 +285,13 @@ export default function DocumentsScreen() {
             {fill(t('documents.removed'), { title: status })}
           </Text>
         ) : null}
+        <DocumentRequestsSection
+          api={api}
+          caseId={caseId.current}
+          required={data.required}
+          revision={revision}
+          onUpload={(docType, title) => setTarget({ docType, title })}
+        />
         <DocumentGroups
           groups={groups}
           addMore={addMore}

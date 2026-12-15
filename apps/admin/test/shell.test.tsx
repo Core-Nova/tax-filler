@@ -27,6 +27,7 @@ describe('navigation by role', () => {
       'Overview',
       'Feature flags',
       'Users',
+      'Accountants',
       'Usage',
       'Reports',
       'Email',
@@ -35,10 +36,10 @@ describe('navigation by role', () => {
     ]);
   });
 
-  it('shows SUPPORT only Overview and Users', async () => {
+  it('shows SUPPORT only Overview, Users and Accountants', async () => {
     mockFetch(signedInAs('SUPPORT'));
     renderApp();
-    expect(await navLabels()).toEqual(['Overview', 'Users']);
+    expect(await navLabels()).toEqual(['Overview', 'Users', 'Accountants']);
   });
 
   it('shows ANALYST only Overview, Usage and Reports', async () => {

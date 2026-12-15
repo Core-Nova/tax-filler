@@ -378,6 +378,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/accountant-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My accountant profile and where its verification stands (N01)
+         * @description The owner in person only. 404 `accountant_profile_not_found` before the first submission.
+         */
+        get: operations["getMyAccountantProfile"];
+        put?: never;
+        /**
+         * Ask to be verified as an accountant, or change a waiting or rejected request (N01)
+         * @description Creates the profile, or replaces the name and registration number while it is `pending` or `rejected`; every
+         *     submission puts it back in the staff queue as `pending` and clears the last decision. A `verified` or `suspended`
+         *     profile is changed by staff only (409 `accountant_profile_locked`). Values are trimmed; an empty registration
+         *     number counts as none. Gives no role: the ACCOUNTANT role comes with a staff approval.
+         */
+        post: operations["submitMyAccountantProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -560,10 +587,99 @@ export interface paths {
         /**
          * Replace the roles of an account
          * @description `TAX_USER` is always added. Removing a role ends the account's sessions. An ADMIN cannot
-         *     remove their own `ADMIN` role.
+         *     remove their own `ADMIN` role. `ACCOUNTANT` is given only to an account whose accountant profile is verified
+         *     (else 409 `accountant_not_verified`; verification is `POST /v1/admin/accountants/{userId}/approve`); taking
+         *     `ACCOUNTANT` away suspends a verified profile (`decisionReason` `role_removed`).
          */
         put: operations["setRoles"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accountants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accountant verification queue (N01)
+         * @description Profiles in one status (default `pending`), oldest submission first, at most 200. Staff see the name, the
+         *     registration number and the account's address to check them against the professional register. Audited
+         *     (`accountant.list`).
+         */
+        get: operations["listAccountants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accountants/{userId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify an accountant and give the ACCOUNTANT role (N01)
+         * @description From `pending` or `suspended` (a reinstatement). The profile becomes `verified` (`decisionReason`
+         *     `documents_ok`, `decidedBy` the staff member) and the ACCOUNTANT role is added in the same transaction. Nobody
+         *     decides on their own profile. Audited (`accountant.approve`).
+         */
+        post: operations["approveAccountant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accountants/{userId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending accountant request (N01)
+         * @description From `pending`. A closed reason code, never free text. The person may change the request and submit it
+         *     again. Audited (`accountant.reject`).
+         */
+        post: operations["rejectAccountant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accountants/{userId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a verified accountant (N01)
+         * @description From `verified`. Takes the ACCOUNTANT role away and ends the person's sessions; their grants stay (they are
+         *     the clients'), but invitations and the token exchange are refused with `accountant_not_verified` until an
+         *     approval reinstates them. Audited (`accountant.suspend`).
+         */
+        post: operations["suspendAccountant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -741,8 +857,8 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation (accountant in person)
-         * @description The code travels in the body, never in a URL (paths end up in access logs). Needs the ACCOUNTANT role (else 403
-         *     `permission_missing`) and an account whose address is the invited one. With `forFirm: true` (AX04) the grant goes
+         * @description The code travels in the body, never in a URL (paths end up in access logs). Needs a verified accountant profile (else
+         *     403 `accountant_not_verified`, N01), the ACCOUNTANT role (else 403 `permission_missing`) and an account whose address is the invited one. With `forFirm: true` (AX04) the grant goes
          *     to the caller's active firm instead: the caller must be an active `partner` or `accountant` there (else 403
          *     `permission_missing`); `accountantUserId` stays the accepting member, for the audit. Any active partner,
          *     accountant or assistant of that firm may then use it at the token exchange (`act.sub` = that member); a
@@ -1405,12 +1521,12 @@ export interface paths {
          *     (still in the authorization store, issued to the same client, without `act`),
          *     `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `delegation_id` = the grant id (it names the
          *     client), optional `scope` (a subset of the grant's scopes; default all). Checks: the grant is the caller's, active
-         *     and not past its end, the caller still holds ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
+         *     and not past its end, the caller's accountant profile is verified (else `accountant_not_verified`) and they still hold ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
          *     grant's delegate and recorded as a decision (`audit.decision.v1`). Answer: `access_token` (5 minutes, never past
          *     the grant's end), `issued_token_type`, `token_type`, `expires_in`; no refresh token. Claims: `sub` = client,
          *     `act.sub` = accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
          *     `azp`, `amr` (the accountant's), `roles` = []. Refusal: 400 `invalid_grant` with the deny reason as
-         *     `error_description` (`not_found`, `grant_expired`, `permission_missing`) or `subject_token_invalid`; a lost
+         *     `error_description` (`not_found`, `grant_expired`, `permission_missing`, `accountant_not_verified`) or `subject_token_invalid`; a lost
          *     decision record is 400 `temporarily_unavailable` with `audit_unavailable`.
          *     Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
          */
@@ -1593,7 +1709,7 @@ export interface components {
          *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified";
         /** @description A 403 from the permission check */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DenyReason"];
@@ -1763,6 +1879,53 @@ export interface components {
             email: string;
             emailVerified: boolean;
             roles: components["schemas"]["Role"][];
+        };
+        /**
+         * @description Only `verified` goes with the ACCOUNTANT role
+         * @enum {string}
+         */
+        AccountantStatus: "pending" | "verified" | "rejected" | "suspended";
+        /**
+         * @description Closed list (no free text). Staff may give registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user or other; migrated (V16 backfill), documents_ok (approval) and role_removed (role change) are set by the service.
+         * @enum {string}
+         */
+        AccountantDecisionReason: "migrated" | "documents_ok" | "registration_not_found" | "identity_mismatch" | "not_an_accountant" | "incomplete" | "misconduct" | "requested_by_user" | "role_removed" | "other";
+        AccountantApplication: {
+            /** @description The name clients see */
+            displayName: string;
+            /** @description Professional registration number (optional) */
+            registrationNumber?: string | null;
+        };
+        AccountantProfile: {
+            status: components["schemas"]["AccountantStatus"];
+            displayName: string;
+            registrationNumber: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionReason: components["schemas"]["AccountantDecisionReason"] | null;
+        };
+        AccountantDecisionRequest: {
+            reason: components["schemas"]["AccountantDecisionReason"];
+        };
+        AdminAccountant: {
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string;
+            registrationNumber: string | null;
+            status: components["schemas"]["AccountantStatus"];
+            /** Format: date-time */
+            submittedAt: string;
+            /**
+             * Format: uuid
+             * @description The staff member; null for the V16 backfill
+             */
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionReason: components["schemas"]["AccountantDecisionReason"] | null;
         };
         AdminUser: {
             /** Format: uuid */
@@ -2122,6 +2285,8 @@ export interface components {
     parameters: {
         /** @description Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`). */
         UserId: string;
+        /** @description The accountant's account id (UUID). A value that is not a UUID names no account (404 `user_not_found`). */
+        AccountantUserId: string;
         /** @description Break-glass session id (UUID); anything else is 404 `break_glass_not_found`. */
         BreakGlassId: string;
         /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
@@ -2797,6 +2962,75 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    getMyAccountantProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `accountant_profile_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    submitMyAccountantProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountantApplication"];
+            };
+        };
+        responses: {
+            /** @description The profile as stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `accountant_profile_locked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     findUser: {
         parameters: {
             query: {
@@ -3126,7 +3360,201 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            /** @description `cannot_remove_own_admin` */
+            /** @description `cannot_remove_own_admin` or `accountant_not_verified` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listAccountants: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AccountantStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminAccountant"][];
+                    };
+                };
+            };
+            /** @description `unknown_status` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    approveAccountant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The accountant's account id (UUID). A value that is not a UUID names no account (404 `user_not_found`). */
+                userId: components["parameters"]["AccountantUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `user_not_found` or `accountant_profile_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `transition_not_allowed` (the profile is not in a status this decision starts from) or `cannot_decide_own_profile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    rejectAccountant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The accountant's account id (UUID). A value that is not a UUID names no account (404 `user_not_found`). */
+                userId: components["parameters"]["AccountantUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountantDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountant"];
+                };
+            };
+            /** @description `unknown_reason` or `validation_failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `user_not_found` or `accountant_profile_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `transition_not_allowed` (the profile is not in a status this decision starts from) or `cannot_decide_own_profile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    suspendAccountant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The accountant's account id (UUID). A value that is not a UUID names no account (404 `user_not_found`). */
+                userId: components["parameters"]["AccountantUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountantDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountant"];
+                };
+            };
+            /** @description `unknown_reason` or `validation_failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `user_not_found` or `accountant_profile_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `transition_not_allowed` (the profile is not in a status this decision starts from) or `cannot_decide_own_profile` */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -58,6 +58,8 @@ const PROBLEMS: Record<string, string> = {
   already_verified: 'This email address is already verified.',
   user_not_found: 'This account no longer exists.',
   email_required: 'Enter the exact email address.',
+  accountant_not_verified:
+    'The ACCOUNTANT role comes with an approved request. Use the Accountants page to approve it.',
   // refusals of the shared decision function (catalogue deny reasons)
   staff_role_required: 'Your role may not use this section.',
   staff_client_required: 'Staff sections open only in the admin panel. Sign in here again.',

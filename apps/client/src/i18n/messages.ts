@@ -4,7 +4,9 @@
  * from the server with each question.
  */
 import { accountMessages } from './accountMessages';
+import { accountantProfileMessages } from './accountantProfileMessages';
 import { delegationMessages } from './delegationMessages';
+import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
 import { handoffPanelMessages } from './handoffPanelMessages';
 import { errorMessages } from './errorMessages';
@@ -252,7 +254,9 @@ export const messages = {
     ...frameMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
+    ...accountantProfileMessages.bg,
     ...delegationMessages.bg,
+    ...documentRequestMessages.bg,
     ...firmInviteMessages.bg,
     ...handoffPanelMessages.bg,
     ...recordMessages.bg,
@@ -495,7 +499,9 @@ export const messages = {
     ...frameMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,
+    ...accountantProfileMessages.en,
     ...delegationMessages.en,
+    ...documentRequestMessages.en,
     ...firmInviteMessages.en,
     ...handoffPanelMessages.en,
     ...recordMessages.en,

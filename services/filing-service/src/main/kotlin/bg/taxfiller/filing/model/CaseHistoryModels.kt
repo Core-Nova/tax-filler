@@ -16,6 +16,15 @@ enum class HistoryKind(
     DOCUMENT_REMOVED("document_removed"),
     STATUS_CHANGED("status_changed"),
     COMPUTATION_STORED("computation_stored"),
+
+    /** N12: a delegate asked the client for documents (subject = request id; new = the kinds asked). */
+    DOCUMENT_REQUESTED("document_requested"),
+
+    /** N12: the requester withdrew the request (subject = request id). */
+    DOCUMENT_REQUEST_CANCELLED("document_request_cancelled"),
+
+    /** N12: the client said they will not send one item (subject `requestId:itemId`; new = kind and reason code). */
+    DOCUMENT_REQUEST_ITEM_DISMISSED("document_request_item_dismissed"),
     ;
 
     companion object {

@@ -14,6 +14,7 @@ import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.util.UUID
 
 /**
@@ -31,6 +32,7 @@ class CaseStatusService(
     private val cases: CaseRepository,
     private val missing: MissingService,
     private val events: CaseEventRecorder,
+    private val clock: Clock,
 ) {
     @Transactional
     fun transition(
@@ -59,7 +61,8 @@ class CaseStatusService(
         events.statusChanged(locked, from, to, locked.version, actor)
         cases.recordStatus(locked.id, from, to, locked.version, actor)
         events.approvalStep(locked, to, locked.version, actor)
-        return locked.copy(status = to.wire, statusNote = note)
+        cases.markApproval(locked.id, to, actor, clock.instant())
+        return cases.find(locked.id)!!
     }
 
     /** A blank note is no note; a longer one than [StatusChange.NOTE_MAX] is 400 `validation_failed`. */

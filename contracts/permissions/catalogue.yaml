@@ -466,3 +466,6 @@ denyReasons:
   reviewer_must_differ:
     description: The reviewer of a job must be someone other than its preparer
     workflow: true
+  accountant_not_verified:
+    description: The caller has no verified accountant profile (checked by identity-service)
+    workflow: true

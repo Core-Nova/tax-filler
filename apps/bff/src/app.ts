@@ -16,8 +16,12 @@ import {
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { registerVersionRoute } from './routes/version.js';
+import { registerDocumentRequestRoutes } from './routes/documentRequests.js';
+import type { DocumentRequestService } from './services/documentRequests.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
+import { registerAccountantProfileRoutes } from './routes/accountantProfile.js';
+import type { AccountantProfileService } from './services/accountants.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
 import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
 import { type FirmInviteDeps, registerFirmInviteRoutes } from './routes/firmInvite.js';
@@ -64,10 +68,14 @@ export interface Deps {
   admin?: AdminDeps;
   /** Details, to finish, review, prepare and the prepared PDF; when absent those routes do not exist. */
   finish?: FinishDeps;
+  /** Document requests of the accountant network (N12); when absent those routes do not exist. */
+  documentRequests?: DocumentRequestService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
   account?: Omit<AccountDeps, 'endAllSessions' | 'endSessionsOf'>;
+  /** The person's own accountant profile and its verification (N01); when absent those routes do not exist. */
+  accountantProfile?: AccountantProfileService;
   /** Invitations, grants and "acting as" a client (PV10); when absent those routes do not exist. */
   delegation?: DelegationDeps;
   /** The firm workspace `/api/firm/v1` (AX13): screens, me, firm and records; when absent those routes do not exist. */
@@ -278,7 +286,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
+  if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
+  if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);
   if (deps.account) {
     registerAccountRoutes(app, {
       ...deps.account,

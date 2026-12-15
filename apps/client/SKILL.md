@@ -310,6 +310,17 @@ waits for the client (`awaiting_client_approval`, PV11) the button is "Approve" 
 "send to the client" have no screen yet (N phase, AC11). The PDF
 buttons work on the web; on a phone a note shows until native sign-in sends tokens (TODO in `Screens.tsx`).
 
+The approval screen (`/approval`, `features/approval`) says "Prepared by your accountant on <date>" (`preparedOn` in
+`model/approval.ts`, N07) when the case carries `preparedAt` and `preparedBy` is not the person reading; no name is shown.
+
+**Document requests (N12, flag `accountant.network`).** `features/documentRequests`, shown on the documents screen by
+`DocumentRequestsSection`: while an accountant acts for the client, "Ask for documents" (a checklist of the case's
+document kinds from `required`, one optional note of at most 200 characters, `POST .../document-requests`) and the
+open requests with their item states and "withdraw"; in the client's own session, "Requested by your accountant" with
+Upload (opens the capture sheet for that kind) and "I don't have this" (`dismiss`, reason `dont_have`). The list is read
+again after every documents refresh, so a received item disappears. Text in `i18n/documentRequestMessages.ts`. Test:
+`test/documentRequests.test.tsx`.
+
 The spouse (Appendix 10 Part V т. 3 and т. 6) and the address of the repaired home (Part VIII т. 3) are edited here too
 (DX20): `ReliefPartiesSection` with `useReliefForms` and `model/reliefParties.ts`. The spouse section shows when the
 answers say L7 yes and L7A yes (whatever L7B says: Part V т. 6 is asked for anyway), the address section when L9 is
@@ -391,6 +402,13 @@ app, not in the phone app). Hidden when the list answers 404, or `googleAvailabl
 password reset. Identity returns the browser to `/account/security?google=...`: the route `app/account/security.tsx`
 redirects to `/account` with the query, and the account screen shows a one-time notice (`GoogleNoticeBanner`;
 `linked` or one of seven reasons, anything else is ignored) and clears the query. Test `test/signInMethods.test.tsx`.
+
+"Стани счетоводител" / "Become an accountant" (N01, flag `accountant.network`): route `/account/accountant`
+(`features/accountantProfile`), opened from a button on the account screen that exists only with the flag on (off, the
+route goes back to `/account`). Shows where the request stands (waiting, verified, rejected, suspended) and, with no
+request yet, while it waits or after a rejection, the form: display name (required, up to 120) and registration number
+(optional, up to 40), sent to `POST /api/v1/accountant/profile`. Copy in `i18n/accountantProfileMessages.ts`, the
+refusal `accountant_not_verified` in `errorMessages.ts`. Test `test/accountantProfile.test.tsx`.
 
 "Кой е видял данните ми" / "Who saw my data" (PV09): route `/data-access`, opened from the account screen. Lists
 `GET /api/v1/account/data-access` newest first ("Твоят счетоводител отвори декларацията ти", the time, the actor's

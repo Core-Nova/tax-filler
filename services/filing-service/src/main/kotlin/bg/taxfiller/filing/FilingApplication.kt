@@ -61,6 +61,16 @@ data class TaxCase(
     val outcome: SavedOutcome? = null,
     /** Why the client sent the return back (PV11); cleared by the next status change. */
     val statusNote: String? = null,
+    /** Who sent the return to the client and when (N07); cleared with [approval] when the case drops to `in_progress`. */
+    val prepared: ApprovalMark? = null,
+    /** Who approved the return (the client's `sub`) and when (N07); voided by any change. */
+    val approval: ApprovalMark? = null,
+)
+
+/** One step of client approval (N07): the actor's id (`act.sub`, else `sub`) and the time. Never a name. */
+data class ApprovalMark(
+    val by: UUID,
+    val at: Instant,
 )
 
 /** The once-per-case usage events and the column that remembers each was handed out. */
@@ -227,6 +237,7 @@ class CaseRepository(
                 .optional()
                 .orElse(null) ?: return null
         if (drops && from != null) {
+            clearApprovalMarks(caseId)
             events.statusChanged(locked, from, CaseStatus.IN_PROGRESS, version, actor)
             recordStatus(caseId, from, CaseStatus.IN_PROGRESS, version, actor)
         }
@@ -272,6 +283,37 @@ class CaseRepository(
                 "update tax_case set status = ?, status_note_enc = ?, status_note_kid = ?, updated_at = now() where id = ? and status = ?",
             ).params(to.wire, sealed?.payload, sealed?.keyId, caseId, from.wire)
             .update() == 1
+    }
+
+    /**
+     * Records the approval step of a status move (N07): sending to the client sets `prepared_*` and clears an old
+     * approval, approving sets `approved_*`, a move back to `in_progress` (the client's send-back) clears both.
+     */
+    fun markApproval(
+        caseId: UUID,
+        to: CaseStatus,
+        actor: UUID,
+        at: Instant,
+    ) {
+        val stamp = java.sql.Timestamp.from(at)
+        when (to) {
+            CaseStatus.AWAITING_CLIENT_APPROVAL ->
+                jdbc
+                    .sql("update tax_case set prepared_by = ?, prepared_at = ?, approved_by = null, approved_at = null where id = ?")
+                    .params(actor, stamp, caseId)
+                    .update()
+            CaseStatus.APPROVED ->
+                jdbc.sql("update tax_case set approved_by = ?, approved_at = ? where id = ?").params(actor, stamp, caseId).update()
+            CaseStatus.IN_PROGRESS -> clearApprovalMarks(caseId)
+            else -> Unit
+        }
+    }
+
+    private fun clearApprovalMarks(caseId: UUID) {
+        jdbc
+            .sql("update tax_case set prepared_by = null, prepared_at = null, approved_by = null, approved_at = null where id = ?")
+            .param(caseId)
+            .update()
     }
 
     /** Remembers the pack version the case now runs on; the case version is not bumped (nobody's data changed). */
@@ -371,7 +413,18 @@ class CaseRepository(
                 SavedOutcome(it, rs.getString("outcome_reason"), rs.getString("outcome_question"), rs.getString("outcome_pack_version"))
             },
         statusNote = openNote(rs),
+        prepared = markOf(rs, "prepared"),
+        approval = markOf(rs, "approved"),
     )
+
+    private fun markOf(
+        rs: java.sql.ResultSet,
+        prefix: String,
+    ): ApprovalMark? {
+        val by = rs.getObject("${prefix}_by", UUID::class.java) ?: return null
+        val at = rs.getTimestamp("${prefix}_at") ?: return null
+        return ApprovalMark(by, at.toInstant())
+    }
 
     private fun openNote(rs: java.sql.ResultSet): String? {
         val payload = rs.getString("status_note_enc") ?: return null

@@ -30,7 +30,7 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 
 ## Rules
 
-- Roles: `ADMIN` (all), `SUPPORT` (Users only), `ANALYST` (Usage and Reports only). One table,
+- Roles: `ADMIN` (all), `SUPPORT` (Users and Accountants, read only for accountant decisions), `ANALYST` (Usage and Reports only). One table,
   `src/features/session/model/access.ts`; a new section is a new entry there plus a page in `src/app/App.tsx`.
   The BFF (`src/services/adminAccess.ts`) and the upstream services enforce the same roles; the UI only hides.
 - Calls go to the BFF's `/api/admin/**` through `src/api/http.ts`: same origin, cookie `tf_admin`, header
@@ -47,8 +47,17 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 never in the URL), status, roles, last sign-in, second factor on or off, open sessions, resend verification (only
 when unverified), lock or unlock, sign out everywhere. Role editing (ACCOUNTANT, SUPPORT, ADMIN, ANALYST; TAX_USER
 shown fixed and always sent) appears for ADMIN only. Lock, sign out everywhere and role changes go through
-`ConfirmDialog` with old to new. Problem codes become plain words in `model/user.ts` (`problemText`). Accountant
-verification and deletion requests are later phases and show nothing here.
+`ConfirmDialog` with old to new. Problem codes become plain words in `model/user.ts` (`problemText`). Ticking ACCOUNTANT
+here works only for an account with a verified accountant profile (409 `accountant_not_verified` otherwise; use the
+Accountants screen); unticking it suspends that profile. Deletion requests are a later phase.
+
+## Accountants screen (N01)
+
+`src/features/accountants`: the verification queue from `GET /api/admin/accountants?status=` (filter: waiting,
+verified, rejected, suspended), one row per request with the name, email and registration number the person typed,
+the sending date and the last decision in words. SUPPORT and ADMIN see it; only ADMIN gets the buttons: approve
+(waiting or suspended), reject (waiting), suspend (verified), each through `ConfirmDialog`; reject and suspend need a
+reason from the closed list (`model/accountant.ts`, `REASONS`), never free text. Test `test/accountants.test.tsx`.
 
 ## Overview, Usage and Reports (X15, X17)
 

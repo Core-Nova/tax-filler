@@ -9,12 +9,12 @@ import { useCaseData } from '../../finish/hooks/useCaseData';
 import type { Review } from '../../finish/model/types';
 import { SignedInGate } from '../../delegation/components/SignedInGate';
 import { confirmInPerson, runSendBack } from '../api/decide';
-import { approvalMode, noteProblem } from '../model/approval';
+import { approvalMode, noteProblem, preparedOn } from '../model/approval';
 import { ApprovalView, type ApprovalDone } from './ApprovalView';
 
 function Loaded({ review, reload }: { review: Review; reload: () => Promise<void> }) {
   const { api, state } = useAuth();
-  const { t, errorText } = useI18n();
+  const { t, errorText, lang } = useI18n();
   const { biometrics } = usePlatform();
   const router = useRouter();
   const [note, setNote] = useState('');
@@ -54,6 +54,7 @@ function Loaded({ review, reload }: { review: Review; reload: () => Promise<void
     <ApprovalView
       review={review}
       mode={approvalMode(review, acting)}
+      preparedOn={preparedOn(review, state.status === 'signedIn' ? state.me.id : undefined, lang)}
       done={done}
       note={note}
       error={error}

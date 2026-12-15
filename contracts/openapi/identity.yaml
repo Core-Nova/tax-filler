@@ -65,6 +65,8 @@ tags:
     description: Server-rendered second step of the browser sign-in (HTML, session cookie, CSRF form field)
   - name: admin
     description: Admin API for accounts; used through the BFF admin proxy
+  - name: accountants
+    description: Accountant profile and its verification by staff (N01)
   - name: delegation
     description: Invitations, grants and the decision function as a call (PV10, D18; bearer token)
   - name: firm
@@ -610,6 +612,57 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/accountant-profile:
+    get:
+      tags: [accountants]
+      operationId: getMyAccountantProfile
+      summary: My accountant profile and where its verification stands (N01)
+      description: The owner in person only. 404 `accountant_profile_not_found` before the first submission.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountantProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`accountant_profile_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [accountants]
+      operationId: submitMyAccountantProfile
+      summary: Ask to be verified as an accountant, or change a waiting or rejected request (N01)
+      description: |
+        Creates the profile, or replaces the name and registration number while it is `pending` or `rejected`; every
+        submission puts it back in the staff queue as `pending` and clears the last decision. A `verified` or `suspended`
+        profile is changed by staff only (409 `accountant_profile_locked`). Values are trimmed; an empty registration
+        number counts as none. Gives no role: the ACCOUNTANT role comes with a staff approval.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountantApplication' }
+      responses:
+        '200':
+          description: The profile as stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountantProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "`accountant_profile_locked`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/admin/users:
     get:
       tags: [admin]
@@ -817,7 +870,9 @@ paths:
       summary: Replace the roles of an account
       description: |
         `TAX_USER` is always added. Removing a role ends the account's sessions. An ADMIN cannot
-        remove their own `ADMIN` role.
+        remove their own `ADMIN` role. `ACCOUNTANT` is given only to an account whose accountant profile is verified
+        (else 409 `accountant_not_verified`; verification is `POST /v1/admin/accountants/{userId}/approve`); taking
+        `ACCOUNTANT` away suspends a verified profile (`decisionReason` `role_removed`).
       x-permission: admin.users.roles
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       requestBody:
@@ -847,7 +902,151 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
-          description: "`cannot_remove_own_admin`"
+          description: "`cannot_remove_own_admin` or `accountant_not_verified`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/accountants:
+    get:
+      tags: [admin]
+      operationId: listAccountants
+      summary: The accountant verification queue (N01)
+      description: |
+        Profiles in one status (default `pending`), oldest submission first, at most 200. Staff see the name, the
+        registration number and the account's address to check them against the professional register. Audited
+        (`accountant.list`).
+      x-permission: admin.users.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/AccountantStatus' }
+      responses:
+        '200':
+          description: The profiles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminAccountant' }
+        '400':
+          description: "`unknown_status`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/accountants/{userId}/approve:
+    post:
+      tags: [admin]
+      operationId: approveAccountant
+      summary: Verify an accountant and give the ACCOUNTANT role (N01)
+      description: |
+        From `pending` or `suspended` (a reinstatement). The profile becomes `verified` (`decisionReason`
+        `documents_ok`, `decidedBy` the staff member) and the ACCOUNTANT role is added in the same transaction. Nobody
+        decides on their own profile. Audited (`accountant.approve`).
+      x-permission: admin.users.roles
+      parameters: [{ $ref: '#/components/parameters/AccountantUserId' }]
+      responses:
+        '200':
+          description: The profile after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found` or `accountant_profile_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`transition_not_allowed` (the profile is not in a status this decision starts from) or `cannot_decide_own_profile`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/accountants/{userId}/reject:
+    post:
+      tags: [admin]
+      operationId: rejectAccountant
+      summary: Reject a pending accountant request (N01)
+      description: |
+        From `pending`. A closed reason code, never free text. The person may change the request and submit it
+        again. Audited (`accountant.reject`).
+      x-permission: admin.users.roles
+      parameters: [{ $ref: '#/components/parameters/AccountantUserId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountantDecisionRequest' }
+      responses:
+        '200':
+          description: The profile after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountant' }
+        '400':
+          description: "`unknown_reason` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found` or `accountant_profile_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`transition_not_allowed` (the profile is not in a status this decision starts from) or `cannot_decide_own_profile`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/accountants/{userId}/suspend:
+    post:
+      tags: [admin]
+      operationId: suspendAccountant
+      summary: Suspend a verified accountant (N01)
+      description: |
+        From `verified`. Takes the ACCOUNTANT role away and ends the person's sessions; their grants stay (they are
+        the clients'), but invitations and the token exchange are refused with `accountant_not_verified` until an
+        approval reinstates them. Audited (`accountant.suspend`).
+      x-permission: admin.users.roles
+      parameters: [{ $ref: '#/components/parameters/AccountantUserId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountantDecisionRequest' }
+      responses:
+        '200':
+          description: The profile after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountant' }
+        '400':
+          description: "`unknown_reason` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found` or `accountant_profile_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`transition_not_allowed` (the profile is not in a status this decision starts from) or `cannot_decide_own_profile`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1038,8 +1237,8 @@ paths:
       operationId: acceptDelegationInvitation
       summary: Accept an invitation (accountant in person)
       description: |
-        The code travels in the body, never in a URL (paths end up in access logs). Needs the ACCOUNTANT role (else 403
-        `permission_missing`) and an account whose address is the invited one. With `forFirm: true` (AX04) the grant goes
+        The code travels in the body, never in a URL (paths end up in access logs). Needs a verified accountant profile (else
+        403 `accountant_not_verified`, N01), the ACCOUNTANT role (else 403 `permission_missing`) and an account whose address is the invited one. With `forFirm: true` (AX04) the grant goes
         to the caller's active firm instead: the caller must be an active `partner` or `accountant` there (else 403
         `permission_missing`); `accountantUserId` stays the accepting member, for the audit. Any active partner,
         accountant or assistant of that firm may then use it at the token exchange (`act.sub` = that member); a
@@ -2030,12 +2229,12 @@ paths:
         (still in the authorization store, issued to the same client, without `act`),
         `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `delegation_id` = the grant id (it names the
         client), optional `scope` (a subset of the grant's scopes; default all). Checks: the grant is the caller's, active
-        and not past its end, the caller still holds ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
+        and not past its end, the caller's accountant profile is verified (else `accountant_not_verified`) and they still hold ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
         grant's delegate and recorded as a decision (`audit.decision.v1`). Answer: `access_token` (5 minutes, never past
         the grant's end), `issued_token_type`, `token_type`, `expires_in`; no refresh token. Claims: `sub` = client,
         `act.sub` = accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
         `azp`, `amr` (the accountant's), `roles` = []. Refusal: 400 `invalid_grant` with the deny reason as
-        `error_description` (`not_found`, `grant_expired`, `permission_missing`) or `subject_token_invalid`; a lost
+        `error_description` (`not_found`, `grant_expired`, `permission_missing`, `accountant_not_verified`) or `subject_token_invalid`; a lost
         decision record is 400 `temporarily_unavailable` with `audit_unavailable`.
         Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
       security: []
@@ -2181,6 +2380,12 @@ components:
       required: true
       description: Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`).
       schema: { type: string }
+    AccountantUserId:
+      name: userId
+      in: path
+      required: true
+      description: The accountant's account id (UUID). A value that is not a UUID names no account (404 `user_not_found`).
+      schema: { type: string }
     BreakGlassId:
       name: id
       in: path
@@ -2262,7 +2467,7 @@ components:
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
         record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
     DenyProblem:
       description: A 403 from the permission check
       allOf:
@@ -2428,6 +2633,57 @@ components:
         roles:
           type: array
           items: { $ref: '#/components/schemas/Role' }
+    AccountantStatus:
+      type: string
+      enum: [pending, verified, rejected, suspended]
+      description: Only `verified` goes with the ACCOUNTANT role
+    AccountantDecisionReason:
+      type: string
+      enum: [migrated, documents_ok, registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user, role_removed, other]
+      description: >-
+        Closed list (no free text). Staff may give registration_not_found, identity_mismatch, not_an_accountant,
+        incomplete, misconduct, requested_by_user or other; migrated (V16 backfill), documents_ok (approval) and
+        role_removed (role change) are set by the service.
+    AccountantApplication:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 120, description: The name clients see }
+        registrationNumber: { type: [string, 'null'], maxLength: 40, description: 'Professional registration number (optional)' }
+    AccountantProfile:
+      type: object
+      required: [status, displayName, registrationNumber, submittedAt, decidedAt, decisionReason]
+      properties:
+        status: { $ref: '#/components/schemas/AccountantStatus' }
+        displayName: { type: string }
+        registrationNumber: { type: [string, 'null'] }
+        submittedAt: { type: string, format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionReason:
+          oneOf:
+            - { $ref: '#/components/schemas/AccountantDecisionReason' }
+            - { type: 'null' }
+    AccountantDecisionRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/AccountantDecisionReason' }
+    AdminAccountant:
+      type: object
+      required: [userId, email, displayName, registrationNumber, status, submittedAt, decidedBy, decidedAt, decisionReason]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        registrationNumber: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/AccountantStatus' }
+        submittedAt: { type: string, format: date-time }
+        decidedBy: { type: [string, 'null'], format: uuid, description: The staff member; null for the V16 backfill }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionReason:
+          oneOf:
+            - { $ref: '#/components/schemas/AccountantDecisionReason' }
+            - { type: 'null' }
     AdminUser:
       type: object
       required: [id, email, status, roles, createdAt, lastSignInAt, mfaEnabled, signInMethods]

@@ -19,6 +19,8 @@ export type ApprovalDone = 'approved' | 'sentBack';
 export interface ApprovalViewProps {
   review: Review;
   mode: ApprovalMode;
+  /** The day the accountant sent it (N07), already formatted; null when unknown or the reader prepared it. */
+  preparedOn: string | null;
   done: ApprovalDone | null;
   note: string;
   /** Text of what is wrong with the note or of a refusal (already translated). */
@@ -122,6 +124,11 @@ export function ApprovalView(props: ApprovalViewProps) {
           {t('approval.title')}
         </Text>
         <Text>{t('approval.intro')}</Text>
+        {props.preparedOn ? (
+          <Text variant="caption" testID="approval-prepared">
+            {fill(t('approval.preparedBy'), { date: props.preparedOn })}
+          </Text>
+        ) : null}
         <ResultCard result={review.result} currency={review.case.currency} />
         {review.case.statusNote ? (
           <Text variant="caption" testID="approval-status-note">

@@ -124,6 +124,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/cases/{id}/missing` | `case.read` | not compared |
 | GET | `/api/v1/cases/{id}/review` | `case.read` | not compared |
 | POST | `/api/v1/cases/{id}/prepare` | `filing.prepare` | not compared |
+| GET | `/api/v1/cases/{id}/document-requests` | `case.read` | not compared |
+| POST | `/api/v1/cases/{id}/document-requests` | `filing.prepare` | not compared |
+| POST | `/api/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss` | `document.upload` | not compared |
+| POST | `/api/v1/cases/{id}/document-requests/{requestId}/cancel` | `filing.prepare` | not compared |
 | POST | `/api/v1/cases/{id}/send-to-client` | `case.write` + `filing.prepare` | not compared |
 | POST | `/api/v1/cases/{id}/approve` | `case.write` + `filing.approve` (in person) | not compared |
 | POST | `/api/v1/cases/{id}/send-back` | `case.write` + `filing.approve` (in person) | not compared |
@@ -140,12 +144,16 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/admin/users/{id}/sessions` | `admin.users.read` | not compared |
 | PUT | `/api/admin/users/{id}/roles` | `admin.users.roles` | not compared |
 | POST | `/api/admin/users/{id}/{action}` | `admin.users.read` | not compared |
+| GET | `/api/admin/accountants` | `admin.users.read` | not compared |
+| POST | `/api/admin/accountants/{userId}/{decision}` | `admin.users.roles` | not compared |
 | GET | `/api/admin/usage/summary` | `usage.read` | not compared |
 | GET | `/api/admin/usage/daily` | `usage.read` | not compared |
 | GET | `/api/admin/usage/funnel` | `usage.read` | not compared |
 | GET | `/api/v1/account/sessions` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/account/sessions/{id}` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/account/sign-in-methods` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
@@ -320,6 +328,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}/documents/{documentId}/values` | `document.read` | @Requires |
 | DELETE | `/v1/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | @Requires |
 | POST | `/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | @Requires |
+| GET | `/v1/cases/{id}/document-requests` | `case.read` | @Requires |
+| POST | `/v1/cases/{id}/document-requests` | `filing.prepare`; delegates only: the owner gets 403 `delegate_required`; a locked case is 403 `case_locked` | @Requires |
+| POST | `/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss` | `document.upload` | @Requires |
+| POST | `/v1/cases/{id}/document-requests/{requestId}/cancel` | `filing.prepare` | @Requires |
 | GET | `/v1/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | @Requires |
 | PUT | `/v1/cases/{id}/details` | `case.write` | @Requires |
 | GET | `/v1/cases/{id}/details/children` | `case.read` | @Requires |
@@ -351,6 +363,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/users/me/sign-in-methods` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/accountant-profile` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/accountant-profile` | `account.manage` (in person) | @Requires |
 | GET | `/v1/admin/users` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/users/{id}/lock` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/users/{id}/unlock` | `admin.users.read` | @Requires |
@@ -362,6 +376,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/admin/break-glass/{id}/reject` | `breakglass.approve` | @Requires |
 | POST | `/v1/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |
 | PUT | `/v1/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
+| GET | `/v1/admin/accountants` | `admin.users.read` | @Requires |
+| POST | `/v1/admin/accountants/{userId}/approve` | `admin.users.roles` | @Requires |
+| POST | `/v1/admin/accountants/{userId}/reject` | `admin.users.roles` | @Requires |
+| POST | `/v1/admin/accountants/{userId}/suspend` | `admin.users.roles` | @Requires |
 | GET | `/v1/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
 | GET | `/v1/internal/accounts/{id}/contact-points` | none (services only: a client-credentials token with the scope contact-points:read, checked in ContactPointService) | @NoPermission |
 | GET | `/v1/users/{id}/erasure` | `admin.users.read` | @Requires |

@@ -53,6 +53,16 @@ describe('client approval (PV11)', () => {
     expect(transitions()).toEqual([[CASE, 'awaiting_client_approval', '"7"']]);
   });
 
+  it('passes who prepared it and when it was sent and approved (N07)', async () => {
+    const marks = {
+      preparedBy: '0f8fad5b-d9cb-469f-a165-70867728950e',
+      preparedAt: '2026-12-01T10:00:00Z',
+      approvedAt: '2026-12-02T09:00:00Z',
+    };
+    filing.by.transition = { status: 200, body: caseBody({ status: 'approved', ...marks }) };
+    expect((await post('approve', '"7"')).json()).toMatchObject({ status: 'approved', ...marks });
+  });
+
   it('approves, and relays the refusal filing-service gives an accountant', async () => {
     filing.by.transition = { status: 200, body: caseBody({ status: 'approved' }) };
     expect((await post('approve', '7')).json().status).toBe('approved');

@@ -81,6 +81,7 @@ class AdminUserService(
     private val audit: AdminAudit,
     private val sessions: UserSessions,
     private val verification: UserService,
+    private val accountants: AccountantVerificationService,
     private val clock: Clock,
 ) {
     fun find(
@@ -140,6 +141,7 @@ class AdminUserService(
             val roles = requested + Role.TAX_USER
             if (target.id == caller.id && Role.ADMIN !in roles) throw ConflictException("cannot_remove_own_admin")
             val before = users.roles(id)
+            accountants.alignWithRoles(caller, id, before, roles)
             users.replaceRoles(id, roles)
             // a removed role must not live on in refresh tokens
             if (!roles.containsAll(before)) sessions.revokeAll(id)

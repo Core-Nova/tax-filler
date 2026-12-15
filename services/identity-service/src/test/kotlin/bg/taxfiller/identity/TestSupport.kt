@@ -18,8 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object TestDatabase {
     private const val BASE = "jdbc:postgresql://localhost:5432/identity"
-    private const val USER = "identity_svc"
-    private const val PASSWORD = "dev-service"
+    const val USER = "identity_svc"
+    const val PASSWORD = "dev-service"
 
     val schema: String = "test_" + System.nanoTime().toString(36)
 
@@ -37,6 +37,22 @@ object TestDatabase {
             },
         )
         "$BASE?currentSchema=$schema"
+    }
+
+    /** One more throwaway schema (for a migration test that starts from an older version); dropped with the JVM. */
+    fun extraSchema(): Pair<String, String> {
+        val name = "${schema}_${System.nanoTime().toString(36)}"
+        DriverManager.getConnection(BASE, USER, PASSWORD).use { c -> c.createStatement().use { it.execute("create schema \"$name\"") } }
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                runCatching {
+                    DriverManager.getConnection(BASE, USER, PASSWORD).use { c ->
+                        c.createStatement().use { it.execute("drop schema if exists \"$name\" cascade") }
+                    }
+                }
+            },
+        )
+        return name to "$BASE?currentSchema=$name"
     }
 }
 

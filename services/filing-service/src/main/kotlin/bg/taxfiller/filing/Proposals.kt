@@ -153,11 +153,12 @@ class ItemRepository(
     private val jdbc: JdbcClient,
     private val json: ObjectMapper,
     private val history: CaseHistoryRecorder,
+    private val arrivals: bg.taxfiller.filing.event.DocumentArrivals,
 ) {
     /**
      * Replaces everything stored for this document with [values]; [source] is the document id or `typed`. Writes one
      * `document_confirmed` history entry (PV18) with the values before and after, at the case's current version: call it
-     * in the transaction of the version bump.
+     * in the transaction of the version bump. A requested document of this kind is marked received (N12).
      */
     @Transactional
     fun replaceForDocument(
@@ -188,6 +189,7 @@ class ItemRepository(
                 .single()
         val change = HistoryChange(caseId, HistoryKind.DOCUMENT_CONFIRMED, "$docType:$documentId", confirmedBy, version, before, values)
         history.record(change)
+        arrivals.added(caseId, documentId, docType)
     }
 
     /** What is stored for the document as field key to value, or null when nothing is. */
@@ -252,6 +254,7 @@ class ProposalIntake(
     private val proposals: ProposalRepository,
     private val json: ObjectMapper,
     private val reminders: bg.taxfiller.filing.event.DocumentReminders,
+    private val arrivals: bg.taxfiller.filing.event.DocumentArrivals,
 ) {
     private val log = LoggerFactory.getLogger(ProposalIntake::class.java)
 
@@ -286,6 +289,7 @@ class ProposalIntake(
                     warningsFor(fields, case.taxYear),
                 )
                 reminders.waiting(caseId, case.taxpayerId, documentId)
+                arrivals.added(caseId, documentId, docType)
             }
             SUBJECT_FAILED -> proposals.saveFailed(documentId, caseId, body["reason"]?.asText()?.take(64) ?: "failed")
             else -> drop("unknown_subject", documentId)

@@ -272,12 +272,12 @@ class AdminApiTest : IdentityTestBase() {
             .query(Int::class.java)
             .single() shouldBe 0
 
-        putRoles(target, admin, Role.ADMIN, """{"roles":["ACCOUNTANT","ANALYST"]}""").andExpect {
+        putRoles(target, admin, Role.ADMIN, """{"roles":["SUPPORT","ANALYST"]}""").andExpect {
             status { isOk() }
             jsonPath("$.id") { value(target.toString()) }
         }
         mvc.get("/v1/admin/users?email=${emailOf(target)}") { with(token(admin, Role.ADMIN)) }.andExpect {
-            jsonPath("$.users[0].roles") { value(Matchers.contains("ACCOUNTANT", "ANALYST", "TAX_USER")) }
+            jsonPath("$.users[0].roles") { value(Matchers.contains("ANALYST", "SUPPORT", "TAX_USER")) }
         }
         putRoles(target, admin, Role.ADMIN, """{"roles":[]}""").andExpect { status { isOk() } }
         mvc.get("/v1/admin/users?email=${emailOf(target)}") { with(token(admin, Role.ADMIN)) }.andExpect {

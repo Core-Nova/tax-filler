@@ -93,6 +93,9 @@ export function toCase(raw: unknown): CaseSummary | null {
     status: c.status,
     version: c.version,
     ...(typeof c.statusNote === 'string' ? { statusNote: c.statusNote } : {}),
+    ...(typeof c.preparedBy === 'string' ? { preparedBy: c.preparedBy } : {}),
+    ...(typeof c.preparedAt === 'string' ? { preparedAt: c.preparedAt } : {}),
+    ...(typeof c.approvedAt === 'string' ? { approvedAt: c.approvedAt } : {}),
   };
 }
 

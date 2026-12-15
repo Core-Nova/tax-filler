@@ -96,6 +96,7 @@ export const delegationMessages = {
     'approval.intro':
       'Счетоводителят ти подготви декларацията. Прегледай я и я одобри, или я върни с забележка. Одобряваш точно тази версия.',
     'approval.details': 'Виж всички подробности',
+    'approval.preparedBy': 'Подготвена от твоя счетоводител на {date}.',
     'approval.approve': 'Одобрявам декларацията',
     'approval.approved': 'Одобри декларацията. Счетоводителят ще я подаде.',
     'approval.sendBack.title': 'Върни я на счетоводителя',
@@ -213,6 +214,7 @@ export const delegationMessages = {
     'approval.intro':
       'Your accountant prepared the return. Look it over and approve it, or send it back with a note. You approve exactly this version.',
     'approval.details': 'See all the details',
+    'approval.preparedBy': 'Prepared by your accountant on {date}.',
     'approval.approve': 'I approve this return',
     'approval.approved': 'You approved the return. Your accountant will file it.',
     'approval.sendBack.title': 'Send it back to the accountant',

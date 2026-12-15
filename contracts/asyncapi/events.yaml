@@ -2106,6 +2106,7 @@ components:
             - member_inactive
             - partner_only
             - reviewer_must_differ
+            - accountant_not_verified
             - null
           description: The deny reason (catalogue `denyReasons`); null on an allow
         needsSecondApprover: { type: boolean, description: An allow that still needs the second-approver workflow }

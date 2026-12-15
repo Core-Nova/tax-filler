@@ -31,8 +31,8 @@ class DelegationAcceptanceService(
     private val log = LoggerFactory.getLogger(DelegationAcceptanceService::class.java)
 
     /**
-     * Turns the invitation into a grant. Refused with 403 `permission_missing` when the account has no ACCOUNTANT role
-     * or, for [forFirm], no active firm in which it is a partner or an accountant. A code that is unknown, used,
+     * Turns the invitation into a grant. Refused with 403 `accountant_not_verified` when the account's accountant profile
+     * is not verified (N01), `permission_missing` when it has no ACCOUNTANT role or, for [forFirm], no active firm in which it is a partner or an accountant. A code that is unknown, used,
      * cancelled or past its time, or that was sent to another address, is 404 `invitation_not_found`, all alike.
      */
     @Transactional

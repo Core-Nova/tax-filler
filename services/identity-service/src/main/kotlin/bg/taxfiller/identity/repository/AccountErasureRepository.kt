@@ -110,6 +110,7 @@ class AccountErasureRepository(
                 "known_device",
                 "external_identity",
                 "account_reauthentication",
+                "accountant_profile",
             )
     }
 }

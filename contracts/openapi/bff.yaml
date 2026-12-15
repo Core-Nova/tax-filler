@@ -1136,6 +1136,108 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/document-requests:
+    get:
+      tags: [finish]
+      operationId: listDocumentRequests
+      summary: The documents the accountant asked the client for (N12)
+      description: |
+        filing `GET /v1/cases/{id}/document-requests`, passed through. Works in the client's own session and in an
+        accountant's acting session (the case call then carries the delegated token). Never cached.
+      x-permission: case.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+      responses:
+        '200':
+          description: The requests, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [finish]
+      operationId: createDocumentRequest
+      summary: Ask the client for documents (N12, accountant acting for the client)
+      description: |
+        filing `POST /v1/cases/{id}/document-requests`. 1 to 20 items, each a document kind and an optional note of at
+        most 200 characters; a malformed body is 400 `validation_failed` and nothing is called. The client's own session
+        gets 403 `delegate_required` from filing-service.
+      x-permission: filing.prepare
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocumentRequestCreate' }
+      responses:
+        '201':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss:
+    post:
+      tags: [finish]
+      operationId: dismissDocumentRequestItem
+      summary: The client says "I don't have this" (N12)
+      description: |
+        filing `POST .../items/{itemId}/dismiss` with a reason code (`dont_have`, `not_applicable`, `other`). The client
+        in person only (an acting session gets 403 `owner_in_person_required`).
+      x-permission: document.upload
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DismissRequestItem' }
+      responses:
+        '200':
+          description: The request after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/document-requests/{requestId}/cancel:
+    post:
+      tags: [finish]
+      operationId: cancelDocumentRequest
+      summary: The accountant who asked withdraws the request (N12)
+      description: filing `POST .../cancel`; anyone but the requester gets 403 `not_requester`, a closed request 409 `request_not_open`.
+      x-permission: filing.prepare
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The cancelled request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/send-to-client:
     post:
       tags: [finish]
@@ -1609,6 +1711,87 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/accountants:
+    get:
+      tags: [admin-users]
+      operationId: adminListAccountants
+      summary: The accountant verification queue (N01)
+      description: identity `GET /v1/admin/accountants?status=`; SUPPORT and ADMIN. Default status `pending`.
+      x-permission: admin.users.read
+      security:
+        - adminCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, verified, rejected, suspended] }
+      responses:
+        '200':
+          description: The profiles, oldest submission first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminAccountant' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/accountants/{userId}/{decision}:
+    post:
+      tags: [admin-users]
+      operationId: adminDecideAccountant
+      summary: Approve, reject or suspend an accountant (N01)
+      description: |
+        identity `POST /v1/admin/accountants/{userId}/{decision}`; ADMIN only. `reject` and `suspend` need a `reason`
+        from the closed list (else 400 `reason_required` or `validation_failed`); `approve` takes none and gives the
+        ACCOUNTANT role. Identity answers 409 `transition_not_allowed` or `cannot_decide_own_profile`.
+      x-permission: admin.users.roles
+      security:
+        - adminCookie: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: decision
+          in: path
+          required: true
+          schema: { type: string, enum: [approve, reject, suspend] }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  enum: [registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user, other]
+      responses:
+        '200':
+          description: The profile after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountant' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`transition_not_allowed` or `cannot_decide_own_profile`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/admin/usage/summary:
     get:
       tags: [admin-usage]
@@ -1733,6 +1916,62 @@ paths:
         '204': { description: All sessions ended }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/accountant/profile:
+    get:
+      tags: [account]
+      operationId: getAccountantProfile
+      summary: My accountant profile and its verification status (N01)
+      description: Passed on from identity-service `GET /v1/users/me/accountant-profile` (owner in person). 404 `accountant_profile_not_found` before the first request.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountantProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [account]
+      operationId: submitAccountantProfile
+      summary: Ask to be verified as an accountant, or change a waiting or rejected request (N01)
+      description: |
+        Passed on to identity-service `POST /v1/users/me/accountant-profile`. Each submission waits for staff as
+        `pending`; a verified or suspended profile is 409 `accountant_profile_locked`. Values are trimmed; an empty
+        registration number is sent as null. Nothing typed here is logged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 120 }
+                registrationNumber: { type: [string, 'null'], maxLength: 40 }
+      responses:
+        '200':
+          description: The profile as stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountantProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/sign-in-methods:
     get:
@@ -2568,6 +2807,31 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    AccountantProfile:
+      type: object
+      description: identity `AccountantProfile` (N01)
+      required: [status, displayName, registrationNumber, submittedAt, decidedAt, decisionReason]
+      properties:
+        status: { type: string, enum: [pending, verified, rejected, suspended] }
+        displayName: { type: string }
+        registrationNumber: { type: [string, 'null'] }
+        submittedAt: { type: string, format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionReason: { type: [string, 'null'], description: A closed reason code (identity `AccountantDecisionReason`) }
+    AdminAccountant:
+      type: object
+      description: identity `AdminAccountant` (N01)
+      required: [userId, email, displayName, registrationNumber, status, submittedAt, decidedBy, decidedAt, decisionReason]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        registrationNumber: { type: [string, 'null'] }
+        status: { type: string, enum: [pending, verified, rejected, suspended] }
+        submittedAt: { type: string, format: date-time }
+        decidedBy: { type: [string, 'null'], format: uuid }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionReason: { type: [string, 'null'] }
     Workspace:
       type: object
       required: [firmId, name, kind, active]
@@ -2590,7 +2854,7 @@ components:
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
         record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
     DenyProblem:
       description: A 403 from the permission check, or the BFF's own CSRF refusal
       allOf:
@@ -2853,11 +3117,66 @@ components:
           type: string
           maxLength: 500
           description: Why the client sent the return back (PV11), until the next status change; absent otherwise
+        preparedBy:
+          type: [string, 'null']
+          format: uuid
+          description: Who sent the return to the client (N07, filing-service `Case.preparedBy`, an id only); the client screen compares it with the case owner to say "Prepared by your accountant"
+        preparedAt: { type: [string, 'null'], format: date-time, description: When it was sent to the client (N07) }
+        approvedAt: { type: [string, 'null'], format: date-time, description: When the client approved it (N07); cleared by any change }
         outcome:
           oneOf:
             - { $ref: '#/components/schemas/SavedOutcome' }
             - { type: 'null' }
           description: Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null
+    DocumentRequestCreate:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [docType]
+            additionalProperties: false
+            properties:
+              docType: { type: string, pattern: '^[a-z0-9_]{1,64}$' }
+              note: { type: string, maxLength: 200 }
+    DismissRequestItem:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: { type: string, enum: [dont_have, not_applicable, other] }
+    DocumentRequestItem:
+      type: object
+      required: [id, docType, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        docType: { type: string }
+        note: { type: [string, 'null'], maxLength: 200 }
+        status: { type: string, enum: [requested, received, dismissed] }
+        dismissReason: { type: [string, 'null'], enum: [dont_have, not_applicable, other, null] }
+        receivedDocumentId: { type: [string, 'null'], format: uuid }
+        updatedAt: { type: string, format: date-time }
+    DocumentRequest:
+      type: object
+      required: [id, caseId, requestedBy, status, createdAt, updatedAt, items]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        requestedBy: { type: string, format: uuid }
+        status: { type: string, enum: [open, complete, cancelled] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        items: { type: array, items: { $ref: '#/components/schemas/DocumentRequestItem' } }
+    DocumentRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests: { type: array, items: { $ref: '#/components/schemas/DocumentRequest' } }
     SavedOutcome:
       type: object
       required: [key, reason]

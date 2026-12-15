@@ -712,4 +712,7 @@ enum class DenyReason(
 
     /** The reviewer of a job must be someone other than its preparer */
     REVIEWER_MUST_DIFFER("reviewer_must_differ", true),
+
+    /** The caller has no verified accountant profile (checked by identity-service) */
+    ACCOUNTANT_NOT_VERIFIED("accountant_not_verified", true),
 }

@@ -53,7 +53,10 @@ abstract class IdentityTestBase {
 
     protected fun newEmail() = "test-${UUID.randomUUID().toString().take(8)}@example.test"
 
-    /** Registers and verifies an account through the public endpoints, then gives it [roles] on top of TAX_USER. */
+    /**
+     * Registers and verifies an account through the public endpoints, then gives it [roles] on top of TAX_USER. An
+     * ACCOUNTANT also gets a verified accountant profile (N01), as staff approval would give it.
+     */
     protected fun createUser(vararg roles: Role): Pair<UUID, String> {
         val email = newEmail()
         mvc
@@ -73,7 +76,18 @@ abstract class IdentityTestBase {
                 ).params(id, it.name)
                 .update()
         }
+        if (Role.ACCOUNTANT in roles) verifiedAccountantProfile(id)
         return id to email
+    }
+
+    /** A verified accountant profile with a neutral name, as if staff had approved it. */
+    protected fun verifiedAccountantProfile(id: UUID) {
+        jdbc
+            .sql(
+                "insert into accountant_profile (user_id, display_name, status, submitted_at, decided_at, decision_reason, updated_at) " +
+                    "values (?, 'Test accountant', 'verified', now(), now(), 'documents_ok', now()) on conflict (user_id) do nothing",
+            ).param(id)
+            .update()
     }
 
     /** A full browser sign-in through the BFF client (authorize, login, token); returns the token response. */

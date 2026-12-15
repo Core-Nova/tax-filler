@@ -58,6 +58,23 @@ const text = (id: string) => screen.getByTestId(id).textContent ?? '';
 const called = (key: string) => calls.filter((c) => c.key === key);
 
 describe('client approval (N13)', () => {
+  it('says the accountant prepared it and on which day, and nothing when the reader sent it (N07)', async () => {
+    const prepared = { ...waiting, preparedBy: 'acc-1', preparedAt: '2026-12-01T10:00:00Z' };
+    replies['GET /api/v1/cases/c1/review'] = { status: 200, body: reviewOf({ case: prepared }) };
+    const view = render();
+    await waitFor(() => expect(text('approval-prepared')).toContain('01.12.2026'));
+    expect(text('approval-prepared')).toContain('счетоводител');
+    view.unmount();
+
+    replies['GET /api/v1/cases/c1/review'] = {
+      status: 200,
+      body: reviewOf({ case: { ...prepared, preparedBy: 'u1' } }),
+    };
+    render();
+    await waitFor(() => expect(screen.getByTestId('approval-approve')).toBeTruthy());
+    expect(screen.queryByTestId('approval-prepared')).toBeNull();
+  });
+
   it('approves the version it showed, after the device confirms the person', async () => {
     replies['POST /api/v1/cases/c1/approve'] = {
       status: 200,

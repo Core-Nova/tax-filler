@@ -33,7 +33,8 @@ user(id, email, phone, status, created_at)
 role_assignment(user_id, role)            -- TAX_USER | ACCOUNTANT | SUPPORT | ADMIN | ANALYST
 user_totp(user_id, secret_cipher, confirmed, last_step, failed_attempts, locked_until)
 recovery_code(id, user_id, code_hash, used_at)
-accountant_profile(user_id, firm_name, eik, verified_at, verified_by)
+accountant_profile(user_id, display_name, registration_number, status pending|verified|rejected|suspended,
+                   submitted_at, decided_by, decided_at, decision_reason, updated_at)            -- V16, N01
 delegation_invitation(id, client_user_id, accountant_email_hash, code_hash, scopes[], tax_years[], countries[],
                       grant_expires_at, expires_at, status, created_at, accepted_at, grant_id)      -- V8, PV10
 delegation_grant(id, client_user_id, accountant_user_id, scopes[], tax_years[], countries[], expires_at,
@@ -93,7 +94,8 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - `POST /v1/users`, `GET /v1/users/me`, `DELETE /v1/users/me`
 - `POST /v1/password-reset/requests`, `POST /v1/password-reset/confirm`: public, password reset (D12)
 - `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere` — own sessions (D11)
-- `POST /accountants/verification` (not built yet)
+- Accountant verification (N01, section "Accountant profile and verification" below): `GET|POST /v1/users/me/accountant-profile`,
+  `GET /v1/admin/accountants`, `POST /v1/admin/accountants/{userId}/approve|reject|suspend`
 - Delegation (PV10, section "Delegation" below): `POST /v1/delegations/invitations`, `DELETE /v1/delegations/invitations/{id}`,
   `POST /v1/delegations/invitations/accept`, `GET /v1/delegations`, `DELETE /v1/delegations/{id}`; token exchange at `/oauth2/token`
 - `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
@@ -111,7 +113,8 @@ person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /v1
 `user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
 detection), `identity.grant.created.v1`, `identity.grant.revoked.v1` (PV10; the design names were `delegation.granted` and
 `delegation.revoked`; stream `GRANTS`), the firm events `identity.firm.created.v1` and `identity.member.joined|deactivated|absence_set|absence_removed.v1`
-(AX04, stream `MEMBERS`), `accountant.verified` (not built). All but the last are outbox events (see "Account events:
+(AX04, stream `MEMBERS`), `accountant.verified` (not built: N01 decisions are recorded in the `audit.admin` log and as
+decision records, no event has a consumer yet). All but the last are outbox events (see "Account events:
 the outbox").
 
 ## Email
@@ -201,6 +204,40 @@ outcome=refused:staff_role_required`); the old codes `support_or_admin_required`
 - OIDC conformance suite against the provider.
 - See `skills/design/testing` for the cross-tenant access suite.
 
+## Accountant profile and verification (N01)
+
+Code: `AccountantProfileController` -> `AccountantProfileService` (implements `AccountantVerification`),
+`AdminAccountantController` -> `AccountantVerificationService` -> `AccountantProfileRepository` (table `accountant_profile`,
+V16); `AccountantMapper`, `AccountantDtos`, model `AccountantProfiles.kt`. Tests: `AccountantProfileTest`,
+`AccountantBackfillTest` (runs the migrations to V15 on a schema of its own, adds rows, then V16).
+
+- **The person** (`account.manage`, in person): `GET /v1/users/me/accountant-profile` (404 `accountant_profile_not_found`
+  before the first one); `POST` `{displayName (1-120), registrationNumber? (up to 40)}` creates it or, while `pending` or
+  `rejected`, replaces it; every submission is `pending` again and clears the last decision; `verified` or `suspended` is
+  409 `accountant_profile_locked`. No role comes with it. Only what the person typed is stored: no EGN, no documents.
+- **Staff**: `GET /v1/admin/accountants?status=` (`admin.users.read`: SUPPORT, ADMIN; default `pending`, oldest first, 200
+  at most; with the account's address). Decisions are `admin.users.roles` (ADMIN), like `PUT .../roles`, because they change
+  roles; the decision function adds the second factor, the admin client and no `act`: `approve` (from `pending` or
+  `suspended`) makes it `verified` (`documents_ok`) and adds ACCOUNTANT in the same transaction; `reject` (from `pending`) and
+  `suspend` (from `verified`) take a reason from a closed list (`registration_not_found`, `identity_mismatch`,
+  `not_an_accountant`, `incomplete`, `misconduct`, `requested_by_user`, `other`; else 400 `unknown_reason`), remove
+  ACCOUNTANT and end the person's sessions. Any other move is 409 `transition_not_allowed`; one's own profile 409
+  `cannot_decide_own_profile`. `decided_by` is the staff member (`sub`; staff tokens never carry `act`). Every call writes an
+  `audit.admin` line (`accountant.list|approve|reject|suspend`, actor, target id, outcome), never a name or number.
+- **Enforcement** (`FirmGrantPolicy`): accepting an invitation for oneself and the token exchange under an accountant grant
+  need a verified profile (403 / `invalid_grant` `accountant_not_verified`, a catalogue deny reason with `workflow: true`
+  because the decision function never returns it) and the ACCOUNTANT role (`permission_missing`). Firm grants are
+  unchanged (they need firm membership, not the platform role).
+- **Suspension keeps the grants**: they are the clients' to end, and an approval reinstates the accountant under them. Until
+  then the exchange refuses at once; exchanged tokens already issued live out their 5 minutes.
+- **`PUT /v1/admin/users/{id}/roles`**: ACCOUNTANT is added only when the profile is already verified (409
+  `accountant_not_verified`; chosen over creating a verified profile there, so every verification is an explicit, audited
+  approve of a submitted request). Removing ACCOUNTANT suspends a verified profile (`role_removed`), so role and profile
+  never disagree.
+- **Backfill (V16)**: every non-deleted account that held ACCOUNTANT gets a verified profile, display name `Accountant`,
+  reason `migrated`, `decided_by` null.
+- Account deletion erases the row (`AccountErasureRepository.DEPENDENT_TABLES`).
+
 ## Delegation (PV10: N02 invitations, N03 grants, N04 token exchange, D18 authz check)
 
 Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantService` -> `DelegationInvitationRepository`,
@@ -219,7 +256,8 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 - **Cancel** `DELETE /v1/delegations/invitations/{id}` (`grant.create` on the invitation record, loaded by `InvitationOwnerLoader`;
   another person's is 404 `invitation_not_found`).
 - **Accept** `POST /v1/delegations/invitations/accept {code}` (`grant.accept`, in person). The code is in the body, not in the path the
-  design named, so it never lands in access logs. Needs the ACCOUNTANT role (403 `permission_missing`); the account's address must
+  design named, so it never lands in access logs. Needs a verified accountant profile (403 `accountant_not_verified`, N01) and
+  the ACCOUNTANT role (403 `permission_missing`); the account's address must
   hash to the invited one; an unknown, used, cancelled or run-out code, or one sent to someone else, is 404 `invitation_not_found`.
   The invitation row is locked (`for update`), so a code makes one grant. Writes `identity.grant.created.v1`.
 - **List** `GET /v1/delegations` (`grant.read.own`): `given` (as client), `held` (as accountant), open `invitations`.
@@ -233,7 +271,8 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   `unauthorized_client`): `subject_token` (the accountant's own access token: still in the authorization store, issued to the same
   client, no `act`), `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `delegation_id` (the grant), optional
   `scope` (a subset). `DelegatedTokenService` decides `grant.use` for the grant's delegate (the shared decider: `grant_expired` when
-  revoked or ended), plus: the grant is the caller's (else `not_found`), the caller still holds ACCOUNTANT and the scopes are in the
+  revoked or ended), plus: the grant is the caller's (else `not_found`), the caller's accountant profile is verified (else
+  `accountant_not_verified`), the caller still holds ACCOUNTANT and the scopes are in the
   grant (else `permission_missing`); every answer is a decision record; a lost one refuses (`temporarily_unavailable`). The token:
   `sub` client, `act.sub` accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp`, `azp`, the
   accountant's `amr`, `roles` []; 5 minutes and never past the grant's end; no refresh token, no stored authorization. Refusals are

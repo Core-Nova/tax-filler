@@ -42,6 +42,14 @@ export const SECTIONS: readonly Section[] = [
     summary: 'Find a user by email, lock, unlock, resend verification, sign out everywhere.',
   },
   {
+    id: 'accountants',
+    path: '/accountants',
+    label: 'Accountants',
+    roles: ['ADMIN', 'SUPPORT'],
+    summary:
+      'Requests to work as an accountant: check them, then approve, reject or suspend (admins).',
+  },
+  {
     id: 'usage',
     path: '/usage',
     label: 'Usage',

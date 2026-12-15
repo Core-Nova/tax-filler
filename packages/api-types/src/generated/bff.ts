@@ -696,6 +696,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/document-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents the accountant asked the client for (N12)
+         * @description filing `GET /v1/cases/{id}/document-requests`, passed through. Works in the client's own session and in an
+         *     accountant's acting session (the case call then carries the delegated token). Never cached.
+         */
+        get: operations["listDocumentRequests"];
+        put?: never;
+        /**
+         * Ask the client for documents (N12, accountant acting for the client)
+         * @description filing `POST /v1/cases/{id}/document-requests`. 1 to 20 items, each a document kind and an optional note of at
+         *     most 200 characters; a malformed body is 400 `validation_failed` and nothing is called. The client's own session
+         *     gets 403 `delegate_required` from filing-service.
+         */
+        post: operations["createDocumentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The client says "I don't have this" (N12)
+         * @description filing `POST .../items/{itemId}/dismiss` with a reason code (`dont_have`, `not_applicable`, `other`). The client
+         *     in person only (an acting session gets 403 `owner_in_person_required`).
+         */
+        post: operations["dismissDocumentRequestItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/document-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The accountant who asked withdraws the request (N12)
+         * @description filing `POST .../cancel`; anyone but the requester gets 403 `not_requester`, a closed request 409 `request_not_open`.
+         */
+        post: operations["cancelDocumentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/send-to-client": {
         parameters: {
             query?: never;
@@ -1020,6 +1088,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/accountants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accountant verification queue (N01)
+         * @description identity `GET /v1/admin/accountants?status=`; SUPPORT and ADMIN. Default status `pending`.
+         */
+        get: operations["adminListAccountants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accountants/{userId}/{decision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, reject or suspend an accountant (N01)
+         * @description identity `POST /v1/admin/accountants/{userId}/{decision}`; ADMIN only. `reject` and `suspend` need a `reason`
+         *     from the closed list (else 400 `reason_required` or `validation_failed`); `approve` takes none and gives the
+         *     ACCOUNTANT role. Identity answers 409 `transition_not_allowed` or `cannot_decide_own_profile`.
+         */
+        post: operations["adminDecideAccountant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/usage/summary": {
         parameters: {
             query?: never;
@@ -1125,6 +1235,32 @@ export interface paths {
          * @description When identity has ended all sessions every BFF session of the person (every device, this one included) is destroyed too and the cookie cleared.
          */
         post: operations["signOutAccountEverywhere"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My accountant profile and its verification status (N01)
+         * @description Passed on from identity-service `GET /v1/users/me/accountant-profile` (owner in person). 404 `accountant_profile_not_found` before the first request.
+         */
+        get: operations["getAccountantProfile"];
+        put?: never;
+        /**
+         * Ask to be verified as an accountant, or change a waiting or rejected request (N01)
+         * @description Passed on to identity-service `POST /v1/users/me/accountant-profile`. Each submission waits for staff as
+         *     `pending`; a verified or suspended profile is 409 `accountant_profile_locked`. Values are trimmed; an empty
+         *     registration number is sent as null. Nothing typed here is logged.
+         */
+        post: operations["submitAccountantProfile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1632,6 +1768,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description identity `AccountantProfile` (N01) */
+        AccountantProfile: {
+            /** @enum {string} */
+            status: "pending" | "verified" | "rejected" | "suspended";
+            displayName: string;
+            registrationNumber: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @description A closed reason code (identity `AccountantDecisionReason`) */
+            decisionReason: string | null;
+        };
+        /** @description identity `AdminAccountant` (N01) */
+        AdminAccountant: {
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string;
+            registrationNumber: string | null;
+            /** @enum {string} */
+            status: "pending" | "verified" | "rejected" | "suspended";
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: uuid */
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionReason: string | null;
+        };
         Workspace: {
             /** Format: uuid */
             firmId: string;
@@ -1669,7 +1835,7 @@ export interface components {
          *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified";
         /** @description A 403 from the permission check, or the BFF's own CSRF refusal */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["ForbiddenCode"];
@@ -1918,8 +2084,65 @@ export interface components {
             version: number;
             /** @description Why the client sent the return back (PV11), until the next status change; absent otherwise */
             statusNote?: string;
+            /**
+             * Format: uuid
+             * @description Who sent the return to the client (N07, filing-service `Case.preparedBy`, an id only); the client screen compares it with the case owner to say "Prepared by your accountant"
+             */
+            preparedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When it was sent to the client (N07)
+             */
+            preparedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the client approved it (N07); cleared by any change
+             */
+            approvedAt?: string | null;
             /** @description Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null */
             outcome?: components["schemas"]["SavedOutcome"] | null;
+        };
+        DocumentRequestCreate: {
+            items: {
+                docType: string;
+                note?: string;
+            }[];
+        };
+        DismissRequestItem: {
+            /** @enum {string} */
+            reason: "dont_have" | "not_applicable" | "other";
+        };
+        DocumentRequestItem: {
+            /** Format: uuid */
+            id: string;
+            docType: string;
+            note?: string | null;
+            /** @enum {string} */
+            status: "requested" | "received" | "dismissed";
+            /** @enum {string|null} */
+            dismissReason?: "dont_have" | "not_applicable" | "other" | null;
+            /** Format: uuid */
+            receivedDocumentId?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DocumentRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            requestedBy: string;
+            /** @enum {string} */
+            status: "open" | "complete" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            items: components["schemas"]["DocumentRequestItem"][];
+        };
+        DocumentRequestList: {
+            requests: components["schemas"]["DocumentRequest"][];
         };
         SavedOutcome: {
             key: string;
@@ -3673,6 +3896,147 @@ export interface operations {
             503: components["responses"]["SessionRefreshBusy"];
         };
     };
+    listDocumentRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequestList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    createDocumentRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description The request */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    dismissDocumentRequestItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                requestId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissRequestItem"];
+            };
+        };
+        responses: {
+            /** @description The request after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    cancelDocumentRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
     sendToClient: {
         parameters: {
             query?: never;
@@ -4252,6 +4616,86 @@ export interface operations {
             503: components["responses"]["SessionRefreshBusy"];
         };
     };
+    adminListAccountants: {
+        parameters: {
+            query?: {
+                status?: "pending" | "verified" | "rejected" | "suspended";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profiles, oldest submission first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminAccountant"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminDecideAccountant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                userId: string;
+                decision: "approve" | "reject" | "suspend";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason?: "registration_not_found" | "identity_mismatch" | "not_an_accountant" | "incomplete" | "misconduct" | "requested_by_user" | "other";
+                };
+            };
+        };
+        responses: {
+            /** @description The profile after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountant"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `transition_not_allowed` or `cannot_decide_own_profile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
     adminUsageSummary: {
         parameters: {
             query?: never;
@@ -4420,6 +4864,68 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountantProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    submitAccountantProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    displayName: string;
+                    registrationNumber?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The profile as stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

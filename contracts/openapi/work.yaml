@@ -3235,6 +3235,7 @@ components:
         - member_inactive
         - partner_only
         - reviewer_must_differ
+        - accountant_not_verified
     DenyProblem:
       description: A 403 from the permission check or a guard
       allOf:

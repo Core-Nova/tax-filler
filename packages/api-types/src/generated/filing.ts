@@ -307,6 +307,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/{id}/document-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents asked for on this case
+         * @description Every request of the case, newest first, with its items in the order asked. For the client and for a delegate
+         *     who may read the case. An item is `requested`, `received` (a document of its kind was scanned, confirmed or
+         *     typed into the case; `receivedDocumentId` names it) or `dismissed` (the client will not send it, with a reason
+         *     code). A request is `open`, `complete` (nothing left to send) or `cancelled`. Never cached.
+         */
+        get: operations["listDocumentRequests"];
+        put?: never;
+        /**
+         * Ask the client for documents (accountant acting for the client)
+         * @description N12, the individual accountant network. A delegate (token with `act.sub`) whose grant holds `filing:prepare`
+         *     for the case's year asks the client for documents by kind (`docType` of the year's rule pack, as in
+         *     `RequiredDocument`), each with an optional note of at most 200 characters (sealed when stored). The client
+         *     cannot ask themself: 403 `delegate_required`. 1 to 20 items, else 400 `validation_failed` (`detail` names the
+         *     field); a kind the year's rule pack does not know is 400 `unknown_document_type`. Not case data: the `version`
+         *     stays and an approval is not voided. Recorded in the case history (`document_requested`, actor `act.sub`).
+         *     No event is published (no notification template yet).
+         */
+        post: operations["createDocumentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The client says they will not send one requested document
+         * @description The taxpayer in person only (a delegated token gets 403 `owner_in_person_required`). `reason` is one of
+         *     `dont_have`, `not_applicable`, `other` (else 400 `validation_failed`). An item that is no longer `requested` is
+         *     409 `request_item_not_open`; a request that is not `open` 409 `request_not_open`. The request becomes
+         *     `complete` when no item is left `requested`. Recorded in the case history (`document_request_item_dismissed`).
+         */
+        post: operations["dismissDocumentRequestItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/document-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The requester withdraws an open request
+         * @description Only whoever asked (`requestedBy` = the caller's `act.sub`, else `sub`): anyone else holding `filing.prepare`
+         *     gets 403 `not_requester`. A request that is not `open` is 409 `request_not_open`. Recorded in the case history
+         *     (`document_request_cancelled`).
+         */
+        post: operations["cancelDocumentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/{id}/details": {
         parameters: {
             query?: never;
@@ -518,7 +596,7 @@ export interface components {
          *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified";
         /** @description A 403 from the permission check */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DenyReason"];
@@ -594,7 +672,8 @@ export interface components {
              *     unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
              *     proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
              *     unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, case_locked, owner_in_person_required, permission_missing,
-             *     grant_year_mismatch, grant_expired,
+             *     grant_year_mismatch, grant_expired, delegate_required, not_requester, request_not_found,
+             *     request_item_not_found, request_not_open, request_item_not_open,
              *     the field codes listed under `FieldProblem`, the engine's answer codes
              *     (not_an_option, too_large, ...), engine_unavailable, internal_error. On the
              *     interview endpoints a tax-engine that cannot be reached is not mapped to a dedicated code: it
@@ -636,11 +715,78 @@ export interface components {
             /** @description Bumped by every change of the case data (answers, items, details); a status transition does not bump it. Send it in If-Match */
             version: number;
             /**
+             * Format: uuid
+             * @description Who sent the return to the client (N07; `act.sub` of the move to `awaiting_client_approval`, else `sub`); cleared, with the approval, when the case drops back to `in_progress` (any data change, or the client's send-back). An id only, never a name
+             */
+            preparedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When it was sent to the client (N07)
+             */
+            preparedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description The client (`sub`) who approved it (N07); cleared by any change to the case data
+             */
+            approvedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When the client approved it (N07)
+             */
+            approvedAt?: string | null;
+            /**
              * @description The stop screen the case's interview ended in (J20), else null. Saved when an interview step ends in a
              *     rule pack outcome, cleared when an answer change leaves a question open again; revisiting an earlier
              *     question with `?at=` leaves it as it is. Keys only; the title and text come from `step.outcome`.
              */
             outcome?: components["schemas"]["SavedOutcome"] | null;
+        };
+        DocumentRequestCreate: {
+            items: {
+                /** @description A document kind of the year's rule pack (`RequiredDocument.docType`) */
+                docType: string;
+                /** @description Optional short note for the client; blank is no note */
+                note?: string;
+            }[];
+        };
+        DismissRequestItem: {
+            /** @enum {string} */
+            reason: "dont_have" | "not_applicable" | "other";
+        };
+        DocumentRequestItem: {
+            /** Format: uuid */
+            id: string;
+            docType: string;
+            note?: string | null;
+            /** @enum {string} */
+            status: "requested" | "received" | "dismissed";
+            /** @enum {string|null} */
+            dismissReason?: "dont_have" | "not_applicable" | "other" | null;
+            /** Format: uuid */
+            receivedDocumentId?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DocumentRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /**
+             * Format: uuid
+             * @description The delegate who asked (`act.sub`)
+             */
+            requestedBy: string;
+            /** @enum {string} */
+            status: "open" | "complete" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            items: components["schemas"]["DocumentRequestItem"][];
+        };
+        DocumentRequestList: {
+            requests: components["schemas"]["DocumentRequest"][];
         };
         SavedOutcome: {
             /** @description The outcome's key in the rule pack */
@@ -1020,6 +1166,8 @@ export interface components {
     parameters: {
         CaseId: string;
         DocumentId: string;
+        RequestId: string;
+        RequestItemId: string;
         /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
         View: "block";
         /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
@@ -1536,6 +1684,181 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `proposal_already_confirmed` or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listDocumentRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequestList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createDocumentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description The request with its items */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequest"];
+                };
+            };
+            /** @description `validation_failed` or `unknown_document_type` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `delegate_required` (the client asks themself), or a deny reason (`DenyReason`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    dismissDocumentRequestItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                requestId: components["parameters"]["RequestId"];
+                itemId: components["parameters"]["RequestItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissRequestItem"];
+            };
+        };
+        responses: {
+            /** @description The request after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found`, `request_not_found` or `request_item_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_item_not_open` or `request_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    cancelDocumentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                requestId: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `not_requester`, or a deny reason (`DenyReason`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `case_not_found` or `request_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_not_open` */
             409: {
                 headers: {
                     [name: string]: unknown;

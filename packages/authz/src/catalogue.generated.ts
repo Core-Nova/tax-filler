@@ -86,7 +86,8 @@ export type DenyReason =
   | 'case_locked'
   | 'member_inactive'
   | 'partner_only'
-  | 'reviewer_must_differ';
+  | 'reviewer_must_differ'
+  | 'accountant_not_verified';
 
 export interface PermissionInfo {
   readonly description: string;
@@ -696,7 +697,12 @@ export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
   member_inactive: "The caller's firm membership was deactivated after the token was issued",
   partner_only: 'Only a partner of the firm holds the permission',
   reviewer_must_differ: 'The reviewer of a job must be someone other than its preparer',
+  accountant_not_verified:
+    'The caller has no verified accountant profile (checked by identity-service)',
 };
 
 /** Deny reasons returned by a record's state machine guard, never by the decision function. */
-export const WORKFLOW_DENY_REASONS: readonly DenyReason[] = ['reviewer_must_differ'];
+export const WORKFLOW_DENY_REASONS: readonly DenyReason[] = [
+  'reviewer_must_differ',
+  'accountant_not_verified',
+];

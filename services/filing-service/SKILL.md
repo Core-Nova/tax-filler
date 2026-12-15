@@ -55,7 +55,8 @@ ids and counts, never values); the table name `case_event` was left alone to avo
 - Kinds (`HistoryKind`): `answer_set` (subject = question key; old and new value), `answer_obsoleted` (an answer the engine
   reports obsolete is kept and marked, PV17; its value as old), `answer_cleared` (reserved for a real removal; none yet), `details_changed` (subject `details`; the whole details before and after),
   `document_confirmed` (confirm of a proposal or typed entry; subject `docType:documentId`; values before and after),
-  `document_removed` (subject = document id; old values), `status_changed` (subject `status`; old and new status, for a
+  `document_removed` (subject = document id; old values), `document_requested`, `document_request_cancelled`,
+  `document_request_item_dismissed` (N12, subject = request id or `requestId:itemId`; kinds and reason codes only), `status_changed` (subject `status`; old and new status, for a
   transition and for the automatic drop to `in_progress`; never the client's note), `computation_stored` (the call that
   stored it; new = `{caseVersion, rulePackVersion}`, never the result).
 - `actor_id` is the token's `act.sub` else `sub`; `occurred_at` comes from the injected `Clock`; `case_version` is the
@@ -86,6 +87,12 @@ filed → correcting → filed
 - `approved` binds to one case version (the version pins the data, so the computation of that version). Any later
   change to answers, items or details drops the case back to `in_progress` and voids the approval (PV11, journey 13).
 - Only the taxpayer in person (`filing.approve`: `sub` with no `act` claim) may approve or send back.
+- **Approval marks (N07, V18).** `tax_case.prepared_by`/`prepared_at` are set by the move to `awaiting_client_approval`
+  (actor `act.sub`, else `sub`; the time from the injected `Clock`) and an older approval is cleared there;
+  `approved_by`/`approved_at` (the client's `sub`) by the move to `approved`. Both pairs are cleared by every drop to
+  `in_progress` (`bumpAndDrop`: answer, typed or confirmed document, document removal, details) and by the client's
+  send-back (`CaseRepository.markApproval`). Served as `Case.preparedBy`, `preparedAt`, `approvedBy`, `approvedAt` (ids
+  and times, never a name). Test: `ApprovalMarksTest`.
 
 ### Enforced today (I12)
 
@@ -202,6 +209,30 @@ again (anything written since) but writes `user.erasure_completed {userId, servi
 to the outbox only the first time. Outbox rows of the erased cases stay until the relay's 7-day
 retention purges them: they hold ids, statuses and counts only. Acknowledged after commit; no
 idempotency store (the erasure itself is idempotent).
+
+## Document requests (N12)
+
+`document_request(id, case_id, requested_by, status open|complete|cancelled, created_at, updated_at)` and
+`document_request_item(id, request_id, position, doc_type, note_enc/note_kid, status requested|received|dismissed,
+dismiss_reason dont_have|not_applicable|other, received_document_id, updated_at)` (V19, expand-only, `on delete cascade`).
+The note (at most 200 characters) is sealed with `FieldCipher` (associated data case id + `note_enc`).
+`DocumentRequestController` → `DocumentRequestService` → `DocumentRequestRepository`:
+
+- `POST /v1/cases/{id}/document-requests` `{items:[{docType, note?}]}` (1 to 20): `filing.prepare` on the case and a
+  delegated token (the owner gets 403 `delegate_required`); each kind must be known to the year's rule pack
+  (`EngineClient.documentFields`, else 400 `unknown_document_type`). 201 with the request.
+- `GET /v1/cases/{id}/document-requests` (`case.read`, owner or delegate; `no-store`), newest first.
+- `POST .../{requestId}/items/{itemId}/dismiss` `{reason}`: `document.upload`, the owner in person (delegate: 403
+  `owner_in_person_required`); 409 `request_item_not_open` / `request_not_open`.
+- `POST .../{requestId}/cancel`: `filing.prepare` and `requested_by` = the caller's actor (else 403 `not_requester`).
+- **Received:** `event/DocumentArrivals` is called where a document is recorded: `ProposalIntake` (a scan with a type)
+  and `ItemRepository.replaceForDocument` (confirmation, typed entry). The first open `requested` item of that kind is
+  marked `received` with the document id (one document answers at most one item, so a scan and its confirmation count
+  once); a request with nothing left `requested` becomes `complete`.
+- Not case data: no version bump, no drop, the approval stands. History kinds `document_requested`,
+  `document_request_cancelled`, `document_request_item_dismissed` (actor = `act.sub`, else `sub`).
+- No event yet: notification-service has no case-event-to-e-mail path (`case.awaiting_approval` has no template either).
+  Test: `DocumentRequestTest`.
 
 ## Rules
 

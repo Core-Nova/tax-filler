@@ -28,6 +28,8 @@ export interface AccountViewProps {
   onHome: () => void;
   /** Opens "Who saw my data". */
   onDataAccess: () => void;
+  /** Opens "Become an accountant" (N01); absent while the flag `accountant.network` is off. */
+  onAccountant?: (() => void) | undefined;
 }
 
 /** "Who saw my data": a short line and the way to the list. */
@@ -58,6 +60,7 @@ export function AccountView({
   deletion,
   onHome,
   onDataAccess,
+  onAccountant,
 }: AccountViewProps) {
   const { t } = useI18n();
   return (
@@ -73,6 +76,13 @@ export function AccountView({
         <SessionsSection {...sessions} />
         <ExportSection {...data} />
         <DataAccessSection onOpen={onDataAccess} />
+        {onAccountant ? (
+          <SecondaryButton
+            testID="open-accountant-profile"
+            label={t('account.accountant.open')}
+            onPress={onAccountant}
+          />
+        ) : null}
         <DeleteSection {...deletion} />
       </ScrollView>
     </Screen>

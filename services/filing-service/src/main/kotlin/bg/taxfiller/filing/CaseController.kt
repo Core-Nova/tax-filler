@@ -45,6 +45,12 @@ data class CaseResponse(
     val taxpayerId: UUID? = null,
     /** Why the client sent the return back (PV11), until the next status change; null otherwise. */
     val statusNote: String? = null,
+    /** Who sent the return to the client (actor id: the accountant, or the owner) and when (N07); null otherwise. */
+    val preparedBy: UUID? = null,
+    val preparedAt: java.time.Instant? = null,
+    /** Who approved it (the client's `sub`) and when (N07); cleared by any change to the case. */
+    val approvedBy: UUID? = null,
+    val approvedAt: java.time.Instant? = null,
 ) {
     companion object {
         fun of(case: TaxCase) =
@@ -57,6 +63,10 @@ data class CaseResponse(
                 case.outcome,
                 case.taxpayerId,
                 case.statusNote,
+                case.prepared?.by,
+                case.prepared?.at,
+                case.approval?.by,
+                case.approval?.at,
             )
     }
 }

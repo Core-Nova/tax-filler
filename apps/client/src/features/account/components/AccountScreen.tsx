@@ -2,6 +2,7 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { Screen } from '../../../components/ui';
+import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
 import { useDataExport } from '../hooks/useDataExport';
@@ -77,6 +78,7 @@ function SignedInAccount() {
   const { notice, dismiss } = useGoogleNotice();
   const data = useDataExport();
   const deletion = useAccountDeletion(afterDeletion);
+  const network = useFlag('accountant.network');
   useDeletionReturn(deletion.returned);
   // an account without a password confirms the deletion with Google; known once the sign-in methods are loaded
   const withGoogle = signIn.state.status === 'ready' && !signIn.state.view.hasPassword;
@@ -120,6 +122,7 @@ function SignedInAccount() {
       }}
       onHome={goHome}
       onDataAccess={() => router.push('/data-access' as Href)}
+      onAccountant={network ? () => router.push('/account/accountant' as Href) : undefined}
     />
   );
 }

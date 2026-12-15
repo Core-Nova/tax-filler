@@ -24,6 +24,9 @@ const bg = {
   'error.member_inactive': 'Достъпът ти до тази фирма е спрян. Обърни се към партньор.',
   'error.partner_only': 'Само партньор може да направи това.',
   'error.reviewer_must_differ': 'Проверяващият трябва да е друг човек, не изготвилият.',
+  // N01: the request to work as an accountant is not approved (yet)
+  'error.accountant_not_verified':
+    'Първо трябва да станеш проверен счетоводител. Изпрати заявка от „Профил и поверителност“.',
   'error.csrf_token_invalid': 'Сесията трябва да се опресни. Зареди страницата отново.',
 } as const satisfies Record<ForbiddenKey, string>;
 
@@ -41,6 +44,8 @@ const en = {
   'error.member_inactive': 'Your access to this firm was turned off. Ask a partner.',
   'error.partner_only': 'Only a partner can do this.',
   'error.reviewer_must_differ': 'The reviewer must be someone other than the preparer.',
+  'error.accountant_not_verified':
+    'You need to be a verified accountant first. Send a request from "Account and privacy".',
   'error.csrf_token_invalid': 'Your session needs a refresh. Reload the page.',
 } as const satisfies Record<ForbiddenKey, string>;
 

@@ -1662,7 +1662,7 @@ components:
         Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
         403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
     DenyProblem:
       description: A 403 from the permission check or a guard
       allOf:
@@ -1844,7 +1844,7 @@ components:
       type: object
       required: [token, platform]
       properties:
-        token: { type: string, maxLength: 300, description: The push token of this install; stored sealed, never returned }
+        token: { type: string, maxLength: 300, description: 'The push token of this install; stored sealed, never returned' }
         platform: { type: string, enum: [ios, android, web] }
     NotificationDevice:
       type: object
@@ -1891,7 +1891,7 @@ components:
           properties:
             relationship: { type: [string, 'null'], enum: [owner, delegate, staff, service, member, contact, null] }
             bundle: { type: [string, 'null'] }
-            id: { type: string, description: The acting party's id (an account or service id), never a name }
+            id: { type: string, description: "The acting party's id (an account or service id), never a name" }
         service: { type: string }
         permission: { type: string }
         resourceType: { type: string }
@@ -1947,7 +1947,7 @@ components:
     SendProposalRequest:
       type: object
       properties:
-        message: { type: string, maxLength: 1000, description: Cover text, passed to the e-signature provider only }
+        message: { type: string, maxLength: 1000, description: 'Cover text, passed to the e-signature provider only' }
         channel: { type: string, enum: [portal, email], description: 'How the signer is reached (default `portal`)' }
     HistoryPage:
       type: object
