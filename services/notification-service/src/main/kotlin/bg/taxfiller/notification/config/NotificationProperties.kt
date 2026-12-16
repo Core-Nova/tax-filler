@@ -16,6 +16,7 @@ data class NotificationProperties(
     val email: Email = Email(),
     val identity: Identity = Identity(),
     val flags: Flags = Flags(),
+    val caseMail: CaseMail = CaseMail(),
 ) {
     data class Nats(
         val enabled: Boolean = true,
@@ -85,6 +86,15 @@ data class NotificationProperties(
             const val DEV_CLIENT_SECRET = "dev-notification-service-secret"
         }
     }
+
+    /**
+     * N12, N13: the consumers of filing-service's `case.documents_requested` and `case.awaiting_approval` on the FILING
+     * stream ([enabled], off in tests; durables in `CaseMailKind`). Whether a mail goes out is the flag
+     * `email.accountant_network`.
+     */
+    data class CaseMail(
+        val enabled: Boolean = true,
+    )
 
     /** Flag keys switched on for everyone in this environment; every other flag keeps its registry default. */
     data class Flags(

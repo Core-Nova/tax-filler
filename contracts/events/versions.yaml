@@ -27,6 +27,7 @@ events:
   case.status_changed: 1
   case.awaiting_approval: 1
   case.approved: 1
+  case.documents_requested: 1
   case.data_accessed: 1
   case.answered: 1
   case.documents_started: 1

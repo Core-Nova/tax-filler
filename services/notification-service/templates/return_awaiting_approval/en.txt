@@ -1,0 +1,7 @@
+Hello,
+
+your accountant has prepared your tax return and it is waiting for your approval. Review it in the app, then approve it or send it back with a reason.
+
+The return is not filed until you approve it:
+
+{{link}}

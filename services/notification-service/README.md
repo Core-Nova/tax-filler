@@ -56,6 +56,11 @@ Settings of this path (environment): `NOTIFICATION_NOTICES_ENABLED` (consumer an
 key, refused behind an https issuer, where registering a device then answers 503 `push_unavailable`),
 `NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`). No provider credential is in the repository.
 
+Accountant-network e-mails to the client (N12, N13; [SKILL.md](SKILL.md), "Case events to the client"): consumers of
+`case.documents_requested` and `case.awaiting_approval` on the FILING stream (`NOTIFICATION_CASE_MAIL_ENABLED`, default on);
+a mail goes out only with `email.accountant_network` in `NOTIFICATION_FLAGS_ENABLED`. Code: `service/CaseMailService`,
+`event/CaseMailListener`, `config/CaseMailConfig`, templates `documents_requested` and `return_awaiting_approval`.
+
 The recipient's address is asked from identity-service at send time (`client/HttpRecipientDirectory`, wired in
 `config/RecipientDirectoryConfig`; rules in [SKILL.md](SKILL.md)): `NOTIFICATION_IDENTITY_URL` (default `http://localhost:8081`;
 empty switches lookups off) and `NOTIFICATION_SERVICE_CLIENT_SECRET` (the same value as in identity-service; the development

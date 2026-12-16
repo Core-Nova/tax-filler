@@ -57,6 +57,14 @@ flags:
     client: false
     removeBy: '2027-06-30'
 
+  email.accountant_network:
+    description: E-mails to the client in the accountant network (the accountant asked for documents, the return waits for approval); notification-service, from filing-service's case events
+    owner: notification
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-09-30'
+
   cookies.consent_banner:
     description: Cookie consent banner in the web app
     owner: client

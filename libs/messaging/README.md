@@ -49,7 +49,7 @@ payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, epheme
 instance needs every revocation, so no durable) on `identity.grant.revoked.v1`, starting `replay` (default 10 minutes,
 longer than a 5-minute delegated token) back so a restart forgets nothing that matters; it connects in the background and
 retries. Services wrap it in their lifecycle (filing- and submission-service `RevokedGrantFollower`). `CaseEvents` also
-names `case.awaiting_approval` and `case.approved` (PV11, filing-service).
+names `case.awaiting_approval` and `case.approved` (PV11, filing-service) and `case.documents_requested` (N12, filing-service).
 A transactional outbox for any service: `OutboxStore` / `JdbcOutboxStore` (table `outbox_event`, the
 service's own migration; pass a transaction-aware data source so `add` joins the caller's transaction)
 and `OutboxRelay` (row id as message id, capped exponential backoff, purge after 7 days), driven through

@@ -1,0 +1,5 @@
+category: transactional
+params:
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/approval

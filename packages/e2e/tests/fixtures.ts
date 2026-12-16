@@ -46,6 +46,13 @@ export async function linkTokenFromMail(
   throw new Error(`no mail with ${path} for ${email}`);
 }
 
+/** The subjects of every mail Mailpit caught for this address, newest first. */
+export async function mailSubjects(email: string): Promise<string[]> {
+  const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
+  const list = (await res.json()) as { messages?: { Subject?: string }[] };
+  return (list.messages ?? []).map((m) => m.Subject ?? '');
+}
+
 /** Reads the verification token out of the mail Mailpit caught for this address. */
 export function tokenFromMail(email: string): Promise<string> {
   return linkTokenFromMail(email, 'verify-email');

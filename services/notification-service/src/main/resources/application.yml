@@ -98,3 +98,9 @@ taxfiller:
     flags:
       enabled: ${NOTIFICATION_FLAGS_ENABLED:}
       environment: ${TAXFILLER_ENVIRONMENT:local}
+    # N12, N13: e-mails to the client when the accountant asks for documents or sends the return for approval
+    # (filing-service's case.documents_requested and case.awaiting_approval on the FILING stream). The consumers run
+    # when enabled (durables notification-case-documents-requested and notification-case-awaiting-approval); a mail goes
+    # out only with the flag email.accountant_network (NOTIFICATION_FLAGS_ENABLED).
+    case-mail:
+      enabled: ${NOTIFICATION_CASE_MAIL_ENABLED:true}

@@ -19,6 +19,9 @@ fun interface FeatureFlags {
 
         /** AF20: the daily e-mail digest (the choice, holding mail for it, and the sweep that sends it). */
         const val DIGEST = "notifications.digest"
+
+        /** N12, N13: the client's e-mails of the accountant network (documents asked for, return waiting for approval). */
+        const val ACCOUNTANT_NETWORK_EMAIL = "email.accountant_network"
     }
 }
 

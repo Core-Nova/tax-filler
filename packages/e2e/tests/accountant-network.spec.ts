@@ -8,6 +8,7 @@ import {
   PINNED_FLAGS,
   expect,
   linkTokenFromMail,
+  mailSubjects,
   pinFlags,
   registerUser,
   signIn,
@@ -396,6 +397,7 @@ test.describe('the accountant network', () => {
 
   test('invite, grant, prepare, approve; refused outside the grant; revoked mid-session', async ({
     page: taxpayer,
+    user,
     browser,
     request,
   }) => {
@@ -405,6 +407,16 @@ test.describe('the accountant network', () => {
       const who = await people(taxpayer, browser, request, opened);
       await inviteAndGrant(taxpayer, who);
       const grantId = await actAndPrepare(who);
+      // notification-service mails the client for the request and for the return awaiting approval
+      // (flag email.accountant_network on in the dev stack); no names or amounts in the subject
+      await expect
+        .poll(() => mailSubjects(user.email), { timeout: 30_000 })
+        .toEqual(
+          expect.arrayContaining([
+            'Счетоводителят ти поиска документи',
+            'Декларацията ти чака одобрение',
+          ]),
+        );
       await clientApproves(taxpayer, who.caseId);
       await tamperingRefused(taxpayer, who);
       await revokeMidSession(taxpayer, who, grantId);

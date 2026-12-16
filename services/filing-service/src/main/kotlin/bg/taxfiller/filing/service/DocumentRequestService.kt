@@ -2,6 +2,7 @@ package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.EngineClient
 import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.event.CaseHistoryRecorder
 import bg.taxfiller.filing.model.DismissReason
 import bg.taxfiller.filing.model.DocumentRequest
@@ -29,6 +30,8 @@ import java.util.UUID
  * `filing:prepare`) asks for documents by kind; the client and the delegate see the list; the client may say they will
  * not send an item (reason code); the requester may cancel; an item is received when a document of its kind is added.
  * A request is not case data: it moves no version and voids no approval. Each step by a person is in the case history.
+ * A new request also announces `case.documents_requested` (ids and the item count) through the outbox, in the same
+ * transaction, so notification-service can tell the client.
  */
 @Service
 class DocumentRequestService(
@@ -36,6 +39,7 @@ class DocumentRequestService(
     private val requests: DocumentRequestRepository,
     private val engine: EngineClient,
     private val history: CaseHistoryRecorder,
+    private val events: CaseEventRecorder,
     private val clock: Clock,
 ) {
     /** Only a delegate asks (the client does not ask themself); each kind must be one the year's rule pack knows. */
@@ -56,6 +60,7 @@ class DocumentRequestService(
         history.record(
             HistoryChange(case.id, HistoryKind.DOCUMENT_REQUESTED, id.toString(), actor, case.version, null, checked.map { it.docType }),
         )
+        events.documentsRequested(case, id, checked.size, actor)
         return requests.find(case.id, id)!!
     }
 

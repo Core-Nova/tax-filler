@@ -32,6 +32,9 @@ object CaseEvents {
 
     /** PV11: filing-service, the client approved a return in person. */
     const val APPROVED = "case.approved"
+
+    /** N12: filing-service, an accountant acting for the client asked for documents (ids and the item count only). */
+    const val DOCUMENTS_REQUESTED = "case.documents_requested"
     val RETENTION: Duration = Duration.ofDays(7)
 
     val streamSpec = StreamSpec(STREAM, listOf("case.>"), RETENTION)

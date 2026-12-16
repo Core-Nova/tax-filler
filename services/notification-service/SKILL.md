@@ -75,7 +75,32 @@ invites a client's contact to its portal; the same params, `link` to `<web app>/
 `two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
 (identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
 filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content), and `deadline_reminder` (O07: params `date`, the filing deadline, and `link`; category `reminders`, so an unsubscribe applies; no amounts or return content).
-`welcome` has no flow yet.
+`welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
+only; category `transactional`), sent by this service itself from filing-service's case events (section "Case events to the
+client" below), not through the command.
+
+## Case events to the client (N12, N13)
+
+Behind the flag `email.accountant_network` (default off; `NOTIFICATION_FLAGS_ENABLED`). Two durable consumers on the FILING
+stream (`CaseMailKind`, `config/CaseMailRuntimeConfig`; off with `taxfiller.notification.case-mail.enabled=false`, as in tests),
+tolerant readers (unknown fields and a newer `schemaVersion` ignored), hand ids to `CaseMailService`:
+
+| Event (durable) | Template | Link | `messageId` |
+| --- | --- | --- | --- |
+| `case.documents_requested` (`notification-case-documents-requested`) | `documents_requested` | `<NOTIFICATION_WEB_BASE>/documents` | `documents_requested-<requestId>` |
+| `case.awaiting_approval` (`notification-case-awaiting-approval`) | `return_awaiting_approval` | `<NOTIFICATION_WEB_BASE>/approval` | `return_awaiting_approval-<eventId>` |
+
+- Nothing when the flag is off (nothing recorded, so a later redelivery may still send), or when `actorId` is the client
+  (`taxpayerId`): only the accountant's moves are told. No other status change is consumed (`case.status_changed`,
+  `case.approved`).
+- The address comes from `RecipientDirectory` (identity-service) at send time, never stored or logged; no address: nothing
+  sent; identity away: the event is redelivered. The language is the account's `notification_preference.locale`, else `bg`.
+- Sending goes through `EmailDispatchService`, so `message_log` (V6 lease) makes a redelivered event, or the same request
+  published twice, one mail. `reason` is the event subject.
+- Not built: "the client approved" to the accountant (`case.approved` carries the client as actor and no preparer id).
+
+Tests: `CaseMailTest` (one mail per event, duplicates, flag off, own move, no address, identity away, tolerant reader, no
+address in logs), `CaseMailTemplatesTest`.
 
 ## The catalogue path (AX11): `notify.requested`
 
@@ -237,7 +262,8 @@ enabled)`; an absent row is on. Security and transactional answer 400 `setting_l
 | `notify.email.requested` (`verify_email`, from identity-service)                                         | Verify address                                        | email                   |
 | `user.registered`                                                                                        | Verify address (SMS variant, later)                   | SMS                     |
 | `document.extracted`                                                                                     | "We read your document, please confirm"               | push                    |
-| `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; no template yet) | "Your accountant finished your return"                | push + email            |
+| `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; template `return_awaiting_approval`, N13) | "Your accountant finished your return"                | email (push later)      |
+| `case.documents_requested` (N12; ids and the item count; template `documents_requested`)                 | "Your accountant asked for documents"                 | email                   |
 | `case.approved` (PV11; planned)                                                                          | "Your client approved the return" (to the accountant) | email                   |
 | `delegation.granted` / `revoked`                                                                         | Confirmation to both sides                            | email                   |
 | `filing.recorded`                                                                                        | Filing saved; payment or refund next steps            | email                   |

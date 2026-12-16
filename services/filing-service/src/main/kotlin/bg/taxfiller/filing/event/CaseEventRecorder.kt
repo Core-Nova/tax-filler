@@ -3,6 +3,7 @@ package bg.taxfiller.filing.event
 import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.model.CaseApprovalStep
 import bg.taxfiller.filing.model.CaseDataAccessed
+import bg.taxfiller.filing.model.CaseDocumentsRequested
 import bg.taxfiller.filing.model.CaseEventSubjects
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseStatusChanged
@@ -37,6 +38,14 @@ interface CaseEventRecorder {
         case: TaxCase,
         to: CaseStatus,
         version: Int,
+        actor: UUID,
+    )
+
+    /** N12: a delegate asked the client for [itemCount] documents in request [requestId]; ids and the count only. */
+    fun documentsRequested(
+        case: TaxCase,
+        requestId: UUID,
+        itemCount: Int,
         actor: UUID,
     )
 
@@ -82,6 +91,20 @@ class OutboxCaseEventRecorder(
         val subject = APPROVAL_SUBJECTS[to] ?: return
         val id = UUID.randomUUID()
         add(id, subject, CaseApprovalStep(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, version, actor))
+    }
+
+    override fun documentsRequested(
+        case: TaxCase,
+        requestId: UUID,
+        itemCount: Int,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        add(
+            id,
+            CaseEventSubjects.DOCUMENTS_REQUESTED,
+            CaseDocumentsRequested(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, requestId, itemCount, actor),
+        )
     }
 
     override fun delegateRead(

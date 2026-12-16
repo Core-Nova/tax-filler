@@ -3,6 +3,7 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.security.Scopes
 import com.fasterxml.jackson.databind.JsonNode
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -216,6 +217,35 @@ class DocumentRequestTest : StatusTestBase() {
         manual(bearer(owner), case.id, UUID.randomUUID(), "donation", """{"recipient_class":"low","amount":"10.00"}""")
             .andExpect { status { isOk() } }
         list(case.id, bearer(owner)).andExpect { jsonPath("$.requests[0].items[1].status") { value("requested") } }
+    }
+
+    @Test
+    fun `each new request announces documents requested once with ids and the count, the client's steps announce nothing`() {
+        val owner = user()
+        val accountant = accountant()
+        val case = newCase(owner)
+        val auth = delegated(owner, accountant, *preparer)
+        ask(case.id, bearer(owner)).andExpect { status { isForbidden() } }
+        outbox("case.documents_requested", case.id) shouldHaveSize 0
+
+        val request = created(case.id, auth)
+        val event = outbox("case.documents_requested", case.id).single()
+        event["requestId"].asText() shouldBe request["id"].asText()
+        event["taxpayerId"].asText() shouldBe owner
+        event["actorId"].asText() shouldBe accountant
+        event["itemCount"].asInt() shouldBe 2
+        event["taxYear"].asInt() shouldBe case.taxYear
+        event.fieldNames().asSequence().toSet() shouldBe
+            setOf("eventId", "occurredAt", "caseId", "taxYear", "taxpayerId", "requestId", "itemCount", "actorId")
+        event.toString().contains("second employer") shouldBe false
+        event.toString().contains("sb_45_1") shouldBe false
+
+        dismiss(case.id, request, 1, bearer(owner)).andExpect { status { isOk() } }
+        cancel(case.id, request, auth).andExpect { status { isOk() } }
+        outbox("case.documents_requested", case.id) shouldHaveSize 1
+
+        created(case.id, auth)
+        outbox("case.documents_requested", case.id).map { it["requestId"].asText() }.toSet() shouldHaveSize 2
     }
 
     @Test

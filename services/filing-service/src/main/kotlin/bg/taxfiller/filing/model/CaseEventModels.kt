@@ -14,6 +14,9 @@ object CaseEventSubjects {
 
     /** PV11: the client approved the return in person (submission-service's later gate; the preparer may be told). */
     const val APPROVED = "case.approved"
+
+    /** N12: an accountant acting for the client asked for documents (notification-service may e-mail the client). */
+    const val DOCUMENTS_REQUESTED = "case.documents_requested"
 }
 
 /**
@@ -28,6 +31,22 @@ data class CaseApprovalStep(
     val taxpayerId: UUID,
     val version: Int,
     /** Token `act.sub`, else `sub`: the accountant who sent it, or the client who approved. */
+    val actorId: UUID,
+)
+
+/**
+ * Payload of `case.documents_requested`: whose case, which request, how many items and who asked. Ids and a count only:
+ * never the kinds asked for, never the notes.
+ */
+data class CaseDocumentsRequested(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+    val taxpayerId: UUID,
+    val requestId: UUID,
+    val itemCount: Int,
+    /** Token `act.sub`: the accountant who asked. */
     val actorId: UUID,
 )
 

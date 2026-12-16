@@ -41,6 +41,8 @@ class TemplateContentTest {
                 "return_unfinished",
                 "deadline_reminder",
                 "notification_digest",
+                "documents_requested",
+                "return_awaiting_approval",
             )
     }
 

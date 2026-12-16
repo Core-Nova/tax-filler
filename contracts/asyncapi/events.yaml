@@ -145,10 +145,20 @@ channels:
     description: |
       PV11: a preparer (an accountant acting for the client, or the owner) sent a complete return to the client for
       approval (`awaiting_client_approval`). Outbox event of filing-service (stream FILING), written with the
-      `case.status_changed` of the same move. Meant for notification-service to e-mail the client (no template yet;
-      it would look up the address by `taxpayerId`). Ids and the version only.
+      `case.status_changed` of the same move. notification-service e-mails the client (template
+      `return_awaiting_approval`, flag `email.accountant_network`; the address is looked up by `taxpayerId`, nothing
+      when `actorId` is the client). Ids and the version only.
     messages:
       awaiting: { $ref: '#/components/messages/CaseApprovalStep' }
+  caseDocumentsRequested:
+    address: case.documents_requested
+    description: |
+      N12: an accountant acting for the client (a delegate with `filing:prepare`) asked for documents. Outbox event of
+      filing-service (stream FILING), written with the request, once per request; nothing for the client's own steps
+      (dismissing an item) or a cancellation. Ids and the item count only: never the kinds asked for, never the notes.
+      notification-service e-mails the client (template `documents_requested`, flag `email.accountant_network`).
+    messages:
+      requested: { $ref: '#/components/messages/CaseDocumentsRequested' }
   caseApproved:
     address: case.approved
     description: |
@@ -643,6 +653,18 @@ operations:
     action: send
     channel: { $ref: '#/channels/caseApproved' }
     title: filing-service, the client approved a return in person (outbox, Nats-Msg-Id = eventId)
+  filingService_publishDocumentsRequested:
+    action: send
+    channel: { $ref: '#/channels/caseDocumentsRequested' }
+    title: filing-service, an accountant acting for the client asked for documents (N12; outbox, Nats-Msg-Id = eventId)
+  notification-service_receiveDocumentsRequested:
+    action: receive
+    channel: { $ref: '#/channels/caseDocumentsRequested' }
+    title: notification-service e-mails the client "your accountant asked for documents" (durable `notification-case-documents-requested`; tolerant reader; flag `email.accountant_network`; one mail per request)
+  notification-service_receiveAwaitingApproval:
+    action: receive
+    channel: { $ref: '#/channels/caseAwaitingApproval' }
+    title: notification-service e-mails the client "your return is ready for your approval" (durable `notification-case-awaiting-approval`; tolerant reader; flag `email.accountant_network`; one mail per event)
   filingService_receiveGrantRevoked:
     action: receive
     channel: { $ref: '#/channels/grantRevoked' }
@@ -1535,6 +1557,10 @@ components:
       x-schema-version: 1
       name: case.awaiting_approval / case.approved
       payload: { $ref: '#/components/schemas/CaseApprovalStep' }
+    CaseDocumentsRequested:
+      x-schema-version: 1
+      name: case.documents_requested
+      payload: { $ref: '#/components/schemas/CaseDocumentsRequested' }
     CaseDataAccessed:
       x-schema-version: 1
       name: case.data_accessed
@@ -1964,6 +1990,17 @@ components:
             taxpayerId: { type: string, format: uuid, description: 'Whose case it is (the client to tell)' }
             version: { type: integer, description: The case version sent or approved (a transition keeps it) }
             actorId: { type: string, format: uuid, description: 'Token `act.sub`, else `sub`: the accountant who sent it, or the client who approved' }
+    CaseDocumentsRequested:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [taxpayerId, requestId, itemCount, actorId]
+          description: '`occurredAt` is the time of the request. Ids and a count only: never the document kinds, never the notes.'
+          properties:
+            taxpayerId: { type: string, format: uuid, description: 'Whose case it is (the client to tell)' }
+            requestId: { type: string, format: uuid, description: 'The document request (filing.yaml `/v1/cases/{id}/document-requests`)' }
+            itemCount: { type: integer, minimum: 1, maximum: 20, description: How many documents were asked for }
+            actorId: { type: string, format: uuid, description: 'Token `act.sub`: the accountant who asked' }
     CaseDataAccessed:
       deprecated: true
       allOf:

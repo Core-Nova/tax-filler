@@ -156,8 +156,11 @@ filed → correcting → filed
   a token with `act` reads `GET .../details`, `.../computation`, `.../documents`, `.../proposals/{id}` or `.../interview`; one
   event per request, written before the read, never a value),
   `case.awaiting_approval` and `case.approved` (PV11, `CaseApprovalStep`: `taxpayerId`, `version`, `actorId`; written
-  with the `case.status_changed` of the same move, never the note). notification-service is meant to e-mail the client
-  on `case.awaiting_approval` (no template yet).
+  with the `case.status_changed` of the same move, never the note). notification-service e-mails the client on
+  `case.awaiting_approval` (template `return_awaiting_approval`, flag `email.accountant_network`),
+  `case.documents_requested` (N12, `CaseDocumentsRequested`: `taxpayerId`, `requestId`, `itemCount`, `actorId`; once per
+  new request, in its transaction; never the kinds or notes; notification-service e-mails the client, template
+  `documents_requested`).
 
 ## API
 
@@ -192,7 +195,8 @@ Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_acces
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
-[contracts/events/audit.md](../../contracts/events/audit.md)), `case.awaiting_approval` and `case.approved` (PV11).
+[contracts/events/audit.md](../../contracts/events/audit.md)), `case.awaiting_approval` and `case.approved` (PV11),
+`case.documents_requested` (N12).
 
 **Revoked grants (PV11).** `RevokedGrantsConfig` wires libs/messaging's `RevokedGrantCache` (read by libs/web's
 `PermissionGuard` as the service's `RevokedGrants`) and `RevokedGrantFollower`, which runs a `RevokedGrantFeed`: an
@@ -231,8 +235,9 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   once); a request with nothing left `requested` becomes `complete`.
 - Not case data: no version bump, no drop, the approval stands. History kinds `document_requested`,
   `document_request_cancelled`, `document_request_item_dismissed` (actor = `act.sub`, else `sub`).
-- No event yet: notification-service has no case-event-to-e-mail path (`case.awaiting_approval` has no template either).
-  Test: `DocumentRequestTest`.
+- A new request writes `case.documents_requested` (ids and the item count) to the outbox in its transaction; dismissing,
+  cancelling and receiving write none. notification-service turns it into the client's e-mail (flag
+  `email.accountant_network`). Test: `DocumentRequestTest`.
 
 ## Rules
 
