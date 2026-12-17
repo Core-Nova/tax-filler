@@ -1,0 +1,4 @@
+# Identity sign-in page (identity-service, server-rendered).
+10031	IGNORE	false positive: the lang attribute is written from a closed enum (bg, en), never from the query string as is
+10111	IGNORE	(informational) the page is the sign-in form, by design
+10112	IGNORE	(informational) the sign-in page sets the identity session cookie, by design (HttpOnly, SameSite=Lax, Secure over https)

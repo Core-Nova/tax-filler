@@ -9,6 +9,9 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer
+import org.springframework.security.web.header.writers.CrossOriginEmbedderPolicyHeaderWriter.CrossOriginEmbedderPolicy
+import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy
 
 /**
@@ -17,7 +20,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  * no sniffing, no referrer, no device features, HSTS (one year, subdomains) only when the issuer is https.
  */
 object SecurityHeaders {
-    const val CSP = "default-src 'self'; frame-ancestors 'none'; form-action 'self' http://localhost:*"
+    const val CSP = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' http://localhost:*"
     const val PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
     const val HSTS_SECONDS = 31_536_000L
 
@@ -29,6 +32,9 @@ object SecurityHeaders {
         headers.contentSecurityPolicy { it.policyDirectives(CSP) }
         headers.referrerPolicy { it.policy(ReferrerPolicy.NO_REFERRER) }
         headers.permissionsPolicy { it.policy(PERMISSIONS_POLICY) }
+        headers.crossOriginEmbedderPolicy { it.policy(CrossOriginEmbedderPolicy.REQUIRE_CORP) }
+        headers.crossOriginOpenerPolicy { it.policy(CrossOriginOpenerPolicy.SAME_ORIGIN) }
+        headers.crossOriginResourcePolicy { it.policy(CrossOriginResourcePolicy.SAME_ORIGIN) }
         headers.httpStrictTransportSecurity {
             if (https) it.maxAgeInSeconds(HSTS_SECONDS).includeSubDomains(true) else it.disable()
         }

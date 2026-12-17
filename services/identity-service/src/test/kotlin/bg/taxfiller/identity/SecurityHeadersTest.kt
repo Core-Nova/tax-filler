@@ -38,6 +38,9 @@ class SecurityHeadersTest : IdentityTestBase() {
             header { string("X-Frame-Options", "DENY") }
             header { string("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()") }
             header { exists("Content-Security-Policy") }
+            header { string("Cross-Origin-Embedder-Policy", "require-corp") }
+            header { string("Cross-Origin-Opener-Policy", "same-origin") }
+            header { string("Cross-Origin-Resource-Policy", "same-origin") }
             header { doesNotExist("Access-Control-Allow-Origin") }
             header { doesNotExist("Access-Control-Allow-Credentials") }
         }
@@ -46,6 +49,7 @@ class SecurityHeadersTest : IdentityTestBase() {
         andExpect {
             header { string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")) }
             header { string("Content-Security-Policy", org.hamcrest.Matchers.containsString("default-src 'self'")) }
+            header { string("Content-Security-Policy", org.hamcrest.Matchers.containsString("base-uri 'none'")) }
         }
 
     @Test

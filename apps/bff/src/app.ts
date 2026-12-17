@@ -45,6 +45,7 @@ import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
+import { registerSecurityHeaders } from './securityHeaders.js';
 import { registerClientVersionCheck } from './clientVersion.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
@@ -250,10 +251,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // a client older than the minimum gets 426 before sign-in and routing (PV16)
   if (deps.flags) registerClientVersionCheck(app, deps.flags);
 
+  registerSecurityHeaders(app, { https: config.COOKIE_SECURE });
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', req.id);
-    reply.header('x-content-type-options', 'nosniff');
-    reply.header('referrer-policy', 'no-referrer');
     // routes that opt into caching (page images) set their own value first
     if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
   });

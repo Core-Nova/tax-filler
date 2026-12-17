@@ -1,0 +1,4 @@
+# ZAP rules for every target: <alert id> <TAB> IGNORE|WARN|FAIL <TAB> reason. IGNORE = accepted, the reason is mandatory.
+# Everything not listed is a WARN that fails the run (pnpm security:zap). Triage table: docs/security/scanning.md "OWASP ZAP baseline".
+10049	IGNORE	(Non-Storable / Storable and Cacheable Content, informational) no-store on answers is intended; static files are cached by design
+10109	IGNORE	(Modern Web Application, informational) it is a single-page app

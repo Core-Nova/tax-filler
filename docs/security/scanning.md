@@ -55,3 +55,54 @@ parses it (flag `document.malware_scan`, on in every cluster environment; ClamAV
 `deploy/k8s/base/data/clamav.yaml`, and locally from docker-compose, profile `clamav`). A finding rejects the upload, no
 verdict refuses it for now (fail closed). Polyglot files and PDFs with active content are refused, and the parsers run in a
 sandboxed child process. Details: [document-service README](../../services/document-service/README.md), "Hostile uploads".
+
+## OWASP ZAP baseline (P10)
+
+A passive scan of the running local stack: ZAP spiders each target for up to two minutes and reports what the answers
+reveal (missing headers, cookie flags, leaks in the pages). It sends no attack traffic.
+
+```
+pnpm infra:up                  # and the stack: identity-service :8081, BFF :8080, web :8082
+pnpm security:zap              # web, bff and identity (or: pnpm security:zap web | bff | identity)
+```
+
+- `scripts/vm-zap-baseline.sh` runs the image `ghcr.io/zaproxy/zaproxy` pinned by digest (the `stable` tag of
+  2026-12-17, ZAP 2.17.1) as `zap-baseline.py` in a throw-away container (`--rm`; Docker Engine in the VM, never
+  Docker Desktop). Targets are localhost only (`ZAP_WEB_URL`, `ZAP_BFF_URL`, `ZAP_IDENTITY_URL` change the port;
+  the script refuses any other host). From the WSL VM the Windows host is reached through the VM's default gateway
+  (WSL 2 NAT: `localhost` in the VM is not the host); on Linux and macOS it uses `localhost` with `--network host`.
+- Reports: `build/zap/<target>.html` and `.json` (git-ignored). The run fails (exit 1) when a FAIL or WARN is left
+  after the rules files. Not part of CI yet (it needs the whole stack); run it before a release and after changing
+  headers, cookies or the sign-in pages.
+- Accepted findings: `.zap/rules.tsv` (all targets) and `.zap/rules.<target>.tsv`, one line per ZAP rule id:
+  `<id> TAB IGNORE TAB <reason>`. A line without a reason is not accepted in review. Ignored alerts stay in the
+  report. New rule ids from a ZAP update appear as WARN until they are fixed or accepted.
+- Image update: pull `ghcr.io/zaproxy/zaproxy:stable`, take the new digest from `docker image inspect`, change it in
+  the script, run the scan and triage the new findings.
+
+### Triage of the first run (2026-12-17)
+
+| Id                            | Risk (ZAP)    | Where                 | Finding                                                      | Result                                                                                                                                                                                                                  |
+| ----------------------------- | ------------- | --------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10038                         | Medium        | web (Expo dev server) | CSP header not set                                           | Accepted for the dev server. Production nginx sets it (`infra/docker/client-security-headers.conf`); a ZAP run against that nginx config showed no 10038.                                                               |
+| 10020                         | Medium        | web (dev server)      | No anti-clickjacking header                                  | Accepted for the dev server; nginx sets `X-Frame-Options: DENY` and `frame-ancestors 'none'` (confirmed against nginx).                                                                                                 |
+| 10055                         | Medium        | identity pages        | CSP without `base-uri`                                       | Fixed: `base-uri 'none'` in `WebHardeningConfig.kt`.                                                                                                                                                                    |
+| 10055                         | Medium        | web, nginx config     | CSP `style-src 'unsafe-inline'`                              | Accepted: react-native-web writes style rules at run time; scripts stay `script-src 'self'`.                                                                                                                            |
+| 10021                         | Low           | web (dev server)      | `X-Content-Type-Options` missing                             | Accepted for the dev server; nginx sets it.                                                                                                                                                                             |
+| 10063                         | Low           | web (dev server)      | Permissions-Policy missing                                   | Accepted for the dev server; nginx sets it.                                                                                                                                                                             |
+| 90004                         | Low           | BFF                   | CORP missing                                                 | Fixed: `Cross-Origin-Resource-Policy: same-site` (the web app in development shows page images from another port), plus COOP and COEP, in `apps/bff/src/securityHeaders.ts`. Confirmed by a rescan of the code (clean). |
+| 90004                         | Low           | identity pages        | COOP, COEP, CORP missing                                     | Fixed in `WebHardeningConfig.kt` (`SecurityHeadersTest`). Not rescanned: the running identity-service is an older build.                                                                                                |
+| 90004                         | Low           | web                   | COEP missing                                                 | Accepted: `require-corp` would block cross-origin resources (the pre-signed upload host) and nothing needs cross-origin isolation. COOP and CORP are set by nginx.                                                      |
+| 10110                         | Low           | web (dev bundle)      | Dangerous JS functions                                       | Accepted: unminified framework code of the dev bundle; production has `script-src 'self'` without `unsafe-eval`.                                                                                                        |
+| 2                             | Low           | web (dev bundle)      | Private IP disclosure                                        | Accepted: strings in third-party dev code.                                                                                                                                                                              |
+| 10096                         | Low           | web (dev bundle)      | Unix timestamp disclosure                                    | Accepted: a number in third-party code.                                                                                                                                                                                 |
+| 10027                         | Informational | web (dev bundle)      | Suspicious comments                                          | Accepted: dev bundle only.                                                                                                                                                                                              |
+| 10031                         | Informational | identity `/login`     | User-controllable attribute (`lang`)                         | Accepted, false positive: the value is mapped through the closed language enum, never echoed.                                                                                                                           |
+| 10049 / 10109 / 10111 / 10112 | Informational | all                   | Cacheability, modern web app, sign-in and session identified | Accepted: by design (answers are `no-store`, single-page app, the sign-in page sets its HttpOnly cookie).                                                                                                               |
+
+Also changed on the BFF (not flagged, same class): every answer now carries `Content-Security-Policy` (`default-src 'none';
+frame-ancestors 'none'`, only `frame-ancestors` for PDFs and images), `X-Frame-Options: DENY`, `Permissions-Policy`, and
+`Strict-Transport-Security` when the cookies are Secure (TLS). Production serves the web export from nginx
+(`infra/docker/client-nginx.conf`) and the API through Kong, which adds its own headers; the BFF now sets them itself so
+a direct call or another gateway is covered. Tests: `apps/bff/test/securityHeaders.test.ts`,
+`services/identity-service` `SecurityHeadersTest`, `scripts/web-headers.test.mjs` (nginx).

@@ -1,0 +1,12 @@
+# Web target (apps/client). The scan runs against the Expo (Metro) dev server; production serves the export with nginx,
+# which sets the headers below (infra/docker/client-security-headers.conf, checked by scripts/web-headers.test.mjs).
+10038	IGNORE	dev server only: Content-Security-Policy is set by nginx in every real environment
+10020	IGNORE	dev server only: X-Frame-Options and frame-ancestors are set by nginx
+10021	IGNORE	dev server only: X-Content-Type-Options is set by nginx
+10063	IGNORE	dev server only: Permissions-Policy is set by nginx
+10110	IGNORE	dev bundle (unminified React Native web code: eval-like helpers of the framework, not our code); the production bundle is minified and under script-src self with no unsafe-eval
+2	IGNORE	dev bundle only: private address strings inside react-native devtools/Metro code, not an address of ours
+10096	IGNORE	dev bundle only: a number in third-party code that looks like a timestamp
+10027	IGNORE	dev bundle only: words such as TODO or FIXME in unminified third-party code
+90004	IGNORE	dev server: COOP and CORP are set by nginx; COEP is deliberately not set there (require-corp would block cross-origin resources such as the pre-signed upload host, and nothing needs cross-origin isolation)
+10055	IGNORE	(CSP style-src unsafe-inline, medium) react-native-web writes style rules at run time and the export has an inline reset style; scripts stay at script-src self with no unsafe-inline (infra/docker/client-security-headers.conf, comment at the top)

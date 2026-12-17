@@ -208,6 +208,9 @@ the refresh token with one more component to steal it from and no standard revoc
 
 ## Conventions
 
+- Security headers on every answer (`src/securityHeaders.ts`, P10): nosniff, `X-Frame-Options: DENY`, CSP `default-src 'none';
+frame-ancestors 'none'` (PDFs and images: `frame-ancestors` only), no-referrer, Permissions-Policy, COOP same-origin,
+  COEP require-corp, CORP same-site, HSTS when `COOKIE_SECURE`. Checked by `pnpm security:zap` (docs/security/scanning.md).
 - Errors: RFC 9457 problem details with a stable `code`; the client maps codes
   to localized text. Never leak downstream messages.
 - Idempotency: planned, not built. The BFF does not read an `Idempotency-Key` header yet.
