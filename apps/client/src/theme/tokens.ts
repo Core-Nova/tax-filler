@@ -108,6 +108,14 @@ export const fixed = {
   scanPage: '#FFFFFF',
   scanPageInk: '#14213D',
   scanHighlight: 'rgba(15,118,110,0.12)',
+  /** The live camera screen: black behind the preview, a bright outline on the found page, translucent bars for the controls. */
+  scanBackdrop: '#000000',
+  scanOutline: '#2DD4BF',
+  scanOutlineFill: 'rgba(45,212,191,0.18)',
+  scanBar: 'rgba(0,0,0,0.6)',
+  scanInk: '#FFFFFF',
+  scanShutter: '#FFFFFF',
+  scanSelected: '#2DD4BF',
 } as const;
 
 export const type = {

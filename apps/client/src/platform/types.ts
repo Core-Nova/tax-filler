@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+
 /**
  * Capabilities that differ between phone and browser. Feature code depends on these
  * interfaces only (through `usePlatform()`), never on a native module or `Platform.OS`.
@@ -31,6 +33,59 @@ export interface Camera {
   requestPermission(): Promise<CameraPermission>;
   /** Opens the camera for one photo; null when cancelled or unavailable. */
   capturePhoto(): Promise<PickedFile | null>;
+}
+
+export type ScannerPermission = 'granted' | 'denied' | 'undetermined' | 'unavailable';
+
+/** One picture of the scanner camera: a local file address and its size in pixels (base64 only when asked for). */
+export interface ScannerShot {
+  uri: string;
+  width: number;
+  height: number;
+  base64?: string;
+}
+
+/** Given to the screen once the live camera is ready. */
+export interface ScannerController {
+  /** Takes a picture; null when the camera could not. `quality` is 0 to 1. */
+  takePicture(options: { quality: number; base64?: boolean }): Promise<ScannerShot | null>;
+}
+
+export interface ScannerViewProps {
+  /** The live preview is running; use the controller from now on. */
+  onReady(controller: ScannerController): void;
+  /** The camera could not start. */
+  onError(): void;
+  testID?: string;
+  accessibilityLabel?: string;
+}
+
+/** What the system's own document scanner (VisionKit, ML Kit) hands back: page pictures, already cropped, and a PDF. */
+export interface SystemScan {
+  pages: string[];
+  pdfUri?: string;
+}
+
+/**
+ * The live document camera (L05): a preview component, pictures, and the picture and file work that
+ * needs a native module. Only phones have it; on the web `available` is false and the file chooser stays.
+ */
+export interface Scanner {
+  readonly available: boolean;
+  /** The system's document scanner can be opened on this phone. */
+  readonly systemScanAvailable: boolean;
+  getPermission(): Promise<ScannerPermission>;
+  /** Shows the system prompt when the answer was not decided before. */
+  requestPermission(): Promise<ScannerPermission>;
+  /** The live preview. */
+  View: ComponentType<ScannerViewProps>;
+  /** Opens the system scanner; null when the person leaves it or it is not there. */
+  scanWithSystem(): Promise<SystemScan | null>;
+  /** A JPEG copy whose long side is at most `maxEdge` pixels. */
+  resize(uri: string, maxEdge: number, quality: number): Promise<ScannerShot>;
+  readBytes(uri: string): Promise<Uint8Array>;
+  /** Writes bytes to a cache file and returns it as a file the upload queue can send. */
+  storeFile(bytes: Uint8Array, name: string, type: string): Promise<PickedFile>;
 }
 
 export interface PickFileOptions {
@@ -82,6 +137,7 @@ export interface Haptics {
 export interface PlatformAdapters {
   secureStorage: SecureStorage;
   camera: Camera;
+  scanner: Scanner;
   files: Files;
   share: Share;
   biometrics: Biometrics;

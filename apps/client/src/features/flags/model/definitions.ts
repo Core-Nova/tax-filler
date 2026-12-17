@@ -37,6 +37,20 @@ export const FLAG_DEFINITIONS = {
     description: 'Continue a document upload on the phone by scanning a QR code',
     removeBy: '2027-06-30',
   },
+  'documents.camera_scanner': {
+    default: false,
+    owner: 'documents',
+    description:
+      'On the phone, scan a document with the in-app camera (manual shutter, several pages, one upload) from the add-a-document sheet',
+    removeBy: '2027-06-30',
+  },
+  'documents.camera_edge_detection': {
+    default: false,
+    owner: 'documents',
+    description:
+      'In the camera screen, find the page edges live and take the picture by itself when steady; needs checking on a real phone',
+    removeBy: '2027-06-30',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

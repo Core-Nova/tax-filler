@@ -14,6 +14,7 @@ import type {
   ShareContent,
   ShareResult,
 } from './types';
+import { type FakeScannerState, createFakeScanner, fakeScannerState } from './testingScanner';
 
 /** Fakes for tests: scripted answers plus a record of what the code under test called. */
 export interface FakePlatform extends PlatformAdapters {
@@ -24,7 +25,7 @@ export interface FakePlatform extends PlatformAdapters {
   live: { url: string; handlers: LiveHandlers; closed: boolean }[];
   /** Listeners of notification taps; call each with a link to simulate a tap. */
   pushListeners: ((link: string) => void)[];
-  next: {
+  next: FakeScannerState & {
     pickedFile: PickedFile | null;
     photo: PickedFile | null;
     biometricOk: boolean;
@@ -54,6 +55,7 @@ export function createFakePlatform(): FakePlatform {
     pushPermission: 'granted',
     pushToken: 'ExponentPushToken[test]',
     initialLink: null,
+    ...fakeScannerState(),
   };
   const secureStorage: SecureStorage = {
     available: true,
@@ -76,6 +78,7 @@ export function createFakePlatform(): FakePlatform {
       return Promise.resolve(next.photo);
     },
   };
+  const scanner = createFakeScanner(calls, next);
   const files: Files = {
     available: true,
     pickFile: () => {
@@ -135,6 +138,7 @@ export function createFakePlatform(): FakePlatform {
   return {
     secureStorage,
     camera,
+    scanner,
     files,
     share,
     biometrics,

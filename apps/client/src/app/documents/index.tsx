@@ -8,6 +8,7 @@ import { CaptureSheet } from '../../documents/CaptureSheet';
 import { HandoffPanel } from '../../documents/HandoffPanel';
 import { handoffCodeFrom, redeemHandoffCase } from '../../documents/handoff';
 import { useFlag } from '../../features/flags/useFlag';
+import { usePlatform } from '../../platform';
 import { type PickedFile, canPickFiles, sessionMemory, uploadDocument } from '../../documents/io';
 import {
   POLL_INTERVAL_MS,
@@ -52,6 +53,7 @@ export default function DocumentsScreen() {
   const router = useRouter();
   const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
   const handoffOn = useFlag('documents.qr_handoff');
+  const scanOn = useFlag('documents.camera_scanner') && usePlatform().scanner.available;
   const { width } = useWindowDimensions();
   const desktop = width >= breakpoints.desktop;
   // the drop area is for a computer: web, from the tablet width
@@ -321,6 +323,16 @@ export default function DocumentsScreen() {
         onClose={() => setTarget(null)}
         onFile={(file, type) => void onFile(file, type)}
         onTyped={onTyped}
+        onScan={
+          scanOn
+            ? () => {
+                setTarget(null);
+                router.push(
+                  `/documents/camera?caseId=${encodeURIComponent(caseId.current ?? '')}` as Href,
+                );
+              }
+            : undefined
+        }
       />
     </Screen>
   );

@@ -24,6 +24,7 @@ export function CaptureSheet({
   onClose,
   onFile,
   onTyped,
+  onScan,
 }: {
   visible: boolean;
   caseId: string;
@@ -37,6 +38,8 @@ export function CaptureSheet({
   onClose: () => void;
   onFile: (file: PickedFile, docType: string | undefined) => void;
   onTyped: (docType: string) => void;
+  /** Opens the document camera; given only where it can run (phone, flag on). */
+  onScan?: (() => void) | undefined;
 }) {
   const { api } = useAuth();
   const { t, lang, errorText } = useI18n();
@@ -113,6 +116,9 @@ export function CaptureSheet({
               ) : (
                 <Text testID="capture-native-note">{t('capture.nativeNote')}</Text>
               )}
+              {onScan ? (
+                <PrimaryButton testID="capture-scan" label={t('scan.entry')} onPress={onScan} />
+              ) : null}
               {problem ? (
                 <Text color={colors.error} accessibilityRole="alert" testID="capture-error">
                   {errorText(problem)}

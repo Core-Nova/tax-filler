@@ -7,7 +7,16 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router", "expo-notifications"],
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Камерата се ползва само за да снимаш документ за декларацията."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },

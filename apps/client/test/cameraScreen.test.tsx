@@ -1,0 +1,322 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CaptureSheet } from '../src/documents/CaptureSheet';
+import { CameraScreen } from '../src/features/capture/components/CameraScreen';
+import { setUploadQueue } from '../src/features/documents/hooks/uploadQueueInstance';
+import { UploadQueue, createBlobHolder } from '../src/features/documents/model/uploadQueue';
+import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { encodeJpeg } from '../src/features/capture/model/imaging';
+import { setFlagOverride } from '../src/features/flags/useFlag';
+import { PlatformProvider } from '../src/platform';
+import { type FakePlatform, createFakePlatform } from '../src/platform/testing';
+import { renderDom } from './dom';
+import { rect, rgba, shapeFrame } from './captureFixtures';
+
+const uploaded: string[] = [];
+
+function install() {
+  uploaded.length = 0;
+  setUploadQueue(
+    new UploadQueue({
+      store: createMemoryStore(),
+      blobs: createBlobHolder(),
+      upload: (_api, _case, file) => {
+        uploaded.push(`${file.name}:${file.type}`);
+        return Promise.resolve('doc');
+      },
+    }),
+  );
+}
+
+function pagePicture() {
+  return encodeJpeg(
+    rgba(60, 40, (x) => (x < 30 ? [240, 240, 240] : [30, 30, 30])),
+    0.9,
+  );
+}
+
+function mount(fake: FakePlatform, props: Partial<Parameters<typeof CameraScreen>[0]> = {}) {
+  const done = vi.fn();
+  const close = vi.fn();
+  const view = renderDom(
+    <PlatformProvider adapters={fake}>
+      <CameraScreen
+        caseId="case-1"
+        edgeDetection={false}
+        onFinished={done}
+        onClose={close}
+        {...props}
+      />
+    </PlatformProvider>,
+  );
+  return { done, close, view };
+}
+
+const click = (id: string) => fireEvent.click(screen.getByTestId(id));
+const order = () =>
+  Array.from(screen.getByTestId('scan-pages').querySelectorAll('[data-testid^="scan-page-"]')).map(
+    (e) => e.getAttribute('data-testid'),
+  );
+const pageCount = () => screen.getByTestId('scan-count').textContent;
+
+beforeEach(() => {
+  install();
+});
+afterEach(() => {
+  setUploadQueue(undefined);
+  setFlagOverride('documents.camera_scanner', undefined);
+});
+
+describe('camera permission', () => {
+  it('explains why, asks from a tap and opens the camera once it is granted', async () => {
+    const fake = createFakePlatform();
+    fake.next.scannerPermission = 'undetermined';
+    mount(fake);
+    await screen.findByTestId('scan-permission');
+    expect(screen.getByText('Нужен е достъп до камерата')).toBeTruthy();
+    fake.next.scannerPermission = 'granted';
+    click('scan-allow');
+    await screen.findByTestId('scan-camera');
+    expect(fake.calls).toContain('scanner.requestPermission');
+  });
+
+  it('keeps the gate when the person says no again, and offers the file chooser', async () => {
+    const fake = createFakePlatform();
+    fake.next.scannerPermission = 'undetermined';
+    const { close } = mount(fake);
+    await screen.findByTestId('scan-allow');
+    fake.next.scannerPermission = 'denied';
+    click('scan-allow');
+    await screen.findByTestId('scan-open-settings');
+    expect(screen.getByText(/Достъпът до камерата е изключен/)).toBeTruthy();
+    expect(screen.queryByTestId('scan-camera')).toBeNull();
+    click('scan-choose-file');
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('opens the phone settings from the denied screen', async () => {
+    const open = vi.fn(() => Promise.resolve());
+    const RN = await import('react-native');
+    const linking = RN.Linking as unknown as { openSettings: () => Promise<void> };
+    linking.openSettings = open;
+    const fake = createFakePlatform();
+    fake.next.scannerPermission = 'denied';
+    mount(fake);
+    await screen.findByTestId('scan-open-settings');
+    click('scan-open-settings');
+    expect(open).toHaveBeenCalled();
+  });
+});
+
+describe('taking pages', () => {
+  it('takes several pages with the shutter, shows them in a strip and reorders, retakes and deletes', async () => {
+    const fake = createFakePlatform();
+    mount(fake);
+    await screen.findByTestId('scan-camera');
+    expect(screen.getByTestId('scan-hint').textContent).toBe(
+      'Насочи камерата към документа и натисни бутона',
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId('scan-shutter') as HTMLButtonElement).getAttribute('aria-disabled'),
+      ).not.toBe('true'),
+    );
+    for (let i = 1; i <= 3; i++) {
+      click('scan-shutter');
+      await waitFor(() => expect(pageCount()).toBe(`Страници: ${i}`));
+    }
+    expect(fake.calls.filter((c) => c === 'haptics.impact:light')).toHaveLength(3);
+    expect(screen.getByLabelText('Страница 2 от 3')).toBeTruthy();
+
+    // reorder: select page 3 and move it earlier
+    click('scan-earlier');
+    expect(order()).toEqual(['scan-page-p1', 'scan-page-p3', 'scan-page-p2']);
+    click('scan-later');
+    expect(order()).toEqual(['scan-page-p1', 'scan-page-p2', 'scan-page-p3']);
+
+    // retake page 2: the next shot takes its place and the count stays
+    click('scan-page-p2');
+    click('scan-retake');
+    expect(screen.getByTestId('scan-hint').textContent).toBe('Снимаш отново страница 2');
+    click('scan-shutter');
+    await waitFor(() => expect(screen.getByTestId('scan-hint').textContent).not.toMatch(/отново/));
+    expect(pageCount()).toBe('Страници: 3');
+
+    click('scan-delete');
+    await waitFor(() => expect(pageCount()).toBe('Страници: 2'));
+  });
+
+  it('cannot upload before the first page', async () => {
+    mount(createFakePlatform());
+    await screen.findByTestId('scan-camera');
+    expect(screen.getByTestId('scan-done').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('hands one page to the upload queue as a JPEG', async () => {
+    const fake = createFakePlatform();
+    fake.next.pictureBytes = pagePicture();
+    const { done } = mount(fake);
+    await screen.findByTestId('scan-camera');
+    await waitFor(() =>
+      expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
+    );
+    click('scan-shutter');
+    await waitFor(() => expect(pageCount()).toBe('Страници: 1'));
+    click('scan-done');
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    await waitFor(() => expect(uploaded).toHaveLength(1));
+    expect(uploaded[0]).toMatch(/^scan-.*\.jpg:image\/jpeg$/);
+  });
+
+  it('hands several pages over as one PDF', async () => {
+    const fake = createFakePlatform();
+    fake.next.pictureBytes = pagePicture();
+    const { done } = mount(fake);
+    await screen.findByTestId('scan-camera');
+    await waitFor(() =>
+      expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
+    );
+    for (let i = 1; i <= 2; i++) {
+      click('scan-shutter');
+      await waitFor(() => expect(pageCount()).toBe(`Страници: ${i}`));
+    }
+    click('scan-done');
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    await waitFor(() => expect(uploaded).toHaveLength(1));
+    expect(uploaded[0]).toMatch(/^scan-.*\.pdf:application\/pdf$/);
+  });
+
+  it('says so, and stays, when the file cannot be made', async () => {
+    const fake = createFakePlatform();
+    fake.next.pictureBytes = new Uint8Array([1, 2, 3]);
+    const { done } = mount(fake);
+    await screen.findByTestId('scan-camera');
+    await waitFor(() =>
+      expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
+    );
+    click('scan-shutter');
+    await waitFor(() => expect(pageCount()).toBe('Страници: 1'));
+    click('scan-done');
+    expect((await screen.findByTestId('scan-error')).textContent).toBe(
+      'Не успях да подготвя файла. Опитай пак.',
+    );
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it('closes from the close link', async () => {
+    const { close } = mount(createFakePlatform());
+    await screen.findByTestId('scan-camera');
+    click('scan-close');
+    expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('the system scanner', () => {
+  it('adds the pages the phone scanner returns, already cropped', async () => {
+    const fake = createFakePlatform();
+    fake.next.systemScanAvailable = true;
+    fake.next.systemScan = { pages: ['file:///s1.jpg', 'file:///s2.jpg'] };
+    mount(fake);
+    await screen.findByTestId('scan-camera');
+    click('scan-system');
+    await waitFor(() => expect(pageCount()).toBe('Страници: 2'));
+    expect(fake.calls).toContain('scanner.scanWithSystem');
+  });
+
+  it('adds nothing when the person leaves the scanner, and is not offered where it is missing', async () => {
+    const fake = createFakePlatform();
+    fake.next.systemScanAvailable = true;
+    mount(fake);
+    await screen.findByTestId('scan-camera');
+    click('scan-system');
+    await waitFor(() => expect(fake.calls).toContain('scanner.scanWithSystem'));
+    expect(pageCount()).toBe('Страници: 0');
+  });
+
+  it('hides the button when the phone has no system scanner', async () => {
+    mount(createFakePlatform());
+    await screen.findByTestId('scan-camera');
+    expect(screen.queryByTestId('scan-system')).toBeNull();
+  });
+});
+
+describe('edge detection', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('outlines the page and takes the picture by itself when it holds still', async () => {
+    const grey = shapeFrame(160, 120, rect(30, 20, 130, 100));
+    const colour = rgba(160, 120, (x, y) => {
+      const v = grey.data[y * 160 + x]!;
+      return [v, v, v];
+    });
+    const fake = createFakePlatform();
+    fake.next.previewBase64 = Buffer.from(encodeJpeg(colour, 0.9)).toString('base64');
+    fake.next.pictureBytes = pagePicture();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    mount(fake, { edgeDetection: true });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(screen.getByTestId('scan-auto').textContent).toBe('Автоматично снимане: включено');
+    for (let i = 0; i < 12 && pageCount() === 'Страници: 0'; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+    }
+    expect(pageCount()).toBe('Страници: 1');
+    expect(fake.calls).toContain('scanner.preview');
+    expect(fake.calls).toContain('scanner.picture');
+  });
+
+  it('shows the outline while the page is found, and the auto switch turns the loop off', async () => {
+    const grey = shapeFrame(160, 120, rect(30, 20, 130, 100));
+    const colour = rgba(160, 120, (x, y) => {
+      const v = grey.data[y * 160 + x]!;
+      return [v, v, v];
+    });
+    const fake = createFakePlatform();
+    fake.next.previewBase64 = Buffer.from(encodeJpeg(colour, 0.9)).toString('base64');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    mount(fake, { edgeDetection: true });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(screen.getByTestId('scan-outline')).toBeTruthy();
+    expect(screen.getByTestId('scan-hint').textContent).toBe('Задръж неподвижно');
+    fireEvent.click(screen.getByTestId('scan-auto'));
+    expect(screen.getByTestId('scan-auto').textContent).toBe('Автоматично снимане: изключено');
+    expect(screen.getByTestId('scan-hint').textContent).toBe(
+      'Насочи камерата към документа и натисни бутона',
+    );
+  });
+});
+
+const sheet = (onScan?: () => void) =>
+  renderDom(
+    <CaptureSheet
+      visible
+      caseId="c"
+      docType={undefined}
+      docTitle="Договор"
+      onClose={() => undefined}
+      onFile={() => undefined}
+      onTyped={() => undefined}
+      onScan={onScan}
+    />,
+  );
+
+describe('the entry in the add-a-document sheet', () => {
+  it('has no camera button unless the screen gives a way to open it', () => {
+    sheet();
+    expect(screen.queryByTestId('capture-scan')).toBeNull();
+  });
+
+  it('opens the camera from its button', () => {
+    const open = vi.fn();
+    sheet(open);
+    fireEvent.click(screen.getByTestId('capture-scan'));
+    expect(open).toHaveBeenCalled();
+  });
+});

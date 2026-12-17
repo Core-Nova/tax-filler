@@ -8,7 +8,7 @@ description: Rules and structure for the single-codebase client (React Native + 
 **Stack:** React Native, Expo (managed workflow, EAS Build/Update), TypeScript,
 Expo Router, React Native for Web, TanStack Query, react-hook-form + zod,
 i18next (bg, en), expo-secure-store, expo-local-authentication,
-react-native-vision-camera with a document-edge detector.
+expo-camera (live preview, system document scanner) with an in-app document-edge detector in plain TypeScript (no native module, runs in Expo Go).
 
 **Builds alone:** `pnpm --filter @taxfiller/client typecheck` and `pnpm --filter @taxfiller/client test`; it uses only the `workspace:*` packages it declares. CI also runs it when `contracts/`, `flags/` or the tax-engine rule packs change (its contract tests read them).
 
@@ -155,6 +155,27 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   unfinished or failed rows) in `createPersistentStore`, never bytes; the bytes stay in memory (`BlobHolder`), so after
   a real reload a file without bytes is failed with `file_gone` ("choose it again"). On the web the store is memory
   only, so uploads resume within a session. Native background tasks (app in background) are not built: device check.
+
+- Document camera (L05, phones only, flag `documents.camera_scanner`, route `app/documents/camera.tsx`, code in
+  `features/capture/`): the "Scan with the camera" button in the add-a-document sheet opens a full-screen camera
+  (permission gate with reason, then the live `expo-camera` view through the `scanner` platform adapter; the web keeps the
+  file chooser). Pages are taken with the shutter (or, with flag `documents.camera_edge_detection`, by themselves),
+  kept in a strip (select, move earlier or later, retake in place, delete; at most 30), and "Upload the document" builds
+  one file: each page is cut out along its quad, straightened (`model/warp.ts`, homography, bilinear) and written as a
+  JPEG at a quality and size that fits its share of the 20 MB limit (`model/budget.ts`: 3 MB a page, lower quality first,
+  then a smaller picture); one page is sent as JPEG, several as one PDF (`model/pdf.ts`, JPEGs stored as they are). The file
+  goes to the app's upload queue (L07), which sends it in the background. Where the phone has the system scanner
+  (`CameraView.isDocumentScannerAvailable`: VisionKit on iOS, ML Kit on Android) a "use the phone's scanner" link adds its
+  already cropped pages to the same strip.
+  **Edge detection is pure JavaScript, not a frame processor**: expo-camera has no frame callback, so the loop
+  (`hooks/detectionLoop.ts`, one frame every 350 ms) asks for a small JPEG, decodes it with jpeg-js, shrinks it to 160 px
+  grey and runs Otsu light/dark split, largest area, four extreme corners and checks (`model/quad.ts`: area 20 to 97 %,
+  fill of the quad at least 82 %, contrast at least 30 grey levels). Auto-capture needs 6 frames in a row with corners
+  within 2 % and a Laplacian variance of at least 60 (`model/stability.ts`, `model/sharpness.ts`). Both numbers are first
+  guesses; **tune them, the preview/picture aspect mapping of the outline and the speed of decode/warp/encode on a real
+  phone** (untested here: no device). A white page on a white table is not found; the shutter then takes the whole picture.
+  The platform adapter uses `expo-camera` (plugin in `app.json` sets the iOS camera text), `expo-image-manipulator` and
+  `expo-file-system`; `jpeg-js` and `buffer` (Hermes has no `Buffer`) are plain JavaScript.
 
 ## Push, deep links and the queue at rest (AX14)
 

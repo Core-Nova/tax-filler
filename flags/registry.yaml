@@ -41,6 +41,22 @@ flags:
     client: true
     removeBy: '2027-06-30'
 
+  documents.camera_scanner:
+    description: On the phone, scan a document with the in-app camera (manual shutter, several pages, one upload) from the add-a-document sheet
+    owner: documents
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
+  documents.camera_edge_detection:
+    description: In the camera screen, find the page edges live and take the picture by itself when steady; needs checking on a real phone
+    owner: documents
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
   email.reminders:
     description: Deadline and unfinished-return reminder emails
     owner: notification

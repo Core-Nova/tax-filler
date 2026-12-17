@@ -26,6 +26,7 @@ import { portalMessages } from './portalMessages';
 import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
+import { captureMessages } from './captureMessages';
 import { uploadQueueMessages } from './uploadQueueMessages';
 import { workspaceMessages } from './workspaceMessages';
 
@@ -278,6 +279,7 @@ export const messages = {
     ...workspaceMessages.bg,
     ...accountantWorkspaceMessages.bg,
     ...uploadQueueMessages.bg,
+    ...captureMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
   },
@@ -528,6 +530,7 @@ export const messages = {
     ...workspaceMessages.en,
     ...accountantWorkspaceMessages.en,
     ...uploadQueueMessages.en,
+    ...captureMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,
   },
