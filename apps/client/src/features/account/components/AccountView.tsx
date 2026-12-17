@@ -36,6 +36,8 @@ export interface AccountViewProps {
   onAccountant?: (() => void) | undefined;
   /** "Account type" (AC02); it then holds the way to "Become an accountant" (its `onUpgrade`) instead of the plain button. */
   tier?: TierSectionProps | undefined;
+  /** Opens the accountant workspace area (AC11); given only to accountant-tier accounts. */
+  onWorkspace?: (() => void) | undefined;
 }
 
 /** "Who saw my data": a short line and the way to the list. */
@@ -69,6 +71,7 @@ export function AccountView({
   onDataAccess,
   onAccountant,
   tier,
+  onWorkspace,
 }: AccountViewProps) {
   const { t } = useI18n();
   return (
@@ -86,6 +89,13 @@ export function AccountView({
         <ExportSection {...data} />
         <DataAccessSection onOpen={onDataAccess} />
         {tier ? <TierSection {...tier} /> : null}
+        {onWorkspace ? (
+          <SecondaryButton
+            testID="open-accountant-workspace"
+            label={t('aw.open')}
+            onPress={onWorkspace}
+          />
+        ) : null}
         {!tier && onAccountant ? (
           <SecondaryButton
             testID="open-accountant-profile"

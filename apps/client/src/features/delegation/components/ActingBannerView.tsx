@@ -24,6 +24,11 @@ export function ActingBannerView({ acting, busy, failed, onLeave }: ActingBanner
   const insets = useSafeAreaInsets();
   const ref = actingRef(acting);
   const until = acting.grantExpiresAt ? formatLastDay(acting.grantExpiresAt, lang) : null;
+  const custody = acting.kind === 'custody';
+  const years =
+    acting.taxYears.length > 0
+      ? fill(t('acting.years'), { years: joinYears(acting.taxYears) })
+      : null;
   return (
     <View
       testID="acting-banner"
@@ -45,10 +50,7 @@ export function ActingBannerView({ acting, busy, failed, onLeave }: ActingBanner
           {fill(t('acting.banner'), { ref })}
         </Text>
         <Text variant="caption" color={colors.onActing} testID="acting-details">
-          {[
-            until ? fill(t('acting.until'), { when: until }) : null,
-            fill(t('acting.years'), { years: joinYears(acting.taxYears) }),
-          ]
+          {[until ? fill(t('acting.until'), { when: until }) : null, years]
             .filter(Boolean)
             .join(' · ')}
         </Text>
@@ -66,7 +68,9 @@ export function ActingBannerView({ acting, busy, failed, onLeave }: ActingBanner
       <Tap
         testID="acting-leave"
         accessibilityRole="button"
-        accessibilityLabel={fill(t('acting.leaveLabel'), { ref })}
+        accessibilityLabel={fill(t(custody ? 'acting.backToWorkspaceLabel' : 'acting.leaveLabel'), {
+          ref,
+        })}
         disabled={busy}
         onPress={onLeave}
         style={{
@@ -79,7 +83,7 @@ export function ActingBannerView({ acting, busy, failed, onLeave }: ActingBanner
         }}
       >
         <Text variant="label" color={colors.onActing}>
-          {t('acting.leave')}
+          {t(custody ? 'acting.backToWorkspace' : 'acting.leave')}
         </Text>
       </Tap>
     </View>

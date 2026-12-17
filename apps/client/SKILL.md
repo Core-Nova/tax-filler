@@ -47,6 +47,19 @@ no client flag exists for it, the call is the gate. Screens read the BFF firm mo
 fakeable in tests); a `partial` section shows "try again"; lists are `FlatList`. Records open the `RecordPanel`. Not built yet:
 portal tabs, push, camera, biometrics, deep links, offline queue, the sticky footer of the record screen.
 
+## Accountant workspace (AC11)
+
+`src/app/accountant/workspaces.tsx` and `src/features/accountantWorkspace/`; reached from the account screen
+("Workspace", only when `me.tier` is `accountant`; a personal account that opens the address is sent to the start). Shows the
+workspaces (`GET /api/v1/workspaces`, own first), the selected one's slots for the current calendar year ("used of
+limit"; billing's 404 hides the card) and, only with client flag `accountant.workspace_clients`, its managed clients
+(`GET .../clients`; 501 `not_implemented` or 404 is a calm "coming soon", other failures offer "try again").
+"Work on this client's return" calls `POST .../clients/{taxpayerId}/switch`, reads `/me` again and opens `/review`; the
+acting banner handles both kinds: `custody` (grantId null) shows "Back to my workspace", which calls
+`POST /api/v1/workspaces/switch-back` and opens the workspace area; `grant` still ends its grant. Refusals
+(`client_not_found`, `workspace_mismatch`, `tier_required`, `permission_missing`, `not_implemented`) go through
+`errorText`; texts in `i18n/accountantWorkspaceMessages.ts`. Test `test/accountantWorkspace.test.tsx`.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the API the client calls

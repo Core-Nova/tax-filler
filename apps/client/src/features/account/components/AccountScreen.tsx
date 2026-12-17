@@ -5,6 +5,7 @@ import { Screen } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
+import { isAccountantTier } from '../../accountantWorkspace/model/accountantWorkspace';
 import { useAccountTier } from '../hooks/useAccountTier';
 import { useConsents } from '../hooks/useConsents';
 import { useDataExport } from '../hooks/useDataExport';
@@ -65,7 +66,8 @@ function useGoogleNotice() {
 }
 
 function SignedInAccount() {
-  const { signOut } = useAuth();
+  const { signOut, state } = useAuth();
+  const me = state.status === 'signedIn' ? state.me : null;
   const router = useRouter();
   const goHome = useCallback(() => router.replace('/'), [router]);
   const afterSignOutEverywhere = useCallback(() => {
@@ -133,6 +135,9 @@ function SignedInAccount() {
       }}
       onHome={goHome}
       onDataAccess={() => router.push('/data-access' as Href)}
+      onWorkspace={
+        isAccountantTier(me?.tier) ? () => router.push('/accountant/workspaces' as Href) : undefined
+      }
       tier={{
         state: tier.state,
         confirming: tier.confirming,

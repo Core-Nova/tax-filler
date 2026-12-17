@@ -1,6 +1,8 @@
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
+import { switchBack } from '../../accountantWorkspace/api/accountantWorkspaces';
+import { WORKSPACE_ROUTE } from '../../accountantWorkspace/model/accountantWorkspace';
 import { attempt } from '../api/attempt';
 import { ActingBannerView } from './ActingBannerView';
 
@@ -18,18 +20,22 @@ export function ActingBanner() {
   const [failed, setFailed] = useState(false);
   const acting = state.status === 'signedIn' ? (state.me.acting ?? null) : null;
   const grantId = acting?.grantId;
+  const custody = acting?.kind === 'custody';
 
+  // A grant ends its own acting context; a custodian ends whatever the session acts under and returns to the workspace.
   const leave = useCallback(async () => {
-    if (!grantId) return;
+    if (!custody && !grantId) return;
     setBusy(true);
     setFailed(false);
-    const result = await attempt(() => api.closeClient(grantId));
+    const result = await attempt(() =>
+      custody ? switchBack(api) : api.closeClient(grantId as string),
+    );
     if (result.ok) {
       await reload();
-      router.replace(AFTER_LEAVE as Href);
+      router.replace((custody ? WORKSPACE_ROUTE : AFTER_LEAVE) as Href);
     } else setFailed(true);
     setBusy(false);
-  }, [api, grantId, reload, router]);
+  }, [api, custody, grantId, reload, router]);
 
   if (!acting) return null;
   return (
