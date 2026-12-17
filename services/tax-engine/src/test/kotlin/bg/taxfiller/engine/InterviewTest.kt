@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 
 class InterviewTest {
-    private val pack = RulePack.load(2026)
+    private val pack = RulePack.load(PackKey.of(2026))
     private val interview = Interview(pack)
     private val json = ObjectMapper()
 
@@ -529,7 +529,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.14"
+        pack.version shouldBe "2026.0.15"
     }
 
     @Test

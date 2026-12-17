@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.form
 
+import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.Text
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
@@ -69,7 +70,7 @@ data class FormAttachment(
 )
 
 /**
- * Form 2001 of one tax year as data (`rulepacks/<year>/form.yaml`). Checked when built: structure in the
+ * Form 2001 of one tax year as data (`rulepacks/<country>/<year>/form.yaml`). Checked when built: structure in the
  * constructor, paths against the computation by [checkPaths].
  */
 data class FormModel(
@@ -183,13 +184,13 @@ data class FormModel(
         val ROUNDS = setOf(ROUND_WHOLE_DOWN)
         private val mapper = ObjectMapper().registerKotlinModule()
 
-        /** Reads `rulepacks/<taxYear>/form.yaml`, checks structure and paths, and fails with the reason when anything is wrong. */
-        fun load(taxYear: Int): FormModel {
+        /** Reads `rulepacks/<country>/<year>/form.yaml`, checks structure and paths, and fails with the reason when anything is wrong. */
+        fun load(key: PackKey): FormModel {
             val stream =
-                FormModel::class.java.getResourceAsStream("/rulepacks/$taxYear/form.yaml")
-                    ?: throw IllegalArgumentException("no form model for $taxYear")
+                FormModel::class.java.getResourceAsStream(key.file("form.yaml"))
+                    ?: throw IllegalArgumentException("no form model for $key")
             return parse(stream.use { it.reader(Charsets.UTF_8).readText() }).also {
-                require(it.taxYear == taxYear) { "form.yaml of $taxYear says tax year ${it.taxYear}" }
+                require(it.taxYear == key.year) { "form.yaml of $key says tax year ${it.taxYear}" }
             }
         }
 

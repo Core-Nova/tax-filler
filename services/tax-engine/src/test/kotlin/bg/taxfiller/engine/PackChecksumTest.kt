@@ -43,14 +43,21 @@ class PackChecksumTest {
     @Test
     fun `the checksum of the shipped 2026 pack is stable and covers every pack file`() {
         val expected =
-            listOf("deadlines.yaml", "documents.yaml", "form.yaml", "messages.yaml", "parameters.yaml", "questions.yaml")
-                .map { name ->
-                    name to
-                        checkNotNull(javaClass.getResourceAsStream("/rulepacks/2026/$name")) { "missing $name" }
-                            .use { it.readBytes() }
-                }
-        PackChecksum.ofYear(2026) shouldBe PackChecksum.of(expected)
-        PackChecksum.ofYear(2026) shouldBe PackChecksum.ofYear(2026)
+            listOf(
+                "deadlines.yaml",
+                "documents.yaml",
+                "form.yaml",
+                "messages.yaml",
+                "pack.yaml",
+                "parameters.yaml",
+                "questions.yaml",
+            ).map { name ->
+                name to
+                    checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/$name")) { "missing $name" }
+                        .use { it.readBytes() }
+            }
+        PackChecksum.of(PackKey.of(2026)) shouldBe PackChecksum.of(expected)
+        PackChecksum.of(PackKey.of(2026)) shouldBe PackChecksum.of(PackKey.of(2026))
     }
 
     @Test
@@ -63,11 +70,27 @@ class PackChecksumTest {
 
     @Test
     fun `the released snapshot of the current version carries the checksum the engine reports (PV17)`() {
-        val current = RulePack.load(2026)
+        val current = RulePack.load(PackKey.of(2026))
         val manifest =
-            checkNotNull(javaClass.getResourceAsStream("/rulepacks/2026/history/manifest.json")) { "missing history manifest" }
+            checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/history/manifest.json")) { "missing history manifest" }
                 .use { ObjectMapper().readTree(it) }
         // a version is released before its season opens; until then it is absent from the manifest, never different
-        manifest["versions"][current.version]?.asText()?.let { PackChecksum.ofYear(2026) shouldBe it }
+        manifest["versions"][current.version]?.asText()?.let { PackChecksum.of(PackKey.of(2026)) shouldBe it }
+    }
+
+    @Test
+    fun `moving the pack under its country kept every released checksum (CY02)`() {
+        val manifest =
+            checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/history/manifest.json")) { "missing history manifest" }
+                .use { ObjectMapper().readTree(it) }
+        manifest["versions"].fields().asSequence().toList().forEach { (version, recorded) ->
+            val prefix = "rulepacks/BG/2026/history/$version/"
+            val files =
+                org.springframework.core.io.support
+                    .PathMatchingResourcePatternResolver()
+                    .getResources("classpath:$prefix*.yaml")
+                    .map { res -> res.url.toString().substringAfter(prefix) to res.inputStream.use { it.readBytes() } }
+            PackChecksum.of(files) shouldBe recorded.asText()
+        }
     }
 }

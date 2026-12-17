@@ -296,7 +296,7 @@ export interface paths {
         put?: never;
         /**
          * Start (or get) the case for a tax year
-         * @description filing-service `POST /v1/cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026.
+         * @description filing-service `POST /v1/cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026 and `country` to BG (CY01; the registry's default jurisdiction from CY17). A country without a pack is 400 `jurisdiction_not_supported`; a closed or switched-off one will be `jurisdiction_not_open` (CY07).
          */
         post: operations["createCase"];
         delete?: never;
@@ -2347,7 +2347,8 @@ export interface components {
              *     case_not_found, document_not_found, page_not_found, not_found, staff_role_required (admin routes, the
              *     BFF's own role check), upstream_error,
              *     upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
-             *     internal_error, client_update_required (426, the app is older than the minimum for its platform). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
+             *     internal_error, client_update_required (426, the app is older than the minimum for its platform),
+             *     jurisdiction_not_supported and jurisdiction_not_open (CY01, relayed from filing-service, see filing.yaml). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
              *     (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,
              *     identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
              *     missing_from, missing_to, invalid_date,
@@ -2488,11 +2489,31 @@ export interface components {
         CreateCaseRequest: {
             /** @default 2026 */
             taxYear: number;
+            country?: components["schemas"]["Country"];
+        };
+        /**
+         * @description ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means BG, and every service treats it so.
+         * @default BG
+         * @example BG
+         */
+        Country: string;
+        /** @description The jurisdiction a return is pinned to (CY01): country, tax year and rule pack version, with the pack's currency and languages from its header (rulepacks/<country>/<year>/pack.yaml). Optional while only BG is served: absent means country BG with the record's own taxYear, currency and rulePackVersion. Filled once cases are pinned (CY09). */
+        Jurisdiction: {
+            country: components["schemas"]["Country"];
+            taxYear: number;
+            /** @description The rule pack version (such as 2026.0.15); null before the first computation */
+            packVersion?: string | null;
+            /** @description ISO 4217 code from the pack header */
+            currency?: string;
+            /** @description ISO 639-1 codes the pack's texts are written in; the first is the pack's own language */
+            languages?: string[];
         };
         Case: {
             /** Format: uuid */
             id: string;
             taxYear: number;
+            country?: components["schemas"]["Country"];
+            jurisdiction?: components["schemas"]["Jurisdiction"];
             /** @enum {string} */
             currency: "BGN" | "EUR";
             /** @enum {string} */
@@ -2850,6 +2871,7 @@ export interface components {
             documentId: string;
             caseId?: string;
             taxYear?: number;
+            country?: components["schemas"]["Country"];
             status: components["schemas"]["DocumentStatus"];
             docType?: string | null;
             typeHint?: string | null;
@@ -3571,7 +3593,7 @@ export interface operations {
                     "application/json": components["schemas"]["Case"];
                 };
             };
-            /** @description `validation_failed` (year outside 2020-2100) or `tax_year_not_supported` */
+            /** @description `validation_failed` (year outside 2020-2100), `tax_year_not_supported` or `jurisdiction_not_supported` (CY01) */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.rules
 
+import bg.taxfiller.engine.PackKey
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -8,7 +9,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 class ParameterSetTest {
-    private val set = ParameterSet.load(2026)
+    private val set = ParameterSet.load(PackKey.of(2026))
 
     private fun p(
         key: String,

@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.form
 
+import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.rules.y2026.ReliefRules2026
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
@@ -31,7 +32,7 @@ class FormModelTest {
 
     @Test
     fun `the 2026 form model loads and every path reads on the prototype`() {
-        val model = FormModel.load(2026)
+        val model = FormModel.load(PackKey.of(2026))
         model.taxYear shouldBe 2026
         model.parts.map { it.id } shouldBe listOf("I", "II", "III", "IV", "V")
         model.appendices.map { it.id } shouldBe listOf("1", "3", "4", "5", "6", "8", "10")
@@ -53,7 +54,7 @@ class FormModelTest {
 
     @Test
     fun `Parts I, II and V have no rows and Part VI does not exist`() {
-        val model = FormModel.load(2026)
+        val model = FormModel.load(PackKey.of(2026))
         listOf("I", "II", "III", "V").forEach { id -> model.parts.single { it.id == id }.rows shouldBe emptyList() }
         model.parts
             .single { it.id == "II" }
@@ -68,7 +69,7 @@ class FormModelTest {
 
     @Test
     fun `Part IV has the rows 1 to 12 of the official form in order, 12_1 to 12_4 are filled outside the engine`() {
-        val part = FormModel.load(2026).parts.single { it.id == "IV" }
+        val part = FormModel.load(PackKey.of(2026)).parts.single { it.id == "IV" }
         part.rows.map { it.formRow } shouldBe listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")
         part.external.map { it.formRow } shouldBe listOf("12.1", "12.2", "12.3", "12.4")
         part.rows.filter { it.round != null }.map { it.formRow } shouldBe listOf("11", "12")
@@ -181,7 +182,7 @@ class FormModelTest {
         val known = ReliefRules2026.all().map { it.key }
         val paths =
             FormModel
-                .load(2026)
+                .load(PackKey.of(2026))
                 .allRows()
                 .flatMap { listOfNotNull(it.from, it.repeat) }
                 .map { FormPath.parse(it) }
@@ -197,13 +198,13 @@ class FormModelTest {
 
     @Test
     fun `of the main form only Part IV rows carry a number of the official form`() {
-        val model = FormModel.load(2026)
+        val model = FormModel.load(PackKey.of(2026))
         model.parts.flatMap { it.rows }.all { (it.formRow != null) == it.code.startsWith("main.IV.") } shouldBe true
     }
 
     @Test
     fun `appendix rows carry part and row of the 2025 editions, only in appendices 1, 3 and 10`() {
-        val model = FormModel.load(2026)
+        val model = FormModel.load(PackKey.of(2026))
         val numbered = model.appendices.flatMap { a -> a.rows.filter { it.formRow != null }.map { a.id to it } }
         numbered.map { it.first }.toSet() shouldBe setOf("1", "3", "10")
         numbered.all { (_, row) -> Regex("^[IVX]+\\.\\d+(\\.\\d+)?$").matches(row.formRow!!) } shouldBe true

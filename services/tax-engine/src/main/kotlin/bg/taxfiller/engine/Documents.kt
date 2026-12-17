@@ -174,12 +174,12 @@ data class DocumentRules(
         private fun <T> Set<T>.symmetricDifference(other: Set<T>): Set<T> = (this - other) + (other - this)
 
         fun load(
-            taxYear: Int,
+            key: PackKey,
             questions: RulePack,
         ): DocumentRules {
             val stream =
-                DocumentRules::class.java.getResourceAsStream("/rulepacks/$taxYear/documents.yaml")
-                    ?: throw IllegalArgumentException("no documents rule pack for $taxYear")
+                DocumentRules::class.java.getResourceAsStream(key.file("documents.yaml"))
+                    ?: throw IllegalArgumentException("no documents rule pack for $key")
             val tree: Any =
                 stream.use {
                     org.yaml.snakeyaml

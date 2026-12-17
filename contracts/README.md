@@ -102,6 +102,15 @@ from bff.yaml instead (packages/api-types), so what it sends fails `tsc` when it
   equal to the catalogue's `denyReasons`; response `Forbidden`).
 - **BFF**: cookie session (`__Host-` prefix behind TLS) plus the `X-CSRF-Token` header on changing
   requests; bearer tokens for the mobile app. The admin API has its own cookie and origin.
+- **Jurisdiction (CY01)**: a return belongs to a country (`Country`, ISO 3166-1 alpha-2) and is pinned to a `Jurisdiction`
+  `{country, taxYear, packVersion, currency, languages}` (the rule pack's header, `rulepacks/<country>/<year>/pack.yaml`).
+  Both are optional while Bulgaria is the only country: absent means BG. They are in bff.yaml and filing.yaml (`Case`,
+  `CreateCaseRequest`), submission.yaml (`Preparation`), document.yaml (`country` on `Document` and `CreateDocument`) and
+  events.yaml (`country`, `packVersion` on `CaseEvent` and `DocumentBase`, additive, schema version unchanged). The
+  contract comes first: the services serve them from CY09 (cases), CY14 (documents), and the served-contract tests
+  tolerate only "in the contract but not served" for these names until then. Errors: `jurisdiction_not_supported` (no
+  pack for that country and year, like `tax_year_not_supported`) and `jurisdiction_not_open` (reserved until the pack
+  registry, CY07, where it becomes a deny reason with the `jurisdictionOpen` condition).
 - **Concurrency**: the case `version` in the body, sent back in `If-Match`; a stale value is 409
   `case_changed` (not 412, and there is no `ETag` header).
 - **Idempotency**: no HTTP service reads `Idempotency-Key` today (the BFF SKILL says it should; the code does

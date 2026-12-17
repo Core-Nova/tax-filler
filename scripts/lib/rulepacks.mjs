@@ -1,9 +1,13 @@
-// Rule pack releases (PV17). A pack lives in services/tax-engine/src/main/resources/rulepacks/<year>/ (five yaml files,
-// version id in questions.yaml). A RELEASED version is copied to <year>/history/<version>/ and its checksum is written
-// to <year>/history/manifest.json; both are frozen from then on. The checksum is the one tax-engine computes at run
-// time (`PackChecksum.ofYear`): SHA-256 over the pack's own files, each as name, 0 byte, bytes, 0 byte, in name
-// order; `history/` and `CHANGELOG.md` are not part of the pack. So the checksum a stored computation carries can be
-// found in the manifest and its snapshot opened.
+// Rule pack releases (PV17). A pack lives in services/tax-engine/src/main/resources/rulepacks/<country>/<year>/ (CY02:
+// keyed by ISO country and tax year; the yaml files, version id in questions.yaml, header in pack.yaml). A RELEASED
+// version is copied to <country>/<year>/history/<version>/ and its checksum is written to
+// <country>/<year>/history/manifest.json; both are frozen from then on. The checksum is the one tax-engine computes at
+// run time (`PackChecksum.of(PackKey)`): SHA-256 over the pack's own files, each as name, 0 byte, bytes, 0 byte, in
+// name order; `history/` and `CHANGELOG.md` are not part of the pack, and the folder is not part of it either, so
+// moving a pack (rulepacks/2026 to rulepacks/BG/2026) keeps every released checksum. So the checksum a stored
+// computation carries can be found in the manifest and its snapshot opened.
+//
+// A "key" below is `{ country, year }`; `keyLabel` writes it as BG/2026.
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -19,6 +23,20 @@ import { join } from 'node:path';
 export const PACKS_REL = 'services/tax-engine/src/main/resources/rulepacks';
 export const GOLDEN_REL = 'services/tax-engine/src/test/resources/golden';
 const NOT_PART_OF_PACK = new Set(['CHANGELOG.md']);
+/** The country a pack without one means: the layout before CY02 (rulepacks/<year>) and the year-only API. */
+export const DEFAULT_COUNTRY = 'BG';
+export const HEADER_FILE = 'pack.yaml';
+
+/** `{ country, year }` with the year as a number. */
+export const packKey = (country, year) => ({ country, year: Number(year) });
+export const keyLabel = (key) => `${key.country}/${key.year}`;
+
+/** `BG/2026`, or a bare `2026` meaning the default country; throws on anything else. */
+export function parseKey(text) {
+  const match = /^(?:([A-Z]{2})\/)?(\d{4})$/.exec(String(text));
+  if (!match) throw new Error(`not a pack key (BG/2026 or 2026): ${text}`);
+  return packKey(match[1] ?? DEFAULT_COUNTRY, match[2]);
+}
 
 /** Names of the files that make up the pack in a folder (the folder's own files, no subfolders, no changelog). */
 export function packFileNames(dir) {
@@ -44,30 +62,54 @@ export function checksumOfDir(dir) {
   return checksumOfFiles(packFileNames(dir).map((name) => [name, readFileSync(join(dir, name))]));
 }
 
-/** The `version:` of the questions.yaml in a folder. */
-export function versionOfDir(dir) {
-  const text = readFileSync(join(dir, 'questions.yaml'), 'utf8');
-  const match = /^version:\s*['"]?([0-9A-Za-z.-]+)['"]?\s*(?:#.*)?$/m.exec(text);
-  if (!match) throw new Error(`no version in ${join(dir, 'questions.yaml')}`);
-  return match[1];
+/** A top-level scalar (`name: value`, quotes and a trailing comment dropped) of a yaml text, or undefined. */
+export function topScalar(text, name) {
+  const match = new RegExp(`^${name}:\\s*['"]?([^'"#\\n]*?)['"]?\\s*(?:#.*)?$`, 'm').exec(text);
+  return match ? match[1].trim() : undefined;
 }
 
-/** Year folders (four digits) under the rulepacks folder, as numbers. */
-export function packYears(root) {
+/** The `version:` of the questions.yaml in a folder. */
+export function versionOfDir(dir) {
+  const version = topScalar(readFileSync(join(dir, 'questions.yaml'), 'utf8'), 'version');
+  if (!version || !/^[0-9A-Za-z.-]+$/.test(version))
+    throw new Error(`no version in ${join(dir, 'questions.yaml')}`);
+  return version;
+}
+
+const isDir = (path) => statSync(path).isDirectory();
+
+/** Pack folders `rulepacks/<CC>/<YYYY>` as keys, in country then year order. */
+export function packKeys(root) {
   const base = join(root, PACKS_REL);
   if (!existsSync(base)) return [];
   return readdirSync(base)
-    .filter((name) => /^\d{4}$/.test(name) && statSync(join(base, name)).isDirectory())
-    .map(Number)
-    .sort();
+    .filter((cc) => /^[A-Z]{2}$/.test(cc) && isDir(join(base, cc)))
+    .sort()
+    .flatMap((cc) =>
+      readdirSync(join(base, cc))
+        .filter((year) => /^\d{4}$/.test(year) && isDir(join(base, cc, year)))
+        .sort()
+        .map((year) => packKey(cc, year)),
+    );
 }
 
-export const yearDir = (root, year) => join(root, PACKS_REL, String(year));
-export const manifestPath = (root, year) => join(yearDir(root, year), 'history', 'manifest.json');
+/** Year folders straight under rulepacks/ (the layout before CY02): each one is a problem. */
+export function legacyYearFolders(root) {
+  const base = join(root, PACKS_REL);
+  if (!existsSync(base)) return [];
+  return readdirSync(base).filter((name) => /^\d{4}$/.test(name) && isDir(join(base, name)));
+}
 
-/** The manifest of a year: `{ versions: { "<version>": "<sha256>" } }`; an empty one when there is none yet. */
-export function readManifest(root, year) {
-  const file = manifestPath(root, year);
+export const packDir = (root, key) => join(root, PACKS_REL, key.country, String(key.year));
+export const manifestRel = (key) => `${PACKS_REL}/${keyLabel(key)}/history/manifest.json`;
+/** Where the manifest of a default-country pack was before CY02, for comparing with a base commit from before the move. */
+export const legacyManifestRel = (key) =>
+  key.country === DEFAULT_COUNTRY ? `${PACKS_REL}/${key.year}/history/manifest.json` : null;
+export const manifestPath = (root, key) => join(packDir(root, key), 'history', 'manifest.json');
+
+/** The manifest of a pack: `{ versions: { "<version>": "<sha256>" } }`; an empty one when there is none yet. */
+export function readManifest(root, key) {
+  const file = manifestPath(root, key);
   if (!existsSync(file)) return { versions: {} };
   return parseManifest(readFileSync(file, 'utf8'));
 }
@@ -105,129 +147,183 @@ export function compareVersions(a, b) {
 }
 
 /**
- * Snapshots the current pack of a year into history/<version>/ and records its checksum.
+ * Snapshots the current pack into history/<version>/ and records its checksum.
  * Returns `{ version, checksum, created }`; `created` is false when that exact content was released before.
  * Refuses (throws) when the version is already released with other content: the fix is a new version id.
  */
-export function release(root, year) {
-  const dir = yearDir(root, year);
+export function release(root, key) {
+  const dir = packDir(root, key);
+  const label = keyLabel(key);
   const version = versionOfDir(dir);
   const checksum = checksumOfDir(dir);
-  const manifest = readManifest(root, year);
+  const manifest = readManifest(root, key);
   const known = manifest.versions[version];
   if (known !== undefined) {
     if (known !== checksum) {
       throw new Error(
-        `${year}: version ${version} is already released with different content; give the changed pack a new version`,
+        `${label}: version ${version} is already released with different content; give the changed pack a new version`,
       );
     }
     return { version, checksum, created: false };
   }
   const target = join(dir, 'history', version);
   if (existsSync(target))
-    throw new Error(`${year}: ${target} exists but ${version} is not in the manifest`);
+    throw new Error(`${label}: ${target} exists but ${version} is not in the manifest`);
   mkdirSync(target, { recursive: true });
   for (const name of packFileNames(dir)) cpSync(join(dir, name), join(target, name));
   writeFileSync(
-    manifestPath(root, year),
+    manifestPath(root, key),
     manifestText({ versions: { ...manifest.versions, [version]: checksum } }),
   );
   return { version, checksum, created: true };
 }
 
-/** Snapshot folders of a year's history (`history/<version>/`), as version ids. */
-function snapshotVersions(root, year) {
-  const history = join(yearDir(root, year), 'history');
+/** Snapshot folders of a pack's history (`history/<version>/`), as version ids. */
+function snapshotVersions(root, key) {
+  const history = join(packDir(root, key), 'history');
   if (!existsSync(history)) return [];
-  return readdirSync(history).filter((name) => statSync(join(history, name)).isDirectory());
+  return readdirSync(history).filter((name) => isDir(join(history, name)));
 }
 
-function snapshotProblems(root, year, manifest) {
+function snapshotProblems(root, key, manifest) {
   const problems = [];
-  const present = snapshotVersions(root, year);
+  const label = keyLabel(key);
+  const present = snapshotVersions(root, key);
   for (const version of present) {
-    const dir = join(yearDir(root, year), 'history', version);
+    const dir = join(packDir(root, key), 'history', version);
     const recorded = manifest.versions[version];
     if (recorded === undefined)
       problems.push(
-        `${year}: history/${version} is not in history/manifest.json (run pnpm rulepacks:release)`,
+        `${label}: history/${version} is not in history/manifest.json (run pnpm rulepacks:release)`,
       );
     else if (checksumOfDir(dir) !== recorded)
-      problems.push(`${year}: released version ${version} was changed after its release`);
+      problems.push(`${label}: released version ${version} was changed after its release`);
     if (existsSync(join(dir, 'questions.yaml')) && versionOfDir(dir) !== version) {
-      problems.push(`${year}: history/${version}/questions.yaml says version ${versionOfDir(dir)}`);
+      problems.push(
+        `${label}: history/${version}/questions.yaml says version ${versionOfDir(dir)}`,
+      );
     }
   }
   for (const version of Object.keys(manifest.versions)) {
     if (!present.includes(version))
-      problems.push(`${year}: manifest lists ${version} but history/${version} is missing`);
+      problems.push(`${label}: manifest lists ${version} but history/${version} is missing`);
   }
   return problems;
 }
 
-function currentProblems(root, year, manifest) {
-  const dir = yearDir(root, year);
+function currentProblems(root, key, manifest) {
+  const dir = packDir(root, key);
   const version = versionOfDir(dir);
   const recorded = manifest.versions[version];
   if (recorded !== undefined && recorded !== checksumOfDir(dir)) {
     return [
-      `${year}: the current pack ${version} differs from the released ${version}; give the changed pack a new version`,
+      `${keyLabel(key)}: the current pack ${version} differs from the released ${version}; give the changed pack a new version`,
     ];
   }
   return [];
 }
 
-function baseProblems(year, manifest, base) {
+const HEADER_FIELDS = [
+  'country',
+  'year',
+  'version',
+  'currency',
+  'languages',
+  'deadline',
+  'adapter',
+  'extends',
+];
+
+/**
+ * The header (`pack.yaml`, CY02) exists, has every field, and agrees with its folder and with questions.yaml (the
+ * same check tax-engine makes at start, `PackHeader.requireMatches`; field formats are checked there).
+ */
+export function headerProblems(root, key) {
+  const dir = packDir(root, key);
+  const label = keyLabel(key);
+  const file = join(dir, HEADER_FILE);
+  if (!existsSync(file)) return [`${label}: ${HEADER_FILE} is missing`];
+  const header = readFileSync(file, 'utf8');
+  const questions = readFileSync(join(dir, 'questions.yaml'), 'utf8');
+  const problems = HEADER_FIELDS.filter((name) => !new RegExp(`^${name}:`, 'm').test(header)).map(
+    (name) => `${label}: ${HEADER_FILE} has no ${name}`,
+  );
+  const expected = {
+    country: key.country,
+    year: String(key.year),
+    version: topScalar(questions, 'version'),
+    currency: topScalar(questions, 'currency'),
+  };
+  for (const [name, want] of Object.entries(expected)) {
+    const got = topScalar(header, name);
+    if (got !== undefined && got !== want)
+      problems.push(`${label}: ${HEADER_FILE} says ${name} ${got}, expected ${want}`);
+  }
+  return problems;
+}
+
+function baseProblems(key, manifest, base) {
   const problems = [];
   for (const [version, sum] of Object.entries(base?.versions ?? {})) {
     if (manifest.versions[version] !== sum)
-      problems.push(`${year}: the released checksum of ${version} differs from the base commit`);
+      problems.push(
+        `${keyLabel(key)}: the released checksum of ${version} differs from the base commit`,
+      );
   }
   return problems;
 }
 
+function packProblems(root, key, baseManifestOf) {
+  let manifest;
+  try {
+    manifest = readManifest(root, key);
+  } catch (error) {
+    return [`${keyLabel(key)}: history/manifest.json is not valid: ${error.message}`];
+  }
+  return [
+    ...headerProblems(root, key),
+    ...snapshotProblems(root, key, manifest),
+    ...currentProblems(root, key, manifest),
+    ...baseProblems(key, manifest, baseManifestOf(key)),
+  ];
+}
+
 /**
- * Everything wrong with the released versions: a snapshot that is not in the manifest, changed or missing; the
- * current version released with other content; a checksum that differs from the one in the base commit.
- * `baseManifestOf(year)` returns the manifest object of the base commit, or null when there was none.
+ * Everything wrong with the packs and their released versions: a year folder in the old layout; a missing or wrong
+ * header; a snapshot that is not in the manifest, changed or missing; the current version released with other
+ * content; a checksum that differs from the one in the base commit.
+ * `baseManifestOf(key)` returns the manifest object of the base commit, or null when there was none (for a BG pack
+ * the caller also looks at the path before CY02, so the move is compared as the same release).
  */
 export function verify(root, baseManifestOf = () => null) {
-  const problems = [];
-  for (const year of packYears(root)) {
-    let manifest;
-    try {
-      manifest = readManifest(root, year);
-    } catch (error) {
-      problems.push(`${year}: history/manifest.json is not valid: ${error.message}`);
-      continue;
-    }
-    problems.push(
-      ...snapshotProblems(root, year, manifest),
-      ...currentProblems(root, year, manifest),
-    );
-    problems.push(...baseProblems(year, manifest, baseManifestOf(year)));
-  }
-  return problems;
+  const legacy = legacyYearFolders(root).map(
+    (year) =>
+      `${PACKS_REL}/${year} is in the layout before CY02; move it to ${PACKS_REL}/<country>/${year} (git mv)`,
+  );
+  return [...legacy, ...packKeys(root).flatMap((key) => packProblems(root, key, baseManifestOf))];
 }
 
-const GOLDEN_FILE = new RegExp(`^${GOLDEN_REL}/(\\d{4})/[^/]+\\.yaml$`);
+/** `golden/<CC>/<YYYY>/<case>.yaml`, or `golden/<YYYY>/<case>.yaml` from before CY02 (the default country). */
+const GOLDEN_FILE = new RegExp(`^${GOLDEN_REL}/(?:([A-Z]{2})/)?(\\d{4})/[^/]+\\.yaml$`);
 
 /**
- * A golden case that was changed or deleted needs a changelog entry for its year in the same change.
- * `changes` is `[{ status, path }]` as `git diff --name-status` gives them (A, M, D); a new case is not a change of
- * an existing result and needs none.
+ * A golden case that was changed or deleted needs a changelog entry for its pack in the same change.
+ * `changes` is `[{ status, path }]` as `git diff --name-status --find-renames=100%` gives them (A, M, D, R with the new
+ * path): a new case is not a change of an existing result and needs none, and neither is a case moved with the same
+ * bytes (R, such as golden/2026 to golden/BG/2026). A case moved and changed shows as D and A, and needs an entry.
  */
 export function goldenChangelogProblems(changes) {
-  const years = new Set();
+  const labels = new Set();
   for (const { status, path } of changes) {
     const match = GOLDEN_FILE.exec(path);
-    if (match && (status === 'M' || status === 'D')) years.add(match[1]);
+    if (match && (status === 'M' || status === 'D'))
+      labels.add(`${match[1] ?? DEFAULT_COUNTRY}/${match[2]}`);
   }
   const touched = new Set(changes.map((c) => c.path));
-  return [...years].sort().flatMap((year) => {
-    const changelog = `${PACKS_REL}/${year}/CHANGELOG.md`;
+  return [...labels].sort().flatMap((label) => {
+    const changelog = `${PACKS_REL}/${label}/CHANGELOG.md`;
     return touched.has(changelog)
       ? []
-      : [`${year}: a golden case changed but ${changelog} was not changed in the same change`];
+      : [`${label}: a golden case changed but ${changelog} was not changed in the same change`];
   });
 }

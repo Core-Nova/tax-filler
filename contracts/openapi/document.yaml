@@ -623,7 +623,8 @@ components:
             too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error,
             internal_error; for firm files also if_match_required, record_changed, record_locked,
             transition_not_allowed, kind_required, field_required, idempotency_key_reused,
-            invalid_idempotency_key, invalid_cursor.
+            invalid_idempotency_key, invalid_cursor; jurisdiction_not_supported (CY01: reserved for a
+            `country` no scanner serves, CY14; not returned yet).
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -640,6 +641,14 @@ components:
           type: object
           description: database, storage, nats, each up or down
           additionalProperties: { type: string, enum: [up, down] }
+    Country:
+      type: string
+      pattern: '^[A-Z]{2}$'
+      default: BG
+      description: >-
+        ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means
+        BG, and every service treats it so.
+      examples: [BG]
     Status:
       type: string
       enum:
@@ -650,6 +659,8 @@ components:
       properties:
         caseId: { type: string, minLength: 1, maxLength: 64 }
         taxYear: { type: integer, minimum: 2000, maximum: 2100 }
+        country:
+          $ref: '#/components/schemas/Country'
         typeHint: { type: string, maxLength: 64, pattern: '^[a-z0-9_]+$' }
         contentType:
           type: string
@@ -681,6 +692,8 @@ components:
         documentId: { type: string, format: uuid }
         caseId: { type: string }
         taxYear: { type: integer }
+        country:
+          $ref: '#/components/schemas/Country'
         status: { $ref: '#/components/schemas/Status' }
         docType: { type: [string, 'null'] }
         typeHint: { type: [string, 'null'] }
@@ -930,7 +943,9 @@ x-events:
   description: |
     Published on JetStream stream `DOCUMENT` (subjects `document.>`). Payloads never contain page
     text or OCR output. Consumed: `document.scan` (internal job), `user.deleted` on stream
-    `IDENTITY` (payload `{userId}`: all of that user's documents are deleted).
+    `IDENTITY` (payload `{userId}`: all of that user's documents are deleted). CY01: every document event may carry
+    `country` (ISO 3166-1 alpha-2, absent means BG) and `packVersion`, optional and additive (schema version unchanged;
+    contracts/asyncapi/events.yaml `DocumentBase`).
   document.uploaded: { documentId: uuid, ownerId: string, caseId: string, taxYear: integer, actorId: string }
   document.extracted:
     documentId: uuid

@@ -22,7 +22,8 @@ export interface paths {
          * @description Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
          *     (also 200, not 201). Records `case.created` in the outbox once. When the year has corrective returns
          *     (PV20), the answer is the one the person works on: the newest correction that was not abandoned, else the
-         *     original.
+         *     original. `country` is optional (CY01) and means BG when absent; until cases are pinned (CY09) the service
+         *     reads only `taxYear`. A closed or switched-off jurisdiction will answer `jurisdiction_not_open` (CY07).
          */
         post: operations["createCase"];
         delete?: never;
@@ -837,6 +838,7 @@ export interface components {
             status: number;
             /**
              * @description Stable. Seen here: unauthenticated, invalid_token, case_not_found, tax_year_not_supported,
+             *     jurisdiction_not_supported (CY01: no rule pack for that country and year; answered like tax_year_not_supported), jurisdiction_not_open (CY01: the pack exists but is closed or switched off; reserved, not returned before the pack registry, CY07, and then a deny reason with the `jurisdictionOpen` condition),
              *     unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
              *     proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
              *     unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, case_locked, owner_in_person_required, permission_missing,
@@ -858,6 +860,24 @@ export interface components {
         };
         CreateCaseRequest: {
             taxYear: number;
+            country?: components["schemas"]["Country"];
+        };
+        /**
+         * @description ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means BG, and every service treats it so.
+         * @default BG
+         * @example BG
+         */
+        Country: string;
+        /** @description The jurisdiction a return is pinned to (CY01): country, tax year and rule pack version, with the pack's currency and languages from its header (rulepacks/<country>/<year>/pack.yaml). Optional while only BG is served: absent means country BG with the record's own taxYear, currency and rulePackVersion. Filled once cases are pinned (CY09). */
+        Jurisdiction: {
+            country: components["schemas"]["Country"];
+            taxYear: number;
+            /** @description The rule pack version (such as 2026.0.15); null before the first computation */
+            packVersion?: string | null;
+            /** @description ISO 4217 code from the pack header */
+            currency?: string;
+            /** @description ISO 639-1 codes the pack's texts are written in; the first is the pack's own language */
+            languages?: string[];
         };
         Case: {
             /** Format: uuid */
@@ -868,6 +888,8 @@ export interface components {
              */
             taxpayerId?: string;
             taxYear: number;
+            country?: components["schemas"]["Country"];
+            jurisdiction?: components["schemas"]["Jurisdiction"];
             /**
              * @description BGN up to 2025, EUR from 2026
              * @enum {string}
@@ -1518,7 +1540,7 @@ export interface operations {
                     "application/json": components["schemas"]["Case"];
                 };
             };
-            /** @description `tax_year_not_supported`, `validation_failed` or `malformed_request` */
+            /** @description `tax_year_not_supported`, `jurisdiction_not_supported` (CY01, a country without a pack), `validation_failed` or `malformed_request` */
             400: {
                 headers: {
                     [name: string]: unknown;

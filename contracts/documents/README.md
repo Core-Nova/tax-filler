@@ -24,7 +24,7 @@ return until the user confirms it.**
 }
 ```
 
-Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. Initial rules
+Rules live in the rule pack (`rulepacks/BG/2026/documents.yaml`), never in code. Initial rules
 (from the design tab "UI 2 · Questionnaire", section Documents):
 
 | docType | Required when | count |

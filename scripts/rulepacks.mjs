@@ -1,5 +1,6 @@
 // Rule pack versions are reproducible (PV17). Commands, from the repository root:
-//   node scripts/rulepacks.mjs release [year ...]   snapshot the current pack into history/<version>/ and the manifest
+//   node scripts/rulepacks.mjs release [BG/2026 ...] snapshot the current pack into history/<version>/ and the manifest
+//                                                   (a bare year means the default country, BG; none: every pack)
 //   node scripts/rulepacks.mjs check                released versions unchanged, current version not released with other content
 //   node scripts/rulepacks.mjs golden               a changed golden case needs a changelog entry (see below)
 // pnpm: rulepacks:release, rulepacks:check, rulepacks:golden (both checks run in `pnpm lint`).
@@ -11,7 +12,11 @@ import {
   GOLDEN_REL,
   PACKS_REL,
   goldenChangelogProblems,
-  packYears,
+  keyLabel,
+  legacyManifestRel,
+  manifestRel,
+  packKeys,
+  parseKey,
   parseManifest,
   release,
   verify,
@@ -40,24 +45,44 @@ function baseRef() {
   return 'HEAD';
 }
 
-/** The manifest of a year as the base commit has it, or null. */
-function baseManifestOf(ref, year) {
+/** The manifest at one path in the base commit, or null when the commit has no such file. */
+function manifestAt(ref, path) {
   try {
-    return parseManifest(git(['show', `${ref}:${PACKS_REL}/${year}/history/manifest.json`]));
+    return parseManifest(git(['show', `${ref}:${path}`]));
   } catch {
     return null;
   }
 }
 
-/** `[{ status, path }]` of tracked files that differ between the base and the working tree. */
+/**
+ * The manifest of a pack as the base commit has it, or null. A base from before CY02 kept a BG pack in
+ * rulepacks/<year>/: that manifest is the same release (the checksum does not depend on the folder), so it is compared.
+ */
+function baseManifestOf(ref, key) {
+  const legacy = legacyManifestRel(key);
+  return manifestAt(ref, manifestRel(key)) ?? (legacy ? manifestAt(ref, legacy) : null);
+}
+
+/**
+ * `[{ status, path }]` of tracked files that differ between the base and the working tree. Only a move with the same
+ * bytes counts as a rename (R, with the new path); a moved and changed file is a delete and an add.
+ */
 function changesSince(ref) {
-  const out = git(['diff', '--name-status', '--no-renames', ref, '--', GOLDEN_REL, PACKS_REL]);
+  const out = git([
+    'diff',
+    '--name-status',
+    '--find-renames=100%',
+    ref,
+    '--',
+    GOLDEN_REL,
+    PACKS_REL,
+  ]);
   return out
     .split('\n')
     .filter(Boolean)
     .map((line) => {
-      const [status, path] = line.split('\t');
-      return { status: status[0], path };
+      const [status, path, renamedTo] = line.split('\t');
+      return { status: status[0], path: renamedTo ?? path };
     });
 }
 
@@ -71,11 +96,11 @@ function report(problems, ok) {
 }
 
 function runRelease(args) {
-  const years = args.length > 0 ? args.map(Number) : packYears(ROOT);
-  for (const year of years) {
-    const { version, checksum, created } = release(ROOT, year);
+  const keys = args.length > 0 ? args.map(parseKey) : packKeys(ROOT);
+  for (const key of keys) {
+    const { version, checksum, created } = release(ROOT, key);
     console.log(
-      `${year}: ${version} ${created ? 'released' : 'was already released'} (${checksum})`,
+      `${keyLabel(key)}: ${version} ${created ? 'released' : 'was already released'} (${checksum})`,
     );
   }
   return 0;
@@ -88,7 +113,7 @@ if (command === 'release') {
 } else if (command === 'check') {
   const ref = baseRef();
   code = report(
-    verify(ROOT, (year) => baseManifestOf(ref, year)),
+    verify(ROOT, (key) => baseManifestOf(ref, key)),
     'rulepacks: released versions are unchanged',
   );
 } else if (command === 'golden') {
@@ -97,7 +122,7 @@ if (command === 'release') {
     'rulepacks: golden cases and changelogs agree',
   );
 } else {
-  console.error('usage: node scripts/rulepacks.mjs release [year ...] | check | golden');
+  console.error('usage: node scripts/rulepacks.mjs release [BG/2026 ...] | check | golden');
   code = 2;
 }
 process.exit(code);

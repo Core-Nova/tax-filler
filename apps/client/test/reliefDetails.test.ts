@@ -21,7 +21,7 @@ interface PackQuestion {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const packDir = resolve(here, '../../../services/tax-engine/src/main/resources/rulepacks/2026');
+const packDir = resolve(here, '../../../services/tax-engine/src/main/resources/rulepacks/BG/2026');
 const questions = (
   parse(readFileSync(resolve(packDir, 'questions.yaml'), 'utf8')) as { questions: PackQuestion[] }
 ).questions;

@@ -15,9 +15,15 @@ def _served() -> dict:
     return create_app(Components(*([MagicMock()] * 6))).openapi()
 
 
+# CY01: `country` is in the contract first (optional, absent means BG); the service
+# serves it from CY14. Only "in the contract but not served" is tolerated, for this name.
+CONTRACT_FIRST = ("`country` is in the contract but not served",)
+
+
 def test_the_served_api_matches_the_contract_file():
     contract = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
-    assert problems(_served(), contract) == []
+    found = problems(_served(), contract)
+    assert [p for p in found if not p.endswith(CONTRACT_FIRST)] == []
 
 
 def test_the_comparison_reports_a_missing_operation_and_a_renamed_property():

@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.rules.y2026
 
+import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.RulePack
 import bg.taxfiller.engine.form.FormBuilder
 import bg.taxfiller.engine.form.FormModel
@@ -27,7 +28,7 @@ class Calculator2026(
     private val parameters: ParameterSet,
     private val pack: RulePack,
     private val reliefRules: List<ReliefRule> = ReliefRules2026.all(),
-    private val form: FormModel = FormModel.load(pack.taxYear),
+    private val form: FormModel = FormModel.load(PackKey.of(pack.taxYear)),
 ) : TaxYearCalculator {
     override val taxYear = pack.taxYear
 

@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.rules
 
+import bg.taxfiller.engine.PackKey
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import java.math.BigDecimal
@@ -23,7 +24,7 @@ data class Parameter(
             ((validFrom == null || !date.isBefore(validFrom)) && (validTo == null || !date.isAfter(validTo)))
 }
 
-/** The parameters file of a tax year (`rulepacks/<year>/parameters.yaml`), checked when loaded. */
+/** The parameters file of a pack (`rulepacks/<country>/<year>/parameters.yaml`), checked when loaded. */
 
 data class ParameterSet(
     val taxYear: Int,
@@ -69,10 +70,10 @@ data class ParameterSet(
         val UNITS = setOf("EUR", "BGN", "percent", "count", LIST, REFERENCE)
         private val mapper = ObjectMapper().registerKotlinModule().findAndRegisterModules()
 
-        fun load(taxYear: Int): ParameterSet {
+        fun load(key: PackKey): ParameterSet {
             val stream =
-                ParameterSet::class.java.getResourceAsStream("/rulepacks/$taxYear/parameters.yaml")
-                    ?: throw IllegalArgumentException("no parameters for $taxYear")
+                ParameterSet::class.java.getResourceAsStream(key.file("parameters.yaml"))
+                    ?: throw IllegalArgumentException("no parameters for $key")
             val tree: Any =
                 stream.use {
                     org.yaml.snakeyaml

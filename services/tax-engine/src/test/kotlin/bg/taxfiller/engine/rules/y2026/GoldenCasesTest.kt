@@ -22,7 +22,7 @@ data class GoldenCase(
 }
 
 /**
- * The golden cases of 2026 (the yaml files in `src/test/resources/golden/2026`) run through the calculator the
+ * The golden cases of 2026 (the yaml files in `src/test/resources/golden/BG/2026`) run through the calculator the
  * way the service does. Status stays `engineering` until an accountant signs a case off.
  */
 class GoldenCasesTest {
@@ -49,7 +49,7 @@ class GoldenCasesTest {
                 org.springframework.core.io.support
                     .PathMatchingResourcePatternResolver()
             return resolver
-                .getResources("classpath:golden/2026/*.yaml")
+                .getResources("classpath:golden/BG/2026/*.yaml")
                 .sortedBy { it.filename }
                 .map { res ->
                     val tree: Any = res.inputStream.use { Yaml().load(it.reader(Charsets.UTF_8)) }

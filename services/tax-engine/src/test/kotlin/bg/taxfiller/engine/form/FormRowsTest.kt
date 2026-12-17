@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.form
 
+import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.model.CaseItem
 import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.model.FormRow
@@ -458,7 +459,7 @@ class FormRowsTest {
     ): Map<String, String> {
         val base = Cases.compute(twoEmployers)
         val tax = base.tax.copy(result = BigDecimal(result), discount = base.tax.discount.copy(toPayAfter = BigDecimal(toPayAfter)))
-        return FormBuilder(FormModel.load(2026))
+        return FormBuilder(FormModel.load(PackKey.of(2026)))
             .build(base.copy(tax = tax))
             .rows
             .associate { it.code to it.value.toPlainString() }

@@ -1,6 +1,6 @@
 # Question contract
 
-Questions live in tax-engine rule packs (`services/tax-engine/src/main/resources/rulepacks/<year>/questions.yaml`)
+Questions live in tax-engine rule packs (`services/tax-engine/src/main/resources/rulepacks/<country>/<year>/questions.yaml`, header in `pack.yaml`)
 and reach the client unchanged through filing-service and the BFF. **Changing, adding or rewording a
 question never needs an app release.** Adding a new question _type_ needs one, but older apps keep
 working because of the fallback rule below.

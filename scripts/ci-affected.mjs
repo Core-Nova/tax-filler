@@ -114,7 +114,7 @@ export const CROSS_LINKS = [
     guards: [
       {
         file: 'apps/client/test/rulepack-contract.test.ts',
-        needle: 'rulepacks/2026/questions.yaml',
+        needle: 'rulepacks/BG/2026/questions.yaml',
       },
     ],
   },

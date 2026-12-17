@@ -25,7 +25,9 @@ Pure function: same input and rule-pack version → same output, forever.
 ## Rule pack layout
 
 ```
-rulepacks/2026/
+rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 country, tax year
+  pack.yaml            # header: country, year, version, currency, languages, filing deadline, adapter {id, range},
+                       # extends; version and currency must equal questions.yaml (checked at start and by rulepacks:check)
   questions.yaml       # question keys, types, conditions for asking, outcomes (the version id lives here)
   documents.yaml       # which documents, field meaning
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
@@ -37,12 +39,18 @@ rulepacks/2026/
   form.yaml            # form 2001 (parts I-V as on the official form) and appendices as rows: code, label, `from` path into the computation, `formRow`, `round` (H21)
   deadlines.yaml       # optional (AX11): filing deadlines of a firm's clients (`deadlines`), which catalogue services of which
                        # entity kinds bring them (`obligations`), fine ranges (`penalties`); every rule `verify` in 2026
-src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
+src/test/resources/golden/BG/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
-**Checksum (H02).** `PackChecksum.ofYear(year)` is the SHA-256 (hex) over the pack's own files directly under `rulepacks/<year>/`
-(PV17: not `history/`, not `CHANGELOG.md`), name and bytes, in name order. `RulePacks` computes it once per year, logs it at start
-(`rule pack 2026 version ... checksum ...`) and returns it as `packChecksum` next to `packVersion` in the
+**Keys (CY02).** Every loader, the checksum, the caches of `RulePacks` and the start-up validation take a `PackKey`
+(country, year); the folder is `rulepacks/<country>/<year>/`. The API still names only the year (`/v1/{year}/...`), which
+means `PackKey.DEFAULT_COUNTRY` (BG) until CY05. At start every `rulepacks/*/*/questions.yaml` is loaded with its
+`pack.yaml` (`PackHeader`): a folder without a header, or a header whose country, year, version or currency disagrees,
+stops the service.
+
+**Checksum (H02).** `PackChecksum.of(key)` is the SHA-256 (hex) over the pack's own files directly under `rulepacks/<country>/<year>/`
+(PV17: not `history/`, not `CHANGELOG.md`), name and bytes, in name order. `RulePacks` computes it once per pack, logs it at start
+(`rule pack BG/2026 version ... checksum ...`) and returns it as `packChecksum` next to `packVersion` in the
 questions, interview step and computation responses. A changed pack changes the checksum, so a stored result can be
 tied to the exact pack bytes that produced it.
 
@@ -52,8 +60,8 @@ Read the tax-law skills before writing rules: `skills/tax-law/*`.
 
 ## Pack versions (QX04)
 
-A tax year can have several pack versions. The current one is `rulepacks/<year>/questions.yaml`;
-older ones that cases may have started on are kept in `rulepacks/<year>/history/<version>.yaml`
+A tax year can have several pack versions. The current one is `rulepacks/<country>/<year>/questions.yaml`;
+older ones that cases may have started on are kept in `rulepacks/<country>/<year>/history/<version>.yaml`
 (same shape). Policy:
 
 - A case keeps working against the **latest** pack of its tax year. The engine always evaluates
@@ -211,10 +219,11 @@ none. Design: contracts/questions/README.md, "Repeaters".
 
 ### How to add a tax year
 
-1. Copy the previous year's folder `rulepacks/<year>/`; set `taxYear`, `currency`, versions; update every number
+1. Copy the previous year's folder `rulepacks/<country>/<year>/`; set `taxYear`, `currency`, versions (in `questions.yaml`
+   and `pack.yaml`, with the new deadline); update every number
    in `parameters.yaml` from the new law and form instructions (keep `provisional: true` until verified).
 2. Add `rules/y<year>/Calculator<year>` (copy and change only what the law changed), a bean in `CalculatorConfig`.
-3. Add golden cases in `src/test/resources/golden/<year>/` first, then run the whole suite.
+3. Add golden cases in `src/test/resources/golden/<country>/<year>/` first, then run the whole suite.
 4. Currency follows the year (BGN up to 2025, EUR from 2026).
 
 ## Build and deployment

@@ -189,7 +189,8 @@ export interface components {
             /**
              * @description Stable. Planned: unauthenticated, invalid_token, validation_failed, case_not_found,
              *     preparation_not_found, case_not_complete, case_changed, computation_has_errors,
-             *     upstream_unavailable, render_failed, internal_error.
+             *     upstream_unavailable, render_failed, internal_error;
+             *     jurisdiction_not_supported (CY01: no rule pack for that country and year; answered like tax_year_not_supported), jurisdiction_not_open (CY01: the pack exists but is closed or switched off; reserved, not returned before the pack registry, CY07, and then a deny reason with the `jurisdictionOpen` condition).
              */
             code: string;
             detail?: string;
@@ -198,6 +199,23 @@ export interface components {
                 field?: string;
                 code?: string;
             }[];
+        };
+        /**
+         * @description ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means BG, and every service treats it so.
+         * @default BG
+         * @example BG
+         */
+        Country: string;
+        /** @description The jurisdiction a return is pinned to (CY01): country, tax year and rule pack version, with the pack's currency and languages from its header (rulepacks/<country>/<year>/pack.yaml). Optional while only BG is served: absent means country BG with the record's own taxYear, currency and rulePackVersion. Filled once cases are pinned (CY09). */
+        Jurisdiction: {
+            country: components["schemas"]["Country"];
+            taxYear: number;
+            /** @description The rule pack version (such as 2026.0.15); null before the first computation */
+            packVersion?: string | null;
+            /** @description ISO 4217 code from the pack header */
+            currency?: string;
+            /** @description ISO 639-1 codes the pack's texts are written in; the first is the pack's own language */
+            languages?: string[];
         };
         PrepareRequest: {
             /** Format: uuid */
@@ -211,6 +229,8 @@ export interface components {
             /** Format: uuid */
             caseId: string;
             taxYear: number;
+            country?: components["schemas"]["Country"];
+            jurisdiction?: components["schemas"]["Jurisdiction"];
             /** @enum {string} */
             currency: "BGN" | "EUR";
             caseVersion: number;

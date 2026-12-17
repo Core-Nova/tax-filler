@@ -7,7 +7,7 @@ BFF call it in phase M. Engineering reference, not legal advice: every rule and 
 
 ## Where the rules live
 
-A tax year's **rule pack** is everything under `services/tax-engine/src/main/resources/rulepacks/<year>/`
+A tax year's **rule pack** is everything under `services/tax-engine/src/main/resources/rulepacks/<country>/<year>/` (CY02; BG only today)
 plus one calculator class for that year:
 
 | Part | File | Holds |
@@ -313,7 +313,7 @@ never the value), 400 `malformed_request`. No income given is not an error: the 
 ## Tests (skills/design/testing)
 
 - Unit tests per step with synthetic numbers.
-- Golden cases (H25): `src/test/resources/golden/2026/*.yaml`, each with `input` (a CaseInput),
+- Golden cases (H25): `src/test/resources/golden/BG/2026/*.yaml`, each with `input` (a CaseInput),
   `expected` (selected result paths) and `status: engineering` until an accountant signs it off.
 - Property tests (H26): tax ≥ 0; more relief never raises tax; splitting an income item in two
   changes nothing; currency of every money value = pack currency.

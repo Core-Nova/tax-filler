@@ -27,11 +27,11 @@ object PackVersions {
         return diff ?: x.size.compareTo(y.size)
     }
 
-    /** Older versions of a year live in the folder `rulepacks/<year>/history`; the current one stays in `questions.yaml`. */
-    fun loadHistory(taxYear: Int): List<RulePack> {
+    /** Older versions of a pack live in the folder `rulepacks/<country>/<year>/history`; the current one stays in `questions.yaml`. */
+    fun loadHistory(key: PackKey): List<RulePack> {
         val files =
             try {
-                PathMatchingResourcePatternResolver().getResources("classpath:rulepacks/$taxYear/history/*.yaml").toList()
+                PathMatchingResourcePatternResolver().getResources("classpath:${key.dir}/history/*.yaml").toList()
             } catch (_: java.io.FileNotFoundException) {
                 // no folder means no older versions yet
                 emptyList()
@@ -39,11 +39,11 @@ object PackVersions {
         return files.map { res -> res.inputStream.use { RulePack.parse(it) } }.sortedWith(byVersion)
     }
 
-    /** The version ids of a year, oldest first, ending with [latest]. */
+    /** The version ids of a pack, oldest first, ending with [latest]. */
     fun versions(
-        taxYear: Int,
+        key: PackKey,
         latest: RulePack,
-    ): List<String> = (loadHistory(taxYear) + latest).map { it.version }
+    ): List<String> = (loadHistory(key) + latest).map { it.version }
 
     /**
      * Fails when [packs] (any order) do not form a valid history of one tax year: same year and

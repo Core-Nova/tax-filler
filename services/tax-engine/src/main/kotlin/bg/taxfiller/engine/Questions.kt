@@ -156,10 +156,11 @@ data class RulePack(
     companion object {
         private val mapper = ObjectMapper().registerKotlinModule()
 
-        /** The current (latest) pack of a tax year. */
-        fun load(taxYear: Int): RulePack {
-            val path = "/rulepacks/$taxYear/questions.yaml"
-            val stream = RulePack::class.java.getResourceAsStream(path) ?: throw IllegalArgumentException("no rule pack for $taxYear")
+        /** The current (latest) pack of a country and tax year. */
+        fun load(key: PackKey): RulePack {
+            val stream =
+                RulePack::class.java.getResourceAsStream(key.file("questions.yaml"))
+                    ?: throw IllegalArgumentException("no rule pack for $key")
             return parse(stream)
         }
 

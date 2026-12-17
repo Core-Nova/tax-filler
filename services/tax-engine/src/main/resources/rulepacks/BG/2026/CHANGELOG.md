@@ -1,8 +1,18 @@
-# Rule pack 2026: changelog
+# Rule pack BG/2026: changelog
 
-One entry per released version and per change of a golden result (`src/test/resources/golden/2026/*.yaml`).
+One entry per released version and per change of a golden result (`src/test/resources/golden/BG/2026/*.yaml`).
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
+
+## 2026.0.15
+
+- The pack moved from `rulepacks/2026/` to `rulepacks/BG/2026/` and its golden cases from `golden/2026/` to
+  `golden/BG/2026/` (CY02: packs keyed by country and year). The checksum covers file names and bytes, not the folder,
+  so every released version (2026.0.12 to 2026.0.14) keeps its checksum and snapshot.
+- New pack file `pack.yaml`, the header: country `BG`, year, version, currency `EUR`, languages `bg`, `en`, the filing
+  deadline 30 April 2027 (чл. 53, ал. 1 ЗДДФЛ), the adapter `bg@^1` and `extends: null`. tax-engine checks it at start
+  against `questions.yaml`. No question, number, form row or golden result changed; the version moves because the pack
+  checksum changes.
 
 ## 2026.0.14
 

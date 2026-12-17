@@ -2,27 +2,35 @@
 
 Stateless engine: per-year rule packs, interview questions, the documents a taxpayer needs, and
 computation (Kotlin, Spring Boot, no database). Port 8083. Contract and rules: [SKILL.md](SKILL.md).
-Rule packs live in `src/main/resources/rulepacks/<year>/` (`questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`,
+Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed by ISO country and tax year, BG only today;
+`pack.yaml` the header, `questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`,
 `form.yaml`, and `deadlines.yaml` with the filing deadlines, obligations and fines of the firm product, AX11, served by
 `GET /v1/{year}/deadlines`; see [SKILL.md](SKILL.md#api)); formats are
 in the [questions contract](../../contracts/questions/README.md) and the
 [documents contract](../../contracts/documents/README.md); the computation (`/compute`, `/validate`, `/missing`) is in the
-[computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<year>/`.
+[computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<country>/<year>/`.
 
 ## Released versions (PV17)
 
 A pack version is reproducible: once released it is frozen and can be opened again.
 
-- `pnpm rulepacks:release` copies the current pack of each year (its yaml files) to
-  `rulepacks/<year>/history/<version>/` and writes the SHA-256 of those files to `rulepacks/<year>/history/manifest.json`.
+- `pnpm rulepacks:release [BG/2026 ...]` copies the current pack of each pack folder (its yaml files) to
+  `rulepacks/<country>/<year>/history/<version>/` and writes the SHA-256 of those files to
+  `rulepacks/<country>/<year>/history/manifest.json` (a bare year means BG; no argument: every pack).
   That is the same checksum the engine reports as `packChecksum` (history and `CHANGELOG.md` are not part of it), so the
   checksum stored with a computation or preparation finds its snapshot. Run it when a version is final, before the
   season it belongs to opens; the same content twice changes nothing.
 - `pnpm rulepacks:check` (in `pnpm lint`) fails when a snapshot is not in the manifest, differs from its checksum or is
   missing, when the current `version` is already in the manifest with other content (fix: a new version id), or when a
-  released checksum differs from the one in the base commit (`git merge-base HEAD main`, else `HEAD`).
-- `pnpm rulepacks:golden` (in `pnpm lint`) fails when a golden case under `src/test/resources/golden/<year>/` is
-  changed or deleted compared with the base commit (working tree included) and `rulepacks/<year>/CHANGELOG.md` was not
+  released checksum differs from the one in the base commit (`git merge-base HEAD main`, else `HEAD`). It also fails on a
+  missing `pack.yaml`, a header that disagrees with its folder or `questions.yaml` (country, year, version, currency) or
+  lacks a field, and on a year folder straight under `rulepacks/` (the layout before CY02).
+- **Moving a pack (CY02).** The checksum covers file names and bytes, not the folder, so the move from `rulepacks/2026`
+  to `rulepacks/BG/2026` kept every released checksum. When the base commit is from before the move, the check reads a BG
+  pack's base manifest from the old path, so the move is compared as the same release rather than skipped; golden cases
+  moved with the same bytes (a 100% rename) need no changelog entry, moved and changed they do.
+- `pnpm rulepacks:golden` (in `pnpm lint`) fails when a golden case under `src/test/resources/golden/<country>/<year>/` is
+  changed or deleted compared with the base commit (working tree included) and `rulepacks/<country>/<year>/CHANGELOG.md` was not
   changed in the same change. A new case needs no entry. Write what changed and why, per version.
 - The flat `history/<version>.yaml` files of QX04 (older question sets) are separate and unchanged.
 

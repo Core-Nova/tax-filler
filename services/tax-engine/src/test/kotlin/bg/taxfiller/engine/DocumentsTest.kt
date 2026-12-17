@@ -16,8 +16,8 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 
 class DocumentRulesTest {
-    private val questions = RulePack.load(2026)
-    private val rules = DocumentRules.load(2026, questions)
+    private val questions = RulePack.load(PackKey.of(2026))
+    private val rules = DocumentRules.load(PackKey.of(2026), questions)
 
     private fun docs(vararg answers: Pair<String, Any?>) = rules.required(mapOf(*answers)).associateBy { it.docType }
 

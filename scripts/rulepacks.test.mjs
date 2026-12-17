@@ -1,4 +1,4 @@
-// Tests of the rule pack release scripts (PV17): node --test scripts/rulepacks.test.mjs
+// Tests of the rule pack release scripts (PV17, CY02 keys by country and year): node --test scripts/rulepacks.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,24 +10,50 @@ import {
   checksumOfFiles,
   compareVersions,
   goldenChangelogProblems,
+  legacyManifestRel,
   manifestPath,
+  manifestRel,
   manifestText,
+  packDir,
+  packKey,
+  packKeys,
+  parseKey,
   parseManifest,
   readManifest,
   release,
   verify,
-  yearDir,
 } from './lib/rulepacks.mjs';
 
-/** A repository root with one pack folder for 2031 (synthetic content, no tax data). */
+/** The synthetic pack of the fixtures: a fictional country XT (no tax data). */
+const KEY = packKey('XT', 2031);
+
+/** pack.yaml text of the fixture pack. */
+const header = (version, extra = {}) =>
+  Object.entries({
+    country: 'XT',
+    year: '2031',
+    version: `'${version}'`,
+    currency: 'EUR',
+    languages: '[en]',
+    deadline: "'2032-04-30'",
+    adapter: "{ id: xt, range: '^1' }",
+    extends: 'null',
+    ...extra,
+  })
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('\n') + '\n';
+
+/** A repository root with one pack folder XT/2031 (synthetic content, no tax data). */
 function fixture(version = '2031.0.1') {
   const root = mkdtempSync(join(tmpdir(), 'rulepacks-'));
-  const dir = yearDir(root, 2031);
+  const dir = packDir(root, KEY);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, 'questions.yaml'),
     `taxYear: 2031\nversion: '${version}'\ncurrency: EUR\n`,
   );
+  writeFileSync(join(dir, 'pack.yaml'), header(version));
   writeFileSync(join(dir, 'parameters.yaml'), 'rate: 0.1\n');
   return { root, dir, done: () => rmSync(root, { recursive: true, force: true }) };
 }
@@ -75,18 +101,19 @@ test('versions order by number, not by text', () => {
 test('release copies the pack to history/<version>/ and records its checksum; a second release changes nothing', () => {
   const { root, dir, done } = fixture();
   try {
-    const first = release(root, 2031);
+    const first = release(root, KEY);
     assert.equal(first.created, true);
     assert.deepEqual(readdirSync(join(dir, 'history', '2031.0.1')).sort(), [
+      'pack.yaml',
       'parameters.yaml',
       'questions.yaml',
     ]);
-    assert.equal(readManifest(root, 2031).versions['2031.0.1'], first.checksum);
-    const text = readFileSync(manifestPath(root, 2031), 'utf8');
+    assert.equal(readManifest(root, KEY).versions['2031.0.1'], first.checksum);
+    const text = readFileSync(manifestPath(root, KEY), 'utf8');
     assert.equal(text, manifestText(parseManifest(text)));
-    const again = release(root, 2031);
+    const again = release(root, KEY);
     assert.equal(again.created, false);
-    assert.equal(readFileSync(manifestPath(root, 2031), 'utf8'), text);
+    assert.equal(readFileSync(manifestPath(root, KEY), 'utf8'), text);
     assert.deepEqual(verify(root), []);
   } finally {
     done();
@@ -97,11 +124,11 @@ test('release does not snapshot history or the changelog', () => {
   const { root, dir, done } = fixture();
   try {
     writeFileSync(join(dir, 'CHANGELOG.md'), '# changes\n');
-    release(root, 2031);
+    release(root, KEY);
     assert.ok(!readdirSync(join(dir, 'history', '2031.0.1')).includes('CHANGELOG.md'));
-    const before = release(root, 2031).checksum;
+    const before = release(root, KEY).checksum;
     writeFileSync(join(dir, 'CHANGELOG.md'), '# changes\n\nmore\n');
-    assert.equal(release(root, 2031).checksum, before);
+    assert.equal(release(root, KEY).checksum, before);
   } finally {
     done();
   }
@@ -110,9 +137,9 @@ test('release does not snapshot history or the changelog', () => {
 test('a changed pack under a released version id cannot be released again and fails the check', () => {
   const { root, dir, done } = fixture();
   try {
-    release(root, 2031);
+    release(root, KEY);
     writeFileSync(join(dir, 'parameters.yaml'), 'rate: 0.2\n');
-    assert.throws(() => release(root, 2031), /already released with different content/);
+    assert.throws(() => release(root, KEY), /already released with different content/);
     assert.match(verify(root).join('\n'), /current pack 2031\.0\.1 differs from the released/);
   } finally {
     done();
@@ -122,15 +149,16 @@ test('a changed pack under a released version id cannot be released again and fa
 test('a new version id after a change is not a problem and can be released next to the old one', () => {
   const { root, dir, done } = fixture();
   try {
-    release(root, 2031);
+    release(root, KEY);
     writeFileSync(join(dir, 'parameters.yaml'), 'rate: 0.2\n');
     writeFileSync(
       join(dir, 'questions.yaml'),
       "taxYear: 2031\nversion: '2031.0.2'\ncurrency: EUR\n",
     );
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.2'));
     assert.deepEqual(verify(root), []);
-    release(root, 2031);
-    assert.deepEqual(Object.keys(readManifest(root, 2031).versions), ['2031.0.1', '2031.0.2']);
+    release(root, KEY);
+    assert.deepEqual(Object.keys(readManifest(root, KEY).versions), ['2031.0.1', '2031.0.2']);
     assert.deepEqual(verify(root), []);
   } finally {
     done();
@@ -140,7 +168,7 @@ test('a new version id after a change is not a problem and can be released next 
 test('changing a released snapshot, or its manifest entry, is found', () => {
   const { root, dir, done } = fixture();
   try {
-    release(root, 2031);
+    release(root, KEY);
     writeFileSync(join(dir, 'history', '2031.0.1', 'parameters.yaml'), 'rate: 0.3\n');
     assert.match(
       verify(root).join('\n'),
@@ -154,7 +182,7 @@ test('changing a released snapshot, or its manifest entry, is found', () => {
 test('a snapshot missing from the manifest, and a manifest entry without a snapshot, are found', () => {
   const { root, dir, done } = fixture();
   try {
-    release(root, 2031);
+    release(root, KEY);
     rmSync(join(dir, 'history', '2031.0.1'), { recursive: true });
     assert.match(
       verify(root).join('\n'),
@@ -170,13 +198,13 @@ test('a snapshot missing from the manifest, and a manifest entry without a snaps
 test('a checksum that differs from the base commit is found even when manifest and snapshot agree with each other', () => {
   const { root, dir, done } = fixture();
   try {
-    release(root, 2031);
+    release(root, KEY);
     const base = { versions: { '2031.0.1': 'a'.repeat(64) } };
     assert.match(
       verify(root, () => base).join('\n'),
       /released checksum of 2031\.0\.1 differs from the base commit/,
     );
-    const same = readManifest(root, 2031);
+    const same = readManifest(root, KEY);
     assert.deepEqual(
       verify(root, () => same),
       [],
@@ -191,17 +219,17 @@ test('an invalid manifest is reported, not thrown', () => {
   const { root, dir, done } = fixture();
   try {
     mkdirSync(join(dir, 'history'));
-    writeFileSync(manifestPath(root, 2031), '{"versions":{"2031.0.1":"nope"}}');
+    writeFileSync(manifestPath(root, KEY), '{"versions":{"2031.0.1":"nope"}}');
     assert.match(verify(root).join('\n'), /history\/manifest\.json is not valid/);
   } finally {
     done();
   }
 });
 
-const golden = (name) => `services/tax-engine/src/test/resources/golden/2026/${name}.yaml`;
+const golden = (name) => `services/tax-engine/src/test/resources/golden/BG/2026/${name}.yaml`;
 
-test('golden cases: a changed or deleted case needs the year changelog in the same change, a new one does not', () => {
-  const changelog = `${PACKS_REL}/2026/CHANGELOG.md`;
+test('golden cases: a changed or deleted case needs the pack changelog in the same change, a new one does not', () => {
+  const changelog = `${PACKS_REL}/BG/2026/CHANGELOG.md`;
   assert.deepEqual(goldenChangelogProblems([{ status: 'A', path: golden('99-new') }]), []);
   assert.equal(goldenChangelogProblems([{ status: 'M', path: golden('01-a') }]).length, 1);
   assert.equal(goldenChangelogProblems([{ status: 'D', path: golden('01-a') }]).length, 1);
@@ -212,16 +240,74 @@ test('golden cases: a changed or deleted case needs the year changelog in the sa
     ]),
     [],
   );
-  // a changelog of another year does not cover this year
-  assert.equal(
-    goldenChangelogProblems([
-      { status: 'M', path: golden('01-a') },
-      { status: 'M', path: `${PACKS_REL}/2027/CHANGELOG.md` },
-    ]).length,
-    1,
-  );
+  // a changelog of another year, or of another country, does not cover this pack
+  for (const other of ['BG/2027', 'XT/2026']) {
+    assert.equal(
+      goldenChangelogProblems([
+        { status: 'M', path: golden('01-a') },
+        { status: 'M', path: `${PACKS_REL}/${other}/CHANGELOG.md` },
+      ]).length,
+      1,
+    );
+  }
   assert.deepEqual(
     goldenChangelogProblems([{ status: 'M', path: 'services/tax-engine/README.md' }]),
     [],
   );
+});
+
+test('golden cases moved under their country with the same bytes need no entry; moved and changed they do (CY02)', () => {
+  const legacy = 'services/tax-engine/src/test/resources/golden/2026/01-a.yaml';
+  assert.deepEqual(goldenChangelogProblems([{ status: 'R', path: golden('01-a') }]), []);
+  const problems = goldenChangelogProblems([
+    { status: 'D', path: legacy },
+    { status: 'A', path: golden('01-a') },
+  ]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^BG\/2026: /);
+});
+
+test('pack keys: folders rulepacks/<CC>/<YYYY>; a bare year means BG; the manifest before CY02 is found for BG only', () => {
+  assert.deepEqual(parseKey('BG/2026'), { country: 'BG', year: 2026 });
+  assert.deepEqual(parseKey('2026'), { country: 'BG', year: 2026 });
+  assert.throws(() => parseKey('bg/2026'), /not a pack key/);
+  assert.equal(manifestRel(packKey('BG', 2026)), `${PACKS_REL}/BG/2026/history/manifest.json`);
+  assert.equal(legacyManifestRel(packKey('BG', 2026)), `${PACKS_REL}/2026/history/manifest.json`);
+  assert.equal(legacyManifestRel(KEY), null);
+  const { root, done } = fixture();
+  try {
+    mkdirSync(packDir(root, packKey('BG', 2026)), { recursive: true });
+    assert.deepEqual(packKeys(root), [packKey('BG', 2026), KEY]);
+  } finally {
+    done();
+  }
+});
+
+test('a year folder in the layout before CY02 is reported', () => {
+  const { root, done } = fixture();
+  try {
+    mkdirSync(join(root, PACKS_REL, '2030'));
+    assert.match(verify(root).join('\n'), /rulepacks\/2030 is in the layout before CY02/);
+  } finally {
+    done();
+  }
+});
+
+test('the header must exist, have every field and agree with its folder and questions.yaml', () => {
+  const { root, dir, done } = fixture();
+  try {
+    assert.deepEqual(verify(root), []);
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.1', { country: 'BG', currency: 'BGN' }));
+    const problems = verify(root).join('\n');
+    assert.match(problems, /XT\/2031: pack\.yaml says country BG, expected XT/);
+    assert.match(problems, /pack\.yaml says currency BGN, expected EUR/);
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.9'));
+    assert.match(verify(root).join('\n'), /says version 2031\.0\.9, expected 2031\.0\.1/);
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.1', { deadline: undefined }));
+    assert.match(verify(root).join('\n'), /pack\.yaml has no deadline/);
+    rmSync(join(dir, 'pack.yaml'));
+    assert.match(verify(root).join('\n'), /XT\/2031: pack\.yaml is missing/);
+  } finally {
+    done();
+  }
 });

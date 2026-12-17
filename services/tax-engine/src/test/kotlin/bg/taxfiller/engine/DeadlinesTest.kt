@@ -20,7 +20,7 @@ import java.time.YearMonth
 
 /** AX11: `deadlines.yaml`, its checks at load, the due dates it makes and `GET /v1/{year}/deadlines`. */
 class DeadlinePackTest {
-    private val pack = DeadlinePack.load(2026)
+    private val pack = DeadlinePack.load(PackKey.of(2026))
 
     private fun due(
         key: String,
@@ -178,7 +178,7 @@ class DeadlinesApiTest {
             status { isOk() }
             jsonPath("$.taxYear") { value(2026) }
             jsonPath("$.currency") { value("EUR") }
-            jsonPath("$.packChecksum") { value(PackChecksum.ofYear(2026)) }
+            jsonPath("$.packChecksum") { value(PackChecksum.of(PackKey.of(2026))) }
             jsonPath("$.nonWorkingDaysApplied") { value(false) }
             jsonPath("$.deadlines[0].ruleKey") { value("vat_return_monthly") }
             jsonPath("$.deadlines[0].serviceKeys[0]") { value("vat_monthly") }

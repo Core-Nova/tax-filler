@@ -26,12 +26,22 @@ class ServedContractTest {
         }
     }
 
+    /**
+     * CY01: `country` and `jurisdiction` are in the contract first (optional, absent means BG); the service serves them
+     * once cases are pinned (CY09). Only "in the contract but not served" is tolerated, for these two names.
+     */
+    private val contractFirst =
+        listOf("`country` is in the contract but not served", "`jurisdiction` is in the contract but not served")
+
     @Autowired lateinit var openApi: OpenApiWebMvcResource
 
     @Test
     fun `the served API matches the contract file`() {
         val served = String(openApi.openapiJson(MockHttpServletRequest(), "/v3/api-docs", Locale.ENGLISH))
-        val problems = ServedContract.problems(served, ServedContract.contractFile("submission"))
+        val problems =
+            ServedContract
+                .problems(served, ServedContract.contractFile("submission"))
+                .filterNot { problem -> contractFirst.any { problem.endsWith(it) } }
         withClue(problems.joinToString(System.lineSeparator())) { problems.shouldBeEmpty() }
     }
 }

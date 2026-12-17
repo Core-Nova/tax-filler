@@ -63,7 +63,8 @@ paths:
         Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
         (also 200, not 201). Records `case.created` in the outbox once. When the year has corrective returns
         (PV20), the answer is the one the person works on: the newest correction that was not abandoned, else the
-        original.
+        original. `country` is optional (CY01) and means BG when absent; until cases are pinned (CY09) the service
+        reads only `taxYear`. A closed or switched-off jurisdiction will answer `jurisdiction_not_open` (CY07).
       x-permission: case.manage
       x-permission-note: 'a delegated token gets 403 `owner_in_person_required`'
       requestBody:
@@ -78,7 +79,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Case' }
         '400':
-          description: "`tax_year_not_supported`, `validation_failed` or `malformed_request`"
+          description: "`tax_year_not_supported`, `jurisdiction_not_supported` (CY01, a country without a pack), `validation_failed` or `malformed_request`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1216,6 +1217,7 @@ components:
           type: string
           description: |
             Stable. Seen here: unauthenticated, invalid_token, case_not_found, tax_year_not_supported,
+            jurisdiction_not_supported (CY01: no rule pack for that country and year; answered like tax_year_not_supported), jurisdiction_not_open (CY01: the pack exists but is closed or switched off; reserved, not returned before the pack registry, CY07, and then a deny reason with the `jurisdictionOpen` condition),
             unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
             proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
             unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, case_locked, owner_in_person_required, permission_missing,
@@ -1238,6 +1240,32 @@ components:
       required: [taxYear]
       properties:
         taxYear: { type: integer }
+        country:
+          $ref: '#/components/schemas/Country'
+    Country:
+      type: string
+      pattern: '^[A-Z]{2}$'
+      default: BG
+      description: >-
+        ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means
+        BG, and every service treats it so.
+      examples: [BG]
+    Jurisdiction:
+      type: object
+      description: >-
+        The jurisdiction a return is pinned to (CY01): country, tax year and rule pack version, with the pack's currency
+        and languages from its header (rulepacks/<country>/<year>/pack.yaml). Optional while only BG is served: absent
+        means country BG with the record's own taxYear, currency and rulePackVersion. Filled once cases are pinned (CY09).
+      required: [country, taxYear]
+      properties:
+        country: { $ref: '#/components/schemas/Country' }
+        taxYear: { type: integer }
+        packVersion: { type: [string, 'null'], description: 'The rule pack version (such as 2026.0.15); null before the first computation' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code from the pack header }
+        languages:
+          type: array
+          items: { type: string, pattern: '^[a-z]{2}$' }
+          description: ISO 639-1 codes the pack's texts are written in; the first is the pack's own language
     Case:
       type: object
       required: [id, taxYear, currency, status, version]
@@ -1248,6 +1276,10 @@ components:
           format: uuid
           description: Whose case it is (the owner's token `sub`), so a service holding the caller's token (submission-service) can decide on it with the shared decision function (PV06)
         taxYear: { type: integer }
+        country:
+          $ref: '#/components/schemas/Country'
+        jurisdiction:
+          $ref: '#/components/schemas/Jurisdiction'
         currency: { type: string, enum: [BGN, EUR], description: "BGN up to 2025, EUR from 2026" }
         status:
           type: string

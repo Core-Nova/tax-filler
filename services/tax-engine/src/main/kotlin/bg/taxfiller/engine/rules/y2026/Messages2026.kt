@@ -1,14 +1,18 @@
 package bg.taxfiller.engine.rules.y2026
 
+import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.Text
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 
 /**
  * Texts of the 2026 issues, missing details and explanation steps, read from
- * `rulepacks/2026/messages.yaml` in both languages. Wording is data, not code.
+ * `rulepacks/BG/2026/messages.yaml` in both languages. Wording is data, not code.
  */
 object Messages2026 {
+    /** The BG/2026 pack's messages (a string: calculator sources hold no year number, see NoNumbersInCalculatorTest). */
+    private const val FILE = "/${PackKey.ROOT}/BG/2026/messages.yaml"
+
     private class Sections(
         val issues: Map<String, Text>,
         val details: Map<String, Text>,
@@ -19,8 +23,8 @@ object Messages2026 {
 
     private val sections: Sections by lazy {
         val stream =
-            Messages2026::class.java.getResourceAsStream("/rulepacks/2026/messages.yaml")
-                ?: throw IllegalStateException("rulepacks/2026/messages.yaml is missing")
+            Messages2026::class.java.getResourceAsStream(FILE)
+                ?: throw IllegalStateException("$FILE is missing")
         val tree: Any =
             stream.use {
                 org.yaml.snakeyaml

@@ -1838,6 +1838,13 @@ components:
         ownerId: { type: string, description: Token `sub` of the owner }
         caseId: { type: string }
         taxYear: { type: integer }
+        country:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: 'ISO 3166-1 alpha-2 country of the case (CY01). Optional and additive (schema version unchanged): absent means BG; required in a .v2 subject once every consumer reads it'
+        packVersion:
+          type: string
+          description: 'Rule pack version the case is pinned to (CY01, filled from CY09). Optional and additive: absent means not known'
         actorId: { type: string }
     DocumentExtracted:
       allOf:
@@ -1969,6 +1976,13 @@ components:
         occurredAt: { type: string, format: date-time }
         caseId: { type: string, format: uuid }
         taxYear: { type: integer }
+        country:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: 'ISO 3166-1 alpha-2 country of the case (CY01). Optional and additive (schema version unchanged): absent means BG; required in a .v2 subject once every consumer reads it'
+        packVersion:
+          type: string
+          description: 'Rule pack version the case is pinned to (CY01, filled from CY09). Optional and additive: absent means not known'
     CaseStatusChanged:
       allOf:
         - $ref: '#/components/schemas/CaseEvent'

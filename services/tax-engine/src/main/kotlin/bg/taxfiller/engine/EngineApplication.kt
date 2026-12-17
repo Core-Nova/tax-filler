@@ -29,80 +29,104 @@ fun main(args: Array<String>) {
 
 private val log = LoggerFactory.getLogger(RulePacks::class.java)
 
-/** Rule packs are loaded once and never change while the service runs. */
+/**
+ * Rule packs are loaded once and never change while the service runs. Every pack is keyed by country and tax year
+ * ([PackKey], CY02); the year-only methods are what the `/v1/{year}/...` API uses and mean the default country.
+ */
 @Component
 class RulePacks {
-    private val cache = ConcurrentHashMap<Int, Interview>()
-    private val packs = ConcurrentHashMap<Int, RulePack>()
-    private val documentRules = ConcurrentHashMap<Int, DocumentRules>()
-    private val forms = ConcurrentHashMap<Int, FormModel>()
-    private val checksums = ConcurrentHashMap<Int, String>()
-    private val deadlinePacks = ConcurrentHashMap<Int, DeadlinePack>()
+    private val cache = ConcurrentHashMap<PackKey, Interview>()
+    private val packs = ConcurrentHashMap<PackKey, RulePack>()
+    private val headers = ConcurrentHashMap<PackKey, PackHeader>()
+    private val documentRules = ConcurrentHashMap<PackKey, DocumentRules>()
+    private val forms = ConcurrentHashMap<PackKey, FormModel>()
+    private val checksums = ConcurrentHashMap<PackKey, String>()
+    private val deadlinePacks = ConcurrentHashMap<PackKey, DeadlinePack>()
 
-    fun pack(year: Int): RulePack =
-        packs.computeIfAbsent(year) {
+    fun pack(year: Int): RulePack = pack(PackKey.of(year))
+
+    fun pack(key: PackKey): RulePack =
+        packs.computeIfAbsent(key) {
             try {
-                RulePack.load(year)
+                RulePack.load(it)
             } catch (_: IllegalArgumentException) {
                 throw NotFoundException("tax_year_not_supported")
             }
         }
 
-    /** The form model of a year; a missing or wrong `form.yaml` fails with the reason (checked at start). */
-    fun form(year: Int): FormModel = forms.computeIfAbsent(year) { FormModel.load(year) }
+    /** The header of a pack (`pack.yaml`, CY02), checked against its `questions.yaml`; a pack without one fails like [pack]. */
+    fun header(key: PackKey): PackHeader =
+        headers.computeIfAbsent(key) {
+            val questions = pack(it)
+            if (!PackHeader.exists(it)) throw NotFoundException("tax_year_not_supported")
+            PackHeader.load(it).also { h -> h.requireMatches(it, questions) }
+        }
 
-    /** SHA-256 of the year's pack files (H02); a year without a pack fails like [pack]. */
-    fun checksum(year: Int): String {
-        pack(year)
-        return checksums.computeIfAbsent(year) { PackChecksum.ofYear(it) }
+    /** The form model of a year; a missing or wrong `form.yaml` fails with the reason (checked at start). */
+    fun form(year: Int): FormModel = form(PackKey.of(year))
+
+    fun form(key: PackKey): FormModel = forms.computeIfAbsent(key) { FormModel.load(it) }
+
+    /** SHA-256 of the pack's files (H02); a pack that does not exist fails like [pack]. */
+    fun checksum(year: Int): String = checksum(PackKey.of(year))
+
+    fun checksum(key: PackKey): String {
+        pack(key)
+        return checksums.computeIfAbsent(key) { PackChecksum.of(it) }
     }
 
     /**
      * The deadlines, obligations and penalties of a year (`deadlines.yaml`, AX11). A year without a pack is 404
      * `tax_year_not_supported`; a pack without the file is 404 `deadlines_not_defined` (work-service: no deadlines).
      */
-    fun deadlines(year: Int): DeadlinePack {
-        pack(year)
-        if (!DeadlinePack.exists(year)) throw NotFoundException("deadlines_not_defined")
-        return deadlinePacks.computeIfAbsent(year) {
+    fun deadlines(year: Int): DeadlinePack = deadlines(PackKey.of(year))
+
+    fun deadlines(key: PackKey): DeadlinePack {
+        pack(key)
+        if (!DeadlinePack.exists(key)) throw NotFoundException("deadlines_not_defined")
+        return deadlinePacks.computeIfAbsent(key) {
             DeadlinePack.load(it).also { d ->
                 require(d.currency == pack(it).currency) { "deadlines.yaml of $it says currency ${d.currency}" }
             }
         }
     }
 
-    fun interview(year: Int): Interview = cache.computeIfAbsent(year) { Interview(pack(year), checksum(year)) }
+    fun interview(year: Int): Interview = interview(PackKey.of(year))
 
-    fun documents(year: Int): DocumentRules =
-        documentRules.computeIfAbsent(year) {
-            val questions = pack(year)
-            if (RulePacks::class.java.getResource("/rulepacks/$year/documents.yaml") ==
-                null
-            ) {
+    fun interview(key: PackKey): Interview = cache.computeIfAbsent(key) { Interview(pack(it), checksum(it)) }
+
+    fun documents(year: Int): DocumentRules = documents(PackKey.of(year))
+
+    fun documents(key: PackKey): DocumentRules =
+        documentRules.computeIfAbsent(key) {
+            val questions = pack(it)
+            if (RulePacks::class.java.getResource(it.file("documents.yaml")) == null) {
                 throw NotFoundException("tax_year_not_supported")
             }
-            DocumentRules.load(year, questions)
+            DocumentRules.load(it, questions)
         }
 
-    /** Every rule pack on the classpath is loaded and checked at startup, so a bad file stops the service. */
+    /**
+     * Every rule pack on the classpath (`rulepacks/<country>/<year>/questions.yaml`) is loaded and checked at startup,
+     * header included, so a bad file stops the service. A pack folder without `pack.yaml` is an error.
+     */
     @PostConstruct
     fun validateAtStart() {
         PathMatchingResourcePatternResolver()
-            .getResources("classpath:rulepacks/*/questions.yaml")
-            .mapNotNull {
-                Regex("rulepacks/(\\d{4})/")
-                    .find(it.url.toString())
-                    ?.groupValues
-                    ?.get(1)
-                    ?.toInt()
-            }.forEach {
-                interview(it)
-                documents(it)
-                form(it)
-                if (DeadlinePack.exists(it)) deadlines(it)
-                PackVersions.validate(PackVersions.loadHistory(it) + pack(it))
-                log.info("rule pack {} version {} checksum {}", it, pack(it).version, checksum(it))
-            }
+            .getResources("classpath:${PackKey.ROOT}/*/*/questions.yaml")
+            .mapNotNull { PackKey.fromUrl(it.url.toString()) }
+            .forEach { validate(it) }
+    }
+
+    private fun validate(key: PackKey) {
+        require(PackHeader.exists(key)) { "rule pack $key has no ${PackHeader.FILE}" }
+        header(key)
+        interview(key)
+        documents(key)
+        form(key)
+        if (DeadlinePack.exists(key)) deadlines(key)
+        PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
+        log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }
 }
 

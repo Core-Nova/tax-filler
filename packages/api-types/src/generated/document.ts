@@ -348,7 +348,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor. */
+            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor; jurisdiction_not_supported (CY01: reserved for a `country` no scanner serves, CY14; not returned yet). */
             code: string;
             detail?: string;
             requestId?: string;
@@ -365,11 +365,18 @@ export interface components {
                 [key: string]: "up" | "down";
             };
         };
+        /**
+         * @description ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means BG, and every service treats it so.
+         * @default BG
+         * @example BG
+         */
+        Country: string;
         /** @enum {string} */
         Status: "awaiting_upload" | "uploaded" | "queued" | "reading" | "done" | "needs_review" | "unknown" | "failed" | "rejected";
         CreateDocument: {
             caseId: string;
             taxYear: number;
+            country?: components["schemas"]["Country"];
             typeHint?: string;
             /**
              * @description One of `application/pdf`, `image/jpeg`, `image/png`. The schema accepts any string (1-100
@@ -402,6 +409,7 @@ export interface components {
             documentId: string;
             caseId: string;
             taxYear: number;
+            country?: components["schemas"]["Country"];
             status: components["schemas"]["Status"];
             docType?: string | null;
             typeHint?: string | null;

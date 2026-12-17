@@ -167,7 +167,9 @@ test('a contracts change runs the contract lint, the tax-engine contract test an
 });
 
 test('the rule packs of the tax engine also run the client contract test', () => {
-  const result = affected('services/tax-engine/src/main/resources/rulepacks/2026/questions.yaml');
+  const result = affected(
+    'services/tax-engine/src/main/resources/rulepacks/BG/2026/questions.yaml',
+  );
   assert.deepEqual(kotlinNames(result), ['services/tax-engine']);
   assert.deepEqual(tsNames(result), ['@taxfiller/client']);
   assert.equal(result.contracts, false);

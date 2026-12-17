@@ -35,7 +35,7 @@ interface RulePack {
 const here = dirname(fileURLToPath(import.meta.url));
 const packPath = resolve(
   here,
-  '../../../services/tax-engine/src/main/resources/rulepacks/2026/questions.yaml',
+  '../../../services/tax-engine/src/main/resources/rulepacks/BG/2026/questions.yaml',
 );
 const pack = parse(readFileSync(packPath, 'utf8')) as RulePack;
 const questions = pack.questions;
@@ -230,7 +230,7 @@ interface PackDocument {
 
 const documentsPath = resolve(
   here,
-  '../../../services/tax-engine/src/main/resources/rulepacks/2026/documents.yaml',
+  '../../../services/tax-engine/src/main/resources/rulepacks/BG/2026/documents.yaml',
 );
 const documentRules = parse(readFileSync(documentsPath, 'utf8')) as { documents: PackDocument[] };
 const documentByType = new Map(documentRules.documents.map((d) => [d.docType, d]));

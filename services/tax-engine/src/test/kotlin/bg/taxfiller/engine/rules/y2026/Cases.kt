@@ -1,6 +1,7 @@
 package bg.taxfiller.engine.rules.y2026
 
 import bg.taxfiller.engine.Interview
+import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.RulePack
 import bg.taxfiller.engine.model.CaseInput
 import bg.taxfiller.engine.model.CaseItem
@@ -11,8 +12,8 @@ import bg.taxfiller.engine.rules.ParameterSet
 
 /** Synthetic cases for the 2026 calculator tests: no names, no identifiers, round invented amounts. */
 object Cases {
-    val pack: RulePack = RulePack.load(2026)
-    val parameters: ParameterSet = ParameterSet.load(2026)
+    val pack: RulePack = RulePack.load(PackKey.of(2026))
+    val parameters: ParameterSet = ParameterSet.load(PackKey.of(2026))
     val calculator = Calculator2026(parameters, pack)
     private val interview = Interview(pack)
 
