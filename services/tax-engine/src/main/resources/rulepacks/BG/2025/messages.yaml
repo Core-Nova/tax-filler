@@ -253,6 +253,33 @@ steps:
   selfinsured.balance:
     bg: 'Изравняване на осигуровките: за довнасяне (положително) или надплатено (отрицателно)'
     en: 'Contribution balance: to pay (positive) or overpaid (negative)'
+  relief.working_capacity:
+    bg: 'Облекчение за лица с намалена работоспособност'
+    en: 'Relief for reduced working capacity'
+  relief.voluntary_pension:
+    bg: 'Облекчение за вноски за доброволно пенсионно осигуряване'
+    en: 'Relief for voluntary pension contributions'
+  relief.voluntary_insurance:
+    bg: 'Облекчение за доброволно здравно осигуряване и застраховки „Живот“'
+    en: 'Relief for voluntary health and life insurance'
+  relief.pension_service:
+    bg: 'Облекчение за вноски за осигурителен стаж'
+    en: 'Relief for contributions to buy pension service years'
+  relief.children:
+    bg: 'Облекчение за деца'
+    en: 'Relief for children'
+  relief.children_disabled:
+    bg: 'Облекчение за деца с увреждания'
+    en: 'Relief for children with disabilities'
+  relief.donations:
+    bg: 'Облекчение за дарения'
+    en: 'Relief for donations'
+  relief.mortgage_interest:
+    bg: 'Облекчение за млади семейства: лихва по ипотечен кредит'
+    en: 'Relief for young families: mortgage interest'
+  relief.home_repair:
+    bg: 'Облекчение за ремонт на жилище'
+    en: 'Relief for home repairs'
 income:
   EMPLOYMENT:
     bg: 'Доход от трудов договор'

@@ -61,7 +61,8 @@ class Messages2026 private constructor(
 
     fun stepIncome(category: String): Text = sections.income[category] ?: error("no text for income $category")
 
-    fun stepRelief(key: String): Text = fill("relief", "key" to key)
+    /** The label of a relief line: its own text in `steps` (`relief.<key>`), else the generic template with the key. */
+    fun stepRelief(key: String): Text = sections.steps["relief.$key"] ?: fill("relief", "key" to key)
 
     private fun fill(
         template: String,

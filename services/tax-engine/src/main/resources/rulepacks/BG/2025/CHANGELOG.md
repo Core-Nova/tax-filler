@@ -4,6 +4,17 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2025.1.2
+
+- `messages.yaml`, section `steps`: a label for every relief line the calculator can emit (`relief.working_capacity`,
+  `relief.voluntary_pension`, `relief.voluntary_insurance`, `relief.pension_service`, `relief.children`,
+  `relief.children_disabled`, `relief.donations`, `relief.mortgage_interest`, `relief.home_repair`), in Bulgarian and
+  English. Before, the review showed the generic template with the raw key ("Relief: children"). The calculator reads
+  `relief.<key>` from `steps` and falls back to the template only for a relief without a text. The wording follows the
+  names of the reliefs in documents.yaml and form 2001 (чл. 18 to 22е ЗДДФЛ); `[verify]` the long names of the two
+  insurance reliefs and of the young-family mortgage relief against the form instructions. No question, number, form row
+  or golden result changed; the version moves because the pack checksum changes.
+
 ## 2025.1.1
 
 - New pack file `details.yaml` (CY11), a copy of BG/2026's (2026.0.19): the person's details of a 2025 return with the

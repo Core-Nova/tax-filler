@@ -1,7 +1,9 @@
 package bg.taxfiller.jurisdictions.bg.y2026
 
+import bg.taxfiller.jurisdictions.bg.TestPacks
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.yaml.snakeyaml.Yaml
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -32,7 +34,32 @@ class MessagesTest {
     fun `templates are filled in`() {
         Cases.messages.field("sb_45_1", "tax_withheld").en shouldBe "Value 'tax_withheld' is missing in document sb_45_1"
         Cases.messages.detail("unknown.key").en shouldBe "A value is missing: unknown.key"
-        Cases.messages.stepRelief("children").bg shouldBe "Облекчение: children"
+        Cases.messages.stepRelief("no_such_relief").bg shouldBe "Облекчение: no_such_relief"
+        Cases.messages.stepRelief("children").bg shouldBe "Облекчение за деца"
         Cases.messages.stepIncome("RENT").en shouldBe "Rental income"
+    }
+
+    @Test
+    fun `every relief line of every BG pack has its own text in every pack language`() {
+        listOf(TestPacks.bg2025, TestPacks.bg2026).forEach { pack ->
+            val languages = pack.header.languages
+            val messages = Yaml().load<Map<String, Any?>>(pack.read("messages.yaml")!!.toString(Charsets.UTF_8))
+            val steps = messages["steps"] as Map<*, *>
+            val params = Yaml().load<Map<String, Any?>>(pack.read("parameters.yaml")!!.toString(Charsets.UTF_8))
+            val order =
+                (params["parameters"] as List<*>)
+                    .map { it as Map<*, *> }
+                    .first { it["key"] == "relief.order" }["list"] as List<*>
+            (order.size >= 9) shouldBe true
+            order.forEach { key ->
+                val text = steps["relief.$key"] as? Map<*, *>
+                (text != null) shouldBe true
+                languages.forEach { lang ->
+                    val label = text!![lang]?.toString().orEmpty()
+                    label.isNotBlank() shouldBe true
+                    label.contains("_") shouldBe false
+                }
+            }
+        }
     }
 }
