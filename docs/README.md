@@ -18,6 +18,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Rule pack BG/2025 sources, December 2026](legal/bg-2025-pack-sources.md): where each 2025 amount comes from and what stays `[verify]` (CY20)
 - [Dependency, image and secret scanning](security/scanning.md): scanners, severity policy, allowlist with expiry, local commands, CI jobs (P03)
 - [Backup and restore](operations/backup-restore.md): PostgreSQL dumps and object-store mirror, restore into a fresh target, rehearsal with measured timings, retention (P11)
+- [Runbook](operations/runbook.md): start, stop, deploy, roll back, restore, rotate secrets, read alerts; what is unverified or not built (Y17)
 - [Session security review, December 2026](security/session-review-2026-12.md): cookie flags, CSRF on every changing route, fixation, sign-out everywhere, timeouts (P09)
 - Legal drafts (V01 to V03, each needs a lawyer's review, V12): [terms of service](legal/terms-of-service.en.md) ([bg](legal/terms-of-service.bg.md)), [privacy notice](legal/privacy-notice.en.md) ([bg](legal/privacy-notice.bg.md)), [cookie notice](legal/cookie-notice.en.md) ([bg](legal/cookie-notice.bg.md)); the cookie tables are generated from the [cookie registry](legal/cookies.yaml) by `scripts/legal-cookies.mjs` (`pnpm legal:check`)
 - [Data protection impact assessment (draft) and retention schedule](legal/dpia-draft.md): GDPR Art. 35 structure, risks with the controls in the repository, retention per data store, gaps and who decides (P12; engineering draft, `[verify]` items need counsel)
