@@ -210,6 +210,7 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+
   # Firm workspace (AX12): insights-service's read models (Today counts; reports, planner and search in slice B); off,
   # every /v1 route of the service answers 404. Targeting key is the firm (token `ws`).
   firm.insights:
@@ -295,6 +296,18 @@ flags:
     type: boolean
     default: false
     client: false
+    removeBy: '2027-09-30'
+
+  # AC10 managed clients of an accountant workspace in the BFF (`/api/v1/workspaces/{id}/clients...`: list, create,
+  # invite, archive, export, and the custodian switch). Off (default): those routes answer 404. On: the switch runs the
+  # AC05 custodian exchange (identity also needs `identity.custodian_exchange`), the others answer 501 until AC06 adds
+  # managed taxpayers. `client: true` so the AC11 screens show the client list only when it is on.
+  accountant.workspace_clients:
+    description: Managed clients of an accountant workspace in the app (list, create, invite, switch, export)
+    owner: accountant
+    type: boolean
+    default: false
+    client: true
     removeBy: '2027-09-30'
 
   # Country flags of the pack registry (CY07), one per country: `jurisdiction.<cc>_enabled` (flag keys are lower case

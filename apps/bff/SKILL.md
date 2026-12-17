@@ -303,7 +303,7 @@ grants held), `POST /api/v1/clients/:grantId/session` and `DELETE /api/v1/client
 user's own token to identity-service, which decides; its codes pass through. An invitation's `countries` (AC05) are checked
 for shape only; identity refuses a country it does not serve (`countries_invalid`), and the app names countries only while
 `GET /api/v1/jurisdictions` lists two or more open ones (absent: `BG`). The custodian token exchange (AC05, identity flag
-`identity.custodian_exchange`) has no BFF route yet: acting for a managed taxpayer comes with the client list of AC06.
+`identity.custodian_exchange`) is the client switch of the accountant workspace routes below (AC10).
 
 Joining a firm: `POST /api/v1/firm-invitations/accept` (`{code}` in the body) passes to identity `POST /v1/invites/accept`
 (`firm.join`; 404 `invitation_not_found`, 409 `already_member`). It is under `/api/v1`, not `/api/firm`, because the firm gate
@@ -344,6 +344,42 @@ or ended: 403 `grant_expired`, 404 `grant_not_found`) drops the context and answ
 (502, 503 `audit_unavailable`) keeps it. `GET /api/v1/me` shows `acting` (grant, client id, ends; no token). Cookie
 sessions only (a bearer caller gets 409 `session_required`). Logged: user id and grant id when acting starts; never a
 token or code. Test `test/delegation.test.ts`. No client screens yet (AC/N phases).
+
+## Accountant workspaces (AC10)
+
+`routes/accountantWorkspaces.ts` -> `services/accountantWorkspaces.ts` (`AccountantWorkspaceService`) -> clients
+`clients/accountantWorkspaces.ts` (identity `GET /v1/workspaces[/{id}]`, billing `GET /v1/workspaces/{id}/slots`) and the
+shared `ActingService`; dep `accountantWorkspaces` in `buildApp`; test `test/accountantWorkspaces.test.ts`.
+
+- **Relation to the firm switcher.** `GET /api/v1/me/firms` + `POST /api/v1/me/active-firm` stay as they are: they choose
+  which firm the next token names (`ws`, `ws_roles`), which is what `/api/firm` needs. `/api/v1/workspaces` reads the
+  accountant's workspaces (own `solo` first, then firms; identity AC03) and works inside one with the caller's own token;
+  it never changes the token's `ws`. Only the client switch changes which token the case routes use. A firm workspace's
+  clients come through the same routes once identity offers firm custody (AC05 left it for later).
+- **Directory**: `GET /api/v1/workspaces` (`{items: [{id, kind, name, roles, active}]}`, unknown kinds dropped) and
+  `GET /api/v1/workspaces/{id}` (a malformed id 404 `workspace_not_found` without a call; identity's 404 passes).
+- **Slots**: `GET /api/v1/workspaces/{id}/slots?season=&taxpayerId=` (strict query) to billing with the caller's own token,
+  narrowed to `{season, used, limit, held?}`; billing's 404 while `accountant.slots` is off, `workspace_not_found` and
+  `tier_required` pass through.
+- **Managed clients** (flag `accountant.workspace_clients`, `client: true`; off: every client route, the switch included,
+  404 `not_found` whatever was sent): `GET` / `POST /api/v1/workspaces/{id}/clients` (`{displayName}`),
+  `POST .../clients/{taxpayerId}/invite` (`{email}`), `POST .../clients/{taxpayerId}/archive` (no body or `{}`),
+  `GET .../clients/{taxpayerId}/export`. The bodies are checked (400), then the `ManagedClients` seam answers: today
+  `NotYetManagedClients`, 501 `not_implemented` for all of them, because identity has no managed-taxpayer endpoints (AC06
+  replaces it in `server.ts` with an identity-backed implementation; the contract shapes `ManagedClient` are in bff.yaml).
+  The export cannot reuse "Download my data" with a custodian token: its parts are owner-only (`account.export` is not in
+  the custodian bundle), so AC06 decides the permission and the parts.
+- **Switch**: `POST .../clients/{taxpayerId}/switch` (no body or `{}`, cookie session only: 409 `session_required`) runs
+  the AC05 exchange (`taxpayer_id`, `workspace_id`; `exchangeCustodian` of `HttpIdentityDelegationClient`) and keeps the
+  token as the session's acting context (`ActingContext.custody = {workspaceId}`, `grantId` empty), so the PV10 preHandler
+  sends it on `/api/v1/cases...` and renews it near its end with the custodian exchange; a refused renewal ends acting.
+  Refusals: `not_found` -> 404 `client_not_found`; `workspace_mismatch`, `tier_required`, `permission_missing` -> 403;
+  `invalid_request` (identity's flag off) -> 501 `not_implemented`; `temporarily_unavailable` -> 503 `audit_unavailable`.
+  `Acting` (in `GET /api/v1/me` and the answer) now has `kind` (`grant` | `custody`), `workspaceId` and a nullable `grantId`.
+  A switch replaces any acting context (one per session). Logged: the user id only.
+- **Switch back**: `POST /api/v1/workspaces/switch-back` (no flag) drops the acting context whatever it acts under, 204 also
+  when not acting. `DELETE /api/v1/clients/{grantId}/session` still ends only that grant's context.
+- No client screens: AC11.
 
 ## Firm workspace (AX13 slice A)
 

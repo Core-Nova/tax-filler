@@ -25,7 +25,10 @@ export interface Session {
  * token refresher alone, and the acting token is renewed on its own schedule (5 minutes). Never sent to the browser.
  */
 export interface ActingContext {
+  /** The grant acted under; empty for a custodian context (AC10), which has none. */
   grantId: string;
+  /** Set when acting as the custodian of a managed taxpayer of this workspace (AC05 exchange, no grant). */
+  custody?: { workspaceId: string };
   clientUserId: string;
   accessToken: string;
   /** epoch milliseconds: when the acting token ends */

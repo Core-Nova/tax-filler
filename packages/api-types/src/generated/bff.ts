@@ -2119,6 +2119,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My accountant workspaces (AC10)
+         * @description identity-service `GET /v1/workspaces` with the caller's own token, narrowed: the own workspace (`kind: solo`, roles
+         *     `owner`) first, then the firms with an active membership (`kind: firm`, firm role keys). A personal account gets an
+         *     empty list. `active` marks the workspace the next token names (`ws`). Which firm that is stays the firm switcher's
+         *     choice (`POST /api/v1/me/active-firm`); these routes read workspaces and work in one, they do not switch the token.
+         */
+        get: operations["listAccountantWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/switch-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back to my own account (ends acting for a managed client or under a grant)
+         * @description Drops the session's acting context, whatever it acts under (a custodian switch or a PV10 grant); the case routes
+         *     use the accountant's own token again. 204 also when not acting. Body: none or `{}`.
+         */
+        post: operations["switchBackFromClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of my workspaces (AC10)
+         * @description identity-service `GET /v1/workspaces/{id}`; 404 `workspace_not_found` for anyone but a member (and a malformed id).
+         */
+        get: operations["getAccountantWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workspace's client slots for a season (AC08)
+         * @description billing-service `GET /v1/workspaces/{id}/slots` with the caller's own token (the person in person in their own
+         *     workspace, or staff). Its 404 while flag `accountant.slots` is off passes through, as do `workspace_not_found`
+         *     and 403 `tier_required`. `held` only with `taxpayerId`.
+         */
+        get: operations["getAccountantWorkspaceSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The managed clients of a workspace (AC06 seam)
+         * @description Flag `accountant.workspace_clients` off: 404 `not_found`. On: 501 `not_implemented` until AC06 adds managed
+         *     taxpayers to identity-service; the shape below is the contract AC06 fills.
+         */
+        get: operations["listManagedClients"];
+        put?: never;
+        /**
+         * Create a managed client in the workspace (AC06 seam)
+         * @description Flag off: 404 `not_found`. On: the body is checked (400 `validation_failed`), then 501 `not_implemented` until AC06.
+         *     The name is shown only in the accountant's list; never logged.
+         */
+        post: operations["createManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/clients/{taxpayerId}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a managed client to their own account (AC06 seam)
+         * @description Flag off: 404 `not_found`. On: the body is checked, then 501 `not_implemented` until AC06. The address is for the
+         *     mail only (identity-service will store a hash); never logged.
+         */
+        post: operations["inviteManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/clients/{taxpayerId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a managed client (AC06 seam)
+         * @description Flag off: 404 `not_found`. On: 501 `not_implemented` until AC06. Body: none or `{}`.
+         */
+        post: operations["archiveManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/clients/{taxpayerId}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act for a managed client (custodian token exchange, AC05)
+         * @description Flag `accountant.workspace_clients` off: 404 `not_found`. On: exchanges the accountant's own token at
+         *     identity-service (RFC 8693, `taxpayer_id` + `workspace_id`, no grant) for a 5-minute token with `sub` = the
+         *     taxpayer, `act.sub` = the accountant and `ws` = the workspace, and keeps it next to the browser session exactly
+         *     like a grant's acting token (`POST /api/v1/clients/{grantId}/session`): the case routes use it, it is exchanged
+         *     again near its end, and a refused renewal ends acting. `GET /api/v1/me` then shows `acting` with `kind: custody`.
+         *     Cookie sessions only (bearer: 409 `session_required`). Refusals: 404 `client_not_found` (no custody, a workspace
+         *     the caller does not own, the caller as their own taxpayer), 403 `workspace_mismatch`, `tier_required`,
+         *     `permission_missing`; 501 `not_implemented` while identity's `identity.custodian_exchange` is off; 503
+         *     `audit_unavailable`.
+         */
+        post: operations["switchToManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/clients/{taxpayerId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one managed client's data (AC06 seam)
+         * @description Flag off: 404 `not_found`. On: 501 `not_implemented`. The account export (`GET /api/v1/account/export`) cannot be
+         *     reused with the custodian token: its parts are owner-only (`account.export` is not in the custodian bundle, so the
+         *     services answer 403 `owner_in_person_required`). AC06 decides the permission and the parts; the 200 shape is then
+         *     the account export file.
+         */
+        get: operations["exportManagedClient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/handoff": {
         parameters: {
             query?: never;
@@ -2686,8 +2890,21 @@ export interface components {
             history: components["schemas"]["ConsentHistoryEntry"][];
         };
         Acting: {
-            /** Format: uuid */
-            grantId: string;
+            /**
+             * Format: uuid
+             * @description The grant acted under; null for a custodian (AC10)
+             */
+            grantId: string | null;
+            /**
+             * @description `grant`: under a PV10 grant; `custody`: the custodian of a managed taxpayer of `workspaceId` (AC05)
+             * @enum {string}
+             */
+            kind: "grant" | "custody";
+            /**
+             * Format: uuid
+             * @description The workspace holding the client (custody only)
+             */
+            workspaceId: string | null;
             /** Format: uuid */
             clientUserId: string;
             /**
@@ -2699,6 +2916,41 @@ export interface components {
             grantExpiresAt: string | null;
             scopes: string[];
             taxYears: number[];
+        };
+        /** @description One workspace of an accountant (identity-service AC03) */
+        AccountantWorkspace: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `solo`: my own workspace; `firm`: a firm (the firm's id)
+             * @enum {string}
+             */
+            kind: "solo" | "firm";
+            /** @description The firm name, or the owner accountant display name; null when none */
+            name: string | null;
+            roles: string[];
+            /** @description The workspace the next access token names as `ws` */
+            active: boolean;
+        };
+        WorkspaceSlots: {
+            /** @description The tax year */
+            season: number;
+            used: number;
+            limit: number;
+            /** @description Whether the asked taxpayer holds a slot (only with `taxpayerId`) */
+            held?: boolean;
+        };
+        /** @description A managed client of a workspace (AC06 fills it; ids and the accountant's label only) */
+        ManagedClient: {
+            /** Format: uuid */
+            taxpayerId: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "active" | "archived";
+            /** @description An invitation to their own account was sent */
+            invited: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         ClientEntry: {
             /** Format: uuid */
@@ -7201,6 +7453,339 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listAccountantWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspaces */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AccountantWorkspace"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    switchBackFromClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, unknown>;
+            };
+        };
+        responses: {
+            /** @description Back to the own account */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAccountantWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantWorkspace"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAccountantWorkspaceSlots: {
+        parameters: {
+            query: {
+                /** @description The tax year */
+                season: number;
+                taxpayerId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The slots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSlots"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listManagedClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ManagedClient"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            501: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    createManagedClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    displayName: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            501: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    inviteManagedClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Invitation sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            501: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    archiveManagedClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, unknown>;
+            };
+        };
+        responses: {
+            /** @description Archived */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            501: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    switchToManagedClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, unknown>;
+            };
+        };
+        responses: {
+            /** @description Now acting for the client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            501: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    exportManagedClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExportFile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            501: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

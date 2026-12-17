@@ -15,6 +15,18 @@ export interface IdentityDelegationClient {
   exchange(subjectToken: string, grantId: string): Promise<UpstreamResponse>;
 }
 
+/**
+ * The custodian exchange (AC05) at the same token endpoint: the caller's access token for one acting for a managed
+ * taxpayer their workspace holds (`taxpayer_id`, `workspace_id`; no grant). OAuth error body on refusal.
+ */
+export interface IdentityCustodianClient {
+  exchangeCustodian(
+    subjectToken: string,
+    taxpayerId: string,
+    workspaceId: string,
+  ): Promise<UpstreamResponse>;
+}
+
 export interface ExchangeCredentials {
   clientId: string;
   clientSecret: string;
@@ -23,7 +35,9 @@ export interface ExchangeCredentials {
 export const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
 export const ACCESS_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
 
-export class HttpIdentityDelegationClient implements IdentityDelegationClient {
+export class HttpIdentityDelegationClient
+  implements IdentityDelegationClient, IdentityCustodianClient
+{
   constructor(
     private baseUrl: string,
     private credentials: ExchangeCredentials,
@@ -50,7 +64,22 @@ export class HttpIdentityDelegationClient implements IdentityDelegationClient {
     return this.call(token, 'DELETE', `/v1/delegations/${encodeURIComponent(grantId)}`);
   }
 
-  async exchange(subjectToken: string, grantId: string): Promise<UpstreamResponse> {
+  exchange(subjectToken: string, grantId: string): Promise<UpstreamResponse> {
+    return this.tokenRequest(subjectToken, { delegation_id: grantId });
+  }
+
+  exchangeCustodian(
+    subjectToken: string,
+    taxpayerId: string,
+    workspaceId: string,
+  ): Promise<UpstreamResponse> {
+    return this.tokenRequest(subjectToken, { taxpayer_id: taxpayerId, workspace_id: workspaceId });
+  }
+
+  private async tokenRequest(
+    subjectToken: string,
+    target: Record<string, string>,
+  ): Promise<UpstreamResponse> {
     const { clientId, clientSecret } = this.credentials;
     const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
     const res = await fetch(new URL('/oauth2/token', this.baseUrl), {
@@ -64,7 +93,7 @@ export class HttpIdentityDelegationClient implements IdentityDelegationClient {
         grant_type: TOKEN_EXCHANGE_GRANT,
         subject_token: subjectToken,
         subject_token_type: ACCESS_TOKEN_TYPE,
-        delegation_id: grantId,
+        ...target,
       }).toString(),
       signal: AbortSignal.timeout(this.timeoutMs),
     });

@@ -193,6 +193,16 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/portal-invitations/accept` | `firm.join` (in person) | not compared |
 | GET | `/api/v1/me/firms` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/active-firm` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/workspaces` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/workspaces/switch-back` | none (drops the caller's own acting context in the BFF session; touches no stored user data) | not compared |
+| GET | `/api/v1/workspaces/{id}` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/workspaces/{id}/slots` | `slots.read` | not compared |
+| GET | `/api/v1/workspaces/{id}/clients` | `workspace.read` | not compared |
+| POST | `/api/v1/workspaces/{id}/clients` | `client.create` | not compared |
+| POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/invite` | `client.invite` | not compared |
+| POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/archive` | `client.archive` | not compared |
+| POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/switch` | `workspace.read` | not compared |
+| GET | `/api/v1/workspaces/{id}/clients/{taxpayerId}/export` | `workspace.read` | not compared |
 | POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
 | POST | `/api/v1/handoff/redeem` | `document.upload` | not compared |
 | DELETE | `/api/v1/delegations/{id}` | `grant.revoke`; decided by identity-service per record (the accountant holding the grant may end it too) | not compared |

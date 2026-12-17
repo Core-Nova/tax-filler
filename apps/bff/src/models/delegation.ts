@@ -12,6 +12,13 @@ export const EXCHANGE_DENY_CODES = new Set([
   'grant_year_mismatch',
 ]);
 
+/** Deny reasons of the custodian exchange (AC05) passed on as a 403 `code`; `not_found` is a 404 `client_not_found`. */
+export const CUSTODIAN_DENY_CODES = new Set([
+  'workspace_mismatch',
+  'tier_required',
+  'permission_missing',
+]);
+
 /** Case routes run with the acting token while one is open: the case, documents, finish and prepare routes. */
 export function usesActingToken(path: string): boolean {
   return path === '/api/v1/cases' || path.startsWith('/api/v1/cases/');

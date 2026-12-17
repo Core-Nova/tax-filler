@@ -11,6 +11,14 @@ import { FirmInviteService } from './services/firmInvite.js';
 import { PortalInviteService } from './services/portalInvite.js';
 import { HttpIdentityWorkspaceClient } from './clients/workspaces.js';
 import { WorkspaceService } from './services/workspaces.js';
+import {
+  HttpBillingSlotsClient,
+  HttpIdentityWorkspaceDirectoryClient,
+} from './clients/accountantWorkspaces.js';
+import {
+  AccountantWorkspaceService,
+  NotYetManagedClients,
+} from './services/accountantWorkspaces.js';
 import { HandoffService } from './services/handoff.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
@@ -111,6 +119,12 @@ if (config.NATS_URL) {
     })
     .catch((e: unknown) => log({ msg: 'nats unavailable', err: (e as Error).name }));
 }
+// one acting service: a grant (PV10) and a custodian switch (AC10) share the session's acting context
+const acting = new ActingService(identityDelegation, store, {
+  idleSeconds: config.SESSION_IDLE_MINUTES * 60,
+  now: Date.now,
+  custodian: identityDelegation,
+});
 const app = await buildApp({
   config,
   store,
@@ -154,10 +168,7 @@ const app = await buildApp({
   },
   delegation: {
     delegations: new DelegationService(identityDelegation),
-    acting: new ActingService(identityDelegation, store, {
-      idleSeconds: config.SESSION_IDLE_MINUTES * 60,
-      now: Date.now,
-    }),
+    acting,
   },
   firmInvite: {
     invites: new FirmInviteService(new HttpIdentityFirmInviteClient(config.IDENTITY_INTERNAL_URL)),
@@ -169,6 +180,20 @@ const app = await buildApp({
   },
   workspaces: {
     workspaces: new WorkspaceService(new HttpIdentityWorkspaceClient(config.IDENTITY_INTERNAL_URL)),
+  },
+  accountantWorkspaces: {
+    workspaces: new AccountantWorkspaceService(
+      new HttpIdentityWorkspaceDirectoryClient(config.IDENTITY_INTERNAL_URL),
+      new HttpBillingSlotsClient(config.BILLING_URL),
+      acting,
+      // AC06 replaces this with identity's managed-taxpayer endpoints
+      new NotYetManagedClients(),
+      {
+        clientsEnabled: async (userId, roles) =>
+          (await flags.forSubject({ userId, roles })).flags['accountant.workspace_clients'] ===
+          true,
+      },
+    ),
   },
   handoff: {
     handoff: new HandoffService(

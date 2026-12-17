@@ -231,6 +231,7 @@ describe('snapshot store and provider', () => {
     expect(Object.keys(anonymous).sort()).toEqual([
       'account.consent_gate',
       'accountant.network',
+      'accountant.workspace_clients',
       'cookies.consent_banner',
       'documents.qr_handoff',
       'questionnaire.desktop_block_page',

@@ -56,6 +56,13 @@ export const FLAG_DEFINITIONS = {
     description: 'Accountant network, find an accountant and invite one to a return',
     removeBy: '2027-09-30',
   },
+  'accountant.workspace_clients': {
+    default: false,
+    owner: 'accountant',
+    description:
+      'Managed clients of an accountant workspace in the app (list, create, invite, switch, export)',
+    removeBy: '2027-09-30',
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAG_DEFINITIONS;

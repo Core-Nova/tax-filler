@@ -94,6 +94,7 @@ describe('GET /api/v1/flags without admin-service', () => {
         'cookies.consent_banner': false,
         'account.consent_gate': false,
         'accountant.network': false,
+        'accountant.workspace_clients': false,
       },
       revision: -1,
     });

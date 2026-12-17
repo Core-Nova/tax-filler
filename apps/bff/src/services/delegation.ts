@@ -1,6 +1,10 @@
 import { decodeJwt } from 'jose';
-import type { IdentityDelegationClient } from '../clients/delegation.js';
-import { type ActingView, EXCHANGE_DENY_CODES } from '../models/delegation.js';
+import type { IdentityCustodianClient, IdentityDelegationClient } from '../clients/delegation.js';
+import {
+  type ActingView,
+  CUSTODIAN_DENY_CODES,
+  EXCHANGE_DENY_CODES,
+} from '../models/delegation.js';
 import { type Failure, type Outcome, ok } from '../models/finish.js';
 import type { ActingContext, Session, SessionStore } from '../session.js';
 import type { UpstreamResponse } from '../upstream.js';
@@ -68,7 +72,13 @@ export interface ActingOptions {
   now: () => number;
   /** An acting token this close to its end is exchanged again before use. */
   renewMarginMs?: number;
+  /** The custodian exchange (AC05); without it a custodian context cannot be opened or renewed. */
+  custodian?: IdentityCustodianClient;
 }
+
+/** What an exchange acts under: a grant (PV10) or the custody of a managed taxpayer by a workspace (AC05). */
+type ExchangeTarget =
+  { kind: 'grant'; grantId: string } | { kind: 'custody'; taxpayerId: string; workspaceId: string };
 
 /** The token a case route runs with while acting: the token, or why acting ended. */
 export type ActingToken = { ok: true; token: string; acting: ActingContext } | Failure;
@@ -96,6 +106,33 @@ function exchangeFailure(res: UpstreamResponse): Failure {
   return { ok: false, status: 502, code: 'upstream_error' };
 }
 
+/** A refused custodian exchange: no custody `client_not_found`, a deny reason as a 403, identity's flag off as 501. */
+function custodianFailure(res: UpstreamResponse): Failure {
+  const body = asObject(res.body);
+  const reason = typeof body.error_description === 'string' ? body.error_description : '';
+  if (res.status === 400 && body.error === 'invalid_grant') {
+    if (reason === 'not_found') return { ok: false, status: 404, code: 'client_not_found' };
+    if (CUSTODIAN_DENY_CODES.has(reason)) return { ok: false, status: 403, code: reason };
+  }
+  // identity's `identity.custodian_exchange` off: `taxpayer_id` is refused as an unknown parameter
+  if (res.status === 400 && body.error === 'invalid_request') {
+    return { ok: false, status: 501, code: 'not_implemented' };
+  }
+  if (res.status === 400 && body.error === 'temporarily_unavailable') {
+    return { ok: false, status: 503, code: 'audit_unavailable' };
+  }
+  return { ok: false, status: 502, code: 'upstream_error' };
+}
+
+const targetOf = (acting: ActingContext): ExchangeTarget =>
+  acting.custody
+    ? {
+        kind: 'custody',
+        taxpayerId: acting.clientUserId,
+        workspaceId: acting.custody.workspaceId,
+      }
+    : { kind: 'grant', grantId: acting.grantId };
+
 /**
  * "Acting as" (PV10): an accountant opens a client's case. The BFF exchanges the accountant's token (RFC 8693) for a
  * 5-minute token with `sub` = client and `act.sub` = accountant and keeps it next to the session; case routes use it
@@ -114,7 +151,28 @@ export class ActingService {
   }
 
   async open(session: Session, grantId: string): Promise<Outcome<ActingView>> {
-    const exchanged = await this.exchange(session.accessToken, grantId);
+    return this.start(session, { kind: 'grant', grantId });
+  }
+
+  /**
+   * Acts as the custodian of a managed taxpayer of a workspace (AC10, the AC05 exchange). Same session handling as a
+   * grant: the token is kept next to the session and the case routes use it until the accountant switches back.
+   */
+  async openCustody(
+    session: Session,
+    workspaceId: string,
+    taxpayerId: string,
+  ): Promise<Outcome<ActingView>> {
+    return this.start(session, { kind: 'custody', taxpayerId, workspaceId });
+  }
+
+  /** Switches back to the accountant's own token, whatever the session acts under (grant or custody). */
+  async closeAny(sessionId: string): Promise<void> {
+    await this.store.deleteActing(sessionId);
+  }
+
+  private async start(session: Session, target: ExchangeTarget): Promise<Outcome<ActingView>> {
+    const exchanged = await this.exchange(session.accessToken, target);
     if (!exchanged.ok) return exchanged;
     await this.store.setActing(session.id, exchanged.value, this.options.idleSeconds);
     return ok(this.view(exchanged.value));
@@ -139,10 +197,10 @@ export class ActingService {
       await this.store.setActing(session.id, acting, this.options.idleSeconds);
       return { ok: true, token: acting.accessToken, acting };
     }
-    const renewed = await this.exchange(session.accessToken, acting.grantId);
+    const renewed = await this.exchange(session.accessToken, targetOf(acting));
     if (!renewed.ok) {
       // a refusal ends acting (revoked, ended); a passing failure keeps it for the next try
-      if (renewed.status === 403 || renewed.status === 404)
+      if (renewed.status === 403 || renewed.status === 404 || renewed.status === 501)
         await this.store.deleteActing(session.id);
       return renewed;
     }
@@ -150,14 +208,31 @@ export class ActingService {
     return { ok: true, token: renewed.value.accessToken, acting: renewed.value };
   }
 
-  private async exchange(subjectToken: string, grantId: string): Promise<Outcome<ActingContext>> {
-    const res = await attempt(() => this.identity.exchange(subjectToken, grantId));
+  private async call(subjectToken: string, target: ExchangeTarget): Promise<UpstreamResponse> {
+    if (target.kind === 'grant') {
+      return attempt(() => this.identity.exchange(subjectToken, target.grantId));
+    }
+    const custodian = this.options.custodian;
+    if (!custodian) return { status: 400, body: { error: 'invalid_request' } };
+    return attempt(() =>
+      custodian.exchangeCustodian(subjectToken, target.taxpayerId, target.workspaceId),
+    );
+  }
+
+  private async exchange(
+    subjectToken: string,
+    target: ExchangeTarget,
+  ): Promise<Outcome<ActingContext>> {
+    const res = await this.call(subjectToken, target);
     const body = asObject(res.body);
-    if (res.status !== 200 || typeof body.access_token !== 'string') return exchangeFailure(res);
+    if (res.status !== 200 || typeof body.access_token !== 'string') {
+      return target.kind === 'grant' ? exchangeFailure(res) : custodianFailure(res);
+    }
     const claims = decodeJwt(body.access_token);
     const expiresIn = typeof body.expires_in === 'number' ? body.expires_in : 300;
     return ok({
-      grantId,
+      grantId: target.kind === 'grant' ? target.grantId : '',
+      ...(target.kind === 'custody' ? { custody: { workspaceId: target.workspaceId } } : {}),
       clientUserId: typeof claims.sub === 'string' ? claims.sub : '',
       accessToken: body.access_token,
       expiresAt: this.options.now() + expiresIn * 1000,
@@ -169,7 +244,9 @@ export class ActingService {
 
   private view(acting: ActingContext): ActingView {
     return {
-      grantId: acting.grantId,
+      grantId: acting.custody ? null : acting.grantId,
+      kind: acting.custody ? 'custody' : 'grant',
+      workspaceId: acting.custody?.workspaceId ?? null,
       clientUserId: acting.clientUserId,
       expiresAt: new Date(acting.expiresAt).toISOString(),
       grantExpiresAt: acting.grantExpiresAt ? new Date(acting.grantExpiresAt).toISOString() : null,

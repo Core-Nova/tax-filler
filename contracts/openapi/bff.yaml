@@ -78,6 +78,8 @@ tags:
     description: Joining a firm or its client portal with an invitation code (AX04); the firm workspace itself is bff-firm.yaml
   - name: delegation
     description: Invitations, grants and acting for a client (PV10)
+  - name: workspaces
+    description: An accountant's workspaces, their slots and managed clients, and acting as a client's custodian (AC10)
   - name: system
     description: Health and feature flags
   - name: estimate
@@ -3117,6 +3119,310 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces:
+    get:
+      tags: [workspaces]
+      operationId: listAccountantWorkspaces
+      summary: My accountant workspaces (AC10)
+      description: |
+        identity-service `GET /v1/workspaces` with the caller's own token, narrowed: the own workspace (`kind: solo`, roles
+        `owner`) first, then the firms with an active membership (`kind: firm`, firm role keys). A personal account gets an
+        empty list. `active` marks the workspace the next token names (`ws`). Which firm that is stays the firm switcher's
+        choice (`POST /api/v1/me/active-firm`); these routes read workspaces and work in one, they do not switch the token.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The workspaces
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AccountantWorkspace' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/switch-back:
+    post:
+      tags: [workspaces]
+      operationId: switchBackFromClient
+      summary: Back to my own account (ends acting for a managed client or under a grant)
+      description: |
+        Drops the session's acting context, whatever it acts under (a custodian switch or a PV10 grant); the case routes
+        use the accountant's own token again. 204 also when not acting. Body: none or `{}`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: none
+      x-permission-reason: "drops the caller's own acting context in the BFF session; touches no stored user data"
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '204': { description: Back to the own account }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/workspaces/{id}:
+    get:
+      tags: [workspaces]
+      operationId: getAccountantWorkspace
+      summary: One of my workspaces (AC10)
+      description: identity-service `GET /v1/workspaces/{id}`; 404 `workspace_not_found` for anyone but a member (and a malformed id).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The workspace
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountantWorkspace' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{id}/slots:
+    get:
+      tags: [workspaces]
+      operationId: getAccountantWorkspaceSlots
+      summary: The workspace's client slots for a season (AC08)
+      description: |
+        billing-service `GET /v1/workspaces/{id}/slots` with the caller's own token (the person in person in their own
+        workspace, or staff). Its 404 while flag `accountant.slots` is off passes through, as do `workspace_not_found`
+        and 403 `tier_required`. `held` only with `taxpayerId`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: slots.read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: season, in: query, required: true, schema: { type: integer, minimum: 2000, maximum: 2100 }, description: The tax year }
+        - { name: taxpayerId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The slots
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceSlots' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{id}/clients:
+    get:
+      tags: [workspaces]
+      operationId: listManagedClients
+      summary: The managed clients of a workspace (AC06 seam)
+      description: |
+        Flag `accountant.workspace_clients` off: 404 `not_found`. On: 501 `not_implemented` until AC06 adds managed
+        taxpayers to identity-service; the shape below is the contract AC06 fills.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: workspace.read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The clients
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ManagedClient' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [workspaces]
+      operationId: createManagedClient
+      summary: Create a managed client in the workspace (AC06 seam)
+      description: |
+        Flag off: 404 `not_found`. On: the body is checked (400 `validation_failed`), then 501 `not_implemented` until AC06.
+        The name is shown only in the accountant's list; never logged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: client.create
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              additionalProperties: false
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{id}/clients/{taxpayerId}/invite:
+    post:
+      tags: [workspaces]
+      operationId: inviteManagedClient
+      summary: Invite a managed client to their own account (AC06 seam)
+      description: |
+        Flag off: 404 `not_found`. On: the body is checked, then 501 `not_implemented` until AC06. The address is for the
+        mail only (identity-service will store a hash); never logged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: client.invite
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: Invitation sent }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{id}/clients/{taxpayerId}/archive:
+    post:
+      tags: [workspaces]
+      operationId: archiveManagedClient
+      summary: Archive a managed client (AC06 seam)
+      description: "Flag off: 404 `not_found`. On: 501 `not_implemented` until AC06. Body: none or `{}`."
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: client.archive
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Archived
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{id}/clients/{taxpayerId}/switch:
+    post:
+      tags: [workspaces]
+      operationId: switchToManagedClient
+      summary: Act for a managed client (custodian token exchange, AC05)
+      description: |
+        Flag `accountant.workspace_clients` off: 404 `not_found`. On: exchanges the accountant's own token at
+        identity-service (RFC 8693, `taxpayer_id` + `workspace_id`, no grant) for a 5-minute token with `sub` = the
+        taxpayer, `act.sub` = the accountant and `ws` = the workspace, and keeps it next to the browser session exactly
+        like a grant's acting token (`POST /api/v1/clients/{grantId}/session`): the case routes use it, it is exchanged
+        again near its end, and a refused renewal ends acting. `GET /api/v1/me` then shows `acting` with `kind: custody`.
+        Cookie sessions only (bearer: 409 `session_required`). Refusals: 404 `client_not_found` (no custody, a workspace
+        the caller does not own, the caller as their own taxpayer), 403 `workspace_mismatch`, `tier_required`,
+        `permission_missing`; 501 `not_implemented` while identity's `identity.custodian_exchange` is off; 503
+        `audit_unavailable`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: workspace.read
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Now acting for the client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Acting' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{id}/clients/{taxpayerId}/export:
+    get:
+      tags: [workspaces]
+      operationId: exportManagedClient
+      summary: Download one managed client's data (AC06 seam)
+      description: |
+        Flag off: 404 `not_found`. On: 501 `not_implemented`. The account export (`GET /api/v1/account/export`) cannot be
+        reused with the custodian token: its parts are owner-only (`account.export` is not in the custodian bundle, so the
+        services answer 403 `owner_in_person_required`). AC06 decides the permission and the parts; the 200 shape is then
+        the account export file.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: workspace.read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountExportFile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/handoff:
     post:
       tags: [documents]
@@ -3901,14 +4207,47 @@ components:
           items: { $ref: '#/components/schemas/ConsentHistoryEntry' }
     Acting:
       type: object
-      required: [grantId, clientUserId, expiresAt, grantExpiresAt, scopes, taxYears]
+      required: [grantId, kind, workspaceId, clientUserId, expiresAt, grantExpiresAt, scopes, taxYears]
       properties:
-        grantId: { type: string, format: uuid }
+        grantId: { type: [string, 'null'], format: uuid, description: The grant acted under; null for a custodian (AC10) }
+        kind:
+          type: string
+          enum: [grant, custody]
+          description: "`grant`: under a PV10 grant; `custody`: the custodian of a managed taxpayer of `workspaceId` (AC05)"
+        workspaceId: { type: [string, 'null'], format: uuid, description: The workspace holding the client (custody only) }
         clientUserId: { type: string, format: uuid }
         expiresAt: { type: string, format: date-time, description: End of the current acting token; the BFF renews it while the grant lasts }
         grantExpiresAt: { type: [string, 'null'], format: date-time }
         scopes: { type: array, items: { type: string } }
         taxYears: { type: array, items: { type: integer } }
+    AccountantWorkspace:
+      type: object
+      description: One workspace of an accountant (identity-service AC03)
+      required: [id, kind, name, roles, active]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [solo, firm], description: "`solo`: my own workspace; `firm`: a firm (the firm's id)" }
+        name: { type: [string, 'null'], description: 'The firm name, or the owner accountant display name; null when none' }
+        roles: { type: array, items: { type: string } }
+        active: { type: boolean, description: The workspace the next access token names as `ws` }
+    WorkspaceSlots:
+      type: object
+      required: [season, used, limit]
+      properties:
+        season: { type: integer, description: The tax year }
+        used: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 0 }
+        held: { type: boolean, description: Whether the asked taxpayer holds a slot (only with `taxpayerId`) }
+    ManagedClient:
+      type: object
+      description: A managed client of a workspace (AC06 fills it; ids and the accountant's label only)
+      required: [taxpayerId, displayName, status, invited, createdAt]
+      properties:
+        taxpayerId: { type: string, format: uuid }
+        displayName: { type: string }
+        status: { type: string, enum: [active, archived] }
+        invited: { type: boolean, description: An invitation to their own account was sent }
+        createdAt: { type: string, format: date-time }
     ClientEntry:
       type: object
       required: [grantId, clientUserId, scopes, taxYears, countries, expiresAt]
