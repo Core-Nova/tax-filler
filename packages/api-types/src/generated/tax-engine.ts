@@ -432,6 +432,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jurisdictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The jurisdictions a caller may see, open or closed, and the default
+         * @description Every served pack (`open` or `closed` in the registry, CY07) of a country whose flag `jurisdiction.<cc>_enabled` is
+         *     on for the caller, in country and year order, with its header. `default` is the newest open year of the default
+         *     country (`ENGINE_DEFAULT_COUNTRY`, BG), else the newest open year of any country; null when nothing is open. A
+         *     closed year is listed for existing cases and reprints; new cases start only in an open one.
+         */
+        get: operations["listJurisdictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pack registry (admins)
+         * @description Every registered pack version with its status, the pending changes and the last 50 decided ones, and the released snapshots of the image's packs (`history/<version>/` with a `pack.yaml`) that can still be published.
+         */
+        get: operations["getPackRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packs/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a released snapshot of an image pack (waits for a second admin)
+         * @description Registers the released snapshot `history/<packVersion>/` as a `draft` (its checksum must equal the manifest's, 409 `pack_checksum_mismatch`), stores its bundle in the object store and asks for it to open. 404 `pack_version_not_released` for a version without a snapshot, 409 `pack_version_exists` for a registered one, 422 `pack_bundle_invalid` for a snapshot that is not a pack (no `pack.yaml`).
+         */
+        post: operations["publishReleasedPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packs/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish an uploaded bundle (waits for a second admin)
+         * @description `bundle` is a zip of the pack's own files at its root (`pack.yaml`, `questions.yaml`, ...; `history/` and `CHANGELOG.md` are ignored), base64, at most 768 KiB. The header and questions must agree and an adapter must serve the jurisdiction (422 `pack_bundle_invalid` or `jurisdiction_not_supported`); the version must be new (409 `pack_version_exists`). The bundle is stored under its checksum, the version registered as a `draft` and asked to open. 503 `bundle_store_unavailable` when the object store cannot be reached.
+         */
+        post: operations["publishUploadedPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packs/{packId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a status change of a registered pack (waits for a second admin)
+         * @description Allowed: draft to open (a publication) or retired, open to closed or retired, closed to open or retired; retired is final (409 `pack_status_transition_invalid`). One pending change per pack (409 `pack_change_pending`). `opensAt` and `closesAt` apply when the target is `open` (400 `pack_dates_invalid` unless closesAt is after opensAt); other targets keep the pack's dates. 400 `pack_status_invalid` for an unknown status.
+         */
+        post: operations["requestPackStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packs/changes/{changeId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve another admin's pending change; it takes effect at once
+         * @description The approver is never the requester (403 `second_admin_required`). 409 `pack_change_not_pending` once decided, `pack_status_transition_invalid` when the pack's status changed since the request.
+         */
+        post: operations["approvePackChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packs/changes/{changeId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending change (by its requester, this withdraws it)
+         * @description 409 `pack_change_not_pending` once decided.
+         */
+        post: operations["rejectPackChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/actuator/health/liveness": {
         parameters: {
             query?: never;
@@ -491,6 +634,142 @@ export interface components {
             /** Format: date */
             filingDeadline: string | null;
         };
+        Jurisdiction: {
+            /** @example BG */
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** @description SHA-256 (hex) of the pack files */
+            packChecksum: string;
+            /**
+             * @description open: new cases may start; closed: existing cases, late and corrective returns, reprints
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** @example EUR */
+            currency: string;
+            languages: string[];
+            /** Format: date */
+            filingDeadline: string | null;
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+        };
+        Jurisdictions: {
+            jurisdictions: components["schemas"]["Jurisdiction"][];
+            /** @description The newest open year of the default country; null when nothing is open */
+            default: null | {
+                country: string;
+                taxYear: number;
+            };
+        };
+        /** @enum {string} */
+        PackStatus: "draft" | "open" | "closed" | "retired";
+        RegisteredPack: {
+            /** Format: uuid */
+            id: string;
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            checksum: string;
+            status: components["schemas"]["PackStatus"];
+            /** @description As of now: an open pack before opensAt is draft, past closesAt closed */
+            effectiveStatus: components["schemas"]["PackStatus"];
+            /** @description This engine serves the version now (the image's version of its year, open or closed) */
+            served: boolean;
+            /**
+             * @description image: built into the engine; bundle: in the object store
+             * @enum {string}
+             */
+            source: "image" | "bundle";
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            statusChangedAt: string;
+            /** @description Staff id that asked for the publication */
+            publishedBy: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** @description Staff id that approved the last change */
+            approvedBy: string | null;
+            /** Format: date-time */
+            approvedAt: string | null;
+        };
+        PackChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            packId: string;
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** @enum {string} */
+            kind: "publish" | "status";
+            fromStatus: components["schemas"]["PackStatus"];
+            toStatus: components["schemas"]["PackStatus"];
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected";
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        ReleasedVersion: {
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            checksum: string;
+        };
+        PackRegistry: {
+            packs: components["schemas"]["RegisteredPack"][];
+            changes: components["schemas"]["PackChange"][];
+            released: components["schemas"]["ReleasedVersion"][];
+        };
+        PublishReleasedRequest: {
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** Format: date-time */
+            opensAt?: string | null;
+            /** Format: date-time */
+            closesAt?: string | null;
+        };
+        PublishUploadRequest: {
+            /** @description Zip of the pack files, base64 (at most 768 KiB before encoding) */
+            bundle: string;
+            /** Format: date-time */
+            opensAt?: string | null;
+            /** Format: date-time */
+            closesAt?: string | null;
+        };
+        StatusChangeRequest: {
+            status: components["schemas"]["PackStatus"];
+            /** Format: date-time */
+            opensAt?: string | null;
+            /** Format: date-time */
+            closesAt?: string | null;
+        };
+        /**
+         * @description Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+         *     (`pnpm contracts:check` keeps this enum equal to it). Only the admin endpoints are checked here.
+         * @enum {string}
+         */
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified";
+        /** @description A 403 from the permission check */
+        DenyProblem: components["schemas"]["Problem"] & {
+            code?: components["schemas"]["DenyReason"];
+        };
         VersionInfo: {
             /** @example tax-engine */
             service: string;
@@ -514,7 +793,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Seen here unauthenticated, invalid_token, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error. */
+            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error. */
             code: string;
             detail?: string;
             requestId?: string;
@@ -1095,12 +1374,43 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Refused by the permission check; `code` is a deny reason (`DenyReason`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
+        /** @description `jurisdiction_not_open`: the pack's version is draft, retired or not open yet in the registry (CY07) */
+        NotOpen: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `audit_unavailable`: the record of this staff call could not be written, so it is refused; try again shortly */
+        AuditUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
         Country: string;
         /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
         Year: number;
+        /** @description Id of a registered pack version */
+        PackId: string;
+        /** @description Id of a requested change */
+        ChangeId: string;
     };
     requestBodies: never;
     headers: {
@@ -1143,6 +1453,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     validateAnswer: {
@@ -1175,6 +1486,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     getRulePack: {
@@ -1202,6 +1514,7 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     requiredDocuments: {
@@ -1236,6 +1549,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     documentFields: {
@@ -1272,6 +1586,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            409: components["responses"]["NotOpen"];
         };
     };
     getDeadlines: {
@@ -1339,6 +1654,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     validateCase: {
@@ -1374,6 +1690,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     missing: {
@@ -1409,6 +1726,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     getPackHeader: {
@@ -1436,6 +1754,7 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyNextStep: {
@@ -1468,6 +1787,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyValidateAnswer: {
@@ -1500,6 +1820,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyGetRulePack: {
@@ -1527,6 +1848,7 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyRequiredDocuments: {
@@ -1561,6 +1883,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyDocumentFields: {
@@ -1597,6 +1920,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyGetDeadlines: {
@@ -1664,6 +1988,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyValidateCase: {
@@ -1699,6 +2024,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     legacyMissing: {
@@ -1734,6 +2060,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["NotOpen"];
         };
     };
     estimate: {
@@ -1777,6 +2104,200 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listJurisdictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The jurisdictions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Jurisdictions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    getPackRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRegistry"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    publishReleasedPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishReleasedRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending publication */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChange"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    publishUploadedPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending publication */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChange"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    requestPackStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a registered pack version */
+                packId: components["parameters"]["PackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending change */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChange"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    approvePackChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a requested change */
+                changeId: components["parameters"]["ChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChange"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    rejectPackChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a requested change */
+                changeId: components["parameters"]["ChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChange"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
         };
     };
     healthLive: {

@@ -33,6 +33,7 @@ describe('navigation by role', () => {
       'Reports',
       'Email',
       'System',
+      'Rule packs',
       'Audit',
     ]);
   });

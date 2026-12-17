@@ -65,6 +65,11 @@ class RulePacks {
         return JurisdictionKey(code, year)
     }
 
+    /** Whether the classpath has a pack for [key] (`rulepacks/<country>/<year>/questions.yaml`). */
+    fun has(key: JurisdictionKey): Boolean = key in keySet
+
+    private val keySet: Set<JurisdictionKey> by lazy { keys().toSet() }
+
     fun pack(year: Int): RulePack = pack(PackPaths.of(year))
 
     fun pack(key: JurisdictionKey): RulePack =

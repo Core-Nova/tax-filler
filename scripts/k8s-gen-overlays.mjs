@@ -321,7 +321,13 @@ function configPatches(env, app, data) {
       ),
       replaceOp('/data/ADMIN_REDIRECT_URI', `https://${adminHost(env)}/api/admin/auth/callback`),
     ]),
-    jsonPatch({ kind: 'ConfigMap', name: 'tax-engine-config' }, [issuer, jwks]),
+    jsonPatch({ kind: 'ConfigMap', name: 'tax-engine-config' }, [
+      issuer,
+      jwks,
+      replaceOp('/data/ENGINE_DB_URL', jdbcUrl(data, 'engine')),
+      replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
+      replaceOp('/data/S3_ENDPOINT', `http://seaweedfs.${data}.svc:8333`),
+    ]),
     ...firmConfigPatches(app, data, issuer, jwks),
     jsonPatch({ kind: 'Ingress', name: 'taxfiller' }, [
       replaceOp('/spec/tls/0/hosts/0', env.host),

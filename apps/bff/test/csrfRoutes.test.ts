@@ -79,6 +79,7 @@ beforeAll(async () => {
       proxy: unused(),
       versions: unused(),
       accountants: unused(),
+      packs: unused(),
     },
     finish: unused(),
     estimate: unused(),

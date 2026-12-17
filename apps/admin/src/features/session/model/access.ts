@@ -87,6 +87,14 @@ export const SECTIONS: readonly Section[] = [
     summary: 'Version and commit of each service, and drift between them.',
   },
   {
+    id: 'packs',
+    path: '/rule-packs',
+    label: 'Rule packs',
+    roles: ['ADMIN'],
+    summary:
+      'Which rule pack versions the tax engine serves; publish a version or change its status (a second admin approves).',
+  },
+  {
     id: 'audit',
     path: '/audit',
     label: 'Audit',

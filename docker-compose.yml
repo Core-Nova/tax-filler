@@ -94,7 +94,7 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - >
-        for b in documents returns; do
+        for b in documents returns rulepacks; do
         echo "s3.bucket.create -name $$b" | weed shell -master=s3:9333 2>&1 | tail -1;
         done; echo buckets-ready
     restart: 'no'

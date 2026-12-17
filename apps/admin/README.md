@@ -22,7 +22,8 @@ Container image: `docker build -f apps/admin/Dockerfile -t taxfiller/admin-web:d
 | `ANALYST` | Overview, Usage and Reports only, no users                                                         |
 
 The left navigation lists only the sections the role may use (Overview, Feature flags, Users, Usage, Reports,
-Email, System, Audit). System (PV22) lists the version and commit of every service with drift; Email and Audit
+Email, System, Rule packs, Audit). System (PV22) lists the version and commit of every service with drift; Rule packs
+(CY07) publishes and opens, closes or retires tax-engine rule pack versions, each change approved by a second admin; Email and Audit
 show a short "Coming in phase" page until they are built. The BFF and the
 upstream services check roles again, so hiding a link is a convenience, not the control.
 
@@ -51,7 +52,7 @@ pnpm --filter @taxfiller/admin build        # dist/
 ```
 src/app/         App (session, gate, routes)          src/pages/       one thin component per route
 src/components/  AppShell and shared UI               src/api/http.ts  fetch with CSRF header, problem+json errors
-src/features/<feature>/{components,hooks,api,model}   session, flags, users (X16), usage (X15, X17), system (PV22)
+src/features/<feature>/{components,hooks,api,model}   session, flags, users (X16), usage (X15, X17), system (PV22), packs (CY07)
 src/styles/      global.css with the Indigo tokens (light, dark through prefers-color-scheme)
 ```
 

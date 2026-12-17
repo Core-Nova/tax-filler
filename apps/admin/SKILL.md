@@ -84,3 +84,14 @@ add a chart library or any per-person data here.
 Lists service, version, short commit and built time for the environment the BFF runs in; a service on another build
 than most is marked "Drift" in words (not only by colour), an unreachable one "Unreachable". Email templates and Audit
 (the rest of X18) are not built.
+
+## Rule packs (CY07)
+
+`src/features/packs` (route `/rule-packs`, ADMIN only): model (`packs.ts`: types from `@taxfiller/api-types`
+`AdminPack*`, the allowed transitions, labels, problem texts, base64 of a file), api (`/api/admin/packs*`), hook
+(`usePackRegistry`), components (`PacksScreen`, `PendingChanges`, `PackTable`, `PublishForm`). The page lists tax-engine's
+pack registry: every registered version with its status, whether the engine serves it now and its open dates; the
+pending changes; a form that publishes a released snapshot or an uploaded zip (at most 768 KiB); recent decisions.
+Four eyes: on one's own pending change the page shows "Your own request: another admin decides" and only Withdraw (the
+engine refuses an own approval with `second_admin_required` too). Status buttons follow the transitions (draft to open
+or retired, open to closed or retired, closed to open or retired); dates are entered in UTC. Test `test/packs.test.tsx`.

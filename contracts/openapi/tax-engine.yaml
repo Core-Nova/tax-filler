@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tax-engine
-  version: 1.1.0
+  version: 1.2.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -23,6 +23,14 @@ info:
     jurisdiction). A country without any pack gives 404 `jurisdiction_not_supported`, a year without a pack 404
     `tax_year_not_supported`. Tax-year-dependent logic lives only in the packs and the country adapters; the currency
     of every amount is the pack's (`pack.yaml`, CY06).
+
+    **Pack registry (CY07).** A pack is served only while its version is `open` or `closed` in the registry
+    (`jurisdiction_pack`); a `draft`, `retired` or not yet open pack answers 409 `jurisdiction_not_open` on every
+    pack path except the deadline calendar. A closed year is still served (existing cases, late and corrective returns,
+    reprints); only new cases are refused, by filing-service. `GET /v1/jurisdictions` lists what users may see (country
+    flags `jurisdiction.<cc>_enabled`). The `/v1/admin/packs` endpoints are staff work (`admin.rulepacks.publish`):
+    a publication or status change takes effect only when a second, different admin approves it; every call is an
+    access decision record (`audit.decision.v1`).
 
     **Deprecated:** the year-only paths `/v1/{year}/...` are an alias of `/v1/BG/{year}/...` with the same answers
     plus `Deprecation` (since 2026-12-17) and `Sunset` (2027-03-17) headers (libs/web `@DeprecatedEndpoint`). Nothing
@@ -47,6 +55,8 @@ tags:
     description: The anonymous quick estimate (public)
   - name: deadlines
     description: Filing deadlines, obligations and fines of a tax year for the firm product (AX11)
+  - name: registry
+    description: The pack registry (CY07) - which jurisdictions are open, publication with a second admin's approval
 security:
   - bearer: []
 paths:
@@ -76,6 +86,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/interview/validate:
     post:
       tags: [interview]
@@ -103,6 +114,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/questions:
     get:
       tags: [interview]
@@ -119,6 +131,7 @@ paths:
               schema: { $ref: '#/components/schemas/RulePack' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/documents/required:
     post:
       tags: [documents]
@@ -147,6 +160,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/documents/fields/{docType}:
     get:
       tags: [documents]
@@ -173,6 +187,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/deadlines:
     get:
       tags: [deadlines]
@@ -229,6 +244,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/validate:
     post:
       tags: [computation]
@@ -258,6 +274,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/missing:
     post:
       tags: [computation]
@@ -288,6 +305,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/pack:
     get:
       tags: [interview]
@@ -307,6 +325,7 @@ paths:
               schema: { $ref: '#/components/schemas/PackHeader' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/interview/next:
     post:
       tags: [interview]
@@ -337,6 +356,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/interview/validate:
     post:
       tags: [interview]
@@ -368,6 +388,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/questions:
     get:
       tags: [interview]
@@ -388,6 +409,7 @@ paths:
               schema: { $ref: '#/components/schemas/RulePack' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/documents/required:
     post:
       tags: [documents]
@@ -420,6 +442,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/documents/fields/{docType}:
     get:
       tags: [documents]
@@ -449,6 +472,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/deadlines:
     get:
       tags: [deadlines]
@@ -513,6 +537,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/validate:
     post:
       tags: [computation]
@@ -546,6 +571,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{year}/missing:
     post:
       tags: [computation]
@@ -580,6 +606,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/estimate:
     post:
       tags: [estimate]
@@ -616,6 +643,170 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/jurisdictions:
+    get:
+      tags: [registry]
+      operationId: listJurisdictions
+      summary: The jurisdictions a caller may see, open or closed, and the default
+      description: |
+        Every served pack (`open` or `closed` in the registry, CY07) of a country whose flag `jurisdiction.<cc>_enabled` is
+        on for the caller, in country and year order, with its header. `default` is the newest open year of the default
+        country (`ENGINE_DEFAULT_COUNTRY`, BG), else the newest open year of any country; null when nothing is open. A
+        closed year is listed for existing cases and reprints; new cases start only in an open one.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      responses:
+        '200':
+          description: The jurisdictions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Jurisdictions' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/admin/packs:
+    get:
+      tags: [registry]
+      operationId: getPackRegistry
+      summary: The pack registry (admins)
+      description: >-
+        Every registered pack version with its status, the pending changes and the last 50 decided ones, and the released
+        snapshots of the image's packs (`history/<version>/` with a `pack.yaml`) that can still be published.
+      x-permission: admin.rulepacks.publish
+      responses:
+        '200':
+          description: The registry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRegistry' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/packs/releases:
+    post:
+      tags: [registry]
+      operationId: publishReleasedPack
+      summary: Publish a released snapshot of an image pack (waits for a second admin)
+      description: >-
+        Registers the released snapshot `history/<packVersion>/` as a `draft` (its checksum must equal the manifest's, 409
+        `pack_checksum_mismatch`), stores its bundle in the object store and asks for it to open. 404
+        `pack_version_not_released` for a version without a snapshot, 409 `pack_version_exists` for a registered one, 422
+        `pack_bundle_invalid` for a snapshot that is not a pack (no `pack.yaml`).
+      x-permission: admin.rulepacks.publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublishReleasedRequest' }
+      responses:
+        '201':
+          description: The pending publication
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/packs/uploads:
+    post:
+      tags: [registry]
+      operationId: publishUploadedPack
+      summary: Publish an uploaded bundle (waits for a second admin)
+      description: >-
+        `bundle` is a zip of the pack's own files at its root (`pack.yaml`, `questions.yaml`, ...; `history/` and
+        `CHANGELOG.md` are ignored), base64, at most 768 KiB. The header and questions must agree and an adapter must serve
+        the jurisdiction (422 `pack_bundle_invalid` or `jurisdiction_not_supported`); the version must be new (409
+        `pack_version_exists`). The bundle is stored under its checksum, the version registered as a `draft` and asked to
+        open. 503 `bundle_store_unavailable` when the object store cannot be reached.
+      x-permission: admin.rulepacks.publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublishUploadRequest' }
+      responses:
+        '201':
+          description: The pending publication
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/packs/{packId}/status:
+    post:
+      tags: [registry]
+      operationId: requestPackStatus
+      summary: Ask for a status change of a registered pack (waits for a second admin)
+      description: >-
+        Allowed: draft to open (a publication) or retired, open to closed or retired, closed to open or retired; retired
+        is final (409 `pack_status_transition_invalid`). One pending change per pack (409 `pack_change_pending`).
+        `opensAt` and `closesAt` apply when the target is `open` (400 `pack_dates_invalid` unless closesAt is after
+        opensAt); other targets keep the pack's dates. 400 `pack_status_invalid` for an unknown status.
+      x-permission: admin.rulepacks.publish
+      parameters: [{ $ref: '#/components/parameters/PackId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusChangeRequest' }
+      responses:
+        '201':
+          description: The pending change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/packs/changes/{changeId}/approve:
+    post:
+      tags: [registry]
+      operationId: approvePackChange
+      summary: Approve another admin's pending change; it takes effect at once
+      description: >-
+        The approver is never the requester (403 `second_admin_required`). 409 `pack_change_not_pending` once decided,
+        `pack_status_transition_invalid` when the pack's status changed since the request.
+      x-permission: admin.rulepacks.publish
+      parameters: [{ $ref: '#/components/parameters/ChangeId' }]
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackChange' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/packs/changes/{changeId}/reject:
+    post:
+      tags: [registry]
+      operationId: rejectPackChange
+      summary: Reject a pending change (by its requester, this withdraws it)
+      description: 409 `pack_change_not_pending` once decided.
+      x-permission: admin.rulepacks.publish
+      parameters: [{ $ref: '#/components/parameters/ChangeId' }]
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackChange' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /actuator/health/liveness:
     get:
       operationId: healthLive
@@ -664,6 +855,18 @@ components:
       required: true
       description: Tax year; selects the rule pack. Today 2026 has a pack.
       schema: { type: integer, minimum: 2000, maximum: 2100 }
+    PackId:
+      name: packId
+      in: path
+      required: true
+      description: Id of a registered pack version
+      schema: { type: string, format: uuid }
+    ChangeId:
+      name: changeId
+      in: path
+      required: true
+      description: Id of a requested change
+      schema: { type: string, format: uuid }
   headers:
     Deprecation:
       description: "RFC 9745: `@<unix seconds>` of the day the year-only alias was deprecated (2026-12-17)"
@@ -682,6 +885,21 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotOpen:
+      description: "`jurisdiction_not_open`: the pack's version is draft, retired or not open yet in the registry (CY07)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this staff call could not be written, so it is refused; try again shortly"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     PackHeader:
       type: object
@@ -697,6 +915,133 @@ components:
           description: ISO 639-1 codes; the first is the pack's own language
           items: { type: string }
         filingDeadline: { type: [string, 'null'], format: date }
+    Jurisdiction:
+      type: object
+      required: [country, taxYear, packVersion, packChecksum, status, currency, languages, filingDeadline, opensAt, closesAt]
+      properties:
+        country: { type: string, examples: [BG] }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        packChecksum: { type: string, description: SHA-256 (hex) of the pack files }
+        status:
+          type: string
+          enum: [open, closed]
+          description: 'open: new cases may start; closed: existing cases, late and corrective returns, reprints'
+        currency: { type: string, examples: [EUR] }
+        languages: { type: array, items: { type: string } }
+        filingDeadline: { type: [string, 'null'], format: date }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    Jurisdictions:
+      type: object
+      required: [jurisdictions, default]
+      properties:
+        jurisdictions: { type: array, items: { $ref: '#/components/schemas/Jurisdiction' } }
+        default:
+          description: The newest open year of the default country; null when nothing is open
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [country, taxYear]
+              properties:
+                country: { type: string }
+                taxYear: { type: integer }
+    PackStatus:
+      type: string
+      enum: [draft, open, closed, retired]
+    RegisteredPack:
+      type: object
+      required: [id, country, taxYear, packVersion, checksum, status, effectiveStatus, served, source, opensAt, closesAt, createdAt, statusChangedAt, publishedBy, publishedAt, approvedBy, approvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        checksum: { type: string }
+        status: { $ref: '#/components/schemas/PackStatus' }
+        effectiveStatus:
+          $ref: '#/components/schemas/PackStatus'
+          description: 'As of now: an open pack before opensAt is draft, past closesAt closed'
+        served: { type: boolean, description: "This engine serves the version now (the image's version of its year, open or closed)" }
+        source: { type: string, enum: [image, bundle], description: 'image: built into the engine; bundle: in the object store' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        statusChangedAt: { type: string, format: date-time }
+        publishedBy: { type: [string, 'null'], description: Staff id that asked for the publication }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        approvedBy: { type: [string, 'null'], description: Staff id that approved the last change }
+        approvedAt: { type: [string, 'null'], format: date-time }
+    PackChange:
+      type: object
+      required: [id, packId, country, taxYear, packVersion, kind, fromStatus, toStatus, opensAt, closesAt, requestedBy, requestedAt, state, decidedBy, decidedAt]
+      properties:
+        id: { type: string, format: uuid }
+        packId: { type: string, format: uuid }
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        kind: { type: string, enum: [publish, status] }
+        fromStatus: { $ref: '#/components/schemas/PackStatus' }
+        toStatus: { $ref: '#/components/schemas/PackStatus' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        state: { type: string, enum: [pending, approved, rejected] }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+    ReleasedVersion:
+      type: object
+      required: [country, taxYear, packVersion, checksum]
+      properties:
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        checksum: { type: string }
+    PackRegistry:
+      type: object
+      required: [packs, changes, released]
+      properties:
+        packs: { type: array, items: { $ref: '#/components/schemas/RegisteredPack' } }
+        changes: { type: array, items: { $ref: '#/components/schemas/PackChange' } }
+        released: { type: array, items: { $ref: '#/components/schemas/ReleasedVersion' } }
+    PublishReleasedRequest:
+      type: object
+      required: [country, taxYear, packVersion]
+      properties:
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    PublishUploadRequest:
+      type: object
+      required: [bundle]
+      properties:
+        bundle: { type: string, description: 'Zip of the pack files, base64 (at most 768 KiB before encoding)' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    StatusChangeRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/PackStatus' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). Only the admin endpoints are checked here.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]
@@ -714,7 +1059,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          description: Stable. Seen here unauthenticated, invalid_token, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error.
+          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error.
         detail: { type: string }
         requestId: { type: string }
         errors:

@@ -10,6 +10,12 @@ data:
   # Tokens carry the address the browser sees; signing keys are fetched inside the cluster.
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  # Pack registry (CY07): which pack versions are served; bundles in the object store; decision records via NATS.
+  ENGINE_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/engine
+  ENGINE_DB_USER: engine_svc
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
+  S3_ENDPOINT: http://seaweedfs.taxfiller-data.svc:8333
+  ENGINE_BUNDLE_BUCKET: rulepacks
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,6 +49,13 @@ spec:
             - { name: http, containerPort: 8083 }
           envFrom:
             - configMapRef: { name: tax-engine-config }
+          env:
+            - name: ENGINE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: data-credentials, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: data-credentials, key: S3_SECRET_KEY } }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

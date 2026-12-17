@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: tax-engine
+  # CY07: the pack registry (jurisdiction_pack, pack_change) and the outbox of the admin endpoints' decision records
+  datasource:
+    url: ${ENGINE_DB_URL:jdbc:postgresql://localhost:5432/engine}
+    username: ${ENGINE_DB_USER:engine_svc}
+    password: ${ENGINE_DB_PASSWORD:dev-service}
 
 management:
   endpoints:
@@ -22,3 +27,31 @@ taxfiller:
     # CY04: the countries whose adapters (jurisdictions/<cc>, found with ServiceLoader) this engine serves; a listed
     # country without an adapter stops the start. Empty: every adapter on the class path.
     countries: ${ENGINE_COUNTRIES:BG}
+    registry:
+      # CY07: status of a pack built into this image when it is registered at start (only when its version is not
+      # registered yet): open = served at once (an empty registry serves what the image holds), draft = waits for an
+      # admin's publication and a second admin's approval
+      seed-status: ${ENGINE_SEED_STATUS:open}
+      # the country whose newest open year is the default of GET /v1/jurisdictions
+      default-country: ${ENGINE_DEFAULT_COUNTRY:BG}
+      # seconds a served pack's status is cached per instance (an approval on this instance clears it at once)
+      cache-seconds: ${ENGINE_REGISTRY_CACHE_SECONDS:15}
+      nats-url: ${NATS_URL:nats://localhost:4222}
+      bundles:
+        # S3 (SeaweedFS) bucket of the pack bundles; created on first use when missing. Credentials: development
+        # defaults of infra/seaweedfs/s3.json locally, a secret in the cluster.
+        endpoint: ${S3_ENDPOINT:http://localhost:8333}
+        region: ${S3_REGION:us-east-1}
+        bucket: ${ENGINE_BUNDLE_BUCKET:rulepacks}
+        access-key: ${S3_ACCESS_KEY:dev-s3-access}
+        secret-key: ${S3_SECRET_KEY:dev-s3-secret}
+      flags:
+        # flags of flags/registry.yaml set for everyone in this environment (comma-separated keys) until the service
+        # reads admin-service's snapshot; e.g. ENGINE_FLAGS_DISABLED=jurisdiction.bg_enabled hides BG
+        enabled: ${ENGINE_FLAGS_ENABLED:}
+        disabled: ${ENGINE_FLAGS_DISABLED:}
+        environment: ${TAXFILLER_ENVIRONMENT:local}
+      outbox:
+        # publishes the audit.decision.v1 records of the admin endpoints to the AUDIT stream
+        relay-enabled: ${ENGINE_OUTBOX_RELAY_ENABLED:true}
+        interval-ms: 2000

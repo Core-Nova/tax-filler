@@ -263,3 +263,17 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Country flags of the pack registry (CY07), one per country: `jurisdiction.<cc>_enabled` (flag keys are lower case
+  # `area.behaviour`). Off for a caller, tax-engine's GET /v1/jurisdictions leaves that country out (a new country is
+  # tested behind its flag, default false); the pack itself is still served, so existing cases keep working. A country
+  # without a flag here is hidden. Read by tax-engine (ENGINE_FLAGS_ENABLED / ENGINE_FLAGS_DISABLED until it reads
+  # admin-service's snapshot). Bulgaria is on: remove this flag once a second country ships (the registry statuses then
+  # decide alone).
+  jurisdiction.bg_enabled:
+    description: Bulgaria is listed among the jurisdictions a user may start a return in (tax-engine GET /v1/jurisdictions)
+    owner: tax-engine
+    type: boolean
+    default: true
+    client: false
+    removeBy: '2027-12-31'

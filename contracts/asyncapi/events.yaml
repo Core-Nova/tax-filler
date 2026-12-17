@@ -65,9 +65,8 @@ channels:
       scanJob: { $ref: '#/components/messages/DocumentScanJob' }
   documentScan:
     address: document.scan
-    deprecated: true
     description: |
-      The country-less scan job of before CY14. Nothing publishes it any more; a BG worker still consumes it
+      DEPRECATED. The country-less scan job of before CY14. Nothing publishes it any more; a BG worker still consumes it
       (durable `document-scan`) for one release so jobs queued before the upgrade finish. REMOVE the channel,
       its version line and the worker's `SCAN_LEGACY_SUBJECT` consumer one release after CY14 shipped.
     messages:

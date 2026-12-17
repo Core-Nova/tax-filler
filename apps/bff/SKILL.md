@@ -51,6 +51,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 /api/admin/break-glass: POST (SUPPORT), GET mine|active, POST {id}/open|end, GET {id}/cases[/{caseId}[/answers|/documents]] (SUPPORT) · GET pending, POST {id}/approve|reject (ADMIN) → identity, reads → filing with the break-glass token (PV13b)
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
+/api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 
 /api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|me|firm → composed (section "Firm workspace")
@@ -213,6 +214,13 @@ trimmed, an empty number sent as null; nothing logged); `routes/adminAccountants
 queue (`users` area: SUPPORT, ADMIN) and the decisions (`users.roles` area: ADMIN; `reject` and `suspend` need a reason
 from the closed list, else 400 `reason_required`). Client `clients/accountants.ts`, services `services/accountants.ts`,
 test `test/accountants.test.ts`.
+
+Rule pack registry (CY07): `routes/adminPacks.ts` (deps `admin.packs`) over `services/adminPacks.ts` and
+`clients/adminPacks.ts` (tax-engine, `TAX_ENGINE_URL`). The BFF checks the role (area `packs`: ADMIN) and the bodies
+(`schemas/adminPacks.ts`), then calls with the admin's own token; tax-engine checks `admin.rulepacks.publish`, keeps the
+four eyes (a second, different admin approves; the requester may withdraw) and writes the decision records. The upload
+route takes a larger body (`UPLOAD_BODY_LIMIT`, a base64 zip of at most 768 KiB) and a 15 s timeout. Test
+`test/adminPacks.test.ts`.
 
 Break-glass (PV13b): `routes/adminBreakGlass.ts` (deps `admin.breakGlass`) over `services/breakGlass.ts`. Roles are
 checked from the catalogue bundles (`breakglass.request` SUPPORT, `breakglass.approve` ADMIN) before identity is called

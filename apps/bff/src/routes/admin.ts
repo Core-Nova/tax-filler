@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import type { AdminAccountantService } from '../services/accountants.js';
+import type { AdminPacksService } from '../services/adminPacks.js';
 import type { AdminProxyService } from '../services/adminProxy.js';
 import type { AdminSessionService } from '../services/adminSession.js';
 import type { BreakGlassService } from '../services/breakGlass.js';
 import { registerAdminAccountantRoutes } from './adminAccountants.js';
 import { registerAdminBreakGlassRoutes } from './adminBreakGlass.js';
+import { registerAdminPackRoutes } from './adminPacks.js';
 import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
 import { registerAdminFlagRoutes } from './adminFlags.js';
 import { registerAdminGate } from './adminGate.js';
@@ -24,6 +26,8 @@ export interface AdminDeps {
   accountants?: AdminAccountantService;
   /** Break-glass (PV13b); when absent those routes do not exist. */
   breakGlass?: BreakGlassService;
+  /** The tax-engine pack registry (CY07); when absent those routes do not exist. */
+  packs?: AdminPacksService;
 }
 
 /** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
@@ -43,5 +47,6 @@ export async function registerAdminRoutes(
     if (admin.versions) registerAdminSystemRoutes(scope, admin.versions);
     if (admin.accountants) registerAdminAccountantRoutes(scope, admin.accountants);
     if (admin.breakGlass) registerAdminBreakGlassRoutes(scope, admin.breakGlass);
+    if (admin.packs) registerAdminPackRoutes(scope, admin.packs);
   });
 }

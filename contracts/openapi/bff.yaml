@@ -100,6 +100,8 @@ tags:
     description: Usage counters (ANALYST, ADMIN)
   - name: admin-system
     description: Versions of the running services and drift (ADMIN)
+  - name: admin-packs
+    description: The tax-engine pack registry - publish and change the status of rule packs with a second admin (CY07, ADMIN)
 security:
   - sessionCookie: []
   - bearer: []
@@ -3124,6 +3126,151 @@ paths:
       responses:
         '204': { description: Back to the own account }
         '401': { $ref: '#/components/responses/Problem' }
+  /api/admin/packs:
+    get:
+      tags: [admin-packs]
+      operationId: adminPackRegistry
+      summary: The pack registry (CY07)
+      description: >-
+        tax-engine `GET /v1/admin/packs` with the admin's own token: registered pack versions with their status, pending
+        and recent changes, and released snapshots that can still be published. ADMIN only (checked here and again in
+        tax-engine).
+      x-permission: admin.rulepacks.publish
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: The registry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPackRegistry' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/packs/releases:
+    post:
+      tags: [admin-packs]
+      operationId: adminPublishReleasedPack
+      summary: Publish a released snapshot of a pack; a second admin approves it
+      description: >-
+        tax-engine `POST /v1/admin/packs/releases`. Registers the snapshot as a draft and asks for it to open; 404
+        `pack_version_not_released`, 409 `pack_version_exists` or `pack_checksum_mismatch`, 422 `pack_bundle_invalid`.
+      x-permission: admin.rulepacks.publish
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPublishReleasedRequest' }
+      responses:
+        '201':
+          description: The change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPackChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/packs/uploads:
+    post:
+      tags: [admin-packs]
+      operationId: adminPublishUploadedPack
+      summary: Publish an uploaded pack bundle; a second admin approves it
+      description: >-
+        tax-engine `POST /v1/admin/packs/uploads`. `bundle` is a zip of the pack files, base64 (at most 768 KiB before
+        encoding; this route accepts a body up to 1.1 MB). 409 `pack_version_exists`, 422 `pack_bundle_invalid` or
+        `jurisdiction_not_supported`.
+      x-permission: admin.rulepacks.publish
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPublishUploadRequest' }
+      responses:
+        '201':
+          description: The change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPackChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/packs/{packId}/status:
+    post:
+      tags: [admin-packs]
+      operationId: adminRequestPackStatus
+      summary: Ask for a status change of a registered pack; a second admin approves it
+      description: >-
+        tax-engine `POST /v1/admin/packs/{packId}/status`. Draft to open or retired, open to closed or retired, closed to
+        open or retired (409 `pack_status_transition_invalid`); one pending change per pack (409 `pack_change_pending`).
+      x-permission: admin.rulepacks.publish
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: packId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPackStatusRequest' }
+      responses:
+        '201':
+          description: The change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPackChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/packs/changes/{changeId}/{decision}:
+    post:
+      tags: [admin-packs]
+      operationId: adminDecidePackChange
+      summary: Approve or reject a pending pack change
+      description: >-
+        tax-engine `POST /v1/admin/packs/changes/{changeId}/approve|reject`. Never approve one's own request (403
+        `second_admin_required`); rejecting one's own withdraws it. 409 `pack_change_not_pending`.
+      x-permission: admin.rulepacks.publish
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: decision, in: path, required: true, schema: { type: string, enum: [approve, reject] } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPackChange' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/admin/system/versions:
     get:
       tags: [admin-system]
@@ -4307,6 +4454,91 @@ components:
           type: array
           description: identity-service's sign-in methods of the account (GS12), passed through; never a Google subject id
           items: { type: string, enum: [password, google] }
+    AdminPackStatus:
+      type: string
+      enum: [draft, open, closed, retired]
+      description: 'draft: not served; open: served, new cases; closed: served for existing cases and reprints; retired: final'
+    AdminRegisteredPack:
+      type: object
+      required: [id, country, taxYear, packVersion, checksum, status, effectiveStatus, served, source, opensAt, closesAt, createdAt, statusChangedAt, publishedBy, publishedAt, approvedBy, approvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        checksum: { type: string }
+        status: { $ref: '#/components/schemas/AdminPackStatus' }
+        effectiveStatus: { $ref: '#/components/schemas/AdminPackStatus' }
+        served: { type: boolean }
+        source: { type: string, enum: [image, bundle] }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        statusChangedAt: { type: string, format: date-time }
+        publishedBy: { type: [string, 'null'] }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        approvedBy: { type: [string, 'null'] }
+        approvedAt: { type: [string, 'null'], format: date-time }
+    AdminPackChange:
+      type: object
+      required: [id, packId, country, taxYear, packVersion, kind, fromStatus, toStatus, opensAt, closesAt, requestedBy, requestedAt, state, decidedBy, decidedAt]
+      properties:
+        id: { type: string, format: uuid }
+        packId: { type: string, format: uuid }
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        kind: { type: string, enum: [publish, status] }
+        fromStatus: { $ref: '#/components/schemas/AdminPackStatus' }
+        toStatus: { $ref: '#/components/schemas/AdminPackStatus' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        state: { type: string, enum: [pending, approved, rejected] }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+    AdminReleasedVersion:
+      type: object
+      required: [country, taxYear, packVersion, checksum]
+      properties:
+        country: { type: string }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        checksum: { type: string }
+    AdminPackRegistry:
+      type: object
+      required: [packs, changes, released]
+      properties:
+        packs: { type: array, items: { $ref: '#/components/schemas/AdminRegisteredPack' } }
+        changes: { type: array, items: { $ref: '#/components/schemas/AdminPackChange' } }
+        released: { type: array, items: { $ref: '#/components/schemas/AdminReleasedVersion' } }
+    AdminPublishReleasedRequest:
+      type: object
+      required: [country, taxYear, packVersion]
+      additionalProperties: false
+      properties:
+        country: { type: string, pattern: '^[A-Za-z]{2}$' }
+        taxYear: { type: integer, minimum: 2000, maximum: 2100 }
+        packVersion: { type: string, minLength: 1, maxLength: 40 }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    AdminPublishUploadRequest:
+      type: object
+      required: [bundle]
+      additionalProperties: false
+      properties:
+        bundle: { type: string, minLength: 1, description: 'Zip of the pack files, base64' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    AdminPackStatusRequest:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { $ref: '#/components/schemas/AdminPackStatus' }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
     SystemVersions:
       type: object
       required: [environment, drift, services]

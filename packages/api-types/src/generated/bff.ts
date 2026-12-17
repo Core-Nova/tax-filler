@@ -2107,6 +2107,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pack registry (CY07)
+         * @description tax-engine `GET /v1/admin/packs` with the admin's own token: registered pack versions with their status, pending and recent changes, and released snapshots that can still be published. ADMIN only (checked here and again in tax-engine).
+         */
+        get: operations["adminPackRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/packs/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a released snapshot of a pack; a second admin approves it
+         * @description tax-engine `POST /v1/admin/packs/releases`. Registers the snapshot as a draft and asks for it to open; 404 `pack_version_not_released`, 409 `pack_version_exists` or `pack_checksum_mismatch`, 422 `pack_bundle_invalid`.
+         */
+        post: operations["adminPublishReleasedPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/packs/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish an uploaded pack bundle; a second admin approves it
+         * @description tax-engine `POST /v1/admin/packs/uploads`. `bundle` is a zip of the pack files, base64 (at most 768 KiB before encoding; this route accepts a body up to 1.1 MB). 409 `pack_version_exists`, 422 `pack_bundle_invalid` or `jurisdiction_not_supported`.
+         */
+        post: operations["adminPublishUploadedPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/packs/{packId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a status change of a registered pack; a second admin approves it
+         * @description tax-engine `POST /v1/admin/packs/{packId}/status`. Draft to open or retired, open to closed or retired, closed to open or retired (409 `pack_status_transition_invalid`); one pending change per pack (409 `pack_change_pending`).
+         */
+        post: operations["adminRequestPackStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/packs/changes/{changeId}/{decision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject a pending pack change
+         * @description tax-engine `POST /v1/admin/packs/changes/{changeId}/approve|reject`. Never approve one's own request (403 `second_admin_required`); rejecting one's own withdraws it. 409 `pack_change_not_pending`.
+         */
+        post: operations["adminDecidePackChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/system/versions": {
         parameters: {
             query?: never;
@@ -3095,6 +3195,98 @@ export interface components {
             mfaEnabled: boolean;
             /** @description identity-service's sign-in methods of the account (GS12), passed through; never a Google subject id */
             signInMethods?: ("password" | "google")[];
+        };
+        /**
+         * @description draft: not served; open: served, new cases; closed: served for existing cases and reprints; retired: final
+         * @enum {string}
+         */
+        AdminPackStatus: "draft" | "open" | "closed" | "retired";
+        AdminRegisteredPack: {
+            /** Format: uuid */
+            id: string;
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            checksum: string;
+            status: components["schemas"]["AdminPackStatus"];
+            effectiveStatus: components["schemas"]["AdminPackStatus"];
+            served: boolean;
+            /** @enum {string} */
+            source: "image" | "bundle";
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            statusChangedAt: string;
+            publishedBy: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            approvedBy: string | null;
+            /** Format: date-time */
+            approvedAt: string | null;
+        };
+        AdminPackChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            packId: string;
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** @enum {string} */
+            kind: "publish" | "status";
+            fromStatus: components["schemas"]["AdminPackStatus"];
+            toStatus: components["schemas"]["AdminPackStatus"];
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected";
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        AdminReleasedVersion: {
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            checksum: string;
+        };
+        AdminPackRegistry: {
+            packs: components["schemas"]["AdminRegisteredPack"][];
+            changes: components["schemas"]["AdminPackChange"][];
+            released: components["schemas"]["AdminReleasedVersion"][];
+        };
+        AdminPublishReleasedRequest: {
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** Format: date-time */
+            opensAt?: string | null;
+            /** Format: date-time */
+            closesAt?: string | null;
+        };
+        AdminPublishUploadRequest: {
+            /** @description Zip of the pack files, base64 */
+            bundle: string;
+            /** Format: date-time */
+            opensAt?: string | null;
+            /** Format: date-time */
+            closesAt?: string | null;
+        };
+        AdminPackStatusRequest: {
+            status: components["schemas"]["AdminPackStatus"];
+            /** Format: date-time */
+            opensAt?: string | null;
+            /** Format: date-time */
+            closesAt?: string | null;
         };
         SystemVersions: {
             /** @example prod */
@@ -6849,6 +7041,179 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
+        };
+    };
+    adminPackRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackRegistry"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminPublishReleasedPack: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPublishReleasedRequest"];
+            };
+        };
+        responses: {
+            /** @description The change */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackChange"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminPublishUploadedPack: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPublishUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description The change */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackChange"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminRequestPackStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                packId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPackStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description The change */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackChange"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminDecidePackChange: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                changeId: string;
+                decision: "approve" | "reject";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackChange"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
         };
     };
     adminSystemVersions: {

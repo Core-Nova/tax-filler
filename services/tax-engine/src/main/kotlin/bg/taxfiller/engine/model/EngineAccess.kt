@@ -7,7 +7,8 @@ package bg.taxfiller.engine.model
  * permission here would have no record to decide on (no owner, so only `sub` = `sub`) and would refuse narrower grants
  * that filing-service allows (a delegate with `documents:read` only asks for the required documents).
  * A valid token is still required everywhere except the estimate (`taxfiller.security.public-paths`).
- * Publishing a rule pack, when it gets an endpoint, is staff work and declares `admin.rulepacks.publish`.
+ * Publishing a rule pack is staff work: the pack registry's admin endpoints (CY07, `PackAdminController`) declare
+ * `admin.rulepacks.publish`.
  */
 object EngineAccess {
     const val STATELESS = "stateless computation on the request body; tax-engine stores and reads no user data"

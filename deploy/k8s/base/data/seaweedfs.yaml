@@ -112,7 +112,7 @@ spec:
                 wget -qO- http://seaweedfs:9333/cluster/healthz >/dev/null 2>&1 && break
                 sleep 2
               done
-              for b in documents returns; do
+              for b in documents returns rulepacks; do
                 echo "s3.bucket.create -name $b" | weed shell -master=seaweedfs:9333 2>&1 | tail -1
               done
               out=$(echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 2>&1)

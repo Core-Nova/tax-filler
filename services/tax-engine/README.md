@@ -1,7 +1,9 @@
 # tax-engine
 
 Stateless engine: per-year rule packs, interview questions, the documents a taxpayer needs, and
-computation (Kotlin, Spring Boot, no database). Port 8083. Contract and rules: [SKILL.md](SKILL.md).
+computation (Kotlin, Spring Boot). Computations store nothing; the only database is the pack registry (CY07, database
+`engine`: which pack versions are draft, open, closed or retired, published with a second admin's approval; bundles in
+S3). Port 8083. Contract and rules: [SKILL.md](SKILL.md).
 Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed by ISO country and tax year, BG only today;
 `pack.yaml` the header, `questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`,
 `form.yaml`, and `deadlines.yaml` with the filing deadlines, obligations and fines of the firm product, AX11, served by
@@ -42,7 +44,9 @@ Code: `scripts/lib/rulepacks.mjs`, `scripts/rulepacks.mjs`, tests `scripts/rulep
 
 ## Run on macOS, Linux or Windows
 
-Port **8083**. Needs JDK 21 only: tax-engine is stateless and uses no data store; it checks tokens with identity-service on :8081. Every command runs from
+Port **8083**. Needs JDK 21 and PostgreSQL (`pnpm infra:up`; database `engine`, role `engine_svc`, created by the
+compose init script, or on an older volume once with `pnpm vm vm-service-db.sh engine`); the S3 store (`rulepacks`
+bucket, created on first use) only when an admin publishes a bundle. It checks tokens with identity-service on :8081. Every command runs from
 the repository root; write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
 
 | Goal                                | Command                                                                                                                             |
@@ -69,7 +73,14 @@ Image: `services/tax-engine/Dockerfile` (build context is the repository root).
 ## Configuration
 
 `src/main/resources/application.yml`: `IDENTITY_JWKS_URI` (default `http://localhost:8081/oauth2/jwks`) and
-`IDENTITY_ISSUER` (default `http://localhost:8081`) for token verification.
+`IDENTITY_ISSUER` (default `http://localhost:8081`) for token verification. Pack registry (CY07): `ENGINE_DB_URL`,
+`ENGINE_DB_USER`, `ENGINE_DB_PASSWORD` (default the local `engine` database); `ENGINE_SEED_STATUS` (`open`: an image
+pack whose version is not registered yet is registered open at start; `draft`: it waits for two admins);
+`ENGINE_DEFAULT_COUNTRY` (`BG`); `ENGINE_REGISTRY_CACHE_SECONDS` (15); `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`,
+`S3_SECRET_KEY`, `ENGINE_BUNDLE_BUCKET` (`rulepacks`) for the bundle store; `ENGINE_FLAGS_ENABLED` /
+`ENGINE_FLAGS_DISABLED` (flag keys such as `jurisdiction.bg_enabled`); `NATS_URL` and `ENGINE_OUTBOX_RELAY_ENABLED`
+for the decision records of the admin endpoints. Tests use a throwaway schema per JVM in the local `engine` database
+(`EngineTestDatabase`, registered through `META-INF/spring.factories` in the test resources).
 
 ## Quality gates
 

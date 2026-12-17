@@ -194,6 +194,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/clients` | `grant.read.own` | not compared |
 | POST | `/api/v1/clients/{grantId}/session` | `grant.use` | not compared |
 | DELETE | `/api/v1/clients/{grantId}/session` | none (drops the caller's own acting context in the BFF session; touches no stored user data) | not compared |
+| GET | `/api/admin/packs` | `admin.rulepacks.publish` | not compared |
+| POST | `/api/admin/packs/releases` | `admin.rulepacks.publish` | not compared |
+| POST | `/api/admin/packs/uploads` | `admin.rulepacks.publish` | not compared |
+| POST | `/api/admin/packs/{packId}/status` | `admin.rulepacks.publish` | not compared |
+| POST | `/api/admin/packs/changes/{changeId}/{decision}` | `admin.rulepacks.publish` | not compared |
 | GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
@@ -632,6 +637,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/estimate` | none (anonymous: public estimate without an account; no case, no principal, no storage) | @NoPermission |
+| GET | `/v1/jurisdictions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/admin/packs` | `admin.rulepacks.publish` | @Requires |
+| POST | `/v1/admin/packs/releases` | `admin.rulepacks.publish` | @Requires |
+| POST | `/v1/admin/packs/uploads` | `admin.rulepacks.publish` | @Requires |
+| POST | `/v1/admin/packs/{packId}/status` | `admin.rulepacks.publish` | @Requires |
+| POST | `/v1/admin/packs/changes/{changeId}/approve` | `admin.rulepacks.publish` | @Requires |
+| POST | `/v1/admin/packs/changes/{changeId}/reject` | `admin.rulepacks.publish` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 

@@ -6,8 +6,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
- * The shared decision function, wired like in every service. No tax-engine endpoint declares a permission today
- * (see `EngineAccess`); a future `@Requires`, such as `admin.rulepacks.publish`, is enforced with it.
+ * The shared decision function, wired like in every service. The pack endpoints need none (see `EngineAccess`); the
+ * pack registry's admin endpoints declare `admin.rulepacks.publish` (CY07) and are enforced with it.
  */
 @Configuration
 class AuthzConfig {

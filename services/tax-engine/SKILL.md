@@ -6,7 +6,8 @@ description: Contract and rules for the stateless tax engine — per-year rule p
 # tax-engine
 
 **Stack:** Kotlin, stateless HTTP service (also consumable as a library in
-tests). No database. Rule packs are versioned artifacts bundled in the image.
+tests). Computations store nothing. Rule packs are versioned artifacts bundled in the image; the pack registry (CY07,
+PostgreSQL database `engine`, bundles in S3) says which versions are served (section "Pack registry").
 
 **Builds alone:** `.\gradlew.bat :services:tax-engine:check`; it depends on `libs/*` and, at run time only, on the country adapters `jurisdictions/*` (CY04); never on another service, and CI runs it only when it or a lib it uses changes (also on `contracts/` changes, for its contract test).
 
@@ -89,6 +90,43 @@ exact pack. `pnpm rulepacks:check` keeps released versions frozen and refuses a 
 with other content; `pnpm rulepacks:golden` demands a `CHANGELOG.md` entry whenever a golden case is changed or
 deleted. Rules and commands: [README](README.md#released-versions-pv17). Answers that stop applying are kept by
 filing-service, marked obsolete (see its SKILL.md).
+
+## Pack registry (CY07)
+
+Table `jurisdiction_pack` (Flyway `V1__pack_registry.sql`): one row per pack version of a country and year, with
+`checksum`, `status` (`draft`, `open`, `closed`, `retired`), `opens_at` / `closes_at`, `source` (`image`: built into
+this image, bundle key `classpath:rulepacks/<cc>/<year>`; `bundle`: in the object store), `bundle_key`, who asked for
+the publication and who approved it. `pack_change` holds requested changes (`publish` = draft to open, or `status`),
+at most one pending per pack. Code: `model/PackRegistry.kt`, `repository/JdbcPackRegistryRepository`,
+`service/JurisdictionService` (registration at start, serving gate, listing), `service/PackPublishService` (admin
+work), `controller/PackServingGate`, `controller/JurisdictionController`, `controller/PackAdminController`,
+`PackBundles` (zip, checksum, released snapshots), `client/S3BundleStore`, `config/RegistryConfig`, `FlagConfig`,
+`OutboxConfig`.
+
+- **Registration at start.** Every image pack an adapter serves is registered when its version is not registered yet,
+  with `ENGINE_SEED_STATUS` (default `open`), so an empty registry serves exactly what the image holds. A registered
+  version keeps the status admins gave it (a retired version stays retired after a restart).
+- **Serving.** Every path that names a year (`/v1/{country}/{year}/...` and the deprecated `/v1/{year}/...`) is
+  served only while the image's version of that year is `open` or `closed` (and an open one has reached `opens_at`;
+  past `closes_at` it counts as closed): otherwise 409 `jurisdiction_not_open`. Closed years stay served so existing
+  cases can be recomputed and reprinted; refusing new cases in a closed year is filing-service's job (CY09, with
+  `GET /v1/jurisdictions`). `.../deadlines` is calendar data for firms and is not gated. The status is cached 15 s per
+  instance; an approval clears this instance's cache at once.
+- **`GET /v1/jurisdictions`** (`@NoPermission`, rule pack data): open and closed packs, filtered by the caller's
+  country flag `jurisdiction.<cc>_enabled` (flags/registry.yaml; a country without a flag is hidden; BG defaults on),
+  with currency, languages, deadline and dates; `default` = newest open year of `ENGINE_DEFAULT_COUNTRY`. The flag only
+  hides from the listing; the pack itself is still served.
+- **Admin (`/v1/admin/packs`, `@Requires("admin.rulepacks.publish")`).** List the registry (with released snapshots
+  of the image packs that have a `pack.yaml` and are not registered); publish a released snapshot (`releases`: its
+  checksum must equal `history/manifest.json`) or an uploaded zip (`uploads`: base64, at most 768 KiB, pack files at
+  the root, header and questions must agree, an adapter must serve the jurisdiction); ask for a status change; approve
+  or reject. Publishing stores the bundle under `<cc>/<year>/<version>/<checksum>.zip` (never overwritten), registers
+  the version as `draft` and opens a pending `publish` change. Four eyes: the approver must differ from the requester
+  (403 `second_admin_required`; the database checks it too); the requester may reject (withdraw). Transitions: draft to
+  open or retired, open to closed or retired, closed to open or retired; retired is final. Every call is an access
+  decision record (`audit.decision.v1`) through the outbox (`outbox_event`, relayed to the AUDIT stream).
+- **Not yet.** The engine serves only the image's version of each year; registered bundles of other versions are
+  kept for pinned cases (CY09) and flat bundles (CY08), which load them.
 
 ## Rules for writing rules
 

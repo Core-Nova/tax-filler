@@ -326,6 +326,21 @@ patches:
           "op": "replace",
           "path": "/data/IDENTITY_JWKS_URI",
           "value": "http://identity-service.taxfiller-dev.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/ENGINE_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-dev-data.svc:5432/engine"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-dev-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/S3_ENDPOINT",
+          "value": "http://seaweedfs.taxfiller-dev-data.svc:8333"
         }
       ]
   - target: { kind: ConfigMap, name: practice-service-config }
