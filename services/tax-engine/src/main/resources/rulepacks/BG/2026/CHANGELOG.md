@@ -4,6 +4,16 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.0.20
+
+- New scanner template `templates/nra_income_statement/standard.yaml` (K18): the statement of the NRA data for the
+  annual return (the helper table of the prefilled return, portal.nra.bg), read as up to eight table rows
+  (`row_<n>_payer_name`, `payer_eik`, `income_code`, `amount`, `contributions`, `tax_withheld`) with the person, the tax
+  year and the date, `validYears` 2025 and 2026, and checks per row (contributions within the income, tax at most 10%).
+  `[verify]` the NRA publishes no sample of this printout: title, captions and geometry are the synthetic layout of
+  `docscan_bg.samples`. No question, number, form row or golden result changed; the version moves because the pack
+  checksum changes.
+
 ## 2026.0.19
 
 - New pack file `details.yaml` (CY10): the person's details of a return (names, personal number, IBAN, address, contact

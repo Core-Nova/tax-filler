@@ -529,7 +529,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.19"
+        pack.version shouldBe "2026.0.20"
     }
 
     @Test

@@ -35,6 +35,7 @@ SHIPPED = {
     ("sb_45_1", "stacked_table"),
     ("sb_45_5", "standard"),
     ("smetka_izplateni_sumi", "standard"),
+    ("nra_income_statement", "standard"),
 }
 
 

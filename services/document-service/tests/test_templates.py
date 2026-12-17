@@ -85,6 +85,7 @@ def test_shipped_templates_load_and_cover_the_supported_types():
         ("invoice", "standard"),
         ("bank_statement", "standard"),
         ("payroll", "standard"),
+        ("nra_income_statement", "standard"),
     }  # the *.example.yaml file is not loaded as a live template
 
 

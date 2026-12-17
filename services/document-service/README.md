@@ -57,6 +57,12 @@ payer box, titles, notes and rows (one to three filled columns; slips at 10, 25,
 and 6). Golden set (seed 42): classification 100% in every group, fields 100% on clean PDFs, 0 wrong values with high
 confidence.
 
+The NRA income statement (K18, `nra_income_statement/standard.yaml`, pack BG/2026 2026.0.20) has **no official sample**: 
+the NRA page on the prefilled return names no columns and publishes no printout. Its title, captions and geometry are
+the synthetic layout of `docscan_bg.samples` and are `[verify]` against a real, consented printout before the template
+is relied on for real documents. It reads up to eight table rows with `table_cell` fields; an empty contributions or tax
+cell would shift the rows below it, so the layout prints 0,00 there.
+
 ## Country adapters
 
 Since CY12 the scanner is split into a country-neutral core and one adapter per country, both packages of this one

@@ -168,6 +168,15 @@ Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepa
   checks row 3 = 1 − 2, row 7 = 4 − 6, row 8 ≤ 10% of row 7, row 9 = 1 − 6 − 8). The three are told apart by their
   titles and negative phrases (`чл. 45, ал. 1` / `ал. 4` / `ал. 5`, "СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ", "СЛУЖЕБНА БЕЛЕЖКА").
   The invented `sb_45_4` template is gone (DX06). Neither payer form prints an income code; the code fields are typed.
+- `nra_income_statement` (K18, standard; the statement of the NRA data for the annual return, the helper table of the
+  prefilled return at portal.nra.bg; `validYears` 2025 and 2026): person, tax year, date, and up to **8 table rows**
+  read with `table_cell` as `row_<n>_payer_name|payer_eik|income_code|amount|contributions|tax_withheld`; checks per
+  row (contributions <= income, tax <= 10% of income); the income code must be one the pack knows. A row with no
+  contributions or tax must show 0,00 (an empty cell shifts the rows below); a ninth row is not read (the person types
+  it). **`[verify]` The NRA publishes no sample of this printout and names no columns**: title ("СПРАВКА ЗА ДОХОДИТЕ"),
+  captions and geometry are the synthetic layout of `docscan_bg.samples`, to be replaced by a real, consented printout.
+  `documents.yaml` still has `scanned: false` for the type (typed, one item per row); the mapping of `row_<n>_*` to
+  items is open. Test: `tests/test_nra_income_statement.py`.
 - Firm documents (AX11, what firms receive most): `invoice` (number, date, supplier and recipient name and EIK, supplier
   VAT number, base, VAT, total; checks VAT = 20% of base `[verify]` other rates, total = base + VAT; one template for sales
   and purchase invoices: the side is chosen when the file is sorted), `bank_statement` (holder, IBAN, period, opening,

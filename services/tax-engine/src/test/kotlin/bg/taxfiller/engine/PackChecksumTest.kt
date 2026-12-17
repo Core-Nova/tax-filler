@@ -56,6 +56,7 @@ class PackChecksumTest {
                 // CY13: the scanner templates are pack files in a subfolder
                 "templates/bank_statement/standard.yaml",
                 "templates/invoice/standard.yaml",
+                "templates/nra_income_statement/standard.yaml",
                 "templates/payroll/standard.yaml",
                 "templates/sb_45_1/generic.example.yaml",
                 "templates/sb_45_1/label_value.yaml",

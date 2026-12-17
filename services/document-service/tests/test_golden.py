@@ -10,6 +10,7 @@ def test_set_has_every_group_and_type(golden_report):
     assert set(golden_report["by_group"]) == {"clean_pdf", "clean_image", "degraded_image"}
     assert set(golden_report["by_doc_type"]) == {
         "sb_45_1", "sb_45_5", "smetka_izplateni_sumi", "invoice", "bank_statement", "payroll",
+        "nra_income_statement",
         "unknown",
     }  # fmt: skip
     assert golden_report["overall"]["errors"] == 0
