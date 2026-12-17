@@ -10,9 +10,10 @@ import pytest
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from docscan import pipeline, samples
+from docscan import pipeline
 from docscan.pipeline import ScanError, scan
-from docscan.samples import make_document, make_unknown, render_image
+from docscan_bg import samples
+from docscan_bg.samples import make_document, make_unknown, render_image
 
 from .conftest import FIXTURES
 

@@ -3,7 +3,7 @@
 import json
 
 from docscan import golden
-from docscan.samples import generate_set
+from docscan_bg.samples import generate_set
 
 
 def test_set_has_every_group_and_type(golden_report):

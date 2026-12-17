@@ -94,7 +94,7 @@ async def test_job_that_arrives_before_queued_is_committed_is_still_scanned(
 
 
 async def test_photo_flow_serves_the_straightened_page(client, comps, worker, token):
-    from docscan.samples import make_document, make_variant, render_image
+    from docscan_bg.samples import make_document, make_variant, render_image
 
     base = make_document("sb_45_5", "standard", seed=5, index=0)
     data, ctype = make_variant(render_image(base.pdf), "rot_m5_photo", "t")
@@ -110,7 +110,7 @@ async def test_photo_flow_serves_the_straightened_page(client, comps, worker, to
 
 
 async def test_unknown_document_is_reported_not_guessed(client, comps, worker, token):
-    from docscan.samples import make_unknown
+    from docscan_bg.samples import make_unknown
 
     tok = token("alice")
     doc_id = await upload(client, tok, make_unknown("prose", 5, 0).pdf)
@@ -314,7 +314,7 @@ async def test_corrupt_file_fails_without_retry(client, comps, worker, token):
 
 # ------------------------------------------------------------------------- delete and retention
 async def test_delete_removes_object_pages_and_rows(client, comps, worker, token):
-    from docscan.samples import make_document, make_variant, render_image
+    from docscan_bg.samples import make_document, make_variant, render_image
 
     base = make_document("sb_45_5", "standard", seed=5, index=0)
     data, ctype = make_variant(render_image(base.pdf), "blur", "t")

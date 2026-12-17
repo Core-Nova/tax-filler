@@ -5,9 +5,9 @@ import cv2
 import numpy as np
 import pytest
 
-from docscan import identifiers as ids
-from docscan import samples
-from docscan.samples import (
+from docscan_bg import identifiers as ids
+from docscan_bg import samples
+from docscan_bg.samples import (
     LAYOUTS,
     VARIANTS,
     fmt_money,

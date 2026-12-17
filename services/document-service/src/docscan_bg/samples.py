@@ -1,6 +1,6 @@
 """Synthetic test documents: obviously fake people and companies, valid-checksum identifiers.
 
-    python -m docscan.samples --out <dir> [--count N] [--seed S]
+    python -m docscan_bg.samples --out <dir> [--count N] [--seed S]
 
 Every document is drawn once as a born-digital PDF (reportlab, real text layer) and rendered to
 an image with pypdfium2; the image is then degraded (rotation, blur, shadow, JPEG noise,

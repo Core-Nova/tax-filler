@@ -7,10 +7,10 @@ import unicodedata
 
 import pdfplumber
 
+from .adapters import current_adapter
 from .words import PageWords, Word
 
 MIN_WORDS = 15
-MIN_SCRIPT_RATIO = 0.9  # share of letters that are Cyrillic or Latin
 MAX_GARBLED_RATIO = 0.05  # share of words with replacement chars or unmapped glyph ids
 
 
@@ -45,29 +45,23 @@ def page_count(pdf_bytes: bytes) -> int:
 
 
 def has_usable_text_layer(pages: list[PageWords]) -> bool:
-    """Enough words, and the letters are mostly real Cyrillic/Latin (not a broken font map)."""
+    """Enough words, and the letters are mostly in the country's scripts (not a broken font map);
+    the scripts and the share come from the scanner adapter (BG: Cyrillic or Latin, 0.9)."""
     words = [w for p in pages for w in p.words]
     if len(words) < MIN_WORDS:
         return False
     garbled = sum(1 for w in words if "�" in w.text or "(cid:" in w.text)
     if garbled / len(words) > MAX_GARBLED_RATIO:
         return False
+    adapter = current_adapter()
     letters = known = 0
     for w in words:
         for ch in w.text:
             if ch.isalpha():
                 letters += 1
-                if _is_cyrillic(ch) or _is_latin(ch):
+                if adapter.is_known_letter(ch):
                     known += 1
-    return letters > 0 and known / letters >= MIN_SCRIPT_RATIO
-
-
-def _is_cyrillic(ch: str) -> bool:
-    return "Ѐ" <= ch <= "ӿ"
-
-
-def _is_latin(ch: str) -> bool:
-    return ch.isascii() or "À" <= ch <= "ɏ"
+    return letters > 0 and known / letters >= adapter.min_script_ratio
 
 
 def _clamp(v: float) -> float:

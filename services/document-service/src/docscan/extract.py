@@ -6,12 +6,11 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
-from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from . import identifiers as ids
+from .adapters import ScannerAdapter, current_adapter
 from .fuzzy import Match, find_in_lines, normalise
+from .iban import is_valid_iban, normalise_iban
 from .templates import FieldSpec, OcrHints, Template
 from .words import PageWords, Word, group_lines, union_bbox
 
@@ -23,24 +22,14 @@ F_EMPTY_BOX = 0.85  # an unticked checkbox is "absence of a mark": never high co
 VERIFIED_CAP = 0.89  # OCR values nothing independently confirms stay below the 0.9 line
 
 MONEY_RE = re.compile(r"-?\d{1,3}(?:[  ]\d{3})+(?:[.,]\d{1,2})?(?!\d)|-?\d+(?:[.,]\d{1,2})?")
+# Country-neutral defaults; identifier types and ``date`` come from the scanner adapter.
 DEFAULT_PATTERNS: dict[str, re.Pattern[str]] = {
     "money": MONEY_RE,
-    "egn": re.compile(r"\b\d{10}\b"),
-    "personal_id": re.compile(r"\b\d{10}\b"),
-    "eik": re.compile(r"\b\d{13}\b|\b\d{9}\b"),
     "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{2,4}){3,8}\b"),
     "year": re.compile(r"\b(?:19|20)\d{2}\b"),
-    "date": re.compile(r"\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b"),
 }
 _BOX_RE = re.compile(r"[\[\(I|l]\s*([XxХх×✓✔☑]?)\s*[\]\)I|l]")
-_NUMERIC_TOKEN_CHARS = set("0123456789,.-/") | set(ids._DIGIT_LOOKALIKES)
-_ID_LENGTHS = {"egn": (10,), "personal_id": (10,), "eik": (9, 13)}
-# personal_id: the "ЕГН/ЛН/ЛНЧ" box of the NRA forms, valid as either checksum
-_ID_VALIDATORS = {
-    "egn": ids.is_valid_egn,
-    "personal_id": ids.is_valid_personal_id,
-    "eik": ids.is_valid_eik,
-}
+_NUMERIC_CHARS = frozenset("0123456789,.-/")
 
 Reread = Callable[[int, tuple[float, float, float, float], OcrHints], list[Word]]
 
@@ -182,49 +171,35 @@ def find_anchor(
 
 
 def parse_money(text: str) -> str | None:
-    s = text.replace(" ", " ").replace("−", "-").strip()
-    neg = s.startswith("-")
-    s = re.sub(r"[^\d,.]", "", s).strip(",.")  # drops currency text such as "лв."
-    if not s or not any(c.isdigit() for c in s):
-        return None
-    last = max(s.rfind(","), s.rfind("."))
-    if last == -1:
-        whole, frac = s, ""
-    else:
-        tail = s[last + 1 :]
-        if s.count(s[last]) > 1:  # the same separator repeats: all are thousands separators
-            whole, frac = re.sub(r"[,.]", "", s), ""
-        else:
-            whole, frac = re.sub(r"[,.]", "", s[:last]), tail
-    try:
-        d = Decimal(f"{whole or '0'}.{frac or '0'}")
-    except InvalidOperation:
-        return None
-    return f"{-d if neg else d:.2f}"
+    """An amount in the format of the current country (``ScannerAdapter.parse_number``)."""
+    return current_adapter().parse_number(text)
 
 
 def parse_date(text: str) -> tuple[str | None, bool]:
-    m = re.match(r"^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$", text.strip())
-    if not m:
-        return None, False
-    d, mo, y = (int(g) for g in m.groups())
-    try:
-        return date(y, mo, d).isoformat(), True
-    except ValueError:
-        return f"{y:04d}-{mo:02d}-{d:02d}", False
+    """A date in the format of the current country (``ScannerAdapter.parse_date``)."""
+    return current_adapter().parse_date(text)
+
+
+def _default_pattern(field_type: str, adapter: ScannerAdapter) -> re.Pattern[str]:
+    if field_type in adapter.identifiers:
+        return adapter.identifiers[field_type].pattern
+    if field_type == "date":
+        return adapter.date_pattern
+    return DEFAULT_PATTERNS[field_type]
 
 
 def _numeric_fix(text: str) -> tuple[str, bool]:
     """Replace OCR lookalike letters inside tokens that are otherwise numeric (e.g. ``2О24``)."""
+    lookalikes = current_adapter().digit_lookalikes
     changed = False
     out = []
     for tok in re.split(r"(\s+)", text):
         if (
             any(c.isdigit() for c in tok)
-            and all(c in _NUMERIC_TOKEN_CHARS for c in tok)
-            and any(c in ids._DIGIT_LOOKALIKES for c in tok)
+            and all(c in _NUMERIC_CHARS or c in lookalikes for c in tok)
+            and any(c in lookalikes for c in tok)
         ):
-            fixed = "".join(ids._DIGIT_LOOKALIKES.get(c, c) for c in tok)
+            fixed = "".join(lookalikes.get(c, c) for c in tok)
             out.append(fixed)
             changed = True
         else:
@@ -255,7 +230,8 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
         return _parse_text(spec, text, spans)
     if t == "checkbox":
         return _parse_checkbox(text, words)
-    if t in _ID_VALIDATORS:
+    adapter = current_adapter()
+    if t in adapter.identifiers:
         return _parse_id(spec, text, spans)
     if t == "iban":
         return _parse_iban(spec, text, spans)
@@ -264,7 +240,7 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
     if changed:
         # offsets are unchanged: lookalike substitution is one character for one character
         text = fixed
-    pattern = spec.regex or DEFAULT_PATTERNS[t]
+    pattern = spec.regex or _default_pattern(t, adapter)
     m = pattern.search(text)
     if not m:
         return None
@@ -328,16 +304,17 @@ def _parse_checkbox(text: str, words: list[Word]) -> _Parsed | None:
 
 
 def _id_candidates(spec: FieldSpec, text: str, spans) -> list[tuple[str, list[Word]]]:
-    pattern = spec.regex or DEFAULT_PATTERNS[spec.type]
+    adapter = current_adapter()
+    rule = adapter.identifiers[spec.type]
+    pattern = spec.regex or rule.pattern
     out = [(m.group(0), _span_words(spans, m.start(), m.end())) for m in pattern.finditer(text)]
     if out:
         return out
-    lengths = _ID_LENGTHS[spec.type]
     loose = []
     for _, _, w in spans:
         compact = re.sub(r"[\s.\-]", "", w.text)
-        if len(compact) in lengths and all(
-            c.isdigit() or c in ids._DIGIT_LOOKALIKES for c in compact
+        if len(compact) in rule.lengths and all(
+            c.isdigit() or c in adapter.digit_lookalikes for c in compact
         ):
             loose.append((w.text, [w]))
     return loose
@@ -347,10 +324,11 @@ def _parse_id(spec: FieldSpec, text: str, spans) -> _Parsed | None:
     cands = _id_candidates(spec, text, spans)
     if not cands:
         return None
-    validator = _ID_VALIDATORS[spec.type]
+    adapter = current_adapter()
+    validator = adapter.identifiers[spec.type].validate
     scored = []
     for raw, used in cands:
-        rep = ids.repair_digits(raw, validator)
+        rep = adapter.repair_digits(raw, validator)
         scored.append((not rep.valid, rep, raw, used))
     scored.sort(key=lambda t: t[0])  # stable: first valid candidate wins, else the first one
     _, rep, raw, used = scored[0]
@@ -368,40 +346,21 @@ def _parse_id(spec: FieldSpec, text: str, spans) -> _Parsed | None:
     return p
 
 
-_CYR_TO_LAT = str.maketrans("ВСЕТНАКМОРХ", "BCETHAKMOPX")
-_FOLD_VARIANTS = (
-    ("raw", None),
-    ("cyrillic_to_latin_s", {ord("З"): "S", ord("з"): "S", **_CYR_TO_LAT}),
-    ("cyrillic_to_latin_3", {ord("З"): "3", ord("з"): "3", **_CYR_TO_LAT}),
-)
-
-
-def _iban_digit_repair(value: str) -> str | None:
-    if len(value) == 22 and value[0] == "B":
-        value = "BG" + value[2:]  # OCR reads the G of BG as C or 6; mod-97 still has to pass
-    if not (value.startswith("BG") and len(value) == 22):
-        return None
-    chars = list(value)
-    for i in (2, 3, *range(8, 14)):
-        chars[i] = ids._DIGIT_LOOKALIKES.get(chars[i], chars[i])
-    fixed = "".join(chars)
-    return fixed if ids.is_valid_iban(fixed) else None
-
-
 def _parse_iban(spec: FieldSpec, text: str, spans) -> _Parsed | None:
-    """Raw text first; then Cyrillic lookalikes folded to Latin; then digit-position lookalike
-    repair. A repaired value is accepted only if the mod-97 check passes."""
+    """Raw text first; then the adapter's lookalike folds (for BG, Cyrillic to Latin); then its
+    digit-position lookalike repair. A repaired value is accepted only if mod-97 passes."""
+    adapter = current_adapter()
     pattern = spec.regex or DEFAULT_PATTERNS["iban"]
     first: _Parsed | None = None
-    for name, table in _FOLD_VARIANTS:
+    for name, table in adapter.iban_fold_variants:
         folded = text if table is None else text.translate(table)  # 1:1, offsets preserved
         m = pattern.search(folded)
         if not m:
             continue
         raw = text[m.start() : m.end()]
-        value = ids.normalise_iban(m.group(0))
+        value = normalise_iban(m.group(0))
         used = _span_words(spans, m.start(), m.end())
-        if ids.is_valid_iban(value):
+        if is_valid_iban(value):
             p = _Parsed(value, raw.strip(), used)
             if name == "raw":
                 p.checks.append({"name": "iban_mod97", "status": "passed"})
@@ -409,7 +368,7 @@ def _parse_iban(spec: FieldSpec, text: str, spans) -> _Parsed | None:
                 p.factor, p.repaired = F_REPAIRED, True
                 p.checks.append({"name": "iban_mod97", "status": "repaired"})
             return p
-        fixed = _iban_digit_repair(value)
+        fixed = adapter.repair_iban(value)
         if fixed:
             p = _Parsed(fixed, raw.strip(), used, factor=F_REPAIRED, repaired=True)
             p.checks.append({"name": "iban_mod97", "status": "repaired"})
@@ -444,7 +403,7 @@ def _apply_reread(
     if p2 is None:
         return p, conf
     conf2 = round(_base_conf(p2.words) * p2.factor, 4)
-    if spec.type in _ID_LENGTHS or spec.type == "iban":
+    if spec.type in current_adapter().identifiers or spec.type == "iban":
         if not p.valid and p2.valid:
             p2.checks.append({"name": "reread", "status": "fixed"})
             return p2, min(conf2, 0.85)

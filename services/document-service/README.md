@@ -1,7 +1,8 @@
 # document-service
 
 Rule-based document scanning (Python 3.12, FastAPI API plus a NATS worker): OCR, form identification and
-field extraction with no LLM and no cloud OCR. Package `docscan` in `src/docscan`, templates in
+field extraction with no LLM and no cloud OCR. Country-neutral core `docscan` in `src/docscan`, the Bulgarian
+scanner adapter `docscan_bg` in `src/docscan_bg` (see [Country adapters](#country-adapters)), templates in
 `templates/`. Port 8085. Contract and rules: [SKILL.md](SKILL.md); API:
 [contracts/openapi/document.yaml](../../contracts/openapi/document.yaml); flow:
 [documents contract](../../contracts/documents/README.md).
@@ -38,7 +39,7 @@ fields against (no files are kept in this repository; see
 - declarations образец 2005 and 2006 (2025): `nra.bg/wps/portal/nra/documents/documents_priority/53a41081-4fe6-497e-8252-553ab9caef26`
   and `…/7e48fdab-02ac-4aab-932d-9327c29b10ca`.
 
-The `sb_45_1` templates (version 2) and their synthetic samples (`docscan.samples`) follow the 2025 certificate: the
+The `sb_45_1` templates (version 2) and their synthetic samples (`docscan_bg.samples`) follow the 2025 certificate: the
 official anchors ("ЕИК/Служебен № от регистъра на НАП", "Облагаем доход", "Удържани по реда на КСО и ЗЗО", "Авансов
 данък по чл. 42 от ЗДДФЛ", rows 6 and 20), the main-employer box as `main_employer`, `tax_total` (row 20) apart from
 `advance_tax` (column 9), the person's number as type `personal_id` (ЕГН or ЛНЧ), and checks with one unit of tolerance,
@@ -53,6 +54,31 @@ The payers' templates (DX06, DX08) follow the 2019 samples: `sb_45_5/standard.ya
 payer box, titles, notes and rows (one to three filled columns; slips at 10, 25, 40 and 60%, rent slips without rows 5
 and 6). Golden set (seed 42): classification 100% in every group, fields 100% on clean PDFs, 0 wrong values with high
 confidence.
+
+## Country adapters
+
+Since CY12 the scanner is split into a country-neutral core and one adapter per country, both packages of this one
+distribution (`pyproject.toml` builds `src/docscan` and `src/docscan_bg`):
+
+- `docscan` (the core, "docscan-core" in the design): imaging, text layer, OCR call, word boxes, fuzzy matching,
+  classification, extraction, checks, generic IBAN mod-97 (`docscan.iban`) and amount parsing (`docscan.numbers`).
+  `docscan/adapters.py` defines the `ScannerAdapter` protocol: `country`, `ocr_languages`, `min_script_ratio`,
+  `digit_lookalikes`, `identifiers` (template field type to `IdentifierRule`: pattern, lengths, validator),
+  `date_pattern`, `iban_fold_variants`, `fold_text`, `is_known_letter`, `parse_date`, `parse_number`, `repair_digits`,
+  `repair_iban`, `template_dir` and `generate_samples` (the synthetic golden set).
+- `docscan_bg`: ЕГН, ЛНЧ, ЕИК and BG IBAN rules (`identifiers.py`), Cyrillic and Latin lookalike folding, d.m.yyyy
+  dates and the Cyrillic/Latin script check (`text.py`), OCR languages `bul+eng`, the synthetic samples
+  (`samples.py`, `uv run python -m docscan_bg.samples --out <dir>`) and `adapter.py` (`BulgarianScannerAdapter`).
+
+Adapters are found only through the entry point group `taxfiller.scanner_adapters` (name = country code, value = a
+zero-argument callable returning the adapter; `BG = "docscan_bg.adapter:BulgarianScannerAdapter"`). The registry loads
+them sorted by country; a duplicate country, a name that is not a country code, an object that is not a
+`ScannerAdapter` or a country that does not match its name is an `AdapterError`, and asking for a country with no
+adapter is `UnknownCountryError` naming the installed ones. A process scans for one country: `SCAN_COUNTRY` (default
+`BG`); `docscan.adapters.use_adapter(...)` overrides it in tests and tools. The core never imports an adapter package:
+`tests/test_adapters.py` checks every core module's imports (AST), and import-linter has the same contract. Templates
+stay in `templates/` until CY13 moves them into the rule packs. After changing entry points run `uv sync` (they are
+package metadata).
 
 ## Run, test (from `services/document-service`)
 
@@ -92,7 +118,8 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
 (AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),
-`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`.
+`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`. Read by the scanner itself (`src/docscan/adapters.py`):
+`SCAN_COUNTRY` (`BG`), the country whose scanner adapter this process loads.
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)

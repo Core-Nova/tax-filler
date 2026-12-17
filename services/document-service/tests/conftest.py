@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from docscan.golden import evaluate
-from docscan.samples import generate_set
 from docscan.words import Word
+from docscan_bg.samples import generate_set
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

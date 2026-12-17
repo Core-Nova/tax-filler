@@ -18,6 +18,15 @@ output. Note: Tesseract's default LSTM recogniser is a small local neural
 network. If that is ruled out, switch to the legacy engine (`--oem 0`, needs the
 legacy `tessdata` files) and expect lower accuracy on photos.
 
+## Core and country adapters (CY12)
+
+`docscan` is the country-neutral core; everything that depends on the country goes through the `ScannerAdapter`
+protocol (`docscan/adapters.py`) of the adapter for `SCAN_COUNTRY` (default `BG`), found through the entry point group
+`taxfiller.scanner_adapters`. `docscan_bg` holds the Bulgarian rules (identifiers, lookalike folding, dates, OCR
+languages, script check, synthetic samples). Rules: the core never imports `docscan_<cc>` (AST test and import-linter);
+a new country is a new `docscan_<cc>` package plus one entry point, with no change to the core. Details:
+[README, Country adapters](README.md#country-adapters).
+
 ## Contracts
 
 - [openapi/document.yaml](../../contracts/openapi/document.yaml): upload, scan and page images
@@ -93,7 +102,7 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
    warp; deskew (Hough / projection profile); orientation via Tesseract OSD;
    illumination normalisation; adaptive (Sauvola) binarisation; upscale to
    ~300 DPI equivalent.
-4. **OCR:** Tesseract `-l bul+eng`, page segmentation mode chosen by template
+4. **OCR:** Tesseract `-l` with the adapter's languages (BG `bul+eng`), page segmentation mode chosen by template
    hint after classification (first pass PSM 3; field re-reads PSM 7 with a
    character whitelist, e.g. digits and comma for amounts).
 5. **Classify:** for each template compute
@@ -103,7 +112,7 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 6. **Extract:** per template field — locate the anchor label, take the value from
    the declared relative region, apply regex and type parsing. Tables: detect
    ruling lines or column x-positions from the header row.
-7. **Validate:** type checks, `bg-identifiers-and-validation` checksums with
+7. **Validate:** type checks, the adapter's identifier checksums (BG: `bg-identifiers-and-validation`) with
    single-substitution repair, template-declared arithmetic rules, cross-page
    consistency. Field confidence = OCR confidence × validation factor.
 8. **Publish:** `document.extracted` with `doc_type`, `template_version`,
@@ -135,7 +144,7 @@ expected output in `golden/<doc_type>/<layout>/`. See
   and purchase invoices: the side is chosen when the file is sorted), `bank_statement` (holder, IBAN, period, opening,
   debit, credit, closing; check closing = opening + credit − debit; movements are not read) and `payroll` (employer,
   EIK, month, head count, gross, contributions, tax, net; check net = gross − contributions − tax). Each is one
-  synthetic `standard` layout from `docscan.samples` (made-up companies, TEST IBANs); a real supplier's or bank's
+  synthetic `standard` layout from `docscan_bg.samples` (made-up companies, TEST IBANs); a real supplier's or bank's
   layout needs its own template and samples. Name labels are "Наименование на …" so they never fuzzy-match the
   "ЕИК на …" lines.
 

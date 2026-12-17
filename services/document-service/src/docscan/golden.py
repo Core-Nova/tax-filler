@@ -2,11 +2,12 @@
 
     python -m docscan.golden [--dir DIR] [--count N] [--seed S] [--workers W] [--json]
 
-Without --dir a fresh synthetic set is generated into a temporary directory (the set is cheap to
-regenerate and deterministic, so it is not committed; see tests/fixtures for the small fixtures
-that are). Reports, per doc type and per input group (clean text-layer PDFs, clean images,
-degraded images): classification accuracy, field accuracy, and the rate of WRONG VALUE WITH HIGH
-CONFIDENCE (confidence >= 0.9 but value != expected), the metric that matters most.
+Without --dir a fresh synthetic set (the scanner adapter's ``generate_samples``) is generated
+into a temporary directory (the set is cheap to regenerate and deterministic, so it is not
+committed; see tests/fixtures for the small fixtures that are). Reports, per doc type and per
+input group (clean text-layer PDFs, clean images, degraded images): classification accuracy, field
+accuracy, and the rate of WRONG VALUE WITH HIGH CONFIDENCE (confidence >= 0.9 but value !=
+expected), the metric that matters most.
 """
 
 from __future__ import annotations
@@ -22,8 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .adapters import current_adapter
 from .pipeline import ScanResult, scan
-from .samples import generate_set
 
 HIGH_CONFIDENCE = 0.9
 GROUPS = ("clean_pdf", "clean_image", "degraded_image")
@@ -192,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         report = evaluate(args.dir, args.workers)
     else:
         with tempfile.TemporaryDirectory(prefix="docscan-golden-") as tmp:
-            generate_set(Path(tmp), args.count, args.seed)
+            current_adapter().generate_samples(Path(tmp), args.count, args.seed)
             report = evaluate(Path(tmp), args.workers)
     print(json.dumps(report, ensure_ascii=False, indent=1) if args.json else format_report(report))
     return 1 if report["overall"]["wrong_high_confidence"] else 0

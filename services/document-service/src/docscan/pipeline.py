@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import cv2
@@ -13,6 +14,7 @@ import numpy as np
 import pypdfium2 as pdfium
 
 from . import imaging, ocr, textlayer
+from .adapters import current_adapter
 from .checks import CheckOutcome, corroborated_fields, run_checks
 from .classify import UNKNOWN, Classification, classify
 from .extract import ExtractResult, FieldResult, cap_unverified, extract
@@ -74,9 +76,14 @@ class ScanResult:
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=2)
 
 
-@lru_cache(maxsize=1)
 def default_templates() -> tuple[Template, ...]:
-    return tuple(load_templates())
+    """The templates of the current country (``ScannerAdapter.template_dir``), loaded once."""
+    return _templates_in(current_adapter().template_dir())
+
+
+@lru_cache(maxsize=4)
+def _templates_in(directory: Path) -> tuple[Template, ...]:
+    return tuple(load_templates(directory))
 
 
 def sniff(data: bytes) -> str:

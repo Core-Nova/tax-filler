@@ -1,6 +1,6 @@
 from docscan import textlayer
-from docscan.samples import make_document, make_unknown
 from docscan.words import PageWords
+from docscan_bg.samples import make_document, make_unknown
 
 from .conftest import word
 

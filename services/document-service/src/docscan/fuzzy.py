@@ -1,7 +1,8 @@
 """Fuzzy phrase matching over word lines, tolerant of OCR noise.
 
-Normalisation folds case, drops punctuation and maps Latin lookalikes to Cyrillic so mixed-script
-OCR output compares equal. Digits are expensive to edit, so "ал. 1" never matches "ал. 4".
+Normalisation folds case, drops punctuation and folds lookalike letters with the scanner adapter
+(for BG, Latin lookalikes to Cyrillic) so mixed-script OCR output compares equal. Digits are
+expensive to edit, so "ал. 1" never matches "ал. 4".
 """
 
 from __future__ import annotations
@@ -10,14 +11,14 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
+from .adapters import current_adapter
 from .words import Word
 
-_LATIN_TO_CYR = str.maketrans("aeopcxykmht", "аеорсхукмнт")
 DIGIT_COST = 3
 
 
 def normalise(text: str) -> str:
-    t = unicodedata.normalize("NFC", text).casefold().translate(_LATIN_TO_CYR)
+    t = current_adapter().fold_text(unicodedata.normalize("NFC", text).casefold())
     return "".join(ch for ch in t if ch.isalnum())
 
 

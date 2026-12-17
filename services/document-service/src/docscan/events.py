@@ -34,6 +34,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "case.data_accessed": 1,
     "case.answered": 1,
     "case.documents_started": 1,
+    "case.documents_requested": 1,
     "case.proposal_confirmed": 1,
     "case.review_opened": 1,
     "case.prepared": 1,

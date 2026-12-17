@@ -18,8 +18,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from docscan.api.app import Components, build_components, create_app
 from docscan.api.auth import TokenVerifier
 from docscan.api.config import Settings
-from docscan.samples import SampleDoc, make_document
 from docscan.worker import Worker
+from docscan_bg.samples import SampleDoc, make_document
 
 ISSUER = "http://issuer.test"
 AUDIENCE = "taxfiller-api"

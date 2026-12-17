@@ -2,8 +2,8 @@ import pytest
 
 from docscan import textlayer
 from docscan.classify import UNKNOWN, classify, score_template
-from docscan.samples import LAYOUTS, make_document, make_unknown
 from docscan.templates import load_templates
+from docscan_bg.samples import LAYOUTS, make_document, make_unknown
 
 TEMPLATES = load_templates()
 

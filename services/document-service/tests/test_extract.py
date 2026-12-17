@@ -14,9 +14,9 @@ from docscan.extract import (
     parse_value,
     region_words,
 )
-from docscan.samples import make_iban
 from docscan.templates import FieldSpec, OcrHints, parse_template
 from docscan.words import PageWords, group_lines
+from docscan_bg.samples import make_iban
 
 from .conftest import word
 from .test_templates import GOOD

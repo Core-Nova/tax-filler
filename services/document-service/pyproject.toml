@@ -23,6 +23,11 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
 ]
 
+# Scanner adapters per country (CY12): the name is the country code, the value a zero-argument
+# callable returning a docscan.adapters.ScannerAdapter. The core finds them only through this group.
+[project.entry-points."taxfiller.scanner_adapters"]
+BG = "docscan_bg.adapter:BulgarianScannerAdapter"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
@@ -35,7 +40,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/docscan"]
+# docscan is the country-neutral core, docscan_bg the Bulgarian adapter (one distribution).
+packages = ["src/docscan", "src/docscan_bg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -72,7 +78,7 @@ max-nested-blocks = 3
 "src/docscan/api/service.py" = ["PLR0913", "PLR1702"]
 "src/docscan/checks.py" = ["PLR1702"]
 "src/docscan/fuzzy.py" = ["PLR1702"]
-"src/docscan/samples.py" = ["PLR0913"]
+"src/docscan_bg/samples.py" = ["PLR0913"]
 "src/docscan/templates.py" = ["PLR0913"]
 "src/docscan/textlayer.py" = ["PLR1702"]
 "src/docscan/worker.py" = ["PLR0913"]
@@ -86,8 +92,14 @@ max-nested-blocks = 3
 # parentheses) do not exist yet; the contracts start to bite after W11 creates the packages.
 # Run: uv run --with import-linter lint-imports
 [tool.importlinter]
-root_package = "docscan"
+root_packages = ["docscan", "docscan_bg"]
 include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "the scanner core never imports a country adapter (CY12)"
+type = "forbidden"
+source_modules = ["docscan"]
+forbidden_modules = ["docscan_bg"]
 
 [[tool.importlinter.contracts]]
 name = "api > services > repositories"

@@ -14,11 +14,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .adapters import current_adapter
 from .templates import OcrHints
 from .words import PageWords, Word
 
 WINDOWS_DEFAULT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-DEFAULT_LANG = "bul+eng"
 TIMEOUT_S = 120
 # The repo tessdata dir has no configs/ folder, so ask for TSV output via the variable.
 _TSV = ("-c", "tessedit_create_tsv=1")
@@ -95,10 +95,10 @@ def parse_tsv(tsv: str, page: int, width: int, height: int) -> list[Word]:
     return words
 
 
-def ocr_page(
-    img: np.ndarray, page: int = 0, *, lang: str = DEFAULT_LANG, psm: int = 3
-) -> PageWords:
-    """Full-page OCR of a prepared (grayscale or BGR) image."""
+def ocr_page(img: np.ndarray, page: int = 0, *, lang: str | None = None, psm: int = 3) -> PageWords:
+    """Full-page OCR of a prepared (grayscale or BGR) image; ``lang`` defaults to the scanner
+    adapter's OCR languages."""
+    lang = lang or current_adapter().ocr_languages
     h, w = img.shape[:2]
     tsv = _run(["-l", lang, "--psm", str(psm), "--oem", "1", *_TSV], _png(img))
     return PageWords(number=page, words=parse_tsv(tsv, page, w, h), source="ocr")
@@ -110,10 +110,11 @@ def ocr_region(
     hints: OcrHints,
     page: int = 0,
     *,
-    lang: str = DEFAULT_LANG,
+    lang: str | None = None,
 ) -> list[Word]:
     """Re-read one region (normalised bbox) with the template's PSM and character whitelist.
     Returned words carry page coordinates, not crop coordinates."""
+    lang = lang or current_adapter().ocr_languages
     h, w = img.shape[:2]
     x0, y0, x1, y1 = bbox
     px0, py0, px1, py1 = int(x0 * w), int(y0 * h), int(np.ceil(x1 * w)), int(np.ceil(y1 * h))

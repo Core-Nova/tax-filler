@@ -1,4 +1,5 @@
-"""Checksum rules for Bulgarian identifiers, and single-substitution repair of OCR misreads.
+"""Checksum rules for Bulgarian identifiers, and single-substitution repair of OCR misreads
+(moved from docscan.identifiers in CY12).
 
 Source: skills/tax-law/bg-identifiers-and-validation. Mirrors libs/validation (Kotlin);
 the two implementations are kept in step by shared test vectors.
@@ -7,12 +8,20 @@ the two implementations are kept in step by shared test vectors.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from datetime import date
+
+from docscan.adapters import Repair
+from docscan.iban import iban_mod97 as _iban_mod97
+from docscan.iban import is_valid_iban, normalise_iban
+
+__all__ = [
+    "Repair", "egn_birth_date", "egn_check_digit", "is_bulgarian_iban", "is_valid_egn",
+    "is_valid_eik", "is_valid_iban", "is_valid_lnch", "is_valid_personal_id", "normalise_iban",
+    "repair_digits",
+]  # fmt: skip
 
 _EGN_WEIGHTS = (2, 4, 8, 5, 10, 9, 7, 3, 6)
 _LNCH_WEIGHTS = (21, 19, 17, 13, 11, 9, 7, 3, 1)
-_IBAN_SHAPE = re.compile(r"^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$")
 _IBAN_BG = re.compile(r"^BG[0-9]{2}[A-Z]{4}[0-9]{6}[A-Z0-9]{8}$")
 
 # Lookalikes an OCR engine confuses in digit strings (Cyrillic and Latin letters for digits).
@@ -95,33 +104,9 @@ def is_valid_eik(value: str) -> bool:
     return False
 
 
-def normalise_iban(value: str) -> str:
-    return value.replace(" ", "").upper()
-
-
-def _iban_mod97(v: str) -> int:
-    rearranged = v[4:] + v[:4]
-    digits = "".join(c if c.isdigit() else str(ord(c) - ord("A") + 10) for c in rearranged)
-    return int(digits) % 97
-
-
-def is_valid_iban(value: str) -> bool:
-    v = normalise_iban(value)
-    return bool(_IBAN_SHAPE.match(v)) and _iban_mod97(v) == 1
-
-
 def is_bulgarian_iban(value: str) -> bool:
     v = normalise_iban(value)
     return bool(_IBAN_BG.match(v)) and _iban_mod97(v) == 1
-
-
-@dataclass(frozen=True)
-class Repair:
-    """Outcome of validating a digit identifier read by OCR."""
-
-    value: str
-    valid: bool
-    repaired: bool
 
 
 def repair_digits(raw: str, is_valid) -> Repair:

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from docscan import imaging
-from docscan.samples import (
+from docscan_bg.samples import (
     make_document,
     perspective,
     render_image,

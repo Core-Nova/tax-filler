@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from docscan import ocr
-from docscan.samples import make_document, render_image
 from docscan.templates import OcrHints
+from docscan_bg.samples import make_document, render_image
 
 needs_tesseract = pytest.mark.skipif(
     not (shutil.which(ocr.tesseract_cmd()) or Path(ocr.tesseract_cmd()).exists()),

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from docscan import identifiers as ids
+from docscan_bg import identifiers as ids
 
 
 def test_egn_hand_checked_numbers():

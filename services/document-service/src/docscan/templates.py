@@ -11,10 +11,12 @@ from typing import Any
 
 import yaml
 
+from .adapters import current_adapter
 from .expr import Expr, ExprError, parse_expr
 
 REGIONS = ("right_of", "below", "same_line", "table_cell", "grid")
-TYPES = ("text", "money", "egn", "personal_id", "eik", "iban", "year", "date", "checkbox")
+# Country-neutral field types; identifier types (BG: egn, personal_id, eik) come from the adapter.
+CORE_TYPES = ("text", "money", "iban", "year", "date", "checkbox")
 NUMERIC_TYPES = ("money", "year")
 ZONES = ("top", "middle", "bottom")
 ON_FAIL = ("flag", "reject")
@@ -110,6 +112,11 @@ class Template:
     checks: tuple[CheckSpec, ...] = ()
     maps_to: dict[str, Any] = field(default_factory=dict)
     source: str = ""
+
+
+def field_types() -> tuple[str, ...]:
+    """The field types a template may use: the core ones and the adapter's identifier types."""
+    return (*CORE_TYPES, *current_adapter().identifiers)
 
 
 def default_templates_dir() -> Path:
@@ -293,8 +300,8 @@ def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
         if region not in REGIONS:
             problems.append(f"{where}.region: {region!r} not one of {', '.join(REGIONS)}")
         ftype = spec.get("type", "text")
-        if ftype not in TYPES:
-            problems.append(f"{where}.type: {ftype!r} not one of {', '.join(TYPES)}")
+        if ftype not in (types := field_types()):
+            problems.append(f"{where}.type: {ftype!r} not one of {', '.join(types)}")
         pattern = spec.get("pattern")
         if pattern is not None:
             try:
