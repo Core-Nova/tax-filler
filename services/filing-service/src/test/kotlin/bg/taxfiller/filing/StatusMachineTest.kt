@@ -2,8 +2,8 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.security.Scopes
-import bg.taxfiller.validation.Synthetic
 import com.fasterxml.jackson.databind.JsonNode
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder

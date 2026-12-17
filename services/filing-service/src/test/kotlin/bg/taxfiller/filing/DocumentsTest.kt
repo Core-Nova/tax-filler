@@ -1,11 +1,11 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.messaging.Bus
 import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.messaging.JdbcIdempotencyStore
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
-import bg.taxfiller.validation.Synthetic
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.shouldBe

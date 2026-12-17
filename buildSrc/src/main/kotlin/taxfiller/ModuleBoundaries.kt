@@ -81,11 +81,19 @@ private fun Project.runtimeOnlyViolations(projectPath: String, prefix: String?):
     return configurations.filter { it.name !in RUNTIME_ONLY_CONFIGURATIONS }.flatMap { configuration ->
         configuration.dependencies
             .withType<ProjectDependency>()
+            .filterNot { isTestConfiguration(configuration.name) && isTestFixtures(it) }
             .map { it.dependencyProject.path }
             .filter { it.startsWith(prefix) }
             .map { "$projectPath: configuration '${configuration.name}' compiles against adapter '$it' (use runtimeOnly)" }
     }
 }
+
+/**
+ * `testFixtures(project(...))`: the test fixtures of a module (CY11: the synthetic identities of a country adapter), which
+ * a service's tests may compile against; its production code still never does.
+ */
+private fun isTestFixtures(dependency: ProjectDependency): Boolean =
+    dependency.requestedCapabilities.any { it.name.endsWith("-test-fixtures") }
 
 
 /**

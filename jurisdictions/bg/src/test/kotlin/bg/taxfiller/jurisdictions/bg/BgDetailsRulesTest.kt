@@ -2,10 +2,11 @@ package bg.taxfiller.jurisdictions.bg
 
 import bg.taxfiller.jurisdiction.DetailFieldType
 import bg.taxfiller.jurisdiction.DetailsSchema
+import bg.taxfiller.jurisdiction.FieldProblem
 import bg.taxfiller.jurisdiction.IdentifierKind
 import bg.taxfiller.jurisdiction.JurisdictionPack
-import bg.taxfiller.validation.Lnch
-import bg.taxfiller.validation.Synthetic
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -19,7 +20,7 @@ class BgDetailsRulesTest {
     private val rules = BgDetailsRules()
     private val pack = TestPacks.bg2026
     private val synthetic = Synthetic()
-    private val lnch = (0..9).map { "123456789$it" }.first { Lnch.isValid(it) }
+    private val lnch = synthetic.lnch()
 
     @Test
     fun `the BG 2026 schema describes every details field filing-service accepts`() {
@@ -71,9 +72,9 @@ class BgDetailsRulesTest {
         problems.map { it.field to it.code } shouldContainExactlyInAnyOrder
             listOf(
                 "nickname" to "unknown_field",
-                "egn" to "invalid_personal_id",
+                "egn" to "invalid_egn",
                 "iban" to "iban_not_bulgarian",
-                "taxResidence" to "invalid_choice",
+                "taxResidence" to "invalid_residence",
                 "email" to "invalid_email",
                 "details.children.count" to "invalid_count",
                 "details.relief.home_repair" to "invalid_money",
@@ -96,22 +97,81 @@ class BgDetailsRulesTest {
         rules.validate(pack, mapOf("firstName" to "Име")).shouldBeEmpty()
         val many = List(21) { child(personalId = synthetic.egn(), birthDate = null) }
         rules.validate(pack, mapOf("children" to many)).map { it.field to it.code } shouldContainExactly
-            listOf("children" to "too_many_items")
+            listOf("children" to "too_many_children")
     }
 
     @Test
-    fun `a pack without details yaml is checked by key names as before`() {
-        val older = WithoutDetails(pack)
+    fun `a pack without details yaml is a deployment error`() {
+        shouldThrow<IllegalStateException> { rules.validate(WithoutDetails(pack), mapOf("firstName" to "Име")) }
+    }
+
+    @Test
+    fun `texts are reported with the codes of the details API`() {
+        val long = "а".repeat(101)
         val details =
             mapOf(
-                "egn" to synthetic.egn(),
-                "iban" to "BG00XXXX00000000000000",
-                "children" to listOf(mapOf("egn" to synthetic.egn()), mapOf("egn" to "123")),
-                "spouse_eik" to "",
+                "firstName" to "Ив4н",
+                "lastName" to long,
+                "address" to "ул. 1\u0007",
+                "email" to "a@b.c" + "c".repeat(260),
+                "repairedHome" to mapOf("settlement" to long, "street" to "у".repeat(201)),
+                "children" to listOf(child(personalId = synthetic.egn(), birthDate = null) + mapOf("role" to "uncle", "residence" to "XX")),
             )
-        rules.validate(older, details).map { it.field to it.code } shouldContainExactly
-            listOf("iban" to "invalid_iban", "children[1].egn" to "invalid_personal_id")
-        rules.validate(older, mapOf("name" to "x", "count" to 2)).shouldBeEmpty()
+        rules.validate(pack, details).map { it.field to it.code } shouldContainExactlyInAnyOrder
+            listOf(
+                "firstName" to "invalid_name",
+                "lastName" to "invalid_name",
+                "address" to "invalid_address",
+                "email" to "invalid_email",
+                "repairedHome.settlement" to "invalid_text",
+                "repairedHome.street" to "invalid_address",
+                "children[0].residence" to "invalid_residence",
+                "children[0].role" to "invalid_role",
+            )
+    }
+
+    @Test
+    fun `counts and amounts are whole, bounded and not negative`() {
+        val details =
+            mapOf(
+                "details" to
+                    mapOf(
+                        "children.count" to 21,
+                        "children.disabled_count" to 2L,
+                        "relief.home_repair" to "-5",
+                        "relief.voluntary_pension" to 12.5,
+                        "relief.donations.low" to true,
+                        "unknown.key" to "1",
+                        "relief.donations.mid" to "",
+                    ),
+            )
+        rules.validate(pack, details).map { it.field to it.code } shouldContainExactlyInAnyOrder
+            listOf(
+                "details.children.count" to "invalid_count",
+                "details.relief.home_repair" to "invalid_money",
+                "details.relief.donations.low" to "invalid_money",
+                "details.unknown.key" to "unknown_detail",
+            )
+    }
+
+    @Test
+    fun `the rules between fields - state care, disabled children and counts that disagree with the list`() {
+        rules.validate(pack, mapOf("details" to mapOf("children.count" to 1, "children.disabled_count" to "2"))) shouldContainExactly
+            listOf(FieldProblem("details.children.disabled_count", "exceeds_children_count"))
+        val inCare = child(personalId = synthetic.egn(), birthDate = null) + mapOf("notInStateCare" to false, "disabled" to true)
+        val details = mapOf("details" to mapOf("children.count" to 3, "children.disabled_count" to 1), "children" to listOf(inCare))
+        rules.validate(pack, details).map { it.field to it.code } shouldContainExactly
+            listOf("children[0].notInStateCare" to "child_in_state_care", "details.children.count" to "children_count_mismatch")
+    }
+
+    @Test
+    fun `a birth date is needed only next to a valid number that is not an EGN, and a blank group is not given`() {
+        val invalid = child(personalId = "1234567890", birthDate = null)
+        rules.validate(pack, mapOf("children" to listOf(invalid))).map { it.field to it.code } shouldContainExactly
+            listOf("children[0].personalId" to "invalid_egn")
+        val blankParent = child(personalId = synthetic.egn(), birthDate = null) + mapOf("otherParent" to mapOf("firstName" to " "))
+        rules.validate(pack, mapOf("children" to listOf(blankParent), "spouse" to mapOf("firstName" to null))).shouldBeEmpty()
+        rules.validate(pack, mapOf("egn" to " ${synthetic.egn().chunked(5).joinToString(" ")} ")).shouldBeEmpty()
     }
 
     private fun child(
@@ -128,7 +188,7 @@ class BgDetailsRulesTest {
             "notInStateCare" to true,
         )
 
-    /** BG/2026 as a release before 2026.0.19 would show it: no `details.yaml`. */
+    /** BG/2026 as a release before 2026.0.19 shows it: no `details.yaml`. */
     private class WithoutDetails(
         private val pack: JurisdictionPack,
     ) : JurisdictionPack by pack {

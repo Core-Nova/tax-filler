@@ -73,6 +73,26 @@ class PackChecksumTest {
     }
 
     @Test
+    fun `the checksum of the shipped 2025 pack covers every pack file, the details schema too (CY11)`() {
+        val expected =
+            listOf(
+                "deadlines.yaml",
+                "details.yaml",
+                "documents.yaml",
+                "form.yaml",
+                "messages.yaml",
+                "pack.yaml",
+                "parameters.yaml",
+                "questions.yaml",
+            ).map { name ->
+                name to
+                    checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2025/$name")) { "missing $name" }
+                        .use { it.readBytes() }
+            }
+        PackChecksum.of(PackPaths.of(2025)) shouldBe PackChecksum.of(expected)
+    }
+
+    @Test
     fun `history snapshots and the changelog are not part of the checksum`() {
         PackChecksum.isPackFile("questions.yaml") shouldBe true
         PackChecksum.isPackFile("templates/sb_45_1/label_value.yaml") shouldBe true

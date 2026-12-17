@@ -135,4 +135,6 @@ data class DeclarationsView(
     val case: TaxCase,
     val details: TaxpayerDetails,
     val whole: Boolean,
+    /** The scheme of each valid personal number of [details] (for example `egn`), from the country's adapter (CY11). */
+    val schemes: Map<String, String> = emptyMap(),
 )

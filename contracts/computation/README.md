@@ -317,7 +317,7 @@ never the value), 400 `malformed_request`. No income given is not an error: the 
   `expected` (selected result paths) and `status: engineering` until an accountant signs it off.
 - Property tests (H26): tax ≥ 0; more relief never raises tax; splitting an income item in two
   changes nothing; currency of every money value = pack currency.
-- No real people: identifiers in fixtures come from `packages/test-data` / `libs/validation` Synthetic.
+- No real people: identifiers in fixtures come from `packages/test-data` / jurisdictions/bg's test fixture `testing.Synthetic`.
 
 ## Decisions during build
 

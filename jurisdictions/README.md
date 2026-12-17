@@ -77,10 +77,11 @@ The others need a change of a service or a contract before a real second country
 8. **A country's worker image is build configuration.** document-service's Dockerfile has one `worker-<cc>` stage per
    country (OCR data, templates, `SCAN_COUNTRY`), and the cluster one Deployment per country (CY14): new stages, not new
    code. `DOCSCAN_PACKS` is a single root.
-9. **filing-service, the BFF and the client were not exercised** with XT (outside CY21). Since CY10 filing stores the
-   personal data as one sealed document described by the pack's `details.yaml`, but it still validates them with its
-   own Bulgarian code (`DetailsValidator`), and the client's details screen is still the Bulgarian one (not rendered
-   from `details.yaml`). XT has no `details.yaml` yet.
+9. **filing-service, the BFF and the client were not exercised** with XT end to end (outside CY21). Since CY10 filing
+   stores the personal data as one sealed document described by the pack's `details.yaml`, and since CY11 it checks them
+   with the case's adapter (`DetailsRules`, identifier validators; `CountryRulesTest` covers XT's), but its details API
+   and model are still the Bulgarian shape (`egn`, children of forms 2005/2006, the derived `children.count`), and the
+   client's details screen is still the Bulgarian one (not rendered from `details.yaml`). XT has no `details.yaml` yet.
 
 ## Year inheritance (CY08)
 

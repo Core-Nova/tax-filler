@@ -41,6 +41,19 @@ class PackDetailsTest {
     }
 
     @Test
+    fun `BG 2025 serves the same schema since 2025_1_1 (CY11)`() {
+        mvc.get("/v1/BG/2025/details") { header("Authorization", bearer()) }.andExpect {
+            status { isOk() }
+            jsonPath("$.taxYear") { value(2025) }
+            jsonPath("$.packVersion") { value(PackPaths.of(2025).let { RulePack.load(it).version }) }
+            jsonPath("$.schemaVersion") { value(1) }
+            jsonPath("$.fields[3].key") { value("egn") }
+            jsonPath("$.fields[?(@.key == 'iban')].validator") { value("domestic_iban") }
+            jsonPath("$.fields[?(@.key == 'children')].fields[*]") { value(hasSize<Any>(11)) }
+        }
+    }
+
+    @Test
     fun `a call needs a token and a pack that exists`() {
         mvc.get("/v1/BG/2026/details").andExpect { status { isUnauthorized() } }
         mvc.get("/v1/BG/1999/details") { header("Authorization", bearer()) }.andExpect { status { isNotFound() } }

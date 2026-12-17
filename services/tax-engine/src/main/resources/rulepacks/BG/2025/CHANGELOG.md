@@ -4,6 +4,14 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2025.1.1
+
+- New pack file `details.yaml` (CY11), a copy of BG/2026's (2026.0.19): the person's details of a 2025 return with the
+  same fields, types, identifier kinds, choices and sealed fields, `schemaVersion: 1`; the 2025 editions of forms 2001,
+  2005, 2006 and Appendix 10 ask for the same personal data. tax-engine now answers `GET /v1/BG/2025/details`, and
+  filing-service checks the details of a 2025 case with it through the Bulgarian adapter (`BgDetailsRules`). No question,
+  number, form row or golden result changed; the version moves because the pack checksum changes.
+
 ## 2025.1.0
 
 First release of tax year 2025 (CY20), for late returns of 2025 income (the deadline was 30 April 2026).

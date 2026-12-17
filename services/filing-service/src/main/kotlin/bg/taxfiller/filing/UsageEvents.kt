@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.Identifiers
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CaseEvent
 import bg.taxfiller.messaging.CaseEvents
@@ -105,20 +106,24 @@ object FieldCorrections {
     fun count(
         proposed: JsonNode,
         confirmed: Map<String, Any>,
+        identifiers: Identifiers,
     ): FieldCounts {
-        val before = proposedValues(proposed)
+        val before = proposedValues(proposed, identifiers)
         val keys = before.keys + confirmed.keys
         val corrected = keys.count { before[it] != confirmed[it] }
         return FieldCounts(keys.size, corrected)
     }
 
-    private fun proposedValues(proposed: JsonNode): Map<String, Any> {
+    private fun proposedValues(
+        proposed: JsonNode,
+        identifiers: Identifiers,
+    ): Map<String, Any> {
         val out = LinkedHashMap<String, Any>()
         proposed.forEach { f ->
             val key = f["key"]?.asText() ?: return@forEach
             val raw = f["value"]?.takeIf { !it.isNull }?.let { if (it.isNumber) it.numberValue() else it.asText() }
             if (FieldValues.isBlank(raw)) return@forEach
-            out[key] = normalised(f["type"]?.asText(), raw!!)
+            out[key] = normalised(f["type"]?.asText(), raw!!, identifiers)
         }
         return out
     }
@@ -126,9 +131,10 @@ object FieldCorrections {
     private fun normalised(
         type: String?,
         raw: Any,
+        identifiers: Identifiers,
     ): Any =
         try {
-            if (type == null) raw else FieldValues.normalize(type, raw)
+            if (type == null) raw else FieldValues.normalize(type, raw, identifiers)
         } catch (_: InvalidFieldValue) {
             raw
         }

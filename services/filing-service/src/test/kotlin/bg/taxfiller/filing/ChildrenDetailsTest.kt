@@ -1,9 +1,7 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.security.Scopes
-import bg.taxfiller.validation.Egn
-import bg.taxfiller.validation.Lnch
-import bg.taxfiller.validation.Synthetic
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
@@ -48,13 +46,8 @@ class ChildrenDetailsTest : CaseApiTestBase() {
             """"residence":"BG","role":"parent","notInStateCare":true,"disabled":$disabled,"otherParent":$parent$extra}"""
     }
 
-    /** A number valid as ЛНЧ and not as ЕГН, built from its weights (no real person). */
-    private fun syntheticLnch(): String {
-        val weights = intArrayOf(21, 19, 17, 13, 11, 9, 7, 3, 1)
-        return (100_000_000 until 100_001_000)
-            .map { n -> n.toString().let { it + (0 until 9).sumOf { i -> it[i].digitToInt() * weights[i] } % 10 } }
-            .first { Lnch.isValid(it) && !Egn.isValid(it) }
-    }
+    /** A number valid as ЛНЧ and not as ЕГН (no real person). */
+    private fun syntheticLnch(): String = Synthetic(34).lnch()
 
     private fun withChildren(vararg children: String) = fullDetails(""","taxResidence":"BG","children":[${children.joinToString(",")}]""")
 

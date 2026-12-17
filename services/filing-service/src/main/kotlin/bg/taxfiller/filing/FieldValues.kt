@@ -1,9 +1,7 @@
 package bg.taxfiller.filing
 
-import bg.taxfiller.validation.Egn
-import bg.taxfiller.validation.Eik
-import bg.taxfiller.validation.Iban
-import bg.taxfiller.validation.Lnch
+import bg.taxfiller.filing.model.Identifiers
+import bg.taxfiller.jurisdiction.IdentifierKind
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -16,16 +14,36 @@ class InvalidFieldValue(
 /**
  * Checks a value by the field type the rule pack declares (text, money, date, year, eik, egn, iban,
  * checkbox, choice) and returns it in the form that is stored: money as a decimal string with two places,
- * dates as ISO text, identifiers without spaces.
+ * dates as ISO text, identifiers in their scheme's form. The identifier types are checked by the schemes of the case's
+ * country ([Identifiers], from its adapter, CY11): `egn` is a personal number, `eik` a company number, `iban` a bank
+ * account, whatever the country calls them; the code of a bad one stays `invalid_<type>`.
  */
 object FieldValues {
     private val MONEY = Regex("^\\d{1,13}(\\.\\d{1,2})?$")
     private const val MAX_TEXT = 500
 
+    /** The pack's identifier field types and the neutral kind each is. */
+    private val IDENTIFIER_TYPES =
+        mapOf("egn" to IdentifierKind.PERSONAL_ID, "eik" to IdentifierKind.COMPANY_ID, "iban" to IdentifierKind.IBAN)
+
     fun normalize(
         type: String,
         raw: Any?,
+        identifiers: Identifiers,
         options: Collection<String> = emptyList(),
+    ): Any = IDENTIFIER_TYPES[type]?.let { identifier(type, it, raw, identifiers) } ?: value(type, raw, options)
+
+    private fun identifier(
+        type: String,
+        kind: IdentifierKind,
+        raw: Any?,
+        identifiers: Identifiers,
+    ): String = identifiers.normalise(kind, text(raw, "invalid_$type")) ?: throw InvalidFieldValue("invalid_$type")
+
+    private fun value(
+        type: String,
+        raw: Any?,
+        options: Collection<String>,
     ): Any =
         when (type) {
             "money" -> {
@@ -44,21 +62,6 @@ object FieldValues {
                 } catch (_: DateTimeParseException) {
                     throw InvalidFieldValue("invalid_date")
                 }
-            }
-            "egn" -> {
-                val s = text(raw, "invalid_egn").filter { !it.isWhitespace() }
-                if (!Egn.isValid(s) && !Lnch.isValid(s)) throw InvalidFieldValue("invalid_egn")
-                s
-            }
-            "eik" -> {
-                val s = text(raw, "invalid_eik").filter { !it.isWhitespace() }
-                if (!Eik.isValid(s)) throw InvalidFieldValue("invalid_eik")
-                s
-            }
-            "iban" -> {
-                val s = Iban.normalise(text(raw, "invalid_iban"))
-                if (!Iban.isValid(s)) throw InvalidFieldValue("invalid_iban")
-                s
             }
             "checkbox" ->
                 when (raw) {

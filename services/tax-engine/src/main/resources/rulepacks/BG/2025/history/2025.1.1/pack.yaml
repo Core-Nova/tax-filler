@@ -1,0 +1,25 @@
+# BG/2025 (CY20): a complete pack, copied from BG/2026 at 2026.0.18 with the tax year, the currency (BGN) and the
+# amounts of 2025; sources in docs/legal/bg-2025-pack-sources.md. Comments below that name 2026 tell where an entry came from.
+# Amounts are in leva: the NRA declares periods up to 31.12.2025 in BGN, and amounts due are paid in euro, converted
+# and rounded under чл. 12-13 ЗВЕРБ (not computed here; docs/legal/bg-2025-pack-sources.md).
+# Header of the rule pack BG/2025 (CY02): which jurisdiction this pack is for and what it needs. Read by tax-engine
+# (`PackHeader`, checked at start against questions.yaml) and by `scripts/lib/rulepacks.mjs`.
+#
+# country    ISO 3166-1 alpha-2; must equal the folder rulepacks/<country>/
+# year       the tax year; must equal the folder rulepacks/<country>/<year>/ and `taxYear` in questions.yaml
+# version    the pack version; must equal `version` in questions.yaml (that file stays the one the client reads)
+# currency   ISO 4217; must equal `currency` in questions.yaml (BGN up to tax year 2025, EUR from 2026)
+# languages  ISO 639-1 codes the pack's texts are written in, the first is the pack's own language
+# deadline   filing (and payment) deadline of the annual return, ISO date, quoted: 30 April of the next year
+#            (ЗДДФЛ чл. 53, ал. 1; skills/tax-law/bg-deadlines-and-penalties). Statutory, not moved off a weekend.
+# adapter    the country adapter module the pack needs and the adapter versions it works with (CY03/CY04 build it;
+#            nothing checks the range until then)
+# extends    the pack this one builds on (<country>/<year>), resolved at build time (CY08); null: a complete pack
+country: BG
+year: 2025
+version: '2025.1.1'
+currency: BGN
+languages: [bg, en]
+deadline: '2026-04-30'
+adapter: { id: bg, range: '^1' }
+extends: null

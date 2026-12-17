@@ -1,10 +1,14 @@
-package bg.taxfiller.validation
+package bg.taxfiller.jurisdictions.bg
 
+import bg.taxfiller.jurisdiction.IdentifierCheck
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
+import bg.taxfiller.validation.Iban
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
-class IdentifiersTest {
+/** The Bulgarian identifier checksums (moved from libs/validation in CY11) and the synthetic identities. */
+class BgIdentifiersTest {
     @Test
     fun `egn accepts hand-checked numbers`() {
         // 8001010008: weights give 30, 30 mod 11 = 8
@@ -88,13 +92,13 @@ class IdentifiersTest {
     }
 
     @Test
-    fun `iban validates the published examples`() {
-        Iban.isValid("BG80BNBG96611020345678") shouldBe true
-        Iban.isBulgarian("BG80 BNBG 9661 1020 3456 78") shouldBe true
-        Iban.isValid("GB82WEST12345698765432") shouldBe true
-        Iban.isBulgarian("GB82WEST12345698765432") shouldBe false
-        Iban.isValid("BG81BNBG96611020345678") shouldBe false
-        Iban.isValid("BG80") shouldBe false
+    fun `the Bulgarian schemes behind the neutral validators normalise and check`() {
+        val bySchema = BgIdentifier.all().associateBy { it.scheme }
+        bySchema.getValue("egn").check(" 8001 010008 ") shouldBe IdentifierCheck.Valid("8001010008")
+        bySchema.getValue("lnch").check("1000000001") shouldBe IdentifierCheck.Valid("1000000001")
+        bySchema.getValue("eik").check("831 650 349") shouldBe IdentifierCheck.Valid("831650349")
+        bySchema.getValue("iban").check("bg80 bnbg 9661 1020 3456 78") shouldBe IdentifierCheck.Valid("BG80BNBG96611020345678")
+        bySchema.getValue("egn").check("8001010009") shouldBe IdentifierCheck.Invalid(BgIdentifier.INVALID_CHECKSUM)
     }
 
     @Test
@@ -105,7 +109,10 @@ class IdentifiersTest {
             val p = a.person()
             p shouldBe b.person()
             Egn.isValid(p.egn) shouldBe true
-            Iban.isBulgarian(p.iban) shouldBe true
+            Iban.isValid(p.iban) shouldBe true
+            p.iban.startsWith("BG") shouldBe true
+            Lnch.isValid(a.lnch()) shouldBe true
+            b.lnch()
             Eik.isValid(a.eik()) shouldBe true
             b.eik()
         }

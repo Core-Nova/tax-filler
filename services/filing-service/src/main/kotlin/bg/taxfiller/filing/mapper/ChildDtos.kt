@@ -9,8 +9,6 @@ import bg.taxfiller.filing.model.ChildDetails
 import bg.taxfiller.filing.model.DisabilityDecision
 import bg.taxfiller.filing.model.Masking
 import bg.taxfiller.filing.model.OtherParent
-import bg.taxfiller.validation.Egn
-import bg.taxfiller.validation.Lnch
 
 /** Pure conversion of the children of forms 2005 and 2006 between their request, response and model shapes. */
 internal object ChildDtos {
@@ -53,35 +51,50 @@ internal object ChildDtos {
     fun declared(
         child: ChildDetails,
         masked: Boolean,
+        schemes: Map<String, String>,
     ) = DeclaredChildDto(
-        person = declared(child.firstName, child.middleName, child.lastName, child.personalId, masked),
+        person = declared(DeclaredName(child.firstName, child.middleName, child.lastName), child.personalId, masked, schemes),
         birthDate = child.birthDate,
         residence = child.residence,
         role = child.role,
         notInStateCare = child.notInStateCare,
         disabled = child.disabled,
         disabilityDecision = child.disabilityDecision?.let { DisabilityDecisionDto(it.number, it.date, it.validUntil) },
-        otherParent = child.otherParent?.let { declared(it.firstName, it.middleName, it.lastName, it.personalId, masked) },
+        otherParent =
+            child.otherParent?.let { declared(DeclaredName(it.firstName, it.middleName, it.lastName), it.personalId, masked, schemes) },
     )
 
     fun declared(
-        firstName: String?,
-        middleName: String?,
-        lastName: String?,
+        name: DeclaredName,
         personalId: String?,
         masked: Boolean,
-    ) = DeclaredPersonDto(firstName, middleName, lastName, personalId?.let { mask(it, masked) }, personalId?.let(::kindOf))
+        schemes: Map<String, String>,
+    ) = DeclaredPersonDto(
+        name.firstName,
+        name.middleName,
+        name.lastName,
+        personalId?.let { mask(it, masked) },
+        personalId?.let { kindOf(it, schemes) },
+    )
 
-    /** `EGN` (form code 1) or `LNCH` (code 3), told by checksum from the whole number; null when it is neither. */
-    private fun kindOf(personalId: String): String? =
-        when {
-            Egn.isValid(personalId) -> "EGN"
-            Lnch.isValid(personalId) -> "LNCH"
-            else -> null
-        }
+    /**
+     * The scheme of the whole number in upper case (BG: `EGN`, form code 1, or `LNCH`, code 3), as the country's adapter
+     * told it by checksum ([schemes], CY11); null when it is valid in none.
+     */
+    private fun kindOf(
+        personalId: String,
+        schemes: Map<String, String>,
+    ): String? = schemes[personalId]?.uppercase()
 
     private fun mask(
         id: String,
         masked: Boolean,
     ) = if (masked) Masking.egn(id) else id
 }
+
+/** The three names of a declared person. */
+internal data class DeclaredName(
+    val firstName: String?,
+    val middleName: String?,
+    val lastName: String?,
+)

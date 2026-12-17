@@ -14,6 +14,9 @@ RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --version
 #    settings.gradle.kts also includes the other services; Gradle 8 tolerates their
 #    missing directories (deprecation warning only), so they are deliberately not copied.
 COPY libs ./libs
+# CY11: the country adapters check the details; the packs' headers and details schemas are bundled at build
+COPY jurisdictions ./jurisdictions
+COPY services/tax-engine/src/main/resources/rulepacks ./services/tax-engine/src/main/resources/rulepacks
 COPY contracts/events/versions.yaml ./contracts/events/versions.yaml
 COPY services/filing-service ./services/filing-service
 

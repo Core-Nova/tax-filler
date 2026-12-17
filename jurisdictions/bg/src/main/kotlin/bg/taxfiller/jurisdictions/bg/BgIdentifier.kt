@@ -3,21 +3,19 @@ package bg.taxfiller.jurisdictions.bg
 import bg.taxfiller.jurisdiction.IdentifierCheck
 import bg.taxfiller.jurisdiction.IdentifierKind
 import bg.taxfiller.jurisdiction.IdentifierValidator
-import bg.taxfiller.validation.Egn
-import bg.taxfiller.validation.Eik
 import bg.taxfiller.validation.Iban
-import bg.taxfiller.validation.Lnch
 
 /**
- * One Bulgarian identifier scheme behind the neutral [IdentifierValidator]. The check digits are libs/validation's
- * (`Egn`, `Lnch`, `Eik`, `Iban`), which filing-service and the scanner rules use today; CY11 moves them into this module.
- * Never logs or returns the value it checks, except the normalised form of a valid one.
+ * One Bulgarian identifier scheme behind the neutral [IdentifierValidator]. The check digits are this module's ([Egn],
+ * [Lnch], [Eik], since CY11) and the country-neutral IBAN of libs/validation; services reach them only through
+ * `JurisdictionRegistry.identifierValidators`. Numbers are stored without any white space, an IBAN without spaces and in
+ * upper case. Never logs or returns the value it checks, except the normalised form of a valid one.
  */
 class BgIdentifier(
     override val kind: IdentifierKind,
     override val scheme: String,
     private val isValid: (String) -> Boolean,
-    private val normalise: (String) -> String = { it.trim() },
+    private val normalise: (String) -> String = ::digitsOnly,
 ) : IdentifierValidator {
     override fun check(raw: String): IdentifierCheck {
         val value = normalise(raw)
@@ -28,6 +26,9 @@ class BgIdentifier(
     companion object {
         /** The reason of every invalid result: wrong shape or check digit (the two are not told apart). */
         const val INVALID_CHECKSUM = "invalid_checksum"
+
+        /** A number as typed, without any white space (`8001 010008` is `8001010008`). */
+        fun digitsOnly(raw: String): String = raw.filterNot { it.isWhitespace() }
 
         /** ЕГН (a citizen's personal number), ЛНЧ (a foreigner's), ЕИК/БУЛСТАТ (a company's) and the IBAN of a refund. */
         fun all(): List<IdentifierValidator> =

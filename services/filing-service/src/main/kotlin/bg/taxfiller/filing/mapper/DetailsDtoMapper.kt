@@ -89,9 +89,9 @@ class DetailsDtoMapper {
         return ChildrenDeclarationResponse(
             caseVersion = view.case.version,
             whole = view.whole,
-            declarant = ChildDtos.declared(d.firstName, d.middleName, d.lastName, d.egn, !view.whole),
+            declarant = ChildDtos.declared(DeclaredName(d.firstName, d.middleName, d.lastName), d.egn, !view.whole, view.schemes),
             taxResidence = d.taxResidence,
-            children = d.children.map { ChildDtos.declared(it, !view.whole) },
+            children = d.children.map { ChildDtos.declared(it, !view.whole, view.schemes) },
         )
     }
 

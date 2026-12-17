@@ -148,6 +148,18 @@ export const CROSS_LINKS = [
     ],
   },
   {
+    // CY11: filing-service bundles the packs' headers, details schemas and release manifests at build time (the country
+    // adapter checks a case's details with them), until the pack registry (CY07) serves them
+    re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/(pack\.yaml|details\.yaml|history\/manifest\.json)$/,
+    kotlin: ['services/filing-service'],
+    guards: [
+      {
+        file: 'services/filing-service/build.gradle.kts',
+        needle: 'services/tax-engine/src/main/resources',
+      },
+    ],
+  },
+  {
     // CY13: the scanner templates are in the packs; document-service reads them from there (DOCSCAN_PACKS)
     re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/templates\//,
     python: ['services/document-service'],

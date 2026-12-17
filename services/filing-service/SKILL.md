@@ -131,7 +131,7 @@ yet) are columns of `tax_case`.
   When a computation comes back with another `packVersion` than the pin, it is stored with the version that produced
   it (rule 4), a warning `pack_version_not_served: <country>/<year> pinned <v> computed with <v>` is logged (pack data
   only, no case or person), and the computation response carries `pinnedPackVersion` and `packNotice:
-  pack_version_not_served` (`StoredComputation.packNotice`). The case is not refused: refusing would stop every running
+pack_version_not_served` (`StoredComputation.packNotice`). The case is not refused: refusing would stop every running
   case at each pack release until CY08.
 - **Currency** is the pack's (CY06), set from the registry entry and never editable. The database keeps only the ISO
   4217 shape (`tax_case_currency_iso`); the BGN/EUR-by-year rule left the table (it was Bulgarian law).
@@ -420,7 +420,7 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   `children[]` (names, personal number, birth date, residence, the declarant's role т. 1 to 6, the statement т. 6.8, `disabled`,
   the ТЕЛК/НЕЛК decision, the other parent) are part of the details. The children are sealed as **one JSON array** in
   `children_enc`/`children_kid` (`TaxpayerDetailsMapper`, AES-256-GCM, associated data case id + `children_enc`); nothing of
-  them is in clear in the database or in a log. `ChildrenValidator` checks them by path (`children[0].personalId`): first
+  them is in clear in the database or in a log. The country adapter checks them by path (CY11, see "Country rules") (`children[0].personalId`): first
   and last name and a personal number (ЕГН or ЛНЧ by checksum) required, a birth date required unless the number is an ЕГН,
   `residence`, `role` and `notInStateCare: true` required (`false` is `child_in_state_care`), at most 20. With children
   given, `children.count` and `children.disabled_count` are set from them (a different count sent with them:
@@ -435,7 +435,7 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   т. 3 `loanSignedBy` `self` | `spouse` | `both`) and `repairedHome` (Part VIII т. 3.1 to 3.5: `region`, `municipality`,
   `settlement`, `postcode`, `street`; one per return, the relief is for one home) are part of the details, each sealed as
   one JSON object (`spouse_enc`/`spouse_kid`, `repaired_home_enc`/`repaired_home_kid`, associated data case id + column).
-  `ReliefPartyValidator`: spouse first and last name and personal number required when the object is given,
+  Checks (by the adapter since CY11): spouse first and last name and personal number required when the object is given,
   `loanSignedBy` from the set (`invalid_choice`); home `settlement` and `street` required, `postcode` four digits
   (`invalid_postcode`); an empty object is "not given". The spouse's number is masked like the person's own (a delegate
   always sees it masked; echoing the mask keeps the stored one). Whole-set rule: a PUT without them clears them, so the
@@ -466,12 +466,32 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
 - **Contract (next release, not applied).** `db/next-release/drop_bg_detail_columns.sql` drops the trigger and the
   columns `egn_*`, `iban_*`, `address_*`, `tax_residence`, `children_*`, `spouse_*`, `repaired_home_*`; it fails while a
   row without a document exists. Its header lists the code to remove with it (the column writes and `fromColumns`).
-- **Validation is still filing's own** (`DetailsValidator`, `ChildrenValidator`, `ReliefPartyValidator`, Bulgarian
-  codes). The same rules are in `details.yaml` and the Bulgarian adapter checks against it (`BgDetailsRules`); moving
-  filing onto the pack's schema and the adapter's checks is a later item (it needs the schema from tax-engine,
-  `GET /v1/{country}/{year}/details`, and the adapter in filing).
+- **Validation comes from the country adapter (CY11).** See "Country rules" below.
 - Tests: `DetailsDocumentTest` (sealed document and version, nothing in clear, a previous-release write clears the
   document and the columns are read, the migration, a newer schema refused).
+
+### Country rules (CY11)
+
+- filing-service holds no country's rules. `DetailsValidator` hands the details (keys of the details API, values not given
+  left out: `DetailsMaps`) to the case's country adapter through `model/CountryRules` (`client/RegistryCountryRules`:
+  `JurisdictionRegistry.detailsRules(country, year)` with the current pack of the case's year); every problem comes back
+  by path and code and the PUT is 400 `validation_failed` as before (BG codes unchanged: `BgDetailsCodes` in
+  jurisdictions/bg). Valid details are then normalised neutrally (`DetailsNormaliser`: trim, identifiers by the
+  country's schemes, dates, the computation inputs by their type in the pack's `details.yaml`).
+- Identifiers: `FieldValues` checks the pack document field types `egn`, `eik`, `iban` with the country's
+  `IdentifierValidator`s of kind personal_id, company_id, iban (codes `invalid_<type>` as before); the forms' person kind
+  (`personalIdKind` `EGN`/`LNCH`) is the adapter's scheme name in upper case.
+- The adapters are on the run-time class path only (`runtimeOnly(project(":jurisdictions:bg"))`, ArchitectureTest
+  `assertDependsOnlyOnJurisdictionApi`); `taxfiller.filing.countries` (`FILING_COUNTRIES`) limits them, empty = all found.
+  The packs' `pack.yaml`, `details.yaml` and `history/manifest.json` are bundled from tax-engine's resources at build time
+  (`client/BundledPacks`, like submission-service) until the pack registry serves bundles; the image build copies
+  `jurisdictions/` and the packs. A country or year without an adapter or pack is 400 `jurisdiction_not_supported`.
+- Left in filing: the details API and model keep the Bulgarian shape (`egn`, children, spouse, repaired home), and when
+  children are listed it still derives the computation inputs `children.count` / `children.disabled_count` from them
+  (only when the schema's `details` group has those keys).
+- Tests: `CountryRulesTest` (BG 2025 and 2026, XT's own scheme and rules, unsupported jurisdictions), the details tests
+  (`TaxpayerDetailsTest`, `ChildrenDetailsTest`, `ReliefPartyDetailsTest`) with unchanged expectations; synthetic
+  identities from jurisdictions/bg's test fixtures (`testing.Synthetic`).
 
 ## Computation and missing (I11, I13)
 

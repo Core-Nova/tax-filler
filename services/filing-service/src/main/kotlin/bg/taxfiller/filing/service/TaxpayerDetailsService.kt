@@ -62,7 +62,7 @@ class TaxpayerDetailsService(
     ): DetailsView {
         val case = access.authorize(id, principal, Permission.CASE_WRITE)
         val before = stored(case.id)
-        val validated = validator.validate(keepStoredNumbers(input, before))
+        val validated = validator.validate(case.jurisdiction, keepStoredNumbers(input, before))
         val actor = UUID.fromString(principal.auditActor)
         val version =
             cases.bumpVersion(case.id, expectedVersion, actor)
@@ -85,7 +85,8 @@ class TaxpayerDetailsService(
     ): DeclarationsView {
         val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.DETAILS)
-        return DeclarationsView(case, stored(case.id), whole(case, principal))
+        val details = stored(case.id)
+        return DeclarationsView(case, details, whole(case, principal), validator.schemes(case.jurisdiction, details))
     }
 
     /** Whether the caller may see personal numbers whole (`case.personal.reveal`: the owner in person); else masked. */

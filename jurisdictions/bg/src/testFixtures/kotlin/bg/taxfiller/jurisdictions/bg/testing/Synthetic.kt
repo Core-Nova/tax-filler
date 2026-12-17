@@ -1,11 +1,16 @@
-package bg.taxfiller.validation
+package bg.taxfiller.jurisdictions.bg.testing
 
+import bg.taxfiller.jurisdictions.bg.Egn
+import bg.taxfiller.jurisdictions.bg.Eik
+import bg.taxfiller.jurisdictions.bg.Lnch
+import bg.taxfiller.validation.Iban
 import java.time.LocalDate
 import kotlin.random.Random
 
 /**
- * Synthetic test identities with valid checksums. Never real people:
- * names are obviously fake and numbers are generated from a seed.
+ * Synthetic Bulgarian test identities with valid checksums (moved from libs/validation in CY11). Never real people:
+ * names are obviously fake and numbers are generated from a seed. A test fixture of the Bulgarian adapter: services'
+ * tests take it with `testImplementation(testFixtures(project(":jurisdictions:bg")))`, never their production code.
  */
 class Synthetic(
     seed: Long = 42,
@@ -42,6 +47,15 @@ class Synthetic(
         return nine + Egn.checkDigit(nine)
     }
 
+    /** A personal number of a foreigner (ЛНЧ) that is not also a valid ЕГН. */
+    fun lnch(): String {
+        while (true) {
+            val nine = (1..9).joinToString("") { random.nextInt(0, 10).toString() }
+            val value = nine + Lnch.checkDigit(nine)
+            if (!Egn.isValid(value)) return value
+        }
+    }
+
     fun eik(): String {
         val eight = (1..8).joinToString("") { random.nextInt(0, 10).toString() }
         return eight + Eik.check9(eight + "0")
@@ -49,8 +63,7 @@ class Synthetic(
 
     fun bulgarianIban(): String {
         val bban = "TEST" + "%06d".format(random.nextInt(0, 1_000_000)) + "%08d".format(random.nextInt(0, 100_000_000))
-        val check = 98 - Iban.mod97("BG00$bban")
-        return "BG%02d%s".format(check, bban)
+        return "BG" + Iban.checkDigits("BG", bban) + bban
     }
 
     fun person(): Person {

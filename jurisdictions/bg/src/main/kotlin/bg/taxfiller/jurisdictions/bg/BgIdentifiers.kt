@@ -1,11 +1,11 @@
-package bg.taxfiller.validation
+package bg.taxfiller.jurisdictions.bg
 
-import java.math.BigInteger
 import java.time.DateTimeException
 import java.time.LocalDate
 
 /**
- * Checksum rules for Bulgarian identifiers.
+ * Checksum rules of the Bulgarian identifiers (moved from libs/validation in CY11; services reach them only through
+ * [BgIdentifier], the adapter's [IdentifierValidator][bg.taxfiller.jurisdiction.IdentifierValidator]s).
  * Source: skills/tax-law/bg/identifiers-and-validation.
  */
 object Egn {
@@ -36,7 +36,8 @@ object Egn {
     /** True for male, false for female; the ninth digit is even for male. */
     fun isMale(value: String): Boolean = value[8].digitToInt() % 2 == 0
 
-    internal fun checkDigit(firstNine: String): Int {
+    /** The check digit of the first nine digits (the synthetic test identities use it too). */
+    fun checkDigit(firstNine: String): Int {
         val sum = (0 until 9).sumOf { firstNine[it].digitToInt() * WEIGHTS[it] }
         val rem = sum % 11
         return if (rem == 10) 0 else rem
@@ -52,7 +53,8 @@ object Lnch {
         return checkDigit(value) == value[9].digitToInt()
     }
 
-    internal fun checkDigit(firstNine: String): Int = (0 until 9).sumOf { firstNine[it].digitToInt() * WEIGHTS[it] } % 10
+    /** The check digit of the first nine digits. */
+    fun checkDigit(firstNine: String): Int = (0 until 9).sumOf { firstNine[it].digitToInt() * WEIGHTS[it] } % 10
 }
 
 /** Company number (ЕИК / БУЛСТАТ), nine digits, or thirteen for a branch. */
@@ -66,7 +68,8 @@ object Eik {
         }
     }
 
-    internal fun check9(v: String): Int {
+    /** The ninth digit of a company number from its first eight. */
+    fun check9(v: String): Int {
         var rem = (0 until 8).sumOf { v[it].digitToInt() * (it + 1) } % 11
         if (rem == 10) rem = (0 until 8).sumOf { v[it].digitToInt() * (it + 3) } % 11
         return if (rem == 10) 0 else rem
@@ -78,33 +81,5 @@ object Eik {
         var rem = (0 until 4).sumOf { v[8 + it].digitToInt() * first[it] } % 11
         if (rem == 10) rem = (0 until 4).sumOf { v[8 + it].digitToInt() * second[it] } % 11
         return if (rem == 10) 0 else rem
-    }
-}
-
-object Iban {
-    private val SHAPE = Regex("^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$")
-    private val BULGARIAN = Regex("^BG[0-9]{2}[A-Z]{4}[0-9]{6}[A-Z0-9]{8}$")
-    private val NINETY_SEVEN = BigInteger.valueOf(97)
-
-    /** Accepts spaces and lower case; validates the ISO 13616 mod-97 checksum. */
-    fun isValid(value: String): Boolean {
-        val v = normalise(value)
-        return SHAPE.matches(v) && mod97(v) == 1
-    }
-
-    fun isBulgarian(value: String): Boolean {
-        val v = normalise(value)
-        return BULGARIAN.matches(v) && mod97(v) == 1
-    }
-
-    fun normalise(value: String): String = value.replace(" ", "").uppercase()
-
-    internal fun mod97(v: String): Int {
-        val rearranged = v.substring(4) + v.substring(0, 4)
-        val digits = StringBuilder()
-        for (c in rearranged) {
-            if (c in '0'..'9') digits.append(c) else digits.append(c - 'A' + 10)
-        }
-        return BigInteger(digits.toString()).mod(NINETY_SEVEN).toInt()
     }
 }

@@ -1,5 +1,7 @@
 plugins {
     id("taxfiller.kotlin-library")
+    // CY11: the synthetic Bulgarian test identities (testing.Synthetic) for this module's and the services' tests
+    `java-test-fixtures`
     id("info.solidsoft.pitest") version "1.15.0"
 }
 
@@ -7,7 +9,9 @@ plugins {
 // libs/jurisdiction. Plain Kotlin, no framework. Services add it as runtimeOnly only (verifyModuleBoundaries).
 dependencies {
     api(project(":libs:jurisdiction"))
+    // the country-neutral IBAN checksum; the Bulgarian identifiers (Egn, Lnch, Eik) live here since CY11
     implementation(project(":libs:validation"))
+    testFixturesImplementation(project(":libs:validation"))
     // form 2001 as PDF (CY15); PDFBox's commons-logging comes from the services' Spring, so the tests add it
     implementation(project(":libs:pdf"))
     testRuntimeOnly(libs.commons.logging)

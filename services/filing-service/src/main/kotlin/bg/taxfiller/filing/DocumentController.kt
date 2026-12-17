@@ -2,6 +2,7 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
+import bg.taxfiller.filing.model.CountryRules
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.AuthorizedRecord
@@ -95,9 +96,9 @@ class DocumentController(
     private val proposals: ProposalRepository,
     private val items: ItemRepository,
     private val engine: EngineClient,
-    private val json: ObjectMapper,
     private val usage: CaseUsageEvents,
     private val events: CaseEventRecorder,
+    private val countryRules: CountryRules,
 ) {
     @GetMapping("/cases/{id}/documents/required")
     @Requires("document.read", resource = CaseResources.CASE)
@@ -121,7 +122,7 @@ class DocumentController(
         events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val stored = items.documentsForCase(case.id)
         val byDocument = proposals.forCase(case.id).associateBy { it.documentId }
-        val none = json.createArrayNode()
+        val none = JSON.createArrayNode()
         val labels = labelsOf(case, request.bearer())
         val fromItems =
             stored.map {
@@ -208,7 +209,7 @@ class DocumentController(
         store(case, documentId, docType, documentId.toString(), values, request.getHeader("If-Match"), principal)
         proposals.setStatus(documentId, "confirmed")
         announceDocuments(case)
-        usage.proposalConfirmed(case, docType, FieldCorrections.count(p.fields, values))
+        usage.proposalConfirmed(case, docType, FieldCorrections.count(p.fields, values, countryRules.identifiers(case.jurisdiction)))
         return response(case.id, documentId, docType, documentId.toString(), values)
     }
 
@@ -279,13 +280,14 @@ class DocumentController(
             engine.documentFields(case.jurisdiction, docType, token)
                 ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_document_type", "Unknown document type")
         val defs = spec["fields"].associateBy { it["key"].asText() }
+        val identifiers = countryRules.identifiers(case.jurisdiction)
         val result = LinkedHashMap<String, Any>()
         submitted.forEach { (key, raw) ->
             val def = defs[key] ?: throw problem("unknown_field", key)
             if (FieldValues.isBlank(raw)) return@forEach
             result[key] =
                 try {
-                    FieldValues.normalize(def["type"].asText(), raw, def["options"]?.map { it["value"].asText() }.orEmpty())
+                    FieldValues.normalize(def["type"].asText(), raw, identifiers, def["options"]?.map { it["value"].asText() }.orEmpty())
                 } catch (e: InvalidFieldValue) {
                     throw problem(e.code, key)
                 }
@@ -319,7 +321,7 @@ class DocumentController(
         val extra =
             p.fields.filter { it["key"].asText() !in knownKeys }.map {
                 val key = it["key"].asText()
-                field(key, json.valueToTree(mapOf("bg" to key, "en" to key)), it["type"]?.asText() ?: "text", false, it)
+                field(key, JSON.valueToTree(mapOf("bg" to key, "en" to key)), it["type"]?.asText() ?: "text", false, it)
             }
         return known + extra
     }
@@ -335,7 +337,7 @@ class DocumentController(
         label = label,
         type = type,
         required = required,
-        value = f?.get("value")?.takeIf { !it.isNull }?.let { json.treeToValue(it, Any::class.java) },
+        value = f?.get("value")?.takeIf { !it.isNull }?.let { JSON.treeToValue(it, Any::class.java) },
         confidence = f?.get("confidence")?.takeIf { it.isNumber }?.asDouble() ?: 0.0,
         page = f?.get("page")?.takeIf { it.isNumber }?.asInt(),
         bbox = f?.get("bbox")?.takeIf { !it.isNull },
@@ -349,5 +351,8 @@ class DocumentController(
     private companion object {
         const val SOURCE_TYPED = "typed"
         const val MAX_LABEL = 80
+
+        /** Builds the label and value nodes of a proposal (plain JSON trees: no module or date type is involved). */
+        val JSON = ObjectMapper()
     }
 }

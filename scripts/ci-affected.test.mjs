@@ -316,7 +316,12 @@ test('the real repository: the BG adapter reaches tax-engine, and the BG packs r
   );
   assert.ok(adapter.includes('jurisdictions/bg'));
   assert.ok(adapter.includes('services/tax-engine'), 'tax-engine loads the adapter (runtimeOnly)');
-  assert.ok(!adapter.includes('services/filing-service'));
+  // CY11: filing-service checks a case's details with the adapter (runtimeOnly, and its tests use the test fixtures)
+  assert.ok(
+    adapter.includes('services/filing-service'),
+    'filing-service loads the adapter (runtimeOnly)',
+  );
+  assert.ok(!adapter.includes('services/identity-service'));
   const jurisdictionLib = kotlinNames(
     computeAffected(repoRoot, ['libs/jurisdiction/build.gradle.kts']),
   );
@@ -328,6 +333,15 @@ test('the real repository: the BG adapter reaches tax-engine, and the BG packs r
   );
   assert.ok(pack.includes('jurisdictions/bg'), 'the adapter tests read the BG packs');
   assert.ok(pack.includes('services/tax-engine'));
+  const details = kotlinNames(
+    computeAffected(repoRoot, [
+      'services/tax-engine/src/main/resources/rulepacks/BG/2025/details.yaml',
+    ]),
+  );
+  assert.ok(
+    details.includes('services/filing-service'),
+    'filing-service bundles the details schemas (CY11)',
+  );
 });
 
 test('the real repository: every service with a Gradle build is covered by a buildSrc change', () => {

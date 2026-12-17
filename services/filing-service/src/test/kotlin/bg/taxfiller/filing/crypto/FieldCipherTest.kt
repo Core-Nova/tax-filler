@@ -1,7 +1,7 @@
 package bg.taxfiller.filing.crypto
 
 import bg.taxfiller.filing.config.CryptoConfig
-import bg.taxfiller.validation.Synthetic
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe

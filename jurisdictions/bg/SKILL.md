@@ -12,7 +12,7 @@ the computation contract is [contracts/computation/README.md](../../contracts/co
 skills before writing rules: `skills/tax-law/bg/*`.
 
 **Builds alone:** `.\gradlew.bat :jurisdictions:bg:check`. Depends on `libs/jurisdiction`, `libs/validation` and `libs/pdf`, never on a
-service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (ServiceLoader,
+service. tax-engine, submission-service and filing-service (CY11) load it as `runtimeOnly` through `JurisdictionRegistry` (ServiceLoader,
 `META-INF/services/bg.taxfiller.jurisdiction.JurisdictionModule`) and never names a class of it.
 
 ## Computation code
@@ -47,11 +47,20 @@ service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (Se
   `BgModule` (adapter `bg` 1.0.0, years 2025..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
   `BgFilingChannels` (electronic only for the self-insured; the only copy of the rule since CY16, submission-service asks for it
   through the registry; table in `BgFilingChannelsTest`),
-  `BgIdentifier` (ЕГН, ЛНЧ, ЕИК, IBAN through libs/validation until CY11) and `BgDetailsRules` (CY10: checks the details against the pack's
-  `details.yaml` through `SchemaDetailsCheck`: types, identifier kinds, choices, lengths, patterns, fields required inside
-  a given group or list item, and the Bulgarian hooks `requiredWhen: personal_id_not_egn` and `validator: domestic_iban`;
-  a pack without the file, such as a release before BG/2026 2026.0.19, is checked by the old `egn`/`eik`/`iban` key
-  names; test `BgDetailsRulesTest`). Nothing calls it from a service yet: filing-service still validates with its own code.
+  `BgIdentifier` (ЕГН, ЛНЧ, ЕИК with their checksums in `BgIdentifiers.kt` (`Egn`, `Lnch`, `Eik`, moved from libs/validation
+  in CY11), the IBAN through libs/validation's country-neutral `Iban`; numbers are stored without white space) and
+  `BgDetailsRules` (CY10, filing-service's only details validation since CY11: checks the details against the pack's
+  `details.yaml` through `SchemaDetailsCheck`: types, names, identifier kinds, choices, lengths and control characters,
+  patterns, counts 0 to 20, non-negative amounts, fields required inside a given group or list item (a group whose values
+  are all blank is not given), and the Bulgarian hooks `requiredWhen: personal_id_not_egn` (only next to a valid ЛНЧ) and
+  `validator: domestic_iban`; then `BgCrossChecks`: `child_in_state_care`, `exceeds_children_count`,
+  `children_count_mismatch`. `BgDetailsCodes` turns the generic codes into the details API's (`invalid_egn`,
+  `invalid_residence`, `invalid_role`, `invalid_name`, `invalid_address`, `invalid_text`, `too_many_children`,
+  `unknown_detail`). A pack without `details.yaml` is a deployment error; every current BG pack has one (BG/2026
+  2026.0.19, BG/2025 2025.1.1). Tests `BgDetailsRulesTest`, `BgIdentifiersTest`).
+- Test fixtures (CY11, `src/testFixtures`): `testing.Synthetic`, the synthetic Bulgarian test identities (ЕГН, ЛНЧ, ЕИК,
+  IBAN, from a seed; never real people). Services' tests take them with `testImplementation(testFixtures(project(":jurisdictions:bg")))`,
+  the only way a service may compile against this module (buildSrc `verifyModuleBoundaries`).
 - `form/` (H21): `FormModel` reads and checks `form.yaml` (at tax-engine's start, when `Adapters.checkAtStart` hands every pack to its adapter),
   `FormPath` is the small path language (`field`, `list[]`, `list[field=VALUE]`; no scripting, no reflection),
   `ComputationTree` is the only thing a path can read, `FormBuilder` fills `formRows` (code, label, value rounded

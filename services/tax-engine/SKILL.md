@@ -169,7 +169,7 @@ country, `{messages: {bg: {key: text}, en: {...}}}`, empty when the pack has non
 adapter's `Messages2026` only tolerates the section). `GET /v1/{country}/{year}/details` returns the pack's details schema (CY10, `details.yaml`:
 `schemaVersion` and the fields with neutral types, identifier kinds, choices, limits and `sealed`; `service/PackDetailsService`
 parses it with libs/jurisdiction `DetailsSchema`, once per pack checksum; 404 `details_not_defined` for a pack without the file;
-test `PackDetailsTest`). `GET /v1/{country}/{year}/pack` returns the pack header (`country`,
+BG/2026 since 2026.0.19, BG/2025 since 2025.1.1 (CY11); test `PackDetailsTest`). `GET /v1/{country}/{year}/pack` returns the pack header (`country`,
 `taxYear`, `packVersion`, `packChecksum`, `currency`, `languages`, `filingDeadline`); filing-service reads a new case's
 currency there (CY06). `POST /v1/estimate` takes an optional `country` (default BG).
 

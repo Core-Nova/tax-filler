@@ -1,7 +1,7 @@
 # Question set for tax year 2025 (BG/2025, CY20: copied from BG/2026 at 2026.0.18; texts name 2025, amounts in leva). Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2025
-version: '2025.1.0'
+version: '2025.1.1'
 currency: BGN
 
 blocks:

@@ -11,8 +11,8 @@ import bg.taxfiller.jurisdiction.JurisdictionNotSupportedException
 import bg.taxfiller.jurisdiction.JurisdictionRegistry
 import bg.taxfiller.jurisdiction.MissingKind
 import bg.taxfiller.jurisdictions.bg.model.Computation
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.jurisdictions.bg.y2026.Cases
-import bg.taxfiller.validation.Synthetic
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -136,7 +136,7 @@ class BgModuleTest {
             )
         val problems = rules.validate(pack, details)
         problems.map { it.field to it.code } shouldContainExactly
-            listOf("iban" to "invalid_iban", "spouse.personalId" to "invalid_personal_id")
+            listOf("iban" to "invalid_iban", "spouse.personalId" to "invalid_egn")
         rules.validate(pack, mapOf("firstName" to "x", "details" to mapOf("children.count" to 2))).shouldBeEmpty()
     }
 

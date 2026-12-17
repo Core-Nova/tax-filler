@@ -3,9 +3,9 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.model.CaseHistoryEvent
 import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.service.CaseHistoryService
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Role
-import bg.taxfiller.validation.Synthetic
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain

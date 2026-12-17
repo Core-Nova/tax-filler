@@ -17,7 +17,7 @@
 # extends    the pack this one builds on (<country>/<year>), resolved at build time (CY08); null: a complete pack
 country: BG
 year: 2025
-version: '2025.1.0'
+version: '2025.1.1'
 currency: BGN
 languages: [bg, en]
 deadline: '2026-04-30'

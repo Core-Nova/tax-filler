@@ -1,7 +1,7 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.security.Scopes
-import bg.taxfiller.validation.Synthetic
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
