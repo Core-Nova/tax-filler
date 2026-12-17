@@ -29,6 +29,12 @@ interface JurisdictionModule {
     /** The filler of the official return of [taxYear]. */
     fun formFiller(taxYear: Int): FormFiller
 
+    /**
+     * The printer of the official return of [taxYear] (CY15: the PDF a person files on paper or keeps). An adapter that
+     * cannot print yet keeps this default, and a print request for it is [JurisdictionNotSupportedException].
+     */
+    fun formPrinter(taxYear: Int): FormPrinter = throw JurisdictionNotSupportedException(JurisdictionKey(country, taxYear))
+
     /** The details checks of [taxYear]. */
     fun detailsRules(taxYear: Int): DetailsRules
 

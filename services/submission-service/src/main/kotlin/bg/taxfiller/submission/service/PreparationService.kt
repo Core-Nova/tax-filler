@@ -71,10 +71,10 @@ class PreparationService(
     }
 
     /**
-     * The PDF of a preparation, laid out from the stored snapshot after checking the snapshot is intact. When the return
-     * attaches forms 2005 or 2006, their sheets are pre-filled from filing-service's children, read with the caller's
-     * own token on each download ([DeclarationSource]); so is the spouse and the repaired home's address of Appendix 10
-     * when the return claims those reliefs. Nothing of them is stored or logged here.
+     * The PDF of a preparation, printed by its jurisdiction's adapter from the stored snapshot after checking the
+     * snapshot is intact ([FormPdfRenderer]). The personal details the printout needs (for Bulgaria: the children of
+     * forms 2005 and 2006, the spouse and the repaired home's address of Appendix 10) are read from filing-service with
+     * the caller's own token on each download ([DeclarationSource]). Nothing of them is stored or logged here.
      */
     fun form(
         principal: Principal,
@@ -87,9 +87,8 @@ class PreparationService(
             throw renderFailed()
         }
         try {
-            val declarations = declarationSource.forPreparation(preparation, bearerToken)
-            val parties = declarationSource.reliefParties(preparation, bearerToken)
-            return RenderedForm(renderer.render(preparation, declarations, parties), "form-2001-${preparation.taxYear}.pdf")
+            val details = declarationSource.details(preparation, bearerToken, renderer.detailSources(preparation))
+            return renderer.render(preparation, details)
         } catch (e: RenderFailedException) {
             log.error("preparation {} could not be rendered: {}", preparation.id, e.cause?.javaClass?.simpleName)
             throw renderFailed()

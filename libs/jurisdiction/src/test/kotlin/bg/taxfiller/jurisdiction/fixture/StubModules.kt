@@ -12,6 +12,7 @@ import bg.taxfiller.jurisdiction.FieldProblem
 import bg.taxfiller.jurisdiction.FilingChannelRules
 import bg.taxfiller.jurisdiction.FilledForm
 import bg.taxfiller.jurisdiction.FormFiller
+import bg.taxfiller.jurisdiction.FormPrinter
 import bg.taxfiller.jurisdiction.IdentifierCheck
 import bg.taxfiller.jurisdiction.IdentifierKind
 import bg.taxfiller.jurisdiction.IdentifierValidator
@@ -19,6 +20,8 @@ import bg.taxfiller.jurisdiction.JurisdictionModule
 import bg.taxfiller.jurisdiction.JurisdictionPack
 import bg.taxfiller.jurisdiction.MissingItem
 import bg.taxfiller.jurisdiction.PackParameter
+import bg.taxfiller.jurisdiction.PrintRequest
+import bg.taxfiller.jurisdiction.PrintedForm
 import bg.taxfiller.jurisdiction.TaxCalculator
 import java.time.LocalDate
 
@@ -53,6 +56,16 @@ object EmptyFormFiller : FormFiller {
         computation: Computation,
         details: Map<String, Any?>,
     ): FilledForm = FilledForm("empty", emptyList(), emptyList(), emptyList(), emptyList())
+}
+
+/** A printer that writes the document id as the whole "PDF"; the registry tests only need an object to hand out. */
+object IdPrinter : FormPrinter {
+    override fun detailSources(snapshot: Map<String, Any?>): Set<String> = emptySet()
+
+    override fun print(
+        pack: JurisdictionPack,
+        request: PrintRequest,
+    ): PrintedForm = PrintedForm(request.documentId.toByteArray(), "${request.documentId}.pdf")
 }
 
 /** Details rules that accept everything. */
@@ -109,8 +122,10 @@ open class StubModule(
 /** The fictional test country XT, discovered through `META-INF/services` of the test resources. */
 class XtModule : StubModule("XT", "xt", "1.2.0", 2025..2026)
 
-/** A second fictional country, XU, also discovered. */
-class XuModule : StubModule("XU", "xu", "0.1.0", 2026..2026)
+/** A second fictional country, XU, also discovered; unlike XT it can print its return. */
+class XuModule : StubModule("XU", "xu", "0.1.0", 2026..2026) {
+    override fun formPrinter(taxYear: Int): FormPrinter = IdPrinter
+}
 
 /** An XT adapter overlapping [XtModule] in 2026; listed only by the tests that need a conflict. */
 class XtRivalModule : StubModule("XT", "xt-rival", "1.0.0", 2026..2027)

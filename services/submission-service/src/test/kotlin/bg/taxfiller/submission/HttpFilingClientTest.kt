@@ -97,46 +97,50 @@ class HttpFilingClientTest {
             "personalId":"${if (masked) "******0001" else SampleData.SPOUSE_EGN}","loanSignedBy":"self"},
             "repairedHome":{"settlement":"Тестоград","postcode":"9999","street":"ул. Пробна 7"}}}"""
 
+    private fun Map<String, Any?>.at(vararg path: String): Any? =
+        path.fold<String, Any?>(this) { node, key -> (node as? Map<*, *>)?.get(key) }
+
     @Test
-    fun `reads the spouse and the repaired home with the whole number first, and the caller's token`() {
+    fun `reads the details with the whole number first, and the caller's token, as filing answered them`() {
         body = details(masked = false)
-        val parties = client().reliefParties(caseId, "tok")
-        parties.caseVersion shouldBe 7
-        parties.spouse?.firstName shouldBe "Мария"
-        parties.spouse?.personalId shouldBe SampleData.SPOUSE_EGN
-        parties.spouse?.loanSignedBy shouldBe "self"
-        parties.home?.settlement shouldBe "Тестоград"
-        parties.home?.region shouldBe null
+        val answer = client().caseDetails(caseId, "tok")
+        answer.at("case", "version") shouldBe 7
+        answer.at("stored", "spouse", "firstName") shouldBe "Мария"
+        answer.at("stored", "spouse", "personalId") shouldBe SampleData.SPOUSE_EGN
+        answer.at("stored", "repairedHome", "settlement") shouldBe "Тестоград"
         requestsSeen.toList() shouldBe listOf("/v1/cases/$caseId/details?reveal=egn")
         authSeen.toSet() shouldBe setOf("Bearer tok")
     }
 
     @Test
-    fun `a refused whole number falls back to the masked read, nothing stored is no data`() {
+    fun `a refused whole number falls back to the masked read`() {
         revealStatus = 403
         body = details(masked = true)
-        val parties = client().reliefParties(caseId, "tok")
-        parties.spouse?.personalId shouldBe "******0001"
+        client().caseDetails(caseId, "tok").at("stored", "spouse", "personalId") shouldBe "******0001"
         requestsSeen.toList() shouldBe listOf("/v1/cases/$caseId/details?reveal=egn", "/v1/cases/$caseId/details")
-
-        revealStatus = null
-        body = """{"case":{"version":2},"stored":{"details":{},"spouse":null}}"""
-        val none = client().reliefParties(caseId, "tok")
-        none.spouse shouldBe null
-        none.home shouldBe null
     }
 
     @Test
-    fun `a refusal of the plain read, 404 and a body without the case are the usual failures`() {
+    fun `reads the children answer for the declarations`() {
+        body = """{"caseVersion":4,"whole":true,"declarant":{"firstName":"Тест"},"children":[]}"""
+        val answer = client().childrenDetails(caseId, "tok")
+        answer["caseVersion"] shouldBe 4
+        answer.at("declarant", "firstName") shouldBe "Тест"
+        requestsSeen.toList() shouldBe listOf("/v1/cases/$caseId/details/children")
+    }
+
+    @Test
+    fun `a refusal of the plain read, 404 and a body that is not an object are the usual failures`() {
         revealStatus = 403
         status = 403
-        shouldThrow<FilingUnavailableException> { client().reliefParties(caseId, "t") }
+        shouldThrow<FilingUnavailableException> { client().caseDetails(caseId, "t") }
         revealStatus = null
         status = 404
-        shouldThrow<FilingCaseNotFoundException> { client().reliefParties(caseId, "t") }
+        shouldThrow<FilingCaseNotFoundException> { client().caseDetails(caseId, "t") }
         status = 200
-        body = """{"stored":{}}"""
-        shouldThrow<FilingUnavailableException> { client().reliefParties(caseId, "t") }
+        body = """["not an object"]"""
+        shouldThrow<FilingUnavailableException> { client().caseDetails(caseId, "t") }
+        shouldThrow<FilingUnavailableException> { client().childrenDetails(caseId, "t") }
     }
 
     @Test

@@ -1,0 +1,47 @@
+{
+  "taxYear": 2026,
+  "currency": "EUR",
+  "computation": {
+    "taxYear": 2026,
+    "currency": "EUR",
+    "packVersion": "2026.0.4",
+    "formRows": [
+      {
+        "code": "main.IV.total_base",
+        "label": { "bg": "Ред 中文 \u0000 край", "en": "Total annual tax base" },
+        "value": "12345.50",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "main.IV.tax_due",
+        "label": { "bg": "Дължим данък", "en": "Tax due" },
+        "value": "7391.42",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "main.IV.to_refund",
+        "label": { "bg": "Тайна сума за възстановяване", "en": "Amount to refund" },
+        "value": "412.50",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app1.employer[1].taxable_income",
+        "label": { "bg": "Облагаем доход от работодател 1", "en": "Taxable income, employer 1" },
+        "value": "18000.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app1.total.taxable_income",
+        "label": { "bg": "Общо по приложение 1", "en": "Appendix 1 total" },
+        "value": "-1234567.89",
+        "refs": ["income:inc-1"]
+      }
+    ],
+    "appendices": ["1", "3"],
+    "partI": { "selfInsured": false },
+    "attachments": [],
+    "reliefs": [],
+    "issues": [],
+    "verify": []
+  }
+}

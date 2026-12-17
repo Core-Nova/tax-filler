@@ -2,7 +2,9 @@
 
 The Bulgarian jurisdiction adapter (CY04): `BgModule` (adapter `bg` 1.0.0, tax year 2026) with the 2026 calculator
 (`y2026/Bg2026Calculator` around `Calculator2026`), the form 2001 rows (`form/`, `BgFormFiller`), the identifier schemes
-(`BgIdentifier`), the details checks (`BgDetailsRules`) and the filing channels (`BgFilingChannels`). Moved out of
+(`BgIdentifier`), the details checks (`BgDetailsRules`), the filing channels (`BgFilingChannels`) and the printed form 2001
+(`BgFormPrinter`, package `print`, moved from submission-service in CY15, on [libs/pdf](../../libs/pdf/README.md); texts from
+the pack's `messages.yaml` section `pdf`). Moved out of
 tax-engine (`rules/y2026`, `form/`) without a change of result: every golden case is unchanged. Rules, structure and
 how to add a year: [SKILL.md](SKILL.md).
 

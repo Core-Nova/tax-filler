@@ -22,6 +22,10 @@ taxfiller:
     audience: taxfiller-api
   submission:
     filing-url: ${FILING_URL:http://localhost:8084}
+    # CY15: country adapters that print the return (empty: every adapter found); the country of every preparation until
+    # preparations record their own
+    countries: ${SUBMISSION_COUNTRIES:}
+    default-country: ${SUBMISSION_DEFAULT_COUNTRY:BG}
     connect-timeout-ms: 2000
     read-timeout-ms: 15000
     # M14: user.deleted consumer and the outbox that confirms the erasure (user.erasure_completed)

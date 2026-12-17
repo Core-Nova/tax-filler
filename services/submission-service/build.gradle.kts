@@ -5,20 +5,29 @@ plugins {
 dependencies {
     implementation(project(":libs:messaging"))
     testImplementation(testFixtures(project(":libs:messaging")))
+    // CY15: the return is printed by the country adapter's form printer, found through the registry (never compiled against)
+    implementation(project(":libs:jurisdiction"))
+    runtimeOnly(project(":jurisdictions:bg"))
+    implementation(libs.snakeyaml)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
-    // PDF rendering of the form. spring-jcl (Spring Boot) already provides commons-logging.
-    implementation("org.apache.pdfbox:pdfbox:3.0.3") {
+    // the tests read the served PDF back; spring-jcl (Spring Boot) provides commons-logging
+    testImplementation(libs.pdfbox) {
         exclude(group = "commons-logging")
     }
     runtimeOnly("org.postgresql:postgresql")
 }
 
+// The texts of the printed return come from the packs (CY15): their header, messages and release manifest are bundled
+// from tax-engine's resources until the pack registry (CY07) serves published bundles. The layout and its visual
+// baseline moved to jurisdictions/bg (BgFormPrinter).
+tasks.processResources {
+    from(rootProject.file("services/tax-engine/src/main/resources")) {
+        include("rulepacks/*/*/pack.yaml", "rulepacks/*/*/messages.yaml", "rulepacks/*/*/history/manifest.json")
+    }
+}
+
 tasks.withType<Test>().configureEach {
-    // Regenerate the visual baseline: .\gradlew.bat :services:submission-service:test -Dbaseline.update=true
-    System.getProperty("baseline.update")?.let { systemProperty("baseline.update", it) }
     systemProperty("java.awt.headless", "true")
-    // the baseline file is a test input: keep the task from being skipped as up to date when it is regenerated
-    inputs.dir("src/test/resources/baseline")
 }

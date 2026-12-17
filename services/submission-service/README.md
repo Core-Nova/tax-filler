@@ -1,7 +1,7 @@
 # submission-service
 
-Prepares a return from a complete case and renders it as a PDF (Kotlin, Spring Boot, Apache PDFBox,
-PostgreSQL with Flyway). Port 8089. First slice: **prepare and render**, no filing with the NRA. Contract:
+Prepares a return from a complete case and renders it as a PDF (Kotlin, Spring Boot, PostgreSQL with Flyway; the PDF is
+printed by the country adapter through libs/jurisdiction, CY15). Port 8089. First slice: **prepare and render**, no filing with the NRA. Contract:
 [openapi/submission.yaml](../../contracts/openapi/submission.yaml); rules: [SKILL.md](SKILL.md).
 
 `POST /v1/preparations` checks the preconditions with [filing-service](../filing-service/README.md) (the caller's token is
@@ -39,25 +39,20 @@ Image: `services/submission-service/Dockerfile` (build context is the repository
 ## Configuration
 
 `src/main/resources/application.yml`, overridable by environment: `SUBMISSION_DB_URL`, `SUBMISSION_DB_USER`,
-`SUBMISSION_DB_PASSWORD`, `FILING_URL` (default `http://localhost:8084`), `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`.
+`SUBMISSION_DB_PASSWORD`, `FILING_URL` (default `http://localhost:8084`), `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`,
+`SUBMISSION_COUNTRIES` (country adapters to load, comma-separated; empty: every adapter found) and
+`SUBMISSION_DEFAULT_COUNTRY` (default `BG`: the country of every preparation until preparations record their own).
 
-## PDF fonts
+## The printed PDF (CY15)
 
-DejaVu Sans and Sans Bold (Cyrillic and euro glyphs) are bundled in `src/main/resources/fonts` with their licence
-(`LICENSE-DejaVu.txt`, free to use and redistribute). The PDF is deterministic: the document dates and ID come from the
-stored preparation, never from the clock.
-
-## Visual baseline
-
-`VisualBaselineTest` renders page 1 of a fixed synthetic return to a PNG and compares it with
-`src/test/resources/baseline/form-2001-page-1.png` (at most 0.05% of pixels may differ by more than 64 per channel). After
-an intended layout change regenerate it, look at the PNG, and commit it with the change:
-
-```bash
-.\gradlew.bat :services:submission-service:test --tests "*VisualBaselineTest*" -Dbaseline.update=true
-```
-
-The baseline was made on Windows with JDK 21; if a Linux CI run differs by anti-aliasing, regenerate it there.
+The service holds no layout of its own: the country adapter's `FormPrinter` (form 2001: `BgFormPrinter` in
+[jurisdictions/bg](../../jurisdictions/bg/README.md)) prints the snapshot with the tools of [libs/pdf](../../libs/pdf/README.md)
+(bundled DejaVu fonts, page writer, money layout). The PDF is deterministic: the document dates and ID come from the stored
+preparation, never from the clock. Its title, footer and file name are the pack's `messages.yaml` section `pdf`: the build
+copies `pack.yaml`, `messages.yaml` and `history/manifest.json` of every pack from tax-engine's resources into this jar
+(`processResources`; the image build copies `services/tax-engine/src/main/resources/rulepacks` and `jurisdictions/` for it).
+The visual baseline and the text regression of the layout moved with it (`VisualBaselineTest`, `PrintRegressionTest` in
+jurisdictions/bg).
 
 ## Quality gates
 

@@ -5,6 +5,7 @@ import bg.taxfiller.jurisdiction.CountryCode
 import bg.taxfiller.jurisdiction.DetailsRules
 import bg.taxfiller.jurisdiction.FilingChannelRules
 import bg.taxfiller.jurisdiction.FormFiller
+import bg.taxfiller.jurisdiction.FormPrinter
 import bg.taxfiller.jurisdiction.IdentifierValidator
 import bg.taxfiller.jurisdiction.JurisdictionModule
 import bg.taxfiller.jurisdiction.TaxCalculator
@@ -24,12 +25,15 @@ class BgModule : JurisdictionModule {
 
     private val calculator2026 = Bg2026Calculator()
     private val formFiller = BgFormFiller()
+    private val formPrinter = BgFormPrinter()
     private val detailsRules = BgDetailsRules()
     private val channels = BgFilingChannels()
 
     override fun calculator(taxYear: Int): TaxCalculator = calculator2026
 
     override fun formFiller(taxYear: Int): FormFiller = formFiller
+
+    override fun formPrinter(taxYear: Int): FormPrinter = formPrinter
 
     override fun detailsRules(taxYear: Int): DetailsRules = detailsRules
 

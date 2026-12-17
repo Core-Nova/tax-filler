@@ -93,18 +93,20 @@ class LogsTest {
                 content = """{"caseId":"$other","caseVersion":3}"""
             }.andReturn()
 
+        // other threads (relay, consumers) may still log: read a copy taken under the appender's own lock
+        val events = synchronized(appender) { appender.list.toList() }
         val text =
-            appender.list.joinToString("\n") { e ->
+            events.joinToString("\n") { e ->
                 e.formattedMessage + " " + (e.throwableProxy?.let(ThrowableProxyUtil::asString) ?: "") + " " + e.mdcPropertyMap
             }
-        appender.list.map { it.formattedMessage }.shouldNotBeEmpty()
+        events.map { it.formattedMessage }.shouldNotBeEmpty()
         text.contains(id) shouldBe true
         filing.declarationCalls.isNotEmpty() shouldBe true
         filing.partiesCalls.isNotEmpty() shouldBe true
         val children =
             listOf(
-                SampleData.firstChild.personalId!!,
-                SampleData.otherParent.personalId!!,
+                SampleData.FIRST_CHILD_ID,
+                SampleData.OTHER_PARENT_ID,
                 "Детенце",
                 "Образцово",
                 SampleData.SPOUSE_EGN,

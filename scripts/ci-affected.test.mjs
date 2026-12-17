@@ -296,7 +296,8 @@ test('the real repository: libs/messaging reaches every service that depends on 
     names.includes('services/admin-service'),
     'admin-service reaches messaging through libs/flags too',
   );
-  assert.ok(!names.includes('services/tax-engine'), 'tax-engine does not use messaging');
+  assert.ok(names.includes('services/tax-engine'), 'tax-engine publishes its audit outbox (CY07)');
+  assert.ok(!names.includes('jurisdictions/bg'), 'adapters never use messaging');
 });
 
 test('the real repository: the BG adapter reaches tax-engine, and the BG packs reach the adapter (CY04)', () => {
@@ -365,4 +366,22 @@ test('the CI workflow never deploys and uses no secrets', () => {
   assert.ok(!/(kubectl|argocd|docker push|helm )/.test(text), 'no deploy command');
   const workflow = parse(text);
   assert.deepEqual(workflow.permissions, { contents: 'read' });
+});
+
+test('the real repository: libs/pdf reaches the BG adapter and its services, the pack texts reach submission (CY15)', () => {
+  const lib = kotlinNames(computeAffected(repoRoot, ['libs/pdf/src/main/kotlin/x.kt']));
+  for (const name of [
+    'libs/pdf',
+    'jurisdictions/bg',
+    'services/submission-service',
+    'services/tax-engine',
+  ]) {
+    assert.ok(lib.includes(name), `${name} is reached from libs/pdf`);
+  }
+  const texts = kotlinNames(
+    computeAffected(repoRoot, [
+      'services/tax-engine/src/main/resources/rulepacks/BG/2026/messages.yaml',
+    ]),
+  );
+  assert.ok(texts.includes('services/submission-service'), 'submission bundles the messages');
 });

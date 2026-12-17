@@ -8,6 +8,9 @@ plugins {
 dependencies {
     api(project(":libs:jurisdiction"))
     implementation(project(":libs:validation"))
+    // form 2001 as PDF (CY15); PDFBox's commons-logging comes from the services' Spring, so the tests add it
+    implementation(project(":libs:pdf"))
+    testRuntimeOnly(libs.commons.logging)
     implementation(libs.jackson.kotlin)
     implementation(libs.jackson.jsr310)
     implementation(libs.snakeyaml)
@@ -17,6 +20,15 @@ dependencies {
 // bundles; they are copied in as test resources only, so this module never depends on the service.
 tasks.processTestResources {
     from(rootProject.file("services/tax-engine/src/main/resources")) { include("rulepacks/BG/**") }
+}
+
+// The printed form's visual baseline (CY15, moved from submission-service). Regenerate it after an intended layout change:
+//   .\gradlew.bat :jurisdictions:bg:test --tests "*VisualBaselineTest*" -Dbaseline.update=true
+tasks.withType<Test>().configureEach {
+    System.getProperty("baseline.update")?.let { systemProperty("baseline.update", it) }
+    systemProperty("java.awt.headless", "true")
+    // the baseline files are test inputs: keep the task from being skipped as up to date when one is regenerated
+    inputs.dir("src/test/resources/print/baseline")
 }
 
 // Mutation testing of the rule code (H27, moved from tax-engine in CY04). Slow, so it is NOT part of `check`:

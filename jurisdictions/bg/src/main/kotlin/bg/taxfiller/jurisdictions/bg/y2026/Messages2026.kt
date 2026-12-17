@@ -17,6 +17,8 @@ class Messages2026 private constructor(
         val steps: Map<String, Text>,
         val income: Map<String, Text>,
         val templates: Map<String, Text>,
+        /** The texts of the printed return (CY15); read by the form printer, not by the calculator. */
+        val pdf: Map<String, Text> = emptyMap(),
     )
 
     /** Reads messages files. */

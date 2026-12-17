@@ -1,14 +1,8 @@
 package bg.taxfiller.submission.client
 
-import bg.taxfiller.submission.model.ChildrenDeclaration
-import bg.taxfiller.submission.model.DeclaredChild
-import bg.taxfiller.submission.model.DeclaredDecision
-import bg.taxfiller.submission.model.DeclaredHome
-import bg.taxfiller.submission.model.DeclaredPerson
-import bg.taxfiller.submission.model.DeclaredSpouse
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
-import bg.taxfiller.submission.model.ReliefParties
+import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.HttpHeaders
@@ -54,79 +48,26 @@ class HttpFilingClient(
         )
     }
 
-    override fun childrenDeclaration(
+    override fun childrenDetails(
         caseId: UUID,
         bearerToken: String,
-    ): ChildrenDeclaration {
-        val body = get("/v1/cases/{id}/details/children", caseId, bearerToken)
-        return ChildrenDeclaration(
-            caseVersion = body.field("caseVersion").asInt(),
-            whole = body.field("whole").asBoolean(),
-            declarant = person(body.field("declarant")),
-            taxResidence = body.text("taxResidence"),
-            children = body.field("children").map(::child),
-        )
-    }
+    ): Map<String, Any?> = asMap(get("/v1/cases/{id}/details/children", caseId, bearerToken))
 
-    override fun reliefParties(
+    override fun caseDetails(
         caseId: UUID,
         bearerToken: String,
-    ): ReliefParties {
+    ): Map<String, Any?> {
         val whole = exchange("/v1/cases/{id}/details?reveal=egn", caseId, bearerToken)
         // only the owner in person may read the whole number; anyone else gets the masked read
         val answer = if (whole.status == STATUS_FORBIDDEN) exchange("/v1/cases/{id}/details", caseId, bearerToken) else whole
-        val body = read(answer.status, answer.bytes)
-        val stored = body.field("stored")
-        return ReliefParties(
-            caseVersion = body.field("case").field("version").asInt(),
-            spouse = stored["spouse"]?.takeIf { it.isObject }?.let(::spouse),
-            home = stored["repairedHome"]?.takeIf { it.isObject }?.let(::home),
-        )
+        return asMap(read(answer.status, answer.bytes))
     }
 
-    private fun spouse(node: JsonNode): DeclaredSpouse =
-        DeclaredSpouse(
-            firstName = node.text("firstName"),
-            middleName = node.text("middleName"),
-            lastName = node.text("lastName"),
-            personalId = node.text("personalId"),
-            loanSignedBy = node.text("loanSignedBy"),
-        )
-
-    private fun home(node: JsonNode): DeclaredHome =
-        DeclaredHome(
-            region = node.text("region"),
-            municipality = node.text("municipality"),
-            settlement = node.text("settlement"),
-            postcode = node.text("postcode"),
-            street = node.text("street"),
-        )
-
-    private fun child(node: JsonNode): DeclaredChild =
-        DeclaredChild(
-            person = person(node.field("person")),
-            birthDate = node.text("birthDate"),
-            residence = node.text("residence"),
-            role = node.text("role"),
-            notInStateCare = node["notInStateCare"]?.takeIf { it.isBoolean }?.asBoolean(),
-            disabled = node["disabled"]?.asBoolean() ?: false,
-            decision =
-                node["disabilityDecision"]?.takeIf { it.isObject }?.let {
-                    DeclaredDecision(it.text("number"), it.text("date"), it.text("validUntil"))
-                },
-            otherParent = node["otherParent"]?.takeIf { it.isObject }?.let(::person),
-        )
-
-    private fun person(node: JsonNode): DeclaredPerson =
-        DeclaredPerson(
-            firstName = node.text("firstName"),
-            middleName = node.text("middleName"),
-            lastName = node.text("lastName"),
-            personalId = node.text("personalId"),
-            personalIdKind = node.text("personalIdKind"),
-        )
-
-    private fun JsonNode.text(name: String): String? = this[name]?.takeIf { it.isTextual }?.asText()
+    /** A JSON object as plain maps and lists, for the form printer; anything else is not an answer. */
+    private fun asMap(body: JsonNode): Map<String, Any?> {
+        if (!body.isObject) throw FilingUnavailableException()
+        return MAPPER.convertValue(body, MAP_TYPE)
+    }
 
     private fun get(
         uri: String,
@@ -182,5 +123,6 @@ class HttpFilingClient(
         val HTTP_OK = 200..299
         const val STATUS_CONFLICT = 409
         val MAPPER = ObjectMapper()
+        val MAP_TYPE = object : TypeReference<Map<String, Any?>>() {}
     }
 }

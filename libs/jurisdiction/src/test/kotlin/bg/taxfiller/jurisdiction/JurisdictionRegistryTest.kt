@@ -1,6 +1,7 @@
 package bg.taxfiller.jurisdiction
 
 import bg.taxfiller.jurisdiction.fixture.FourDigits
+import bg.taxfiller.jurisdiction.fixture.IdPrinter
 import bg.taxfiller.jurisdiction.fixture.NoCalculator
 import bg.taxfiller.jurisdiction.fixture.PaperOnly
 import bg.taxfiller.jurisdiction.fixture.StubModule
@@ -43,6 +44,15 @@ class JurisdictionRegistryTest {
         registry.filingChannels(xt2026) shouldBe PaperOnly
         registry.identifierValidators(xt2026, IdentifierKind.PERSONAL_ID) shouldContainExactly listOf(FourDigits)
         registry.identifierValidators(xt2026, IdentifierKind.COMPANY_ID).shouldBeEmpty()
+    }
+
+    @Test
+    fun `hands out the form printer of an adapter that has one, and refuses one that cannot print`() {
+        val registry = JurisdictionRegistry.load()
+
+        registry.formPrinter(JurisdictionKey.of("XU", 2026)) shouldBe IdPrinter
+        shouldThrow<JurisdictionNotSupportedException> { registry.formPrinter(xt2026) }.key shouldBe xt2026
+        shouldThrow<JurisdictionNotSupportedException> { registry.formPrinter(JurisdictionKey.of("XU", 2030)) }
     }
 
     @Test

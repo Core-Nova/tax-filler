@@ -1,9 +1,7 @@
 package bg.taxfiller.submission.client
 
-import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
-import bg.taxfiller.submission.model.ReliefParties
 import java.util.UUID
 
 /**
@@ -29,20 +27,23 @@ interface FilingClient {
         bearerToken: String,
     ): FilingComputation
 
-    /** `GET /v1/cases/{id}/details/children`: the declarant and the children for forms 2005 and 2006. */
-    fun childrenDeclaration(
+    /**
+     * `GET /v1/cases/{id}/details/children` as filing answered it (a JSON object as maps): the declarant and the children,
+     * for the declarations a printed return may need. Read for the printer only; never stored, never logged.
+     */
+    fun childrenDetails(
         caseId: UUID,
         bearerToken: String,
-    ): ChildrenDeclaration
+    ): Map<String, Any?>
 
     /**
-     * The spouse and the repaired home's address of the details (`GET /v1/cases/{id}/details`) for Appendix 10. The whole
-     * personal number is asked for first (the owner in person gets it); a refusal falls back to the masked read.
+     * `GET /v1/cases/{id}/details` as filing answered it (a JSON object as maps). The whole personal numbers are asked for
+     * first (the owner in person gets them); a refusal falls back to the masked read. Never stored, never logged.
      */
-    fun reliefParties(
+    fun caseDetails(
         caseId: UUID,
         bearerToken: String,
-    ): ReliefParties
+    ): Map<String, Any?>
 }
 
 /** filing-service does not know the case, or the caller may not see it. */

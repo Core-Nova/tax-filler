@@ -4,14 +4,11 @@ import bg.taxfiller.security.authz.CataloguePolicyDecider
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.submission.client.FilingClient
 import bg.taxfiller.submission.client.HttpFilingClient
-import bg.taxfiller.submission.render.FormPdfRenderer
-import bg.taxfiller.submission.render.PdfBoxFormRenderer
 import bg.taxfiller.submission.repository.JdbcPreparationRepository
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.core.io.ClassPathResource
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.client.RestClient
@@ -60,11 +57,4 @@ class SubmissionConfig {
                 .build(),
         )
     }
-
-    @Bean
-    fun formPdfRenderer(): FormPdfRenderer =
-        PdfBoxFormRenderer(
-            regularFont = ClassPathResource("fonts/DejaVuSans.ttf").inputStream.use { it.readAllBytes() },
-            boldFont = ClassPathResource("fonts/DejaVuSans-Bold.ttf").inputStream.use { it.readAllBytes() },
-        )
 }

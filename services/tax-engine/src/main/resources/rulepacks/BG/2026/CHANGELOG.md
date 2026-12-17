@@ -4,6 +4,13 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.0.17
+
+- `messages.yaml` gains the section `pdf` (CY15): the title, footer, page label, PDF document title and subject and the
+  file name of the printed return, in both languages, which the Bulgarian adapter's form printer (`BgFormPrinter`,
+  jurisdictions/bg) reads instead of text in submission-service's code. The wording is the one the PDF already had. No
+  question, number, form row or golden result changed; the version moves because the pack checksum changes.
+
 ## 2026.0.16
 
 - The document scanner's templates moved into the pack (CY13): `templates/<doc_type>/<layout>.yaml`, from

@@ -66,6 +66,9 @@ class JurisdictionRegistry private constructor(
     /** The form filler of [key]. */
     fun formFiller(key: JurisdictionKey): FormFiller = module(key).formFiller(key.taxYear)
 
+    /** The form printer of [key]; [JurisdictionNotSupportedException] also when its adapter cannot print. */
+    fun formPrinter(key: JurisdictionKey): FormPrinter = module(key).formPrinter(key.taxYear)
+
     /** The details rules of [key]. */
     fun detailsRules(key: JurisdictionKey): DetailsRules = module(key).detailsRules(key.taxYear)
 

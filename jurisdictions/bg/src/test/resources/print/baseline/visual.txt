@@ -1,0 +1,49 @@
+Годишна данъчна декларация по чл. 50 ЗДДФЛ — 2026
+Annual tax return under Art. 50 of the Personal Income Tax Act — 2026
+Данъчна година / Tax year: 2026 Валута / Currency: EUR
+Версия на правилата / Rule pack: 2026.0.4 Версия на случая / Case version: 3
+Подготвено на / Prepared at: 2026-11-17 06:30 UTC
+Номер на подготовката / Preparation: 00000000-0000-4000-8000-000000000001
+Приложения (част III) / Appendices (Part III): 1, 3
+Част от параметрите са предварителни и подлежат на проверка. Това не е правна консултация. / Some parameters
+are provisional and must be verified. This is not legal advice.
+Част IV / Part IV
+12 345,50 €Обща годишна данъчна основа
+Total annual tax base
+7 391,42 €Дължим данък
+Tax due
+412,50 €Тайна сума за възстановяване
+Amount to refund
+Приложение № 1 / Appendix No. 1
+18 000,00 €Облагаем доход от работодател 1
+Taxable income, employer 1
+-1 234 567,89 €Общо по приложение 1
+Appendix 1 total
+Приложение № 3 / Appendix No. 3
+1,00 €Приход от свободна професия 1
+Freelance income 1
+2,00 €Приход от свободна професия 2
+Freelance income 2
+3,00 €Приход от свободна професия 3
+Freelance income 3
+4,00 €Приход от свободна професия 4
+Freelance income 4
+5,00 €Приход от свободна професия 5
+Freelance income 5
+6,00 €Приход от свободна професия 6
+Freelance income 6
+7,00 €Приход от свободна професия 7
+Freelance income 7
+8,00 €Приход от свободна професия 8
+Freelance income 8
+9,00 €Приход от свободна професия 9
+Freelance income 9
+10,00 €Приход от свободна професия 10
+Freelance income 10
+11,00 €Приход от свободна професия 11
+Freelance income 11
+12,00 €Приход от свободна професия 12
+Freelance income 12
+Подготвено, не е подадено в НАП. Не е разписка от НАП.
+Prepared, not filed with the NRA. Not an NRA receipt.
+стр. 1 / 1 · page 1 / 1

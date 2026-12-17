@@ -9,6 +9,7 @@ compiler, JUnit 5, Kotest, ktlint, detekt).
 | [common](common/README.md)             | `Money`: exact decimal amounts per currency                                                                                |
 | [jurisdiction](jurisdiction/README.md) | Country adapter interfaces (calculator, form filler, details, identifiers, filing channels) and the ServiceLoader registry |
 | [messaging](messaging/README.md)       | Event messages, idempotent handling, in-memory bus, NATS JetStream                                                         |
+| [pdf](pdf/README.md)                   | PDF tools for printed forms: bundled Cyrillic fonts, page writer, money layout, document assembly, AcroForm filler (CY15)  |
 | [flags](flags/README.md)               | Feature flags through OpenFeature: shared evaluation, registry, snapshot provider                                          |
 | [records](records/README.md)           | Firm record pattern: envelope, state machine, locks, history, merge patch, If-Match, idempotency, RLS                      |
 | [security](security/README.md)         | Access-token verification and the `Principal`                                                                              |

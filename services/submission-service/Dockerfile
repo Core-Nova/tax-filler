@@ -10,10 +10,13 @@ COPY gradle ./gradle
 COPY buildSrc ./buildSrc
 RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --version
 
-# 2. Shared libraries (every service may depend on them) and this service only.
+# 2. Shared libraries (every service may depend on them), the country adapters and this service only.
 #    settings.gradle.kts also includes the other services; Gradle 8 tolerates their
 #    missing directories (deprecation warning only), so they are deliberately not copied.
 COPY libs ./libs
+# CY15: the country adapters print the return; the packs' headers and messages (texts of the PDF) are bundled at build
+COPY jurisdictions ./jurisdictions
+COPY services/tax-engine/src/main/resources/rulepacks ./services/tax-engine/src/main/resources/rulepacks
 COPY contracts/events/versions.yaml ./contracts/events/versions.yaml
 COPY services/submission-service ./services/submission-service
 

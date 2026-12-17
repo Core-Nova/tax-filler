@@ -1,0 +1,1007 @@
+{
+  "taxYear": 2026,
+  "currency": "EUR",
+  "computation": {
+    "taxYear": 2026,
+    "currency": "EUR",
+    "packVersion": "2026.0.4",
+    "formRows": [
+      {
+        "code": "main.IV.total_base",
+        "label": { "bg": "Обща годишна данъчна основа", "en": "Total annual tax base" },
+        "value": "12345.50",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "main.IV.tax_due",
+        "label": { "bg": "Дължим данък", "en": "Tax due" },
+        "value": "7391.42",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "main.IV.to_refund",
+        "label": { "bg": "Тайна сума за възстановяване", "en": "Amount to refund" },
+        "value": "412.50",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app1.employer[1].taxable_income",
+        "label": { "bg": "Облагаем доход от работодател 1", "en": "Taxable income, employer 1" },
+        "value": "18000.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app1.total.taxable_income",
+        "label": { "bg": "Общо по приложение 1", "en": "Appendix 1 total" },
+        "value": "-1234567.89",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[1].gross",
+        "label": { "bg": "Приход от свободна професия 1", "en": "Freelance income 1" },
+        "value": "1.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[2].gross",
+        "label": { "bg": "Приход от свободна професия 2", "en": "Freelance income 2" },
+        "value": "2.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[3].gross",
+        "label": { "bg": "Приход от свободна професия 3", "en": "Freelance income 3" },
+        "value": "3.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[4].gross",
+        "label": { "bg": "Приход от свободна професия 4", "en": "Freelance income 4" },
+        "value": "4.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[5].gross",
+        "label": { "bg": "Приход от свободна професия 5", "en": "Freelance income 5" },
+        "value": "5.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[6].gross",
+        "label": { "bg": "Приход от свободна професия 6", "en": "Freelance income 6" },
+        "value": "6.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[7].gross",
+        "label": { "bg": "Приход от свободна професия 7", "en": "Freelance income 7" },
+        "value": "7.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[8].gross",
+        "label": { "bg": "Приход от свободна професия 8", "en": "Freelance income 8" },
+        "value": "8.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[9].gross",
+        "label": { "bg": "Приход от свободна професия 9", "en": "Freelance income 9" },
+        "value": "9.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[10].gross",
+        "label": { "bg": "Приход от свободна професия 10", "en": "Freelance income 10" },
+        "value": "10.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[11].gross",
+        "label": { "bg": "Приход от свободна професия 11", "en": "Freelance income 11" },
+        "value": "11.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[12].gross",
+        "label": { "bg": "Приход от свободна професия 12", "en": "Freelance income 12" },
+        "value": "12.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[13].gross",
+        "label": { "bg": "Приход от свободна професия 13", "en": "Freelance income 13" },
+        "value": "13.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[14].gross",
+        "label": { "bg": "Приход от свободна професия 14", "en": "Freelance income 14" },
+        "value": "14.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[15].gross",
+        "label": { "bg": "Приход от свободна професия 15", "en": "Freelance income 15" },
+        "value": "15.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[16].gross",
+        "label": { "bg": "Приход от свободна професия 16", "en": "Freelance income 16" },
+        "value": "16.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[17].gross",
+        "label": { "bg": "Приход от свободна професия 17", "en": "Freelance income 17" },
+        "value": "17.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[18].gross",
+        "label": { "bg": "Приход от свободна професия 18", "en": "Freelance income 18" },
+        "value": "18.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[19].gross",
+        "label": { "bg": "Приход от свободна професия 19", "en": "Freelance income 19" },
+        "value": "19.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[20].gross",
+        "label": { "bg": "Приход от свободна професия 20", "en": "Freelance income 20" },
+        "value": "20.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[21].gross",
+        "label": { "bg": "Приход от свободна професия 21", "en": "Freelance income 21" },
+        "value": "21.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[22].gross",
+        "label": { "bg": "Приход от свободна професия 22", "en": "Freelance income 22" },
+        "value": "22.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[23].gross",
+        "label": { "bg": "Приход от свободна професия 23", "en": "Freelance income 23" },
+        "value": "23.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[24].gross",
+        "label": { "bg": "Приход от свободна професия 24", "en": "Freelance income 24" },
+        "value": "24.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[25].gross",
+        "label": { "bg": "Приход от свободна професия 25", "en": "Freelance income 25" },
+        "value": "25.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[26].gross",
+        "label": { "bg": "Приход от свободна професия 26", "en": "Freelance income 26" },
+        "value": "26.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[27].gross",
+        "label": { "bg": "Приход от свободна професия 27", "en": "Freelance income 27" },
+        "value": "27.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[28].gross",
+        "label": { "bg": "Приход от свободна професия 28", "en": "Freelance income 28" },
+        "value": "28.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[29].gross",
+        "label": { "bg": "Приход от свободна професия 29", "en": "Freelance income 29" },
+        "value": "29.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[30].gross",
+        "label": { "bg": "Приход от свободна професия 30", "en": "Freelance income 30" },
+        "value": "30.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[31].gross",
+        "label": { "bg": "Приход от свободна професия 31", "en": "Freelance income 31" },
+        "value": "31.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[32].gross",
+        "label": { "bg": "Приход от свободна професия 32", "en": "Freelance income 32" },
+        "value": "32.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[33].gross",
+        "label": { "bg": "Приход от свободна професия 33", "en": "Freelance income 33" },
+        "value": "33.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[34].gross",
+        "label": { "bg": "Приход от свободна професия 34", "en": "Freelance income 34" },
+        "value": "34.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[35].gross",
+        "label": { "bg": "Приход от свободна професия 35", "en": "Freelance income 35" },
+        "value": "35.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[36].gross",
+        "label": { "bg": "Приход от свободна професия 36", "en": "Freelance income 36" },
+        "value": "36.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[37].gross",
+        "label": { "bg": "Приход от свободна професия 37", "en": "Freelance income 37" },
+        "value": "37.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[38].gross",
+        "label": { "bg": "Приход от свободна професия 38", "en": "Freelance income 38" },
+        "value": "38.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[39].gross",
+        "label": { "bg": "Приход от свободна професия 39", "en": "Freelance income 39" },
+        "value": "39.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[40].gross",
+        "label": { "bg": "Приход от свободна професия 40", "en": "Freelance income 40" },
+        "value": "40.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[41].gross",
+        "label": { "bg": "Приход от свободна професия 41", "en": "Freelance income 41" },
+        "value": "41.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[42].gross",
+        "label": { "bg": "Приход от свободна професия 42", "en": "Freelance income 42" },
+        "value": "42.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[43].gross",
+        "label": { "bg": "Приход от свободна професия 43", "en": "Freelance income 43" },
+        "value": "43.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[44].gross",
+        "label": { "bg": "Приход от свободна професия 44", "en": "Freelance income 44" },
+        "value": "44.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[45].gross",
+        "label": { "bg": "Приход от свободна професия 45", "en": "Freelance income 45" },
+        "value": "45.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[46].gross",
+        "label": { "bg": "Приход от свободна професия 46", "en": "Freelance income 46" },
+        "value": "46.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[47].gross",
+        "label": { "bg": "Приход от свободна професия 47", "en": "Freelance income 47" },
+        "value": "47.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[48].gross",
+        "label": { "bg": "Приход от свободна професия 48", "en": "Freelance income 48" },
+        "value": "48.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[49].gross",
+        "label": { "bg": "Приход от свободна професия 49", "en": "Freelance income 49" },
+        "value": "49.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[50].gross",
+        "label": { "bg": "Приход от свободна професия 50", "en": "Freelance income 50" },
+        "value": "50.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[51].gross",
+        "label": { "bg": "Приход от свободна професия 51", "en": "Freelance income 51" },
+        "value": "51.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[52].gross",
+        "label": { "bg": "Приход от свободна професия 52", "en": "Freelance income 52" },
+        "value": "52.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[53].gross",
+        "label": { "bg": "Приход от свободна професия 53", "en": "Freelance income 53" },
+        "value": "53.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[54].gross",
+        "label": { "bg": "Приход от свободна професия 54", "en": "Freelance income 54" },
+        "value": "54.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[55].gross",
+        "label": { "bg": "Приход от свободна професия 55", "en": "Freelance income 55" },
+        "value": "55.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[56].gross",
+        "label": { "bg": "Приход от свободна професия 56", "en": "Freelance income 56" },
+        "value": "56.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[57].gross",
+        "label": { "bg": "Приход от свободна професия 57", "en": "Freelance income 57" },
+        "value": "57.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[58].gross",
+        "label": { "bg": "Приход от свободна професия 58", "en": "Freelance income 58" },
+        "value": "58.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[59].gross",
+        "label": { "bg": "Приход от свободна професия 59", "en": "Freelance income 59" },
+        "value": "59.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[60].gross",
+        "label": { "bg": "Приход от свободна професия 60", "en": "Freelance income 60" },
+        "value": "60.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[61].gross",
+        "label": { "bg": "Приход от свободна професия 61", "en": "Freelance income 61" },
+        "value": "61.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[62].gross",
+        "label": { "bg": "Приход от свободна професия 62", "en": "Freelance income 62" },
+        "value": "62.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[63].gross",
+        "label": { "bg": "Приход от свободна професия 63", "en": "Freelance income 63" },
+        "value": "63.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[64].gross",
+        "label": { "bg": "Приход от свободна професия 64", "en": "Freelance income 64" },
+        "value": "64.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[65].gross",
+        "label": { "bg": "Приход от свободна професия 65", "en": "Freelance income 65" },
+        "value": "65.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[66].gross",
+        "label": { "bg": "Приход от свободна професия 66", "en": "Freelance income 66" },
+        "value": "66.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[67].gross",
+        "label": { "bg": "Приход от свободна професия 67", "en": "Freelance income 67" },
+        "value": "67.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[68].gross",
+        "label": { "bg": "Приход от свободна професия 68", "en": "Freelance income 68" },
+        "value": "68.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[69].gross",
+        "label": { "bg": "Приход от свободна професия 69", "en": "Freelance income 69" },
+        "value": "69.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[70].gross",
+        "label": { "bg": "Приход от свободна професия 70", "en": "Freelance income 70" },
+        "value": "70.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[71].gross",
+        "label": { "bg": "Приход от свободна професия 71", "en": "Freelance income 71" },
+        "value": "71.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[72].gross",
+        "label": { "bg": "Приход от свободна професия 72", "en": "Freelance income 72" },
+        "value": "72.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[73].gross",
+        "label": { "bg": "Приход от свободна професия 73", "en": "Freelance income 73" },
+        "value": "73.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[74].gross",
+        "label": { "bg": "Приход от свободна професия 74", "en": "Freelance income 74" },
+        "value": "74.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[75].gross",
+        "label": { "bg": "Приход от свободна професия 75", "en": "Freelance income 75" },
+        "value": "75.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[76].gross",
+        "label": { "bg": "Приход от свободна професия 76", "en": "Freelance income 76" },
+        "value": "76.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[77].gross",
+        "label": { "bg": "Приход от свободна професия 77", "en": "Freelance income 77" },
+        "value": "77.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[78].gross",
+        "label": { "bg": "Приход от свободна професия 78", "en": "Freelance income 78" },
+        "value": "78.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[79].gross",
+        "label": { "bg": "Приход от свободна професия 79", "en": "Freelance income 79" },
+        "value": "79.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[80].gross",
+        "label": { "bg": "Приход от свободна професия 80", "en": "Freelance income 80" },
+        "value": "80.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[81].gross",
+        "label": { "bg": "Приход от свободна професия 81", "en": "Freelance income 81" },
+        "value": "81.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[82].gross",
+        "label": { "bg": "Приход от свободна професия 82", "en": "Freelance income 82" },
+        "value": "82.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[83].gross",
+        "label": { "bg": "Приход от свободна професия 83", "en": "Freelance income 83" },
+        "value": "83.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[84].gross",
+        "label": { "bg": "Приход от свободна професия 84", "en": "Freelance income 84" },
+        "value": "84.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[85].gross",
+        "label": { "bg": "Приход от свободна професия 85", "en": "Freelance income 85" },
+        "value": "85.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[86].gross",
+        "label": { "bg": "Приход от свободна професия 86", "en": "Freelance income 86" },
+        "value": "86.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[87].gross",
+        "label": { "bg": "Приход от свободна професия 87", "en": "Freelance income 87" },
+        "value": "87.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[88].gross",
+        "label": { "bg": "Приход от свободна професия 88", "en": "Freelance income 88" },
+        "value": "88.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[89].gross",
+        "label": { "bg": "Приход от свободна професия 89", "en": "Freelance income 89" },
+        "value": "89.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[90].gross",
+        "label": { "bg": "Приход от свободна професия 90", "en": "Freelance income 90" },
+        "value": "90.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[91].gross",
+        "label": { "bg": "Приход от свободна професия 91", "en": "Freelance income 91" },
+        "value": "91.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[92].gross",
+        "label": { "bg": "Приход от свободна професия 92", "en": "Freelance income 92" },
+        "value": "92.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[93].gross",
+        "label": { "bg": "Приход от свободна професия 93", "en": "Freelance income 93" },
+        "value": "93.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[94].gross",
+        "label": { "bg": "Приход от свободна професия 94", "en": "Freelance income 94" },
+        "value": "94.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[95].gross",
+        "label": { "bg": "Приход от свободна професия 95", "en": "Freelance income 95" },
+        "value": "95.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[96].gross",
+        "label": { "bg": "Приход от свободна професия 96", "en": "Freelance income 96" },
+        "value": "96.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[97].gross",
+        "label": { "bg": "Приход от свободна професия 97", "en": "Freelance income 97" },
+        "value": "97.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[98].gross",
+        "label": { "bg": "Приход от свободна професия 98", "en": "Freelance income 98" },
+        "value": "98.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[99].gross",
+        "label": { "bg": "Приход от свободна професия 99", "en": "Freelance income 99" },
+        "value": "99.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[100].gross",
+        "label": { "bg": "Приход от свободна професия 100", "en": "Freelance income 100" },
+        "value": "100.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[101].gross",
+        "label": { "bg": "Приход от свободна професия 101", "en": "Freelance income 101" },
+        "value": "101.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[102].gross",
+        "label": { "bg": "Приход от свободна професия 102", "en": "Freelance income 102" },
+        "value": "102.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[103].gross",
+        "label": { "bg": "Приход от свободна професия 103", "en": "Freelance income 103" },
+        "value": "103.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[104].gross",
+        "label": { "bg": "Приход от свободна професия 104", "en": "Freelance income 104" },
+        "value": "104.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[105].gross",
+        "label": { "bg": "Приход от свободна професия 105", "en": "Freelance income 105" },
+        "value": "105.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[106].gross",
+        "label": { "bg": "Приход от свободна професия 106", "en": "Freelance income 106" },
+        "value": "106.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[107].gross",
+        "label": { "bg": "Приход от свободна професия 107", "en": "Freelance income 107" },
+        "value": "107.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[108].gross",
+        "label": { "bg": "Приход от свободна професия 108", "en": "Freelance income 108" },
+        "value": "108.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[109].gross",
+        "label": { "bg": "Приход от свободна професия 109", "en": "Freelance income 109" },
+        "value": "109.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[110].gross",
+        "label": { "bg": "Приход от свободна професия 110", "en": "Freelance income 110" },
+        "value": "110.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[111].gross",
+        "label": { "bg": "Приход от свободна професия 111", "en": "Freelance income 111" },
+        "value": "111.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[112].gross",
+        "label": { "bg": "Приход от свободна професия 112", "en": "Freelance income 112" },
+        "value": "112.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[113].gross",
+        "label": { "bg": "Приход от свободна професия 113", "en": "Freelance income 113" },
+        "value": "113.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[114].gross",
+        "label": { "bg": "Приход от свободна професия 114", "en": "Freelance income 114" },
+        "value": "114.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[115].gross",
+        "label": { "bg": "Приход от свободна професия 115", "en": "Freelance income 115" },
+        "value": "115.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[116].gross",
+        "label": { "bg": "Приход от свободна професия 116", "en": "Freelance income 116" },
+        "value": "116.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[117].gross",
+        "label": { "bg": "Приход от свободна професия 117", "en": "Freelance income 117" },
+        "value": "117.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[118].gross",
+        "label": { "bg": "Приход от свободна професия 118", "en": "Freelance income 118" },
+        "value": "118.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[119].gross",
+        "label": { "bg": "Приход от свободна професия 119", "en": "Freelance income 119" },
+        "value": "119.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[120].gross",
+        "label": { "bg": "Приход от свободна професия 120", "en": "Freelance income 120" },
+        "value": "120.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[121].gross",
+        "label": { "bg": "Приход от свободна професия 121", "en": "Freelance income 121" },
+        "value": "121.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[122].gross",
+        "label": { "bg": "Приход от свободна професия 122", "en": "Freelance income 122" },
+        "value": "122.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[123].gross",
+        "label": { "bg": "Приход от свободна професия 123", "en": "Freelance income 123" },
+        "value": "123.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[124].gross",
+        "label": { "bg": "Приход от свободна професия 124", "en": "Freelance income 124" },
+        "value": "124.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[125].gross",
+        "label": { "bg": "Приход от свободна професия 125", "en": "Freelance income 125" },
+        "value": "125.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[126].gross",
+        "label": { "bg": "Приход от свободна професия 126", "en": "Freelance income 126" },
+        "value": "126.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[127].gross",
+        "label": { "bg": "Приход от свободна професия 127", "en": "Freelance income 127" },
+        "value": "127.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[128].gross",
+        "label": { "bg": "Приход от свободна професия 128", "en": "Freelance income 128" },
+        "value": "128.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[129].gross",
+        "label": { "bg": "Приход от свободна професия 129", "en": "Freelance income 129" },
+        "value": "129.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[130].gross",
+        "label": { "bg": "Приход от свободна професия 130", "en": "Freelance income 130" },
+        "value": "130.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[131].gross",
+        "label": { "bg": "Приход от свободна професия 131", "en": "Freelance income 131" },
+        "value": "131.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[132].gross",
+        "label": { "bg": "Приход от свободна професия 132", "en": "Freelance income 132" },
+        "value": "132.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[133].gross",
+        "label": { "bg": "Приход от свободна професия 133", "en": "Freelance income 133" },
+        "value": "133.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[134].gross",
+        "label": { "bg": "Приход от свободна професия 134", "en": "Freelance income 134" },
+        "value": "134.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[135].gross",
+        "label": { "bg": "Приход от свободна професия 135", "en": "Freelance income 135" },
+        "value": "135.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[136].gross",
+        "label": { "bg": "Приход от свободна професия 136", "en": "Freelance income 136" },
+        "value": "136.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[137].gross",
+        "label": { "bg": "Приход от свободна професия 137", "en": "Freelance income 137" },
+        "value": "137.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[138].gross",
+        "label": { "bg": "Приход от свободна професия 138", "en": "Freelance income 138" },
+        "value": "138.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[139].gross",
+        "label": { "bg": "Приход от свободна професия 139", "en": "Freelance income 139" },
+        "value": "139.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[140].gross",
+        "label": { "bg": "Приход от свободна професия 140", "en": "Freelance income 140" },
+        "value": "140.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[141].gross",
+        "label": { "bg": "Приход от свободна професия 141", "en": "Freelance income 141" },
+        "value": "141.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[142].gross",
+        "label": { "bg": "Приход от свободна професия 142", "en": "Freelance income 142" },
+        "value": "142.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[143].gross",
+        "label": { "bg": "Приход от свободна професия 143", "en": "Freelance income 143" },
+        "value": "143.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[144].gross",
+        "label": { "bg": "Приход от свободна професия 144", "en": "Freelance income 144" },
+        "value": "144.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[145].gross",
+        "label": { "bg": "Приход от свободна професия 145", "en": "Freelance income 145" },
+        "value": "145.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[146].gross",
+        "label": { "bg": "Приход от свободна професия 146", "en": "Freelance income 146" },
+        "value": "146.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[147].gross",
+        "label": { "bg": "Приход от свободна професия 147", "en": "Freelance income 147" },
+        "value": "147.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[148].gross",
+        "label": { "bg": "Приход от свободна професия 148", "en": "Freelance income 148" },
+        "value": "148.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[149].gross",
+        "label": { "bg": "Приход от свободна професия 149", "en": "Freelance income 149" },
+        "value": "149.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[150].gross",
+        "label": { "bg": "Приход от свободна професия 150", "en": "Freelance income 150" },
+        "value": "150.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[151].gross",
+        "label": { "bg": "Приход от свободна професия 151", "en": "Freelance income 151" },
+        "value": "151.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[152].gross",
+        "label": { "bg": "Приход от свободна професия 152", "en": "Freelance income 152" },
+        "value": "152.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[153].gross",
+        "label": { "bg": "Приход от свободна професия 153", "en": "Freelance income 153" },
+        "value": "153.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[154].gross",
+        "label": { "bg": "Приход от свободна професия 154", "en": "Freelance income 154" },
+        "value": "154.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[155].gross",
+        "label": { "bg": "Приход от свободна професия 155", "en": "Freelance income 155" },
+        "value": "155.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[156].gross",
+        "label": { "bg": "Приход от свободна професия 156", "en": "Freelance income 156" },
+        "value": "156.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[157].gross",
+        "label": { "bg": "Приход от свободна професия 157", "en": "Freelance income 157" },
+        "value": "157.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[158].gross",
+        "label": { "bg": "Приход от свободна професия 158", "en": "Freelance income 158" },
+        "value": "158.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[159].gross",
+        "label": { "bg": "Приход от свободна професия 159", "en": "Freelance income 159" },
+        "value": "159.00",
+        "refs": ["income:inc-1"]
+      },
+      {
+        "code": "app3.income[160].gross",
+        "label": { "bg": "Приход от свободна професия 160", "en": "Freelance income 160" },
+        "value": "160.00",
+        "refs": ["income:inc-1"]
+      }
+    ],
+    "appendices": ["1", "3"],
+    "partI": { "selfInsured": false },
+    "attachments": [],
+    "reliefs": [],
+    "issues": [],
+    "verify": []
+  }
+}

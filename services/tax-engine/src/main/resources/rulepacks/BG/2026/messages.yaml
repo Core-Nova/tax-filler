@@ -279,3 +279,25 @@ templates:
   field_missing:
     bg: 'Липсва стойност „{field}“ в документ {docType}'
     en: "Value '{field}' is missing in document {docType}"
+
+# Texts of the printed return (CY15: submission-service prints it through the adapter's form printer). {year}, {page}
+# and {pages} are filled in when printing. The PDF's document title, subject and file name use the English text.
+pdf:
+  title:
+    bg: 'Годишна данъчна декларация по чл. 50 ЗДДФЛ — {year}'
+    en: 'Annual tax return under Art. 50 of the Personal Income Tax Act — {year}'
+  footer:
+    bg: 'Подготвено, не е подадено в НАП. Не е разписка от НАП.'
+    en: 'Prepared, not filed with the NRA. Not an NRA receipt.'
+  page:
+    bg: 'стр. {page} / {pages}'
+    en: 'page {page} / {pages}'
+  document_title:
+    bg: 'Декларация по образец 2001 за {year} (подготвена, не е подадена)'
+    en: 'Form 2001 {year} (prepared, not filed)'
+  document_subject:
+    bg: 'Подготвено, не е подадено в НАП'
+    en: 'Prepared, not filed with the NRA'
+  file_name:
+    bg: 'form-2001-{year}.pdf'
+    en: 'form-2001-{year}.pdf'

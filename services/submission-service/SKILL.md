@@ -5,7 +5,7 @@ description: Contract and rules for the submission service — rendering form 20
 
 # submission-service
 
-**Stack:** Kotlin, Spring Boot, Apache PDFBox, PostgreSQL, object storage.
+**Stack:** Kotlin, Spring Boot, PostgreSQL, object storage; the PDF is printed by the country adapter (jurisdictions/bg, libs/pdf on Apache PDFBox).
 
 **Builds alone:** `.\gradlew.bat :services:submission-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
 
@@ -27,8 +27,17 @@ How it works: `PreconditionService` asks filing-service (`/cases/{id}`, `/missin
 token. Failures: 404 `case_not_found`, 409 `case_changed` (version differs), 409 `case_not_complete` (missing list not empty),
 422 `computation_has_errors` (ERROR issues in `errors`), 502 `upstream_unavailable` (nothing stored). The row in `preparation`
 (Flyway V1; V3 adds the nullable `rule_pack_checksum`, the `packChecksum` of the computation, served as `rulePackChecksum`, PV17) holds the snapshot as JSONB with its SHA-256, unique per (case, version), and a trigger refuses update, delete and
-truncate. The PDF is rendered from the snapshot on every download (PDFBox, bundled DejaVu fonts) after the hash is checked
-(409 `render_failed` if it does not match or rendering fails). Delegates need `filing:prepare` here and `case:read` for
+truncate. The PDF is rendered from the snapshot on every download after the hash is checked (409 `render_failed` if it does
+not match or rendering fails). **Printing (CY15):** `JurisdictionFormRenderer` asks libs/jurisdiction's `JurisdictionRegistry`
+(`JurisdictionConfig`, ServiceLoader; `jurisdictions/bg` is `runtimeOnly`, ArchUnit `assertDependsOnlyOnJurisdictionApi`) for
+the `FormPrinter` of (country, tax year) and prints the snapshot with it; the country is `taxfiller.submission.default-country`
+(`SUBMISSION_DEFAULT_COUNTRY`, BG) until preparations record their own, `SUBMISSION_COUNTRIES` limits the adapters. The
+printer names the personal details it needs (`DetailSources`); `DeclarationSource` reads exactly those from filing with the
+caller's token. The title, footer, page label, document information and file name come from the pack's `messages.yaml`
+(`pdf`): `BundledPackSource` reads the current pack of the jurisdiction (`pack.yaml`, `messages.yaml`, `history/manifest.json`,
+copied from tax-engine's resources at build, until the pack registry of CY07 serves bundles). The layout (form 2001, the sheets
+and blocks below) lives in jurisdictions/bg (`BgFormPrinter`, package `print`); the fonts, page writer and money layout in
+libs/pdf. An unsupported year or a pack without the texts is 409 `render_failed`. Delegates need `filing:prepare` here and `case:read` for
 filing-service, which sees the same token. **Authorization (PV06):** `filing.prepare` decided by the shared decision
 function: on the case with the owner filing-service reports (`Case.taxpayerId`; missing: 404) and on each preparation
 (owner `taxpayer_sub`, never locked). No relationship: 404 (`case_not_found` / `preparation_not_found`); a delegate outside
@@ -107,7 +116,8 @@ A case filing-service serves with `kind: corrective` gets `"corrective": true` i
 so the snapshots and hashes of originals are unchanged), and the PDF says "Коригираща декларация (полето в началото на
 първа страница) / Corrective return (the box at the top of the first page) [verify]" at the top of the first page: the
 form marks a correction in that box (skills/tax-law/bg-form-2001-and-appendices, "Corrective returns"); the box label's
-exact wording is `[verify]`. Tests: `PdfRendererTest`, `PreparationApiTest`, `HttpFilingClientTest`.
+exact wording is `[verify]`. Tests: `PreparationApiTest`, `HttpFilingClientTest`, `JurisdictionPrintTest` here; the layout's
+`Form2001PrintTest`, `PrintRegressionTest` and `VisualBaselineTest` in jurisdictions/bg.
 
 ## Preconditions enforced before any pack is produced
 
@@ -152,7 +162,8 @@ service: "submission-service"}` goes to the outbox (`libs/messaging` `JdbcOutbox
 - The incoming number is validated for format only and labelled "as reported".
 - Payment instructions (NRA account, payment code, reference) come from the
   tax-year rule pack parameters, not from code.
-- Rendered PDFs carry a visible "prepared, not filed" footer in Bulgarian and English on every page, and say they are not an NRA receipt.
+- Rendered PDFs carry a visible "prepared, not filed" footer in Bulgarian and English on every page, and say they are not an NRA receipt
+  (the wording is the pack's `pdf.footer`).
 - Logs carry ids only: never snapshot content, PDF bytes, names or personal numbers (a test captures the logs).
 
 ## Tests

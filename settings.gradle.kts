@@ -16,6 +16,7 @@ include(
     "libs:testing",
     "libs:records",
     "libs:jurisdiction",
+    "libs:pdf",
     "tools:detekt-rules",
     "jurisdictions:bg",
     "services:identity-service",

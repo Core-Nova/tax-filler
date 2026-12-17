@@ -5,16 +5,9 @@ import bg.taxfiller.security.TokenVerifier
 import bg.taxfiller.submission.client.FilingCaseNotFoundException
 import bg.taxfiller.submission.client.FilingClient
 import bg.taxfiller.submission.client.FilingUnavailableException
-import bg.taxfiller.submission.model.ChildrenDeclaration
-import bg.taxfiller.submission.model.DeclaredChild
-import bg.taxfiller.submission.model.DeclaredDecision
-import bg.taxfiller.submission.model.DeclaredHome
-import bg.taxfiller.submission.model.DeclaredPerson
-import bg.taxfiller.submission.model.DeclaredSpouse
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
 import bg.taxfiller.submission.model.Preparation
-import bg.taxfiller.submission.model.ReliefParties
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.test.context.TestConfiguration
@@ -89,46 +82,46 @@ object SampleData {
         )
     }
 
-    /** Synthetic people of the declarations of forms 2005 and 2006: obviously fake names, numbers no person can have. */
-    val declarant = DeclaredPerson("Тест", "Примеров", "Образцов", "0000000011", "EGN")
-    val firstChild = DeclaredPerson("Дете", "Тестово", "Образцово", "0000000022", "EGN")
-    val secondChild = DeclaredPerson("Детенце", "Тестово", "Образцово", "0000000033", "EGN")
-    val otherParent = DeclaredPerson("Друга", "Примерна", "Образцова", "0000000044", "EGN")
+    /** Synthetic personal numbers of the declarations of forms 2005 and 2006: numbers no person can have. */
+    const val DECLARANT_ID = "0000000011"
+    const val FIRST_CHILD_ID = "0000000022"
+    const val SECOND_CHILD_ID = "0000000033"
+    const val OTHER_PARENT_ID = "0000000044"
 
-    private fun shown(
+    @Suppress("UNCHECKED_CAST")
+    private fun map(text: String): Map<String, Any?> = json.readValue(text, Map::class.java) as Map<String, Any?>
+
+    private fun person(
+        first: String,
+        middle: String,
+        last: String,
+        id: String,
         masked: Boolean,
-        p: DeclaredPerson,
-    ) = if (masked) p.copy(personalId = "******" + p.personalId!!.takeLast(4)) else p
+    ): String {
+        val shown = if (masked) "******" + id.takeLast(4) else id
+        return """{"firstName":"$first","middleName":"$middle","lastName":"$last","personalId":"$shown","personalIdKind":"EGN"}"""
+    }
 
+    /** filing-service's answer to `GET /v1/cases/{id}/details/children` for a synthetic family (obviously fake names). */
     fun declaration(
         caseVersion: Int = 3,
         masked: Boolean = false,
-    ): ChildrenDeclaration =
-        ChildrenDeclaration(
-            caseVersion = caseVersion,
-            whole = !masked,
-            declarant = shown(masked, declarant),
-            taxResidence = "BG",
-            children =
-                listOf(
-                    DeclaredChild(shown(masked, firstChild), "2018-03-04", "BG", "parent", true, false, null, shown(masked, otherParent)),
-                    DeclaredChild(
-                        shown(masked, secondChild),
-                        "2020-07-08",
-                        "EU_EEA",
-                        "parent",
-                        true,
-                        true,
-                        DeclaredDecision("ТЕЛК-0042", "2024-02-01", null),
-                        shown(masked, otherParent),
-                    ),
-                ),
+    ): Map<String, Any?> {
+        val other = person("Друга", "Примерна", "Образцова", OTHER_PARENT_ID, masked)
+        val first = person("Дете", "Тестово", "Образцово", FIRST_CHILD_ID, masked)
+        val second = person("Детенце", "Тестово", "Образцово", SECOND_CHILD_ID, masked)
+        return map(
+            """{"caseVersion":$caseVersion,"whole":${!masked},"declarant":${person("Тест", "Примеров", "Образцов", DECLARANT_ID, masked)},
+              "taxResidence":"BG","children":[
+              {"person":$first,"birthDate":"2018-03-04","residence":"BG","role":"parent","notInStateCare":true,"disabled":false,
+               "otherParent":$other},
+              {"person":$second,"birthDate":"2020-07-08","residence":"EU_EEA","role":"parent","notInStateCare":true,"disabled":true,
+               "disabilityDecision":{"number":"ТЕЛК-0042","date":"2024-02-01","validUntil":null},"otherParent":$other}]}""",
         )
+    }
 
     /** A synthetic ЕГН with a valid check digit (born 15.01.1990); it is made up, not a person's number. */
     const val SPOUSE_EGN = "9001150001"
-    val spouse = DeclaredSpouse("Мария", "Тестова", "Примерова", SPOUSE_EGN, "both")
-    val home = DeclaredHome("Тестова област", "Тестова община", "Тестоград", "9999", "ул. Пробна 7")
 
     /** Appendix 10 with the young-family and the home repair relief claimed: what makes the parties blocks print. */
     fun appendix10(attachments: String = "[]"): JsonNode =
@@ -153,15 +146,19 @@ object SampleData {
                 ),
         )
 
+    /** filing-service's answer to `GET /v1/cases/{id}/details` with the spouse and the repaired home (synthetic). */
     fun parties(
         caseVersion: Int = 3,
         masked: Boolean = false,
-    ): ReliefParties =
-        ReliefParties(
-            caseVersion = caseVersion,
-            spouse = if (masked) spouse.copy(personalId = "******" + SPOUSE_EGN.takeLast(4)) else spouse,
-            home = home,
+    ): Map<String, Any?> {
+        val id = if (masked) "******" + SPOUSE_EGN.takeLast(4) else SPOUSE_EGN
+        return map(
+            """{"case":{"version":$caseVersion},"stored":{"details":{},
+              "spouse":{"firstName":"Мария","middleName":"Тестова","lastName":"Примерова","personalId":"$id","loanSignedBy":"both"},
+              "repairedHome":{"region":"Тестова област","municipality":"Тестова община","settlement":"Тестоград","postcode":"9999",
+                              "street":"ул. Пробна 7"}}}""",
         )
+    }
 
     fun attachment(
         id: String,
@@ -205,10 +202,10 @@ class FakeFilingClient : FilingClient {
         var missing: Int = 0,
         var computation: JsonNode = SampleData.computation(),
         /** What `GET /cases/{id}/details/children` answers; null: no children data (an empty declaration). */
-        var declaration: ChildrenDeclaration? = null,
+        var declaration: Map<String, Any?>? = null,
     ) {
         /** What the details answer for Appendix 10 (the spouse and the repaired home); null: nothing stored. */
-        var parties: ReliefParties? = null
+        var parties: Map<String, Any?>? = null
 
         /** True: answer the case without `taxpayerId`, as a filing-service from before PV06 did. */
         var anonymous: Boolean = false
@@ -264,22 +261,28 @@ class FakeFilingClient : FilingClient {
         return FilingComputation(state.version, "2026.0.4", "2026-11-17T06:00:00Z", state.computation)
     }
 
-    override fun childrenDeclaration(
+    override fun childrenDetails(
         caseId: UUID,
         bearerToken: String,
-    ): ChildrenDeclaration {
+    ): Map<String, Any?> {
         declarationCalls += caseId
         val state = visible(caseId, bearerToken)
-        return state.declaration ?: ChildrenDeclaration(state.version, true, SampleData.declarant, "BG", emptyList())
+        return state.declaration
+            ?: mapOf(
+                "caseVersion" to state.version,
+                "whole" to true,
+                "declarant" to emptyMap<String, Any?>(),
+                "children" to emptyList<Any?>(),
+            )
     }
 
-    override fun reliefParties(
+    override fun caseDetails(
         caseId: UUID,
         bearerToken: String,
-    ): ReliefParties {
+    ): Map<String, Any?> {
         partiesCalls += caseId
         val state = visible(caseId, bearerToken)
-        return state.parties ?: ReliefParties(state.version, null, null)
+        return state.parties ?: mapOf("case" to mapOf("version" to state.version), "stored" to emptyMap<String, Any?>())
     }
 
     private fun visible(

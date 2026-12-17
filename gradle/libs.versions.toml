@@ -12,6 +12,7 @@ jnats = "2.20.4"
 flyway = "10.20.1"
 postgresql = "42.7.4"
 openfeature = "1.14.2"
+pdfbox = "3.0.3"
 
 [libraries]
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
@@ -23,6 +24,9 @@ jackson-jsr310 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 snakeyaml = { module = "org.yaml:snakeyaml", version = "2.2" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+# PDFBox logs through commons-logging: services get the API from spring-jcl, plain modules add this for their tests
+commons-logging = { module = "commons-logging:commons-logging", version = "1.3.4" }
 nimbus-jose = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose" }
 jnats = { module = "io.nats:jnats", version.ref = "jnats" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }

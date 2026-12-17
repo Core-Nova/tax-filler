@@ -478,7 +478,7 @@ class PreparationApiTest {
                         .PDFTextStripper()
                         .getText(it)
                 }
-        text.contains(SampleData.firstChild.personalId!!) shouldBe true
+        text.contains(SampleData.FIRST_CHILD_ID) shouldBe true
 
         // filing not answering leaves the sheets blank; the PDF is still served
         filing.down = true

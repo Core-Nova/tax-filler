@@ -95,6 +95,11 @@ class BgModuleTest {
     }
 
     @Test
+    fun `the form printer of the year is the adapter's own`() {
+        registry.formPrinter(key).shouldBeInstanceOf<BgFormPrinter>()
+    }
+
+    @Test
     fun `a self-insured return is offered electronic filing only, from the stored computation or the tree`() {
         val channels = registry.filingChannels(key)
         channels.offer(pack, mapOf("partI" to mapOf("selfInsured" to true))).channels shouldContainExactly listOf("electronic")

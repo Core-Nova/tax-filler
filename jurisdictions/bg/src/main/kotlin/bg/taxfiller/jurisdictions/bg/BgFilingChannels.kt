@@ -21,16 +21,6 @@ class BgFilingChannels : FilingChannelRules {
             ChannelOffer(listOf(ELECTRONIC, PAPER, POST), null)
         }
 
-    private fun selfInsured(computation: Map<String, Any?>): Boolean {
-        val partI = computation["partI"] as? Map<*, *>
-        if (partI?.get("selfInsured") == true) return true
-        val attachments = computation["attachments"] as? List<*> ?: emptyList<Any?>()
-        if (attachments.any { (it as? Map<*, *>)?.get("id")?.toString() == FORM_2004 }) return true
-        // the stored computation has an equalisation object; Computation.tree has a list of none or one
-        val equalisation = computation["equalisation"]
-        return equalisation is Map<*, *> || (equalisation is List<*> && equalisation.isNotEmpty())
-    }
-
     /** Channel ids and the restriction code. */
     companion object {
         const val ELECTRONIC = "electronic"
@@ -38,5 +28,19 @@ class BgFilingChannels : FilingChannelRules {
         const val POST = "post"
         const val REASON_SELF_INSURED = "self_insured_electronic_only"
         private const val FORM_2004 = "2004"
+
+        /**
+         * Self-insured when Part I item 9 says so, or the computation carries a form 2004 attachment or an equalisation
+         * (also printed on the return, CY15).
+         */
+        internal fun selfInsured(computation: Map<String, Any?>): Boolean {
+            val partI = computation["partI"] as? Map<*, *>
+            if (partI?.get("selfInsured") == true) return true
+            val attachments = computation["attachments"] as? List<*> ?: emptyList<Any?>()
+            if (attachments.any { (it as? Map<*, *>)?.get("id")?.toString() == FORM_2004 }) return true
+            // the stored computation has an equalisation object; Computation.tree has a list of none or one
+            val equalisation = computation["equalisation"]
+            return equalisation is Map<*, *> || (equalisation is List<*> && equalisation.isNotEmpty())
+        }
     }
 }

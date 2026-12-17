@@ -11,7 +11,7 @@ The code of Bulgarian law that cannot be data, behind the country-neutral interf
 the computation contract is [contracts/computation/README.md](../../contracts/computation/README.md). Read the tax-law
 skills before writing rules: `skills/tax-law/*`.
 
-**Builds alone:** `.\gradlew.bat :jurisdictions:bg:check`. Depends on `libs/jurisdiction` and `libs/validation`, never on a
+**Builds alone:** `.\gradlew.bat :jurisdictions:bg:check`. Depends on `libs/jurisdiction`, `libs/validation` and `libs/pdf`, never on a
 service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (ServiceLoader,
 `META-INF/services/bg.taxfiller.jurisdiction.JurisdictionModule`) and never names a class of it.
 
@@ -83,6 +83,23 @@ service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (Se
 - A calculator file contains no decimal literal except 0, 1 and 100 (`NoNumbersInCalculatorTest` scans the
   sources). Every number is read through `ParameterReader`, which records the provisional ones used: they
   become `verify` in the response.
+
+## Printed return (CY15)
+
+`BgFormPrinter` implements libs/jurisdiction's `FormPrinter` (`BgModule.formPrinter`); submission-service prints every
+preparation through it and has no layout of its own. The layout moved here from submission-service unchanged (package
+`print`): `Form2001Pdf` (header, the rows of `formRows` grouped by `FormSections` into Part IV, appendices and attachments,
+the corrective and electronic-only notes), `Appendix10Parties` (spouse Part V т. 3 and т. 6, home address Part VIII т. 3,
+codes by `PersonalNumbers`), `AttachmentPages` and `DeclarationSheet` (helper sheets of forms 2005 and 2006), `BgMoney`
+(`12 345,50 €`, libs/pdf `MoneyStyle`). The title, footer, page label, the PDF's document title and subject and the file
+name are the pack's `messages.yaml` section `pdf` (`PrintTexts`; every key needs `bg` and `en`; `{year}`, `{page}`,
+`{pages}` are filled in; a pack without them cannot print). `detailSources` names the personal details the snapshot needs
+(`children` when Part III lists form 2005 or 2006, `case_details` when Appendix 10 claims the young-family or home repair
+relief); `DetailsReader` reads filing-service's answers and the sheets use them only at the preparation's case version.
+Tests: `PrintRegressionTest` (19 synthetic cases: the extracted text of every page equals the baseline captured from
+submission-service's renderer before the move, `src/test/resources/print/baseline`; the bytes were identical at the
+move), `Form2001PrintTest`, `BgFormPrinterTest` (texts from the pack), `DetailsReaderTest`, `VisualBaselineTest` (page 1 as
+PNG, regenerate with `-Dbaseline.update=true`).
 
 ### How to add a Bulgarian tax year
 

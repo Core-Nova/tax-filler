@@ -1,22 +1,20 @@
 package bg.taxfiller.submission.service
 
+import bg.taxfiller.jurisdiction.DetailSources
 import bg.taxfiller.submission.client.FilingCaseNotFoundException
 import bg.taxfiller.submission.client.FilingClient
 import bg.taxfiller.submission.client.FilingConflictException
 import bg.taxfiller.submission.client.FilingUnavailableException
-import bg.taxfiller.submission.model.ChildrenDeclaration
-import bg.taxfiller.submission.model.PartiesNeeded
 import bg.taxfiller.submission.model.Preparation
-import bg.taxfiller.submission.model.ReliefParties
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import java.util.UUID
 
 /**
- * The children data for the sheets of forms 2005 and 2006, asked of filing-service with the caller's own token at
- * download time. Asked only when the stored computation attaches one of the forms. When filing-service cannot answer,
- * the PDF is still made, with blank lines on the sheets: the return itself does not depend on these data. Likewise the
- * spouse and the repaired home's address for Appendix 10 ([reliefParties]), asked only when the return claims the
- * young-family or the home repair relief. Only ids are logged.
+ * The personal details a printout needs beyond the snapshot, asked of filing-service with the caller's own token at
+ * download time: only the sources the jurisdiction's printer names (`DetailSources`: the children for declarations, the
+ * case details for a spouse or an address). When filing-service cannot answer, the source is left out and the PDF is
+ * still made with blank lines: the return itself does not depend on these data. Nothing is stored; only ids are logged.
  */
 @Component
 class DeclarationSource(
@@ -24,55 +22,51 @@ class DeclarationSource(
 ) {
     private val log = LoggerFactory.getLogger(DeclarationSource::class.java)
 
-    fun forPreparation(
+    /** The answers by source name; a source filing could not answer, or that this service cannot read, is absent. */
+    fun details(
         preparation: Preparation,
         bearerToken: String,
-    ): ChildrenDeclaration? {
-        if (!needsDeclarations(preparation)) return null
-        return try {
-            filing.childrenDeclaration(preparation.caseId, bearerToken)
-        } catch (_: FilingUnavailableException) {
-            unavailable(preparation)
-        } catch (_: FilingCaseNotFoundException) {
-            unavailable(preparation)
-        } catch (_: FilingConflictException) {
-            unavailable(preparation)
-        }
-    }
+        sources: Set<String>,
+    ): Map<String, Map<String, Any?>> =
+        sources
+            .sorted()
+            .mapNotNull { source -> read(source, preparation, bearerToken)?.let { source to it } }
+            .toMap()
 
-    /** The Appendix 10 spouse and home address, or null when the return needs none or filing cannot answer (blank lines). */
-    fun reliefParties(
+    private fun read(
+        source: String,
         preparation: Preparation,
         bearerToken: String,
-    ): ReliefParties? {
-        if (!PartiesNeeded.of(preparation.snapshot["computation"]).any) return null
-        return try {
-            filing.reliefParties(preparation.caseId, bearerToken)
+    ): Map<String, Any?>? =
+        try {
+            fetch(source, preparation.caseId, bearerToken)
         } catch (_: FilingUnavailableException) {
-            partiesUnavailable(preparation)
+            unavailable(source, preparation)
         } catch (_: FilingCaseNotFoundException) {
-            partiesUnavailable(preparation)
+            unavailable(source, preparation)
         } catch (_: FilingConflictException) {
-            partiesUnavailable(preparation)
+            unavailable(source, preparation)
         }
-    }
 
-    private fun partiesUnavailable(preparation: Preparation): ReliefParties? {
-        log.warn("spouse and home data for preparation {} not available; Appendix 10 lines stay blank", preparation.id)
+    private fun fetch(
+        source: String,
+        caseId: UUID,
+        bearerToken: String,
+    ): Map<String, Any?>? =
+        when (source) {
+            DetailSources.CHILDREN -> filing.childrenDetails(caseId, bearerToken)
+            DetailSources.CASE_DETAILS -> filing.caseDetails(caseId, bearerToken)
+            else -> {
+                log.warn("the printer asked for details source {}, which this service cannot read", source)
+                null
+            }
+        }
+
+    private fun unavailable(
+        source: String,
+        preparation: Preparation,
+    ): Map<String, Any?>? {
+        log.warn("details {} for preparation {} not available; their lines stay blank", source, preparation.id)
         return null
-    }
-
-    private fun unavailable(preparation: Preparation): ChildrenDeclaration? {
-        log.warn("children data for preparation {} not available; the declaration sheets stay blank", preparation.id)
-        return null
-    }
-
-    private fun needsDeclarations(preparation: Preparation): Boolean =
-        preparation.snapshot["computation"]
-            ?.get("attachments")
-            ?.any { it.path("id").asText() in DECLARATION_FORMS } ?: false
-
-    private companion object {
-        val DECLARATION_FORMS = setOf("2005", "2006")
     }
 }

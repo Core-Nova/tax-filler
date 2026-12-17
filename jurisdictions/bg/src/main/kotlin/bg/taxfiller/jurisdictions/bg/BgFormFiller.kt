@@ -12,7 +12,7 @@ import bg.taxfiller.jurisdictions.bg.model.Computation as BgComputation
  * Form 2001 (the annual return of чл. 50 ЗДДФЛ) as the neutral [FilledForm]. The Bulgarian calculator already fills
  * the rows from the pack's `form.yaml` ([bg.taxfiller.jurisdictions.bg.form.FormBuilder]), so this reads them from the
  * computation's document: rows, the appendices of Part III, the attachments of rows 14 to 16 and the `verify` keys.
- * The PDF itself stays in submission-service until CY15.
+ * The PDF of the return is [BgFormPrinter]'s (CY15).
  */
 class BgFormFiller : FormFiller {
     override fun fill(

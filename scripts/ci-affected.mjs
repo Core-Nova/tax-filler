@@ -130,6 +130,18 @@ export const CROSS_LINKS = [
     ],
   },
   {
+    // CY15: submission-service bundles the packs' headers, messages (the texts of the printed return) and release
+    // manifests at build time, until the pack registry (CY07) serves them
+    re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/(pack\.yaml|messages\.yaml|history\/manifest\.json)$/,
+    kotlin: ['services/submission-service'],
+    guards: [
+      {
+        file: 'services/submission-service/build.gradle.kts',
+        needle: 'services/tax-engine/src/main/resources',
+      },
+    ],
+  },
+  {
     // CY13: the scanner templates are in the packs; document-service reads them from there (DOCSCAN_PACKS)
     re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/templates\//,
     python: ['services/document-service'],
