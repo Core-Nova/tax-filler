@@ -1,3 +1,12 @@
+import { downstreamFetch, type DownstreamInit } from './downstream.js';
+
+/** The machine-token request repeats safely (client_credentials), so it is retried although it is a POST. */
+const tokenFetch = ((url, init) =>
+  downstreamFetch(url as string | URL, init as DownstreamInit, {
+    timeoutMs: 5000,
+    retry: true,
+  })) as typeof fetch;
+
 export interface ServiceTokenSettings {
   tokenUrl: string;
   clientId: string;
@@ -13,7 +22,7 @@ export class ServiceTokenSource {
   constructor(
     private settings: ServiceTokenSettings,
     private now: () => number = Date.now,
-    private fetchFn: typeof fetch = fetch,
+    private fetchFn: typeof fetch = tokenFetch,
   ) {}
 
   /** The current token; concurrent callers share one request. */
@@ -37,7 +46,6 @@ export class ServiceTokenSource {
         authorization: `Basic ${basic}`,
       },
       body: new URLSearchParams({ grant_type: 'client_credentials', scope }).toString(),
-      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) throw new Error(`token endpoint answered ${res.status}`);
     const data = (await res.json()) as { access_token?: string; expires_in?: number };

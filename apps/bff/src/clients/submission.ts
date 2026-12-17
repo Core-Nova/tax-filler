@@ -1,3 +1,4 @@
+import { downstreamFetch } from './downstream.js';
 import { Readable } from 'node:stream';
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
@@ -46,12 +47,10 @@ export class HttpSubmissionClient implements SubmissionClient {
 
   /** The bytes are streamed through; nothing is buffered or written to disk. */
   async pdf(token: string, preparationId: string): Promise<PdfResponse> {
-    const res = await fetch(
+    const res = await downstreamFetch(
       new URL(`/v1/preparations/${encodeURIComponent(preparationId)}/form.pdf`, this.baseUrl),
-      {
-        headers: { authorization: `Bearer ${token}`, accept: 'application/pdf' },
-        signal: AbortSignal.timeout(this.pdfTimeoutMs),
-      },
+      { headers: { authorization: `Bearer ${token}`, accept: 'application/pdf' } },
+      { timeoutMs: this.pdfTimeoutMs },
     );
     if (res.status === 200 && res.body) {
       return {

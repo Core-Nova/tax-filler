@@ -2929,7 +2929,8 @@ export interface components {
              *     malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
              *     case_not_found, document_not_found, page_not_found, not_found, staff_role_required (admin routes, the
              *     BFF's own role check), upstream_error,
-             *     upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
+             *     upstream_unavailable (admin routes), upstream_timeout (504, F10: a service did not answer within its deadline; the
+             *     BFF retried idempotent calls first), session_refresh_busy (503), request_failed (a service error without a code),
              *     internal_error, client_update_required (426, the app is older than the minimum for its platform),
              *     jurisdiction_not_supported, tax_year_not_supported and jurisdiction_not_open (CY01, CY09, relayed from filing-service, see filing.yaml), engine_unavailable (503, CY17: the pack registry could not be read). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
              *     (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,

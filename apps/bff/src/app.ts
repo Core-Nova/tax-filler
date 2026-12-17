@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import cookie from '@fastify/cookie';
+import { runWithTrace, traceOf } from './traceContext.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
@@ -15,6 +16,8 @@ import {
   sessionRenewer,
 } from './sessionRefresh.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
+import { isDownstreamFailure } from './upstreamErrors.js';
+import { upstreamFailure } from './routes/problem.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { registerVersionRoute } from './routes/version.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
@@ -213,6 +216,11 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     sameSite: 'lax' as const,
     path: '/',
   };
+
+  // every downstream call made while serving this request carries its trace headers and request id
+  app.addHook('onRequest', (req, _reply, done) => {
+    runWithTrace(traceOf(req.headers, req.id), done);
+  });
 
   // In development the web app is served from another port, so the browser needs explicit
   // permission to call this API with the cookie. Only the configured app origin is allowed;
@@ -843,8 +851,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     let res;
     try {
       res = await documents.pageImage(req.auth.token, params.data.documentId, page);
-    } catch {
-      return problem(req, reply, 502, 'upstream_error', 'Please try again');
+    } catch (e) {
+      return upstreamFailure(req, reply, e, 'upstream_error');
     }
     if (res.status !== 200 || !Buffer.isBuffer(res.body)) return relay(req, reply, res);
     // the page holds personal data: cache only in this browser, and only briefly
@@ -907,6 +915,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       reply.header('retry-after', '1');
       return problem(req, reply, 503, 'session_refresh_busy', 'Please try again');
     }
+    // a downstream call that was not caught by its route: the BFF is fine, the service did not answer
+    if (isDownstreamFailure(err)) return upstreamFailure(req, reply, err);
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status >= 400 && status < 500) {
       return problem(req, reply, status, 'malformed_request', 'The request could not be read');

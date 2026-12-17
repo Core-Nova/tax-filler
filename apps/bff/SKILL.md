@@ -215,10 +215,19 @@ the refresh token with one more component to steal it from and no standard revoc
 - Concurrency: pass `If-Match: "<case version>"` through to filing-service. The case `version`
   is in the body; there is no ETag header. A stale version gets 409 `case_changed`, not 412;
   the UI reloads the step and says that someone else changed the return.
-- Timeouts and budgets: 2 s default per downstream call; a slow non-critical
-  call (e.g. notifications count) degrades to a partial response, not an error.
-- Propagate `traceparent` and `X-Request-Id`; log request id, route, status,
-  duration — never bodies.
+- Downstream calls (F10): every call goes through `src/clients/downstream.ts` (`downstreamFetch`; never a bare
+  `fetch` in a client). Deadline of one call with its retries: 4 s default (a client may pass its own,
+  `DOWNSTREAM_SERVICE_TIMEOUTS_MS` wins), response headers within 1 s. Retries (3 tries, exponential backoff with full
+  jitter, 100 ms to 1 s) only for GET, HEAD, PUT, DELETE or a POST with an `Idempotency-Key`, and only for network
+  errors, a connect timeout and 429/502/503/504; `Retry-After` is honoured up to 2 s (longer: the answer is returned),
+  other 4xx and 500 never retried. A retry budget per service (5 at start, 0.1 earned per request) stops retries from
+  amplifying an outage. A slow non-critical call (e.g. notifications count) still degrades to a partial response.
+  No answer is 504 `upstream_timeout` (timeout) or 502 (`upstream_error` taxpayer routes, `upstream_unavailable` admin and
+  firm routes), mapped by `upstreamFailure` in `routes/problem.ts` and the error handler.
+- Trace: the incoming `traceparent` (or a new one) and `tracestate` and `X-Request-Id` go on every downstream
+  attempt (new span id each; `src/traceContext.ts`, async context set in an `onRequest` hook); the caller's
+  `Authorization` is passed as before. Log request id, route, status, duration, and for a retry only service,
+  method, attempt and reason — never bodies, tokens or addresses.
 - Backward compatibility: old mobile app versions live for months. Additive
   changes only within a version; the BFF absorbs downstream changes.
 

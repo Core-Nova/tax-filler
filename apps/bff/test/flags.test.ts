@@ -91,6 +91,8 @@ describe('GET /api/v1/flags without admin-service', () => {
         'questionnaire.question_urls': true,
         'questionnaire.desktop_block_page': true,
         'documents.qr_handoff': false,
+        'documents.camera_scanner': false,
+        'documents.camera_edge_detection': false,
         'notifications.account_events': false,
         'notifications.push': false,
         'cookies.consent_banner': false,

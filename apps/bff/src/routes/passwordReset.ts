@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { OidcClient } from '../oidc.js';
-import { invalid, problem } from './problem.js';
+import { invalid, problem, upstreamFailure } from './problem.js';
 
 const RequestBody = z.object({ email: z.string().email().max(254) });
 const ConfirmBody = z.object({
@@ -38,7 +38,7 @@ export function registerPasswordResetRoutes(app: FastifyInstance, oidc: OidcClie
       res = await oidc.confirmPasswordReset(body.data.token, body.data.newPassword);
     } catch (e) {
       req.log.warn({ err: (e as Error).message }, 'password reset confirm failed upstream');
-      return problem(req, reply, 502, 'upstream_error', 'Please try again');
+      return upstreamFailure(req, reply, e, 'upstream_error');
     }
     if (res.status === 204) return reply.code(204).send();
     if (res.status === 400) return mapRefusal(req, reply, res.body);

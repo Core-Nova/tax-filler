@@ -1,3 +1,4 @@
+import { downstreamFetch } from './clients/downstream.js';
 import { createHash } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Config } from './config.js';
@@ -170,12 +171,15 @@ export class HttpOidcClient implements OidcClient {
   }
 
   private async json(path: string, body: unknown, extraHeaders: Record<string, string> = {}) {
-    const res = await fetch(new URL(path, this.config.IDENTITY_INTERNAL_URL), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...extraHeaders },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await downstreamFetch(
+      new URL(path, this.config.IDENTITY_INTERNAL_URL),
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...extraHeaders },
+        body: JSON.stringify(body),
+      },
+      { timeoutMs: 5000 },
+    );
     const text = await res.text();
     let parsed: unknown = undefined;
     try {
@@ -190,15 +194,18 @@ export class HttpOidcClient implements OidcClient {
     const basic = Buffer.from(`${this.settings.clientId}:${this.settings.clientSecret}`).toString(
       'base64',
     );
-    const res = await fetch(new URL('/oauth2/token', this.config.IDENTITY_INTERNAL_URL), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        authorization: `Basic ${basic}`,
+    const res = await downstreamFetch(
+      new URL('/oauth2/token', this.config.IDENTITY_INTERNAL_URL),
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          authorization: `Basic ${basic}`,
+        },
+        body: new URLSearchParams(params).toString(),
       },
-      body: new URLSearchParams(params).toString(),
-      signal: AbortSignal.timeout(5000),
-    });
+      { timeoutMs: 5000 },
+    );
     if (!res.ok) throw new OidcError(`token endpoint answered ${res.status}`, res.status);
     const data = (await res.json()) as {
       access_token?: string;

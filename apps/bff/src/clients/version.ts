@@ -1,3 +1,4 @@
+import { downstreamFetch } from './downstream.js';
 import type { BuildInfo } from '../models/version.js';
 
 /** Where one service answers `GET /version`. */
@@ -21,10 +22,11 @@ export class HttpVersionClient implements VersionClient {
 
   async fetch(target: VersionTarget): Promise<BuildInfo | undefined> {
     try {
-      const res = await fetch(new URL('/version', target.baseUrl), {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
+      const res = await downstreamFetch(
+        new URL('/version', target.baseUrl),
+        { headers: { accept: 'application/json' } },
+        { timeoutMs: this.timeoutMs, retry: false },
+      );
       if (res.status !== 200) return undefined;
       const body = (await res.json()) as Record<string, unknown>;
       const version = text(body.version);

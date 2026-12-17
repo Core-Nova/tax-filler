@@ -38,6 +38,19 @@ const Schema = z.object({
   COMPLIANCE_URL: z.string().url().default('http://localhost:8094'),
   INSIGHTS_URL: z.string().url().default('http://localhost:8095'),
   BILLING_URL: z.string().url().default('http://localhost:8096'),
+  /** Downstream calls (clients/downstream.ts): response-header (connect) deadline, deadline of one call with its retries. */
+  DOWNSTREAM_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
+  DOWNSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(4000),
+  /** Tries per call including the first; 1 turns retries off. Only idempotent calls are retried. */
+  DOWNSTREAM_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(5).default(3),
+  DOWNSTREAM_RETRY_BASE_MS: z.coerce.number().int().positive().default(100),
+  DOWNSTREAM_RETRY_MAX_MS: z.coerce.number().int().positive().default(1000),
+  /** A Retry-After above this is not waited for. */
+  DOWNSTREAM_RETRY_AFTER_CAP_MS: z.coerce.number().int().positive().default(2000),
+  /** Retries allowed per request sent to one service (a budget, so retries cannot amplify an outage). */
+  DOWNSTREAM_RETRY_BUDGET_RATIO: z.coerce.number().min(0).max(1).default(0.1),
+  /** Per-service deadline as `name=ms` pairs (filing, document, submission, identity, taxengine, ...); wins over a call's own. */
+  DOWNSTREAM_SERVICE_TIMEOUTS_MS: z.string().default(''),
   /** Deadline of each call a composed firm screen makes; a slower part comes back in `partial`. */
   FIRM_SCREEN_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
   /**

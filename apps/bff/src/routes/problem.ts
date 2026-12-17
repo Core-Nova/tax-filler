@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { isTimeout } from '../upstreamErrors.js';
 import type { UpstreamResponse } from '../upstream.js';
 
 /** RFC 9457 problem details with a stable `code`; the browser maps codes to text. */
@@ -35,6 +36,20 @@ export function relay(req: FastifyRequest, reply: FastifyReply, res: UpstreamRes
   return problem(req, reply, 502, 'upstream_error', 'Please try again');
 }
 
+/**
+ * The answer for a call that got no answer: 504 `upstream_timeout` when the service ran out of time, otherwise 502 with
+ * `code` (`upstream_unavailable` for admin and firm routes, `upstream_error` for taxpayer routes).
+ */
+export function upstreamFailure(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  err: unknown,
+  code = 'upstream_unavailable',
+) {
+  if (isTimeout(err)) return problem(req, reply, 504, 'upstream_timeout', 'Please try again');
+  return problem(req, reply, 502, code, 'Please try again');
+}
+
 /** Runs an upstream call and relays it; a call that throws (timeout, connection refused) is a 502. */
 export async function forward(
   req: FastifyRequest,
@@ -45,7 +60,7 @@ export async function forward(
     return relay(req, reply, await call());
   } catch (e) {
     req.log.warn({ err: (e as Error).message }, 'upstream call failed');
-    return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+    return upstreamFailure(req, reply, e);
   }
 }
 

@@ -1,3 +1,4 @@
+import { downstreamFetch } from './downstream.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
@@ -82,21 +83,24 @@ export class HttpIdentityDelegationClient
   ): Promise<UpstreamResponse> {
     const { clientId, clientSecret } = this.credentials;
     const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-    const res = await fetch(new URL('/oauth2/token', this.baseUrl), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        accept: 'application/json',
-        authorization: `Basic ${basic}`,
+    const res = await downstreamFetch(
+      new URL('/oauth2/token', this.baseUrl),
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+          authorization: `Basic ${basic}`,
+        },
+        body: new URLSearchParams({
+          grant_type: TOKEN_EXCHANGE_GRANT,
+          subject_token: subjectToken,
+          subject_token_type: ACCESS_TOKEN_TYPE,
+          ...target,
+        }).toString(),
       },
-      body: new URLSearchParams({
-        grant_type: TOKEN_EXCHANGE_GRANT,
-        subject_token: subjectToken,
-        subject_token_type: ACCESS_TOKEN_TYPE,
-        ...target,
-      }).toString(),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+      { timeoutMs: this.timeoutMs },
+    );
     const text = await res.text();
     let body: unknown;
     try {

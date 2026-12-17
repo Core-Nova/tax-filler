@@ -1,3 +1,4 @@
+import { downstreamFetch } from './downstream.js';
 import type { UpstreamResponse } from '../upstream.js';
 
 export interface JsonCall {
@@ -7,6 +8,7 @@ export interface JsonCall {
   /** Path with its query string, already encoded. */
   path: string;
   body?: unknown;
+  /** Deadline of the whole call, retries included; the service's configured limit or the default without it. */
   timeoutMs?: number;
   /** Extra request headers such as `if-match`, `idempotency-key` or a `content-type` other than JSON. */
   headers?: Record<string, string>;
@@ -22,12 +24,15 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
   if (call.body !== undefined && headers['content-type'] === undefined) {
     headers['content-type'] = 'application/json';
   }
-  const res = await fetch(new URL(call.path, call.baseUrl), {
-    method: call.method,
-    headers,
-    signal: AbortSignal.timeout(call.timeoutMs ?? 4000),
-    ...(call.body !== undefined ? { body: JSON.stringify(call.body) } : {}),
-  });
+  const res = await downstreamFetch(
+    new URL(call.path, call.baseUrl),
+    {
+      method: call.method,
+      headers,
+      ...(call.body !== undefined ? { body: JSON.stringify(call.body) } : {}),
+    },
+    call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {},
+  );
   const text = await res.text();
   let parsed: unknown;
   try {

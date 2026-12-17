@@ -1,3 +1,4 @@
+import { downstreamFetch } from './downstream.js';
 import type { UpstreamResponse } from '../upstream.js';
 
 /** The one public call to tax-engine: no token, nothing stored. An interface so tests can fake it. */
@@ -12,12 +13,16 @@ export class HttpEstimateClient implements EstimateClient {
   ) {}
 
   async estimate(body: unknown): Promise<UpstreamResponse> {
-    const res = await fetch(new URL('/v1/estimate', this.baseUrl), {
-      method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+    // a pure calculation: safe to repeat, so it is retried although it is a POST
+    const res = await downstreamFetch(
+      new URL('/v1/estimate', this.baseUrl),
+      {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      { timeoutMs: this.timeoutMs, retry: true },
+    );
     const text = await res.text();
     let parsed: unknown;
     try {

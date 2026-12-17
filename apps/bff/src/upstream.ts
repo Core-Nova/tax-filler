@@ -1,3 +1,5 @@
+import { downstreamFetch } from './clients/downstream.js';
+
 /** Result of a call to an internal service: the status and the parsed JSON body, if any. */
 export interface UpstreamResponse {
   status: number;
@@ -106,12 +108,15 @@ async function send(
     ...extraHeaders,
   };
   if (body !== undefined) headers['content-type'] = 'application/json';
-  return fetch(new URL(path, baseUrl), {
-    method,
-    headers,
-    signal: AbortSignal.timeout(timeoutMs),
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  return downstreamFetch(
+    new URL(path, baseUrl),
+    {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    },
+    { timeoutMs },
+  );
 }
 
 async function readJson(res: Response): Promise<UpstreamResponse> {

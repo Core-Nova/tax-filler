@@ -4,7 +4,7 @@ import { firmClaimsOf } from '../services/firmClaims.js';
 import type { FirmCaller } from '../services/firmScreens.js';
 import { languageOf } from '../services/records.js';
 import type { UpstreamResponse } from '../upstream.js';
-import { passThrough, problem } from './problem.js';
+import { passThrough, problem, upstreamFailure } from './problem.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -43,6 +43,6 @@ export async function upstreamOr502(
     return passThrough(req, reply, await call());
   } catch (e) {
     req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
-    return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+    return upstreamFailure(req, reply, e);
   }
 }

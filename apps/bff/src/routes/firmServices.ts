@@ -6,7 +6,7 @@ import { penaltyView } from '../services/penalties.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerNotificationRoutes } from './notificationRoutes.js';
-import { passThrough, problem, invalid } from './problem.js';
+import { passThrough, invalid, upstreamFailure } from './problem.js';
 
 function send(
   req: FastifyRequest,
@@ -64,7 +64,7 @@ function registerPenaltyRoute(app: FastifyInstance, records: RecordProxy, today:
       return reply.code(200).send(penaltyView(res.body));
     } catch (e) {
       req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
-      return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+      return upstreamFailure(req, reply, e);
     }
   });
 }

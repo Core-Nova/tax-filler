@@ -20,7 +20,7 @@ import {
 } from '../services/portal.js';
 import { upstreamOr502 } from './firmContext.js';
 import { portalCallerOf, portalGate } from './portalContext.js';
-import { invalid, passThrough, problem } from './problem.js';
+import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
 const notFound = (req: FastifyRequest, reply: FastifyReply) =>
   problem(req, reply, 404, 'not_found', 'Not found');
@@ -101,8 +101,8 @@ function registerHomeRoutes(app: FastifyInstance, portal: PortalService) {
   app.get('/api/portal/v1/entities', async (req, reply) => {
     try {
       return sendOutcome(req, reply, await portal.entities(portalCallerOf(req)));
-    } catch {
-      return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+    } catch (e) {
+      return upstreamFailure(req, reply, e);
     }
   });
 
@@ -128,8 +128,8 @@ function registerTaskRoutes(app: FastifyInstance, portal: PortalService) {
         reply,
         await portal.upload(portalCallerOf(req), target, body.data, headers),
       );
-    } catch {
-      return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+    } catch (e) {
+      return upstreamFailure(req, reply, e);
     }
   });
 

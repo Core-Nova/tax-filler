@@ -70,9 +70,12 @@ import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
 import { RedisSessionStore } from './session.js';
 import { RedisRefreshLock, SingleFlightSessionRefresher } from './sessionRefresh.js';
+import { configureDownstream } from './clients/downstream.js';
+import { downstreamSettings } from './clients/downstreamConfig.js';
 import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
 
 const config = loadConfig();
+configureDownstream(downstreamSettings(config, (entry) => console.warn(JSON.stringify(entry))));
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
 const flags = await buildClientFlagService(config, (message) => console.warn(message));
 const finishFiling = new HttpFinishFilingClient(config.FILING_URL);
