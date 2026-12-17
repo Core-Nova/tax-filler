@@ -243,6 +243,7 @@ paths:
       operationId: editJob
       summary: Edit job
       description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        `preparerId` changes only while the job is waiting or in_progress (else 400 `immutable`); `sendback` frees it.
         The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
       x-permission: job.write
       parameters:
@@ -335,7 +336,7 @@ paths:
       operationId: bulkJob
       summary: Act on several jobs
       description: "Partial success is reported per id. `action` is `assign` (`input.preparerId` and/or `input.reviewerId`, null
-        unassigns) or a move's action key (`start`, `approve`, ...), each id decided and moved on its own."
+        unassigns; the preparer is fixed from review on, `validation_failed`) or a move's action key (`start`, `approve`, ...), each id decided and moved on its own."
       x-permission: job.write
       requestBody:
         required: true

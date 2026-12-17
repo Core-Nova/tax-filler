@@ -1796,6 +1796,8 @@ function afterUpload(j) {
 }
 /* reviewer first: a job gets ready to file only from Review, and its preparer never approves it or asks the client */
 const ownReview = j => j.st === 'review' && j.who === ME;
+/* the preparer is fixed from Review on, so nobody clears their own name to approve their own work */
+const prepLocked = j => !['waiting', 'progress'].includes(j.st);
 function reviewGate(j, to) {
   if (!['ready', 'filed', 'invoiced'].includes(to)) return '';
   if (['waiting', 'progress'].includes(j.st)) return 'Send it for review first: the reviewer approves before filing.';
@@ -1973,7 +1975,7 @@ const EDIT = {
   task: { f: v => [{ k: 't', l: 'What needs doing', req: 1 }, { k: 'g', l: 'Client', t: 'sel', o: optsGor('No client (internal work)'), live: 1 }, ...(G[v.g] ? [{ k: 'e', l: 'Company or person', t: 'sel', o: () => [['', 'The whole group'], ...optsE(v.g)] }] : []), { k: 'who', l: 'Assigned to', t: 'sel', o: optsM }, { k: 'due', l: 'Due', t: 'date', req: 1 }, { k: 'pri', l: 'Priority', t: 'radio', o: [['normal', 'Normal'], ['urgent', 'Urgent']] }, { k: 'tpl', l: 'Checklist', t: 'sel', o: () => [['', 'No checklist'], ...liveTpl('Task lists').map(x => [x[0], x[0]])] }, { k: 'note', l: 'Notes', t: 'area' }],
     set: (r, v) => { if (v.tpl !== r.tpl) r.chk = []; Object.assign(r, { t: v.t, g: v.g, e: G[v.g] ? v.e || '' : '', who: v.who, due: v.due, pri: v.pri, tpl: v.tpl, note: v.note }); },
     lock: r => (r.st === 'cancelled' ? 'Reopen the task to change it.' : '') },
-  job: { f: () => [{ k: 'who', l: 'Prepared by', t: 'sel', o: optsM }, { k: 'rev', l: 'Reviewed by', t: 'sel', o: optsM }, { k: 'due', l: 'Due', t: 'date', req: 1 }, { k: 'per', l: 'Period', req: 1 }, { k: 'bud', l: 'Budget in hours', t: 'number', req: 1 }, { k: 'dn', l: 'Documents expected', t: 'number' }, { k: 'note', l: 'Notes', t: 'area' }],
+  job: { f: v => [prepLocked(rec('job', v._id)) ? { t: 'info', l: `Prepared by ${MEM[v.who].s}. To change the preparer, send the job back first.` } : { k: 'who', l: 'Prepared by', t: 'sel', o: optsM }, { k: 'rev', l: 'Reviewed by', t: 'sel', o: optsM }, { k: 'due', l: 'Due', t: 'date', req: 1 }, { k: 'per', l: 'Period', req: 1 }, { k: 'bud', l: 'Budget in hours', t: 'number', req: 1 }, { k: 'dn', l: 'Documents expected', t: 'number' }, { k: 'note', l: 'Notes', t: 'area' }],
     get: r => ({ who: r.who, rev: r.rev && r.rev !== r.who ? r.rev : (r.who === 'gp' ? 'dn' : 'gp'), due: r.due, per: r.per, bud: String(r.bud), dn: String(r.docs[1]), note: r.note || '' }),
     set: (r, v) => { Object.assign(r, { who: v.who, rev: v.rev, due: v.due, per: v.per, note: v.note, bud: parseFloat(v.bud) || r.bud }); r.docs[1] = Math.max(r.docs[0], parseInt(v.dn, 10) || 0); },
     check: v => (v.who === v.rev ? 'The reviewer must be someone other than the preparer' : ''),
@@ -2342,7 +2344,7 @@ Object.assign(CH, {
   bTerm: v => { S.builder.term = v; const p = P.find(x => x.id === S.builder.id); if (p) p.term = v; return 'keep'; },
   auto: (v, a, el) => { const r = AUTO.find(x => x.id === a); r.on = el.checked; r.st = r.on ? 'on' : 'off'; logRec(r, (r.on ? 'Turned on' : 'Turned off') + ' · Георги'); toast((r.on ? 'On: ' : 'Off: ') + r.then); },
   role: (v, a) => { MEM[a].role = v; logRec(fill(MEM[a], a), 'Role changed to ' + v + ' · Георги'); toast(MEM[a].s + ' is now ' + v + '. Access changes at their next sign-in.'); },
-  reassign: (v, a) => { const j = J.find(x => x.id === a); j.who = v; if (j.rev === v) j.rev = v === 'gp' ? 'dn' : 'gp'; logRec(j, 'Reassigned to ' + MEM[v].s + ' · Георги'); toast(`${E[j.e].n} ${SVC_FILING[j.s]} → ${MEM[v].s}`); },
+  reassign: (v, a) => { const j = J.find(x => x.id === a); if (prepLocked(j)) { toast('The preparer is fixed once the job is in review. Send it back first.'); return; } j.who = v; if (j.rev === v) j.rev = v === 'gp' ? 'dn' : 'gp'; logRec(j, 'Reassigned to ' + MEM[v].s + ' · Георги'); toast(`${E[j.e].n} ${SVC_FILING[j.s]} → ${MEM[v].s}`); },
 });
 
 /* ---------- firm screens with edit entry points ---------- */

@@ -148,6 +148,42 @@ class JobTest : WorkTestBase() {
         outboxWhere(WorkEvents.JOB_ASSIGNED, "jobId", job.id).size shouldBe 2
     }
 
+    private fun preparerChangeRefused(
+        job: Answer,
+        caller: Member,
+        to: String?,
+    ) = patch("jobs/${job.id}", caller, job.ifMatch(), mapOf("preparerId" to to)).run {
+        status shouldBe 400
+        body!!["errors"][0]["field"].asText() shouldBe "preparerId"
+        body!!["errors"][0]["code"].asText() shouldBe "immutable"
+    }
+
+    @Test
+    fun `the preparer is locked from review on, until the job is sent back`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        val other = accountant(firm)
+        var job = newJob(preparer, extra = mapOf("preparerId" to preparer.sub, "reviewerId" to reviewer.sub))
+        job = move("jobs/${job.id}", preparer, job.ifMatch(), "in_progress")
+        for (status in listOf("review", "client_approval", "ready_to_file")) {
+            val mover = if (status == "review") preparer else reviewer
+            job = move("jobs/${job.id}", mover, job.ifMatch(), status).also { it.status shouldBe 200 }
+            preparerChangeRefused(job, preparer, other.sub)
+            preparerChangeRefused(job, preparer, null)
+        }
+        val bulk = mapOf("ids" to listOf(job.id), "action" to "assign", "input" to mapOf("preparerId" to other.sub))
+        post("jobs/bulk", preparer, bulk).body!!["results"][0]["code"].asText() shouldBe "validation_failed"
+        job = get("jobs/${job.id}", preparer)
+        job.body!!["data"]["preparerId"].asText() shouldBe preparer.sub
+
+        job = patch("jobs/${job.id}", preparer, job.ifMatch(), mapOf("due" to "2027-01-10", "reviewerId" to other.sub))
+        job.status shouldBe 200
+        job = move("jobs/${job.id}", reviewer, job.ifMatch(), "review")
+        job = move("jobs/${job.id}", reviewer, job.ifMatch(), "in_progress")
+        patch("jobs/${job.id}", preparer, job.ifMatch(), mapOf("preparerId" to reviewer.sub)).status shouldBe 200
+    }
+
     @Test
     fun `a ready job reopens to review, and an edit naming the preparer as reviewer is refused`() {
         val firm = newFirm()
