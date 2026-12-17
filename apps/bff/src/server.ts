@@ -17,6 +17,7 @@ import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
 import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
+import { HttpJurisdictionsClient } from './clients/jurisdictions.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
 import { HttpCorrectionsClient } from './clients/corrections.js';
 import { HttpDocumentRequestClient } from './clients/documentRequests.js';
@@ -42,6 +43,7 @@ import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
+import { JurisdictionsService } from './services/jurisdictions.js';
 import { ApprovalService } from './services/approval.js';
 import { CaseHistoryService } from './services/caseHistory.js';
 import { CorrectionService } from './services/corrections.js';
@@ -194,6 +196,10 @@ const app = await buildApp({
   portal: new PortalService(firmUpstream, portalAccess, {
     timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
   }),
+  jurisdictions: new JurisdictionsService(
+    new HttpJurisdictionsClient(config.TAX_ENGINE_URL),
+    config.JURISDICTIONS_TTL_SECONDS * 1000,
+  ),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,
     windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,

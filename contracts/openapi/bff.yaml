@@ -450,15 +450,52 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '426': { $ref: '#/components/responses/ClientUpdateRequired' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+  /api/v1/jurisdictions:
+    get:
+      tags: [cases]
+      operationId: listJurisdictions
+      summary: The countries and tax years the caller may start a return in, and the default
+      description: |-
+        tax-engine `GET /v1/jurisdictions` (CY07), called with the caller's own token and passed on unchanged: every
+        served pack (`open` or `closed`) of a country whose flag `jurisdiction.<cc>_enabled` is on for the caller, in
+        country and year order, with currency, languages and deadline. `default` is the newest open year of the default
+        country (null when nothing is open). New cases start only in an `open` year; a `closed` one is listed for
+        existing cases and reprints. The client shows a country choice only when more than one country is listed and a
+        year choice only when more than one year of the country is open.
+
+        The BFF keeps the answer per caller for a short time (`JURISDICTIONS_TTL_SECONDS`, default 30; 0 turns it off);
+        a failed read is never kept. 503 `engine_unavailable` when the registry is down.
+      x-permission: none
+      x-permission-reason: 'rule pack data (countries, years, currency); no user data. A session is needed, no permission'
+      responses:
+        '200':
+          description: The jurisdictions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Jurisdictions' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: "`engine_unavailable`: the pack registry could not be read"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases:
     post:
       tags: [cases]
       operationId: createCase
-      summary: Start (or get) the case for a tax year
-      description: >-
-        filing-service `POST /v1/cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults
-        to 2026 and `country` to BG (CY01; the registry's default jurisdiction from CY17). A country without a pack is
-        400 `jurisdiction_not_supported`; a closed or switched-off one will be `jurisdiction_not_open` (CY07).
+      summary: Start (or get) the case for a country and tax year
+      description: |-
+        filing-service `POST /v1/cases`. One original case per taxpayer, country and year; the answer is 200 either way.
+        `country` and `taxYear` are both optional (CY17): a missing one is the pack registry's default
+        (`GET /api/v1/jurisdictions`, `default`), so an older client that sends only `taxYear` or nothing keeps working.
+        The case is pinned to the registry's pack version and currency and carries `jurisdiction` (with the pack's
+        `languages`, which the BFF adds from the registry when it can read it).
+
+        Refusals keep their status and code from filing-service: 400 `jurisdiction_not_supported` (a country the registry
+        does not list, or one switched off for this person), 400 `tax_year_not_supported` (a listed country, an unlisted
+        year), 409 `jurisdiction_not_open` (the year is closed for new cases, or nothing is open), 503
+        `engine_unavailable` (the registry could not be read; nothing was stored, try again).
       x-permission: case.manage
       parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
       requestBody:
@@ -473,12 +510,21 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Case' }
         '400':
-          description: "`validation_failed` (year outside 2020-2100), `tax_year_not_supported` or `jurisdiction_not_supported` (CY01)"
+          description: "`validation_failed` (year outside 2020-2100, country not two letters), `tax_year_not_supported` or `jurisdiction_not_supported` (CY09)"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '409':
+          description: "`jurisdiction_not_open`: the year is closed for new cases, or nothing is open (CY09)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: "`engine_unavailable` (the pack registry could not be read, try again) or the session refresh is busy"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -3737,7 +3783,7 @@ components:
             BFF's own role check), upstream_error,
             upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
             internal_error, client_update_required (426, the app is older than the minimum for its platform),
-            jurisdiction_not_supported and jurisdiction_not_open (CY01, relayed from filing-service, see filing.yaml). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
+            jurisdiction_not_supported, tax_year_not_supported and jurisdiction_not_open (CY01, CY09, relayed from filing-service, see filing.yaml), engine_unavailable (503, CY17: the pack registry could not be read). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
             (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,
             identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
             missing_from, missing_to, invalid_date,
@@ -3926,9 +3972,15 @@ components:
     CreateCaseRequest:
       type: object
       properties:
-        taxYear: { type: integer, minimum: 2020, maximum: 2100, default: 2026 }
+        taxYear:
+          type: integer
+          minimum: 2020
+          maximum: 2100
+          description: Left out means the pack registry's default year (the newest open year of the default country, or of the named country)
         country:
-          $ref: '#/components/schemas/Country'
+          type: string
+          pattern: '^[A-Za-z]{2}$'
+          description: ISO 3166-1 alpha-2, sent to filing-service in capitals. Left out means the registry's default country (BG)
     Country:
       type: string
       pattern: '^[A-Z]{2}$'
@@ -3937,12 +3989,44 @@ components:
         ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means
         BG, and every service treats it so.
       examples: [BG]
+    PackJurisdiction:
+      type: object
+      description: One served pack of the registry (tax-engine.yaml `Jurisdiction`, CY07)
+      required: [country, taxYear, packVersion, status, currency, languages]
+      properties:
+        country: { type: string, examples: [BG] }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        packChecksum: { type: string, description: SHA-256 (hex) of the pack files }
+        status:
+          type: string
+          enum: [open, closed]
+          description: 'open: new cases may start; closed: existing cases, late and corrective returns, reprints'
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        languages: { type: array, items: { type: string } }
+        filingDeadline: { type: [string, 'null'], format: date }
+        opensAt: { type: [string, 'null'], format: date-time }
+        closesAt: { type: [string, 'null'], format: date-time }
+    Jurisdictions:
+      type: object
+      required: [jurisdictions, default]
+      properties:
+        jurisdictions: { type: array, items: { $ref: '#/components/schemas/PackJurisdiction' } }
+        default:
+          description: The newest open year of the default country; null when nothing is open
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [country, taxYear]
+              properties:
+                country: { type: string }
+                taxYear: { type: integer }
     Jurisdiction:
       type: object
       description: >-
         The jurisdiction a return is pinned to (CY01): country, tax year and rule pack version, with the pack's currency
         and languages from its header (rulepacks/<country>/<year>/pack.yaml). Optional while only BG is served: absent
-        means country BG with the record's own taxYear, currency and rulePackVersion. Filled once cases are pinned (CY09).
+        means country BG with the record's own taxYear, currency and rulePackVersion. Filled by filing-service since CY09; the BFF adds `languages` from the pack registry when it can read it (CY17), so every case it serves carries the full jurisdiction.
       required: [country, taxYear]
       properties:
         country: { $ref: '#/components/schemas/Country' }
@@ -3963,7 +4047,7 @@ components:
           $ref: '#/components/schemas/Country'
         jurisdiction:
           $ref: '#/components/schemas/Jurisdiction'
-        currency: { type: string, enum: [BGN, EUR] }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: "ISO 4217: the rule pack's currency when the case was opened" }
         status: { type: string, enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filed, abandoned] }
         version: { type: integer }
         kind:
@@ -4161,6 +4245,10 @@ components:
       description: Every amount is optional, a string with at most 2 decimals (no number, no minus). Unknown fields are refused.
       properties:
         taxYear: { type: integer, minimum: 2000, maximum: 2100 }
+        country:
+          type: string
+          pattern: '^[A-Za-z]{2}$'
+          description: ISO 3166-1 alpha-2 (CY17), sent to tax-engine in capitals; left out means BG. A country without a pack is 404 `jurisdiction_not_supported`.
         employmentTaxable: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', examples: ['18000.00'] }
         employmentTaxWithheld: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
         freelanceGross: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }

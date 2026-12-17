@@ -45,8 +45,10 @@ const Schema = z.object({
   NATS_URL: z.string().default('nats://localhost:4222'),
   /** How long a member's "may see this client" answer is kept for the event stream. */
   FIRM_EVENT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
-  /** tax-engine: only the public `POST /v1/estimate` is called from here, without a token. */
+  /** tax-engine: the public `POST /v1/estimate` (no token) and `GET /v1/jurisdictions` (the caller's token). */
   TAX_ENGINE_URL: z.string().url().default('http://localhost:8083'),
+  /** How long a person's list of open jurisdictions is kept (CY17); 0 turns the cache off. */
+  JURISDICTIONS_TTL_SECONDS: z.coerce.number().int().min(0).max(600).default(30),
   /** Anonymous estimates allowed per client address in one window. */
   ESTIMATE_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   ESTIMATE_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),

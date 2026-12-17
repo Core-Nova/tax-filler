@@ -72,8 +72,8 @@ class FakeFiling implements FilingClient {
     this.calls.push({ op, token, args });
     return Promise.resolve(this.next);
   }
-  createCase(token: string, taxYear: number) {
-    return this.record('createCase', token, taxYear);
+  createCase(token: string, request: unknown) {
+    return this.record('createCase', token, request);
   }
   listCases(token: string) {
     return this.record('listCases', token);
@@ -579,7 +579,7 @@ describe('BFF session and sign-in', () => {
       expect(filing.calls[0]).toMatchObject({
         op: 'createCase',
         token: 'access-for-c1',
-        args: [2026],
+        args: [{}],
       });
       expect(res.body).not.toContain('access-for');
     });

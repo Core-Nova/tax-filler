@@ -11,7 +11,10 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { hasStarted, type HomeData } from '../model/home';
+import { HomeReturns } from './HomeReturns';
 import { HomeStages } from './HomeStages';
+import type { CaseInfo } from '../../../interview/types';
+import type { PackJurisdiction } from '@taxfiller/api-types';
 
 /** What the signed-in home shows; separate from the route so a test can render it with data. */
 export function HomeBody({
@@ -25,6 +28,7 @@ export function HomeBody({
   onDelegations,
   onClients,
   onApproval,
+  returns,
 }: {
   me: { id: string; roles: string[] };
   home: HomeData | null;
@@ -37,6 +41,13 @@ export function HomeBody({
   onDelegations?: () => void;
   onClients?: () => void;
   onApproval?: () => void;
+  /** Every return by country and year, and the ones to start (CY17); drawn only when there is something to choose. */
+  returns?: {
+    cases: CaseInfo[];
+    choices: PackJurisdiction[];
+    failed?: boolean;
+    onStart: (j: PackJurisdiction) => void;
+  };
 }) {
   const { t } = useI18n();
   const colors = useColors();
@@ -83,6 +94,19 @@ export function HomeBody({
         {t('home.title')}
       </Text>
       {home ? <HomeStages stages={home.stages} /> : null}
+      {returns ? (
+        <HomeReturns cases={returns.cases} choices={returns.choices} onStart={returns.onStart} />
+      ) : null}
+      {returns?.failed ? (
+        <Text
+          variant="caption"
+          color={colors.error}
+          accessibilityRole="alert"
+          testID="returns-start-failed"
+        >
+          {t('home.returns.startFailed')}
+        </Text>
+      ) : null}
       <Card>
         <Text variant="label" color={colors.textSecondary}>
           {t('home.signedInAs')}

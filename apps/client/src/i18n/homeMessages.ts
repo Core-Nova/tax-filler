@@ -6,6 +6,13 @@
 export const homeMessages = {
   bg: {
     'home.stages': 'Твоята декларация',
+    'home.returns': 'Твоите декларации',
+    'home.returns.start': 'Започни декларация за',
+    'home.returns.startFailed': 'Не успяхме да започнем декларацията. Опитай отново.',
+    'error.jurisdiction_not_supported': 'Тази държава още не е налична за теб.',
+    'error.tax_year_not_supported': 'Тази данъчна година не е налична.',
+    'error.jurisdiction_not_open': 'Тази година вече не приема нови декларации.',
+    'country.BG': 'България',
     'home.stage.questions': 'Въпроси',
     'home.stage.documents': 'Документи',
     'home.stage.details': 'Твоите данни',
@@ -31,6 +38,13 @@ export const homeMessages = {
   },
   en: {
     'home.stages': 'Your return',
+    'home.returns': 'Your returns',
+    'home.returns.start': 'Start a return for',
+    'home.returns.startFailed': 'We could not start the return. Try again.',
+    'error.jurisdiction_not_supported': 'This country is not available to you yet.',
+    'error.tax_year_not_supported': 'This tax year is not available.',
+    'error.jurisdiction_not_open': 'This year no longer takes new returns.',
+    'country.BG': 'Bulgaria',
     'home.stage.questions': 'Questions',
     'home.stage.documents': 'Documents',
     'home.stage.details': 'Your details',

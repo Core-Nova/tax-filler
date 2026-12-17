@@ -35,10 +35,12 @@ import { type WorkspaceDeps, registerWorkspaceRoutes } from './routes/workspaces
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
+import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
 import { registerClientVersionCheck } from './clientVersion.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
+import type { JurisdictionsService } from './services/jurisdictions.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
 import { tierOf } from './services/tierClaims.js';
@@ -80,6 +82,8 @@ export interface Deps {
   caseHistory?: CaseHistoryService;
   /** Corrective returns (PV20); when absent those routes do not exist. */
   corrections?: CorrectionService;
+  /** The jurisdictions a person may start a return in (CY17); when absent `/api/v1/jurisdictions` does not exist. */
+  jurisdictions?: JurisdictionsService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
@@ -119,6 +123,19 @@ const ANONYMOUS_POSTS = new Set([
   '/api/v1/auth/password-reset/confirm',
   '/api/v1/estimate',
 ]);
+
+/** A case answer with the pack's languages in its jurisdiction (CY17); anything else, and any failure, as it was. */
+async function withPackLanguages(
+  jurisdictions: JurisdictionsService | undefined,
+  req: FastifyRequest,
+  res: UpstreamResponse,
+): Promise<UpstreamResponse> {
+  if (!jurisdictions || !req.auth || res.status < 200 || res.status >= 300) return res;
+  return {
+    ...res,
+    body: await jurisdictions.withLanguages(req.auth.userId, req.auth.token, res.body),
+  };
+}
 
 function problem(
   req: FastifyRequest,
@@ -299,6 +316,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);
   if (deps.caseHistory) registerCaseHistoryRoutes(app, deps.caseHistory);
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
+  if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
   if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);
   if (deps.account) {
@@ -484,7 +502,18 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return problem(req, reply, 502, 'upstream_error', 'Please try again');
   }
 
-  const CaseBody = z.object({ taxYear: z.number().int().min(2020).max(2100).default(2026) });
+  /**
+   * Both optional (CY17): a missing country or year is the pack registry's default, which filing-service
+   * decides. A lower-case country is accepted and sent in capitals.
+   */
+  const CaseBody = z.object({
+    taxYear: z.number().int().min(2020).max(2100).optional(),
+    country: z
+      .string()
+      .regex(/^[A-Za-z]{2}$/)
+      .transform((c) => c.toUpperCase())
+      .optional(),
+  });
   const CaseParams = z.object({ id: z.string().uuid() });
   const AnswerParams = z.object({
     id: z.string().uuid(),
@@ -500,12 +529,24 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     const body = CaseBody.safeParse(req.body ?? {});
     if (!body.success)
       return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
-    return relay(req, reply, await filing.createCase(req.auth.token, body.data.taxYear));
+    const res = await filing.createCase(req.auth.token, {
+      ...(body.data.country ? { country: body.data.country } : {}),
+      ...(body.data.taxYear ? { taxYear: body.data.taxYear } : {}),
+    });
+    // the registry could not be read: the screen offers "try again" instead of a generic upstream error
+    const code = (res.body as { code?: string } | undefined)?.code;
+    if (res.status === 503 && code === 'engine_unavailable')
+      return problem(req, reply, 503, code, 'Please try again');
+    return relay(req, reply, await withPackLanguages(deps.jurisdictions, req, res));
   });
 
   app.get('/api/v1/cases', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-    return relay(req, reply, await filing.listCases(req.auth.token));
+    return relay(
+      req,
+      reply,
+      await withPackLanguages(deps.jurisdictions, req, await filing.listCases(req.auth.token)),
+    );
   });
 
   app.get('/api/v1/cases/:id/interview', async (req, reply) => {
@@ -585,7 +626,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = CaseParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
-    return relay(req, reply, await up(filing.getCase(req.auth.token, params.data.id)));
+    const found = await up(filing.getCase(req.auth.token, params.data.id));
+    return relay(req, reply, await withPackLanguages(deps.jurisdictions, req, found));
   });
 
   interface CaseDocEntry {

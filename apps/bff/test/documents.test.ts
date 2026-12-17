@@ -28,8 +28,8 @@ class Fake {
 }
 
 class FakeFiling extends Fake implements FilingClient {
-  createCase(token: string, y: number) {
-    return this.pick('createCase', token, y);
+  createCase(token: string, request: unknown) {
+    return this.pick('createCase', token, request);
   }
   listCases(token: string) {
     return this.pick('listCases', token);

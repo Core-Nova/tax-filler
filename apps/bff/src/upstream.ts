@@ -13,9 +13,16 @@ export interface AnswerOptions {
   view?: 'block';
 }
 
+/** What a person asks for when starting a return: the country and the tax year, each optional. */
+export interface CaseOpening {
+  country?: string;
+  taxYear?: number;
+}
+
 /** Calls to filing-service on behalf of the signed-in user. An interface so tests can fake it. */
 export interface FilingClient {
-  createCase(token: string, taxYear: number): Promise<UpstreamResponse>;
+  /** Both fields optional: a missing one is the pack registry's default (CY09, CY17). */
+  createCase(token: string, request: CaseOpening): Promise<UpstreamResponse>;
   listCases(token: string): Promise<UpstreamResponse>;
   interview(token: string, caseId: string, at?: string, view?: 'block'): Promise<UpstreamResponse>;
   answer(
@@ -169,8 +176,8 @@ export class HttpFilingClient implements FilingClient {
     private timeoutMs = 4000,
   ) {}
 
-  createCase(token: string, taxYear: number) {
-    return this.call(token, 'POST', '/v1/cases', { taxYear });
+  createCase(token: string, request: CaseOpening) {
+    return this.call(token, 'POST', '/v1/cases', request);
   }
   listCases(token: string) {
     return this.call(token, 'GET', '/v1/cases');

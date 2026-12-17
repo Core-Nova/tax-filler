@@ -72,6 +72,13 @@ describe('POST /api/v1/estimate', () => {
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
+  it('passes the country on in capitals and refuses a malformed one (CY17)', async () => {
+    await post({ taxYear: 2026, country: 'de' });
+    expect(engine.bodies).toEqual([{ taxYear: 2026, country: 'DE' }]);
+    expect((await post({ taxYear: 2026, country: 'DEU' })).statusCode).toBe(400);
+    expect(engine.bodies).toHaveLength(1);
+  });
+
   it('works with a stale cookie too, since no cookie is used', async () => {
     const res = await post({ taxYear: 2026 }, { cookie: 'tf_session=gone' });
     expect(res.statusCode).toBe(200);

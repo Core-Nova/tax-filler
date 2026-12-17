@@ -102,6 +102,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/auth/password-reset/requests` | none (anonymous: always answers the same) | not compared |
 | POST | `/api/v1/auth/password-reset/confirm` | none (anonymous: the reset link token is the proof) | not compared |
 | GET | `/api/v1/me` | none (the caller's own session (who is signed in, CSRF token); no stored user data) | not compared |
+| GET | `/api/v1/jurisdictions` | none (rule pack data (countries, years, currency); no user data. A session is needed, no permission) | not compared |
 | GET | `/api/v1/cases` | `case.read` | not compared |
 | POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}` | `case.read` | not compared |
@@ -434,6 +435,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/firms/current` | `firm.manage` | @Requires |
 | GET | `/v1/users/me/firms` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/active-firm` | `account.manage` (in person) | @Requires |
+| GET | `/v1/workspaces` | `account.manage` (in person) | @Requires |
+| GET | `/v1/workspaces/{id}` | `account.manage` (in person) | @Requires |
 | GET | `/v1/members` | `firm.read` | @Requires |
 | GET | `/v1/members/{id}` | `firm.read` | @Requires |
 | PATCH | `/v1/members/{id}` | `firm.members.manage` | @Requires |

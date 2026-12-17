@@ -142,8 +142,20 @@ GET  /api/v1/home · POST /api/v1/cases/{id}/checkout
 POST /api/v1/cases/{id}/approve · GET /api/v1/cases/{id}/filing-guide · POST /api/v1/cases/{id}/filing-receipt
 GET  /api/v1/accountant/clients · POST /api/v1/accountant/clients/{clientId}/enter
 POST /api/v1/network/invitations · POST /api/v1/network/grants · DELETE /api/v1/network/grants/{id}
-POST /api/v1/estimate
+POST /api/v1/estimate  (body may carry country; absent means BG at tax-engine)
+GET  /api/v1/jurisdictions → tax-engine /v1/jurisdictions with the caller's token (CY17)
+POST /api/v1/cases {country?, taxYear?} → filing; a missing one is the registry's default (CY09, CY17)
 ```
+
+**Jurisdictions (CY17).** `GET /api/v1/jurisdictions` passes tax-engine's pack registry on unchanged, kept per caller (`sub`)
+for `JURISDICTIONS_TTL_SECONDS` (30; 0 = off, `services/jurisdictions.ts`); a failed read is never kept and is 503
+`engine_unavailable` (or 502 `upstream_error`). `POST /api/v1/cases` takes optional `country` (two letters, sent in capitals) and
+`taxYear` (2020 to 2100) and sends only what the person named: the default is filing-service's, from the registry, so the BFF
+never invents a year. Filing's 400 `jurisdiction_not_supported` / `tax_year_not_supported`, 409 `jurisdiction_not_open` and
+503 `engine_unavailable` keep status and code. Every case the BFF serves (create, read, list) carries `jurisdiction` and the
+BFF adds the pack's `languages` from the cached registry list when filing does not (best effort: a registry failure or a
+case without a `jurisdiction` leaves the body as it came, and a case never fails because of it). The BFF never branches on a
+country.
 
 ## Token refresh
 

@@ -251,6 +251,18 @@ multi choice keeps Continue.
 "‹ Назад" · avatar 56 · guide line · serif question · "Защо питаме?" · tiles, gap 12. One column,
 560 wide and centred from 600 up.
 
+## Returns by country and year on Home (CY17)
+
+Home keeps its stages for the latest return. Under them, `HomeReturns` (`features/home`) lists the person's own returns by
+country, then year (newest first), with the status words of the history screen, and a "Start a return for" list of the open
+packs they have no return in (`GET /api/v1/jurisdictions`; `model/returns.ts`). It is drawn **only** when there is more than one
+return or something to start, and a start list needs more than one open pack: with one Bulgarian return and one open year
+Home is byte-identical to before (`test/home.test.tsx` compares the HTML and keeps a snapshot). A country is named only
+when more than one country is in play (`country.<CC>` message, the ISO code when there is none). `api.createCase(taxYear?,
+country?)` sends only what is named; the registry's default fills the rest. `TAX_YEAR` is still used by the case-starting
+screens (CY18 removes it). Rows are not links yet: the interview, documents and review screens work on the latest case until CY18.
+Failures of the two extra reads show nothing.
+
 ## Screen map
 
 Phone screens (design ids from "UI 4 · Mobile") and their routes:

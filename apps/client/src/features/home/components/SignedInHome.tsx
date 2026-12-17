@@ -1,6 +1,7 @@
 import { type Href, useRouter } from 'expo-router';
 import { useAuth, useI18n } from '../../../providers';
 import { useHome } from '../hooks/useHome';
+import { useReturns } from '../hooks/useReturns';
 import { hrefForNext } from '../model/home';
 import { HomeBody } from './HomeBody';
 
@@ -10,11 +11,18 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
   const { toggle } = useI18n();
   const router = useRouter();
   const load = useHome(true);
+  const returns = useReturns(true);
   const home = load.status === 'ready' ? load.home : null;
   return (
     <HomeBody
       me={me}
       home={home}
+      returns={{
+        cases: returns.cases,
+        choices: returns.choices,
+        failed: returns.failed,
+        onStart: returns.start,
+      }}
       onContinue={() => router.push((home ? hrefForNext(home.next) : '/interview') as Href)}
       onDocuments={() => router.push('/documents' as Href)}
       onAccount={() => router.push('/account' as Href)}

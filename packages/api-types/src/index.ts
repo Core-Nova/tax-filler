@@ -36,6 +36,10 @@ export type ForbiddenCode = Schemas['ForbiddenCode'];
 export type Localized = Schemas['Localized'];
 export type EditTarget = Schemas['EditTarget'];
 export type Case = Schemas['Case'];
+/** The jurisdictions a person may start a return in, and the default (`GET /api/v1/jurisdictions`, CY17). */
+export type Jurisdictions = Schemas['Jurisdictions'];
+/** One served pack of that list: country, tax year, status, currency and languages. */
+export type PackJurisdiction = Schemas['PackJurisdiction'];
 export type SavedOutcome = Schemas['SavedOutcome'];
 /** Document requests of the accountant network (N12). */
 export type DocumentRequest = Schemas['DocumentRequest'];

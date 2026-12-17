@@ -8,6 +8,7 @@ import type {
   ConsentDecisionRequest,
   Consents,
   CreateDocument,
+  Jurisdictions,
   LinkStart,
   Me as ApiMe,
   Problem,
@@ -235,22 +236,29 @@ export class Api {
     this.csrfToken = undefined;
   }
 
+  /** The countries and tax years the person may start a return in, and the registry's default (CY17). */
+  jurisdictions(): Promise<Jurisdictions> {
+    return this.request('GET', '/api/v1/jurisdictions');
+  }
+
   /**
-   * Creates the case for the tax year, or returns the one that exists. An accountant acting for a client may not start
-   * a case (that is the owner's, in person): refused, this looks the client's case up instead and gives the refusal
-   * back when there is none.
+   * Creates the case for the country and tax year, or returns the one that exists. A missing country or year is the
+   * pack registry's default. An accountant acting for a client may not start a case (that is the owner's, in person):
+   * refused, this looks the client's case up instead and gives the refusal back when there is none.
    */
-  async createCase(taxYear: number): Promise<CaseInfo> {
+  async createCase(taxYear?: number, country?: string): Promise<CaseInfo> {
+    const body = { ...(country ? { country } : {}), ...(taxYear ? { taxYear } : {}) };
     try {
-      return await this.request<CaseInfo>(
-        'POST',
-        '/api/v1/cases',
-        { taxYear },
-        { idempotencyKey: newIdempotencyKey() },
-      );
+      return await this.request<CaseInfo>('POST', '/api/v1/cases', body, {
+        idempotencyKey: newIdempotencyKey(),
+      });
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 403) throw e;
-      const existing = (await this.listCases().catch(() => [])).find((c) => c.taxYear === taxYear);
+      const existing = (await this.listCases().catch(() => [])).find(
+        (c) =>
+          (taxYear === undefined || c.taxYear === taxYear) &&
+          (!country || (c.jurisdiction?.country ?? c.country ?? 'BG') === country),
+      );
       if (existing) return existing;
       throw e;
     }
