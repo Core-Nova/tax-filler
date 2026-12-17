@@ -70,7 +70,7 @@ tied to the exact pack bytes that produced it.
 
 Design of the computation: [contracts/computation/README.md](../../contracts/computation/README.md).
 
-Read the tax-law skills before writing rules: `skills/tax-law/*`.
+Read the tax-law skills before writing rules: `skills/tax-law/bg/*`.
 
 ## Pack versions (QX04)
 

@@ -84,10 +84,12 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 ```
 apps/client/      React Native + Expo → iOS, Android, web (one codebase)
 apps/bff/         TypeScript backend-for-frontend
+jurisdictions/    country adapters (bg; xt, a fictional test country) and their packs
+libs/             shared Kotlin; libs/jurisdiction (adapter interfaces, registry), libs/pdf (PDF tools)
 services/         api-gateway, identity-service, filing-service, tax-engine,
                   document-service, submission-service, notification-service,
                   billing-service, audit-service
-skills/tax-law/   Bulgarian tax law, forms, documents, deadlines
+skills/tax-law/   tax law per country (bg/: forms, documents, deadlines)
 skills/design/    business impact, design considerations, testing
 ```
 
@@ -97,7 +99,7 @@ Each app and service folder has a `SKILL.md` with its contract and rules.
 
 | Working on                                | Read first                                                               |
 | ----------------------------------------- | ------------------------------------------------------------------------ |
-| Anything involving tax rules or form rows | `skills/tax-law/bg-tax-overview/SKILL.md`, then the topic skill it links |
+| Anything involving tax rules or form rows | `skills/tax-law/bg/tax-overview/SKILL.md`, then the topic skill it links |
 | A service or app                          | the `SKILL.md` in its folder                                             |
 | A new feature or architectural change     | `skills/design/design-considerations/SKILL.md`                           |
 | Prioritisation or trade-offs              | `skills/design/business-impact/SKILL.md`                                 |

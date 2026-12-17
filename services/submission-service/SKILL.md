@@ -9,7 +9,7 @@ description: Contract and rules for the submission service — rendering form 20
 
 **Builds alone:** `.\gradlew.bat :services:submission-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
 
-Read `skills/tax-law/bg-nra-filing-channels` first: there is no known public
+Read `skills/tax-law/bg/nra-filing-channels` first: there is no known public
 NRA API for third-party submission, so this service prepares and records;
 a human files.
 
@@ -117,7 +117,7 @@ adapters: GuidedPortalChannel (launch) · AccountantPortalChannel (launch)
 A case filing-service serves with `kind: corrective` gets `"corrective": true` in the preparation snapshot (only then,
 so the snapshots and hashes of originals are unchanged), and the PDF says "Коригираща декларация (полето в началото на
 първа страница) / Corrective return (the box at the top of the first page) [verify]" at the top of the first page: the
-form marks a correction in that box (skills/tax-law/bg-form-2001-and-appendices, "Corrective returns"); the box label's
+form marks a correction in that box (skills/tax-law/bg/form-2001-and-appendices, "Corrective returns"); the box label's
 exact wording is `[verify]`. Tests: `PreparationApiTest`, `HttpFilingClientTest`, `JurisdictionPrintTest`, `XtCountryPrintTest` (CY21: an XT preparation
 printed and offered its channels by the fictional test country's adapter, `testRuntimeOnly`, with the configuration only) here; the layout's
 `Form2001PrintTest`, `PrintRegressionTest` and `VisualBaselineTest` in jurisdictions/bg.

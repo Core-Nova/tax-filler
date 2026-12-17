@@ -23,7 +23,7 @@ or release cadence demands.
 
 - Turn domain events into messages using versioned templates (bg, en).
 - Seasonal reminders computed per user from case status and the tax calendar
-  (`skills/tax-law/bg-deadlines-and-penalties`).
+  (`skills/tax-law/bg/deadlines-and-penalties`).
 - Channel preferences and unsubscribe; quiet hours (Europe/Sofia).
 - Delivery log with provider message ids; retries with backoff; dead-letter queue.
 

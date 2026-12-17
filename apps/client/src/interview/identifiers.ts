@@ -1,7 +1,7 @@
 /**
  * Checksum rules for the Bulgarian identifiers of the IDENTIFIER question type: EGN, LNCH, EIK.
  * They only save a round trip; the server checks the same again. Same rules as
- * libs/validation (Identifiers.kt) and packages/test-data; source: skills/tax-law/bg-identifiers-and-validation.
+ * libs/validation (Identifiers.kt) and packages/test-data; source: skills/tax-law/bg/identifiers-and-validation.
  * Nothing here logs or stores a value.
  */
 export type IdentifierKind = 'EGN' | 'LNCH' | 'EIK';

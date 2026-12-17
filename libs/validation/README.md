@@ -1,6 +1,6 @@
 # libs/validation
 
-Checksum rules for Bulgarian identifiers (source: [bg-identifiers-and-validation](../../skills/tax-law/bg-identifiers-and-validation/SKILL.md))
+Checksum rules for Bulgarian identifiers (source: [bg-identifiers-and-validation](../../skills/tax-law/bg/identifiers-and-validation/SKILL.md))
 and `Synthetic`: synthetic test identities with valid checksums, generated from a seed. Never real people.
 
 - Build and test: `.\gradlew.bat :libs:validation:build`

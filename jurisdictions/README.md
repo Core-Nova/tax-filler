@@ -24,6 +24,9 @@ Rules:
   class path holds it. Its pack lives in its own module (`src/main/resources/rulepacks/<CC>/<year>`), never in
   tax-engine's resources; `pnpm rulepacks:check` checks it and refuses a fictional country among the real packs.
 
+Step-by-step guides: [adding a country](../docs/engineering/adding-a-country.md) and
+[adding a tax year](../docs/engineering/adding-a-tax-year.md) (CY22).
+
 ## Adding a country: what it takes (CY21)
 
 XT ([xt](xt/README.md)) is added the way a real country would be, and each service serves it with no change to its

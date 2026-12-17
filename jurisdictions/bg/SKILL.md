@@ -9,7 +9,7 @@ The code of Bulgarian law that cannot be data, behind the country-neutral interf
 [libs/jurisdiction](../../libs/jurisdiction/README.md). Package `bg.taxfiller.jurisdictions.bg`. The packs it reads are
 `rulepacks/BG/<year>/` (today still in tax-engine's resources, see [tax-engine SKILL.md](../../services/tax-engine/SKILL.md#rule-pack-layout));
 the computation contract is [contracts/computation/README.md](../../contracts/computation/README.md). Read the tax-law
-skills before writing rules: `skills/tax-law/*`.
+skills before writing rules: `skills/tax-law/bg/*`.
 
 **Builds alone:** `.\gradlew.bat :jurisdictions:bg:check`. Depends on `libs/jurisdiction`, `libs/validation` and `libs/pdf`, never on a
 service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (ServiceLoader,

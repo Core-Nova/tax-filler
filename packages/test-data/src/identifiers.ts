@@ -1,5 +1,5 @@
 // Checksum rules for Bulgarian identifiers. Port of libs/validation/.../Identifiers.kt.
-// Source: skills/tax-law/bg-identifiers-and-validation.
+// Source: skills/tax-law/bg/identifiers-and-validation.
 
 const EGN_WEIGHTS = [2, 4, 8, 5, 10, 9, 7, 3, 6];
 const LNCH_WEIGHTS = [21, 19, 17, 13, 11, 9, 7, 3, 1];

@@ -11,6 +11,8 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Repository README](../README.md): first start, containers, Kubernetes, end-to-end tests
 - [CLAUDE.md](../CLAUDE.md): working rules for agents and the scheduled routine
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
+- [Adding a country](engineering/adding-a-country.md): adapter module, pack, services' configuration, scanner worker, flag (CY22)
+- [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
 - [Documents check, November 2026](legal/documents-check-2026-11.md): the documents we ask for, their fields and where they land, against the official samples
 - [Session security review, December 2026](security/session-review-2026-12.md): cookie flags, CSRF on every changing route, fixation, sign-out everywhere, timeouts (P09)
@@ -107,13 +109,13 @@ Design: [business impact](../skills/design/business-impact/SKILL.md) ·
 [design considerations](../skills/design/design-considerations/SKILL.md) ·
 [testing](../skills/design/testing/SKILL.md)
 
-Tax law (engineering reference, not legal advice):
-[overview](../skills/tax-law/bg-tax-overview/SKILL.md) ·
-[form 2001](../skills/tax-law/bg-form-2001-and-appendices/SKILL.md) ·
-[income types and rates](../skills/tax-law/bg-income-types-and-rates/SKILL.md) ·
-[reliefs](../skills/tax-law/bg-reliefs-and-deductions/SKILL.md) ·
-[source documents](../skills/tax-law/bg-source-documents/SKILL.md) ·
-[identifiers](../skills/tax-law/bg-identifiers-and-validation/SKILL.md) ·
-[deadlines and penalties](../skills/tax-law/bg-deadlines-and-penalties/SKILL.md) ·
-[NRA filing channels](../skills/tax-law/bg-nra-filing-channels/SKILL.md) ·
-[social security](../skills/tax-law/bg-social-security-self-insured/SKILL.md)
+Tax law, one folder per country ([layout](../skills/tax-law/README.md); engineering reference, not legal advice), Bulgaria:
+[overview](../skills/tax-law/bg/tax-overview/SKILL.md) ·
+[form 2001](../skills/tax-law/bg/form-2001-and-appendices/SKILL.md) ·
+[income types and rates](../skills/tax-law/bg/income-types-and-rates/SKILL.md) ·
+[reliefs](../skills/tax-law/bg/reliefs-and-deductions/SKILL.md) ·
+[source documents](../skills/tax-law/bg/source-documents/SKILL.md) ·
+[identifiers](../skills/tax-law/bg/identifiers-and-validation/SKILL.md) ·
+[deadlines and penalties](../skills/tax-law/bg/deadlines-and-penalties/SKILL.md) ·
+[NRA filing channels](../skills/tax-law/bg/nra-filing-channels/SKILL.md) ·
+[social security](../skills/tax-law/bg/social-security-self-insured/SKILL.md)

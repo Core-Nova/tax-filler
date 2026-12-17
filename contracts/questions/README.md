@@ -90,7 +90,7 @@ Amounts are strings so no precision is lost; binary floating point is refused by
 `{ "type": "IDENTIFIER", "kinds": ["EGN", "LNCH", "EIK"] }`. The user types digits only (the field drops
 everything else); the answer is the digit string without spaces. The kind is not sent: a value is
 accepted when it is valid for **any** of the question's `kinds`, so a question that accepts both EGN
-and LNCH takes either (both are ten digits). Checksums (skills/tax-law/bg-identifiers-and-validation,
+and LNCH takes either (both are ten digits). Checksums (skills/tax-law/bg/identifiers-and-validation,
 same as libs/validation):
 
 | Kind   | Length | Rule |

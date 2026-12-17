@@ -210,7 +210,7 @@ templates, inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`
 (`layout` `neutral_csv_v1`, `source` `csv`, one item per trade with the rule pack's fields `instrument`, `asset_kind`,
 `trade_date`, `proceeds`, `cost`, `currency`, `tax_year`, and `isin`, `venue`, `income_code`, `regulated_market` when
 given). **The layout is our own**, not a broker's: no broker export could be confirmed from a primary source, and
-`skills/tax-law/bg-source-documents` only says "prefer CSV". The person (or the client's help text) reshapes a broker export
+`skills/tax-law/bg/source-documents` only says "prefer CSV". The person (or the client's help text) reshapes a broker export
 into it.
 
 - Header (case and space insensitive, any order, no other column): required `trade_date` (`YYYY-MM-DD`, 2000 to 2100),

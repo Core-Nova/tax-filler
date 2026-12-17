@@ -96,7 +96,7 @@ Types without a scanner template yet (`nra_income_statement`, `own_business_inco
 ### Employer certificate `sb_45_1` (DX01 to DX05)
 
 The fields follow the official certificate (образец № 1 по чл. 45, ал. 1 ЗДДФЛ; 2025 edition: order ЗМФ-1099, ДВ 109/2025),
-see `skills/tax-law/bg-source-documents`. The scalar amounts are the issuing employer's own row of the income table:
+see `skills/tax-law/bg/source-documents`. The scalar amounts are the issuing employer's own row of the income table:
 `taxable_income` = column 5 (before contributions), `contributions_withheld` = columns 6 to 8, `advance_tax` = column 9,
 `income_code` = column 2 (101, 102, 103; empty = 101). `main_employer` is the box "Работодател по основно трудово
 правоотношение към 31 декември на данъчната година"; a main employer fills the reconciliation rows: `annual_tax_base`

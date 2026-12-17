@@ -6,7 +6,7 @@ import java.time.LocalDate
 
 /**
  * Checksum rules for Bulgarian identifiers.
- * Source: skills/tax-law/bg-identifiers-and-validation.
+ * Source: skills/tax-law/bg/identifiers-and-validation.
  */
 object Egn {
     private val WEIGHTS = intArrayOf(2, 4, 8, 5, 10, 9, 7, 3, 6)

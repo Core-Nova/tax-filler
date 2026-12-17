@@ -108,6 +108,6 @@ and the accountant manual comparison.
 ## Test data
 
 Never real personal data. Synthetic identities with valid checksums from a
-seeded generator (`skills/tax-law/bg-identifiers-and-validation`). Production
+seeded generator (`skills/tax-law/bg/identifiers-and-validation`). Production
 data never leaves production; differential tests on real cases run inside
 production boundaries on anonymised inputs.

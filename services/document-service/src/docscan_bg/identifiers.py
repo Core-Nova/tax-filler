@@ -1,7 +1,7 @@
 """Checksum rules for Bulgarian identifiers, and single-substitution repair of OCR misreads
 (moved from docscan.identifiers in CY12).
 
-Source: skills/tax-law/bg-identifiers-and-validation. Mirrors libs/validation (Kotlin);
+Source: skills/tax-law/bg/identifiers-and-validation. Mirrors libs/validation (Kotlin);
 the two implementations are kept in step by shared test vectors.
 """
 
