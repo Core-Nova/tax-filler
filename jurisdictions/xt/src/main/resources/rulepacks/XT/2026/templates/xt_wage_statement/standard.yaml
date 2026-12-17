@@ -1,0 +1,57 @@
+# Wage statement of the fictional test country XT (CY21). Tests only: read by document-service's XT scanner adapter
+# (services/document-service/tests/docscan_xt), whose sample generator draws this layout. Format: document-service
+# SKILL.md, "Template format".
+doc_type: xt_wage_statement
+layout: standard
+version: 1
+locale: en-XT
+languages: [eng]
+validYears: [2026]
+
+classify:
+  threshold: 0.75
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "XT WAGE STATEMENT"
+    - "Fictional test country"
+  anchors:
+    - { text: "Employer name", zone: top }
+    - { text: "Gross wages", zone: middle }
+    - { text: "Tax withheld", zone: middle }
+
+fields:
+  employer_name:
+    anchor: "Employer name"
+    region: right_of
+    type: text
+    required: true
+  employee_number:
+    anchor: "Employee number"
+    region: right_of
+    type: xtin
+    required: true
+  period_end:
+    anchor: "Period ending"
+    region: right_of
+    type: date
+  gross_wages:
+    anchor: "Gross wages"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    required: true
+  tax_withheld:
+    anchor: "Tax withheld"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    required: true
+
+checks:
+  - name: withheld_is_ten_percent_of_wages
+    expr: "tax_withheld == gross_wages * 0.10"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

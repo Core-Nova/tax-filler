@@ -1,4 +1,5 @@
 import taxfiller.registerModuleBoundaryCheck
+import taxfiller.registerTestOnlyClasspathCheck
 
 // A runnable Spring Boot service.
 plugins {
@@ -14,6 +15,10 @@ registerModuleBoundaryCheck(
         "(:jurisdictions:*) only as runtimeOnly. Move shared code into a :libs: module, or talk over HTTP/events.",
     runtimeOnlyPrefix = ":jurisdictions:",
 )
+
+// CY21: fictional test countries (:jurisdictions:x?, XT) may only be test dependencies; the runtime class path, which
+// the boot jar and the image hold, is checked to contain none.
+registerTestOnlyClasspathCheck()
 
 dependencies {
     "implementation"(project(":libs:common"))

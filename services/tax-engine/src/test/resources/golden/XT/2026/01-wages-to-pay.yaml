@@ -1,0 +1,17 @@
+# Fictional test country XT (CY21), synthetic case. Flat 10% of the wages: 10% x 25000.00 = 2500.00; 2400.00 was
+# withheld, so 100.00 is to pay.
+name: XT wages, tax to pay
+status: engineering
+input:
+  answers:
+    W1: 'yes'
+    W2: '25000.00'
+    W3: '2400.00'
+expected:
+  /currency: XTS
+  /wages: '25000.00'
+  /taxDue: '2500.00'
+  /withheld: '2400.00'
+  /balance: '100.00'
+  /formRows/3/value: '100.00'
+issueCodes: []

@@ -96,11 +96,16 @@ class RulePacks {
     fun jurisdictionPack(key: JurisdictionKey): JurisdictionPack =
         jurisdictionPacks.computeIfAbsent(key) { ClasspathPack(header(it), checksum(it)) }
 
-    /** Every pack key on the classpath (`rulepacks/<country>/<year>/questions.yaml`), in country and year order. */
+    /**
+     * Every pack key on the classpath (`rulepacks/<country>/<year>/questions.yaml`), in country and year order. Every
+     * classpath root is searched (`classpath*:`, CY21): with `classpath:` only the first root holding `rulepacks/` was,
+     * so a pack in another jar (a country's own module) was never found.
+     */
     fun keys(): List<JurisdictionKey> =
         PathMatchingResourcePatternResolver()
-            .getResources("classpath:${PackPaths.ROOT}/*/*/questions.yaml")
+            .getResources("classpath*:${PackPaths.ROOT}/*/*/questions.yaml")
             .mapNotNull { PackPaths.fromUrl(it.url.toString()) }
+            .distinct()
             .sortedWith(compareBy({ it.country.value }, { it.taxYear }))
 
     /** SHA-256 of the pack's files (H02); a pack that does not exist fails like [pack]. */

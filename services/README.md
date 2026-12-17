@@ -1,7 +1,9 @@
 # Services
 
 One folder per service. Services depend on `libs/`, never on each other, and talk over HTTP and events
-only (enforced by `verifyModuleBoundaries`). Each builds, tests and ships alone.
+only (enforced by `verifyModuleBoundaries`). Each builds, tests and ships alone. A fictional test country
+(`jurisdictions/xt`, CY21) is a test dependency only: `verifyNoTestOnlyModules` fails a service whose runtime class path
+holds it.
 
 | Service                                                | Stack               | State                                                                                                                                                                                                                                                     | Docs                                   |
 | ------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

@@ -118,7 +118,8 @@ A case filing-service serves with `kind: corrective` gets `"corrective": true` i
 so the snapshots and hashes of originals are unchanged), and the PDF says "Коригираща декларация (полето в началото на
 първа страница) / Corrective return (the box at the top of the first page) [verify]" at the top of the first page: the
 form marks a correction in that box (skills/tax-law/bg-form-2001-and-appendices, "Corrective returns"); the box label's
-exact wording is `[verify]`. Tests: `PreparationApiTest`, `HttpFilingClientTest`, `JurisdictionPrintTest` here; the layout's
+exact wording is `[verify]`. Tests: `PreparationApiTest`, `HttpFilingClientTest`, `JurisdictionPrintTest`, `XtCountryPrintTest` (CY21: an XT preparation
+printed and offered its channels by the fictional test country's adapter, `testRuntimeOnly`, with the configuration only) here; the layout's
 `Form2001PrintTest`, `PrintRegressionTest` and `VisualBaselineTest` in jurisdictions/bg.
 
 ## Preconditions enforced before any pack is produced

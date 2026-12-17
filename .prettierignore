@@ -18,3 +18,4 @@ deploy/k8s/overlays/staging
 deploy/k8s/overlays/prod
 # rule packs keep one row per line in YAML flow style; prettier would spread each row over many lines
 services/tax-engine/src/main/resources/rulepacks
+jurisdictions/xt/src/main/resources/rulepacks

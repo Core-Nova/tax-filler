@@ -54,17 +54,17 @@ class JurisdictionApiTest {
 
     @Test
     fun `a country without packs is 404 jurisdiction_not_supported on every path`() {
-        listOf("XT", "bgx", "12").forEach { country ->
+        listOf("XQ", "bgx", "12").forEach { country ->
             mvc.get("/v1/$country/2026/questions") { header("Authorization", bearer()) }.andExpect {
                 status { isNotFound() }
                 jsonPath("$.code") { value("jurisdiction_not_supported") }
             }
         }
-        post("/v1/XT/2026/compute", """{"answers":{}}""").andExpect {
+        post("/v1/XQ/2026/compute", """{"answers":{}}""").andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("jurisdiction_not_supported") }
         }
-        mvc.get("/v1/XT/2026/deadlines") { header("Authorization", bearer()) }.andExpect {
+        mvc.get("/v1/XQ/2026/deadlines") { header("Authorization", bearer()) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("jurisdiction_not_supported") }
         }
@@ -143,7 +143,7 @@ class JurisdictionApiTest {
         mvc
             .post("/v1/estimate") {
                 contentType = MediaType.APPLICATION_JSON
-                content = body.replace("\"BG\"", "\"XT\"")
+                content = body.replace("\"BG\"", "\"XQ\"")
             }.andExpect {
                 status { isNotFound() }
                 jsonPath("$.code") { value("jurisdiction_not_supported") }

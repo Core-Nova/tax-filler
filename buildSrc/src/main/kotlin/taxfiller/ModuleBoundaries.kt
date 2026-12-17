@@ -4,6 +4,9 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.TaskAction
@@ -63,7 +66,7 @@ fun Project.registerModuleBoundaryCheck(forbiddenPrefix: String, rule: String, r
                 .map { (depPath, _) ->
                     "$projectPath: configuration '${configuration.name}' depends on project '$depPath'"
                 }
-        } + runtimeOnlyViolations(projectPath, runtimeOnlyPrefix)
+        } + runtimeOnlyViolations(projectPath, runtimeOnlyPrefix) + testOnlyViolations(projectPath)
         boundaryTask.configure { violations.set(found) }
     }
 
@@ -84,3 +87,72 @@ private fun Project.runtimeOnlyViolations(projectPath: String, prefix: String?):
     }
 }
 
+
+/**
+ * Fictional test countries (CY21): `:jurisdictions:<code>` where the code is one of the ISO 3166-1 alpha-2 codes left to
+ * users (AA, QM to QZ, XA to XZ, ZZ), which no real country will ever have. Such a module (XT today) is for tests only.
+ */
+private val TEST_ONLY_PROJECT = Regex(":jurisdictions:(aa|q[m-z]|x[a-z]|zz)")
+
+/** True for a module that only tests may use (a fictional test country). */
+fun isTestOnlyProject(path: String): Boolean = TEST_ONLY_PROJECT.matches(path)
+
+/** A test configuration (`testImplementation`, `testRuntimeOnly`, `testFixturesApi`, ...): never part of an artifact. */
+private fun isTestConfiguration(name: String): Boolean = name.startsWith("test")
+
+/** A test-only module declared in any configuration that is not a test one (it would reach a jar or an image). */
+private fun Project.testOnlyViolations(projectPath: String): List<String> =
+    configurations.filterNot { isTestConfiguration(it.name) }.flatMap { configuration ->
+        configuration.dependencies
+            .withType<ProjectDependency>()
+            .map { it.dependencyProject.path }
+            .filter(::isTestOnlyProject)
+            .map { "$projectPath: configuration '${configuration.name}' uses the test-only module '$it' (use testRuntimeOnly)" }
+    }
+
+/**
+ * Fails when the resolved runtime class path of the project contains a test-only module ([isTestOnlyProject]), directly
+ * or through another project. The project paths are read from the resolution result when the task runs.
+ */
+abstract class VerifyNoTestOnlyModules : DefaultTask() {
+    @get:Input
+    abstract val runtimeProjects: ListProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val found = runtimeProjects.get().filter(::isTestOnlyProject)
+        if (found.isNotEmpty()) {
+            throw GradleException(
+                "The runtime class path contains test-only module(s) $found. Fictional test countries " +
+                    "(:jurisdictions:x?) may be used by tests only (testRuntimeOnly), never shipped.",
+            )
+        }
+    }
+}
+
+/**
+ * Registers `verifyNoTestOnlyModules` (CY21): the service's `runtimeClasspath`, which is what its boot jar and image
+ * hold, must not contain a test-only module. Wired into `check` and `bootJar`, so neither a build nor an image passes.
+ */
+fun Project.registerTestOnlyClasspathCheck() {
+    val runtime = configurations.named("runtimeClasspath")
+    val task = tasks.register<VerifyNoTestOnlyModules>("verifyNoTestOnlyModules") {
+        group = "verification"
+        description = "Fails if the runtime class path of ${this@registerTestOnlyClasspathCheck.path} contains a test-only module."
+        runtimeProjects.set(runtime.flatMap { c -> c.incoming.resolutionResult.rootComponent.map(::projectPaths) })
+    }
+    tasks.named("check") { dependsOn(task) }
+    tasks.matching { it.name == "bootJar" }.configureEach { dependsOn(task) }
+}
+
+/** The project paths among [root] and everything it resolves to, in path order. */
+private fun projectPaths(root: ResolvedComponentResult): List<String> {
+    val seen = LinkedHashSet<ResolvedComponentResult>()
+    val queue = ArrayDeque(listOf(root))
+    while (queue.isNotEmpty()) {
+        val component = queue.removeFirst()
+        if (!seen.add(component)) continue
+        component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue.add(it.selected) }
+    }
+    return seen.mapNotNull { (it.id as? ProjectComponentIdentifier)?.projectPath }.sorted()
+}

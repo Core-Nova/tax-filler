@@ -8,7 +8,9 @@
 // part of it either, so moving a pack (rulepacks/2026 to rulepacks/BG/2026) keeps every released checksum. So the
 // checksum a stored computation carries can be found in the manifest and its snapshot opened.
 //
-// A "key" below is `{ country, year }`; `keyLabel` writes it as BG/2026.
+// A "key" below is `{ country, year }`; `keyLabel` writes it as BG/2026. A key of a test pack (CY21: the fictional
+// country XT, whose pack lives in its test-only adapter module, TEST_PACKS_REL) also carries `rel`, the folder its
+// packs are in; `check` verifies those packs like the real ones, `release` never touches them.
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -22,14 +24,25 @@ import {
 import { dirname, join } from 'node:path';
 
 export const PACKS_REL = 'services/tax-engine/src/main/resources/rulepacks';
+/**
+ * Packs of fictional test countries (CY21): on the class path of the tests only, never in an image or a real listing.
+ * Checked by `check` (header, released snapshots) like real packs; `release` takes real packs only.
+ */
+export const TEST_PACKS_REL = 'jurisdictions/xt/src/main/resources/rulepacks';
+/** ISO 3166-1 alpha-2 codes left to users (AA, QM to QZ, XA to XZ, ZZ): only fictional test countries use them. */
+const FICTIONAL_COUNTRY = /^(AA|Q[M-Z]|X[A-Z]|ZZ)$/;
+export const isFictionalCountry = (country) => FICTIONAL_COUNTRY.test(country);
 export const GOLDEN_REL = 'services/tax-engine/src/test/resources/golden';
 const NOT_PART_OF_PACK = new Set(['CHANGELOG.md', 'history']);
 /** The country a pack without one means: the layout before CY02 (rulepacks/<year>) and the year-only API. */
 export const DEFAULT_COUNTRY = 'BG';
 export const HEADER_FILE = 'pack.yaml';
 
-/** `{ country, year }` with the year as a number. */
-export const packKey = (country, year) => ({ country, year: Number(year) });
+/** `{ country, year }` with the year as a number; a pack outside the real packs folder also has `rel`. */
+export const packKey = (country, year, rel = PACKS_REL) =>
+  rel === PACKS_REL ? { country, year: Number(year) } : { country, year: Number(year), rel };
+/** The folder (relative to the repository) the packs of a key are in. */
+export const relOf = (key) => key.rel ?? PACKS_REL;
 export const keyLabel = (key) => `${key.country}/${key.year}`;
 
 /** `BG/2026`, or a bare `2026` meaning the default country; throws on anything else. */
@@ -86,9 +99,9 @@ export function versionOfDir(dir) {
 
 const isDir = (path) => statSync(path).isDirectory();
 
-/** Pack folders `rulepacks/<CC>/<YYYY>` as keys, in country then year order. */
-export function packKeys(root) {
-  const base = join(root, PACKS_REL);
+/** Pack folders `rulepacks/<CC>/<YYYY>` (under `rel`, the real packs by default) as keys, in country then year order. */
+export function packKeys(root, rel = PACKS_REL) {
+  const base = join(root, rel);
   if (!existsSync(base)) return [];
   return readdirSync(base)
     .filter((cc) => /^[A-Z]{2}$/.test(cc) && isDir(join(base, cc)))
@@ -97,7 +110,7 @@ export function packKeys(root) {
       readdirSync(join(base, cc))
         .filter((year) => /^\d{4}$/.test(year) && isDir(join(base, cc, year)))
         .sort()
-        .map((year) => packKey(cc, year)),
+        .map((year) => packKey(cc, year, rel)),
     );
 }
 
@@ -108,11 +121,13 @@ export function legacyYearFolders(root) {
   return readdirSync(base).filter((name) => /^\d{4}$/.test(name) && isDir(join(base, name)));
 }
 
-export const packDir = (root, key) => join(root, PACKS_REL, key.country, String(key.year));
-export const manifestRel = (key) => `${PACKS_REL}/${keyLabel(key)}/history/manifest.json`;
+export const packDir = (root, key) => join(root, relOf(key), key.country, String(key.year));
+export const manifestRel = (key) => `${relOf(key)}/${keyLabel(key)}/history/manifest.json`;
 /** Where the manifest of a default-country pack was before CY02, for comparing with a base commit from before the move. */
 export const legacyManifestRel = (key) =>
-  key.country === DEFAULT_COUNTRY ? `${PACKS_REL}/${key.year}/history/manifest.json` : null;
+  key.country === DEFAULT_COUNTRY && relOf(key) === PACKS_REL
+    ? `${PACKS_REL}/${key.year}/history/manifest.json`
+    : null;
 export const manifestPath = (root, key) => join(packDir(root, key), 'history', 'manifest.json');
 
 /** The manifest of a pack: `{ versions: { "<version>": "<sha256>" } }`; an empty one when there is none yet. */
@@ -311,7 +326,27 @@ export function verify(root, baseManifestOf = () => null) {
     (year) =>
       `${PACKS_REL}/${year} is in the layout before CY02; move it to ${PACKS_REL}/<country>/${year} (git mv)`,
   );
-  return [...legacy, ...packKeys(root).flatMap((key) => packProblems(root, key, baseManifestOf))];
+  const keys = [...packKeys(root), ...packKeys(root, TEST_PACKS_REL)];
+  return [...legacy, ...keys.flatMap((key) => packProblems(root, key, baseManifestOf))];
+}
+
+/**
+ * A fictional test country (XT) among the real packs, or a real country among the test packs (CY21): the real packs
+ * are what images and pack listings hold, so a test country must never be there.
+ */
+export function fictionalPackProblems(root) {
+  const inReal = packKeys(root)
+    .filter((key) => isFictionalCountry(key.country))
+    .map(
+      (key) =>
+        `${keyLabel(key)} is a fictional test country; its pack belongs in ${TEST_PACKS_REL}`,
+    );
+  const inTest = packKeys(root, TEST_PACKS_REL)
+    .filter((key) => !isFictionalCountry(key.country))
+    .map(
+      (key) => `${keyLabel(key)} is not a fictional test country; its pack belongs in ${PACKS_REL}`,
+    );
+  return [...inReal, ...inTest];
 }
 
 /** `golden/<CC>/<YYYY>/<case>.yaml`, or `golden/<YYYY>/<case>.yaml` from before CY02 (the default country). */
@@ -332,7 +367,7 @@ export function goldenChangelogProblems(changes) {
   }
   const touched = new Set(changes.map((c) => c.path));
   return [...labels].sort().flatMap((label) => {
-    const changelog = `${PACKS_REL}/${label}/CHANGELOG.md`;
+    const changelog = `${isFictionalCountry(label.slice(0, 2)) ? TEST_PACKS_REL : PACKS_REL}/${label}/CHANGELOG.md`;
     return touched.has(changelog)
       ? []
       : [`${label}: a golden case changed but ${changelog} was not changed in the same change`];

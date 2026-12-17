@@ -1,0 +1,16 @@
+# Documents of the fictional test country XT, 2026 (CY21). Tests only. Texts repeat English under `bg` (see
+# questions.yaml). One scanned type; its template is templates/xt_wage_statement/standard.yaml.
+documents:
+  - docType: xt_wage_statement
+    title: { bg: 'Wage statement', en: 'Wage statement' }
+    help: { bg: 'The yearly statement from your employer.', en: 'The yearly statement from your employer.' }
+    required: { eq: [W1, 'yes'] }
+    count: 1
+    scanned: true
+    labelField: employer_name
+
+fields:
+  xt_wage_statement:
+    - { key: employer_name, label: { bg: 'Employer', en: 'Employer' }, type: text, required: true }
+    - { key: gross_wages, label: { bg: 'Gross wages', en: 'Gross wages' }, type: money, required: true }
+    - { key: tax_withheld, label: { bg: 'Tax withheld', en: 'Tax withheld' }, type: money, required: true }

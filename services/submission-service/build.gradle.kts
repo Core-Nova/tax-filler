@@ -8,6 +8,8 @@ dependencies {
     // CY15: the return is printed by the country adapter's form printer, found through the registry (never compiled against)
     implementation(project(":libs:jurisdiction"))
     runtimeOnly(project(":jurisdictions:bg"))
+    // CY21: XT, the fictional test country (adapter and pack in its jar), for tests only (XtCountryPrintTest)
+    testRuntimeOnly(project(":jurisdictions:xt"))
     implementation(libs.snakeyaml)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.flywaydb:flyway-core")

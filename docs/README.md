@@ -68,7 +68,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
   [libs/security](../libs/security/README.md) · [libs/validation](../libs/validation/README.md) ·
   [libs/web](../libs/web/README.md) · [libs/flags](../libs/flags/README.md) ·
   [libs/testing](../libs/testing/README.md) · [libs/jurisdiction](../libs/jurisdiction/README.md) · [libs/pdf](../libs/pdf/README.md)
-- Country adapters (CY04): [jurisdictions](../jurisdictions/README.md) · [jurisdictions/bg](../jurisdictions/bg/README.md) · [SKILL](../jurisdictions/bg/SKILL.md)
+- Country adapters (CY04): [jurisdictions](../jurisdictions/README.md) · [jurisdictions/bg](../jurisdictions/bg/README.md) · [SKILL](../jurisdictions/bg/SKILL.md) · [jurisdictions/xt](../jurisdictions/xt/README.md) (fictional, tests only, CY21) · [SKILL](../jurisdictions/xt/SKILL.md)
 - [packages/api-types](../packages/api-types/README.md) · [packages/authz](../packages/authz/README.md) · [packages/e2e](../packages/e2e/README.md) · [packages/flags](../packages/flags/README.md) · [packages/test-data](../packages/test-data/README.md)
 
 ## Tools

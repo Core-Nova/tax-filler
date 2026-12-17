@@ -157,6 +157,18 @@ export const CROSS_LINKS = [
     ],
   },
   {
+    // CY21: document-service's XT test scans with the template of the fictional test country's pack, which lives in
+    // the test-only adapter module jurisdictions/xt (Kotlin users of the module follow from its project() edges)
+    re: /^jurisdictions\/xt\/src\/main\/resources\/rulepacks\//,
+    python: ['services/document-service'],
+    guards: [
+      {
+        file: 'services/document-service/tests/test_xt_country.py',
+        needle: '"jurisdictions" / "xt" / "src" / "main" / "resources" / "rulepacks"',
+      },
+    ],
+  },
+  {
     re: /^contracts\/openapi\/[^/]+\.yaml$/,
     ts: ['@taxfiller/api-types'],
     guards: [{ file: 'packages/api-types/scripts/generate.mjs', needle: 'contracts/openapi' }],

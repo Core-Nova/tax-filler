@@ -1,7 +1,9 @@
 // Rule pack versions are reproducible (PV17). Commands, from the repository root:
 //   node scripts/rulepacks.mjs release [BG/2026 ...] snapshot the current pack into history/<version>/ and the manifest
 //                                                   (a bare year means the default country, BG; none: every pack)
-//   node scripts/rulepacks.mjs check                released versions unchanged, current version not released with other content
+//   node scripts/rulepacks.mjs check                released versions unchanged, current version not released with other content;
+//                                                   also the test packs (CY21, TEST_PACKS_REL: the fictional country XT),
+//                                                   and no fictional country among the real packs
 //   node scripts/rulepacks.mjs golden               a changed golden case needs a changelog entry (see below)
 // pnpm: rulepacks:release, rulepacks:check, rulepacks:golden (both checks run in `pnpm lint`).
 // Base of the comparisons: `git merge-base HEAD main` (then origin/main), else HEAD. Details: services/tax-engine/README.md.
@@ -11,7 +13,10 @@ import { dirname, resolve } from 'node:path';
 import {
   GOLDEN_REL,
   PACKS_REL,
+  TEST_PACKS_REL,
+  fictionalPackProblems,
   goldenChangelogProblems,
+  isFictionalCountry,
   keyLabel,
   legacyManifestRel,
   manifestRel,
@@ -76,6 +81,7 @@ function changesSince(ref) {
     '--',
     GOLDEN_REL,
     PACKS_REL,
+    TEST_PACKS_REL,
   ]);
   return out
     .split('\n')
@@ -97,6 +103,13 @@ function report(problems, ok) {
 
 function runRelease(args) {
   const keys = args.length > 0 ? args.map(parseKey) : packKeys(ROOT);
+  const fictional = keys.filter((key) => isFictionalCountry(key.country));
+  if (fictional.length > 0) {
+    console.error(
+      `rulepacks: ${fictional.map(keyLabel).join(', ')}: a fictional test country is never released`,
+    );
+    return 1;
+  }
   for (const key of keys) {
     const { version, checksum, created } = release(ROOT, key);
     console.log(
@@ -113,7 +126,7 @@ if (command === 'release') {
 } else if (command === 'check') {
   const ref = baseRef();
   code = report(
-    verify(ROOT, (key) => baseManifestOf(ref, key)),
+    [...verify(ROOT, (key) => baseManifestOf(ref, key)), ...fictionalPackProblems(ROOT)],
     'rulepacks: released versions are unchanged',
   );
 } else if (command === 'golden') {

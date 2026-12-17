@@ -77,6 +77,9 @@ def test_money_values_with_default_and_custom_patterns():
     assert p.value == "12345.67" and p.raw == "12 345,67"
     p = parse_value(spec(type="money"), words("100,00", "200,00"))
     assert p.value == "100.00"  # two adjacent amounts are not fused
+    # CY21: thousands grouped by a comma or a dot are one amount (the BG adapter's parse_number)
+    assert parse_value(spec(type="money"), words("89,014.41")).value == "89014.41"
+    assert parse_value(spec(type="money"), words("1.234.567,89")).value == "1234567.89"
     p = parse_value(spec(type="money", pattern=r"\d+,\d\d(?= лв)"), words("1,00", "2,50", "лв."))
     assert p.value == "2.50"
 

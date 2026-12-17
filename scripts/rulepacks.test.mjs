@@ -3,14 +3,18 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
   PACKS_REL,
+  TEST_PACKS_REL,
   checksumOfDir,
   checksumOfFiles,
   compareVersions,
+  fictionalPackProblems,
   goldenChangelogProblems,
+  isFictionalCountry,
   legacyManifestRel,
   manifestPath,
   manifestRel,
@@ -341,4 +345,71 @@ test('the header must exist, have every field and agree with its folder and ques
   } finally {
     done();
   }
+});
+
+/** A pack folder XT/2026 in the test packs folder of a fixture root (CY21), with a header that agrees. */
+function testPack(root, version = '2026.0.1') {
+  const key = packKey('XT', 2026, TEST_PACKS_REL);
+  const dir = packDir(root, key);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'questions.yaml'),
+    `taxYear: 2026\nversion: '${version}'\ncurrency: XTS\n`,
+  );
+  writeFileSync(
+    join(dir, 'pack.yaml'),
+    header(version, { year: '2026', currency: 'XTS', deadline: "'2027-03-31'" }),
+  );
+  return { key, dir };
+}
+
+test('test packs (CY21): checked like real packs, keyed with their folder, never among the real keys', () => {
+  const { root, done } = fixture();
+  try {
+    const { key, dir } = testPack(root);
+    assert.deepEqual(packKeys(root, TEST_PACKS_REL), [key]);
+    assert.deepEqual(packKeys(root), [KEY]);
+    assert.equal(manifestRel(key), `${TEST_PACKS_REL}/XT/2026/history/manifest.json`);
+    assert.equal(legacyManifestRel(packKey('BG', 2026, TEST_PACKS_REL)), null);
+    assert.deepEqual(verify(root), []);
+    writeFileSync(join(dir, 'pack.yaml'), header('2026.0.1', { year: '2026', currency: 'EUR' }));
+    assert.match(verify(root).join('\n'), /XT\/2026: pack\.yaml says currency EUR, expected XTS/);
+  } finally {
+    done();
+  }
+});
+
+test('a fictional country among the real packs, or a real one among the test packs, is reported (CY21)', () => {
+  const { root, done } = fixture();
+  try {
+    assert.ok(isFictionalCountry('XT') && isFictionalCountry('QM') && !isFictionalCountry('BG'));
+    assert.match(fictionalPackProblems(root).join('\n'), /XT\/2031 is a fictional test country/);
+    rmSync(join(root, PACKS_REL), { recursive: true });
+    testPack(root);
+    mkdirSync(join(root, TEST_PACKS_REL, 'BG', '2026'), { recursive: true });
+    assert.deepEqual(fictionalPackProblems(root), [
+      `BG/2026 is not a fictional test country; its pack belongs in ${PACKS_REL}`,
+    ]);
+  } finally {
+    done();
+  }
+});
+
+test('a changed golden case of a test country needs the changelog of its test pack (CY21)', () => {
+  const path = 'services/tax-engine/src/test/resources/golden/XT/2026/01-a.yaml';
+  assert.equal(goldenChangelogProblems([{ status: 'M', path }]).length, 1);
+  assert.deepEqual(
+    goldenChangelogProblems([
+      { status: 'M', path },
+      { status: 'M', path: `${TEST_PACKS_REL}/XT/2026/CHANGELOG.md` },
+    ]),
+    [],
+  );
+});
+
+test('the repository: XT is a test pack only, and every pack passes the header check (CY21)', () => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  assert.deepEqual(fictionalPackProblems(repo), []);
+  assert.ok(packKeys(repo, TEST_PACKS_REL).some((key) => key.country === 'XT'));
+  assert.ok(!packKeys(repo).some((key) => isFictionalCountry(key.country)));
 });

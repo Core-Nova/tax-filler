@@ -1,0 +1,15 @@
+# Texts of the fictional test country XT, 2026 (CY21), in the pack's one language (en).
+steps:
+  wages: { en: 'Wages' }
+  tax_due: { en: 'Tax due at the flat rate' }
+  withheld: { en: 'Tax withheld' }
+  balance: { en: 'To pay (negative: refund)' }
+issues:
+  withheld_exceeds_wages: { en: 'The tax withheld is more than the wages.' }
+pdf:
+  title: { en: 'XT annual return {year} (fictional test country)' }
+  footer: { en: 'Test document of a fictional country. Not a tax return.' }
+  page: { en: 'page {page} / {pages}' }
+  document_title: { en: 'XT return {year}' }
+  document_subject: { en: 'Fictional test country' }
+  file_name: { en: 'xt-return-{year}.pdf' }

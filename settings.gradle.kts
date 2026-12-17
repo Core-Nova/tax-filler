@@ -19,6 +19,8 @@ include(
     "libs:pdf",
     "tools:detekt-rules",
     "jurisdictions:bg",
+    // CY21: XT, a fictional country for tests only, never on a production class path: see buildSrc ModuleBoundaries
+    "jurisdictions:xt",
     "services:identity-service",
     "services:notification-service",
     "services:admin-service",

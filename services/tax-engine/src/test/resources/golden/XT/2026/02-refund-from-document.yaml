@@ -1,0 +1,22 @@
+# Fictional test country XT (CY21), synthetic case. The wage statement wins over the answers: 10% x 1234.50 = 123.45
+# (half up from 123.450); 200.00 was withheld, so 76.55 is refunded.
+name: XT wage statement, refund
+status: engineering
+input:
+  answers:
+    W1: 'yes'
+    W2: '99999.00'
+  items:
+    - {
+        id: item-1,
+        docType: xt_wage_statement,
+        source: SCANNED,
+        fields:
+          { employer_name: 'Example Employer Ltd', gross_wages: '1234.50', tax_withheld: '200.00' },
+      }
+expected:
+  /wages: '1234.50'
+  /taxDue: '123.45'
+  /balance: '-76.55'
+  /steps/0/refs/0: item:item-1
+issueCodes: []

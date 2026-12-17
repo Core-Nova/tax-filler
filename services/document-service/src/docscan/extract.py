@@ -21,7 +21,10 @@ F_ODD_YEAR = 0.5
 F_EMPTY_BOX = 0.85  # an unticked checkbox is "absence of a mark": never high confidence
 VERIFIED_CAP = 0.89  # OCR values nothing independently confirms stay below the 0.9 line
 
-MONEY_RE = re.compile(r"-?\d{1,3}(?:[  ]\d{3})+(?:[.,]\d{1,2})?(?!\d)|-?\d+(?:[.,]\d{1,2})?")
+# Thousands grouped by a space, a no-break space, a comma or a dot (CY21: an amount grouped by comma
+# or dot, as English or German documents print it, was cut at its first group); the adapter's
+# ``parse_number`` decides which mark is the decimal one.
+MONEY_RE = re.compile(r"-?\d{1,3}(?:[  ,.]\d{3})+(?:[.,]\d{1,2})?(?!\d)|-?\d+(?:[.,]\d{1,2})?")
 # Country-neutral defaults; identifier types and ``date`` come from the scanner adapter.
 DEFAULT_PATTERNS: dict[str, re.Pattern[str]] = {
     "money": MONEY_RE,

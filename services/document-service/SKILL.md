@@ -24,7 +24,9 @@ legacy `tessdata` files) and expect lower accuracy on photos.
 protocol (`docscan/adapters.py`) of the adapter for `SCAN_COUNTRY` (default `BG`), found through the entry point group
 `taxfiller.scanner_adapters`. `docscan_bg` holds the Bulgarian rules (identifiers, lookalike folding, dates, OCR
 languages, script check, synthetic samples). Rules: the core never imports `docscan_<cc>` (AST test and import-linter);
-a new country is a new `docscan_<cc>` package plus one entry point, with no change to the core. Details:
+a new country is a new `docscan_<cc>` package plus one entry point, with no change to the core (CY21: the fictional test
+country's adapter `tests/docscan_xt` is registered as an entry point in `tests/test_xt_country.py` only, and a generated
+XT wage statement is scanned end to end with `SCAN_COUNTRY=XT` and the XT pack's template; it never ships). Details:
 [README, Country adapters](README.md#country-adapters).
 
 Templates come from the rule packs (CY13): `rulepacks/<CC>/<YYYY>/templates/` under `DOCSCAN_PACKS` (default: the

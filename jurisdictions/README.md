@@ -5,9 +5,10 @@ Country adapters (CY04): one Gradle module per country, `jurisdictions/<cc>` wit
 for the tax years whose packs exist. Design: "Countries, years and accounts" in the design document, section
 "Architecture: core and adapters".
 
-| Module             | Country  | Years | Adapter (`pack.yaml` `adapter:`) |
-| ------------------ | -------- | ----- | -------------------------------- |
-| [bg](bg/README.md) | Bulgaria | 2026  | `bg` 1.0.0 (packs ask for `^1`)  |
+| Module             | Country                       | Years | Adapter (`pack.yaml` `adapter:`) |
+| ------------------ | ----------------------------- | ----- | -------------------------------- |
+| [bg](bg/README.md) | Bulgaria                      | 2026  | `bg` 1.0.0 (packs ask for `^1`)  |
+| [xt](xt/README.md) | XT, fictional, **tests only** | 2026  | `xt` 1.0.0 (packs ask for `^1`)  |
 
 Rules:
 
@@ -17,3 +18,61 @@ Rules:
   configuration, and `assertDependsOnlyOnJurisdictionApi` (libs/testing) refuses any use of an adapter package.
 - Tax-year law lives here or in the pack, never in a service. Numbers, texts and form rows are pack data; the adapter
   holds the steps that cannot be data.
+- A fictional test country (an ISO 3166-1 user-assigned code: AA, QM to QZ, XA to XZ, ZZ; XT today) is for tests only.
+  A service adds it as `testRuntimeOnly` and nothing else: `verifyModuleBoundaries` refuses it in any other configuration
+  of any module, and `verifyNoTestOnlyModules` (in `check` and `bootJar` of every service) fails when a service's runtime
+  class path holds it. Its pack lives in its own module (`src/main/resources/rulepacks/<CC>/<year>`), never in
+  tax-engine's resources; `pnpm rulepacks:check` checks it and refuses a fictional country among the real packs.
+
+## Adding a country: what it takes (CY21)
+
+XT ([xt](xt/README.md)) is added the way a real country would be, and each service serves it with no change to its
+code, only configuration:
+
+| Part                          | What a country adds                                                                                                          | XT                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Pack `rulepacks/<CC>/<year>/` | `pack.yaml`, `questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml` (`pdf` texts), `form.yaml`, `templates/` | in `xt/src/main/resources/rulepacks/XT/2026`                                                    |
+| Adapter module                | `jurisdictions/<cc>` implementing `JurisdictionModule` (calculator, filler, printer, identifiers, details, channels)         | `XtModule`, a flat 10% tax on wages                                                             |
+| tax-engine                    | `runtimeOnly` of the module, `ENGINE_COUNTRIES`; golden cases `golden/<CC>/<year>`                                           | `XtCountryTest`: pack, interview, documents, compute, validate, missing, estimate, golden cases |
+| submission-service            | `runtimeOnly` of the module, `SUBMISSION_COUNTRIES` / `SUBMISSION_DEFAULT_COUNTRY`                                           | `XtCountryPrintTest`: the PDF and the filing channels                                           |
+| document-service              | a `docscan_<cc>` package with one entry point, `SCAN_COUNTRY`, the pack's templates                                          | `tests/docscan_xt`, `tests/test_xt_country.py`: a generated statement scanned end to end        |
+| Listing                       | the flag `jurisdiction.<cc>_enabled` in `flags/registry.yaml` (without it `GET /v1/jurisdictions` hides it)                  | no flag: XT is served but never listed                                                          |
+
+## Adding a country: known gaps
+
+Found by building XT (CY21). Two were bugs of country neutrality and were fixed with a generic change:
+
+- tax-engine found packs only in the first class path root holding `rulepacks/` (`classpath:`), so a pack shipped in
+  another jar was never seen; `RulePacks.keys` now searches every root (`classpath*:`). Fixed.
+- document-service's core money pattern grouped thousands by spaces only, so `89,014.41` (English) or `1.234,56`
+  (German) were read as `89.01` and `1.23`; it now accepts a comma or a dot between groups too (`extract.MONEY_RE`). Fixed.
+
+The others need a change of a service or a contract before a real second country, and are left as they are:
+
+1. **Texts are `{ bg, en }`, not language maps.** Questions, blocks, outcomes, documents and deadlines (tax-engine `Text`,
+   the questions contract) demand a Bulgarian and an English text whatever the pack's `languages` say; XT repeats its
+   English text under `bg`. Planned as CY19 (LocalText becomes a language map); `NeutralMapper` maps adapter texts to
+   `{bg, en}` the same way.
+2. **Core wording in Bulgarian.** tax-engine's `/missing` writes "Няма отговор на въпроса: …" and "Липсва документ: …"
+   for every country (`ComputationService`); they belong in the pack's messages.
+3. **Document field types are Bulgarian.** `documents.yaml` field types are a closed set with `egn` and `eik`
+   (`DocumentRules.FIELD_TYPES`); there is no `personal_id` or `company_id`, so a country cannot type an identifier
+   field of its own documents (XT's wage statement types its employee number only in the scanner template, where the
+   adapter adds `xtin`). The design renames them (CY10/CY11).
+4. **One country per submission-service deployment.** A preparation does not record its country; every print and channel
+   offer uses `SUBMISSION_DEFAULT_COUNTRY`. Planned (preparations gain country and pack version).
+5. **The adapter's document shape is a silent contract.** submission-service refuses a preparation with ERROR issues by
+   reading `issues[].severity` from the adapter's own computation document; an adapter that names it otherwise would let
+   errors through. XT keeps the BG shape (`issues` with `severity`, `code`, `refs`, `text`).
+6. **The estimate body is fixed.** `POST /v1/estimate` takes the BG-shaped amounts (`employmentTaxable`, `freelanceGross`,
+   `rentGross`, `children`, …) and needs the parameter `estimate.band_percent`; a country with other inputs needs a
+   contract change. XT maps `employmentTaxable` and `employmentTaxWithheld`.
+7. **tax-engine serves the interview of every pack in its image**, whatever `ENGINE_COUNTRIES` says: `/questions`,
+   `/interview/*` and `/documents/*` of a country without an adapter in this deployment answer 200 (only the calls that
+   need the adapter answer 404 `year_not_supported`, and the serving gate skips them). Harmless while the image holds
+   only served packs; a per-country engine deployment (design, "How they are deployed") needs the gate to refuse them.
+8. **A country's worker image is build configuration.** document-service's Dockerfile has one `worker-<cc>` stage per
+   country (OCR data, templates, `SCAN_COUNTRY`), and the cluster one Deployment per country (CY14): new stages, not new
+   code. `DOCSCAN_PACKS` is a single root.
+9. **filing-service, the BFF and the client were not exercised** with XT (outside CY21; filing's details are still the
+   BG columns until CY10).

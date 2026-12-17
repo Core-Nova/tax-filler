@@ -1,0 +1,12 @@
+# Header of the pack XT/2026 (CY21): XT is a FICTIONAL country for tests only. XT is an ISO 3166-1 user-assigned code
+# and XTS the ISO 4217 code reserved for testing, so nothing here can be mistaken for a real jurisdiction. The pack
+# lives in jurisdictions/xt (a test-only module), never in tax-engine's resources, so no image and no pack listing ever
+# carries it. Field meanings: rulepacks/BG/2026/pack.yaml.
+country: XT
+year: 2026
+version: '2026.0.1'
+currency: XTS
+languages: [en]
+deadline: '2027-03-31'
+adapter: { id: xt, range: '^1' }
+extends: null

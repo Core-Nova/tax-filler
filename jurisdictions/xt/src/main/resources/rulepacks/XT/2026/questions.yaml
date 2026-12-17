@@ -1,0 +1,40 @@
+# Questions of the fictional test country XT, tax year 2026 (CY21). Tests only.
+# The pack's only language is English (pack.yaml). The questions contract still has the shape { bg, en } until
+# LocalText becomes a language map (CY19), so every text repeats the English one under `bg`: a known gap, listed in
+# jurisdictions/README.md ("Adding a country: known gaps").
+taxYear: 2026
+version: '2026.0.1'
+currency: XTS
+
+blocks:
+  - key: income
+    title: { bg: 'Income', en: 'Income' }
+
+questions:
+  - key: W1
+    block: income
+    type: SINGLE
+    text: { bg: 'Did you earn wages in 2026?', en: 'Did you earn wages in 2026?' }
+    options:
+      - { value: 'yes', label: { bg: 'Yes', en: 'Yes' } }
+      - { value: 'no', label: { bg: 'No', en: 'No' } }
+  - key: W2
+    block: income
+    type: MONEY
+    text: { bg: 'Wages before tax', en: 'Wages before tax' }
+    when: { eq: [W1, 'yes'] }
+    min: 0
+  - key: W3
+    block: income
+    type: MONEY
+    text: { bg: 'Tax withheld by the employer', en: 'Tax withheld by the employer' }
+    when: { eq: [W1, 'yes'] }
+    min: 0
+
+outcomes:
+  - key: no_wages
+    when: { eq: [W1, 'no'] }
+    needsReturn: false
+    reason: noReturn
+    title: { bg: 'No return needed', en: 'No return needed' }
+    text: { bg: 'Without wages there is nothing to file in XT.', en: 'Without wages there is nothing to file in XT.' }

@@ -1,0 +1,11 @@
+# Numbers of the fictional test country XT, 2026 (CY21). Read only by the XT adapter (jurisdictions/xt, XtPack).
+# Money is in the pack's currency (XTS). Every number names its (fictional) provision.
+parameters:
+  tax.rate:
+    value: '0.10'
+    legalRef: 'XT Income Tax Act, s. 1 (fictional)'
+    provisional: false
+  estimate.band_percent:
+    value: '5'
+    legalRef: 'none (product rule)'
+    provisional: false

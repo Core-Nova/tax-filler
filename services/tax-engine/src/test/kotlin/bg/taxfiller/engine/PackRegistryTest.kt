@@ -199,7 +199,7 @@ class PackRegistryTest {
     fun `a released version that does not exist and a country without packs are refused`() {
         post("/v1/admin/packs/releases", admin(adminA), """{"country":"BG","taxYear":2026,"packVersion":"2026.9.9"}""")
             .andExpect { jsonPath("$.code") { value("pack_version_not_released") } }
-        post("/v1/admin/packs/releases", admin(adminA), """{"country":"XT","taxYear":2026,"packVersion":"1"}""")
+        post("/v1/admin/packs/releases", admin(adminA), """{"country":"XQ","taxYear":2026,"packVersion":"1"}""")
             .andExpect { jsonPath("$.code") { value("jurisdiction_not_supported") } }
     }
 

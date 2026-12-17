@@ -50,7 +50,8 @@ src/test/resources/golden/BG/2026/*.yaml   # worked cases, status: engineering u
 **Keys (CY02, CY04).** Every loader, the checksum, the caches of `RulePacks` and the start-up validation take a
 `JurisdictionKey` of libs/jurisdiction (country, year; `PackPaths` gives its folder `rulepacks/<country>/<year>/`). The API
 names both (`/v1/{country}/{year}/...`, CY05; `RulePacks.key` checks the country). At start every
-`rulepacks/*/*/questions.yaml` is loaded with its `pack.yaml`, read by `PackHeaders` into libs/jurisdiction's `PackHeader`
+`rulepacks/*/*/questions.yaml` of every class path root (`classpath*:`, CY21: a pack in another jar, such as the test
+country's, is found too) is loaded with its `pack.yaml`, read by `PackHeaders` into libs/jurisdiction's `PackHeader`
 (the one header type; `extends` is checked but not kept): a folder without a header, or a header whose country, year,
 version or currency disagrees, stops the service. The adapter range is `^N[.N[.N]]` or an exact version.
 
@@ -253,6 +254,11 @@ adapter [jurisdictions/bg](../../jurisdictions/bg/SKILL.md) since CY04; this ser
   comparison is not built: there is no 2025 pack yet.
 - **Differential tests:** not built. They need a previous year's pack and anonymised filed cases; the first pack
   year after 2026 brings them.
+- **A second country (CY21):** `XtCountryTest` serves XT, the fictional test country of
+  [jurisdictions/xt](../../jurisdictions/xt/README.md) (adapter and pack in its jar, `testRuntimeOnly` only), with
+  `ENGINE_COUNTRIES=BG,XT` and no code change: pack header, interview and outcome, documents, compute, validate, missing,
+  the estimate and the golden cases `golden/XT/2026`. It is not listed by `GET /v1/jurisdictions` (no flag). Its own
+  registry schema keeps XT out of the other tests. Gaps found: [jurisdictions/README.md](../../jurisdictions/README.md#adding-a-country-known-gaps).
 - **Contract test:** `ContractTest` checks the served `/v1` routes against `contracts/openapi/tax-engine.yaml` in both
   directions and that each 200 response carries the fields the contract requires. A change to a route or a response
   shape means changing the contract in the same commit. `contracts:lint` (redocly) lints the file.

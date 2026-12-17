@@ -102,7 +102,7 @@ class PackServingGateTest {
         post("/v1/BG/2026/compute", user(), """{"answers":{}}""").andExpect { status { isConflict() } }
         mvc.get("/v1/BG/2026/pack") { header("Authorization", user()) }.andExpect { status { isConflict() } }
         mvc.get("/v1/BG/2026/deadlines") { header("Authorization", user()) }.andExpect { status { isOk() } }
-        mvc.get("/v1/XT/2026/questions") { header("Authorization", user()) }.andExpect {
+        mvc.get("/v1/XQ/2026/questions") { header("Authorization", user()) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("jurisdiction_not_supported") }
         }
