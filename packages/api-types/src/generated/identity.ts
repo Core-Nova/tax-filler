@@ -1177,6 +1177,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/taxpayers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My own taxpayer (AC01)
+         * @description The caller's own (`self`) taxpayer: someone a return is filed for, separate from the login. Its id is the
+         *     account's id, so it is the `taxpayer_id` of the caller's cases (filing-service) and documents (document-service).
+         *     Every account gets one at sign-up (V21 gave one to every account that existed); one still missing is created on
+         *     this call. In person only (`owner_in_person_required` for an exchanged token). A managed taxpayer (`kind`
+         *     `managed`, held by a workspace) is never returned here; AC06 adds their routes.
+         */
+        get: operations["getMyTaxpayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members": {
         parameters: {
             query?: never;
@@ -2360,6 +2384,36 @@ export interface components {
             createdAt: string;
             /** @description The workspace the next access token names as `ws`. */
             active: boolean;
+        };
+        /**
+         * @description Someone a return is filed for (AC01), separate from the login. `self`: a person's own (`ownerUserId` = `id`, the
+         *     account). `managed`: a client held by `workspaceId` (AC06); `claimedBy` once the client has an account of their
+         *     own. Ids and times only, never a name or an identifier.
+         */
+        Taxpayer: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "self" | "managed";
+            /**
+             * Format: uuid
+             * @description The account of a `self` taxpayer; null for a managed one
+             */
+            ownerUserId: string | null;
+            /**
+             * Format: uuid
+             * @description The custodian workspace of a managed taxpayer; null for `self`
+             */
+            workspaceId: string | null;
+            /**
+             * Format: uuid
+             * @description The account that claimed a managed taxpayer (AC06); else null
+             */
+            claimedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
         };
         Workspaces: {
             items: components["schemas"]["Workspace"][];
@@ -4655,6 +4709,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `workspace_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMyTaxpayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My taxpayer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Taxpayer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `taxpayer_not_found`: the account is unknown or deleted */
             404: {
                 headers: {
                     [name: string]: unknown;

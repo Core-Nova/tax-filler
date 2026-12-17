@@ -53,6 +53,7 @@ app_user.active_firm_id                                                         
 app_user.tier personal|accountant                                                              -- V19, AC02: derived, see "Account tiers"
 workspace(id, kind solo|firm, firm_id (= id for a firm), name, created_by, created_at)          -- V20, AC03, see "Workspaces"
 workspace_member(workspace_id, user_id, role owner|preparer|viewer, added_at)                   -- V20: solo workspaces only
+taxpayer(id, kind self|managed, owner_user_id, workspace_id, claimed_by_user_id, created_at, archived_at) -- V21, AC01, see "Taxpayers"
 consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
 consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
 ```
@@ -105,6 +106,7 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
   `POST /v1/delegations/invitations/accept`, `GET /v1/delegations`, `DELETE /v1/delegations/{id}`; token exchange at `/oauth2/token`
 - `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
 - Workspaces (AC03, section "Workspaces" below): `GET /v1/workspaces`, `GET /v1/workspaces/{id}`
+- Taxpayers (AC01, section "Taxpayers" below): `GET /v1/taxpayers/me`
 - Firm tenancy (AX04, section "Firm tenancy" below): `/v1/firms`, `/v1/firms/current`, `/v1/users/me/firms`,
   `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/contact-invites`, `/v1/absences`
 
@@ -372,10 +374,27 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
 needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
 
+## Taxpayers (AC01)
+
+A **user** signs in; a **taxpayer** is someone a return is filed for. identity-service owns the `taxpayer` table (V21) because
+it already owns custody (AC05) and the claim by sign-up (AC06) is an account matter. Code: `model/Taxpayers.kt`,
+`repository/TaxpayerRepository.kt` (`JdbcTaxpayerRepository`, also the `CustodyRepository`), `service/TaxpayerService`,
+`controller/TaxpayerController`. Tests: `TaxpayerTest`, `TaxpayerBackfillTest`.
+
+- `self`: a person's own taxpayer. **Its id is the account id** (`owner_user_id = id`, a check constraint), so the token's
+  `sub`, filing-service's `tax_case.taxpayer_id` and document-service's `document.taxpayer_id` already name it; no token
+  changes. Created with every account (`UserRepository.insert`/`insertWithoutPassword`), backfilled by V21 for every account
+  not deleted (identity cannot see which have cases), and created on first use when still missing
+  (`GET /v1/taxpayers/me`, in person, `account.manage`). Removed with the account (`AccountErasureRepository.deleteDependents`).
+- `managed`: a client held by a workspace (`workspace_id` not null, no `owner_user_id`); `claimed_by_user_id` once the client
+  claims it with an account (AC06), `archived_at` when archived. The custodian token's `sub` is its id. AC06 writes them.
+- Ids and times only: names and identifiers stay in filing-service's sealed details. Other services never read this table:
+  they get the taxpayer as the token's `sub` (a custodian token's `ws` is the workspace in custody, checked at the exchange).
+
 ## Custodian token exchange (AC05)
 
 Code: `config/TokenExchange.kt` (`ExchangeTarget.Custody`, `DelegationExchangeProvider.signCustodian`) ->
-`CustodianTokenService` -> `CustodyRepository` (interface; `NoCustodyRepository` wired in `DelegationConfig`), model
+`CustodianTokenService` -> `CustodyRepository` (interface; `JdbcTaxpayerRepository` wired in `DelegationConfig`, AC01), model
 `Custody.kt` (`CustodianTerms`, `CustodianOutcome`, `CustodianScopes`). Tests: `CustodianExchangeTest` (flag on, custody
 from a test bean), `DelegationTest` (flag off). Flag `identity.custodian_exchange` (default off).
 
@@ -394,9 +413,9 @@ from a test bean), `DelegationTest` (flag off). Flag `identity.custodian_exchang
   no `delegation_id`, `tax_years`, `countries` or `grant_exp` (a custodian has no grant: `Subjects.of` gives no `Grant`, so
   the decision takes the custodian relationship). 5 minutes, no refresh token, nothing stored. Services deciding on it keep
   `ws` only through `Subjects.ofVerified` (libs/security).
-- **Custody**: who holds a managed taxpayer is `CustodyRepository.workspaceOf`. Managed taxpayers do not exist yet
-  (AC01/AC06): the only implementation answers none, so every exchange is `not_found` until AC06 adds the taxpayer table and
-  its writer. Firm workspaces are not offered yet: only the caller's own (solo) workspace counts (firm custody with
+- **Custody**: who holds a managed taxpayer is `CustodyRepository.workspaceOf`, read from the `taxpayer` table (AC01): a
+  `managed` taxpayer not archived and not claimed is held by its `workspace_id`. Nothing writes managed taxpayers yet (AC06),
+  so every exchange is still `not_found`. Firm workspaces are not offered yet: only the caller's own (solo) workspace counts (firm custody with
   AC10/AC11).
 
 ## Firm tenancy (AX04)

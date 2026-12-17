@@ -17,6 +17,7 @@ from PIL import Image
 from docscan.adapters import current_adapter
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
+from docscan.flags import TAXPAYER_ACCESS, FlagClient
 from docscan.malware import MalwareScanUnavailable
 from docscan.packs import pack_template_files
 from docscan.pagepng import to_png as _png
@@ -69,13 +70,18 @@ def scope_decision(
     scope: str,
     tax_year: int | None,
     revoked: frozenset[str] = frozenset(),
+    tenancy: bool = False,
 ) -> Decision:
     """The caller's own data (owner), or a delegate within the grant's scope and years whose
-    grant was not revoked since the token was issued (PV11, ``grant_expired``)."""
+    grant was not revoked since the token was issued (PV11, ``grant_expired``). With ``tenancy``
+    (AC01, flag ``accountant.taxpayer_access``) also a custodian within its scopes: no grant, so no
+    years; its workspace is checked on the record (:func:`document_decision`)."""
     if not principal.is_delegated:
         return Allow("owner", "owner")
     if scope not in principal.scopes:
         return Deny("permission_missing")
+    if tenancy and principal.is_custodian:
+        return Allow("custodian", "custodian")
     if principal.delegation_id is not None and principal.delegation_id in revoked:
         return Deny("grant_expired")
     if tax_year is not None and tax_year not in principal.tax_years:
@@ -83,16 +89,29 @@ def scope_decision(
     return Allow("delegate", "delegate")
 
 
+def taxpayer_of(doc: dict[str, Any]) -> str:
+    """The taxpayer a document belongs to (AC01); ``owner_id`` for a row written before 0005."""
+    return doc.get("taxpayer_id") or doc["owner_id"]
+
+
 def document_decision(
     principal: Principal,
     doc: dict[str, Any] | None,
     scope: str,
     revoked: frozenset[str] = frozenset(),
+    tenancy: bool = False,
 ) -> Decision:
-    """As :func:`scope_decision` on a stored document; someone else's or none: not_found."""
-    if doc is None or principal.subject != doc["owner_id"]:
+    """As :func:`scope_decision` on a stored document, decided by its taxpayer (AC01): another
+    taxpayer's or none: not_found. With ``tenancy`` a custodian needs the document to be held by
+    its workspace: a personal document is not_found, another workspace's ``workspace_mismatch``."""
+    if doc is None or principal.subject != taxpayer_of(doc):
         return Deny("not_found")
-    return scope_decision(principal, scope, doc["tax_year"], revoked)
+    if tenancy and principal.is_custodian:
+        if doc.get("workspace_id") is None:
+            return Deny("not_found")
+        if doc["workspace_id"] != principal.ws:
+            return Deny("workspace_mismatch")
+    return scope_decision(principal, scope, doc["tax_year"], revoked, tenancy)
 
 
 class DocumentService:
@@ -108,9 +127,18 @@ class DocumentService:
         self.s, self.db, self.storage, self.bus, self.audit = settings, db, storage, bus, audit
         self.revoked = revoked
         self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
+        self.flags: FlagClient | None = None  # wired in app (AC01, accountant.taxpayer_access)
 
     def _revoked_ids(self) -> frozenset[str]:
         return self.revoked.ids() if self.revoked is not None else frozenset()
+
+    def _tenancy(self, principal: Principal) -> bool:
+        """AC01: decide by the taxpayer's tenancy (custodian workspace); targeted by ``sub``."""
+        return self.flags is not None and self.flags.enabled(TAXPAYER_ACCESS, principal.subject)
+
+    def _custodian_ws(self, principal: Principal) -> str | None:
+        """The workspace a custodian's new document is held by; None for anyone else."""
+        return principal.ws if principal.is_custodian and self._tenancy(principal) else None
 
     # ---------------------------------------------------------------- authorization
     def _record(
@@ -142,10 +170,13 @@ class DocumentService:
         resource = Resource(
             "document",
             str(did),
-            doc["owner_id"] if doc else None,
+            taxpayer_of(doc) if doc else None,
             doc["tax_year"] if doc else None,
+            workspace=doc.get("workspace_id") if doc else None,
         )
-        decision = document_decision(principal, doc, scope, self._revoked_ids())
+        decision = document_decision(
+            principal, doc, scope, self._revoked_ids(), self._tenancy(principal)
+        )
         self._record(principal, scope, resource, decision)
         if doc is None or isinstance(decision, Deny):
             raise not_found()
@@ -153,7 +184,9 @@ class DocumentService:
 
     def _require_scope(self, principal: Principal, scope: str, resource: Resource) -> None:
         """A delegate outside its grant: 403 with the catalogue's deny reason as `code` (PV07)."""
-        decision = scope_decision(principal, scope, resource.tax_year, self._revoked_ids())
+        decision = scope_decision(
+            principal, scope, resource.tax_year, self._revoked_ids(), self._tenancy(principal)
+        )
         self._record(principal, scope, resource, decision)
         if isinstance(decision, Deny):
             raise ProblemError(403, decision.reason, "Not allowed")
@@ -188,6 +221,7 @@ class DocumentService:
             size=size,
             content_type=content_type,
             actor_id=principal.audit_actor,
+            workspace_id=self._custodian_ws(principal),
         )
         url = self.storage.presign_put(doc["storage_key"], content_type, size)
         log.info("document created", extra=ctx(documentId=str(doc["id"]), taxYear=tax_year))
@@ -320,8 +354,9 @@ class DocumentService:
         self._require_scope(
             principal, DOCUMENTS_READ, Resource("case", case_id or "-", principal.subject)
         )
-        years = set(principal.tax_years) if principal.is_delegated else None
-        docs = self.db.list_documents(principal.subject, case_id, years)
+        workspace = self._custodian_ws(principal)
+        years = set(principal.tax_years) if principal.is_delegated and workspace is None else None
+        docs = self.db.list_documents(principal.subject, case_id, years, workspace)
         return [self.public_view(d, include_fields=False) for d in docs]
 
     # ---------------------------------------------------------------- page images

@@ -138,8 +138,9 @@ class DecisionAudit(
 
     companion object {
         /**
-         * True when a lost record must refuse the request: an allow through a delegate, a staff role or a firm role
-         * (AX05: members work on other people's data), or a deny of a person acting for someone else (an actor),
+         * True when a lost record must refuse the request: an allow through a delegate, a custodian (AC01: an accountant
+         * working on a managed taxpayer's data), a staff role or a firm role (AX05: members work on other people's
+         * data), or a deny of a person acting for someone else (an actor),
          * holding a staff role, or acting as a member of their active firm. A portal contact on their own client's data
          * is like an owner: recorded, but a lost record does not refuse.
          */
@@ -154,7 +155,8 @@ class DecisionAudit(
                         (subject.actor != null || subject.roles.any { it.kind == RoleKind.STAFF } || isMember(subject))
             }
 
-        private val FAIL_CLOSED_ALLOWS = setOf(RelationshipKind.DELEGATE, RelationshipKind.STAFF, RelationshipKind.MEMBER)
+        private val FAIL_CLOSED_ALLOWS =
+            setOf(RelationshipKind.DELEGATE, RelationshipKind.CUSTODIAN, RelationshipKind.STAFF, RelationshipKind.MEMBER)
 
         private fun isMember(subject: Subject.Person): Boolean =
             subject.ws != null && subject.wsRoles.any { it != FirmCandidates.CONTACT_ROLE }

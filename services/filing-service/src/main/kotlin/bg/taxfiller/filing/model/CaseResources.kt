@@ -22,9 +22,23 @@ object CaseResources {
      */
     val LOCKED: Set<CaseStatus> = setOf(CaseStatus.FILING, CaseStatus.FILED, CaseStatus.CLOSED)
 
+    /** As [of], with the tenancy of flag `accountant.taxpayer_access` (AC01), targeted by the case's taxpayer. */
+    fun of(
+        case: TaxCase,
+        type: String,
+        flags: FeatureFlags,
+    ): Resource = of(case, type, flags.enabled(FeatureFlags.TAXPAYER_ACCESS, case.taxpayerId.toString()))
+
+    /**
+     * The case as a [Resource]: its owner is its taxpayer (AC01; a person's own taxpayer has their account id, a managed
+     * one is the `sub` of a custodian token). With [tenancy] (flag `accountant.taxpayer_access`) it also carries the
+     * case's country and the workspace that holds it, so the decision function applies the custodian relationship and
+     * the grant's countries; without, it is as before AC01.
+     */
     fun of(
         case: TaxCase,
         type: String = CASE,
+        tenancy: Boolean = false,
     ): Resource =
         Resource(
             type = type,
@@ -32,5 +46,7 @@ object CaseResources {
             owner = case.taxpayerId.toString(),
             taxYear = case.taxYear,
             locked = type == CASE && CaseStatus.fromWire(case.status) in LOCKED,
+            country = case.country.takeIf { tenancy },
+            workspace = case.workspaceId?.takeIf { tenancy }?.toString(),
         )
 }

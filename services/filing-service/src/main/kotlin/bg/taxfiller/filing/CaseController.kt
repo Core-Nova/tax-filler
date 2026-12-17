@@ -3,6 +3,7 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.FeatureFlags
 import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
@@ -126,6 +127,7 @@ class CaseController(
     private val usage: CaseUsageEvents,
     private val events: CaseEventRecorder,
     private val guard: PermissionGuard,
+    private val flags: FeatureFlags,
 ) {
     /**
      * The caller's cases; a delegate sees the years granted. A break-glass token (PV13b) lists the cases of the user it
@@ -139,7 +141,9 @@ class CaseController(
         val ownerId = runCatching { UUID.fromString(owner) }.getOrNull() ?: return emptyList()
         val all = cases.listFor(ownerId)
         // a delegate sees only the years the client granted
-        return all.filter { guard.allows(principal, Permission.CASE_READ, CaseResources.of(it)) }.map { it.toResponse() }
+        return all
+            .filter { guard.allows(principal, Permission.CASE_READ, CaseResources.of(it, CaseResources.CASE, flags)) }
+            .map { it.toResponse() }
     }
 
     @GetMapping("/cases/{id}")

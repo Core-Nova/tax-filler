@@ -63,6 +63,18 @@ class Principal:
     def is_delegated(self) -> bool:
         return self.actor is not None
 
+    @property
+    def is_custodian(self) -> bool:
+        """A custodian token (AC05 exchange): an actor without a grant, with a ``ws`` that is not a
+        firm. ``sub`` is the managed taxpayer, ``ws`` the workspace identity-service found in
+        custody of it when it issued the token (5 minutes)."""
+        return (
+            self.actor is not None
+            and self.delegation_id is None
+            and self.ws is not None
+            and not self.ws_roles
+        )
+
     def may_act(self, owner_id: str, scope: str, tax_year: int | None = None) -> bool:
         if self.subject != owner_id:
             return False

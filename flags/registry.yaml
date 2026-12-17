@@ -316,6 +316,25 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  # AF22: SMS and Viber as delivery channels behind adapters. Off, an SMS (or Viber) delivery is skipped `sms_off`
+  # (`viber_off`); nothing is sent. With NOTIFICATION_SMS_PROVIDER / NOTIFICATION_VIBER_PROVIDER=log (the default) nothing
+  # leaves the service even when the flag is on; no vendor is chosen yet (owner decision). Not firm-targeted.
+  notifications.sms:
+    description: SMS deliveries from notification-service through the configured SMS provider (log, dev sink or HTTP)
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  notifications.viber:
+    description: Viber deliveries from notification-service through the configured Viber provider (log, dev sink or HTTP)
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Sign in with Google (phase GS, ADR 0002): identity-service runs the OpenID Connect flow with Google and issues our own
   # tokens. Off, or without GOOGLE_CLIENT_ID, the Google paths answer 404, no button is drawn and no link can be started;
   # an existing link can still be removed. Read by identity-service from IDENTITY_FLAGS_ENABLED. Not firm-targeted.
@@ -354,6 +373,20 @@ flags:
   # are still recorded, so the counts are right when it goes on). Read by billing-service from BILLING_FLAGS_ENABLED.
   accountant.slots:
     description: Client slots of an accountant workspace per season (entitlement, use, the counter for the decision)
+    owner: accountant
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-09-30'
+
+  # AC01 taxpayer tenancy. On, filing-service and document-service decide a case or document by its taxpayer's tenancy:
+  # the record carries its country and the workspace that holds a managed taxpayer's records, so a custodian token
+  # (AC05) of that workspace may work on them and a grant is held to its countries. Off (default): records are decided
+  # as before AC01 (owner and delegate on `sub`). Turn on with `identity.custodian_exchange` once managed taxpayers
+  # exist (AC06). Read by filing-service (FILING_FLAGS_ENABLED) and document-service (DOCUMENT_FLAGS_ENABLED); the
+  # targeting key is the taxpayer.
+  accountant.taxpayer_access:
+    description: Decide cases and documents by the taxpayer's tenancy (custodian workspace, the grant's countries)
     owner: accountant
     type: boolean
     default: false

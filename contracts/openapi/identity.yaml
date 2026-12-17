@@ -76,6 +76,8 @@ tags:
     description: Firm tenancy (AX04) - firms, members, invitations to join, absences, the active firm (bearer token)
   - name: workspace
     description: Workspaces (AC03) - the accountant's own workspace and the firms they work in (bearer token)
+  - name: taxpayer
+    description: Taxpayers (AC01) - someone a return is filed for, separate from the login (bearer token)
   - name: internal
     description: For other services only (client-credentials token with a named scope); never routed by the gateway
   - name: oidc
@@ -1685,6 +1687,32 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/taxpayers/me:
+    get:
+      tags: [taxpayer]
+      operationId: getMyTaxpayer
+      summary: My own taxpayer (AC01)
+      description: |
+        The caller's own (`self`) taxpayer: someone a return is filed for, separate from the login. Its id is the
+        account's id, so it is the `taxpayer_id` of the caller's cases (filing-service) and documents (document-service).
+        Every account gets one at sign-up (V21 gave one to every account that existed); one still missing is created on
+        this call. In person only (`owner_in_person_required` for an exchanged token). A managed taxpayer (`kind`
+        `managed`, held by a workspace) is never returned here; AC06 adds their routes.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: My taxpayer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Taxpayer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`taxpayer_not_found`: the account is unknown or deleted"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/members:
     get:
       tags: [firm]
@@ -3181,6 +3209,21 @@ components:
         active:
           type: boolean
           description: The workspace the next access token names as `ws`.
+    Taxpayer:
+      type: object
+      description: |
+        Someone a return is filed for (AC01), separate from the login. `self`: a person's own (`ownerUserId` = `id`, the
+        account). `managed`: a client held by `workspaceId` (AC06); `claimedBy` once the client has an account of their
+        own. Ids and times only, never a name or an identifier.
+      required: [id, kind, ownerUserId, workspaceId, claimedBy, createdAt, archivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [self, managed] }
+        ownerUserId: { type: [string, 'null'], format: uuid, description: The account of a `self` taxpayer; null for a managed one }
+        workspaceId: { type: [string, 'null'], format: uuid, description: The custodian workspace of a managed taxpayer; null for `self` }
+        claimedBy: { type: [string, 'null'], format: uuid, description: The account that claimed a managed taxpayer (AC06); else null }
+        createdAt: { type: string, format: date-time }
+        archivedAt: { type: [string, 'null'], format: date-time }
     Workspaces:
       type: object
       required: [items]

@@ -112,3 +112,25 @@ describe('decision records (contracts/permissions/decision-records.yaml)', () =>
     });
   }
 });
+
+function allowOf(relationship: string): Decision {
+  return {
+    decision: 'allow',
+    relationship,
+    bundle: 'case.read',
+    needsSecondApprover: false,
+  } as Decision;
+}
+
+describe('failsClosed for a custodian (AC01)', () => {
+  const subject = toSubject({ sub: 'taxpayer-1', ws: 'ws-1', wsRoles: ['preparer'] });
+
+  it('refuses a custodian allow whose record is lost, as for a delegate', () => {
+    expect(failsClosed(subject, allowOf('custodian'))).toBe(true);
+    expect(failsClosed(subject, allowOf('delegate'))).toBe(true);
+  });
+
+  it("lets an owner's allow through", () => {
+    expect(failsClosed(subject, allowOf('owner'))).toBe(false);
+  });
+});

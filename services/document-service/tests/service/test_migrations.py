@@ -58,13 +58,13 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
     )
     assert {"document_id", "result_json"} <= _columns(conninfo, schema, "extraction")
     assert {"document_id", "version"} <= _columns(conninfo, schema, "extraction_version")
-    assert _version(conninfo, schema) == ["0004"]
+    assert _version(conninfo, schema) == ["0005"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0004"]
+    assert _version(conninfo, schema) == ["0005"]
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -78,7 +78,9 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0004"]
+    assert _version(conninfo, schema) == ["0005"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(f'select count(*) from "{schema}".document').fetchone()[0] == 1
         assert c.execute(f'select count(*) from "{schema}".schema_migrations').fetchone()[0] == 2
+        # AC01 (0005): the existing document is keyed by its owner as its taxpayer
+        assert c.execute(f'select taxpayer_id from "{schema}".document').fetchone()[0] == "o"

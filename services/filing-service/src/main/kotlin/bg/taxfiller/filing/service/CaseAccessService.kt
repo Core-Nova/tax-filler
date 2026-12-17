@@ -3,6 +3,7 @@ package bg.taxfiller.filing.service
 import bg.taxfiller.filing.CaseRepository
 import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.model.CaseResources
+import bg.taxfiller.filing.model.FeatureFlags
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.Permission
@@ -13,8 +14,9 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 /**
- * Who may do what with a case, decided by the shared decision function (libs/security `PolicyDecider`): the owner in
- * person, or a delegate within the grant's scopes and years. As [ResourceOwnerLoader] it answers `@Requires` on the
+ * Who may do what with a case, decided by the shared decision function (libs/security `PolicyDecider`) on the case's
+ * taxpayer (AC01): the taxpayer in person, a delegate within the grant's scopes and years, and with flag
+ * `accountant.taxpayer_access` also the custodian of the workspace that holds a managed taxpayer's case (AC05 token). As [ResourceOwnerLoader] it answers `@Requires` on the
  * case endpoints ([CaseResources.CASE], [CaseResources.CASE_STATUS]); service code that loads a case itself calls
  * [authorize] or [require]. A case the caller has no relationship to is reported as missing (404 `case_not_found`), so
  * its existence is not revealed.
@@ -23,6 +25,7 @@ import java.util.UUID
 class CaseAccessService(
     private val cases: CaseRepository,
     private val guard: PermissionGuard,
+    private val flags: FeatureFlags,
 ) : ResourceOwnerLoader {
     override fun load(
         type: String,
@@ -30,7 +33,7 @@ class CaseAccessService(
     ): OwnedResource? {
         if (type != CaseResources.CASE && type != CaseResources.CASE_STATUS) return null
         val caseId = runCatching { UUID.fromString(id) }.getOrNull() ?: return null
-        return cases.find(caseId)?.let { OwnedResource(CaseResources.of(it, type), it) }
+        return cases.find(caseId)?.let { OwnedResource(CaseResources.of(it, type, flags), it) }
     }
 
     override fun notFoundCode(type: String): String = CaseResources.CASE_NOT_FOUND
@@ -58,7 +61,7 @@ class CaseAccessService(
         principal: Principal,
         permission: Permission,
     ) {
-        guard.require(principal, permission, CaseResources.of(case, CaseResources.CASE_STATUS), CaseResources.CASE_NOT_FOUND)
+        guard.require(principal, permission, resource(case, CaseResources.CASE_STATUS), CaseResources.CASE_NOT_FOUND)
     }
 
     /** Checks one more permission on a case already loaded (reveal). */
@@ -67,14 +70,14 @@ class CaseAccessService(
         principal: Principal,
         permission: Permission,
     ) {
-        guard.require(principal, permission, CaseResources.of(case), CaseResources.CASE_NOT_FOUND)
+        guard.require(principal, permission, resource(case), CaseResources.CASE_NOT_FOUND)
     }
 
     fun allows(
         case: TaxCase,
         principal: Principal,
         permission: Permission,
-    ): Boolean = guard.allows(principal, permission, CaseResources.of(case))
+    ): Boolean = guard.allows(principal, permission, resource(case))
 
     private fun authorizeAs(
         type: String,
@@ -83,7 +86,13 @@ class CaseAccessService(
         permissions: List<Permission>,
     ): TaxCase {
         val case = cases.find(id) ?: guard.requireFound(principal, permissions, type, id.toString(), CaseResources.CASE_NOT_FOUND)
-        guard.require(Subjects.of(principal), permissions, CaseResources.of(case, type), CaseResources.CASE_NOT_FOUND)
+        guard.require(Subjects.of(principal), permissions, resource(case, type), CaseResources.CASE_NOT_FOUND)
         return case
     }
+
+    /** The case as decided, with its taxpayer's tenancy when flag `accountant.taxpayer_access` is on (AC01). */
+    private fun resource(
+        case: TaxCase,
+        type: String = CaseResources.CASE,
+    ) = CaseResources.of(case, type, flags)
 }

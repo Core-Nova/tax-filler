@@ -323,6 +323,22 @@ pages, size, content type, times and a **pre-signed GET link** to the stored ori
 reachable by a signed URL; the other rule (originals only through this service's authorization check) holds
 everywhere else. Test `tests/service/test_export.py`. Flow and file: [contracts/events/export.md](../../contracts/events/export.md).
 
+## Taxpayer (AC01)
+
+Every document belongs to a taxpayer (identity-service, table `taxpayer`): `document.taxpayer_id` (revision 0005: backfilled
+from `owner_id`, written with it, filled by the trigger `document_fill_taxpayer` for a pod of the previous release; NOT NULL
+next release, `db/next-release/document_taxpayer_not_null.sql`). A person's own taxpayer has their account id, so it equals
+`owner_id`; a managed taxpayer is the `sub` of a custodian token. `document.workspace_id` is the workspace holding a managed
+taxpayer's document (the custodian token's `ws`).
+
+`document_decision` decides on the taxpayer (`taxpayer_of`). With flag `accountant.taxpayer_access` (default off,
+`DOCUMENT_FLAGS_ENABLED`, targeting key `sub`) a custodian token (`Principal.is_custodian`: actor, no grant, `ws` without
+`ws_roles`) is allowed within its scopes on a document its workspace holds (no years: a custodian has no grant); a personal
+document is `not_found`, another workspace's `workspace_mismatch` (answered 404 like any refused document); its uploads are
+recorded with `workspace_id` and its list is that taxpayer's documents in that workspace. Off, nothing changes (a custodian
+token is refused as a delegate without years). Tests: `tests/test_taxpayer_decisions.py`, `tests/service/test_taxpayer_access.py`,
+`tests/service/test_migrations.py`.
+
 ## Database migrations
 
 Alembic (`src/docscan/migrations/`), run at start by `Database.open()`; databases from the former runner are stamped,

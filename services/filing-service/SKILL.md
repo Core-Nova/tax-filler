@@ -106,6 +106,23 @@ BG), `pack_version` (the pin), `kind` (original / corrective, PV20) and `workspa
 for accountant workspaces, AC03, which will set it when a workspace opens a case for a managed taxpayer; nothing writes it
 yet) are columns of `tax_case`.
 
+### Taxpayer (AC01)
+
+Every case belongs to a taxpayer (identity-service, table `taxpayer`): `tax_case.taxpayer_id`. A person's own taxpayer has
+their account id, so every existing value already is one (V25 only documents it); a managed taxpayer's id is the `sub` of a
+custodian token and its cases carry `workspace_id`. `taxpayer_details.taxpayer_id` (V25: nullable, backfilled from the case,
+filled on insert by the trigger `taxpayer_details_fill_taxpayer`; NOT NULL next release, `db/next-release/
+taxpayer_details_taxpayer_not_null.sql`) keys every details row by the taxpayer too.
+
+Access is decided on the taxpayer: `CaseResources.of` gives the case's taxpayer as the resource owner. With flag
+`accountant.taxpayer_access` (default off; `FILING_FLAGS_ENABLED`, `config/FlagConfig.kt`, targeting key the taxpayer) the
+resource also carries the case's `country` and `workspace` (`tax_case.workspace_id`): the decision function then lets the
+custodian of that workspace (AC05 token, `ws` = the workspace) work on a managed taxpayer's case, refuses a custodian of
+another workspace (`workspace_mismatch`) and holds a grant to its countries (`grant_country_mismatch`). Off, the resource is
+as before AC01. Tests: `TaxpayerAccessTest` (flag on: own, other person, custodian, other workspace, other client,
+accountant in person, delegate, revoked grant, countries, details key), `TaxpayerAccessOffTest`, `TaxpayerKeysBackfillTest`.
+Opening a case for a managed taxpayer (`case.create` with slots) is AC06.
+
 - **Opening** (`POST /v1/cases`, `service/CaseOpeningService`): `country` and `taxYear` are optional. The list of
   jurisdictions is tax-engine's pack registry, `GET /v1/jurisdictions` with the caller's token (`client/TaxEngineJurisdictions`,
   `model/JurisdictionSource`), kept per caller (`sub`, because country flags are per caller) for

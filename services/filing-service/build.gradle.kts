@@ -4,6 +4,8 @@ plugins {
 
 dependencies {
     implementation(project(":libs:messaging"))
+    // AC01: flag `accountant.taxpayer_access` through the shared flag client
+    implementation(project(":libs:flags"))
     testImplementation(testFixtures(project(":libs:messaging")))
     // CY11: the details and identifier checks of a case's country come from its adapter, found through the registry
     // (never compiled against); the adapter reads the pack's details.yaml, bundled below

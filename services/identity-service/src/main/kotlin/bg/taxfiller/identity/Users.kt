@@ -4,6 +4,7 @@ import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.model.SignUpConsentRecorder
+import bg.taxfiller.identity.repository.JdbcTaxpayerRepository
 import bg.taxfiller.security.Role
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DuplicateKeyException
@@ -58,6 +59,7 @@ class UserRepository(
             .params(id, email, passwordHash)
             .update()
         jdbc.sql("insert into role_assignment (user_id, role) values (?, ?)").params(id, Role.TAX_USER.name).update()
+        jdbc.sql(JdbcTaxpayerRepository.INSERT_SELF_SQL).params(id, id).update()
     }
 
     /**
@@ -73,7 +75,10 @@ class UserRepository(
                 .sql("insert into app_user (id, email, email_verified, password_hash) values (?, ?, true, ?) on conflict do nothing")
                 .params(id, email, NO_PASSWORD)
                 .update() == 1
-        if (created) jdbc.sql("insert into role_assignment (user_id, role) values (?, ?)").params(id, Role.TAX_USER.name).update()
+        if (created) {
+            jdbc.sql("insert into role_assignment (user_id, role) values (?, ?)").params(id, Role.TAX_USER.name).update()
+            jdbc.sql(JdbcTaxpayerRepository.INSERT_SELF_SQL).params(id, id).update()
+        }
         return created
     }
 

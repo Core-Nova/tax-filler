@@ -100,6 +100,18 @@ class DecisionAuditTest {
     }
 
     @Test
+    fun `a lost record refuses a custodian's allow like a delegate's (AC01)`() {
+        val failing = DecisionRecorder { error("outbox down") }
+        val metrics = Counting()
+        val custodian = delegate.copy(sub = "00000000-0000-4000-8000-0000000000e1", ws = "00000000-0000-4000-8000-0000000000f1")
+        val managed = case.copy(owner = custodian.sub, workspace = custodian.ws)
+        audit(failing, metrics).audit(
+            DecisionInput(custodian, Permission.CASE_READ, managed, Decision.Allow(RelationshipKind.CUSTODIAN, "custodian")),
+        ) shouldBe AuditOutcome.UNAVAILABLE
+        metrics.lost shouldBe 1
+    }
+
+    @Test
     fun `without a recorder every record is lost`() {
         val audit = DecisionAudit(DecisionRecorder.UNAVAILABLE, "tax-engine", clock = clock)
         audit.audit(

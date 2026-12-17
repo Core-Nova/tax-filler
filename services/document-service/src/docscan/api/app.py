@@ -69,6 +69,7 @@ def build_components(
     files = build_file_service(s, db, storage, bus, FileAccessDeps(flags, audit))
     malware = MalwareGate(flags, ClamdScanner(s.clamd_host, s.clamd_port, s.clamd_timeout_seconds))
     service.uploads.malware = files.uploads.malware = malware  # P08, flag document.malware_scan
+    service.flags = flags  # AC01, flag accountant.taxpayer_access
     return Components(s, db, storage, bus, verifier, service, audit, revoked, files, flags)
 
 

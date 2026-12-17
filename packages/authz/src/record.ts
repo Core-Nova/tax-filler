@@ -104,10 +104,10 @@ export function keepsRecord(
   return draw < rate;
 }
 
-const FAIL_CLOSED_ALLOWS: readonly string[] = ['delegate', 'staff', 'member'];
+const FAIL_CLOSED_ALLOWS: readonly string[] = ['delegate', 'staff', 'member', 'custodian'];
 
 /**
- * True when a record that cannot be written must refuse the request (503 `audit_unavailable`): staff, a delegate, or a
+ * True when a record that cannot be written must refuse the request (503 `audit_unavailable`): staff, a delegate, a custodian (AC01), or a
  * firm member (AX05). A portal contact on their own client's data is like an owner: recorded, but does not refuse.
  */
 export function failsClosed(subject: Subject, decision: Decision): boolean {

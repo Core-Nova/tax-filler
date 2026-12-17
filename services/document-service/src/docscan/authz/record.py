@@ -98,11 +98,12 @@ def keeps_record(record: dict[str, Any], draw: float, sampling: DecisionSampling
 def fails_closed(subject: Subject, decision: Decision) -> bool:
     """True when a lost record must refuse the request (503 audit_unavailable).
 
-    Staff, delegates and firm members (AX05). A portal contact on their own client's
+    Staff, delegates, custodians (AC01: an accountant working on a managed taxpayer's data) and
+    firm members (AX05). A portal contact on their own client's
     data is like an owner: recorded, but a lost record does not refuse.
     """
     if isinstance(decision, Allow):
-        return decision.relationship in ("delegate", "staff", "member")
+        return decision.relationship in ("delegate", "custodian", "staff", "member")
     if isinstance(subject, Service):
         return False
     member = subject.ws is not None and any(r != "contact" for r in subject.ws_roles)

@@ -64,9 +64,11 @@ class AccountErasureRepository(
 
     /**
      * Removes everything that hangs off the account: links, consents, second factor, recovery codes, roles, linked outside
-     * accounts, and its own (solo) workspace with its members (AC03; a firm's workspace stays with the firm).
+     * accounts, its own (solo) workspace with its members (AC03; a firm's workspace stays with the firm) and its own
+     * taxpayer (AC01; ids only, its cases and documents go through the erasure confirmations of their services).
      */
     fun deleteDependents(id: UUID) {
+        jdbc.sql("delete from taxpayer where kind = 'self' and owner_user_id = ?").param(id).update()
         jdbc.sql("delete from workspace where kind = 'solo' and created_by = ?").param(id).update()
         DEPENDENT_TABLES.forEach { table -> jdbc.sql("delete from $table where user_id = ?").param(id).update() }
     }

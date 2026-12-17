@@ -74,16 +74,30 @@ class Database:
         size: int,
         content_type: str,
         actor_id: str,
+        workspace_id: str | None = None,
     ) -> dict[str, Any]:
+        """``owner_id`` is the taxpayer (AC01: ``taxpayer_id`` is written with it);
+        ``workspace_id`` the custodian workspace of a managed taxpayer's document, else None."""
         doc_id = uuid.uuid4()
         key = storage_key_for(doc_id)
         with self.pool.connection() as c:
             return c.execute(
-                """insert into document (id, owner_id, case_id, tax_year, status, doc_type_hint,
-                   storage_key, size, content_type, actor_id)
-                   values (%s,%s,%s,%s,'awaiting_upload',%s,%s,%s,%s,%s) returning *""",
-                (doc_id, owner_id, case_id, tax_year, doc_type_hint, key, size, content_type,
-                 actor_id),
+                """insert into document (id, owner_id, taxpayer_id, workspace_id, case_id, tax_year,
+                   status, doc_type_hint, storage_key, size, content_type, actor_id)
+                   values (%s,%s,%s,%s,%s,%s,'awaiting_upload',%s,%s,%s,%s,%s) returning *""",
+                (
+                    doc_id,
+                    owner_id,
+                    owner_id,
+                    workspace_id,
+                    case_id,
+                    tax_year,
+                    doc_type_hint,
+                    key,
+                    size,
+                    content_type,
+                    actor_id,
+                ),
             ).fetchone()  # type: ignore[return-value]
 
     def get_document(self, doc_id: uuid.UUID | str) -> dict[str, Any] | None:
@@ -91,10 +105,20 @@ class Database:
             return c.execute("select * from document where id = %s", (doc_id,)).fetchone()
 
     def list_documents(
-        self, owner_id: str, case_id: str | None, tax_years: set[int] | None
+        self,
+        owner_id: str,
+        case_id: str | None,
+        tax_years: set[int] | None,
+        workspace_id: str | None = None,
     ) -> list[dict[str, Any]]:
+        """One taxpayer's documents; with ``workspace_id`` (a custodian, AC01) only those that
+        workspace holds."""
         sql = "select * from document where owner_id = %s and status <> 'awaiting_upload'"
         args: list[Any] = [owner_id]
+        if workspace_id is not None:
+            sql = "select * from document where taxpayer_id = %s and workspace_id = %s"
+            sql += " and status <> 'awaiting_upload'"
+            args = [owner_id, workspace_id]
         if case_id:
             sql += " and case_id = %s"
             args.append(case_id)

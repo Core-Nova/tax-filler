@@ -3,10 +3,9 @@ package bg.taxfiller.identity.config
 import bg.taxfiller.identity.event.GrantEventRecorder
 import bg.taxfiller.identity.event.OutboxGrantEventRecorder
 import bg.taxfiller.identity.repository.AccountTierRepository
-import bg.taxfiller.identity.repository.CustodyRepository
 import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
-import bg.taxfiller.identity.repository.NoCustodyRepository
+import bg.taxfiller.identity.repository.JdbcTaxpayerRepository
 import bg.taxfiller.identity.service.CustodianTokenService
 import bg.taxfiller.identity.service.DelegatedTokenService
 import bg.taxfiller.identity.service.DelegationGrantService
@@ -26,6 +25,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.security.oauth2.jwt.JwtDecoder
@@ -88,9 +88,12 @@ class DelegationConfig {
         custodians: CustodianTokenService,
     ): ExchangeDeciders = ExchangeDeciders(grants, custodians)
 
-    /** Custody of managed taxpayers (AC05): nobody yet, until AC06 adds managed taxpayers and their table. */
+    /**
+     * The taxpayers (AC01) and, as the same bean, the custody of managed taxpayers the custodian exchange reads (AC05): a
+     * managed taxpayer not archived and not claimed is held by its workspace. AC06 writes the managed ones.
+     */
     @Bean
-    fun custodyRepository(): CustodyRepository = NoCustodyRepository()
+    fun taxpayerRepository(jdbc: JdbcClient): JdbcTaxpayerRepository = JdbcTaxpayerRepository(jdbc)
 }
 
 /** Loads an invitation by its id for the permission check; 404 `invitation_not_found` when there is none. */

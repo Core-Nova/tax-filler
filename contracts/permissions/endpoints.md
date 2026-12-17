@@ -458,6 +458,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/users/me/active-firm` | `account.manage` (in person) | @Requires |
 | GET | `/v1/workspaces` | `account.manage` (in person) | @Requires |
 | GET | `/v1/workspaces/{id}` | `account.manage` (in person) | @Requires |
+| GET | `/v1/taxpayers/me` | `account.manage` (in person) | @Requires |
 | GET | `/v1/members` | `firm.read` | @Requires |
 | GET | `/v1/members/{id}` | `firm.read` | @Requires |
 | PATCH | `/v1/members/{id}` | `firm.members.manage` | @Requires |

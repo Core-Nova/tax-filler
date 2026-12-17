@@ -22,6 +22,11 @@ taxfiller:
     audience: taxfiller-api
   filing:
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
+      # service reads admin-service's snapshot (it needs a service token); everything else keeps its registry default.
+      enabled: ${FILING_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}
     # New cases start in the jurisdictions of tax-engine's registry (GET /v1/jurisdictions, CY09), kept this long per caller
     jurisdictions-ttl: ${FILING_JURISDICTIONS_TTL:30s}
     # The country of the deadline reminders (per tax year, not per case); cases carry their own country (CY09)
