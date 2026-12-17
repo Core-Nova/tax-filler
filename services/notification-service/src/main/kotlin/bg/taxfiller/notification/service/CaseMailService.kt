@@ -1,7 +1,10 @@
 package bg.taxfiller.notification.service
 
 import bg.taxfiller.notification.client.RecipientDirectory
+import bg.taxfiller.notification.model.AccountKeys
+import bg.taxfiller.notification.model.AccountNotice
 import bg.taxfiller.notification.model.CaseMailEvent
+import bg.taxfiller.notification.model.CaseMailKind
 import bg.taxfiller.notification.model.CaseMailOutcome
 import bg.taxfiller.notification.model.EmailRequest
 import bg.taxfiller.notification.model.FeatureFlags
@@ -21,6 +24,8 @@ class CaseMailService(
     private val preferences: PreferenceRepository,
     private val links: LinkBuilder,
     private val dispatch: EmailDispatchService,
+    /** O05: the in-app and push notice that the return waits for approval; none in the tests that do not wire it. */
+    private val notices: AccountNoticeService? = null,
 ) {
     private val log = LoggerFactory.getLogger(CaseMailService::class.java)
 
@@ -36,6 +41,7 @@ class CaseMailService(
     private fun send(event: CaseMailEvent): CaseMailOutcome {
         if (!flags.enabled(FeatureFlags.ACCOUNTANT_NETWORK_EMAIL, null)) return CaseMailOutcome.FLAG_OFF
         if (event.actorId == event.taxpayerId) return CaseMailOutcome.OWN_ACTION
+        tellApproval(event)
         val email =
             directory
                 .lookup(event.taxpayerId)
@@ -54,6 +60,12 @@ class CaseMailService(
             ),
         )
         return CaseMailOutcome.DISPATCHED
+    }
+
+    /** The notice goes before the address is asked for: in-app and push need none, and a redelivery makes no second one. */
+    private fun tellApproval(event: CaseMailEvent) {
+        if (event.kind != CaseMailKind.AWAITING_APPROVAL) return
+        notices?.handle(listOf(AccountNotice(event.subjectId, AccountKeys.APPROVAL_REQUESTED, event.taxpayerId)))
     }
 
     private fun localeOf(event: CaseMailEvent): String =

@@ -17,12 +17,17 @@ enum class Channel(
     }
 }
 
-/** Who a catalogue key is for: a firm member (firm workspace) or a client's portal contact. */
+/**
+ * Who a catalogue key is for: a firm member (firm workspace), a client's portal contact, or a person's own account
+ * (O05: events of the individual accountant network such as "your document was read"; no firm, so no firm defaults,
+ * mutes or "urgent only").
+ */
 enum class Audience(
     val code: String,
 ) {
     MEMBER("member"),
     CONTACT("contact"),
+    ACCOUNT("account"),
     ;
 
     companion object {

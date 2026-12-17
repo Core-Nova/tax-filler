@@ -254,6 +254,18 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # O05: notification-service tells a person about their own account: address verified (user.verified), a document read
+  # (document.extracted), the return waiting for approval (case.awaiting_approval), access granted or ended
+  # (identity.grant.created/revoked.v1). Off, the events are consumed and nothing is made (counted `flag_off`). Not
+  # firm-targeted: these notices have no firm. Settings per channel are the account's own (`/v1/notifications/preferences`).
+  notifications.account_events:
+    description: In-app, push and e-mail notices to a person's own account from verification, document, approval and delegation events
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Sign in with Google (phase GS, ADR 0002): identity-service runs the OpenID Connect flow with Google and issues our own
   # tokens. Off, or without GOOGLE_CLIENT_ID, the Google paths answer 404, no button is drawn and no link can be started;
   # an existing link can still be removed. Read by identity-service from IDENTITY_FLAGS_ENABLED. Not firm-targeted.

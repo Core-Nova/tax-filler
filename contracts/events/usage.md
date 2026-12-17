@@ -41,6 +41,13 @@ Sofia day the message is received.
 Ids in payloads are there for other consumers (the erasure events of M14 are consumed by the services that hold user data and by identity-service).
 admin-service must drop them on receipt.
 
+Notices to the person (O05): notification-service also consumes `user.verified`, `document.extracted`,
+`identity.grant.created.v1`, `identity.grant.revoked.v1` and `case.awaiting_approval` (durables `notification-account-*`
+and `notification-case-awaiting-approval`). It reads ids only (`userId`; `ownerId` and `documentId`; the grant's client
+and accountant; `taxpayerId`), keeps one delivery record per (event, account, channel), and never copies a field, a name or
+an address into a notice. `document.extracted` has no `eventId`, so the notice is made once per `documentId`. Nothing new is
+published and no payload changed.
+
 Constants and payload classes for Kotlin live in `libs/messaging` (`IdentityEvents`, `CaseEvents`,
 `NotifyEvents` in `UsageEvents.kt`).
 

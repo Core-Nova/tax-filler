@@ -9,6 +9,7 @@ import bg.taxfiller.notification.event.CaseMailListener
 import bg.taxfiller.notification.model.CaseMailKind
 import bg.taxfiller.notification.model.FeatureFlags
 import bg.taxfiller.notification.repository.PreferenceRepository
+import bg.taxfiller.notification.service.AccountNoticeService
 import bg.taxfiller.notification.service.CaseMailService
 import bg.taxfiller.notification.service.EmailDispatchService
 import bg.taxfiller.notification.service.LinkBuilder
@@ -21,13 +22,15 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 class CaseMailConfig {
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun caseMailService(
         flags: FeatureFlags,
         directory: RecipientDirectory,
         preferences: PreferenceRepository,
         links: LinkBuilder,
         dispatch: EmailDispatchService,
-    ): CaseMailService = CaseMailService(flags, directory, preferences, links, dispatch)
+        notices: AccountNoticeService,
+    ): CaseMailService = CaseMailService(flags, directory, preferences, links, dispatch, notices)
 
     @Bean
     fun caseMailListener(

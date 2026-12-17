@@ -104,3 +104,8 @@ taxfiller:
     # out only with the flag email.accountant_network (NOTIFICATION_FLAGS_ENABLED).
     case-mail:
       enabled: ${NOTIFICATION_CASE_MAIL_ENABLED:true}
+    # O05: notices to a person's own account (verified, document read, access granted or ended) from user.verified,
+    # document.extracted and identity.grant.created/revoked.v1; durables notification-account-*. A notice is made only
+    # with the flag notifications.account_events (NOTIFICATION_FLAGS_ENABLED).
+    account-events:
+      enabled: ${NOTIFICATION_ACCOUNT_EVENTS_ENABLED:true}

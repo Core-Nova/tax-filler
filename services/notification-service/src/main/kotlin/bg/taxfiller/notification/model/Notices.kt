@@ -14,7 +14,15 @@ data class NoticeCommand(
     val eventKey: String,
     val recipientIds: List<String>,
     val refs: Map<String, String>,
-)
+) {
+    /** True for a command of an account event (O05): it has no firm, [NO_FIRM] stands in. */
+    val isAccountEvent: Boolean get() = firmId == NO_FIRM
+
+    companion object {
+        /** The "firm" of a notice to a person's own account: the nil id. No firm has it, so no firm scope is ever read for it. */
+        val NO_FIRM: UUID = UUID(0L, 0L)
+    }
+}
 
 /** Quiet hours in [ZONE]; [start] after [end] spans midnight (22:00 to 07:00). */
 data class QuietHours(
@@ -205,6 +213,9 @@ enum class NoticeRefusal(
     INVALID_REFS("invalid_refs"),
     INVALID_RECIPIENT("invalid_recipient"),
     FLAG_OFF("flag_off"),
+
+    /** O05: a key for a person's own account sent with a firm, or a firm key sent without one. */
+    WRONG_AUDIENCE("wrong_audience"),
 }
 
 /** A device token that is not an Expo push token, or a platform that is not known. Carries a code, never the token. */

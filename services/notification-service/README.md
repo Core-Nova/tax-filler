@@ -61,6 +61,12 @@ Accountant-network e-mails to the client (N12, N13; [SKILL.md](SKILL.md), "Case 
 a mail goes out only with `email.accountant_network` in `NOTIFICATION_FLAGS_ENABLED`. Code: `service/CaseMailService`,
 `event/CaseMailListener`, `config/CaseMailConfig`, templates `documents_requested` and `return_awaiting_approval`.
 
+Notices to a person's own account (O05; [SKILL.md](SKILL.md), "Notices to a person's own account"): consumers of
+`user.verified`, `document.extracted` and `identity.grant.created.v1` / `revoked.v1` (`NOTIFICATION_ACCOUNT_EVENTS_ENABLED`,
+default on) and the approval notice on the case-mail consumer; a notice is made only with `notifications.account_events` in
+`NOTIFICATION_FLAGS_ENABLED`. Catalogue audience `account`. Code: `service/AccountNoticeService`, `mapper/AccountEventMapper`,
+`event/AccountEventListener`, `config/AccountEventConfig`.
+
 The recipient's address is asked from identity-service at send time (`client/HttpRecipientDirectory`, wired in
 `config/RecipientDirectoryConfig`; rules in [SKILL.md](SKILL.md)): `NOTIFICATION_IDENTITY_URL` (default `http://localhost:8081`;
 empty switches lookups off) and `NOTIFICATION_SERVICE_CLIENT_SECRET` (the same value as in identity-service; the development

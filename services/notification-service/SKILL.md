@@ -102,6 +102,34 @@ tolerant readers (unknown fields and a newer `schemaVersion` ignored), hand ids 
 Tests: `CaseMailTest` (one mail per event, duplicates, flag off, own move, no address, identity away, tolerant reader, no
 address in logs), `CaseMailTemplatesTest`.
 
+## Notices to a person's own account (O05)
+
+Behind the flag `notifications.account_events` (default off; `NOTIFICATION_FLAGS_ENABLED`, no targeting key: these notices have no
+firm). Four durable consumers (`AccountEventKind`, `config/AccountEventConfig`; off with
+`taxfiller.notification.account-events.enabled=false`, as in tests) plus the approval notice on the existing case-mail consumer,
+all tolerant readers that read ids only, through `AccountEventMapper` into `AccountNoticeService`, which sends a catalogue command
+with the nil firm id (`NoticeCommand.NO_FIRM`) through the same `NoticeRequestService` as `notify.requested`. So the account's own
+per-channel settings, quiet hours, the in-app list (`/v1/notifications/inbox`) and the delivery records (one per event, account and
+channel: a redelivered event sends nothing twice) apply unchanged. The firm's defaults, mutes and "urgent only" do not: there is no firm.
+
+| Event (durable) | Catalogue key (audience `account`) | Who | Channels (default) | Link |
+| --- | --- | --- | --- | --- |
+| `user.verified` (`notification-account-verified`) | `account.verified` | `userId` | in-app; push, e-mail allowed, off | `/account` |
+| `document.extracted` (`notification-account-document-read`) | `document.read` | `ownerId` | in-app, push; e-mail allowed, off | `/documents/{documentId}/check` |
+| `case.awaiting_approval` (`notification-case-awaiting-approval`, N13) | `case.approval_requested` | `taxpayerId`, not for their own move | in-app, push (the e-mail is the `return_awaiting_approval` template and is not optional) | `/approval` |
+| `identity.grant.created.v1` (`notification-account-grant-created`) | `delegation.granted` / `delegation.granted_delegate` | client / accountant | in-app, push, e-mail | `/delegations` / `/accountant/clients` |
+| `identity.grant.revoked.v1` (`notification-account-grant-revoked`) | `delegation.revoked` / `delegation.revoked_delegate` | the side that did not end it; both on expiry | in-app, push, e-mail | `/delegations` / `/accountant/clients` |
+
+- The four delegation keys are `urgent` (never held for the digest, they pass "urgent only"), not `locked`: the person may switch a channel off.
+- `document.extracted` has no `eventId`: the id of the notice is derived from `documentId`, so a document gives one notice however often it is scanned again.
+  `user.verified` and the grant events carry `eventId`; the approval notice uses the event's `eventId`.
+- `NoticeRequestService` refuses (`wrong_audience`, counted) an `account` key sent with a firm and a firm key sent with the nil firm, so
+  `notify.requested` cannot be used to reach the account keys.
+- The notice texts are fixed and generic (no document name, accountant name, year, amount); the link is the only variable part.
+- Not built: a notice to the accountant when the client approved (`case.approved`); "document could not be read" (`document.failed`).
+
+Tests: `AccountEventsTest` (each trigger, redelivery, settings off, flag off, language, malformed payloads, audience guard, no personal data in text, rows or logs), `CatalogueTest`.
+
 ## The catalogue path (AX11): `notify.requested`
 
 The firm services (work, conversation; later practice, billing, compliance) publish `notify.requested`
@@ -260,12 +288,13 @@ enabled)`; an absent row is on. Security and transactional answer 400 `setting_l
 | Event                                                                                                    | Message                                               | Channel                 |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
 | `notify.email.requested` (`verify_email`, from identity-service)                                         | Verify address                                        | email                   |
+| `user.verified` (O05)                                                                                    | "Your account is verified"                            | in-app                  |
 | `user.registered`                                                                                        | Verify address (SMS variant, later)                   | SMS                     |
-| `document.extracted`                                                                                     | "We read your document, please confirm"               | push                    |
+| `document.extracted` (O05: `document.read`)                                                              | "We read your document, please confirm"               | in-app, push            |
 | `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; template `return_awaiting_approval`, N13) | "Your accountant finished your return"                | email (push later)      |
 | `case.documents_requested` (N12; ids and the item count; template `documents_requested`)                 | "Your accountant asked for documents"                 | email                   |
 | `case.approved` (PV11; planned)                                                                          | "Your client approved the return" (to the accountant) | email                   |
-| `delegation.granted` / `revoked`                                                                         | Confirmation to both sides                            | email                   |
+| `identity.grant.created.v1` / `revoked.v1` (O05)                                                         | Access given or ended, to the side concerned          | in-app, push, email     |
 | `filing.recorded`                                                                                        | Filing saved; payment or refund next steps            | email                   |
 | Calendar: 1 March, 24 March, 30 March                                                                    | Discount countdown, only if case not filed            | push                    |
 | Calendar: 15 April, 27 April, 29 April                                                                   | Deadline countdown, only if not filed                 | push + email            |

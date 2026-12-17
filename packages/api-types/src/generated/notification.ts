@@ -454,7 +454,7 @@ export interface components {
             /** @example conversation.mention */
             eventKey: string;
             /** @enum {string} */
-            audience: "member" | "contact";
+            audience: "member" | "contact" | "account";
             /** @description Name for the settings screen in the caller's language */
             label: string;
             /** @description true: the channels cannot be switched (security notices) */
@@ -533,7 +533,7 @@ export interface components {
         FirmDefaultSetting: {
             eventKey: string;
             /** @enum {string} */
-            audience: "member" | "contact";
+            audience: "member" | "contact" | "account";
             label: string;
             locked: boolean;
             channels: components["schemas"]["FirmDefaultChannel"][];

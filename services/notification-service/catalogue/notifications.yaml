@@ -2,7 +2,8 @@
 # which channels it may use and whether each is on by default, and its text in Bulgarian and English.
 # A key not listed here is refused and counted, never sent. Rules: ../README.md, section "Catalogue".
 #
-#   audience  member (a firm member, firm workspace) | contact (a client's portal contact)
+#   audience  member (a firm member, firm workspace) | contact (a client's portal contact) | account (a person's own
+#             account, O05: no firm, so no firm defaults, mutes or "urgent only"; sent with the nil firm id)
 #   label     the name on the settings screen
 #   channels  allowed channels with their default: email, push, sms, viber, in_app. A channel not listed is never used.
 #   locked    true: the person cannot switch the channels off (none of the keys below; kept for security notices)
@@ -15,6 +16,7 @@
 home:
   member: /firm/today
   contact: /portal
+  account: /account
 button:
   bg: Отворете
   en: Open
@@ -246,3 +248,109 @@ notices:
         title: 'A client invoice is overdue',
         body: 'An invoice you issued was not paid on time. Open it to see what to do next.',
       }
+
+  # O05: notices to a person's own account, from the events of identity-service, document-service and filing-service.
+  # Text is generic on purpose: no document name, no accountant name, no tax year, no amount.
+  account.verified:
+    audience: account
+    label: { bg: 'Потвърден профил', en: 'Account verified' }
+    channels: { in_app: true, push: false, email: false }
+    link: /account
+    bg:
+      {
+        title: 'Профилът ви е потвърден',
+        body: 'Адресът ви е потвърден. Можете да продължите в приложението.',
+      }
+    en:
+      {
+        title: 'Your account is verified',
+        body: 'Your address is confirmed. You can carry on in the app.',
+      }
+
+  document.read:
+    audience: account
+    label: { bg: 'Документ е прочетен', en: 'Document read' }
+    channels: { in_app: true, push: true, email: false }
+    link: /documents/{documentId}/check
+    bg: { title: 'Прочетохме документ', body: 'Отворете го и потвърдете какво сме прочели.' }
+    en: { title: 'We read a document', body: 'Open it and confirm what we read.' }
+
+  case.approval_requested:
+    audience: account
+    label: { bg: 'Одобрение на декларация', en: 'Approval requested' }
+    channels: { in_app: true, push: true }
+    link: /approval
+    bg:
+      {
+        title: 'Декларацията ви чака одобрение',
+        body: 'Отворете я, прегледайте я и я одобрете или върнете.',
+      }
+    en:
+      {
+        title: 'Your return is waiting for approval',
+        body: 'Open it, review it and approve it or send it back.',
+      }
+
+  delegation.granted:
+    audience: account
+    label: { bg: 'Даден достъп на счетоводител', en: 'Accountant given access' }
+    channels: { in_app: true, push: true, email: true }
+    urgent: true
+    link: /delegations
+    bg:
+      {
+        title: 'Счетоводител получи достъп',
+        body: 'Достъпът е даден по ваша покана. Можете да го оттеглите по всяко време.',
+      }
+    en:
+      {
+        title: 'An accountant now has access',
+        body: 'Access was given through your invitation. You can withdraw it at any time.',
+      }
+
+  delegation.granted_delegate:
+    audience: account
+    label: { bg: 'Получен достъп от клиент', en: 'Access received from a client' }
+    channels: { in_app: true, push: true, email: true }
+    urgent: true
+    link: /accountant/clients
+    bg:
+      {
+        title: 'Клиент ви даде достъп',
+        body: 'Приета е поканата ви. Клиентът се вижда в списъка ви.',
+      }
+    en:
+      {
+        title: 'A client gave you access',
+        body: 'Your invitation was accepted. The client is in your list.',
+      }
+
+  delegation.revoked:
+    audience: account
+    label: { bg: 'Достъпът на счетоводител е прекратен', en: 'Accountant access ended' }
+    channels: { in_app: true, push: true, email: true }
+    urgent: true
+    link: /delegations
+    bg:
+      {
+        title: 'Достъпът на счетоводител е прекратен',
+        body: 'Счетоводителят вече няма достъп. Можете да поканите друг.',
+      }
+    en:
+      {
+        title: 'An accountant lost access',
+        body: 'The accountant no longer has access. You can invite another one.',
+      }
+
+  delegation.revoked_delegate:
+    audience: account
+    label: { bg: 'Достъпът до клиент е прекратен', en: 'Client access ended' }
+    channels: { in_app: true, push: true, email: true }
+    urgent: true
+    link: /accountant/clients
+    bg:
+      {
+        title: 'Достъпът до клиент е прекратен',
+        body: 'Вече нямате достъп до данните на този клиент.',
+      }
+    en: { title: 'Access to a client ended', body: 'You no longer have access to that client.' }

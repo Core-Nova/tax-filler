@@ -191,13 +191,19 @@ class DigestService(
             .sortedBy { it.first }
             .joinToString("\n") { (label, count) -> "${count.coerceAtMost(MAX_COUNT)}\t$label" }
 
-    /** The member home when any held notice is for a member, else the portal home. */
+    /** The member home when any held notice is for a member, the account home when all are for the account (O05), else the portal home. */
     private fun homeOf(
         catalogue: Catalogue,
         rows: List<Delivery>,
     ): String {
-        val member = rows.any { catalogue.find(it.eventKey)?.audience == Audience.MEMBER }
-        return catalogue.home.getValue(if (member) Audience.MEMBER else Audience.CONTACT)
+        val audiences = rows.mapNotNull { catalogue.find(it.eventKey)?.audience }.toSet()
+        val home =
+            when {
+                Audience.MEMBER in audiences -> Audience.MEMBER
+                audiences == setOf(Audience.ACCOUNT) -> Audience.ACCOUNT
+                else -> Audience.CONTACT
+            }
+        return catalogue.home.getValue(home)
     }
 
     private fun end(

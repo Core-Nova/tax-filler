@@ -47,7 +47,15 @@ class CatalogueTest {
             .filter { it.isUrgent }
             .map { it.key }
             .toSet() shouldBe
-            setOf("billing.invoice.overdue", "compliance.aml.rereview_due")
+            setOf(
+                "billing.invoice.overdue",
+                "compliance.aml.rereview_due",
+                // O05: access granted or ended is told to both sides and is not held for a digest
+                "delegation.granted",
+                "delegation.granted_delegate",
+                "delegation.revoked",
+                "delegation.revoked_delegate",
+            )
         catalogue.entries.values
             .filter { it.mention }
             .map { it.key } shouldBe listOf("conversation.mention")

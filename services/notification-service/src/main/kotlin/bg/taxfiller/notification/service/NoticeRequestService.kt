@@ -2,6 +2,7 @@ package bg.taxfiller.notification.service
 
 import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.model.AccountPreferences
+import bg.taxfiller.notification.model.Audience
 import bg.taxfiller.notification.model.CatalogueEntry
 import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.ChannelRequest
@@ -31,7 +32,8 @@ class NoticeRequestService(
     /** Returns how many delivery records were made (0 for a refused or repeated command). */
     fun handle(command: NoticeCommand): Int {
         val entry = context.catalogue.catalogue().find(command.eventKey) ?: return refuse(NoticeRefusal.UNKNOWN_KEY, command)
-        if (!flags.enabled(FeatureFlags.NOTIFICATIONS, command.firmId.toString())) return refuse(NoticeRefusal.FLAG_OFF, command)
+        if ((entry.audience == Audience.ACCOUNT) != command.isAccountEvent) return refuse(NoticeRefusal.WRONG_AUDIENCE, command)
+        if (!switchedOn(command)) return refuse(NoticeRefusal.FLAG_OFF, command)
         if (command.refs.size > MAX_REFS || !command.refs.all { (k, v) -> REF_NAME.matches(k) && REF_VALUE.matches(v) }) {
             return refuse(NoticeRefusal.INVALID_REFS, command)
         }
@@ -48,6 +50,14 @@ class NoticeRequestService(
         log.info("notice planned eventId={} key={} deliveries={}", command.eventId, entry.key, created)
         return created
     }
+
+    /** The firm's flag for a firm command; the flag of the account events (no targeting key) for a person's own notice. */
+    private fun switchedOn(command: NoticeCommand): Boolean =
+        if (command.isAccountEvent) {
+            flags.enabled(FeatureFlags.ACCOUNT_EVENTS, null)
+        } else {
+            flags.enabled(FeatureFlags.NOTIFICATIONS, command.firmId.toString())
+        }
 
     private fun plan(
         entry: CatalogueEntry,

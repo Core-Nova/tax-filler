@@ -22,6 +22,9 @@ fun interface FeatureFlags {
 
         /** N12, N13: the client's e-mails of the accountant network (documents asked for, return waiting for approval). */
         const val ACCOUNTANT_NETWORK_EMAIL = "email.accountant_network"
+
+        /** O05: notices to a person's own account (verified, document read, approval requested, access granted or revoked). */
+        const val ACCOUNT_EVENTS = "notifications.account_events"
     }
 }
 

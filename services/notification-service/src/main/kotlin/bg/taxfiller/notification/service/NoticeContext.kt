@@ -3,6 +3,7 @@ package bg.taxfiller.notification.service
 import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.model.AccountPreferences
 import bg.taxfiller.notification.model.FirmScope
+import bg.taxfiller.notification.model.NoticeCommand
 import bg.taxfiller.notification.model.NoticeMetrics
 import bg.taxfiller.notification.repository.CatalogueRepository
 import bg.taxfiller.notification.repository.DeliveryRepository
@@ -35,7 +36,7 @@ class FirmScopeReader(
         firmId: UUID?,
         now: Instant,
     ): FirmScope {
-        if (firmId == null) return FirmScope.NONE
+        if (firmId == null || firmId == NoticeCommand.NO_FIRM) return FirmScope.NONE
         return FirmScope(
             firmId,
             mutes.active(accountId, firmId, now).mapNotNull(mapper::toModel),

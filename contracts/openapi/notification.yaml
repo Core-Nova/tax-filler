@@ -9,7 +9,7 @@ info:
     notification-service sends every system notice: the e-mail command `notify.email.requested` and, since AX11, the
     firm services' command `notify.requested` (asyncapi/events.yaml). The command names an event key of the
     notification catalogue (`services/notification-service/catalogue/notifications.yaml`); a key not in it is refused
-    and counted, never sent. Each key has an audience (`member` of a firm or a client's portal `contact`), the channels
+    and counted, never sent. Each key has an audience (`member` of a firm, a client's portal `contact`, or a person's own `account`: O05, no firm), the channels
     it may use (`email`, `push`, `sms`, `viber`, `in_app`) with a default, and fixed text in Bulgarian and English that
     links into the app instead of quoting content.
 
@@ -631,7 +631,7 @@ components:
       required: [eventKey, audience, label, locked, channels]
       properties:
         eventKey: { type: string, example: conversation.mention }
-        audience: { type: string, enum: [member, contact] }
+        audience: { type: string, enum: [member, contact, account] }
         label: { type: string, description: Name for the settings screen in the caller's language }
         locked: { type: boolean, description: 'true: the channels cannot be switched (security notices)' }
         channels:
@@ -712,7 +712,7 @@ components:
       required: [eventKey, audience, label, locked, channels]
       properties:
         eventKey: { type: string }
-        audience: { type: string, enum: [member, contact] }
+        audience: { type: string, enum: [member, contact, account] }
         label: { type: string }
         locked: { type: boolean }
         channels:

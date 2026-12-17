@@ -130,7 +130,8 @@ channels:
       A client's invitation was accepted and a delegation grant exists (PV10, N03): the accountant may now exchange
       their token for one that acts for the client (token exchange, `POST /oauth2/token`). Outbox event of
       identity-service, written in the accepting transaction, relayed with the event id as `Nats-Msg-Id`. Ids, scopes,
-      years, countries and the end only; no name or address. No consumer yet.
+      years, countries and the end only; no name or address. Consumer: notification-service (O05, durable
+      `notification-account-grant-created`).
     messages:
       created: { $ref: '#/components/messages/GrantCreated' }
   grantRevoked:
@@ -143,8 +144,9 @@ channels:
       an entry is kept until `expiresAt` and at most 24 hours. Consumers (PV11): filing-service and submission-service
       (libs/messaging `RevokedGrantFeed` into `RevokedGrantCache`) and document-service (`docscan.api.revoked`), each
       instance with its own ordered (ephemeral, not durable) consumer that starts 10 minutes back, so a restart replays
-      every revocation whose tokens may still be in use. admin-, audit- and notification-service decide no permission a
-      delegate can hold and do not follow it.
+      every revocation whose tokens may still be in use. admin- and audit-service decide no permission a
+      delegate can hold and do not follow it; notification-service does not keep the cache either, but tells the other
+      side that access ended (O05, durable `notification-account-grant-revoked`).
     messages:
       revoked: { $ref: '#/components/messages/GrantRevoked' }
   caseCreated:
@@ -746,6 +748,26 @@ operations:
     action: receive
     channel: { $ref: '#/channels/notifyEmailRequested' }
     title: notification-service sends the e-mail (durable `notification-service`)
+  notificationService_receiveUserVerified:
+    action: receive
+    channel: { $ref: '#/channels/userVerified' }
+    title: notification-service tells the account it is verified (O05, durable `notification-account-verified`; catalogue key `account.verified`, in-app by default; flag `notifications.account_events`)
+  notificationService_receiveDocumentExtracted:
+    action: receive
+    channel: { $ref: '#/channels/documentExtracted' }
+    title: notification-service tells the document's owner it was read (O05, durable `notification-account-document-read`; key `document.read`, in-app and push; ids only, never fields; one notice per document)
+  notificationService_receiveGrantCreated:
+    action: receive
+    channel: { $ref: '#/channels/grantCreated' }
+    title: notification-service tells both sides that access was granted (O05, durable `notification-account-grant-created`; keys `delegation.granted` to the client and `delegation.granted_delegate` to the accountant)
+  notificationService_receiveGrantRevoked:
+    action: receive
+    channel: { $ref: '#/channels/grantRevoked' }
+    title: notification-service tells the side that did not end the grant, both on expiry (O05, durable `notification-account-grant-revoked`; keys `delegation.revoked` and `delegation.revoked_delegate`)
+  notificationService_receiveCaseAwaitingApproval:
+    action: receive
+    channel: { $ref: '#/channels/caseAwaitingApproval' }
+    title: notification-service tells the client the return waits for approval (N13 e-mail; O05 in-app and push, key `case.approval_requested`; durable `notification-case-awaiting-approval`)
   notificationService_publishEmailSent:
     action: send
     channel: { $ref: '#/channels/notifyEmailSent' }
