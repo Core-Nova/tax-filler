@@ -114,6 +114,17 @@ src/
   on device; upload a clean, ≤ 3 MB JPEG. The server pipeline still handles bad
   images, but good capture is the cheapest accuracy gain available.
 - Background upload with resume; the confirm screen appears on `document.extracted`.
+- Upload queue (L07, `features/documents/model/uploadQueue.ts`): one app-wide queue (files go on while the person
+  uses other screens), two files at a time; each row is waiting, uploading (percent, `progressbar` role with value),
+  done or failed, plus one overall bar. No connection, 5xx and 429 are repeated up to 5 times after an exponential,
+  jittered wait (about 1 s doubling to 30 s, `uploadRetry.ts`); any other 4xx is final. "Try again" and "Cancel"
+  per row (cancel aborts the XHR). **Resume is a restart from zero**: the upload is one pre-signed PUT, which object
+  storage cannot continue, so a retry registers the file again (the service removes the half-registered one after an
+  hour). Chunked upload was not added: it would need a new BFF and document-service contract for little gain at the
+  20 MB limit. Persistence (`uploadPersist.ts`) keeps metadata only (name, type, size, case, state, attempt; at most 20
+  unfinished or failed rows) in `createPersistentStore`, never bytes; the bytes stay in memory (`BlobHolder`), so after
+  a real reload a file without bytes is failed with `file_gone` ("choose it again"). On the web the store is memory
+  only, so uploads resume within a session. Native background tasks (app in background) are not built: device check.
 
 ## Push, deep links and the queue at rest (AX14)
 

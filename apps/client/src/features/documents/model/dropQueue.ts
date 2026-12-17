@@ -17,19 +17,27 @@ export interface DropItem {
   percent: number;
   /** Error code of a failed file, shown with `errorText`. */
   code?: string;
+  /** Automatic repeats made so far (0 on the first try). */
+  attempt?: number;
+  /** What the queue needs to send the file again after a reload (metadata only). */
+  type?: string;
+  size?: number;
+  caseId?: string;
 }
 
 export type DropAction =
   | { type: 'add'; items: DropItem[] }
   | { type: 'progress'; id: number; percent: number }
   | { type: 'state'; id: number; state: DropState; code?: string }
+  | { type: 'patch'; id: number; change: Partial<DropItem> }
+  | { type: 'remove'; id: number }
   | { type: 'clear' };
 
 /** Starting rows for new files: a file that fails the checks is failed at once with its reason. */
 export function itemsFor(files: PickedFile[], firstId: number): DropItem[] {
   return files.map((file, i) => {
     const problem = fileProblem(file);
-    const base = { id: firstId + i, name: file.name, percent: 0 };
+    const base = { id: firstId + i, name: file.name, percent: 0, type: file.type, size: file.size };
     return problem
       ? { ...base, state: 'failed' as const, code: problem }
       : { ...base, state: 'waiting' as const };
@@ -55,6 +63,10 @@ export function dropReducer(items: DropItem[], action: DropAction): DropItem[] {
         code ? { state, code } : { state, percent: state === 'done' ? 100 : 0 },
       );
     }
+    case 'patch':
+      return patch(items, action.id, action.change);
+    case 'remove':
+      return items.filter((i) => i.id !== action.id);
     case 'clear':
       return items.filter((i) => i.state === 'waiting' || i.state === 'uploading');
   }
@@ -78,4 +90,15 @@ export function summarize(items: DropItem[]): DropSummary {
     failed: countIn(items, ['failed']),
     working: countIn(items, ['waiting', 'uploading']),
   };
+}
+
+/**
+ * One percentage for the whole list: the mean of the rows that are still going or went through.
+ * Failed rows are left out (they would hold the bar back for good); 0 when nothing is left.
+ */
+export function overallPercent(items: DropItem[]): number {
+  const live = items.filter((i) => i.state !== 'failed');
+  if (live.length === 0) return 0;
+  const sum = live.reduce((total, i) => total + (i.state === 'done' ? 100 : i.percent), 0);
+  return Math.round(sum / live.length);
 }

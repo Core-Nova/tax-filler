@@ -61,13 +61,22 @@ export function pickFiles(): Promise<PickedFile[]> {
   return chooseFiles({ multiple: true });
 }
 
-/** PUT with progress; fetch cannot report upload progress, XHR can. */
+/** A failed transfer to object storage; `status` is the HTTP status, 0 when there was no answer (network). */
+export class UploadTransferError extends Error {
+  constructor(readonly status: number) {
+    super('upload_failed');
+  }
+}
+
+/** PUT with progress; fetch cannot report upload progress, XHR can. `signal` aborts the transfer. */
 export function putWithProgress(
   ticket: Pick<UploadTicket, 'uploadUrl' | 'method' | 'headers'>,
   body: Blob,
   onProgress: (percent: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new UploadTransferError(0));
     const xhr = new XMLHttpRequest();
     xhr.open(ticket.method || 'PUT', ticket.uploadUrl);
     for (const [name, value] of Object.entries(ticket.headers ?? {})) {
@@ -81,23 +90,32 @@ export function putWithProgress(
         onProgress(100);
         resolve();
       } else {
-        reject(new Error('upload_failed'));
+        reject(new UploadTransferError(xhr.status));
       }
     };
-    xhr.onerror = () => reject(new Error('upload_failed'));
-    xhr.onabort = () => reject(new Error('upload_failed'));
+    xhr.onerror = () => reject(new UploadTransferError(0));
+    xhr.onabort = () => reject(new UploadTransferError(0));
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(body);
   });
 }
 
+/** What `sendDocument` takes besides the file. */
+export interface SendOptions {
+  docType?: string;
+  onProgress: (percent: number) => void;
+  /** Aborts the transfer (a cancelled file in the upload queue). */
+  signal?: AbortSignal;
+}
+
 /** Register, send, then tell the service to start reading. Returns the document id. */
-export async function uploadDocument(
+export async function sendDocument(
   api: Api,
   caseId: string,
   file: PickedFile,
-  docType: string | undefined,
-  onProgress: (percent: number) => void,
+  options: SendOptions,
 ): Promise<string> {
+  const { docType, onProgress, signal } = options;
   const ticket = await api.createDocument(caseId, {
     ...(docType && docType !== 'other' ? { docTypeHint: docType } : {}),
     // `fileProblem` (logic.ts) already refused every type outside ACCEPTED_TYPES, the contract's enum
@@ -105,9 +123,20 @@ export async function uploadDocument(
     size: file.size,
     filename: file.name,
   });
-  await putWithProgress(ticket, file.blob, onProgress);
+  await putWithProgress(ticket, file.blob, onProgress, signal);
   await api.completeDocument(caseId, ticket.documentId);
   return ticket.documentId;
+}
+
+/** The file input's upload: `sendDocument` without a way to cancel. */
+export function uploadDocument(
+  api: Api,
+  caseId: string,
+  file: PickedFile,
+  docType: string | undefined,
+  onProgress: (percent: number) => void,
+): Promise<string> {
+  return sendDocument(api, caseId, file, { docType, onProgress });
 }
 
 // ---- what the user did in this session ----------------------------------------------------

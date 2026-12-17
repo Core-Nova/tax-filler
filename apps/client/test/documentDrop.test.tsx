@@ -14,22 +14,22 @@ import {
 } from '../src/features/documents/model/dropQueue';
 import { codeOf } from '../src/features/documents/model/uploadErrors';
 import { MAX_UPLOAD_BYTES } from '../src/documents/logic';
+import { setUploadQueue } from '../src/features/documents/hooks/uploadQueueInstance';
 import { html } from './render';
 import { renderDom } from './dom';
 
 const uploads = vi.hoisted(() => ({ calls: [] as { name: string; docType: unknown }[], fail: '' }));
 vi.mock('../src/documents/io', async () => ({
   ...(await vi.importActual<Record<string, unknown>>('../src/documents/io')),
-  uploadDocument: async (
+  sendDocument: async (
     _api: unknown,
     _caseId: string,
     file: { name: string },
-    docType: unknown,
-    onProgress: (p: number) => void,
+    options: { docType?: unknown; onProgress: (p: number) => void },
   ) => {
-    uploads.calls.push({ name: file.name, docType });
-    onProgress(50);
-    if (uploads.fail && file.name === uploads.fail) throw new ApiError(502, 'upload_failed');
+    uploads.calls.push({ name: file.name, docType: options.docType });
+    options.onProgress(50);
+    if (uploads.fail && file.name === uploads.fail) throw new ApiError(422, 'upload_failed');
     return 'doc-1';
   },
 }));
@@ -153,6 +153,7 @@ function mount() {
 
 describe('the drop zone', () => {
   beforeEach(() => {
+    setUploadQueue(undefined);
     uploads.calls = [];
     uploads.fail = '';
     counts.uploaded = 0;

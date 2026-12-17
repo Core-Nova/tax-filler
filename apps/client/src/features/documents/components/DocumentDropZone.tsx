@@ -22,13 +22,19 @@ export function DocumentDropZone({
   caseId: () => string | undefined;
   onUploaded: () => void;
 }) {
-  const { items, add, clear } = useDropUpload({ api, caseId, onUploaded });
+  const { items, add, clear, retry, cancel, overall } = useDropUpload({ api, caseId, onUploaded });
   const { areaRef, dragging, over } = useFileDrop((files) => void add(files), true);
   const choose = useCallback(() => void pickFiles().then((files) => add(files)), [add]);
   return (
     <View style={{ gap: space.md }}>
       <DropArea areaRef={areaRef} dragging={dragging} over={over} onChoose={choose} />
-      <DropResults items={items} onClear={clear} />
+      <DropResults
+        items={items}
+        overall={overall}
+        onClear={clear}
+        onRetry={retry}
+        onCancel={cancel}
+      />
     </View>
   );
 }
