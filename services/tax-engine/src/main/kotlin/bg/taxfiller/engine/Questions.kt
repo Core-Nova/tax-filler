@@ -1,21 +1,16 @@
 package bg.taxfiller.engine
 
 import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import java.math.BigDecimal
 
-/** Text in both interface languages. Bulgarian is the primary one. */
-data class Text(
-    val bg: String,
-    val en: String,
-)
-
 data class Option(
     val value: String,
-    val label: Text,
+    val label: LocalText,
     /** Picking this option clears the others on a multi-choice question ("None of these"). */
     val exclusive: Boolean = false,
 )
@@ -51,8 +46,8 @@ data class Question(
     val key: String,
     val block: String,
     val type: QuestionType,
-    val text: Text,
-    val help: Text? = null,
+    val text: LocalText,
+    val help: LocalText? = null,
     val options: List<Option> = emptyList(),
     /** Asked only when this holds; always asked when absent. */
     val `when`: JsonNode? = null,
@@ -61,16 +56,16 @@ data class Question(
     /** For TEXT: the longest answer accepted. */
     val maxLength: Int? = null,
     /** Hint shown inside an empty field, such as an example answer. */
-    val placeholder: Text? = null,
+    val placeholder: LocalText? = null,
     /** The guide's own line above the question ("Mara says"); the app shows nothing when absent. */
-    val guide: Text? = null,
+    val guide: LocalText? = null,
 )
 
 data class Block(
     val key: String,
-    val title: Text,
+    val title: LocalText,
     /** The guide's intro line for the block, shown when the block starts or is finished. */
-    val guide: Text? = null,
+    val guide: LocalText? = null,
 )
 
 /** An end-of-interview screen, as data: shown when its `when` holds and no question is left. */
@@ -83,8 +78,8 @@ data class Outcome(
     val needsReturn: Boolean,
     /** Why the interview stops here; one of [OUTCOME_REASONS]. The client draws a screen per reason. */
     val reason: String,
-    val title: Text,
-    val text: Text,
+    val title: LocalText,
+    val text: LocalText,
     /** The rule is marked [verify]: the app adds "this is not legal advice". */
     val verify: Boolean? = null,
 )
@@ -155,7 +150,7 @@ data class RulePack(
     }
 
     companion object {
-        private val mapper = ObjectMapper().registerKotlinModule()
+        private val mapper = ObjectMapper().registerKotlinModule().registerModule(LocalTextJson.module)
 
         /** The current (latest) pack of a country and tax year. */
         fun load(key: JurisdictionKey): RulePack {

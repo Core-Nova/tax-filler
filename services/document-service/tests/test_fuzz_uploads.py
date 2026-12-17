@@ -21,7 +21,13 @@ from docscan.worker import STATUS_FROM_SCAN
 from . import fuzz_corpus as fc
 
 DEADLINE_S = 30  # the slowest honest case takes about 2 s
-PROBLEM_CODES = {"unsupported_file_type", "unreadable_file", "too_many_pages"}  # the contract's
+PROBLEM_CODES = {  # the contract's (P08 added the last two)
+    "unsupported_file_type",
+    "unreadable_file",
+    "too_many_pages",
+    "polyglot_file",
+    "active_content",
+}
 
 
 def _sample_inputs() -> tuple[bytes, bytes, bytes]:

@@ -6,7 +6,7 @@ country: XT
 year: 2026
 version: '2026.0.1'
 currency: XTS
-languages: [en]
+languages: [qaa, en]
 deadline: '2027-03-31'
 adapter: { id: xt, range: '^1' }
 extends: null

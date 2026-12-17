@@ -2,16 +2,16 @@
 # XT/2027 texts that differ from XT/2026: merged by section and key, each text replaced whole.
 
 steps:
-  wages: { en: 'Wages' }
-  tax_due: { en: 'Tax due at the flat rate' }
-  withheld: { en: 'Tax withheld' }
-  balance: { en: 'To pay (negative: refund)' }
+  wages: { qaa: '[[Wages]]', en: 'Wages' }
+  tax_due: { qaa: '[[Tax due at the flat rate]]', en: 'Tax due at the flat rate' }
+  withheld: { qaa: '[[Tax withheld]]', en: 'Tax withheld' }
+  balance: { qaa: '[[To pay (negative: refund)]]', en: 'To pay (negative: refund)' }
 issues:
-  withheld_exceeds_wages: { en: 'The tax withheld by all employers is more than the wages.' }
+  withheld_exceeds_wages: { qaa: '[[The tax withheld by all employers is more than the wages.]]', en: 'The tax withheld by all employers is more than the wages.' }
 pdf:
-  title: { en: 'XT annual return {year} (fictional test country)' }
-  footer: { en: 'Test document of a fictional country. Not a tax return.' }
-  page: { en: 'page {page} / {pages}' }
-  document_title: { en: 'XT return {year}' }
-  document_subject: { en: 'Fictional test country' }
-  file_name: { en: 'xt-return-{year}.pdf' }
+  title: { qaa: '[[XT annual return {year} (fictional test country)]]', en: 'XT annual return {year} (fictional test country)' }
+  footer: { qaa: '[[Test document of a fictional country. Not a tax return.]]', en: 'Test document of a fictional country. Not a tax return.' }
+  page: { qaa: '[[page {page} / {pages}]]', en: 'page {page} / {pages}' }
+  document_title: { qaa: '[[XT return {year}]]', en: 'XT return {year}' }
+  document_subject: { qaa: '[[Fictional test country]]', en: 'Fictional test country' }
+  file_name: { qaa: 'xt-return-{year}.pdf', en: 'xt-return-{year}.pdf' }

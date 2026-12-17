@@ -145,7 +145,8 @@ async def upload(client, tok, data: bytes, content_type="application/pdf", **bod
         "taxYear": 2025,
         "contentType": content_type,
         "size": len(data),
-        "filename": "scan.pdf",
+        # the extension must fit the declared type (P08)
+        "filename": "scan." + {"image/jpeg": "jpg", "image/png": "png"}.get(content_type, "pdf"),
         **body,
     }
     r = await client.post("/v1/documents", json=payload, headers=auth(tok))

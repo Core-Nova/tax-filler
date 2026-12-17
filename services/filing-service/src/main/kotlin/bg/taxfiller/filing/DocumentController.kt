@@ -4,6 +4,7 @@ import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.CountryRules
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.jurisdiction.LocalText
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.AuthorizedRecord
 import bg.taxfiller.security.authz.Requires
@@ -321,7 +322,8 @@ class DocumentController(
         val extra =
             p.fields.filter { it["key"].asText() !in knownKeys }.map {
                 val key = it["key"].asText()
-                field(key, JSON.valueToTree(mapOf("bg" to key, "en" to key)), it["type"]?.asText() ?: "text", false, it)
+                // a field the pack does not describe: its key as the label, a LocalText in the fallback language (CY19)
+                field(key, JSON.valueToTree(mapOf(LocalText.DEFAULT_FALLBACK to key)), it["type"]?.asText() ?: "text", false, it)
             }
         return known + extra
     }

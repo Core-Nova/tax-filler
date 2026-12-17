@@ -220,6 +220,18 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Upload hardening (P08): document-service streams every upload (taxpayer documents and firm files) to ClamAV's clamd
+  # before anything parses it; a finding rejects the upload (`malware_detected`), no verdict (clamd down) answers 503
+  # `malware_scan_unavailable` and nothing is parsed (fail closed). Off, nothing is scanned (local development without
+  # clamd). On in every cluster environment through DOCUMENT_FLAGS_ENABLED (scripts/k8s-gen-overlays.mjs and
+  # overlays/local-vm). Targeting key is the document or firm file id. Removing it means scanning always.
+  document.malware_scan:
+    description: document-service scans every upload with ClamAV (clamd INSTREAM) before parsing it and refuses it when clamd gives no verdict
+    owner: documents
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
 
   # Firm workspace (AX12): insights-service's read models (Today counts; reports, planner and search in slice B); off,
   # every /v1 route of the service answers 404. Targeting key is the firm (token `ws`).

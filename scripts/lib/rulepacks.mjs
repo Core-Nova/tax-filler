@@ -31,6 +31,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { OVERLAY_DIR, flattenFiles } from './packflatten.mjs';
+import { languageProblems } from './packlanguages.mjs';
 
 export const PACKS_REL = 'services/tax-engine/src/main/resources/rulepacks';
 /**
@@ -454,6 +455,7 @@ function packProblems(root, key, baseManifestOf) {
   }
   return [
     ...headerProblems(root, key),
+    ...languageProblems(packDir(root, key), keyLabel(key)),
     ...snapshotProblems(root, key, manifest),
     ...currentProblems(root, key, manifest),
     ...baseProblems(key, manifest, baseManifestOf(key)),

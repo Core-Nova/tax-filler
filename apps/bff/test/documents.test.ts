@@ -312,7 +312,6 @@ describe('documents routes', () => {
     for (const payload of [
       { ...good, contentType: 'text/html' },
       { ...good, size: 0 },
-      { ...good, size: 21 * 1024 * 1024 },
       { ...good, filename: '' },
       { ...good, docTypeHint: '../etc' },
       { ...good, docTypeHint: 'UPPER' },
@@ -327,6 +326,19 @@ describe('documents routes', () => {
       payload: good,
     });
     expect(badCase.statusCode).toBe(404);
+    expect(filing.calls).toHaveLength(0);
+    expect(docs.calls).toHaveLength(0);
+  });
+
+  it('refuses a file past the upload limit with 413 before calling anything (P08)', async () => {
+    const payload = {
+      contentType: 'application/pdf',
+      size: 20 * 1024 * 1024 + 1,
+      filename: 'a.pdf',
+    };
+    const res = await app.inject({ method: 'POST', url: `${base}/documents`, headers, payload });
+    expect(res.statusCode).toBe(413);
+    expect(res.json().code).toBe('file_too_large');
     expect(filing.calls).toHaveLength(0);
     expect(docs.calls).toHaveLength(0);
   });

@@ -1950,7 +1950,10 @@ components:
             status: { type: string, enum: [failed, unknown, rejected] }
             reason:
               type: string
-              description: Includes unknown_document, rejected_by_checks, unreadable, object_missing, processing_error
+              description: >-
+                Includes unknown_document, rejected_by_checks, unreadable, object_missing, processing_error, and
+                malware_detected (P08: published at upload `complete` when ClamAV found something; status rejected,
+                ids only, no file content, name or signature)
     UserEvent:
       type: object
       required: [eventId, occurredAt, userId]

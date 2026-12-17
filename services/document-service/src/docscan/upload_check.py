@@ -7,12 +7,26 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import re
+import warnings
 import zlib
 from collections.abc import Iterator
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from PIL import Image
+
+from .content_check import (
+    ACTIVE,
+    check_pdf_syntax,
+    check_polyglot,
+    is_object_stream,
+    refuse_active_names,
+)
+from .upload_errors import UploadRejected
+
+__all__ = ["UploadRejected", "inspect_upload", "limit_decoders", "render_scale", "sniff_kind"]
 
 MAX_PIXELS = 64_000_000  # a 48 MP phone photo fits; 64 MP as BGR is about 190 MB
 MAX_RENDER_PIXELS = 25_000_000  # a PDF page is drawn at most this large (A4 at 200 DPI is 3.9 MP)
@@ -22,15 +36,11 @@ MAX_TOTAL_INFLATED = 800 * 1024 * 1024
 _FIRST_CHUNK = 1024  # most false "stream" markers fail here, so they cost next to nothing
 _CHUNK = 64 * 1024
 MAX_PAGE_POINTS = 14_400.0  # the PDF limit of 200 inches; a page past it is not a document
+# P08: a scanned 30-page PDF has a few hundred objects and streams, a text PDF a few thousand
+MAX_PDF_OBJECTS = 100_000
+MAX_PDF_STREAMS = 20_000
 _STREAM = re.compile(rb"stream\r?\n")
-
-
-class UploadRejected(ValueError):
-    """The file is not acceptable. ``code`` is the API problem code, ``message`` is safe to show."""
-
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code, self.message = code, message
+_OBJ = re.compile(rb"\d+\s+\d+\s+obj\b")
 
 
 def sniff_kind(data: bytes) -> str | None:
@@ -49,6 +59,7 @@ def inspect_upload(data: bytes, max_pages: int) -> tuple[str, int]:
     kind = sniff_kind(data)
     if kind is None:
         raise UploadRejected("unsupported_file_type", "The file is not a PDF, JPEG or PNG")
+    check_polyglot(data, kind)
     if kind == "pdf":
         return kind, _inspect_pdf(data, max_pages)
     _check_image_size(data)
@@ -66,12 +77,15 @@ def _check_image_size(data: bytes) -> None:
 
 
 def _inspect_pdf(data: bytes, max_pages: int) -> int:
+    _check_object_counts(data)
+    check_pdf_syntax(data)
     _check_inflation(data)
     try:
         pdf = pdfium.PdfDocument(data)
     except Exception as exc:  # pypdfium2 raises PdfiumError, and others on odd input
         raise UploadRejected("unreadable_file", "The PDF could not be read") from exc
     try:
+        _check_pdfium_active(pdf)
         pages = len(pdf)
         if pages < 1:
             raise UploadRejected("unreadable_file", "The PDF has no pages")
@@ -88,6 +102,22 @@ def _inspect_pdf(data: bytes, max_pages: int) -> int:
         pdf.close()
 
 
+def _check_object_counts(data: bytes) -> None:
+    """A PDF with more objects or streams than any real document is refused before parsing."""
+    if sum(1 for _ in _OBJ.finditer(data)) > MAX_PDF_OBJECTS:
+        raise UploadRejected("unreadable_file", "The PDF has too many objects")
+    if sum(1 for _ in _STREAM.finditer(data)) > MAX_PDF_STREAMS:
+        raise UploadRejected("unreadable_file", "The PDF has too many streams")
+
+
+def _check_pdfium_active(pdf: pdfium.PdfDocument) -> None:
+    """What pdfium itself finds: document-level JavaScript and attached files (P08)."""
+    if pdfium_c.FPDFDoc_GetJavaScriptActionCount(pdf.raw) > 0:
+        raise UploadRejected(*ACTIVE)
+    if pdfium_c.FPDFDoc_GetAttachmentCount(pdf.raw) > 0:
+        raise UploadRejected(*ACTIVE)
+
+
 def _check_page_size(pdf: pdfium.PdfDocument, index: int) -> None:
     width, height = pdf[index].get_size()
     if not (0 < width <= MAX_PAGE_POINTS and 0 < height <= MAX_PAGE_POINTS):
@@ -101,34 +131,47 @@ def _check_inflation(data: bytes) -> None:
     total = 0
     view = memoryview(data)
     for match in _STREAM.finditer(data):
-        total += _inflated_size(view[match.end() :])
+        sink: list[bytes] | None = [] if is_object_stream(data, match.start()) else None
+        total += _inflated_size(view[match.end() :], sink)
+        if sink:
+            refuse_active_names(b"".join(sink))
         if total > MAX_TOTAL_INFLATED:
             raise UploadRejected("unreadable_file", "The PDF expands to an unreasonable size")
 
 
-def _inflated_size(body: memoryview) -> int:
+def _inflated_size(body: memoryview, sink: list[bytes] | None = None) -> int:
     """Bytes the Flate stream at the start of ``body`` expands to; more than the per-stream cap is
     refused. What came out before an error counts too, since a PDF reader uses it (0 when it is
-    not Flate data)."""
+    not Flate data). ``sink`` collects the inflated bytes (object streams only)."""
     size = 0
     with contextlib.suppress(zlib.error):
         for piece in _inflated_pieces(body):
-            size += piece
+            size += len(piece)
+            if sink is not None:
+                sink.append(piece)
             if size > MAX_STREAM_INFLATED:
                 raise UploadRejected("unreadable_file", "The PDF expands to an unreasonable size")
     return size
 
 
-def _inflated_pieces(body: memoryview) -> Iterator[int]:
-    """Sizes of the inflated pieces, each at most 1 MiB, so that a bomb is never held in memory."""
+def _inflated_pieces(body: memoryview) -> Iterator[bytes]:
+    """The inflated pieces, each at most 1 MiB, so that a bomb is never held in memory."""
     inflater = zlib.decompressobj()
     start, step = 0, _FIRST_CHUNK
     while start < len(body) and not inflater.eof:
         pending: bytes | memoryview = body[start : start + step]
         start, step = start + step, _CHUNK
         while pending and not inflater.eof:
-            yield len(inflater.decompress(pending, _CHUNK * 16))
+            yield inflater.decompress(pending, _CHUNK * 16)
             pending = inflater.unconsumed_tail
+
+
+def limit_decoders() -> None:
+    """Decoders refuse what the header checks refuse (P08): Pillow raises past MAX_PIXELS (not only
+    warns), OpenCV's own image reader is held to the same count. Called in the scan child."""
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    warnings.simplefilter("error", Image.DecompressionBombWarning)
+    os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"] = str(MAX_PIXELS)
 
 
 def render_scale(width_pt: float, height_pt: float, dpi: int) -> float:

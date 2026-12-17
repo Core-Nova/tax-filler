@@ -651,8 +651,8 @@ export interface paths {
          * Finish an upload: the bytes are in the object store
          * @description Call after the PUT to the address `upload` returned. The file must be the contact's own upload for this client
          *     group, request and item (else 404, nothing completed); document-service then checks the bytes (the file becomes
-         *     `received`, or `rejected` with 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or
-         *     `too_many_pages`) and publishes `document.received`, which work-service files against the request item.
+         *     `received`, or `rejected` with 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file`,
+         *     `too_many_pages`, `malware_detected`, `polyglot_file` or `active_content`, P08) and publishes `document.received`, which work-service files against the request item.
          *     Repeating the call is harmless.
          */
         post: operations["portalRequestItemUploadComplete"];
@@ -1143,9 +1143,9 @@ export interface components {
         };
         PenaltyRule: {
             ruleKey: string;
+            /** @description The rule's title from the pack's `deadlines.yaml`, a LocalText (language tag to text, CY19) */
             title: null | {
-                bg: string;
-                en: string;
+                [key: string]: string;
             };
             period: string;
             due: string;

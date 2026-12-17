@@ -1,8 +1,9 @@
 package bg.taxfiller.engine.rules
 
-import bg.taxfiller.engine.Text
+import bg.taxfiller.engine.LocalTextJson
 import bg.taxfiller.engine.file
 import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import java.math.BigDecimal
@@ -25,7 +26,7 @@ data class DueRule(
  */
 data class DeadlineRule(
     val key: String,
-    val title: Text,
+    val title: LocalText,
     val period: String,
     val quarters: List<Int>? = null,
     val due: DueRule,
@@ -116,7 +117,6 @@ data class DeadlinePack(
         penaltyKeys: Set<String>,
     ) {
         require(KEY.matches(rule.key)) { "deadline key '${rule.key}' is not snake_case" }
-        require(rule.title.bg.isNotBlank() && rule.title.en.isNotBlank()) { "deadline ${rule.key} needs both titles" }
         require(rule.legalRef.isNotBlank()) { "deadline ${rule.key} needs a legalRef" }
         require(rule.period in PERIODS) { "deadline ${rule.key}: unknown period '${rule.period}' (${PERIODS.sorted()})" }
         require(rule.quarters == null || rule.period == QUARTER) { "deadline ${rule.key}: quarters only with period quarter" }
@@ -191,7 +191,7 @@ data class DeadlinePack(
 
         /** The catalogue key pattern of practice-service services (`serviceKey`). */
         private val SERVICE_KEY = Regex("^[a-z][a-z0-9_]{1,39}$")
-        private val mapper = ObjectMapper().registerKotlinModule()
+        private val mapper = ObjectMapper().registerKotlinModule().registerModule(LocalTextJson.module)
 
         private fun requireUnique(
             what: String,

@@ -1,4 +1,4 @@
-import type { Case, Localized } from '@taxfiller/api-types';
+import type { Case, LocalText as ContractLocalText } from '@taxfiller/api-types';
 
 /** Shapes of the question contract (contracts/questions/README.md). */
 export type KnownQuestionType =
@@ -7,7 +7,8 @@ export type KnownQuestionType =
 /** Unknown strings are allowed on purpose: the renderer falls back to a text field. */
 export type QuestionType = KnownQuestionType | (string & {});
 
-export type LocalText = Localized;
+/** A server text per language (contract `LocalText`, CY19); show it with `localText` (interview/logic.ts). */
+export type LocalText = ContractLocalText;
 
 export interface Option {
   value: string;

@@ -413,3 +413,38 @@ test('the repository: XT is a test pack only, and every pack passes the header c
   assert.ok(packKeys(repo, TEST_PACKS_REL).some((key) => key.country === 'XT'));
   assert.ok(!packKeys(repo).some((key) => isFictionalCountry(key.country)));
 });
+
+test('every text of a pack has its default language and only declared ones (CY19 LocalText)', () => {
+  const { root, dir, done } = fixture();
+  try {
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.1', { languages: '[qaa, en]' }));
+    writeFileSync(
+      join(dir, 'messages.yaml'),
+      [
+        "ok: { qaa: '[[Tax]]', en: 'Tax' }",
+        "default_only: { qaa: '[[Tax]]' }",
+        "no_default: { en: 'Tax' }",
+        "undeclared: { qaa: '[[Tax]]', en: 'Tax', bg: 'Данък' }",
+        'nested: { a: [ { label: { qaa: "[[A]]", en: " " } } ] }',
+        "adapter: { id: xt, range: '^1' }",
+      ].join('\n') + '\n',
+    );
+    assert.deepEqual(verify(root), [
+      "XT/2031: messages.yaml no_default has no text in the pack's default language qaa",
+      'XT/2031: messages.yaml undeclared has a text in bg, which the pack does not declare',
+      'XT/2031: messages.yaml nested.a[0].label has a blank text in en',
+    ]);
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.1', { languages: '[English]' }));
+    assert.match(verify(root).join('\n'), /languages must be a list of BCP-47 language tags/);
+  } finally {
+    done();
+  }
+});
+
+test('the repository: every pack text is in its pack languages (CY19)', () => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const problems = verify(repo).filter((p) =>
+    /default language|does not declare|blank text|BCP-47/.test(p),
+  );
+  assert.deepEqual(problems, []);
+});

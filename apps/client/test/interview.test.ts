@@ -250,6 +250,14 @@ describe('schema, text and progress helpers', () => {
     expect(localText({ bg: '', en: 'yes' }, 'bg')).toBe('yes');
     expect(localText(undefined, 'bg')).toBe('');
   });
+  it('localText takes any language map of the pack: the app language, else English, else the first (CY19)', () => {
+    // XT, the fictional test country: its own language qaa first, English second, no Bulgarian
+    expect(localText({ qaa: '[[Income]]', en: 'Income' }, 'bg')).toBe('Income');
+    expect(localText({ qaa: '[[Income]]', en: 'Income' }, 'en')).toBe('Income');
+    expect(localText({ qaa: '[[Income]]' }, 'bg')).toBe('[[Income]]');
+    expect(localText({ bg: 'Доходи' }, 'en')).toBe('Доходи');
+    expect(localText(null, 'en')).toBe('');
+  });
   it('progressPercent is clamped and safe on zero', () => {
     expect(progressPercent({ answered: 6, total: 17 })).toBe(35);
     expect(progressPercent({ answered: 0, total: 0 })).toBe(0);

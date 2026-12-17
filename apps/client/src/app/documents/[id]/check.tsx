@@ -21,6 +21,7 @@ import {
 } from '../../../documents/logic';
 import type { Proposal, ProposalField } from '../../../documents/types';
 import { currencyLabel, localText } from '../../../interview/logic';
+import type { LocalText } from '../../../interview/types';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { breakpoints, fixed, radius, size, space } from '../../../theme/tokens';
 
@@ -50,7 +51,7 @@ export default function CheckValuesScreen() {
   const [banner, setBanner] = useState<string | undefined>(undefined);
   const [currency, setCurrency] = useState('EUR');
   const [overridden, setOverridden] = useState(false);
-  const [docTitle, setDocTitle] = useState<{ bg: string; en: string } | null>(null);
+  const [docTitle, setDocTitle] = useState<LocalText | null>(null);
   const caseRef = useRef<{ id: string; version: number } | undefined>(undefined);
 
   const open = useCallback(async () => {

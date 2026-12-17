@@ -1,6 +1,6 @@
 package bg.taxfiller.engine.model
 
-import bg.taxfiller.engine.Text
+import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.databind.JsonSerializer
 import com.fasterxml.jackson.databind.SerializerProvider
@@ -42,7 +42,7 @@ data class Issue(
     val severity: Severity,
     val code: String,
     val refs: List<String>,
-    val text: Text,
+    val text: LocalText,
 )
 
 enum class MissingKind { QUESTION, DOCUMENT, DETAIL }
@@ -51,6 +51,6 @@ enum class MissingKind { QUESTION, DOCUMENT, DETAIL }
 data class Missing(
     val kind: MissingKind,
     val key: String,
-    val reason: Text,
+    val reason: LocalText,
     val refs: List<String>,
 )

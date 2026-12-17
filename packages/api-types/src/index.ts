@@ -38,7 +38,10 @@ export type Problem = Schemas['Problem'];
 export type DenyReason = Schemas['DenyReason'];
 /** The `code` of a 403: a deny reason or the BFF's own `csrf_token_invalid`. */
 export type ForbiddenCode = Schemas['ForbiddenCode'];
-export type Localized = Schemas['Localized'];
+/** A server text per language (CY19): BCP-47 tag to text, in the rule pack's languages (`bg` and `en` for BG). */
+export type LocalText = Schemas['LocalText'];
+/** @deprecated The name before CY19; use {@link LocalText}. */
+export type Localized = LocalText;
 export type EditTarget = Schemas['EditTarget'];
 export type Case = Schemas['Case'];
 /** The jurisdictions a person may start a return in, and the default (`GET /api/v1/jurisdictions`, CY17). */

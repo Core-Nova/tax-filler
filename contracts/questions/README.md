@@ -53,6 +53,18 @@ applicable question, not a valid key, or a question that is not reachable yet (i
 be true while an earlier question is shown). After the user answers, the server's normal next step
 continues; the client keeps no history of its own.
 
+## Texts: `LocalText` (CY19)
+
+Every text the server sends from a pack (questions, options, blocks, outcomes, documents and their fields, issues,
+missing reasons, steps, form row labels, deadline titles) is a `LocalText`: an object from BCP-47 language tag to text,
+`{"bg": "…", "en": "…"}` (OpenAPI component `LocalText` in tax-engine.yaml, filing.yaml and bff.yaml;
+libs/jurisdiction `LocalText`). Its languages are the pack's (`languages` of the pack header, the default first): every
+text has the default one and no undeclared one, checked by tax-engine at start and by `pnpm rulepacks:check`. A
+Bulgarian pack sends `bg` and `en`, the shape these texts always had, so nothing changed for BG. The BFF passes texts
+through; the client shows the app's language, else English, else the first language the text has (`localText`,
+apps/client `interview/logic.ts`). XT, the fictional test country, declares `[qaa, en]` and proves a language the app
+does not have.
+
 ## Question
 
 | Field         | Type                                   | Notes                                                                                |
@@ -60,14 +72,14 @@ continues; the client keeps no history of its own.
 | `key`         | string                                 | Stable id; answers are stored under it                                               |
 | `block`       | string                                 | Section the question belongs to                                                      |
 | `type`        | string                                 | One of the types below; unknown values must be handled (fallback)                    |
-| `text`        | `{bg, en}`                             | The question                                                                         |
-| `help`        | `{bg, en}`?                            | "Why do we ask?" text                                                                |
-| `placeholder` | `{bg, en}`?                            | Hint inside an empty field                                                           |
-| `options`     | `[{value, label:{bg,en}, exclusive?}]` | Only for SINGLE and MULTI                                                            |
+| `text`        | `LocalText`                            | The question                                                                         |
+| `help`        | `LocalText`?                           | "Why do we ask?" text                                                                |
+| `placeholder` | `LocalText`?                           | Hint inside an empty field                                                           |
+| `options`     | `[{value, label:LocalText, exclusive?}]` | Only for SINGLE and MULTI                                                          |
 | `min`, `max`  | number?                                | Bounds for MONEY, NUMBER, PERCENT                                                    |
 | `kinds`       | `["EGN"\|"LNCH"\|"EIK"]`?          | Only for IDENTIFIER: the accepted kinds, all three when absent |
 | `maxLength`   | number?                                | For TEXT, default 500                                                                |
-| `guide`       | `{bg, en}`?                            | The guide's own line above the question; additive, the app shows nothing when absent |
+| `guide`       | `LocalText`?                           | The guide's own line above the question; additive, the app shows nothing when absent |
 
 ## Types and the answer value each sends
 
@@ -244,7 +256,7 @@ no label, a `choice` field falls back to a text field by the fallback rule).
 | --- | -- | ------- |
 | `repeatable: true` | document type | More documents than `count` may be added. Sent to the app in `RequiredDocument.repeatable`. Today: `sb_45_1`, `notary_deed`, `broker_statement`, `donation` |
 | `labelField: <field key>` | document type | The text field whose value names one document in a list: `employer_name`, `property_name`, `instrument`, `recipient_name`. Must be a `text` field of the same type; tax-engine fails at startup otherwise. Sent as `RequiredDocument.labelField` |
-| `type: choice` + `options: [{value, label:{bg,en}}]` | field | A field with a fixed list of values. `options` belong to `choice` fields only and `choice` needs them (distinct values, both languages). filing-service refuses a value outside the list with `invalid_choice` |
+| `type: choice` + `options: [{value, label:LocalText}]` | field | A field with a fixed list of values. `options` belong to `choice` fields only and `choice` needs them (distinct values, labels in the pack's languages). filing-service refuses a value outside the list with `invalid_choice` |
 
 The `donation` type: `recipient_class` (`choice`: `low` up to 5%, `mid` up to 15%, `high` up to 50% of the
 annual base, required), `amount` (money, required), `recipient_name` (text, optional, the label). The

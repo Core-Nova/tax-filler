@@ -156,6 +156,30 @@ services:
     volumes:
       - ./infra/mock-oidc/config.json:/config/config.json:ro
 
+  # Malware scan of uploads (P08): document-service streams each upload to clamd (INSTREAM) before parsing it while
+  # the flag document.malware_scan is on. Not part of `pnpm infra:up` (it holds about 1.2 GB of signatures in
+  # memory); start it with
+  #   docker compose --profile clamav up -d --wait clamav      (inside the VM; the first start takes a minute)
+  # and run document-service with CLAMD_HOST=localhost DOCUMENT_FLAGS_ENABLED=document.malware_scan. The image ships
+  # the signatures and freshclam keeps them current in the volume. clamd's stream limit stays above the 20 MB upload cap.
+  clamav:
+    profiles: ['clamav']
+    image: clamav/clamav:1.5.5
+    environment:
+      CLAMD_CONF_StreamMaxLength: 25M
+      CLAMD_CONF_MaxScanSize: 100M
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+    ports:
+      - '${CLAMD_PORT:-3310}:3310'
+    volumes:
+      - clamdata:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
@@ -171,3 +195,4 @@ volumes:
   pgdata:
   natsdata:
   s3data:
+  clamdata:

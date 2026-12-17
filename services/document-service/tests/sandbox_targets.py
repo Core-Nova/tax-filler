@@ -4,8 +4,10 @@ file's content, so one target can hang, crash or use memory on demand."""
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 from docscan.ocr import OcrError
@@ -69,3 +71,32 @@ def scan_or_misbehave(data: bytes, filename: str = "", tax_year: int | None = No
     if b"% slow-now" in data:
         time.sleep(1.5)
     return scan(data, filename, tax_year=tax_year)
+
+
+def probe(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
+    """P08: what the child may do. ``net`` and ``exec`` answer the exception type they meet,
+    ``tmp`` writes a file to the temporary directory and answers its folder and the files there,
+    ``pixels`` answers the decoder limits."""
+    command = data.decode()
+    if command == "net":
+        return _attempt(lambda: socket.create_connection(("127.0.0.1", 9), timeout=1))
+    if command == "dns":
+        return _attempt(lambda: socket.getaddrinfo("example.invalid", 80))
+    if command == "exec":
+        return _attempt(lambda: subprocess.run(["git", "--version"], check=False))
+    if command == "tmp":
+        with tempfile.NamedTemporaryFile(delete=False) as fh:
+            fh.write(b"x")
+        folder = os.path.dirname(fh.name)
+        return folder, sorted(os.listdir(folder))
+    from PIL import Image
+
+    return Image.MAX_IMAGE_PIXELS, os.environ.get("OPENCV_IO_MAX_IMAGE_PIXELS")
+
+
+def _attempt(action: object) -> str:
+    try:
+        action()  # type: ignore[operator]
+    except Exception as exc:
+        return type(exc).__name__
+    return "allowed"

@@ -52,12 +52,16 @@ Found by building XT (CY21). Two were bugs of country neutrality and were fixed 
 
 The others need a change of a service or a contract before a real second country, and are left as they are:
 
-1. **Texts are `{ bg, en }`, not language maps.** Questions, blocks, outcomes, documents and deadlines (tax-engine `Text`,
-   the questions contract) demand a Bulgarian and an English text whatever the pack's `languages` say; XT repeats its
-   English text under `bg`. Planned as CY19 (LocalText becomes a language map); `NeutralMapper` maps adapter texts to
-   `{bg, en}` the same way.
-2. **Core wording in Bulgarian.** tax-engine's `/missing` writes "Няма отговор на въпроса: …" and "Липсва документ: …"
-   for every country (`ComputationService`); they belong in the pack's messages.
+1. ~~**Texts are `{ bg, en }`, not language maps.**~~ Fixed by CY19: every text of packs, adapters and contracts is a
+   `LocalText` (BCP-47 tag → text) in the pack's declared languages, the default in each (tax-engine at start,
+   `pnpm rulepacks:check`); XT declares `[qaa, en]` and its texts reach the API in `qaa` (`XtCountryTest`). Left: the BG
+   adapter's printed form is bilingual by design (Bulgarian and English side by side, `print/`), and the client's own
+   screens have two languages, so a text in a third one is shown in English (the fallback rule).
+2. **Core wording in Bulgarian and English only.** tax-engine's `/missing` puts "Няма отговор на въпроса: …" /
+   "No answer to the question: …" and "Липсва документ: …" / "A document is missing: …" before the pack's text, per
+   language of the text; a language without such wording gets the English one (`ComputationService`). The wording
+   belongs in the pack's messages. filing-service's own missing details (name, personal number, address, IBAN) are
+   `bg` and `en` texts of its own as well (gap 9).
 3. **Document field types are Bulgarian.** `documents.yaml` field types are a closed set with `egn` and `eik`
    (`DocumentRules.FIELD_TYPES`); there is no `personal_id` or `company_id`, so a country cannot type an identifier
    field of its own documents (XT's wage statement types its employee number only in the scanner template, where the

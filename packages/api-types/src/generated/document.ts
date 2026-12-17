@@ -93,8 +93,8 @@ export interface paths {
          * Register a firm file and get a pre-signed upload URL
          * @description The record is `uploading` until `complete`. A retry with the same `Idempotency-Key` gives the same file (with a
          *     fresh URL while it waits); the same key with another body is 422 `idempotency_key_reused`. A portal contact's
-         *     file is `source: portal` and `shared: true`. 422 `unsupported_content_type` (PDF, JPEG, PNG only) or
-         *     `file_too_large` (20 MB).
+         *     file is `source: portal` and `shared: true`. 422 `unsupported_content_type` (PDF, JPEG, PNG only; also a `name`
+         *     whose extension is another accepted type or one that runs or renders, P08); 413 `file_too_large` (past 20 MB).
          */
         post: operations["createFile"];
         delete?: never;
@@ -145,7 +145,10 @@ export interface paths {
          * Check the uploaded bytes of a firm file (idempotent)
          * @description `to_sort` without a kind, else `received`; a file for a request item publishes `document.received`. Calling it
          *     again returns the file as it is. 422 (the file becomes `rejected` and its object is deleted): `size_mismatch`,
-         *     `unsupported_file_type`, `unreadable_file`, `too_many_pages`; again on a rejected file repeats the reason.
+         *     `unsupported_file_type`, `unreadable_file`, `too_many_pages`, and (P08) `malware_detected`, `polyglot_file`,
+         *     `active_content` (as for documents); 413 `file_too_large` (the stored object is past the limit, rejected
+         *     unread); again on a rejected file repeats the reason. 503 `malware_scan_unavailable`: the malware scan gave no
+         *     verdict, nothing was read, the file stays `uploading`; call complete again shortly.
          */
         post: operations["completeFile"];
         delete?: never;
@@ -348,7 +351,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor; jurisdiction_not_supported (CY01: reserved for a `country` no scanner serves, CY14; not returned yet). */
+            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, malware_detected, polyglot_file, active_content, malware_scan_unavailable, queue_unavailable, not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor; jurisdiction_not_supported (CY01: reserved for a `country` no scanner serves, CY14; not returned yet). */
             code: string;
             detail?: string;
             requestId?: string;
@@ -383,7 +386,7 @@ export interface components {
              *     characters) and the service answers 400 `unsupported_content_type` for anything else.
              */
             contentType: string;
-            /** @description Bytes. Must be between 1 and 20971520 (20 MB), else 400 `file_too_large`. */
+            /** @description Bytes. Must be between 1 and 20971520 (20 MB), else `file_too_large` (400 for 0, 413 above). */
             size: number;
             filename: string;
         };
@@ -791,7 +794,7 @@ export interface operations {
                     "application/json": components["schemas"]["UploadTicket"];
                 };
             };
-            /** @description `validation_failed` (field list in `errors`), `unsupported_content_type` or `file_too_large` */
+            /** @description `validation_failed` (field list in `errors`), `unsupported_content_type` (also for a `filename` whose extension is another accepted type or a type that runs or renders, such as `.html`, `.svg`, `.exe`, `.zip`; P08) or `file_too_large` (a size of 0) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -802,6 +805,15 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            /** @description `file_too_large`: the declared size is past the upload limit (20 MB; P08) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -841,9 +853,26 @@ export interface operations {
                 };
             };
             /**
+             * @description `file_too_large`: the stored object is past the upload limit; it is refused from its size alone, without
+             *     being read, and deleted (the document becomes `rejected`).
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
              * @description The object is not acceptable and was deleted (the document becomes `rejected`). Codes:
-             *     `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages`. Calling
-             *     `complete` again on a rejected document repeats the stored reason (or `rejected`).
+             *     `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages`, and (P08)
+             *     `malware_detected` (ClamAV found something; `document.failed` with status `rejected` and this
+             *     reason is published, ids only), `polyglot_file` (the bytes are also another kind of file, such as a
+             *     PDF or picture that is also a ZIP or JAR, markup a browser would render, or data appended after the
+             *     end of a PDF or PNG), `active_content` (a PDF with JavaScript, launch or submit actions, embedded
+             *     files, RichMedia or XFA). Calling `complete` again on a rejected document repeats the stored
+             *     reason (or `rejected`).
              */
             422: {
                 headers: {
@@ -853,7 +882,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `queue_unavailable`: call complete again; or `audit_unavailable` (see AuditUnavailable) */
+            /** @description `queue_unavailable`: call complete again; `malware_scan_unavailable` (P08): the malware scan is on and gave no verdict, nothing was read and the document stays `awaiting_upload`: call complete again shortly; or `audit_unavailable` (see AuditUnavailable) */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1019,6 +1048,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
@@ -1150,8 +1180,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
-            /** @description `queue_unavailable` (document.received could not be published; call complete again) or `audit_unavailable` */
+            /** @description `queue_unavailable` (document.received could not be published; call complete again), `malware_scan_unavailable` (P08) or `audit_unavailable` */
             503: {
                 headers: {
                     [name: string]: unknown;

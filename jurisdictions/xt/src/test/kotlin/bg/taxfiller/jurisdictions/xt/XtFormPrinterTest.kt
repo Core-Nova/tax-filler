@@ -42,17 +42,17 @@ class XtFormPrinterTest {
         )
 
     @Test
-    fun `the PDF has the pack's title, footer and file name and the rows in XTS`() {
+    fun `the PDF has the pack's title, footer and file name in its default language (qaa) and the rows in XTS`() {
         printer.detailSources(snapshot()).shouldBeEmpty()
         val printed = printer.print(pack, request(snapshot()))
         printed.fileName shouldBe "xt-return-2026.pdf"
         val text = Loader.loadPDF(printed.bytes).use { PDFTextStripper().getText(it) }
-        text shouldContain "XT annual return 2026 (fictional test country)"
+        text shouldContain "[[XT annual return 2026 (fictional test country)]]"
         text shouldContain "Test document of a fictional country. Not a tax return."
         text shouldContain "page 1 / 1"
         text shouldContain "XTS 12,345.00"
         text shouldContain "XTS 1,234.50"
-        Loader.loadPDF(printed.bytes).use { it.documentInformation.title } shouldBe "XT return 2026"
+        Loader.loadPDF(printed.bytes).use { it.documentInformation.title } shouldBe "[[XT return 2026]]"
     }
 
     @Test

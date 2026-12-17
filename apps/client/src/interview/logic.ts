@@ -241,9 +241,14 @@ export function isSupportedSchema(step: Pick<Step, 'schemaVersion'>): boolean {
   return step.schemaVersion <= SUPPORTED_SCHEMA_VERSION;
 }
 
-export function localText(text: LocalText | undefined, lang: 'bg' | 'en'): string {
+/**
+ * A server text (contract `LocalText`, CY19: language tag to text, in the rule pack's languages) in the app's
+ * language: that language, else English, else the first language the text has (a pack of another country may have
+ * neither of the app's two).
+ */
+export function localText(text: LocalText | null | undefined, lang: 'bg' | 'en'): string {
   if (!text) return '';
-  return text[lang] || text.bg || text.en || '';
+  return text[lang] || text.en || Object.values(text).find((value) => value) || '';
 }
 
 /** Percentage of questions answered, 0 to 100. */

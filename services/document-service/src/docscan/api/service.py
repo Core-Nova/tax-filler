@@ -17,10 +17,11 @@ from PIL import Image
 from docscan.adapters import current_adapter
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
+from docscan.malware import MalwareScanUnavailable
 from docscan.packs import pack_template_files
 from docscan.pagepng import to_png as _png
 from docscan.pipeline import sniff
-from docscan.upload_check import UploadRejected, inspect_upload, render_scale
+from docscan.upload_check import render_scale
 
 from .audit import DecisionAuditor
 from .auth import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
@@ -31,10 +32,11 @@ from .logs import ctx
 from .problems import ProblemError, conflict, invalid, not_found
 from .revoked import RevokedGrantCache
 from .storage import ObjectMissingError, Storage
+from .uploads import ALLOWED_TYPES, StoredUpload, UploadInspector, name_refused
 
 log = logging.getLogger("docscan.service")
 
-ALLOWED_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpeg", "image/png": "png"}
+MALWARE_DETECTED = "malware_detected"
 PAGE_DPI = 150
 DOC_TYPE_HINT_MAX = 64
 
@@ -105,6 +107,7 @@ class DocumentService:
     ):
         self.s, self.db, self.storage, self.bus, self.audit = settings, db, storage, bus, audit
         self.revoked = revoked
+        self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
 
     def _revoked_ids(self) -> frozenset[str]:
         return self.revoked.ids() if self.revoked is not None else frozenset()
@@ -165,13 +168,17 @@ class DocumentService:
         type_hint: str | None,
         content_type: str,
         size: int,
+        filename: str | None = None,
     ) -> dict[str, Any]:
         case = Resource("case", case_id, principal.subject, tax_year)
         self._require_scope(principal, DOCUMENTS_WRITE, case)
-        if content_type not in ALLOWED_TYPES:
+        if content_type not in ALLOWED_TYPES or name_refused(filename, content_type):
             raise invalid("unsupported_content_type", "Only PDF, JPEG and PNG are accepted")
-        if size <= 0 or size > self.s.max_bytes:
-            raise invalid("file_too_large", "The file is larger than 20 MB")
+        if size <= 0:
+            raise invalid("file_too_large", "The file is empty")
+        if size > self.s.max_bytes:
+            too_large = self.uploads.too_large()
+            raise ProblemError(too_large.status, too_large.code, too_large.message)
         doc = self.db.insert_document(
             owner_id=principal.subject,
             case_id=case_id,
@@ -194,38 +201,35 @@ class DocumentService:
 
     # ---------------------------------------------------------------- complete
     def validate_upload(self, doc: dict[str, Any]) -> int:
-        """Check the stored object. Returns the page count; raises ProblemError (and rejects the
-        document, deleting the object) when it is not acceptable."""
-        key = doc["storage_key"]
+        """Check the stored object (``UploadInspector``). Returns the page count; raises
+        ProblemError (and rejects the document, deleting the object) when it is not acceptable,
+        503 ``malware_scan_unavailable`` (the document keeps waiting) when the scan has no
+        verdict."""
+        upload = StoredUpload(doc["storage_key"], doc["size"], doc["content_type"], str(doc["id"]))
         try:
-            head = self.storage.head(key)
+            pages, problem = self.uploads.inspect(upload)
         except ObjectMissingError:
             raise conflict("upload_missing", "The file has not been uploaded") from None
-        problem: tuple[str, str] | None = None
-        size = int(head["ContentLength"])
-        pages = 1
-        if size != doc["size"] or size > self.s.max_bytes:
-            problem = ("size_mismatch", "The uploaded file does not match the declared size")
-        else:
-            try:
-                kind, pages = inspect_upload(self.storage.get(key), self.s.max_pages)
-            except UploadRejected as exc:
-                problem = (exc.code, exc.message)
-            else:
-                if ALLOWED_TYPES.get(doc["content_type"]) != kind:
-                    problem = ("unsupported_file_type", "The file is not a PDF, JPEG or PNG")
+        except MalwareScanUnavailable:
+            log.warning("malware scan unavailable", extra=ctx(documentId=str(doc["id"])))
+            raise ProblemError(503, "malware_scan_unavailable", "Try again shortly") from None
         if problem:
-            self.db.transition(doc["id"], "rejected", failure_reason=problem[0])
+            self.db.transition(doc["id"], "rejected", failure_reason=problem.code)
             self.storage.delete_prefix(self.storage.document_prefix(doc["owner_id"], doc["id"]))
-            log.info("upload rejected", extra=ctx(documentId=str(doc["id"]), reason=problem[0]))
-            raise ProblemError(422, problem[0], problem[1])
+            log.info("upload rejected", extra=ctx(documentId=str(doc["id"]), reason=problem.code))
+            raise ProblemError(problem.status, problem.code, problem.message)
         return pages
 
     async def complete(self, principal: Principal, doc_id: str) -> dict[str, Any]:
         doc = await to_thread.run_sync(self._load, principal, doc_id, DOCUMENTS_WRITE)
         status = doc["status"]
         if status == "awaiting_upload":
-            pages = await to_thread.run_sync(self.validate_upload, doc)
+            try:
+                pages = await to_thread.run_sync(self.validate_upload, doc)
+            except ProblemError as exc:
+                if exc.code == MALWARE_DETECTED:
+                    await self._publish_rejected(doc, principal, MALWARE_DETECTED)
+                raise
             self.db.transition(doc["id"], "uploaded", from_=("awaiting_upload",), page_count=pages)
             status = "uploaded"
         elif status == "rejected":
@@ -259,6 +263,30 @@ class DocumentService:
         except Exception as exc:
             log.error("could not enqueue scan", extra=ctx(documentId=str(doc["id"])))
             raise ProblemError(503, "queue_unavailable", "Try again shortly") from exc
+
+    async def _publish_rejected(
+        self, doc: dict[str, Any], principal: Principal, reason: str
+    ) -> None:
+        """``document.failed`` (status ``rejected``) for a refused upload: ids and the reason only,
+        never the file, its name or what the scanner found. A failed publish is logged; the
+        document is rejected either way."""
+        if self.bus is None:
+            return
+        event = {
+            "documentId": str(doc["id"]),
+            "ownerId": doc["owner_id"],
+            "caseId": doc["case_id"],
+            "taxYear": doc["tax_year"],
+            "actorId": principal.audit_actor,
+            "status": "rejected",
+            "reason": reason,
+        }
+        try:
+            await self.bus.publish(
+                self.s.event_subject("failed"), event, msg_id=f"failed:{doc['id']}:upload"
+            )
+        except Exception:
+            log.warning("could not publish document.failed", extra=ctx(documentId=str(doc["id"])))
 
     # ---------------------------------------------------------------- read
     def public_view(self, doc: dict[str, Any], include_fields: bool = True) -> dict[str, Any]:

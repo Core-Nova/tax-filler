@@ -62,8 +62,15 @@ class Settings:
     upload_url_ttl: int = 600
     # download links in the data export (M14): short-lived, one object, GET only
     export_url_ttl: int = 900
-    max_bytes: int = 20 * MB
+    max_bytes: int = field(default_factory=lambda: int(_env("UPLOAD_MAX_BYTES", str(20 * MB))))
     max_pages: int = 30
+    # P08: ClamAV's clamd (INSTREAM over TCP), used while the flag document.malware_scan is on.
+    # clamd's StreamMaxLength must be above max_bytes (docker-compose and the cluster set 25M).
+    clamd_host: str = field(default_factory=lambda: _env("CLAMD_HOST", "localhost"))
+    clamd_port: int = field(default_factory=lambda: int(_env("CLAMD_PORT", "3310")))
+    clamd_timeout_seconds: float = field(
+        default_factory=lambda: float(_env("CLAMD_TIMEOUT_SECONDS", "30"))
+    )
     max_deliveries: int = 5
     stale_upload_seconds: int = 3600
     stuck_after_seconds: int = 120

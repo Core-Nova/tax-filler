@@ -19,9 +19,21 @@ patches:
           "value": "taxfiller-staging"
         }
       ]
+  - target: { kind: NetworkPolicy, name: allow-document-service-to-clamav }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name",
+          "value": "taxfiller-staging"
+        }
+      ]
   - target: { kind: StatefulSet }
     patch: |-
       {"apiVersion":"v1","kind":"StatefulSet","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-staging"}}}}
+  - target: { kind: Deployment }
+    patch: |-
+      {"apiVersion":"v1","kind":"Deployment","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-staging"}}}}
   - target: { kind: Job }
     patch: |-
       {"apiVersion":"v1","kind":"Job","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-staging"}}}}

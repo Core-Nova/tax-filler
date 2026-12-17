@@ -21,8 +21,14 @@ Design: "Countries, years and accounts" in the design document (sections "Archit
 | `JurisdictionRegistry`           | Discovers modules with `java.util.ServiceLoader`, keyed by country and tax year; immutable after load                                                                                                                                                                            |
 
 Rules of the interface layer: money is `BigDecimal`, its currency comes from the pack header (`PackHeader.currency`,
-`Computation.currency`), never from code; texts are `LocalText` (language → text, the pack lists its languages); no
-country-specific names or rules appear here.
+`Computation.currency`), never from code; texts are `LocalText` (BCP-47 language tag → text, the pack lists its
+languages, the default first; CY19); no country-specific names or rules appear here.
+
+`LocalText` is the one text type of packs, adapters and contracts (OpenAPI component `LocalText`, the map itself on the
+wire): `inLanguage(language, packLanguages)` resolves by the fallback rule (the language asked for, English, the pack's
+default, the first it has); `problems(where, packLanguages)` lists what breaks the pack rule (the default language
+missing or blank, an undeclared language, a blank text), which tax-engine applies at start and `pnpm rulepacks:check`
+before a commit. This library reads no JSON: tax-engine's `LocalTextJson` module writes and reads it.
 
 ## Adding an adapter
 

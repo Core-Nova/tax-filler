@@ -1,3 +1,6 @@
+import { localTextOf } from './localText.js';
+import type { LocalText } from '../models/finish.js';
+
 /**
  * The penalty view (AF42): the deadlines of a tax year's rule pack with the fine of each rule. tax-engine's answer
  * holds `deadlines` (each names its fine by key) and `penalties`; amounts the pack does not know are `null` and the
@@ -7,7 +10,8 @@ type Row = Record<string, unknown>;
 
 export interface PenaltyRule {
   ruleKey: string;
-  title: { bg: string; en: string } | null;
+  /** The pack's LocalText (language tag to text, CY19), passed as it is. */
+  title: LocalText | null;
   period: string;
   due: string;
   legalRef: string | null;
@@ -32,8 +36,7 @@ const isRow = (value: unknown): value is Row => typeof value === 'object' && val
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 function titleOf(value: unknown): PenaltyRule['title'] {
-  if (!isRow(value)) return null;
-  return { bg: text(value.bg) ?? '', en: text(value.en) ?? '' };
+  return localTextOf(value);
 }
 
 function penaltyOf(row: Row | undefined): PenaltyRule['penalty'] {

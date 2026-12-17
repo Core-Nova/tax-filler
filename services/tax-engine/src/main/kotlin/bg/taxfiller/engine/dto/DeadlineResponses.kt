@@ -1,7 +1,7 @@
 package bg.taxfiller.engine.dto
 
-import bg.taxfiller.engine.Text
 import bg.taxfiller.engine.model.MoneySerializer
+import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.databind.annotation.JsonSerialize
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -13,7 +13,7 @@ import java.time.LocalDate
  */
 data class DeadlineItem(
     val ruleKey: String,
-    val title: Text,
+    val title: LocalText,
     val serviceKeys: List<String>,
     val entityKinds: List<String>,
     val period: String,

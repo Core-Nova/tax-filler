@@ -17,8 +17,8 @@ from docscan.api.bus import Bus
 from docscan.api.config import Settings
 from docscan.api.logs import ctx
 from docscan.api.problems import ProblemError, not_found
-from docscan.api.service import ALLOWED_TYPES
 from docscan.api.storage import ObjectMissingError, Storage
+from docscan.api.uploads import UploadInspector
 from docscan.records import (
     decode_cursor,
     encode_cursor,
@@ -32,7 +32,7 @@ from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
 from .mapper import EDITABLE, file_data, lock_of, to_envelope
 from .model import BOOKED, FILES, RECEIVED, REJECTED, TO_SORT, UPLOADING, Activity, FileQuery
 from .repository import FileRepository
-from .upload import inspect
+from .upload import creation_problem, inspect
 
 log = logging.getLogger("docscan.firm.files")
 RECEIVED_NAMESPACE = uuid.UUID("6f1c3c52-3f0e-4b8e-9a43-2f3d1c7a9e51")
@@ -69,6 +69,7 @@ class FileService:
             storage,
             bus,
         )
+        self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
 
     # ---------------------------------------------------------------- reading
     def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
@@ -142,10 +143,9 @@ class FileService:
         firm = self.access.firm_of(principal)
         target = {"client": body["clientId"], "entity": body.get("entityId")}
         self.access.require(principal, UPLOAD, target)
-        if body["contentType"] not in ALLOWED_TYPES:
-            raise ProblemError(422, "unsupported_content_type", "Only PDF, JPEG and PNG")
-        if body["size"] > self.s.max_bytes:
-            raise ProblemError(422, "file_too_large", "The file is larger than 20 MB")
+        problem = creation_problem(self.uploads, body)
+        if problem is not None:
+            raise problem
         request_hash = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         earlier = self.files.idempotent(firm, key)
         if earlier is not None:
@@ -210,15 +210,10 @@ class FileService:
             raise ProblemError(422, row["failure_reason"] or "rejected", "File rejected")
         if row["status"] != UPLOADING:
             return await to_thread.run_sync(self.view, principal, row)
-        try:
-            pages, problem = await to_thread.run_sync(
-                inspect, self.s, self.storage, row["storage_key"], row["size"], row["content_type"]
-            )
-        except ObjectMissingError:
-            raise ProblemError(409, "upload_missing", "The file has not been uploaded") from None
+        pages, problem = await to_thread.run_sync(inspect, self.uploads, row)
         if problem is not None:
-            await to_thread.run_sync(self._reject, principal, row, problem[0])
-            raise ProblemError(422, problem[0], problem[1])
+            await to_thread.run_sync(self._reject, principal, row, problem.code)
+            raise ProblemError(problem.status, problem.code, problem.message)
         await self._publish_received(principal, row)
         status = RECEIVED if row["kind"] else TO_SORT
         changes = {"status": status, "page_count": pages}

@@ -4,6 +4,7 @@ import type {
   NotificationPreferencesUpdate,
   PenaltyRule,
 } from '@taxfiller/api-types';
+import { localText } from '../../../interview/logic';
 
 export const CHANNELS = ['email', 'push', 'sms', 'viber', 'in_app'] as const;
 
@@ -135,7 +136,7 @@ export function penaltyRows(rules: PenaltyRule[], lang: 'bg' | 'en'): PenaltyRow
     const p = r.penalty;
     return {
       key: `${r.ruleKey}|${r.period}`,
-      title: r.title?.[lang] || r.ruleKey,
+      title: localText(r.title, lang) || r.ruleKey,
       period: r.period,
       due: r.due,
       legalRef: r.legalRef ?? '',

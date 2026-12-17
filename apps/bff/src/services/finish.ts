@@ -5,7 +5,6 @@ import {
   type CaseSummary,
   type Computation,
   type MissingEntry,
-  type Localized,
   type Outcome,
   type Preparation,
   type SavedOutcome,
@@ -14,6 +13,7 @@ import {
 import { targetOfMissing } from './editTargets.js';
 import { buildReview } from './reviewBuilder.js';
 import { asObject, attempt, failureOf, isSuccess, passThrough } from './upstreamOutcome.js';
+import { localTextOf } from './localText.js';
 
 export interface Principal {
   token: string;
@@ -69,11 +69,6 @@ export function toSavedOutcome(raw: unknown): SavedOutcome | null {
     questionKey: typeof o.questionKey === 'string' ? o.questionKey : null,
     packVersion: typeof o.packVersion === 'string' ? o.packVersion : null,
   };
-}
-
-function localizedOf(raw: unknown): Localized | null {
-  const t = asObject(raw);
-  return typeof t.bg === 'string' && typeof t.en === 'string' ? { bg: t.bg, en: t.en } : null;
 }
 
 export function toCase(raw: unknown): CaseSummary | null {
@@ -200,7 +195,7 @@ export class FinishService {
     const res = await attempt(() => this.filing.interview(p.token, caseId));
     if (!isSuccess(res)) return null;
     const outcome = asObject(asObject(asObject(res.body).step).outcome);
-    return outcome.key === saved.key ? localizedOf(outcome.title) : null;
+    return outcome.key === saved.key ? localTextOf(outcome.title) : null;
   }
 
   /** The prepared PDF, after checking that the preparation belongs to this case. */

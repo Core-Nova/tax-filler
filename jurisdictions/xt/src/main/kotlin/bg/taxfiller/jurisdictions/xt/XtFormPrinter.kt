@@ -16,7 +16,8 @@ import bg.taxfiller.pdf.PdfPageWriter
 /**
  * Prints form XT-1 (fictional) on the shared PDF tools of libs/pdf: the rows of the stored computation (`formRows`), with
  * the title, footer, page label, document information and file name from the pack's `messages.yaml` section `pdf`, in the
- * pack's own language. Needs no personal details. Deterministic: the same request and pack give the same bytes.
+ * pack's default language (the first of its `languages`, CY19). Needs no personal details. Deterministic: the same
+ * request and pack give the same bytes.
  */
 class XtFormPrinter : FormPrinter {
     override fun detailSources(snapshot: Map<String, Any?>): Set<String> = emptySet()
@@ -27,15 +28,15 @@ class XtFormPrinter : FormPrinter {
     ): PrintedForm =
         try {
             val files = XtPack.of(pack)
-            val language = pack.header.languages.first()
-            val text = { key: String -> files.text(PDF, key).inLanguage(language).fill(request) }
+            val languages = pack.header.languages
+            val text = { key: String -> files.text(PDF, key).inLanguage(null, languages).fill(request) }
             val rows = rowsOf(request.snapshot)
             val bytes =
                 PdfAssembly.build(
                     info = PdfInfo(text("document_title"), text("document_subject"), request.creator, request.createdAt),
                     footer = PdfFooter(listOf(text("footer"))) { page, pages -> text("page").page(page, pages) },
                     idSeed = "${request.documentId}:${request.snapshotSha256}",
-                ) { writer -> write(writer, text("title"), request, rows) }
+                ) { writer -> write(writer, text("title"), request, rows.map { it to label(it, languages) }) }
             PrintedForm(bytes, text("file_name"))
         } catch (e: PdfBuildException) {
             throw FormPrintException(e)
@@ -49,20 +50,24 @@ class XtFormPrinter : FormPrinter {
         writer: PdfPageWriter,
         title: String,
         request: PrintRequest,
-        rows: List<Map<*, *>>,
+        rows: List<Pair<Map<*, *>, String>>,
     ) {
         writer.title(title, "")
         writer.meta("${request.jurisdiction} · ${request.packVersion} · ${request.documentId}")
-        rows.forEach { row ->
-            val label =
-                (row["label"] as? Map<*, *>)
-                    ?.values
-                    ?.firstOrNull()
-                    ?.toString()
-                    .orEmpty()
+        rows.forEach { (row, label) ->
             writer.row("${row["code"]}. $label", "", MONEY.format(row["value"]?.toString().orEmpty(), request.currency))
         }
     }
+
+    /** The row's label (a LocalText map in the stored computation) in the pack's default language, by the fallback rule. */
+    private fun label(
+        row: Map<*, *>,
+        languages: List<String>,
+    ): String =
+        (row["label"] as? Map<*, *>)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { XtPack.localText(it).inLanguage(null, languages) }
+            .orEmpty()
 
     private fun rowsOf(snapshot: Map<String, Any?>): List<Map<*, *>> {
         val computation = snapshot["computation"] as? Map<*, *> ?: error("the snapshot has no computation")

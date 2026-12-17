@@ -8,5 +8,6 @@ resources:
   - nats.yaml
   - seaweedfs.yaml
   - mailpit.yaml
+  - clamav.yaml
   - s3-ingress.yaml
   - networkpolicy.yaml

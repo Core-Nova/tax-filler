@@ -1,33 +1,33 @@
 # Questions of the fictional test country XT, tax year 2026 (CY21). Tests only.
-# The pack's only language is English (pack.yaml). The questions contract still has the shape { bg, en } until
-# LocalText becomes a language map (CY19), so every text repeats the English one under `bg`: a known gap, listed in
-# jurisdictions/README.md ("Adding a country: known gaps").
+# Texts are LocalText maps (CY19) in the pack's languages (pack.yaml): `qaa`, XT's own fictional language and the
+# default (ISO 639 leaves qaa to qtz for local use, as ISO 3166 leaves XT), written as the English text in [[ ]], and
+# English. No Bulgarian: a pack carries only the languages it declares.
 taxYear: 2026
 version: '2026.0.1'
 currency: XTS
 
 blocks:
   - key: income
-    title: { bg: 'Income', en: 'Income' }
+    title: { qaa: '[[Income]]', en: 'Income' }
 
 questions:
   - key: W1
     block: income
     type: SINGLE
-    text: { bg: 'Did you earn wages in 2026?', en: 'Did you earn wages in 2026?' }
+    text: { qaa: '[[Did you earn wages in 2026?]]', en: 'Did you earn wages in 2026?' }
     options:
-      - { value: 'yes', label: { bg: 'Yes', en: 'Yes' } }
-      - { value: 'no', label: { bg: 'No', en: 'No' } }
+      - { value: 'yes', label: { qaa: '[[Yes]]', en: 'Yes' } }
+      - { value: 'no', label: { qaa: '[[No]]', en: 'No' } }
   - key: W2
     block: income
     type: MONEY
-    text: { bg: 'Wages before tax', en: 'Wages before tax' }
+    text: { qaa: '[[Wages before tax]]', en: 'Wages before tax' }
     when: { eq: [W1, 'yes'] }
     min: 0
   - key: W3
     block: income
     type: MONEY
-    text: { bg: 'Tax withheld by the employer', en: 'Tax withheld by the employer' }
+    text: { qaa: '[[Tax withheld by the employer]]', en: 'Tax withheld by the employer' }
     when: { eq: [W1, 'yes'] }
     min: 0
 
@@ -36,5 +36,5 @@ outcomes:
     when: { eq: [W1, 'no'] }
     needsReturn: false
     reason: noReturn
-    title: { bg: 'No return needed', en: 'No return needed' }
-    text: { bg: 'Without wages there is nothing to file in XT.', en: 'Without wages there is nothing to file in XT.' }
+    title: { qaa: '[[No return needed]]', en: 'No return needed' }
+    text: { qaa: '[[Without wages there is nothing to file in XT.]]', en: 'Without wages there is nothing to file in XT.' }

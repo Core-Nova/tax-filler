@@ -30,8 +30,14 @@ class PackVersionsTest {
         new.question!!.key shouldBe "A4"
         new.progress.answered shouldBe 2
         new.packVersion shouldBe "2031.0.2"
-        v2.question("A2")!!.text.en shouldBe "What amount?"
-        v1.question("A2")!!.text.en shouldBe "How much?"
+        v2
+            .question("A2")!!
+            .text.byLanguage
+            .getValue("en") shouldBe "What amount?"
+        v1
+            .question("A2")!!
+            .text.byLanguage
+            .getValue("en") shouldBe "How much?"
     }
 
     @Test

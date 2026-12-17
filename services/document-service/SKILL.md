@@ -81,7 +81,11 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
                          classify (template scoring) → extract → validate → publish
 ```
 
-1. **Validate:** magic bytes (PDF, JPEG, PNG; HEIC is not accepted), ≤ 20 MB, ≤ 30 pages, ClamAV, and `docscan/upload_check.py`
+1. **Validate:** size from the object's head (past 20 MB: 413, never read), then ClamAV before any parser (P08,
+   `docscan/malware.py`, flag `document.malware_scan`: clamd INSTREAM; a finding is 422 `malware_detected` and
+   `document.failed` reason `malware_detected`; no verdict is 503 `malware_scan_unavailable`, the upload waits, fail
+   closed), polyglots and active PDF content (`docscan/content_check.py`: 422 `polyglot_file`, `active_content`;
+   refused, never stripped), magic bytes (PDF, JPEG, PNG; HEIC is not accepted), ≤ 30 pages, and `docscan/upload_check.py`
    (K24): picture ≤ 64 million pixels from its header, page sides ≤ 14 400 pt, a page drawn ≤ 25 million pixels, no Flate
    stream past 48 MiB (800 MiB per file). It runs at `complete` (taxpayer uploads and firm files) and again at the start of
    `scan()`. Not covered by the header checks: other PDF filters that expand a lot (RunLength, LZW) and anything that makes
@@ -105,7 +109,9 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
    backoff, `processing_error` after the last delivery). The child sends the prepared pages as PNG (`ScanResult.page_pngs`, byte for byte what the worker
    would encode; `prepared_pages` is empty), not as 260 MB of arrays: with arrays the two processes did not fit the pod's
    1 GiB. The child ends when the worker ends (`close()`, or its parent watch
-   if the worker is killed hard) and ignores Ctrl-C. `SCAN_ISOLATION=inline` runs scans in the worker (debugging only, no
+   if the worker is killed hard) and ignores Ctrl-C. P08 (`docscan/sandbox_child.py`): no network and no program but
+   Tesseract (an audit hook), its own scratch `TMPDIR` emptied after every scan, no core files, Pillow and OpenCV held to
+   the pixel cap. `SCAN_ISOLATION=inline` runs scans in the worker (debugging only, no
    limits; this is an environment setting, not a registry flag). Logs carry the document id, cause (`timeout`, `crash`) and
    exit code, never a name or content.
 2. **Text layer:** if a PDF page yields ≥ N words with sane Cyrillic ratio, use

@@ -1,6 +1,6 @@
 /** Pure documents logic: no React, no I/O, so it is fully unit-tested. */
 import { fromStoredValue, localText, toAnswerValue } from '../interview/logic';
-import type { Question } from '../interview/types';
+import type { LocalText, Question } from '../interview/types';
 import type {
   DocItem,
   Proposal,
@@ -88,7 +88,7 @@ export interface Tile {
   /** Stable React key and test id. */
   key: string;
   docType: string;
-  title: { bg: string; en: string } | null;
+  title: LocalText | null;
   required: boolean;
   state: TileState;
   /** Upload progress, only when the state is `uploading` and we are sending the file. */

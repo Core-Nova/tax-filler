@@ -171,10 +171,21 @@ class RulePacks {
 
     private fun validate(key: JurisdictionKey) {
         require(PackHeaders.exists(key)) { "rule pack $key has no ${PackHeaders.FILE}" }
-        header(key)
+        val languages = header(key).languages
         interview(key)
-        documents(key)
-        if (DeadlinePack.exists(key)) deadlines(key)
+        PackLanguages.require("documents.yaml of $key", languages, documents(key).texts())
+        if (DeadlinePack.exists(key)) {
+            PackLanguages.require(
+                "deadlines.yaml of $key",
+                languages,
+                deadlines(key).deadlines.map {
+                    "deadlines.${it.key}.title" to
+                        it.title
+                },
+            )
+        }
+        val messages = RulePacks::class.java.getResourceAsStream(key.file(PackUi.FILE))?.use { it.readBytes() }
+        PackLanguages.require("${PackUi.FILE} of $key", languages, PackLanguages.messageTexts(messages))
         if (CarryOverMap.exists(key)) carryOver(key)
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))

@@ -95,7 +95,7 @@ function incomeCards(computation: Computation, ctx: RefContext): ReviewCard[] {
     if (!step) continue;
     const id = `income.${income.category}`;
     const title = CATEGORY_TITLES[income.category] ?? step.label ?? INCOME_TITLE;
-    const card = cards.get(id) ?? { id, title, lines: [] };
+    const card: ReviewCard = cards.get(id) ?? { id, title, lines: [] };
     card.lines.push(lineOf(step, ctx));
     cards.set(id, card);
   }

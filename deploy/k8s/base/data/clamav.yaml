@@ -1,0 +1,163 @@
+# ClamAV for the malware scan of uploads (P08): document-service streams every upload to clamd (INSTREAM, TCP 3310)
+# before it parses it, while the flag document.malware_scan is on (DOCUMENT_FLAGS_ENABLED, on in every cluster
+# environment). No PVC: the image ships the signatures, an init container copies them into an emptyDir, freshclam
+# (sidecar) keeps them current and clamd reloads them (SelfCheck). Non-root, read-only root file system, so it runs
+# under the restricted Pod Security level. clamd holds about 1 GB of signatures in memory; ConcurrentDatabaseReload
+# is off, so a reload does not double that but pauses scans for under a minute (document-service then answers 503
+# malware_scan_unavailable and the client tries again). Checked by hand: `pnpm vm vm-clamav.sh` (docker-compose).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clamav-config
+  namespace: taxfiller-data
+  labels: { app: clamav }
+data:
+  clamd.conf: |
+    Foreground yes
+    LogTime yes
+    DatabaseDirectory /var/lib/clamav
+    TemporaryDirectory /tmp
+    PidFile /tmp/clamd.pid
+    TCPSocket 3310
+    # above document-service's 20 MB upload cap
+    StreamMaxLength 25M
+    MaxFileSize 25M
+    MaxScanSize 100M
+    ConcurrentDatabaseReload no
+    SelfCheck 3600
+  freshclam.conf: |
+    Foreground yes
+    LogTime yes
+    DatabaseDirectory /var/lib/clamav
+    DatabaseMirror database.clamav.net
+    PidFile /tmp/freshclam.pid
+    ScriptedUpdates yes
+    TestDatabases no
+    Checks 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  namespace: taxfiller-data
+  labels: { app: clamav }
+spec:
+  selector: { app: clamav }
+  ports:
+    - { name: clamd, port: 3310, targetPort: clamd }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  namespace: taxfiller-data
+  labels: { app: clamav }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: clamav }
+  template:
+    metadata:
+      labels: { app: clamav }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100 # clamav in the image
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: seed-signatures # the signatures the image ships, so clamd starts without a download
+          image: clamav/clamav:1.5.5
+          command: [sh, -c, 'cp -r /var/lib/clamav/. /db/']
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: db, mountPath: /db }
+      containers:
+        - name: clamd
+          image: clamav/clamav:1.5.5
+          command: [clamd, --config-file=/etc/clamav-k8s/clamd.conf]
+          ports:
+            - { name: clamd, containerPort: 3310 }
+          startupProbe: # loading the signatures takes up to a minute
+            tcpSocket: { port: clamd }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec: { command: [sh, -c, 'printf "zPING\0" | nc -w 3 127.0.0.1 3310 | grep -q PONG'] }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: clamd }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6 # a reload holds the socket for up to a minute
+          resources:
+            requests: { cpu: 100m, memory: 1Gi }
+            limits: { memory: 1536Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: db, mountPath: /var/lib/clamav }
+            - { name: config, mountPath: /etc/clamav-k8s, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+        - name: freshclam
+          image: clamav/clamav:1.5.5
+          command:
+            [
+              freshclam,
+              --daemon,
+              --foreground,
+              --stdout,
+              --config-file=/etc/clamav-k8s/freshclam.conf,
+            ]
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: db, mountPath: /var/lib/clamav }
+            - { name: config, mountPath: /etc/clamav-k8s, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: db
+          emptyDir: { sizeLimit: 1Gi }
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        - name: config
+          configMap: { name: clamav-config }
+---
+# Only document-service's API pods reach clamd (taxfiller-data denies all other ingress, networkpolicy.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-document-service-to-clamav
+  namespace: taxfiller-data
+spec:
+  podSelector:
+    matchLabels: { app: clamav }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: taxfiller }
+          podSelector:
+            matchLabels: { app: document-service }
+      ports:
+        - { protocol: TCP, port: 3310 }

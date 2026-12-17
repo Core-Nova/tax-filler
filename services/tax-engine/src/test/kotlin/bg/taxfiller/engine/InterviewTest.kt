@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 class InterviewTest {
     private val pack = RulePack.load(PackPaths.of(2026))
     private val interview = Interview(pack)
-    private val json = ObjectMapper()
+    private val json = ObjectMapper().registerModule(LocalTextJson.module)
 
     /** Answers the interview from start to finish with the given answers; returns the keys asked, in order. */
     private fun walk(script: Map<String, Any>): List<String> {
@@ -23,7 +23,7 @@ class InterviewTest {
             val step = interview.next(answers)
             val q = step.question ?: break
             asked += q.key
-            answers[q.key] = script[q.key] ?: error("the script has no answer for ${q.key}: ${q.text.en}")
+            answers[q.key] = script[q.key] ?: error("the script has no answer for ${q.key}: ${q.text.byLanguage.getValue("en")}")
             check(asked.size < 200) { "interview does not terminate" }
         }
         return asked
@@ -52,21 +52,33 @@ class InterviewTest {
         pack.questions.first().key shouldBe "S1"
         // every text exists in both languages
         pack.questions.forEach { q ->
-            q.text.bg.isNotBlank() shouldBe true
-            q.text.en.isNotBlank() shouldBe true
-            q.options.forEach { it.label.bg.isNotBlank() shouldBe true }
+            q.text.byLanguage
+                .getValue("bg")
+                .isNotBlank() shouldBe true
+            q.text.byLanguage
+                .getValue("en")
+                .isNotBlank() shouldBe true
+            q.options.forEach {
+                it.label.byLanguage
+                    .getValue("bg")
+                    .isNotBlank() shouldBe true
+            }
         }
     }
 
     @Test
     fun `Bulgarian question text is Cyrillic, ends with a question mark and has no exclamation marks`() {
         pack.questions.forEach { q ->
-            Regex("[А-Яа-я]").containsMatchIn(q.text.bg) shouldBe true
-            q.text.bg
+            Regex("[А-Яа-я]").containsMatchIn(q.text.byLanguage.getValue("bg")) shouldBe true
+            q.text.byLanguage
+                .getValue("bg")
                 .trim()
                 .endsWith("?") shouldBe true
-            q.text.bg.contains("!") shouldBe false
-            q.text.en
+            q.text.byLanguage
+                .getValue("bg")
+                .contains("!") shouldBe false
+            q.text.byLanguage
+                .getValue("en")
                 .trim()
                 .endsWith("?") shouldBe true
         }
@@ -460,8 +472,8 @@ class InterviewTest {
     @Test
     fun `guide lines are optional and bilingual, the first question and every block have one`() {
         val s1 = pack.question("S1")!!.guide!!
-        s1.bg.isNotBlank() shouldBe true
-        s1.en.isNotBlank() shouldBe true
+        s1.byLanguage.getValue("bg").isNotBlank() shouldBe true
+        s1.byLanguage.getValue("en").isNotBlank() shouldBe true
         pack.question("S2")!!.guide shouldBe null
         pack.blocks.forEach { (it.guide != null) shouldBe true }
     }
@@ -664,10 +676,14 @@ class InterviewTest {
     fun `every outcome has both languages and a Bulgarian Cyrillic text`() {
         pack.outcomes.isNotEmpty() shouldBe true
         pack.outcomes.forEach { o ->
-            o.title.en.isNotBlank() shouldBe true
-            o.text.en.isNotBlank() shouldBe true
-            Regex("[А-Яа-я]").containsMatchIn(o.text.bg) shouldBe true
-            Regex("[А-Яа-я]").containsMatchIn(o.title.bg) shouldBe true
+            o.title.byLanguage
+                .getValue("en")
+                .isNotBlank() shouldBe true
+            o.text.byLanguage
+                .getValue("en")
+                .isNotBlank() shouldBe true
+            Regex("[А-Яа-я]").containsMatchIn(o.text.byLanguage.getValue("bg")) shouldBe true
+            Regex("[А-Яа-я]").containsMatchIn(o.title.byLanguage.getValue("bg")) shouldBe true
         }
     }
 

@@ -8,6 +8,7 @@ resources:
   - data/nats.yaml
   - data/seaweedfs.yaml
   - data/mailpit.yaml
+  - data/clamav.yaml
   - data/s3-ingress.yaml
   - data/networkpolicy.yaml
   - apps/identity-service

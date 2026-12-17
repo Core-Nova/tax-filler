@@ -12,6 +12,15 @@ answer.
 * Child that dies while scanning (segfault in a parser, killed for memory): ``ScanCrash``.
 * Address-space limit (``RLIMIT_AS``), Linux only: allocating past it raises ``MemoryError`` in the
   child; that is reported as ``ScanCrash``, too. Elsewhere the container's limit is the only one.
+* No network, no other programs (P08): an audit hook in the child refuses socket connects, binds,
+  sends and name lookups, and starting any program but Tesseract (``ChildConfig.programs``). A
+  parser bug that is made to run code finds no way out but the pipe to the worker.
+* Own scratch directory (P08): the child's ``TMPDIR`` is a private directory the worker made for it,
+  emptied after every scan and removed with the child; the container's root file system is
+  read-only. No core files (``RLIMIT_CORE`` 0: a core would hold the document) and no file past
+  ``FILE_SIZE_LIMIT`` (``RLIMIT_FSIZE``), Linux only.
+* Decoders hold the header limits (``upload_check.limit_decoders``): Pillow raises past the pixel
+  cap, OpenCV's reader has the same cap.
 * ``ScanKilled`` (both) is about the *file*; the worker rejects the document and does not retry.
   ``ScanSandboxError`` is about the *host* (child would not start, pipe broke when idle, shut
   down): the worker retries as it does for any infrastructure failure.
@@ -22,25 +31,21 @@ Nothing here logs a file name or content: ids and counts only (the worker adds t
 from __future__ import annotations
 
 import contextlib
-import ctypes
-import importlib
 import logging
 import multiprocessing
-import multiprocessing.connection
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 from multiprocessing.connection import Connection
 from typing import Any
 
 from .ocr import OcrError
-from .pagepng import array_to_png
 from .pipeline import ScanError, ScanResult
-
-if sys.platform != "win32":
-    import resource
+from .sandbox_child import PROGRAMS, ChildConfig, child_main
 
 log = logging.getLogger("docscan.sandbox")
 
@@ -52,7 +57,6 @@ DEFAULT_MEMORY_LIMIT_MB = 8192
 DEFAULT_MAX_SCANS = 50
 START_TIMEOUT_S = 90.0
 KILL_WAIT_S = 10.0
-_M_ARENA_MAX = -8
 
 
 class ScanKilled(Exception):
@@ -75,100 +79,6 @@ class ScanCrash(ScanKilled):
 
 class ScanSandboxError(RuntimeError):
     """The scan could not be run for a reason that has nothing to do with the file."""
-
-
-# ---------------------------------------------------------------------------------- child side
-def _die_with_parent() -> None:
-    """The worker is gone (even killed hard): end this child and, where there are groups, what it
-    started. Runs as a daemon thread; a child waiting for work also ends on end-of-file."""
-    parent = multiprocessing.parent_process()
-    if parent is None:
-        return
-    multiprocessing.connection.wait([parent.sentinel])
-    if sys.platform != "win32":
-        with contextlib.suppress(OSError):
-            os.killpg(os.getpgid(0), signal.SIGKILL)
-    os._exit(1)
-
-
-def _harden_child(memory_limit_bytes: int) -> None:
-    """First thing in the child. Own session (so the whole group can be killed), no Ctrl-C of its
-    own (the worker decides), ends with the worker, bounded memory. Linux does the most."""
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    threading.Thread(target=_die_with_parent, name="parent-watch", daemon=True).start()
-    if sys.platform == "win32":
-        return
-    with contextlib.suppress(OSError):
-        os.setsid()
-    if not sys.platform.startswith("linux"):
-        return
-    with contextlib.suppress(Exception):  # glibc only; the limits still work without it
-        # one malloc arena per thread would reserve gigabytes of address space
-        ctypes.CDLL(None).mallopt(_M_ARENA_MAX, 2)
-    if memory_limit_bytes > 0:
-        resource.setrlimit(resource.RLIMIT_AS, (memory_limit_bytes, memory_limit_bytes))
-
-
-def _load_target(target: str) -> Any:
-    module_name, _, attr = target.partition(":")
-    module = importlib.import_module(module_name)
-    warm = getattr(module, "default_templates", None)  # the template set loads once, here
-    if callable(warm):
-        warm()
-    return getattr(module, attr)
-
-
-def _answer(
-    fn: Any, data: bytes, filename: str, tax_year: int | None, barcodes: bool = False
-) -> tuple[Any, ...]:
-    try:
-        options: dict[str, Any] = {} if tax_year is None else {"tax_year": tax_year}
-        if barcodes:  # K09, flag document.barcodes: the worker decides, the child only obeys
-            options["barcodes_enabled"] = True
-        result = fn(data, filename, **options)
-        return ("ok", _slim(result))
-    except ScanError as exc:
-        return ("scan_error", str(exc))
-    except OcrError as exc:
-        return ("ocr_error", str(exc))
-    except MemoryError:
-        return ("memory",)
-    except Exception as exc:
-        return ("error", type(exc).__name__)
-
-
-def _slim(result: Any) -> Any:
-    """Pages as PNG instead of arrays (a 30-page scan is 260 MB as arrays, a few MB as PNG): the
-    worker only stores them. ``page_pngs`` are byte for byte what the worker would encode itself."""
-    pages = getattr(result, "prepared_pages", None)
-    if pages:
-        result.page_pngs = [array_to_png(p) for p in pages]
-        result.prepared_pages = []
-    return result
-
-
-def _child_main(conn: Connection, target: str, memory_limit_bytes: int) -> None:
-    _harden_child(memory_limit_bytes)
-    try:
-        fn = _load_target(target)
-    except Exception as exc:
-        conn.send(("failed", type(exc).__name__))
-        return
-    conn.send(("ready",))
-    while True:
-        try:
-            msg = conn.recv()
-        except (EOFError, OSError):
-            return
-        if msg is None:
-            return
-        reply = _answer(fn, msg[0], msg[1], msg[2], msg[3] if len(msg) > 3 else False)
-        try:
-            conn.send(reply)
-        except MemoryError:
-            conn.send(("memory",))
-        if reply[0] in {"memory", "error"}:
-            return  # not a clean answer: the parent starts a fresh child
 
 
 # --------------------------------------------------------------------------------- parent side
@@ -214,7 +124,9 @@ class ScanSandbox:
         self._conn: Connection | None = None
         self._served = 0
         self._closed = False
+        self._scratch: str | None = None
         self.started = 0  # children started so far (tests and logs)
+        self.programs = PROGRAMS  # programs the child may start (tests add the Python they use)
 
     # ------------------------------------------------------------------ public
     def start(self) -> None:
@@ -274,9 +186,11 @@ class ScanSandbox:
 
     def _spawn(self) -> None:
         parent, child = self._ctx.Pipe(duplex=True)
+        self._scratch = tempfile.mkdtemp(prefix="docscan-scan-")
+        config = ChildConfig(self.memory_limit_bytes, self._scratch, tuple(self.programs))
         proc = self._ctx.Process(
-            target=_child_main,
-            args=(child, self.target, self.memory_limit_bytes),
+            target=child_main,
+            args=(child, self.target, config),
             name="docscan-scan",
             daemon=True,
         )
@@ -302,6 +216,9 @@ class ScanSandbox:
             kill_tree(proc)
             with contextlib.suppress(Exception):
                 proc.close()
+        scratch, self._scratch = self._scratch, None
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
 
     # ------------------------------------------------------------------ one scan
     def _exchange(self, conn: Connection, job: tuple[bytes, str, int | None]) -> tuple[Any, ...]:

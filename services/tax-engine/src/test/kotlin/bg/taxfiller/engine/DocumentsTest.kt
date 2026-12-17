@@ -83,12 +83,15 @@ class DocumentRulesTest {
     fun `the NRA statement is one entry per row, and stands in for a missing employer certificate (DX15, DX19)`() {
         val d = docs("S1" to listOf("employed"), "E1" to "1")
         d.getValue("sb_45_1").satisfiedBy shouldBe listOf("nra_income_statement")
-        d.getValue("sb_45_1").help.bg shouldContain "справката на НАП"
+        d
+            .getValue("sb_45_1")
+            .help.byLanguage
+            .getValue("bg") shouldContain "справката на НАП"
         val nra = d.getValue("nra_income_statement")
         nra.count shouldBe null
         nra.repeatable shouldBe true
-        nra.help.bg shouldContain "ПИК"
-        nra.help.bg shouldContain "КЕП"
+        nra.help.byLanguage.getValue("bg") shouldContain "ПИК"
+        nra.help.byLanguage.getValue("bg") shouldContain "КЕП"
         val fields = rules.fieldsOf("nra_income_statement")!!.fields.associateBy { it.key }
         fields.getValue("payer_eik").required shouldBe true
         fields.getValue("amount").required shouldBe true
@@ -212,7 +215,14 @@ class DocumentRulesTest {
             val fields = rules.fieldsOf(d.docType)!!.fields
             (fields.isNotEmpty()) shouldBe true
             fields.forEach {
-                (it.label.bg.isNotBlank() && it.label.en.isNotBlank()) shouldBe true
+                (
+                    it.label.byLanguage
+                        .getValue("bg")
+                        .isNotBlank() &&
+                        it.label.byLanguage
+                            .getValue("en")
+                            .isNotBlank()
+                ) shouldBe true
                 (it.type in DocumentRules.FIELD_TYPES) shouldBe true
             }
         }

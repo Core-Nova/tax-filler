@@ -1396,7 +1396,7 @@ components:
         code:
           type: string
           description: Stable code from the year's form.yaml, such as `main.IV.tax_due` or `app1.employer[2].taxable_income`; never an official row number
-        label: { $ref: '#/components/schemas/Text' }
+        label: { $ref: '#/components/schemas/LocalText' }
         value: { $ref: '#/components/schemas/Money' }
         refs:
           type: array
@@ -1407,7 +1407,7 @@ components:
       required: [id, label, value, inputs, refs]
       properties:
         id: { type: string }
-        label: { $ref: '#/components/schemas/Text' }
+        label: { $ref: '#/components/schemas/LocalText' }
         value: { $ref: '#/components/schemas/Money' }
         article: { type: [string, 'null'] }
         inputs:
@@ -1425,14 +1425,14 @@ components:
         refs:
           type: array
           items: { type: string }
-        text: { $ref: '#/components/schemas/Text' }
+        text: { $ref: '#/components/schemas/LocalText' }
     Missing:
       type: object
       required: [kind, key, reason, refs]
       properties:
         kind: { type: string, enum: [QUESTION, DOCUMENT, DETAIL] }
         key: { type: string }
-        reason: { $ref: '#/components/schemas/Text' }
+        reason: { $ref: '#/components/schemas/LocalText' }
         refs:
           type: array
           items: { type: string }
@@ -1493,7 +1493,7 @@ components:
             properties:
               id: { type: string, enum: ['2004', '2005', '2006'], description: 'Form number: 2004 statement of the final insurable income (row 14.1, a self-insured person), 2005 declaration under чл. 22в, ал. 8 (row 15, children relief claimed), 2006 declaration under чл. 22г, ал. 7 (row 16, relief for children with disabilities claimed)' }
               partIIIRow: { type: string, examples: ['14.1'] }
-              title: { $ref: '#/components/schemas/Text' }
+              title: { $ref: '#/components/schemas/LocalText' }
         steps:
           type: array
           items: { $ref: '#/components/schemas/Step' }
@@ -1534,18 +1534,24 @@ components:
         verify:
           type: array
           items: { type: string }
-    Text:
+    LocalText:
       type: object
-      required: [bg, en]
-      properties:
-        bg: { type: string }
-        en: { type: string }
+      description: |
+        A text of the pack in each of its languages (CY19): BCP-47 language tag to text, for example
+        `{"bg": "Данък", "en": "Tax"}`. The languages are the pack's (`languages` of the pack header, the first being
+        the default): every text has the default language, and only declared ones. A Bulgarian pack sends `bg` and
+        `en`, the shape this object always had. Readers pick the person's language, else English, else the pack's
+        default, else any (libs/jurisdiction `LocalText`).
+      minProperties: 1
+      propertyNames: { pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$' }
+      additionalProperties: { type: string }
+      example: { bg: 'Данък', en: 'Tax' }
     Option:
       type: object
       required: [value, label]
       properties:
         value: { type: string }
-        label: { $ref: '#/components/schemas/Text' }
+        label: { $ref: '#/components/schemas/LocalText' }
         exclusive:
           type: boolean
           description: Picking it clears the others on a multi-choice question ("None of these")
@@ -1569,8 +1575,8 @@ components:
         key: { type: string }
         block: { type: string }
         type: { $ref: '#/components/schemas/QuestionType' }
-        text: { $ref: '#/components/schemas/Text' }
-        help: { $ref: '#/components/schemas/Text' }
+        text: { $ref: '#/components/schemas/LocalText' }
+        help: { $ref: '#/components/schemas/LocalText' }
         options:
           type: array
           description: Only SINGLE and MULTI have options (at least two)
@@ -1579,15 +1585,15 @@ components:
         min: { type: number, description: "Bound for MONEY, NUMBER, PERCENT" }
         max: { type: number }
         maxLength: { type: integer, description: 'For TEXT, default 500' }
-        placeholder: { $ref: '#/components/schemas/Text' }
-        guide: { $ref: '#/components/schemas/Text' }
+        placeholder: { $ref: '#/components/schemas/LocalText' }
+        guide: { $ref: '#/components/schemas/LocalText' }
     Block:
       type: object
       required: [key, title]
       properties:
         key: { type: string }
-        title: { $ref: '#/components/schemas/Text' }
-        guide: { $ref: '#/components/schemas/Text' }
+        title: { $ref: '#/components/schemas/LocalText' }
+        guide: { $ref: '#/components/schemas/LocalText' }
     Outcome:
       type: object
       required: [key, needsReturn, reason, title, text]
@@ -1604,8 +1610,8 @@ components:
             outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
             any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
             A client that meets a value it does not know shows the generic stop screen.
-        title: { $ref: '#/components/schemas/Text' }
-        text: { $ref: '#/components/schemas/Text' }
+        title: { $ref: '#/components/schemas/LocalText' }
+        text: { $ref: '#/components/schemas/LocalText' }
         verify:
           type: boolean
           description: The rule is marked [verify]; the app adds the not-legal-advice line.
@@ -1696,9 +1702,9 @@ components:
       required: [key, title, state]
       properties:
         key: { type: string }
-        title: { $ref: '#/components/schemas/Text' }
+        title: { $ref: '#/components/schemas/LocalText' }
         state: { type: string, enum: [done, current, todo] }
-        guide: { $ref: '#/components/schemas/Text' }
+        guide: { $ref: '#/components/schemas/LocalText' }
     InterviewStep:
       type: object
       required: [question, done, previous, progress, blocks, obsolete, packVersion, packChecksum, schemaVersion, blockStart]
@@ -1769,8 +1775,8 @@ components:
         count:
           type: [integer, 'null']
           description: How many are needed; absent or null means any number
-        title: { $ref: '#/components/schemas/Text' }
-        help: { $ref: '#/components/schemas/Text' }
+        title: { $ref: '#/components/schemas/LocalText' }
+        help: { $ref: '#/components/schemas/LocalText' }
         because:
           type: array
           description: Question keys behind the requirement
@@ -1790,13 +1796,13 @@ components:
       required: [value, label]
       properties:
         value: { type: string }
-        label: { $ref: '#/components/schemas/Text' }
+        label: { $ref: '#/components/schemas/LocalText' }
     DocumentField:
       type: object
       required: [key, label, type, required]
       properties:
         key: { type: string }
-        label: { $ref: '#/components/schemas/Text' }
+        label: { $ref: '#/components/schemas/LocalText' }
         type: { type: string, enum: [text, money, date, year, eik, egn, iban, checkbox, choice] }
         required: { type: boolean }
         options:
@@ -1819,7 +1825,7 @@ components:
       required: [ruleKey, title, serviceKeys, entityKinds, period, due, legalRef, penalty, verify]
       properties:
         ruleKey: { type: string, description: 'Stable key of the rule (snake_case); the deadline record''s `ruleKey`' }
-        title: { $ref: '#/components/schemas/Text' }
+        title: { $ref: '#/components/schemas/LocalText' }
         serviceKeys:
           type: array
           description: Catalogue service keys whose obligations bring this deadline (work-service matches its jobs on them)

@@ -24,6 +24,8 @@ from docscan.sandbox import (
 from .conftest import FIXTURES
 
 TARGET = "tests.sandbox_targets:run"
+# the "hang" target starts a Python grandchild in place of Tesseract (P08: allowed programs only)
+PYTHON = Path(sys.executable).stem.lower()
 PDF = "sb_45_1.label_value.00.pdf"
 PHOTO = "sb_45_1.label_value.00.perspective.jpg"
 
@@ -58,6 +60,7 @@ def wait_dead(pid: int, seconds: float = 10.0) -> bool:
 @pytest.fixture
 def sandbox():
     box = ScanSandbox(timeout=3, memory_limit_mb=1024, target=TARGET)
+    box.programs = ("tesseract", PYTHON)
     yield box
     box.close()
 
@@ -168,7 +171,9 @@ def test_close_leaves_no_process_and_refuses_more_work(sandbox):
 HOLDER = """
 import sys
 from docscan.sandbox import ScanSandbox
+from pathlib import Path
 box = ScanSandbox(timeout=60, target="tests.sandbox_targets:run")
+box.programs = ("tesseract", Path(sys.executable).stem.lower())
 print(box.scan(b"pid"), flush=True)
 try:
     box.scan(b"hang:" + sys.argv[1].encode())
@@ -202,3 +207,54 @@ def test_a_worker_killed_hard_does_not_leave_its_child(tmp_path):
         for p in (child, int(pid_file.read_text()) if pid_file.exists() else None):
             if p and pid_alive(p) and sys.platform != "win32":
                 subprocess.run(["kill", "-9", str(p)], check=False)
+
+
+# ---------------------------------------------------------------------------------- P08 hardening
+PROBE = "tests.sandbox_targets:probe"
+
+
+@pytest.fixture
+def probe_box():
+    box = ScanSandbox(timeout=20, target=PROBE)
+    yield box
+    box.close()
+
+
+def test_the_child_has_no_network(probe_box):
+    assert probe_box.scan(b"net") == "PermissionError"
+    assert probe_box.scan(b"dns") == "PermissionError"
+
+
+def test_the_child_starts_no_program_but_tesseract(probe_box):
+    assert probe_box.scan(b"exec") == "PermissionError"
+
+
+def test_the_child_writes_to_its_own_scratch_directory_emptied_after_each_scan(probe_box):
+    folder, files = probe_box.scan(b"tmp")
+    assert Path(folder).name.startswith("docscan-scan-") and len(files) == 1
+    again, files_again = probe_box.scan(b"tmp")
+    assert again == folder and len(files_again) == 1, "the first scan's file is gone"
+    probe_box.close()
+    assert not Path(folder).exists(), "the directory goes with the child"
+
+
+def test_the_decoders_in_the_child_hold_the_pixel_cap(probe_box):
+    from docscan.upload_check import MAX_PIXELS
+
+    assert probe_box.scan(b"pixels") == (MAX_PIXELS, str(MAX_PIXELS))
+
+
+@pytest.mark.parametrize(
+    ("event_args", "program"),
+    [
+        ((None, ["tesseract", "stdin"]), "tesseract"),
+        (("/usr/bin/tesseract", ["tesseract"]), "tesseract"),
+        ((None, '"C:\\Program Files\\Tesseract-OCR\\tesseract.exe" stdin stdout'), "tesseract"),
+        ((None, "sh -c id"), "sh"),
+        ((b"/bin/sh", [b"sh"]), "sh"),
+    ],
+)
+def test_the_program_of_a_popen_event(event_args, program):
+    from docscan.sandbox_child import program_of
+
+    assert program_of(event_args) == program

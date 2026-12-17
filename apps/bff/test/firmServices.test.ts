@@ -193,6 +193,29 @@ describe('the penalty view (AF42)', () => {
     expect(penaltyView('nope')).toEqual({ taxYear: null, currency: null, rules: [] });
   });
 
+  it('passes a rule title as the pack wrote it, in any of its languages (CY19 LocalText)', () => {
+    const deadline = {
+      ruleKey: 'xt_return',
+      period: 'year',
+      due: '2027-03-31',
+      legalRef: null,
+      verify: true,
+    };
+    const view = penaltyView({
+      taxYear: 2026,
+      currency: 'XTS',
+      deadlines: [
+        {
+          ...deadline,
+          title: { qaa: '[[Annual return]]', en: 'Annual return', English: 'dropped', n: 1 },
+        },
+        { ...deadline, ruleKey: 'untitled', title: { en: 3 } },
+      ],
+    });
+    expect(view.rules[0]?.title).toEqual({ qaa: '[[Annual return]]', en: 'Annual return' });
+    expect(view.rules[1]?.title).toBeNull();
+  });
+
   it('serves the view for a year, defaulting to the current one', async () => {
     ctx = await firmApp();
     ctx.upstream.answers['taxengine GET /v1/BG/2026/deadlines'] = { status: 200, body: pack };

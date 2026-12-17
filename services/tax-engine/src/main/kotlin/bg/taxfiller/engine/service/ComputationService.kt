@@ -2,7 +2,6 @@ package bg.taxfiller.engine.service
 
 import bg.taxfiller.engine.Adapters
 import bg.taxfiller.engine.RulePacks
-import bg.taxfiller.engine.Text
 import bg.taxfiller.engine.dto.MissingResponse
 import bg.taxfiller.engine.dto.ValidationResponse
 import bg.taxfiller.engine.mapper.NeutralMapper
@@ -14,6 +13,7 @@ import bg.taxfiller.jurisdiction.CalculationResult
 import bg.taxfiller.jurisdiction.CaseDocumentItem
 import bg.taxfiller.jurisdiction.Computation
 import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.jurisdiction.LocalText
 import org.springframework.stereotype.Service
 
 /**
@@ -53,7 +53,7 @@ class ComputationService(
                 Missing(
                     MissingKind.QUESTION,
                     it.key,
-                    Text("Няма отговор на въпроса: ${it.text.bg}", "No answer to the question: ${it.text.en}"),
+                    corePrefixed(NO_ANSWER, it.text),
                     listOf("answer:${it.key}"),
                 )
             }
@@ -86,11 +86,30 @@ class ComputationService(
                 Missing(
                     MissingKind.DOCUMENT,
                     it.docType,
-                    Text("Липсва документ: ${it.title.bg}", "A document is missing: ${it.title.en}"),
+                    corePrefixed(DOCUMENT_MISSING, it.title),
                     it.because.map { q -> "answer:$q" },
                 )
             }
 
+    /**
+     * [text] in each of its languages after the engine's own wording in that language ([wording]); a language the
+     * engine has no wording for takes the English one. Known gap: this wording belongs in the pack's messages
+     * (jurisdictions/README.md, "Adding a country: known gaps").
+     */
+    private fun corePrefixed(
+        wording: Map<String, String>,
+        text: LocalText,
+    ): LocalText =
+        LocalText(
+            text.byLanguage.mapValues { (language, value) -> (wording[language] ?: wording.getValue(LocalText.DEFAULT_FALLBACK)) + value },
+        )
+
     private fun CaseInput.toCalculationInput(): CalculationInput =
         CalculationInput(packVersion, answers, items.map { CaseDocumentItem(it.id, it.docType, it.source, it.fields) }, details)
 }
+
+/** The engine's own wording before a question's text in `/missing`, per language. */
+private val NO_ANSWER = mapOf("bg" to "Няма отговор на въпроса: ", "en" to "No answer to the question: ")
+
+/** The engine's own wording before a document's title in `/missing`, per language. */
+private val DOCUMENT_MISSING = mapOf("bg" to "Липсва документ: ", "en" to "A document is missing: ")

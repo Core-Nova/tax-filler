@@ -8,26 +8,26 @@ currency: XTS
 
 blocks:
   - key: income
-    title: { bg: 'Income', en: 'Income' }
+    title: { qaa: '[[Income]]', en: 'Income' }
 
 questions:
   - key: W1
     block: income
     type: SINGLE
-    text: { bg: 'Did you earn wages in 2027?', en: 'Did you earn wages in 2027?' }
+    text: { qaa: '[[Did you earn wages in 2027?]]', en: 'Did you earn wages in 2027?' }
     options:
-      - { value: 'yes', label: { bg: 'Yes', en: 'Yes' } }
-      - { value: 'no', label: { bg: 'No', en: 'No' } }
+      - { value: 'yes', label: { qaa: '[[Yes]]', en: 'Yes' } }
+      - { value: 'no', label: { qaa: '[[No]]', en: 'No' } }
   - key: W2
     block: income
     type: MONEY
-    text: { bg: 'Wages before tax', en: 'Wages before tax' }
+    text: { qaa: '[[Wages before tax]]', en: 'Wages before tax' }
     when: { eq: [ W1, 'yes' ] }
     min: 0
   - key: W4
     block: income
     type: MONEY
-    text: { bg: 'Tax withheld by all your employers', en: 'Tax withheld by all your employers' }
+    text: { qaa: '[[Tax withheld by all your employers]]', en: 'Tax withheld by all your employers' }
     when: { eq: [ W1, 'yes' ] }
     min: 0
 
@@ -36,5 +36,5 @@ outcomes:
     when: { eq: [ W1, 'no' ] }
     needsReturn: false
     reason: noReturn
-    title: { bg: 'No return needed', en: 'No return needed' }
-    text: { bg: 'Without wages there is nothing to file in XT.', en: 'Without wages there is nothing to file in XT.' }
+    title: { qaa: '[[No return needed]]', en: 'No return needed' }
+    text: { qaa: '[[Without wages there is nothing to file in XT.]]', en: 'Without wages there is nothing to file in XT.' }

@@ -3502,9 +3502,17 @@ export interface components {
             questionKey?: string | null;
             packVersion?: string | null;
         };
-        Localized: {
-            bg: string;
-            en: string;
+        /**
+         * @description A server text in each of its languages (CY19): BCP-47 language tag to text, as tax-engine's `LocalText`
+         *     (contracts/openapi/tax-engine.yaml). The languages are the rule pack's, the default first; a Bulgarian pack
+         *     sends `bg` and `en`. The client shows the person's language, else English, else any.
+         * @example {
+         *       "bg": "Данък",
+         *       "en": "Tax"
+         *     }
+         */
+        LocalText: {
+            [key: string]: string;
         };
         EditTarget: {
             /** @enum {string} */
@@ -3560,7 +3568,7 @@ export interface components {
                 /** @enum {string} */
                 kind: "QUESTION" | "DOCUMENT" | "DETAIL";
                 key: string;
-                reason: components["schemas"]["Localized"];
+                reason: components["schemas"]["LocalText"];
                 target: components["schemas"]["EditTarget"];
             }[];
         };
@@ -3569,7 +3577,7 @@ export interface components {
         ReviewLine: {
             /** @description Form row code or step id from the engine */
             code: string;
-            label: components["schemas"]["Localized"];
+            label: components["schemas"]["LocalText"];
             value: components["schemas"]["Money"];
             edit?: components["schemas"]["EditTarget"] | null;
         };
@@ -3596,14 +3604,14 @@ export interface components {
             cards: {
                 /** @description `income.EMPLOYMENT`, … , `reliefs`, `tax` */
                 id: string;
-                title: components["schemas"]["Localized"];
+                title: components["schemas"]["LocalText"];
                 lines: components["schemas"]["ReviewLine"][];
             }[];
             warnings: {
                 code: string;
                 /** @enum {string} */
                 severity: "WARNING" | "ERROR";
-                text: components["schemas"]["Localized"];
+                text: components["schemas"]["LocalText"];
                 ackRequired: boolean;
                 blocking: boolean;
                 edit?: components["schemas"]["EditTarget"] | null;
@@ -3618,7 +3626,7 @@ export interface components {
                 /** @enum {string} */
                 reason: "handoff";
                 /** @description The outcome's title when the engine still returns the same outcome (best effort), else null */
-                title: components["schemas"]["Localized"] | null;
+                title: components["schemas"]["LocalText"] | null;
                 /** @description The deciding question, so "Change my answer" opens it; null when none was saved */
                 edit: components["schemas"]["EditTarget"] | null;
             }[];
@@ -4759,7 +4767,7 @@ export interface operations {
                     "application/json": components["schemas"]["UploadTicket"];
                 };
             };
-            /** @description `validation_failed`, or document-service's `unsupported_content_type` / `file_too_large` */
+            /** @description `validation_failed`, or document-service's `unsupported_content_type` (also a file name of another or an active type, P08) / `file_too_large` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4771,6 +4779,15 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            /** @description `file_too_large`: the declared size is past 20 MB; refused by the BFF before any upstream call (P08) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };
@@ -4933,7 +4950,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The object was rejected and deleted: `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages` */
+            /** @description `file_too_large`: the stored object is past 20 MB; rejected unread and deleted (P08) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object was rejected and deleted: `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages`, `malware_detected`, `polyglot_file`, `active_content` (P08; a stored object past the limit is 413 `file_too_large`; document-service's 503 `malware_scan_unavailable` arrives as 502 `upstream_error`: call complete again) */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -754,6 +754,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description A server text in each of its languages (CY19): BCP-47 language tag to text, as tax-engine's `LocalText`
+         *     (contracts/openapi/tax-engine.yaml). The languages are the rule pack's, the default first; a Bulgarian pack
+         *     sends `bg` and `en`. The client shows the person's language, else English, else any.
+         * @example {
+         *       "bg": "Данък",
+         *       "en": "Tax"
+         *     }
+         */
+        LocalText: {
+            [key: string]: string;
+        };
         VersionInfo: {
             /** @example filing-service */
             service: string;
@@ -1213,10 +1225,7 @@ export interface components {
         })[];
         ProposalField: {
             key: string;
-            label: {
-                bg: string;
-                en: string;
-            };
+            label: components["schemas"]["LocalText"];
             /** @description text, money, date, year, eik, egn, iban or checkbox */
             type: string;
             required: boolean;

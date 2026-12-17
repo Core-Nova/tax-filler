@@ -85,13 +85,14 @@ class XtCountryTest {
     private fun json(result: ResultActionsDsl): JsonNode = mapper.readTree(result.andReturn().response.contentAsString)
 
     @Test
-    fun `the pack header is XT's own, with the ISO test currency and one language`() {
+    fun `the pack header is XT's own, with the ISO test currency and its own language first`() {
         mvc.get("/v1/xt/2026/pack") { header("Authorization", bearer()) }.andExpect {
             status { isOk() }
             jsonPath("$.country") { value("XT") }
             jsonPath("$.currency") { value("XTS") }
-            jsonPath("$.languages.length()") { value(1) }
-            jsonPath("$.languages[0]") { value("en") }
+            jsonPath("$.languages.length()") { value(2) }
+            jsonPath("$.languages[0]") { value("qaa") }
+            jsonPath("$.languages[1]") { value("en") }
             jsonPath("$.packVersion") { value("2026.0.1") }
         }
     }
@@ -126,6 +127,25 @@ class XtCountryTest {
         val wrong = json(post("/v1/XT/2026/validate", """{"answers":{"W1":"yes","W2":"10.00","W3":"20.00"}}"""))
         wrong["issues"][0]["code"].asText() shouldBe "withheld_exceeds_wages"
         wrong["issues"][0]["severity"].asText() shouldBe "ERROR"
+    }
+
+    @Test
+    fun `every text the XT pack sends is a LocalText in the pack's languages, its own language included (CY19)`() {
+        val step = json(post("/v1/XT/2026/interview/next", """{"answers":{}}"""))["question"]
+        step["text"]["qaa"].asText() shouldBe "[[Did you earn wages in 2026?]]"
+        step["text"]["en"].asText() shouldBe "Did you earn wages in 2026?"
+        step["text"].has("bg") shouldBe false
+        step["options"][0]["label"].fieldNames().asSequence().toList() shouldBe listOf("qaa", "en")
+        val required = json(post("/v1/XT/2026/documents/required", """{"answers":{"W1":"yes"}}"""))
+        required["documents"][0]["title"]["qaa"].asText() shouldBe "[[Wage statement]]"
+        val wrong = json(post("/v1/XT/2026/validate", """{"answers":{"W1":"yes","W2":"10.00","W3":"20.00"}}"""))
+        wrong["issues"][0]["text"]["qaa"].asText() shouldBe "[[The tax withheld is more than the wages.]]"
+        val missing = json(post("/v1/XT/2026/missing", """{"answers":{"W1":"yes","W2":"1000.00","W3":"300.00"}}"""))
+        val document = missing["missing"].first { it["key"].asText() == "xt_wage_statement" }["reason"]
+        // the engine has no wording of its own in qaa: English wording, the pack's qaa title
+        document["qaa"].asText() shouldBe "A document is missing: [[Wage statement]]"
+        document["en"].asText() shouldBe "A document is missing: Wage statement"
+        document.has("bg") shouldBe false
     }
 
     @Test

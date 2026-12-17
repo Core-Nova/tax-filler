@@ -28,6 +28,31 @@ class ValueTypesTest {
     }
 
     @Test
+    fun `a text keys its languages by BCP-47 tag and resolves with the pack's languages`() {
+        val text = LocalText.of("qaa" to "Ïñçömé", "en" to "Income")
+        text.inLanguage("qaa", listOf("qaa", "en")) shouldBe "Ïñçömé"
+        text.inLanguage("de", listOf("qaa", "en")) shouldBe "Income"
+        text.inLanguage(null, listOf("qaa", "en")) shouldBe "Ïñçömé"
+        LocalText.of("bg" to "Данък").inLanguage("de", listOf("bg", "en")) shouldBe "Данък"
+        LocalText.of("pt-BR" to "Imposto").byLanguage.keys shouldBe setOf("pt-BR")
+        listOf("", "B", "english", "en_GB", "1a").forEach { tag ->
+            shouldThrow<IllegalArgumentException> { LocalText.of(tag to "x") }
+        }
+    }
+
+    @Test
+    fun `a pack text needs the default language and only declared languages`() {
+        LocalText.of("bg" to "Данък", "en" to "Tax").problems("q.text", listOf("bg", "en")) shouldBe emptyList()
+        LocalText.of("bg" to "Данък").problems("q.text", listOf("bg", "en")) shouldBe emptyList()
+        LocalText.of("en" to "Tax").problems("q.text", listOf("bg", "en")) shouldBe
+            listOf("q.text has no text in the pack's default language bg")
+        LocalText.of("bg" to "Данък", "de" to "Steuer").problems("q.text", listOf("bg", "en")) shouldBe
+            listOf("q.text has a text in de, which the pack does not declare")
+        LocalText.of("bg" to "Данък", "en" to " ").problems("q.text", listOf("bg", "en")) shouldBe
+            listOf("q.text has a blank text in en")
+    }
+
+    @Test
     fun `adapter versions and requirements parse and match`() {
         AdapterVersion.parse("3") shouldBe AdapterVersion(3, 0, 0)
         AdapterVersion.parse("3.1.2").toString() shouldBe "3.1.2"

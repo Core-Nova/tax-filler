@@ -2,6 +2,7 @@ package bg.taxfiller.engine
 
 import bg.taxfiller.jurisdiction.AdapterRequirement
 import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.jurisdiction.LocalText
 import bg.taxfiller.jurisdiction.PackHeader
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
@@ -58,6 +59,7 @@ object PackHeaders {
         require(pack.currency == header.currency.currencyCode) {
             "pack.yaml of $key says currency ${header.currency}, questions.yaml ${pack.currency}"
         }
+        PackLanguages.require("questions.yaml of $key", header.languages, pack.texts())
     }
 }
 
@@ -87,7 +89,7 @@ private data class PackHeaderFile(
         require(Regex("[A-Z]{2}").matches(country)) { "pack.yaml: country must be ISO 3166-1 alpha-2: '$country'" }
         require(Regex("[A-Z]{3}").matches(currency)) { "pack.yaml: currency must be ISO 4217: '$currency'" }
         require(languages.isNotEmpty()) { "pack.yaml: languages must list at least one language" }
-        require(languages.all { Regex("[a-z]{2}").matches(it) }) { "pack.yaml: languages are ISO 639-1 codes: $languages" }
+        require(languages.all { LocalText.isLanguageTag(it) }) { "pack.yaml: languages are BCP-47 language tags: $languages" }
         require(languages.toSet().size == languages.size) { "pack.yaml: a language is listed twice: $languages" }
         require(version.startsWith("$year.")) { "pack.yaml: version $version does not start with the year $year" }
         val due = runCatching { LocalDate.parse(deadline) }.getOrNull()

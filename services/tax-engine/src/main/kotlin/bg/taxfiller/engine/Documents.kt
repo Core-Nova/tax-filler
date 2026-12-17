@@ -1,6 +1,7 @@
 package bg.taxfiller.engine
 
 import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -15,8 +16,8 @@ data class DocumentCount(
 
 data class DocumentRule(
     val docType: String,
-    val title: Text,
-    val help: Text,
+    val title: LocalText,
+    val help: LocalText,
     val `when`: JsonNode? = null,
     val required: JsonNode? = null,
     /** Either a number or a [DocumentCount] object; absent means any number. */
@@ -36,13 +37,13 @@ data class DocumentRule(
 /** One choice of a `choice` field. */
 data class DocumentOption(
     val value: String,
-    val label: Text,
+    val label: LocalText,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class DocumentField(
     val key: String,
-    val label: Text,
+    val label: LocalText,
     /** text, money, date, year, eik, egn, iban, checkbox or choice. */
     val type: String,
     val required: Boolean = false,
@@ -55,8 +56,8 @@ data class RequiredDocument(
     val docType: String,
     val required: Boolean,
     val count: Int?,
-    val title: Text,
-    val help: Text,
+    val title: LocalText,
+    val help: LocalText,
     /** Question keys behind the requirement. */
     val because: List<String>,
     /** More documents than `count` may be added. */
@@ -90,8 +91,6 @@ data class DocumentRules(
         require(byType.size == documents.size) { "duplicate document types in the documents rule pack" }
         require(fields.keys == byType.keys) { "fields and documents differ: ${fields.keys.symmetricDifference(byType.keys)}" }
         documents.forEach { d ->
-            require(d.title.bg.isNotBlank() && d.title.en.isNotBlank()) { "${d.docType} needs a title in both languages" }
-            require(d.help.bg.isNotBlank() && d.help.en.isNotBlank()) { "${d.docType} needs help in both languages" }
             listOfNotNull(d.`when`, d.required).forEach { c ->
                 Conditions.referencedKeys(c).forEach { ref ->
                     require(questions.question(ref) != null) { "${d.docType} depends on unknown question $ref" }
@@ -122,13 +121,11 @@ data class DocumentRules(
             require(list.map { it.key }.toSet().size == list.size) { "duplicate field keys in $type" }
             list.forEach { f ->
                 require(f.type in FIELD_TYPES) { "$type.${f.key} has unknown type ${f.type}" }
-                require(f.label.bg.isNotBlank() && f.label.en.isNotBlank()) { "$type.${f.key} needs a label in both languages" }
                 require((f.type == "choice") == (f.options != null)) {
                     "$type.${f.key}: options belong to choice fields only, and a choice field needs them"
                 }
                 f.options?.let { o ->
                     require(o.isNotEmpty() && o.map { it.value }.toSet().size == o.size) { "$type.${f.key} needs distinct options" }
-                    require(o.all { it.label.bg.isNotBlank() && it.label.en.isNotBlank() }) { "$type.${f.key} options need both languages" }
                 }
             }
         }
@@ -170,7 +167,7 @@ data class DocumentRules(
 
     companion object {
         val FIELD_TYPES = setOf("text", "money", "date", "year", "eik", "egn", "iban", "checkbox", "choice")
-        private val mapper = ObjectMapper().registerKotlinModule()
+        private val mapper = ObjectMapper().registerKotlinModule().registerModule(LocalTextJson.module)
 
         private fun <T> Set<T>.symmetricDifference(other: Set<T>): Set<T> = (this - other) + (other - this)
 

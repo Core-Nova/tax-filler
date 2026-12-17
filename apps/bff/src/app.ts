@@ -613,14 +613,11 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   const DocParams = z.object({ id: z.string().uuid(), documentId: z.string().uuid() });
   const DocType = z.string().regex(/^[a-z0-9_]{1,40}$/);
   const FieldMap = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,60}$/), z.unknown());
+  const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // document-service's limit (P08: 413 here, before any call)
   const CreateDoc = z.object({
     docTypeHint: DocType.optional(),
     contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
-    size: z
-      .number()
-      .int()
-      .min(1)
-      .max(20 * 1024 * 1024),
+    size: z.number().int().min(1).max(MAX_UPLOAD_BYTES),
     filename: z.string().min(1).max(255),
   });
   const ConfirmBody = z.object({ fields: FieldMap });
@@ -780,6 +777,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = CaseParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    const declared = (req.body as { size?: unknown } | undefined)?.size;
+    if (typeof declared === 'number' && declared > MAX_UPLOAD_BYTES) {
+      return problem(req, reply, 413, 'file_too_large', 'The file is larger than 20 MB');
+    }
     const body = CreateDoc.safeParse(req.body);
     if (!body.success) return invalid(req, reply);
     const found = await up(filing.getCase(req.auth.token, params.data.id));

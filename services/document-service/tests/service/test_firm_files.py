@@ -12,7 +12,8 @@ import psycopg
 import pytest
 
 from docscan.firm.config import build_access_follower
-from docscan.flags import FIRM_FILES, FlagRule
+from docscan.flags import FIRM_FILES, MALWARE_SCAN, FlagRule
+from docscan.malware import MalwareGate, Verdict
 
 from .conftest import auth
 
@@ -378,3 +379,26 @@ async def test_the_search_feed_names_a_file_on_complete_and_rename_and_forgets_i
     assert gone.status_code == 204
     [removed] = [e for e in await _search_events(comps, "removed") if e["docId"] == f["id"]]
     assert "label" not in removed and removed["docType"] == "file"
+
+
+async def test_firm_files_pass_the_same_upload_hardening(client, on, comps, member, sample):
+    """P08: name and size at create (413), malware scan before parsing at complete."""
+    r = await client.post(
+        "/v1/files",
+        json=body(size=21 * 1024 * 1024),
+        headers={**member(), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert r.status_code == 413 and r.json()["code"] == "file_too_large"
+    r = await create(client, member(), sample.pdf, name="statement.html")
+    assert r.status_code == 422 and r.json()["code"] == "unsupported_content_type"
+    comps.flags.set_rule(MALWARE_SCAN, FlagRule(everyone=True))
+    comps.files.uploads.malware = MalwareGate(comps.flags, _Infected())
+    r = await create(client, member(), sample.pdf)
+    await put_bytes(r.json(), sample.pdf)
+    done = await client.post(f"/v1/files/{r.json()['id']}/complete", headers=member())
+    assert done.status_code == 422 and done.json()["code"] == "malware_detected"
+
+
+class _Infected:
+    def scan(self, data: bytes) -> Verdict:
+        return Verdict("Win.Test.EICAR_HDB-1")

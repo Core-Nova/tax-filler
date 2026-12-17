@@ -18,7 +18,9 @@ country neutrality.
    unchecked rule `[verify]`; nothing ships from a `[verify]` rule (see the Bulgarian set for the shape, and
    [skills/tax-law/README.md](../../skills/tax-law/README.md)).
 2. Check the code: an ISO 3166-1 alpha-2 code; the currency (ISO 4217; XT uses XTS, the code reserved for testing); the
-   languages of the pack (texts are still `{ bg, en }` until CY19, gap 1).
+   languages of the pack: BCP-47 tags in `pack.yaml` `languages`, the default first. Every text of the pack is a
+   `LocalText` map in those languages (CY19): the default one in every text, no undeclared one (tax-engine at start and
+   `pnpm rulepacks:check`). XT declares `[qaa, en]` (`qaa`: ISO 639 local use).
 3. A fictional country for tests uses an ISO user-assigned code (AA, QM to QZ, XA to XZ, ZZ) and never ships; see step 11.
 
 ## 1. The adapter module `jurisdictions/<cc>`
@@ -154,7 +156,7 @@ refuses it, its `history/` stays empty.
 
 ## Known gaps
 
-The open gaps found by building XT (texts as `{ bg, en }`, Bulgarian core wording, closed set of document field types,
+The open gaps found by building XT (Bulgarian core wording, closed set of document field types,
 one country per submission deployment, the adapter's document shape, the estimate body, the engine serving every pack of
 its image, the worker image as build configuration, filing/BFF/client not exercised) are numbered in
 [jurisdictions/README.md](../../jurisdictions/README.md#adding-a-country-known-gaps). Read them before a real second

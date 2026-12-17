@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from docscan.firm.config import FileAccessDeps, build_file_service
 from docscan.firm.controller import router as files_router
 from docscan.flags import FlagStore
+from docscan.malware import ClamdScanner, MalwareGate
 
 from .audit import DecisionAuditor
 from .auth import Principal, TokenVerifier
@@ -66,6 +67,8 @@ def build_components(
     if ignored:
         log.warning("DOCUMENT_FLAGS_ENABLED: unknown flag keys ignored: %s", ", ".join(ignored))
     files = build_file_service(s, db, storage, bus, FileAccessDeps(flags, audit))
+    malware = MalwareGate(flags, ClamdScanner(s.clamd_host, s.clamd_port, s.clamd_timeout_seconds))
+    service.uploads.malware = files.uploads.malware = malware  # P08, flag document.malware_scan
     return Components(s, db, storage, bus, verifier, service, audit, revoked, files, flags)
 
 
@@ -169,6 +172,7 @@ def create_app(components: Components | None = None) -> FastAPI:
             type_hint=body.typeHint,
             content_type=body.contentType,
             size=body.size,
+            filename=body.filename,
         )
 
     @api.post("/documents/{document_id}/complete", status_code=202)

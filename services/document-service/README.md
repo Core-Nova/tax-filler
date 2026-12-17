@@ -204,6 +204,10 @@ Barcode decoding (K09) is off unless the flag `document.barcodes` is on (`DOCUME
 environment; SKILL.md, Pipeline). zxing-cpp is a wheel for Windows, macOS and manylinux (x86-64 and arm64), so the image needs no
 extra package; segno and python-barcode (dev only) draw the synthetic codes of `tests/test_barcodes.py`.
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
+Malware scan (P08): `CLAMD_HOST` (`localhost`), `CLAMD_PORT` (3310), `CLAMD_TIMEOUT_SECONDS` (30), used while the flag
+`document.malware_scan` is on (`DOCUMENT_FLAGS_ENABLED=document.malware_scan`; on in every cluster environment, off in local
+development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` starts clamd from docker-compose (profile
+`clamav`), `pnpm vm vm-clamav.sh eicar` checks it with the EICAR test string, `pnpm vm vm-clamav.sh down` stops it.
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)
 
@@ -211,6 +215,20 @@ Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm
   at most 64 million pixels read from the picture header, at most 30 pages, page sides at most 14 400 pt, a PDF page
   drawn at most 25 million pixels (the DPI drops for a huge page), no PDF stream that inflates past 48 MiB (800 MiB in
   all). A refused file gets the contract codes `unsupported_file_type`, `unreadable_file` or `too_many_pages`.
+- Upload hardening (P08), in the order `complete` runs it (`src/docscan/api/uploads.py`, `UploadInspector`, shared by
+  documents and firm files): size from the object's head (past the limit 413 `file_too_large`, never downloaded); the
+  ClamAV scan of the bytes (`src/docscan/malware.py`: clamd `INSTREAM` over TCP in 64 KiB chunks, flag
+  `document.malware_scan`; a finding is 422 `malware_detected` plus `document.failed` with reason `malware_detected`, ids
+  only; no verdict is 503 `malware_scan_unavailable`, nothing is parsed and the upload keeps waiting: fail closed);
+  then the header checks above plus `src/docscan/content_check.py`: polyglots (422 `polyglot_file`: a ZIP/JAR central
+  directory found from the end, HTML/SVG/script markup in the first KiB, more than 1 KiB after a PDF's last `%%EOF` or a
+  PNG's `IEND`; a JPEG may carry trailing data, as Motion Photos do) and active PDF content (422 `active_content`:
+  JavaScript, Launch, embedded files, RichMedia, XFA, GoToE/GoToR, SubmitForm, ImportData names in the object syntax or
+  in object streams, hex escapes decoded, and what pdfium reports as document JavaScript or attachments). Refused, not
+  stripped: the stored original stays what was uploaded. PDFs with more than 100 000 objects or 20 000 streams are
+  `unreadable_file` before parsing. At create, a file name with the extension of another accepted type or of a type that
+  runs or renders (`.html`, `.svg`, `.exe`, `.zip`, ...) is 400 `unsupported_content_type`, a size past the limit 413 (the
+  BFF answers 413 before calling).
 - Tests: `tests/test_fuzz_uploads.py` (about 185 cases from `tests/fuzz_corpus.py`, fixed seed 20260524, about 25 s: every
   case ends in a result with a final status or a `ScanError` within 30 s), `tests/test_upload_check.py`,
   `tests/test_determinism.py` (same bytes, same JSON, in-process and in fresh processes with other hash seeds),
@@ -218,12 +236,19 @@ Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm
 - `src/docscan/sandbox.py`: every scan of the worker runs in a child process (spawn; Windows too) with a wall-clock
   limit and, on Linux, an address-space limit. Settings (environment): `SCAN_TIMEOUT_SECONDS` (600), `SCAN_MEMORY_LIMIT_MB`
   (8192, Linux, 0 = none), `SCAN_CHILD_MAX_SCANS` (50, then the child is replaced), `SCAN_ISOLATION` (`process`, or
-  `inline` to debug without limits). A scan that hangs or kills the child is tried once more (`SCAN_KILL_DELIVERIES`, 2); stopped
+  `inline` to debug without limits). The child side is `src/docscan/sandbox_child.py` (P08): an audit hook refuses
+  network (socket connect, bind, send, name lookups) and starting any program but Tesseract; its own scratch directory
+  (`TMPDIR`, emptied after every scan, removed with the child; the pod's root file system is read-only); on Linux no core
+  files and no file past 256 MiB; Pillow raises past 64 million pixels and OpenCV's reader has the same cap. A scan that hangs or kills the child is tried once more (`SCAN_KILL_DELIVERIES`, 2); stopped
   again, the document ends `rejected` (`unreadable_file`) and the file is removed; a host failure is retried as before. The
   worker keeps the job alive while it scans (`in_progress`, `updated_at` every 30 s). Measured in a container with
   `--memory 1g --memory-swap 1g` (cgroup peak, whole worker): 30-page grey 599 MiB, colour 622 MiB, 48 MP photo 522 MiB (inline: 586,
   553, 471); 30-page colour takes 44 s on 2 CPUs, 50 s on 1, 202 s on 0.2. The child's start-up is 2 s, once; no overhead
-  per scan beyond noise. Tests: `tests/test_sandbox.py`, `tests/service/test_scan_limits.py`.
+  per scan beyond noise. Tests: `tests/test_sandbox.py`, `tests/service/test_scan_limits.py`; P08:
+  `tests/test_malware.py` (fake clamd in a thread, EICAR built from parts at run time, clamd down or slow or answering
+  an error: no verdict; `CLAMD_TEST_ADDRESS=localhost:3310` also scans with a real clamd), `tests/test_upload_hardening.py`
+  (polyglots, active PDFs, names, the 413 without a download, scan before parse), `tests/service/test_hostile_uploads.py`
+  (EICAR rejected and announced, clamd down fails closed and the upload waits, flag off scans nothing).
 - `src/docscan/brokercsv.py`: reads sales of securities from our own neutral CSV (no broker layout is confirmed from a
   primary source). Columns, limits and rules are in its docstring and in SKILL.md; `tests/test_broker_csv.py`. It is not
   wired to an upload route yet.

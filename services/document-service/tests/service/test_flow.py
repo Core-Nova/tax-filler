@@ -5,6 +5,7 @@ import json
 import logging
 
 import httpx
+import pytest
 
 from docscan.api.db import FINAL_STATUSES
 from docscan.api.service import template_set_version
@@ -136,9 +137,19 @@ async def test_create_rejects_bad_type_and_oversize(client, token):
         json={**base, "contentType": "application/pdf", "size": 20 * MB + 1},
         headers=auth(tok),
     )
-    assert r.status_code == 400 and r.json()["code"] == "file_too_large"
+    assert r.status_code == 413 and r.json()["code"] == "file_too_large"  # P08: 413, early
     r = await client.post("/v1/documents", json={**base, "taxYear": 2025}, headers=auth(tok))
     assert r.status_code == 400 and r.json()["code"] == "validation_failed"
+
+
+@pytest.mark.parametrize("name", ["invoice.html", "scan.svg", "a.pdf.exe", "photo.png", "x.jar"])
+async def test_create_refuses_a_name_of_another_or_an_active_type(client, token, name):
+    tok = token("alice")
+    body = {"caseId": "c", "taxYear": 2025, "contentType": "image/jpeg", "size": 10}
+    r = await client.post("/v1/documents", json={**body, "filename": name}, headers=auth(tok))
+    assert r.status_code == 400 and r.json()["code"] == "unsupported_content_type"
+    r = await client.post("/v1/documents", json={**body, "filename": "IMG_1.HEIC"}, headers=auth(tok))
+    assert r.status_code == 201, "an extension of no known type is not refused"
 
 
 async def test_complete_rejects_content_that_is_not_pdf_jpeg_png(client, comps, token):

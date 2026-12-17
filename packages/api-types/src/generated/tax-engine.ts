@@ -1117,14 +1117,14 @@ export interface components {
         FormRow: {
             /** @description Stable code from the year's form.yaml, such as `main.IV.tax_due` or `app1.employer[2].taxable_income`; never an official row number */
             code: string;
-            label: components["schemas"]["Text"];
+            label: components["schemas"]["LocalText"];
             value: components["schemas"]["Money"];
             /** @description Provenance of the source the row was read from (empty for a relief that was not claimed) */
             refs: string[];
         };
         Step: {
             id: string;
-            label: components["schemas"]["Text"];
+            label: components["schemas"]["LocalText"];
             value: components["schemas"]["Money"];
             article?: string | null;
             inputs: string[];
@@ -1135,13 +1135,13 @@ export interface components {
             severity: "ERROR" | "WARNING";
             code: string;
             refs: string[];
-            text: components["schemas"]["Text"];
+            text: components["schemas"]["LocalText"];
         };
         Missing: {
             /** @enum {string} */
             kind: "QUESTION" | "DOCUMENT" | "DETAIL";
             key: string;
-            reason: components["schemas"]["Text"];
+            reason: components["schemas"]["LocalText"];
             refs: string[];
         };
         Computation: {
@@ -1182,7 +1182,7 @@ export interface components {
                 id: "2004" | "2005" | "2006";
                 /** @example 14.1 */
                 partIIIRow: string;
-                title: components["schemas"]["Text"];
+                title: components["schemas"]["LocalText"];
             }[];
             steps: components["schemas"]["Step"][];
             issues: components["schemas"]["Issue"][];
@@ -1211,13 +1211,23 @@ export interface components {
             high: components["schemas"]["Money"];
             verify: string[];
         };
-        Text: {
-            bg: string;
-            en: string;
+        /**
+         * @description A text of the pack in each of its languages (CY19): BCP-47 language tag to text, for example
+         *     `{"bg": "Данък", "en": "Tax"}`. The languages are the pack's (`languages` of the pack header, the first being
+         *     the default): every text has the default language, and only declared ones. A Bulgarian pack sends `bg` and
+         *     `en`, the shape this object always had. Readers pick the person's language, else English, else the pack's
+         *     default, else any (libs/jurisdiction `LocalText`).
+         * @example {
+         *       "bg": "Данък",
+         *       "en": "Tax"
+         *     }
+         */
+        LocalText: {
+            [key: string]: string;
         };
         Option: {
             value: string;
-            label: components["schemas"]["Text"];
+            label: components["schemas"]["LocalText"];
             /** @description Picking it clears the others on a multi-choice question ("None of these") */
             exclusive?: boolean;
         };
@@ -1239,8 +1249,8 @@ export interface components {
             key: string;
             block: string;
             type: components["schemas"]["QuestionType"];
-            text: components["schemas"]["Text"];
-            help?: components["schemas"]["Text"];
+            text: components["schemas"]["LocalText"];
+            help?: components["schemas"]["LocalText"];
             /** @description Only SINGLE and MULTI have options (at least two) */
             options?: components["schemas"]["Option"][];
             when?: components["schemas"]["Condition"];
@@ -1249,13 +1259,13 @@ export interface components {
             max?: number;
             /** @description For TEXT, default 500 */
             maxLength?: number;
-            placeholder?: components["schemas"]["Text"];
-            guide?: components["schemas"]["Text"];
+            placeholder?: components["schemas"]["LocalText"];
+            guide?: components["schemas"]["LocalText"];
         };
         Block: {
             key: string;
-            title: components["schemas"]["Text"];
-            guide?: components["schemas"]["Text"];
+            title: components["schemas"]["LocalText"];
+            guide?: components["schemas"]["LocalText"];
         };
         Outcome: {
             key: string;
@@ -1270,8 +1280,8 @@ export interface components {
              * @enum {string}
              */
             reason: "noReturn" | "notCovered" | "handoff";
-            title: components["schemas"]["Text"];
-            text: components["schemas"]["Text"];
+            title: components["schemas"]["LocalText"];
+            text: components["schemas"]["LocalText"];
             /** @description The rule is marked [verify]; the app adds the not-legal-advice line. */
             verify?: boolean;
         };
@@ -1347,10 +1357,10 @@ export interface components {
         };
         BlockState: {
             key: string;
-            title: components["schemas"]["Text"];
+            title: components["schemas"]["LocalText"];
             /** @enum {string} */
             state: "done" | "current" | "todo";
-            guide?: components["schemas"]["Text"];
+            guide?: components["schemas"]["LocalText"];
         };
         InterviewStep: {
             /** @description The next question, or null when the interview is complete */
@@ -1397,8 +1407,8 @@ export interface components {
             required: boolean;
             /** @description How many are needed; absent or null means any number */
             count?: number | null;
-            title: components["schemas"]["Text"];
-            help: components["schemas"]["Text"];
+            title: components["schemas"]["LocalText"];
+            help: components["schemas"]["LocalText"];
             /** @description Question keys behind the requirement */
             because: string[];
             /** @description More documents than `count` may be added (employers, sold properties, donations); the app offers "add another" */
@@ -1410,11 +1420,11 @@ export interface components {
         };
         DocumentFieldOption: {
             value: string;
-            label: components["schemas"]["Text"];
+            label: components["schemas"]["LocalText"];
         };
         DocumentField: {
             key: string;
-            label: components["schemas"]["Text"];
+            label: components["schemas"]["LocalText"];
             /** @enum {string} */
             type: "text" | "money" | "date" | "year" | "eik" | "egn" | "iban" | "checkbox" | "choice";
             required: boolean;
@@ -1430,7 +1440,7 @@ export interface components {
         Deadline: {
             /** @description Stable key of the rule (snake_case); the deadline record's `ruleKey` */
             ruleKey: string;
-            title: components["schemas"]["Text"];
+            title: components["schemas"]["LocalText"];
             /** @description Catalogue service keys whose obligations bring this deadline (work-service matches its jobs on them) */
             serviceKeys: string[];
             entityKinds: ("company" | "sole_trader" | "person" | "association")[];

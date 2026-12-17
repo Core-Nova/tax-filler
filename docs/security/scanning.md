@@ -47,3 +47,11 @@ new advisories appear without a change to the repository.
    or rebuild the image with a fresh base.
 2. If it cannot be fixed now, add an entry with the reason, the plan and an expiry date.
 3. Run `pnpm scan:test` (the policy tests) when changing the scripts.
+
+## Uploaded files (P08)
+
+Files users upload are scanned at run time, not in CI: document-service streams every upload to ClamAV's clamd before it
+parses it (flag `document.malware_scan`, on in every cluster environment; ClamAV runs in the data namespace,
+`deploy/k8s/base/data/clamav.yaml`, and locally from docker-compose, profile `clamav`). A finding rejects the upload, no
+verdict refuses it for now (fail closed). Polyglot files and PDFs with active content are refused, and the parsers run in a
+sandboxed child process. Details: [document-service README](../../services/document-service/README.md), "Hostile uploads".

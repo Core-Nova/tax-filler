@@ -36,7 +36,10 @@ class FlatBundleTest {
         packs.header(xt2027).version shouldBe "2027.0.1"
         val pack = packs.pack(xt2027)
         pack.questions.map { it.key } shouldContainExactly listOf("W1", "W2", "W4")
-        pack.question("W1")!!.text.en shouldContain "2027"
+        pack
+            .question("W1")!!
+            .text.byLanguage
+            .getValue("en") shouldContain "2027"
         // inherited from XT/2026 unchanged
         pack.outcomes.map { it.key } shouldContainExactly listOf("no_wages")
         packs

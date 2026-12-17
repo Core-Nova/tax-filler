@@ -1140,8 +1140,8 @@ paths:
       description: |
         Call after the PUT to the address `upload` returned. The file must be the contact's own upload for this client
         group, request and item (else 404, nothing completed); document-service then checks the bytes (the file becomes
-        `received`, or `rejected` with 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or
-        `too_many_pages`) and publishes `document.received`, which work-service files against the request item.
+        `received`, or `rejected` with 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file`,
+        `too_many_pages`, `malware_detected`, `polyglot_file` or `active_content`, P08) and publishes `document.received`, which work-service files against the request item.
         Repeating the call is harmless.
       x-permission: portal.upload
       parameters:
@@ -1921,13 +1921,13 @@ components:
       properties:
         ruleKey: { type: string }
         title:
+          description: The rule's title from the pack's `deadlines.yaml`, a LocalText (language tag to text, CY19)
           oneOf:
             - type: 'null'
             - type: object
-              required: [bg, en]
-              properties:
-                bg: { type: string }
-                en: { type: string }
+              minProperties: 1
+              propertyNames: { pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$' }
+              additionalProperties: { type: string }
         period: { type: string }
         due: { type: string }
         legalRef: { type: [string, 'null'] }

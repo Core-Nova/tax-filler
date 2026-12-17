@@ -15,7 +15,8 @@ secretGenerator:
     namespace: taxfiller
     envs: [app-secrets.env]
 # The firm services switch their features on only through env flags (default off: 404). This local-vm environment is for
-# development, so they are on here; the generated environments (dev, staging, prod) leave them off.
+# development, so they are on here; the generated environments (dev, staging, prod) leave them off. The malware scan of
+# uploads (document.malware_scan, P08) is on here and in every generated environment (ClamAV in the data namespace).
 patches:
   - target: { kind: ConfigMap, name: practice-service-config }
     patch: |-
@@ -37,4 +38,4 @@ patches:
       [{ "op": "add", "path": "/data/BILLING_FLAGS_ENABLED", "value": "firm.billing" }]
   - target: { kind: ConfigMap, name: document-service-config }
     patch: |-
-      [{ "op": "add", "path": "/data/DOCUMENT_FLAGS_ENABLED", "value": "firm.files" }]
+      [{ "op": "add", "path": "/data/DOCUMENT_FLAGS_ENABLED", "value": "firm.files,document.malware_scan" }]

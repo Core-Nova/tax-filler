@@ -7,7 +7,10 @@ import type { components } from '@taxfiller/api-types';
 
 type Bff = components['schemas'];
 
-export type Localized = Bff['Localized'];
+/** A server text per language (CY19, contract `LocalText`): passed to the client as it is. */
+export type LocalText = Bff['LocalText'];
+/** @deprecated The name before CY19. */
+export type Localized = LocalText;
 export type EditTarget = Bff['EditTarget'];
 
 /** A case as the BFF sends it (filing-service `Case`, keys only). */

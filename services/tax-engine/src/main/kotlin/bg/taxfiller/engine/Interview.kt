@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.jurisdiction.LocalText
 import java.math.BigDecimal
 
 data class Progress(
@@ -9,12 +10,12 @@ data class Progress(
 
 data class BlockState(
     val key: String,
-    val title: Text,
+    val title: LocalText,
     /** done | current | todo */
     val state: String,
     /** The guide's intro line for the block, when the rule pack has one. */
     @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    val guide: Text? = null,
+    val guide: LocalText? = null,
 )
 
 /** Every applicable question of one block, for desktop clients that show a block per page (view=block). */

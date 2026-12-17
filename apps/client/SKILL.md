@@ -329,6 +329,10 @@ country?)` sends only what is named; the registry's default fills the rest. Fail
   list at the top of Home still shows the latest return.
 - The year and country choices stay Home's "Start a return for" list: drawn only while more than one pack is open, so with
   Bulgaria 2026 alone nothing changes.
+- **Server texts (CY19).** Every text from a pack (questions, documents, issues, missing reasons, review lines, penalty
+  titles) is a `LocalText` (`@taxfiller/api-types`: language tag → text, in the pack's languages). Show it with
+  `localText(text, lang)` (`interview/logic.ts`): the app's language, else English, else the first language it has; never
+  read `.bg` or `.en`. `test/interview.test.ts` covers a text in XT's `qaa` only.
 - **Country wording.** The words that name the country (НАП/NRA, ЕГН/EGN, ЛНЧ, forms 2005 and 2006: 13 keys such as
   `details.pid`, `interview.outcomeNotAdvice`, `prepared.notFiled`) live in `i18n/countryUi.ts`, not in the message files. The
   file is the Bulgarian pack's wording as a bundled default; `Providers` reads the pack's `ui` messages (`api.packUi`, BFF

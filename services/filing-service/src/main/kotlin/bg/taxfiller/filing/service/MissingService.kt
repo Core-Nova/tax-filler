@@ -8,6 +8,7 @@ import bg.taxfiller.filing.model.MissingResult
 import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
+import bg.taxfiller.jurisdiction.LocalText
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import com.fasterxml.jackson.databind.JsonNode
@@ -69,20 +70,26 @@ class MissingService(
             DETAIL_EGN.takeIf { stored?.egn == null },
             DETAIL_ADDRESS.takeIf { stored?.address == null },
             DETAIL_IBAN.takeIf { refund && stored?.iban == null },
-        ).map { MissingEntry("DETAIL", it.key, json.valueToTree(mapOf("bg" to it.bg, "en" to it.en)), emptyList()) }
+        ).map { MissingEntry("DETAIL", it.key, json.valueToTree(it.text.byLanguage), emptyList()) }
 
     private fun JsonNode?.orEmpty(): Iterable<JsonNode> = this?.toList() ?: emptyList()
 
+    /** A missing detail and its text, a [LocalText] as every reason of `/missing` (CY19). */
     private data class DetailText(
         val key: String,
-        val bg: String,
-        val en: String,
+        val text: LocalText,
     )
 
+    /**
+     * The texts of the details filing-service checks itself. Known gap: they are the Bulgarian details shape and
+     * wording (jurisdictions/README.md, "Adding a country: known gaps", 9); they belong in the pack's messages.
+     */
     private companion object {
-        val DETAIL_NAME = DetailText("name", "Въведете имената си", "Enter your name")
-        val DETAIL_EGN = DetailText("egn", "Въведете ЕГН или ЛНЧ", "Enter your personal number (EGN or LNCh)")
-        val DETAIL_ADDRESS = DetailText("address", "Въведете адреса си", "Enter your address")
-        val DETAIL_IBAN = DetailText("iban", "Въведете IBAN за връщането на данъка", "Enter an IBAN for the tax refund")
+        val DETAIL_NAME = DetailText("name", LocalText.of("bg" to "Въведете имената си", "en" to "Enter your name"))
+        val DETAIL_EGN =
+            DetailText("egn", LocalText.of("bg" to "Въведете ЕГН или ЛНЧ", "en" to "Enter your personal number (EGN or LNCh)"))
+        val DETAIL_ADDRESS = DetailText("address", LocalText.of("bg" to "Въведете адреса си", "en" to "Enter your address"))
+        val DETAIL_IBAN =
+            DetailText("iban", LocalText.of("bg" to "Въведете IBAN за връщането на данъка", "en" to "Enter an IBAN for the tax refund"))
     }
 }

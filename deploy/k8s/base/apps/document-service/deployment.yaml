@@ -16,6 +16,9 @@ data:
   S3_PUBLIC_ENDPOINT: https://s3.taxfiller.localhost
   S3_BUCKET: documents
   NATS_URL: nats://nats.taxfiller-data.svc:4222
+  # P08: ClamAV (data/clamav.yaml), used by the API while the flag document.malware_scan is on
+  CLAMD_HOST: clamav.taxfiller-data.svc
+  CLAMD_PORT: '3310'
   # DOCUMENT_DB_URL is set in the Deployments because it carries the password
 ---
 apiVersion: apps/v1

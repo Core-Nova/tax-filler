@@ -89,6 +89,11 @@ POST /api/v1/cases/{id}/send-back            → {note?} + If-Match: filing tran
 GET  /api/v1/cases/{id}/preparations/{preparationId}/form.pdf   → streamed PDF; ?inline=1
 ```
 
+Texts from packs (`LocalText`, CY19: language tag → text in the pack's languages) pass through as they arrive, the
+client resolves them by its language: `services/finish.ts` `localTextOf` keeps every language whose text is a string
+(outcome titles), `services/penalties.ts` the same for deadline titles; the BFF's own card titles are `bg` and `en`
+LocalTexts. No BFF route picks a language.
+
 The finish routes live in `routes/finish.ts` (controller), `services/finish.ts` and `services/prepare.ts`
 (orchestration), `services/reviewBuilder.ts` and `services/editTargets.ts` (grouping, no arithmetic),
 `clients/finishFiling.ts` and `clients/submission.ts` (upstream, behind interfaces). They need
