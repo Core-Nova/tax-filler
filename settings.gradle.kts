@@ -15,6 +15,7 @@ include(
     "libs:flags",
     "libs:testing",
     "libs:records",
+    "libs:jurisdiction",
     "tools:detekt-rules",
     "services:identity-service",
     "services:notification-service",

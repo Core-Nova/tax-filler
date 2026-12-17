@@ -5,6 +5,9 @@ plugins {
 
 dependencies {
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
+    // CY03: the country-neutral adapter interfaces and JurisdictionRegistry. Adapters (jurisdictions/<cc>, CY04) join
+    // as runtimeOnly dependencies only; ArchitectureTest refuses any compile-time use of an adapter package.
+    implementation(project(":libs:jurisdiction"))
 }
 
 // Mutation testing of the rule code (H27). Slow, so it is NOT part of `check`:

@@ -13,6 +13,10 @@ The rules run in freeze mode: violations already recorded in the module's
 `@DecidedInService` and `@NoPermission` (matched by annotation name, no Spring or libs/security dependency); tax-engine and
 notification-service run it.
 
+`assertDependsOnlyOnJurisdictionApi(basePackage)` (CY03, rule `jurisdictionApiOnlyRule()`) fails when a production class
+in `basePackage` depends on a country adapter package (`bg.taxfiller.jurisdictions..`); services reach countries only through
+the interfaces of [libs/jurisdiction](../jurisdiction/README.md). Not frozen. tax-engine runs it.
+
 `ServedContract.problems(servedJson, contractYaml, ignore)` (AX03) compares a service's served OpenAPI with its file
 in `contracts/openapi` (`ServedContract.contractFile("filing")`): operations, query parameter names, request body
 presence and the top-level property names of the JSON request and first 2xx response. Each service's
