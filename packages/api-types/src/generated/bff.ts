@@ -1970,8 +1970,10 @@ export interface paths {
          * Invite an accountant (client in person)
          * @description identity-service `POST /v1/delegations/invitations`; identity sends the mail with the single-use code (7 days).
          *     The BFF checks the shape (delegable scopes, 1 to 10 years, `lastDay` as a date); identity checks the rest
-         *     (end at most 15 months ahead, not oneself) and answers its own codes (`scope_not_delegable`,
-         *     `grant_end_out_of_range`, `cannot_invite_self`, ...).
+         *     (end at most 15 months ahead, not oneself, each of `countries` served there) and answers its own codes
+         *     (`scope_not_delegable`, `grant_end_out_of_range`, `cannot_invite_self`, `countries_invalid`, ...). `countries`
+         *     absent is `["BG"]`; the app offers a choice only while more than one country is open (`GET /api/v1/jurisdictions`,
+         *     AC05).
          */
         post: operations["createDelegationInvitation"];
         delete?: never;
@@ -2010,7 +2012,8 @@ export interface paths {
          * Accept an invitation (accountant in person)
          * @description identity-service `POST /v1/delegations/invitations/accept`. The code from the mail goes in the body, never in a
          *     URL. 403 `permission_missing` without the ACCOUNTANT role; 404 `invitation_not_found` for a code that does not
-         *     work (unknown, used, cancelled, run out, or sent to another address).
+         *     work (unknown, used, cancelled, run out, or sent to another address); 409 `countries_invalid` for an invitation
+         *     naming a country no longer served (AC05).
          */
         post: operations["acceptDelegationInvitation"];
         delete?: never;
@@ -2750,6 +2753,7 @@ export interface components {
             email: string;
             scopes: ("case:read" | "case:write" | "documents:read" | "documents:write" | "filing:prepare")[];
             taxYears: number[];
+            /** @description The countries the grant covers (ISO 3166-1 alpha-2); absent means ["BG"] (AC05) */
             countries?: string[];
             /**
              * Format: date
@@ -7039,6 +7043,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

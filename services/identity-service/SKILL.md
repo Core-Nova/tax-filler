@@ -311,8 +311,9 @@ model `Workspaces.kt` (`WorkspaceKind`, `WorkspaceRole`, `MyWorkspace`); `Worksp
   (notification-service `PrincipalIds.firmOrNull`/`firmOf`; the `FlagConfig` firm targeting of billing, compliance,
   conversation, insights, practice and work; document-service `firm/access.py` flag check) and confirm that its
   `ACTIVE_FIRM` decisions answer `not_found` for it (audit-service `AuditController`, insights `FirmPermissions`, the
-  record controllers); a service deciding workspace records uses `Subjects.ofVerified` with a membership source. Exchanged tokens (PV11) carry no `ws`; AC05's custodian exchange adds `ws` = the
-  managed taxpayer's workspace (seam noted in `TokenExchange.kt`).
+  record controllers); a service deciding workspace records uses `Subjects.ofVerified` with a membership source. Tokens exchanged
+  under a grant (PV11) carry no `ws`; the custodian exchange (AC05, "Custodian token exchange" below) puts `ws` = the managed
+  taxpayer's workspace.
 - **`ws` is a claim, not proof.** Every service authorizes on `sub` (audits on `act`); until AC04 `ws` is informational
   outside the firm rules, which already check membership (`FirmFacts.inactiveMembers`). A service that decides on `ws`
   uses libs/security `WorkspaceClaims.verified(principal, membership)` with its own membership source (the acting person:
@@ -327,8 +328,9 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 `accept-path`).
 
 - **Invite** `POST /v1/delegations/invitations {email, scopes, taxYears, countries?, lastDay}` (`grant.create`, owner in person):
-  scopes from `Scopes.ALL_DELEGABLE`, at least one year (2020 to 2100), countries two letters (default `BG`, carried, not decided on
-  yet: AC04), `lastDay` from today up to 15 months ahead; the grant ends at the start of the next day in Europe/Sofia. Not oneself
+  scopes from `Scopes.ALL_DELEGABLE`, at least one year (2020 to 2100), countries (default `BG`; each one of the countries this
+  environment serves, setting `delegation.countries` / `IDENTITY_GRANT_COUNTRIES`, default `BG`, else 400 `countries_invalid`,
+  AC05; services refuse a record of another country with `grant_country_mismatch`, AC04), `lastDay` from today up to 15 months ahead; the grant ends at the start of the next day in Europe/Sofia. Not oneself
   (`cannot_invite_self`). The code is 32 random bytes, single use, 7 days; only its SHA-256 is stored, and the address only as the
   SHA-256 of its trimmed lower-case form. The mail is `notify.email.requested` template `delegation_invitation` (`link` to
   `<PUBLIC_BASE_URL>/accountant/invitations/accept?code=...`, `date` the last day), after commit, filed under the client's id (the
@@ -338,7 +340,8 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 - **Accept** `POST /v1/delegations/invitations/accept {code}` (`grant.accept`, in person). The code is in the body, not in the path the
   design named, so it never lands in access logs. Needs a verified accountant profile (403 `accountant_not_verified`, N01) and
   the ACCOUNTANT role (403 `permission_missing`); the account's address must
-  hash to the invited one; an unknown, used, cancelled or run-out code, or one sent to someone else, is 404 `invitation_not_found`.
+  hash to the invited one; an unknown, used, cancelled or run-out code, or one sent to someone else, is 404 `invitation_not_found`;
+  an invitation naming a country no longer served is 409 `countries_invalid` (AC05).
   The invitation row is locked (`for update`), so a code makes one grant. Writes `identity.grant.created.v1`.
 - **List** `GET /v1/delegations` (`grant.read.own`): `given` (as client), `held` (as accountant), open `invitations`.
 - **Revoke** `DELETE /v1/delegations/{id}` (`@DecidedInService("grant.revoke")`): the client (in person, or a delegate under this very
@@ -368,6 +371,33 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 - **`POST /v1/authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
 needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
+
+## Custodian token exchange (AC05)
+
+Code: `config/TokenExchange.kt` (`ExchangeTarget.Custody`, `DelegationExchangeProvider.signCustodian`) ->
+`CustodianTokenService` -> `CustodyRepository` (interface; `NoCustodyRepository` wired in `DelegationConfig`), model
+`Custody.kt` (`CustodianTerms`, `CustodianOutcome`, `CustodianScopes`). Tests: `CustodianExchangeTest` (flag on, custody
+from a test bean), `DelegationTest` (flag off). Flag `identity.custodian_exchange` (default off).
+
+- **Request**: the PV10 exchange at `/oauth2/token` (`taxfiller-bff` only) with `taxpayer_id` (a managed taxpayer) instead of
+  `delegation_id` (both: `invalid_request`), optional `workspace_id` (default the caller's own workspace) and `scope` (a subset
+  of `CustodianScopes.ALL`: the grant scopes whose permission the catalogue's custodian bundle holds). Flag off: 400
+  `invalid_request` `taxpayer_id`, nothing recorded.
+- **Decision**: the would-be token (`sub` the taxpayer, `act.sub` the caller, `tier` the caller's tier read from the database,
+  `ws` the asked workspace only when it is the caller's own, owner role in `workspace_member`; any other is dropped) is decided
+  by the shared function for `workspace.read` on the taxpayer's client record (`type` client, `owner` the taxpayer,
+  `workspace` from custody), and recorded (`audit.decision.v1`, resource id = the taxpayer). Hence: no custody, or a workspace
+  the caller does not own, `not_found`; custody in another workspace `workspace_mismatch`; the personal tier (also with a
+  workspace kept from before) `tier_required`; then scopes outside the custodian set `permission_missing`. The caller as
+  their own taxpayer is `not_found`. A lost record refuses (`temporarily_unavailable`).
+- **Token**: `sub` taxpayer, `act` `{sub, tier}`, `ws` (no `ws_roles`), `scope` (list), `azp`, `amr` (the caller's), `roles` [];
+  no `delegation_id`, `tax_years`, `countries` or `grant_exp` (a custodian has no grant: `Subjects.of` gives no `Grant`, so
+  the decision takes the custodian relationship). 5 minutes, no refresh token, nothing stored. Services deciding on it keep
+  `ws` only through `Subjects.ofVerified` (libs/security).
+- **Custody**: who holds a managed taxpayer is `CustodyRepository.workspaceOf`. Managed taxpayers do not exist yet
+  (AC01/AC06): the only implementation answers none, so every exchange is `not_found` until AC06 adds the taxpayer table and
+  its writer. Firm workspaces are not offered yet: only the caller's own (solo) workspace counts (firm custody with
+  AC10/AC11).
 
 ## Firm tenancy (AX04)
 

@@ -119,6 +119,9 @@ taxfiller:
       issuer: ${GOOGLE_ISSUER:https://accounts.google.com}
       client-id: ${GOOGLE_CLIENT_ID:}
       client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # AC05: the countries a delegation grant may name (comma-separated ISO 3166-1 alpha-2), the jurisdictions served here
+    delegation:
+      countries: ${IDENTITY_GRANT_COUNTRIES:BG}
     # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml)
     flags:
       enabled: ${IDENTITY_FLAGS_ENABLED:}

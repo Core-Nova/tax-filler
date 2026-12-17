@@ -300,7 +300,10 @@ not fit is dropped; audit-service's codes pass through, an outage is 502. Nothin
 `POST /api/v1/delegations/invitations`, `DELETE /api/v1/delegations/invitations/:id`, `DELETE /api/v1/delegations/:id`.
 Accountant side: `POST /api/v1/delegations/invitations/accept` (`{code}` in the body), `GET /api/v1/clients` (active
 grants held), `POST /api/v1/clients/:grantId/session` and `DELETE /api/v1/clients/:grantId/session`. All pass the
-user's own token to identity-service, which decides; its codes pass through.
+user's own token to identity-service, which decides; its codes pass through. An invitation's `countries` (AC05) are checked
+for shape only; identity refuses a country it does not serve (`countries_invalid`), and the app names countries only while
+`GET /api/v1/jurisdictions` lists two or more open ones (absent: `BG`). The custodian token exchange (AC05, identity flag
+`identity.custodian_exchange`) has no BFF route yet: acting for a managed taxpayer comes with the client list of AC06.
 
 Joining a firm: `POST /api/v1/firm-invitations/accept` (`{code}` in the body) passes to identity `POST /v1/invites/accept`
 (`firm.join`; 404 `invitation_not_found`, 409 `already_member`). It is under `/api/v1`, not `/api/firm`, because the firm gate

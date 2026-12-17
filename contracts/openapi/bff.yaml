@@ -2877,8 +2877,10 @@ paths:
       description: |
         identity-service `POST /v1/delegations/invitations`; identity sends the mail with the single-use code (7 days).
         The BFF checks the shape (delegable scopes, 1 to 10 years, `lastDay` as a date); identity checks the rest
-        (end at most 15 months ahead, not oneself) and answers its own codes (`scope_not_delegable`,
-        `grant_end_out_of_range`, `cannot_invite_self`, ...).
+        (end at most 15 months ahead, not oneself, each of `countries` served there) and answers its own codes
+        (`scope_not_delegable`, `grant_end_out_of_range`, `cannot_invite_self`, `countries_invalid`, ...). `countries`
+        absent is `["BG"]`; the app offers a choice only while more than one country is open (`GET /api/v1/jurisdictions`,
+        AC05).
       security:
         - sessionCookie: []
         - bearer: []
@@ -2925,7 +2927,8 @@ paths:
       description: |
         identity-service `POST /v1/delegations/invitations/accept`. The code from the mail goes in the body, never in a
         URL. 403 `permission_missing` without the ACCOUNTANT role; 404 `invitation_not_found` for a code that does not
-        work (unknown, used, cancelled, run out, or sent to another address).
+        work (unknown, used, cancelled, run out, or sent to another address); 409 `countries_invalid` for an invitation
+        naming a country no longer served (AC05).
       security:
         - sessionCookie: []
         - bearer: []
@@ -2951,6 +2954,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/firm-invitations/accept:
     post:
@@ -3953,7 +3957,11 @@ components:
           maxItems: 10
           items: { type: string, enum: ['case:read', 'case:write', 'documents:read', 'documents:write', 'filing:prepare'] }
         taxYears: { type: array, minItems: 1, maxItems: 10, items: { type: integer, minimum: 2020, maximum: 2100 } }
-        countries: { type: array, maxItems: 10, items: { type: string, pattern: '^[A-Za-z]{2}$' } }
+        countries:
+          type: array
+          maxItems: 10
+          items: { type: string, pattern: '^[A-Za-z]{2}$' }
+          description: 'The countries the grant covers (ISO 3166-1 alpha-2); absent means ["BG"] (AC05)'
         lastDay: { type: string, format: date, description: "The grant's last day (Europe/Sofia), at most 15 months ahead" }
     MyDelegations:
       type: object

@@ -280,8 +280,10 @@ country?)` sends only what is named; the registry's default fills the rest. Fail
   return (`useI18n().selectCountry(country, year)`), and `t()` prefers the pack's text for those keys only. A failed read keeps
   the bundled words. A new country-worded text: add the key to `countryUi.ts` and to the pack's `ui:` section.
   `test/countryWording.test.tsx` snapshots the words and the BG details screen.
-- The details screen is not yet rendered from `details.yaml`: the pack has none (CY10); the seam is `loadForm` and
-  `DetailsView`, which keep their Bulgarian fields.
+- The details screen is not yet rendered from `details.yaml`. The pack has one since CY10 (tax-engine
+  `GET /v1/{country}/{year}/details`; no BFF route yet), but rendering the children, spouse and home sections from it
+  with an identical BG screen was left for a later item; the seam is `loadForm` and `DetailsView`, which keep their
+  Bulgarian fields.
 
 ## Screen map
 

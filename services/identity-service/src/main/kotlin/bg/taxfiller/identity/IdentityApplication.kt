@@ -118,7 +118,8 @@ data class IdentityProperties(
      * Delegation (PV10): an invitation code works for [invitationDays] and once; a grant ends at most [maxGrantMonths]
      * after it is created, at the end of the chosen day in [zone]; an exchanged token lives [exchangeTokenMinutes];
      * the expiry job marks ended grants every [expiryInterval] (tests switch it off with [expiryEnabled]). The mail
-     * links to the web app's [acceptPath] on `publicBaseUrl`.
+     * links to the web app's [acceptPath] on `publicBaseUrl`. A grant may name only [countries] (ISO 3166-1 alpha-2, the
+     * jurisdictions this environment serves, AC05; `IDENTITY_GRANT_COUNTRIES`, default `BG`).
      */
     data class Delegation(
         val invitationDays: Long = 7,
@@ -128,6 +129,7 @@ data class IdentityProperties(
         val expiryEnabled: Boolean = true,
         val zone: String = "Europe/Sofia",
         val acceptPath: String = "/accountant/invitations/accept",
+        val countries: List<String> = listOf("BG"),
     )
 
     /**

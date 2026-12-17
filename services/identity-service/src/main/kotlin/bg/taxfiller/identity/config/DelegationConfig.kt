@@ -3,8 +3,11 @@ package bg.taxfiller.identity.config
 import bg.taxfiller.identity.event.GrantEventRecorder
 import bg.taxfiller.identity.event.OutboxGrantEventRecorder
 import bg.taxfiller.identity.repository.AccountTierRepository
+import bg.taxfiller.identity.repository.CustodyRepository
 import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
+import bg.taxfiller.identity.repository.NoCustodyRepository
+import bg.taxfiller.identity.service.CustodianTokenService
 import bg.taxfiller.identity.service.DelegatedTokenService
 import bg.taxfiller.identity.service.DelegationGrantService
 import bg.taxfiller.identity.service.DelegationInvitationService
@@ -33,7 +36,7 @@ import java.util.UUID
 
 /**
  * Wiring of delegation (PV10): grant events through the outbox, the invitation records for `@Requires`, the decision
- * function with identity's own knowledge of ended grants, and the token exchange provider.
+ * function with identity's own knowledge of ended grants, and the token exchange provider (grants, and custodians: AC05).
  */
 @Configuration
 class DelegationConfig {
@@ -71,12 +74,23 @@ class DelegationConfig {
      */
     @Bean
     fun tokenExchangeTools(
-        service: DelegatedTokenService,
+        deciders: ExchangeDeciders,
         decoder: JwtDecoder,
         encoder: JwtEncoder,
         authorizations: OAuth2AuthorizationService,
         tiers: AccountTierRepository,
-    ): TokenExchangeTools = TokenExchangeTools(service, decoder, encoder, authorizations, Clock.systemUTC(), tiers)
+    ): TokenExchangeTools = TokenExchangeTools(deciders, decoder, encoder, authorizations, Clock.systemUTC(), tiers)
+
+    /** The services deciding an exchange: under a grant (PV10) or as a custodian (AC05). */
+    @Bean
+    fun exchangeDeciders(
+        grants: DelegatedTokenService,
+        custodians: CustodianTokenService,
+    ): ExchangeDeciders = ExchangeDeciders(grants, custodians)
+
+    /** Custody of managed taxpayers (AC05): nobody yet, until AC06 adds managed taxpayers and their table. */
+    @Bean
+    fun custodyRepository(): CustodyRepository = NoCustodyRepository()
 }
 
 /** Loads an invitation by its id for the permission check; 404 `invitation_not_found` when there is none. */

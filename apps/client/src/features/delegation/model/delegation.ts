@@ -10,6 +10,22 @@ export type InvitationCreate = Schemas['InvitationCreate'];
 export type MyDelegations = Schemas['MyDelegations'];
 export type ClientEntry = Schemas['ClientEntry'];
 export type Acting = Schemas['Acting'];
+type Jurisdictions = Schemas['Jurisdictions'];
+
+/** The country a grant covers when the form offers no choice (identity's default). */
+export const DEFAULT_COUNTRY = 'BG';
+
+/**
+ * The countries offered in the invite form (AC05): those with an open year in the pack registry, in its order. The
+ * form shows a choice only when there are two or more; otherwise the invitation names no country and identity takes
+ * Bulgaria.
+ */
+export function countryChoices(registry: Jurisdictions | null | undefined): string[] {
+  const open = (registry?.jurisdictions ?? [])
+    .filter((j) => j.status === 'open')
+    .map((j) => j.country);
+  return [...new Set(open)];
+}
 
 export const SCOPES = [
   'case:read',
@@ -43,11 +59,13 @@ export interface InviteForm {
   email: string;
   scopes: Scope[];
   years: number[];
+  /** ISO 3166-1 alpha-2 codes; sent only when the form offered a choice ([countryChoices] has two or more). */
+  countries: string[];
   /** `YYYY-MM-DD`, the last day of access (Europe/Sofia). */
   lastDay: string;
 }
 
-export type InviteField = 'email' | 'scopes' | 'years' | 'lastDay';
+export type InviteField = 'email' | 'scopes' | 'years' | 'countries' | 'lastDay';
 export type InviteErrors = Partial<Record<InviteField, MessageKey>>;
 
 /** Adds the item when it is missing, removes it when it is there; the order of `all` is kept. */
@@ -84,20 +102,40 @@ export function addMonths(day: string, months: number): string {
 
 export const dayOf = (now: Date): string => toDay(now);
 
-/** A new form: read-only scopes, the working year, access for three months. */
-export function emptyInviteForm(today: string, taxYear: number): InviteForm {
-  return { email: '', scopes: [...DEFAULT_SCOPES], years: [taxYear], lastDay: addMonths(today, 3) };
+/** A new form: read-only scopes, the working year, the default country, access for three months. */
+export function emptyInviteForm(
+  today: string,
+  taxYear: number,
+  country: string = DEFAULT_COUNTRY,
+): InviteForm {
+  return {
+    email: '',
+    scopes: [...DEFAULT_SCOPES],
+    years: [taxYear],
+    countries: [country],
+    lastDay: addMonths(today, 3),
+  };
 }
+
+/** True when the form shows a country choice: two or more countries are open. */
+export const choosesCountry = (choices: readonly string[]): boolean => choices.length > 1;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** What is wrong with the form, as message keys; empty when it can be sent. */
-export function inviteErrors(form: InviteForm, today: string): InviteErrors {
+export function inviteErrors(
+  form: InviteForm,
+  today: string,
+  choices: readonly string[] = [],
+): InviteErrors {
   const errors: InviteErrors = {};
   const email = form.email.trim();
   if (!EMAIL.test(email) || email.length > 254) errors.email = 'delegation.invite.error.email';
   if (form.scopes.length === 0) errors.scopes = 'delegation.invite.error.scopes';
   if (form.years.length === 0) errors.years = 'delegation.invite.error.years';
+  if (choosesCountry(choices) && !form.countries.some((c) => choices.includes(c))) {
+    errors.countries = 'delegation.invite.error.countries';
+  }
   const last = parseDay(form.lastDay);
   if (!last) errors.lastDay = 'delegation.invite.error.lastDayFormat';
   else if (form.lastDay < today) errors.lastDay = 'delegation.invite.error.lastDayPast';
@@ -107,14 +145,22 @@ export function inviteErrors(form: InviteForm, today: string): InviteErrors {
   return errors;
 }
 
-/** The request body for a valid form. */
-export function toInvitationBody(form: InviteForm): InvitationCreate {
-  return {
+/**
+ * The request body for a valid form. `countries` only when the form offered a choice, limited to the offered ones;
+ * with one open country nothing is sent and identity takes Bulgaria.
+ */
+export function toInvitationBody(
+  form: InviteForm,
+  choices: readonly string[] = [],
+): InvitationCreate {
+  const body: InvitationCreate = {
     email: form.email.trim(),
     scopes: [...form.scopes],
     taxYears: [...form.years].sort((a, b) => a - b),
     lastDay: form.lastDay,
   };
+  if (choosesCountry(choices)) body.countries = choices.filter((c) => form.countries.includes(c));
+  return body;
 }
 
 const DAY_MS = 86_400_000;

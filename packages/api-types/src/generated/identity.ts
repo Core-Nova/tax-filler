@@ -955,7 +955,9 @@ export interface paths {
          *     link to `<web app>/accountant/invitations/accept?code=...`. The code is single use and works for 7 days; only its
          *     SHA-256 and the SHA-256 of the normalized address are stored. Terms: `scopes` from the delegable scopes
          *     (`case:read`, `case:write`, `documents:read`, `documents:write`, `filing:prepare`), at least one tax year,
-         *     `countries` (default `["BG"]`, carried, not decided on yet), `lastDay` (the grant's last day, Europe/Sofia, from
+         *     `countries` (default `["BG"]`; each one of the countries this environment serves, setting
+         *     `taxfiller.identity.delegation.countries`, else `countries_invalid`, AC05; services refuse a record of another
+         *     country with `grant_country_mismatch`), `lastDay` (the grant's last day, Europe/Sofia, from
          *     today up to 15 months ahead). The answer is the same whether or not the address has an account.
          */
         post: operations["createDelegationInvitation"];
@@ -1002,7 +1004,8 @@ export interface paths {
          *     `permission_missing`); `accountantUserId` stays the accepting member, for the audit. Any active partner,
          *     accountant or assistant of that firm may then use it at the token exchange (`act.sub` = that member); a
          *     deactivated member is refused like under a revoked grant (`grant_expired`), other roles `permission_missing`. A code that is unknown, used, cancelled,
-         *     run out, or sent to another address is 404 `invitation_not_found`, all alike. Creates the grant and writes
+         *     run out, or sent to another address is 404 `invitation_not_found`, all alike. An invitation naming a country this
+         *     environment no longer serves is 409 `countries_invalid` (AC05). Creates the grant and writes
          *     `identity.grant.created.v1` to the outbox.
          */
         post: operations["acceptDelegationInvitation"];
@@ -1712,6 +1715,18 @@ export interface paths {
          *     `azp`, `amr` (the accountant's), `roles` = []. Refusal: 400 `invalid_grant` with the deny reason as
          *     `error_description` (`not_found`, `grant_expired`, `permission_missing`, `accountant_not_verified`) or `subject_token_invalid`; a lost
          *     decision record is 400 `temporarily_unavailable` with `audit_unavailable`.
+         *
+         *     **Custodian exchange (AC05, flag `identity.custodian_exchange`, off by default; off: 400 `invalid_request`
+         *     `taxpayer_id`)**: the same request with `taxpayer_id` (a managed taxpayer) instead of `delegation_id` (both:
+         *     `invalid_request`), optional `workspace_id` (default: the caller's own workspace; one they are not the owner of
+         *     counts as none) and optional `scope` (a subset of the custodian scopes `case:create`, `case:read`, `case:write`,
+         *     `documents:read`, `documents:write`, `filing:prepare`; default all). Decided as `workspace.read` on the taxpayer's
+         *     client record (`type` client, `owner` and `workspace` from custody) for the would-be token, recorded as a decision:
+         *     no custody, or no workspace of the caller's, `not_found`; custody in another workspace `workspace_mismatch`; the
+         *     caller on the personal tier `tier_required`; scopes outside the custodian scopes `permission_missing`. Claims: `sub`
+         *     = the taxpayer, `act.sub` = the caller, `act.tier`, `ws` = the workspace (no `ws_roles`), `scope` (list), `azp`,
+         *     `amr` (the caller's), `roles` = []; no `delegation_id`, `tax_years`, `countries` or `grant_exp`. 5 minutes, no
+         *     refresh token. Until managed taxpayers exist (AC06) no taxpayer is in custody, so every request is `not_found`.
          *     Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
          */
         post: operations["oauthToken"];
@@ -4348,6 +4363,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description `countries_invalid`: the invitation names a country not served here (AC05) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -5788,6 +5812,10 @@ export interface operations {
                     subject_token_type?: string;
                     /** @description token exchange only: the grant to act under */
                     delegation_id?: string;
+                    /** @description custodian exchange only (AC05): the managed taxpayer to act for */
+                    taxpayer_id?: string;
+                    /** @description custodian exchange only (AC05): the workspace holding the taxpayer; default the caller's own */
+                    workspace_id?: string;
                 };
             };
         };

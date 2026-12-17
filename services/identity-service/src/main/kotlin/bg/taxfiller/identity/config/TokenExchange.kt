@@ -2,7 +2,10 @@ package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.AccountTier
+import bg.taxfiller.identity.model.CustodianOutcome
+import bg.taxfiller.identity.model.CustodianTerms
 import bg.taxfiller.identity.repository.AccountTierRepository
+import bg.taxfiller.identity.service.CustodianTokenService
 import bg.taxfiller.identity.service.DelegatedTokenService
 import bg.taxfiller.identity.service.ExchangeOutcome
 import bg.taxfiller.security.TokenClaims
@@ -42,20 +45,39 @@ object TokenExchangeParams {
 
     /** Our parameter: the id of the grant to act under (it names the client). */
     const val DELEGATION_ID = "delegation_id"
+
+    /** Our parameter (AC05): the managed taxpayer a custodian acts for, instead of [DELEGATION_ID]. */
+    const val TAXPAYER_ID = "taxpayer_id"
+
+    /** Our optional parameter (AC05): the workspace holding the managed taxpayer; absent, the person's own workspace. */
+    const val WORKSPACE_ID = "workspace_id"
 }
 
-/** A token-exchange request as read from the form: the accountant's token, the grant and the scopes asked for. */
+/** Whom an exchanged token acts for: a client under a grant (PV10), or a managed taxpayer in custody (AC05). */
+sealed interface ExchangeTarget {
+    data class Grant(
+        val delegationId: String,
+    ) : ExchangeTarget
+
+    data class Custody(
+        val taxpayerId: String,
+        val workspaceId: String?,
+    ) : ExchangeTarget
+}
+
+/** A token-exchange request as read from the form: the person's token, whom to act for and the scopes asked for. */
 class DelegationExchangeRequest(
     clientPrincipal: Authentication,
     val subjectToken: String,
-    val delegationId: String,
+    val target: ExchangeTarget,
     val scopes: Set<String>,
 ) : OAuth2AuthorizationGrantAuthenticationToken(AuthorizationGrantType.TOKEN_EXCHANGE, clientPrincipal, emptyMap())
 
 /**
  * Reads `grant_type=urn:ietf:params:oauth:grant-type:token-exchange` with `subject_token` (an access token),
- * `subject_token_type` (`...:access_token`), `delegation_id` and an optional `scope`. Runs before Spring Authorization
- * Server's own token-exchange converter, so that one never sees these requests.
+ * `subject_token_type` (`...:access_token`), either `delegation_id` or `taxpayer_id` (with an optional `workspace_id`,
+ * AC05), and an optional `scope`. Runs before Spring Authorization Server's own token-exchange converter, so that one
+ * never sees these requests.
  */
 class DelegationExchangeConverter : AuthenticationConverter {
     override fun convert(request: HttpServletRequest): Authentication? {
@@ -64,7 +86,7 @@ class DelegationExchangeConverter : AuthenticationConverter {
         if (single(request, TokenExchangeParams.SUBJECT_TOKEN_TYPE) != TokenExchangeParams.ACCESS_TOKEN_TYPE) {
             throw OAuth2AuthenticationException(OAuth2Error(OAuth2ErrorCodes.INVALID_REQUEST, "subject_token_type", null))
         }
-        val delegationId = single(request, TokenExchangeParams.DELEGATION_ID)
+        val target = targetOf(request)
         val scopes =
             request
                 .getParameter("scope")
@@ -73,7 +95,22 @@ class DelegationExchangeConverter : AuthenticationConverter {
                 ?.toSet()
                 .orEmpty()
         val client = SecurityContextHolder.getContext().authentication
-        return DelegationExchangeRequest(client, subjectToken, delegationId, scopes)
+        return DelegationExchangeRequest(client, subjectToken, target, scopes)
+    }
+
+    /** `delegation_id`, or else `taxpayer_id` (and an optional `workspace_id`); both at once is `invalid_request`. */
+    private fun targetOf(request: HttpServletRequest): ExchangeTarget {
+        if (request.getParameterValues(TokenExchangeParams.TAXPAYER_ID) == null) {
+            return ExchangeTarget.Grant(single(request, TokenExchangeParams.DELEGATION_ID))
+        }
+        if (request.getParameterValues(TokenExchangeParams.DELEGATION_ID) != null) {
+            throw OAuth2AuthenticationException(OAuth2Error(OAuth2ErrorCodes.INVALID_REQUEST, TokenExchangeParams.DELEGATION_ID, null))
+        }
+        val workspace =
+            request.getParameterValues(TokenExchangeParams.WORKSPACE_ID)?.let {
+                single(request, TokenExchangeParams.WORKSPACE_ID)
+            }
+        return ExchangeTarget.Custody(single(request, TokenExchangeParams.TAXPAYER_ID), workspace)
     }
 
     private fun single(
@@ -88,9 +125,15 @@ class DelegationExchangeConverter : AuthenticationConverter {
     }
 }
 
-/** What the exchange provider needs: the deciding service, and the means to check the presented token and sign the new one. */
+/** The services deciding an exchange: [grants] for `delegation_id` (PV10), [custodians] for `taxpayer_id` (AC05). */
+class ExchangeDeciders(
+    val grants: DelegatedTokenService,
+    val custodians: CustodianTokenService,
+)
+
+/** What the exchange provider needs: the deciding services, and the means to check the presented token and sign the new one. */
 class TokenExchangeTools(
-    val service: DelegatedTokenService,
+    val deciders: ExchangeDeciders,
     val decoder: JwtDecoder,
     val encoder: JwtEncoder,
     val authorizations: OAuth2AuthorizationService,
@@ -105,7 +148,10 @@ class TokenExchangeTools(
  * own token without `act`), then asks [DelegatedTokenService]. On success it signs a short access token: `sub` = the
  * client, `act.sub` = the accountant (and `act.tier`, their account tier, AC02), `scope` = the grant's scopes (or the asked subset), `delegation_id`, `tax_years`,
  * `countries`, `grant_exp`; no refresh token, no session. It carries no `ws` (AC03): a grant is to the person or the firm,
- * not to a workspace; the custodian exchange of AC05 adds `ws` = the managed taxpayer's workspace. A refusal is `invalid_grant` with the deny reason as
+ * not to a workspace. The custodian exchange (AC05, `taxpayer_id`, flag `identity.custodian_exchange`) asks
+ * [CustodianTokenService] instead and signs `sub` = the managed taxpayer, `act.sub`/`act.tier` = the person, `ws` = the
+ * workspace holding the taxpayer, `scope`, and no grant claims (`delegation_id`, `tax_years`, `countries`, `grant_exp`);
+ * with the flag off `taxpayer_id` is `invalid_request`. A refusal is `invalid_grant` with the deny reason as
  * `error_description`; a lost decision record is `temporarily_unavailable` (`audit_unavailable`).
  */
 class DelegationExchangeProvider(
@@ -123,19 +169,44 @@ class DelegationExchangeProvider(
             throw error(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT, null)
         }
         val accountant = subjectOf(request.subjectToken, registered.clientId)
-        return when (val outcome = tools.service.exchange(accountant, request.delegationId, request.scopes)) {
-            is ExchangeOutcome.Issued ->
-                OAuth2AccessTokenAuthenticationToken(
-                    registered,
-                    client,
-                    sign(outcome, accountant, registered.clientId),
-                    null,
-                    mapOf(TokenExchangeParams.ISSUED_TOKEN_TYPE to TokenExchangeParams.ACCESS_TOKEN_TYPE),
-                )
-            is ExchangeOutcome.Refused -> throw error(OAuth2ErrorCodes.INVALID_GRANT, outcome.reason.code)
-            ExchangeOutcome.AuditUnavailable -> throw error(OAuth2ErrorCodes.TEMPORARILY_UNAVAILABLE, "audit_unavailable")
-        }
+        val token =
+            when (val target = request.target) {
+                is ExchangeTarget.Grant -> grantToken(accountant, target, request.scopes, registered.clientId)
+                is ExchangeTarget.Custody -> custodianToken(accountant, target, request.scopes, registered.clientId)
+            }
+        return OAuth2AccessTokenAuthenticationToken(
+            registered,
+            client,
+            token,
+            null,
+            mapOf(TokenExchangeParams.ISSUED_TOKEN_TYPE to TokenExchangeParams.ACCESS_TOKEN_TYPE),
+        )
     }
+
+    private fun grantToken(
+        accountant: Subject.Person,
+        target: ExchangeTarget.Grant,
+        scopes: Set<String>,
+        clientId: String,
+    ): OAuth2AccessToken =
+        when (val outcome = tools.deciders.grants.exchange(accountant, target.delegationId, scopes)) {
+            is ExchangeOutcome.Issued -> sign(outcome, accountant, clientId)
+            is ExchangeOutcome.Refused -> throw error(OAuth2ErrorCodes.INVALID_GRANT, outcome.reason.code)
+            ExchangeOutcome.AuditUnavailable -> throw error(OAuth2ErrorCodes.TEMPORARILY_UNAVAILABLE, AUDIT_UNAVAILABLE)
+        }
+
+    private fun custodianToken(
+        person: Subject.Person,
+        target: ExchangeTarget.Custody,
+        scopes: Set<String>,
+        clientId: String,
+    ): OAuth2AccessToken =
+        when (val outcome = tools.deciders.custodians.exchange(person, target.taxpayerId, target.workspaceId, scopes)) {
+            is CustodianOutcome.Issued -> signCustodian(outcome.terms, person, clientId)
+            is CustodianOutcome.Refused -> throw error(OAuth2ErrorCodes.INVALID_GRANT, outcome.reason.code)
+            CustodianOutcome.AuditUnavailable -> throw error(OAuth2ErrorCodes.TEMPORARILY_UNAVAILABLE, AUDIT_UNAVAILABLE)
+            CustodianOutcome.Off -> throw error(OAuth2ErrorCodes.INVALID_REQUEST, TokenExchangeParams.TAXPAYER_ID)
+        }
 
     /** The person behind a still valid access token this client holds; anything else is `invalid_grant`. */
     private fun subjectOf(
@@ -190,6 +261,38 @@ class DelegationExchangeProvider(
     }
 
     /**
+     * A custodian token (AC05): `sub` the managed taxpayer, `act` the person and their tier, `ws` the workspace that holds
+     * the taxpayer, the custodian scopes; no grant claims and no `roles`. As short as a delegated token.
+     */
+    private fun signCustodian(
+        terms: CustodianTerms,
+        person: Subject.Person,
+        clientId: String,
+    ): OAuth2AccessToken {
+        val now = tools.clock.instant()
+        val expires = now.plus(Duration.ofMinutes(props.delegation.exchangeTokenMinutes))
+        val claims =
+            JwtClaimsSet
+                .builder()
+                .issuer(props.issuer)
+                .subject(terms.taxpayerId.toString())
+                .audience(listOf(props.audience))
+                .issuedAt(now)
+                .notBefore(now)
+                .expiresAt(expires)
+                .id(UUID.randomUUID().toString())
+                .claim("azp", clientId)
+                .claim("act", mapOf("sub" to person.sub, AccountTier.CLAIM to actorTier(person)))
+                .claim("scope", terms.scopes.sorted())
+                .claim("roles", emptyList<String>())
+                .claim("amr", person.amr.sorted())
+                .claim(TokenClaims.WS, terms.workspaceId.toString())
+                .build()
+        val jwt = tools.encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
+        return OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, jwt.tokenValue, now, expires, terms.scopes)
+    }
+
+    /**
      * The acting person's tier, in `act` (AC02). The exchanged token has no `tier` of its own: its `sub` is the client,
      * and a client's tier must never make an accountant feature available under their token, nor the accountant's tier a
      * client's account look like an accountant's.
@@ -201,4 +304,8 @@ class DelegationExchangeProvider(
         code: String,
         description: String?,
     ) = OAuth2AuthenticationException(OAuth2Error(code, description, null))
+
+    private companion object {
+        const val AUDIT_UNAVAILABLE = "audit_unavailable"
+    }
 }

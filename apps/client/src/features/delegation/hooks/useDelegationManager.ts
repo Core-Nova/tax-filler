@@ -5,6 +5,8 @@ import { attempt } from '../api/attempt';
 import {
   type InviteErrors,
   type InviteForm,
+  DEFAULT_COUNTRY,
+  countryChoices,
   dayOf,
   emptyInviteForm,
   inviteErrors,
@@ -23,12 +25,19 @@ export function useDelegationManager(now: () => Date = () => new Date()) {
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [defaultYear, setDefaultYear] = useState<number | undefined>(undefined);
+  const [defaultCountry, setDefaultCountry] = useState<string>(DEFAULT_COUNTRY);
+  // the countries with an open year (AC05): a choice is shown only for two or more; none while the registry is unread
+  const [countries, setCountries] = useState<string[]>([]);
   // the newest tax year the registry offers; the calendar year while it cannot be read
   const taxYear = defaultYear ?? now().getFullYear();
   useEffect(() => {
     api
       .jurisdictions()
-      .then((j) => setDefaultYear(j.default?.taxYear))
+      .then((j) => {
+        setDefaultYear(j.default?.taxYear);
+        setDefaultCountry(j.default?.country ?? DEFAULT_COUNTRY);
+        setCountries(countryChoices(j));
+      })
       .catch(() => undefined);
   }, [api]);
 
@@ -45,22 +54,22 @@ export function useDelegationManager(now: () => Date = () => new Date()) {
     setNotice(null);
     setErrorCode(null);
     setErrors({});
-    setForm(emptyInviteForm(dayOf(now()), taxYear));
-  }, [now, taxYear]);
+    setForm(emptyInviteForm(dayOf(now()), taxYear, defaultCountry));
+  }, [now, taxYear, defaultCountry]);
 
   const submit = useCallback(async () => {
     if (!form) return;
-    const found = inviteErrors(form, dayOf(now()));
+    const found = inviteErrors(form, dayOf(now()), countries);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setBusy(true);
     setErrorCode(null);
-    const result = await attempt(() => api.inviteAccountant(toInvitationBody(form)));
+    const result = await attempt(() => api.inviteAccountant(toInvitationBody(form, countries)));
     setBusy(false);
     if (!result.ok) return setErrorCode(result.code);
     setForm(null);
     finish('delegation.invite.sent');
-  }, [api, finish, form, now]);
+  }, [api, countries, finish, form, now]);
 
   const cancelInvitation = useCallback(
     async (id: string) => {
@@ -91,6 +100,7 @@ export function useDelegationManager(now: () => Date = () => new Date()) {
     reload,
     form,
     taxYear,
+    countries,
     errors,
     confirming,
     busy,

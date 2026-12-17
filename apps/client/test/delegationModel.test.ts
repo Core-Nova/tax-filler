@@ -9,6 +9,7 @@ import {
   activeGrants,
   addMonths,
   codeFromParam,
+  countryChoices,
   daysLeft,
   emptyInviteForm,
   inviteErrors,
@@ -26,14 +27,26 @@ import { reviewOf } from './finishFixtures';
 
 const TODAY = '2026-12-10';
 
+/** A registry row of [country]'s [taxYear] pack. */
+const pack = (country: string, taxYear: number, status: 'open' | 'closed') => ({
+  country,
+  taxYear,
+  packVersion: '1',
+  status,
+  currency: 'EUR',
+  languages: ['bg'],
+});
+
 describe('invite form', () => {
   it('starts read-only for the working year, three months ahead', () => {
     expect(emptyInviteForm(TODAY, 2026)).toEqual({
       email: '',
       scopes: ['case:read', 'documents:read'],
       years: [2026],
+      countries: ['BG'],
       lastDay: '2027-03-10',
     });
+    expect(emptyInviteForm(TODAY, 2026, 'XT').countries).toEqual(['XT']);
   });
 
   it('toggles a choice and keeps the order of the list', () => {
@@ -55,7 +68,7 @@ describe('invite form', () => {
   it('names every problem with a message key', () => {
     const ok = { ...emptyInviteForm(TODAY, 2026), email: ' anna@example.test ' };
     expect(inviteErrors(ok, TODAY)).toEqual({});
-    const bad = { email: 'nope', scopes: [], years: [], lastDay: '2026-13-40' };
+    const bad = { email: 'nope', scopes: [], years: [], countries: [], lastDay: '2026-13-40' };
     expect(inviteErrors(bad, TODAY)).toEqual({
       email: 'delegation.invite.error.email',
       scopes: 'delegation.invite.error.scopes',
@@ -72,11 +85,12 @@ describe('invite form', () => {
     );
   });
 
-  it('builds the request body: trimmed address, sorted years', () => {
+  it('builds the request body: trimmed address, sorted years, no country without a choice', () => {
     const form = {
       email: ' anna@example.test ',
       scopes: ['case:read' as const],
       years: [2026, 2025],
+      countries: ['BG'],
       lastDay: '2027-01-31',
     };
     expect(toInvitationBody(form)).toEqual({
@@ -85,6 +99,32 @@ describe('invite form', () => {
       taxYears: [2025, 2026],
       lastDay: '2027-01-31',
     });
+    expect(toInvitationBody(form, ['BG'])).not.toHaveProperty('countries');
+    expect(
+      toInvitationBody({ ...form, countries: ['XT', 'BG', 'DE'] }, ['BG', 'XT']).countries,
+    ).toEqual(['BG', 'XT']);
+  });
+
+  it('offers the open countries once each, and asks for one only when there is a choice', () => {
+    const registry = {
+      jurisdictions: [
+        pack('BG', 2025, 'open'),
+        pack('BG', 2026, 'open'),
+        pack('XT', 2026, 'open'),
+        pack('DE', 2026, 'closed'),
+      ],
+      default: { country: 'BG', taxYear: 2026 },
+    };
+    expect(countryChoices(registry)).toEqual(['BG', 'XT']);
+    expect(countryChoices(null)).toEqual([]);
+    const ok = { ...emptyInviteForm(TODAY, 2026), email: 'anna@example.test' };
+    expect(inviteErrors({ ...ok, countries: [] }, TODAY, ['BG']).countries).toBeUndefined();
+    expect(inviteErrors({ ...ok, countries: [] }, TODAY, ['BG', 'XT']).countries).toBe(
+      'delegation.invite.error.countries',
+    );
+    expect(inviteErrors({ ...ok, countries: ['DE'] }, TODAY, ['BG', 'XT']).countries).toBe(
+      'delegation.invite.error.countries',
+    );
   });
 });
 

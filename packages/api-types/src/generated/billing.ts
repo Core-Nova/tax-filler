@@ -274,6 +274,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workspace's client slots for a season
+         * @description AC08, flag `accountant.slots` (off: 404). `used` is the number of clients (taxpayers) with a case in the season that
+         *     was not freed, `limit` the slots bought (`slot_entitlement`; 0 without a row), read from the tables. A client takes
+         *     a slot with their first case of the season in the workspace, whatever the country (the season is the tax year);
+         *     a case deleted before it was prepared gives it back unless another case of the client holds it. `held` is present
+         *     only when `taxpayerId` is given. The caller is a person in person in their own workspace (`ws` without `ws_roles`,
+         *     accountant tier; membership confirmed by identity-service) or staff; anyone else gets 404 `workspace_not_found`
+         *     (or 403 `tier_required` on a personal account).
+         */
+        get: operations["getWorkspaceSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/slots/{season}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cached slot counter for the decision `slotAvailable`
+         * @description The facts another service passes to the decision function as `slots` (`used`, `limit`, `held`; contracts/permissions
+         *     README, "Workspaces and custody") before it creates a case. Served from a counter cached per workspace and season
+         *     for a short time (`taxfiller.billing.slots.counter-ttl-seconds`, 30) and dropped when a case event or a staff change
+         *     alters it, so it may lag by that time on another replica; `GET .../slots` reads the tables. `held` is present only
+         *     when `taxpayerId` is given (a client who holds a slot takes no new one). The caller passes the token it received
+         *     (a service holds no `slots.read` of its own yet); the same access as `GET /v1/workspaces/{id}/slots`.
+         */
+        get: operations["getWorkspaceSlotFacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/slots/{season}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how many client slots a workspace has for a season (staff)
+         * @description Replaces the number bought (0 allowed; 2000 to 2100 for the season, `count` at most 100000). Staff only
+         *     (`ADMIN`, second factor, the admin client); every decision leaves an `audit.decision.v1` record and the row keeps
+         *     who changed it last. Lowering below `used` is allowed: no client loses a slot, no new one is taken until room is made.
+         */
+        put: operations["setWorkspaceSlotEntitlement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/extra-work": {
         parameters: {
             query?: never;
@@ -773,6 +846,19 @@ export interface components {
              * @description Payment provider page: the invoice turns paid through the provider webhook
              */
             checkoutUrl: string;
+        };
+        WorkspaceSlots: {
+            /** @description The tax year */
+            season: number;
+            /** @description Clients holding a slot this season */
+            used: number;
+            /** @description Slots bought for this season */
+            limit: number;
+            /** @description Whether the asked taxpayer already holds a slot (only with `taxpayerId`) */
+            held?: boolean;
+        };
+        SlotEntitlement: {
+            count: number;
         };
         BillingSettings: {
             /** @description Default days from issue to due */
@@ -1384,6 +1470,98 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getWorkspaceSlots: {
+        parameters: {
+            query: {
+                /** @description The tax year */
+                season: number;
+                taxpayerId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The slots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSlots"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getWorkspaceSlotFacts: {
+        parameters: {
+            query?: {
+                taxpayerId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                season: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSlots"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setWorkspaceSlotEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                season: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotEntitlement"];
+            };
+        };
+        responses: {
+            /** @description The slots after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSlots"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

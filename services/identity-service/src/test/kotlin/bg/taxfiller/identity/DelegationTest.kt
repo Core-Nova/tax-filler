@@ -316,6 +316,46 @@ class DelegationTest : IdentityTestBase() {
         body(result)["error"].asText() shouldBe "unauthorized_client"
     }
 
+    @Test
+    fun `a grant names only the countries served here, checked again when it is accepted`() {
+        val (_, clientEmail) = createUser()
+        val (_, accountantEmail) = createUser(Role.ACCOUNTANT)
+        val client = bffTokens(clientEmail)
+        val terms = mapOf("scopes" to listOf("case:read"), "taxYears" to listOf(2025))
+        invite(client, accountantEmail, terms + ("countries" to listOf("DE"))).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("countries_invalid") }
+        }
+        invite(client, accountantEmail, terms + ("countries" to listOf("bg")))
+            .andExpect {
+                status { isCreated() }
+                jsonPath("$.countries[0]") { value("BG") }
+            }
+        // a country this environment stopped serving after the invitation was sent
+        jdbc.sql("update delegation_invitation set countries = '{XT}' where client_user_id = ?").param(userId(clientEmail)).update()
+        accept(bffTokens(accountantEmail), invitesSent.codeFor(accountantEmail)).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("countries_invalid") }
+        }
+    }
+
+    @Test
+    fun `with the custodian exchange off, a taxpayer_id is an unknown request`() {
+        val (_, accountantEmail) = createUser(Role.ACCOUNTANT)
+        mvc
+            .post("/oauth2/token") {
+                with(httpBasic(props.clients.bff.id, props.clients.bff.secret!!))
+                param("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange")
+                param("subject_token", bffTokens(accountantEmail)["access_token"].asText())
+                param("subject_token_type", "urn:ietf:params:oauth:token-type:access_token")
+                param("taxpayer_id", UUID.randomUUID().toString())
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error") { value("invalid_request") }
+                jsonPath("$.error_description") { value("taxpayer_id") }
+            }
+    }
+
     private fun check(
         tokens: JsonNode,
         permission: String,

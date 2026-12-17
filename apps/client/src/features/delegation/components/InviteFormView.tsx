@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
+import type { MessageKey } from '../../../i18n/messages';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
@@ -8,6 +9,7 @@ import {
   type InviteErrors,
   type InviteForm,
   SCOPES,
+  choosesCountry,
   scopeKey,
   toggle,
   yearChoices,
@@ -17,6 +19,8 @@ export interface InviteFormViewProps {
   form: InviteForm;
   /** The newest tax year offered (the registry's default); the choices end with it. */
   taxYear: number;
+  /** The countries with an open year (AC05); the choice is shown only for two or more. */
+  countries?: readonly string[];
   errors: InviteErrors;
   busy: boolean;
   /** Text of a refusal by the server (already translated). */
@@ -90,9 +94,47 @@ function YearPicker({
   );
 }
 
-/** Inviting an accountant (N09): who, what they may do, for which years and until when. */
+/** A country's name from the messages (`country.BG`), or its code when there is none. */
+const countryName = (t: (key: MessageKey) => string, code: string): string =>
+  (t(`country.${code}` as MessageKey) as string | undefined) ?? code;
+
+function CountryPicker({
+  form,
+  countries,
+  errors,
+  onChange,
+}: Pick<InviteFormViewProps, 'form' | 'errors' | 'onChange'> & { countries: readonly string[] }) {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text variant="label" color={colors.textSecondary}>
+        {t('delegation.invite.countries')}
+      </Text>
+      {countries.map((country) => (
+        <AckCheckbox
+          key={country}
+          testID={`invite-country-${country}`}
+          label={countryName(t, country)}
+          checked={form.countries.includes(country)}
+          onToggle={() => onChange({ countries: toggle(form.countries, country, countries) })}
+        />
+      ))}
+      <GroupError
+        id="invite-countries-error"
+        text={errors.countries ? t(errors.countries) : undefined}
+      />
+    </View>
+  );
+}
+
+/**
+ * Inviting an accountant (N09): who, what they may do, for which years (and countries, when more than one is open,
+ * AC05) and until when.
+ */
 export function InviteFormView(props: InviteFormViewProps) {
   const { form, taxYear, errors, busy, error, onChange } = props;
+  const countries = props.countries ?? [];
   const { t } = useI18n();
   const colors = useColors();
   return (
@@ -113,6 +155,9 @@ export function InviteFormView(props: InviteFormViewProps) {
       />
       <ScopePicker form={form} errors={errors} onChange={onChange} />
       <YearPicker form={form} taxYear={taxYear} errors={errors} onChange={onChange} />
+      {choosesCountry(countries) ? (
+        <CountryPicker form={form} countries={countries} errors={errors} onChange={onChange} />
+      ) : null}
       <Field
         testID="invite-last-day"
         label={t('delegation.invite.lastDay')}

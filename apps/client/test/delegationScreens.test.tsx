@@ -70,6 +70,68 @@ const invitationOf = () => ({
   createdAt: '2026-12-10T10:00:00.000Z',
 });
 
+/** An open 2026 pack of [country] as the registry lists it. */
+const openPack = (country: string) => ({
+  country,
+  taxYear: 2026,
+  packVersion: '2026.0.1',
+  status: 'open',
+  currency: 'EUR',
+  languages: ['bg'],
+});
+
+describe('countries of an invitation (AC05)', () => {
+  beforeEach(() => {
+    replies['GET /api/v1/delegations'] = {
+      status: 200,
+      body: { given: [], held: [], invitations: [] },
+    };
+  });
+
+  it('offers a country choice only while two or more countries are open (AC05)', async () => {
+    replies['GET /api/v1/jurisdictions'] = {
+      status: 200,
+      body: {
+        jurisdictions: [openPack('BG'), openPack('XT')],
+        default: { country: 'BG', taxYear: 2026 },
+      },
+    };
+    replies['POST /api/v1/delegations/invitations'] = { status: 201, body: invitationOf() };
+    renderDom(<DelegationsScreen />);
+    await waitFor(() => expect(called('GET /api/v1/jurisdictions').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByTestId('invite-open')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('invite-open'));
+    await waitFor(() => expect(screen.getByTestId('invite-country-XT')).toBeTruthy());
+    expect(text('invite-country-BG')).toContain('България');
+    type('invite-email', 'anna@example.test');
+    fireEvent.click(screen.getByTestId('invite-country-BG'));
+    fireEvent.click(screen.getByTestId('invite-send'));
+    expect(text('invite-countries-error')).toBe('Избери поне една държава.');
+    expect(called('POST /api/v1/delegations/invitations')).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('invite-country-XT'));
+    fireEvent.click(screen.getByTestId('invite-send'));
+    await waitFor(() => expect(called('POST /api/v1/delegations/invitations')).toHaveLength(1));
+    expect(called('POST /api/v1/delegations/invitations')[0]!.body).toMatchObject({
+      countries: ['XT'],
+    });
+  });
+
+  it('with one open country shows no choice and names none', async () => {
+    replies['GET /api/v1/jurisdictions'] = {
+      status: 200,
+      body: {
+        jurisdictions: [openPack('BG')],
+        default: { country: 'BG', taxYear: 2026 },
+      },
+    };
+    renderDom(<DelegationsScreen />);
+    await waitFor(() => expect(called('GET /api/v1/jurisdictions').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByTestId('invite-open')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('invite-open'));
+    expect(screen.queryByTestId('invite-country-BG')).toBeNull();
+  });
+});
+
 describe('accountant access (taxpayer, N09)', () => {
   beforeEach(() => {
     replies['GET /api/v1/delegations'] = {

@@ -13,5 +13,11 @@ interface FeatureFlags {
          * the services that read `ws` as a firm id (notification preferences, flag targeting, firm records) tell the kinds apart.
          */
         const val OWN_WORKSPACE_CLAIM = "identity.own_workspace_claim"
+
+        /**
+         * AC05: the custodian token exchange (`taxpayer_id` at the token endpoint). Off until managed taxpayers exist
+         * (AC06) and the services deciding custodian records verify `ws` (`Subjects.ofVerified`).
+         */
+        const val CUSTODIAN_EXCHANGE = "identity.custodian_exchange"
     }
 }

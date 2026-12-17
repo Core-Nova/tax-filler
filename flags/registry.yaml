@@ -275,6 +275,18 @@ flags:
     client: false
     removeBy: '2027-06-30'
 
+  # AC05 custodian token exchange. On, an accountant-tier person may exchange their token at identity's token endpoint
+  # (`taxpayer_id`) for one acting for a managed taxpayer their own workspace holds (`sub` the taxpayer, `act.sub` the
+  # person, `ws` the workspace, no grant). Off (default) until managed taxpayers exist (AC06): off, the parameter is
+  # refused as unknown. Read by identity-service from IDENTITY_FLAGS_ENABLED. Not firm-targeted.
+  identity.custodian_exchange:
+    description: Let an accountant exchange their token for one acting for a managed taxpayer of their own workspace
+    owner: identity
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-09-30'
+
   # AC08 client slots. Off (default): billing-service's `/v1/workspaces/{id}/slots` routes answer 404 (the case events
   # are still recorded, so the counts are right when it goes on). Read by billing-service from BILLING_FLAGS_ENABLED.
   accountant.slots:

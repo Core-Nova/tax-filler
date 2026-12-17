@@ -84,7 +84,7 @@ class DelegationInvitationService(
                 .map { it.uppercase() }
                 .toSet()
                 .ifEmpty { DEFAULT_COUNTRIES }
-        if (countries.any { !COUNTRY.matches(it) }) throw invalid("countries_invalid", "Unknown country code")
+        if (!countriesServed(countries, props.delegation.countries)) throw invalid(COUNTRIES_INVALID, "Unknown country code")
         val today = now.atZone(zone).toLocalDate()
         if (request.lastDay.isBefore(today) || request.lastDay.isAfter(today.plusMonths(props.delegation.maxGrantMonths))) {
             throw invalid("grant_end_out_of_range", "Choose an end date within ${props.delegation.maxGrantMonths} months")
@@ -104,6 +104,20 @@ class DelegationInvitationService(
 
     companion object {
         const val INVITATION_NOT_FOUND = "invitation_not_found"
+        const val COUNTRIES_INVALID = "countries_invalid"
+
+        /**
+         * True when every one of [countries] is a two-letter code among [served] (the `delegation.countries` setting, AC05):
+         * a grant names only jurisdictions this environment serves.
+         */
+        fun countriesServed(
+            countries: Set<String>,
+            served: Collection<String>,
+        ): Boolean {
+            val known = served.map { it.trim().uppercase() }.toSet()
+            return countries.all { COUNTRY.matches(it) && it in known }
+        }
+
         private const val MIN_YEAR = 2020
         private const val MAX_YEAR = 2100
         private val COUNTRY = Regex("^[A-Z]{2}$")

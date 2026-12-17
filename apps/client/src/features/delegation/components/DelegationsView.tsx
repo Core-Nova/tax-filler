@@ -226,6 +226,7 @@ export function DelegationsView({
           <InviteFormView
             form={manager.form}
             taxYear={manager.taxYear}
+            countries={manager.countries}
             errors={manager.errors}
             busy={manager.busy}
             error={manager.errorCode ? errorText(manager.errorCode) : undefined}
