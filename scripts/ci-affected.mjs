@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { imageTargets } from './scan-targets.mjs';
 
 const ALL_SENTINEL = '.github/workflows/ci.yml';
 const SKIP_DIRS = new Set([
@@ -52,6 +53,11 @@ const FILE_RULES = [
     set: ['allTs'],
   },
   { re: /^(docker-compose\.yml|infra\/)/, set: ['infra'] },
+  // P03: lock files and manifests feed the dependency scan; the scan's own configuration reruns it
+  {
+    re: /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock|pyproject\.toml|build\.gradle\.kts|settings\.gradle\.kts|libs\.versions\.toml|gradle\.properties)$|^buildSrc\/|^config\/security\/|^scripts\/(scan|gradle\/)/,
+    set: ['deps'],
+  },
   { re: /^flags\//, set: ['flags'] },
   { re: /^contracts\//, set: ['contracts'] },
   { re: /^scripts\/(?!ci-affected)/, set: ['scripts'] },
@@ -363,6 +369,7 @@ function newState() {
     allTs: false,
     allPython: false,
     infra: false,
+    deps: false,
     flags: false,
     contracts: false,
     docs: false,
@@ -440,16 +447,29 @@ function selectPython(state, model) {
     .map((p) => ({ name: p.name, dir: p.dir, needs: p.needs.join(' ') }));
 }
 
+/** P03: the container images (one per Dockerfile, read from the repository) whose project is in the matrices. */
+function selectImages(root, kotlin, ts, python) {
+  const dirs = new Set([...kotlin, ...ts, ...python].map((p) => p.dir ?? p.name));
+  return imageTargets(root)
+    .filter((image) => dirs.has(image.dir))
+    .map(({ name, dockerfile, target }) => ({ name, dockerfile, target: target ?? '' }));
+}
+
 /** The jobs to run for a list of changed files (repository-relative, `/` separators). */
 export function computeAffected(root, files) {
   const model = loadModel(root);
   const state = newState();
   for (const file of files) applyFile(file.replaceAll('\\', '/').trim(), model, state);
   const everything = state.all;
+  const kotlin = selectKotlin(state, model);
+  const ts = selectTs(state, model);
+  const python = selectPython(state, model);
   return {
-    kotlin: selectKotlin(state, model),
-    ts: selectTs(state, model),
-    python: selectPython(state, model),
+    kotlin,
+    ts,
+    python,
+    images: selectImages(root, kotlin, ts, python),
+    deps: everything || state.deps,
     contracts: everything || state.contracts,
     flags: everything || state.flags,
     scripts: everything || state.scripts,

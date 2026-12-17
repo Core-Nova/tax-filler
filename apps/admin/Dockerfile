@@ -10,6 +10,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/admin/package.json apps/admin/package.json
 COPY apps/bff/package.json apps/bff/package.json
 COPY apps/client/package.json apps/client/package.json
+COPY packages/api-types/package.json packages/api-types/package.json
 COPY packages/authz/package.json packages/authz/package.json
 COPY packages/e2e/package.json packages/e2e/package.json
 COPY packages/flags/package.json packages/flags/package.json
@@ -17,6 +18,7 @@ COPY packages/test-data/package.json packages/test-data/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @taxfiller/admin...
 COPY tsconfig.base.json ./
+COPY packages/api-types/src ./packages/api-types/src
 COPY packages/authz/src ./packages/authz/src
 COPY apps/admin ./apps/admin
 RUN pnpm --filter @taxfiller/admin build

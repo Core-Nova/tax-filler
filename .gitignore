@@ -72,6 +72,8 @@ packages/e2e/test-results/
 
 # per-service logs written by pnpm dev:stack -- --logs (log audit, P04)
 .dev-logs/
+gradle.lockfile
+/build/scan/
 
 # backup and restore rehearsal output (dumps, object mirrors, role hashes): never commit
 /backups/

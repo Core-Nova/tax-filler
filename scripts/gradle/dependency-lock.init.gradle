@@ -1,0 +1,20 @@
+// Init script for `pnpm scan:deps` (scripts/scan.mjs): writes a gradle.lockfile into every project so that
+// osv-scanner can read the resolved dependency versions. It changes nothing in the build: the script is passed
+// with --init-script only for that run and the lock files are git-ignored and removed afterwards.
+// Run:  ./gradlew --init-script scripts/gradle/dependency-lock.init.gradle resolveForLocks --write-locks
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+    tasks.register('resolveForLocks') {
+        doLast {
+            configurations.findAll { it.canBeResolved }.toList().each { conf ->
+                try {
+                    conf.resolve()
+                } catch (Exception e) {
+                    logger.warn("not resolved: ${project.path}:${conf.name}: ${e.message?.readLines()?.first()}")
+                }
+            }
+        }
+    }
+}

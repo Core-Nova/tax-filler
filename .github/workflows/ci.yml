@@ -1,7 +1,8 @@
 # CI with path filters. The `changes` job runs scripts/ci-affected.mjs, which reads the real dependency
 # graphs (Gradle project() edges, pnpm workspace:* edges, pyproject folders) and prints the jobs to run;
 # every other job fans out over that output. Nothing here deploys, pushes an image or needs a secret:
-# deployment is GitOps (deploy/README.md). Design: scripts/README.md, section "CI".
+# deployment is GitOps (deploy/README.md). Design: scripts/README.md, section "CI". The scan jobs (scan-deps, scan-images,
+# scan-secrets; P03, docs/security/scanning.md) run the containers of scripts/vm-scan-*.sh through scripts/scan.mjs.
 name: ci
 
 on:
@@ -26,6 +27,8 @@ jobs:
       kotlin: ${{ steps.affected.outputs.kotlin }}
       ts: ${{ steps.affected.outputs.ts }}
       python: ${{ steps.affected.outputs.python }}
+      images: ${{ steps.affected.outputs.images }}
+      deps: ${{ steps.affected.outputs.deps }}
       contracts: ${{ steps.affected.outputs.contracts }}
       flags: ${{ steps.affected.outputs.flags }}
       scripts: ${{ steps.affected.outputs.scripts }}
@@ -49,7 +52,7 @@ jobs:
           esac
           json=$(node scripts/ci-affected.mjs "${args[@]}")
           echo "$json"
-          for key in kotlin ts python contracts flags scripts docs; do
+          for key in kotlin ts python images deps contracts flags scripts docs; do
             echo "$key=$(echo "$json" | jq -c ".$key")" >> "$GITHUB_OUTPUT"
           done
 
@@ -225,3 +228,76 @@ jobs:
         with:
           node-version: 22
       - run: pnpm docs:check
+
+  # P03: severity policy and allowlist in docs/security/scanning.md; fails on HIGH/CRITICAL with a fix.
+  scan-deps:
+    name: scan dependencies
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - name: osv-scanner over pnpm-lock.yaml, uv.lock and the Gradle lock files
+        run: |
+          chmod +x gradlew
+          node scripts/scan.mjs deps
+
+  scan-images:
+    name: scan image ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the image (not pushed) and scan it with Trivy
+        env:
+          IMAGE: ${{ matrix.name }}
+        run: node scripts/scan.mjs image "$IMAGE"
+
+  scan-secrets:
+    name: scan secrets
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the full history
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # a pull request: the commits it adds; main (and a manual run): every commit of the history
+      - name: gitleaks
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) node scripts/scan.mjs secrets range "origin/$BASE_REF..HEAD" ;;
+            *) node scripts/scan.mjs secrets history ;;
+          esac

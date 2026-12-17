@@ -1,0 +1,50 @@
+# gitleaks configuration (P03): the default rules plus the known synthetic values of this repository.
+# Scanning is described in docs/security/scanning.md. A finding that is not covered here is a real finding:
+# remove the secret and rotate it. Reasons and expiry dates for accepted findings live in
+# config/security/scan-allowlist.yaml, not in this file; only things that are synthetic for good belong here.
+title = "tax-filler"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "synthetic values and generated files"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)build/''',
+  '''(^|/)\.gradle/''',
+  '''(^|/)\.venv/''',
+  '''^\.claude/worktrees/''',
+  '''^pnpm-lock\.yaml$''',
+  '''(^|/)uv\.lock$''',
+  '''(^|/)gradle\.lockfile$''',
+  # the certificate authority of the local cluster: a public certificate
+  '''^deploy/k8s/local-ca\.crt$''',
+]
+regexes = [
+  # development defaults always start with dev- (scripts/check-secrets.mjs enforces the same convention)
+  '''dev-[A-Za-z0-9_-]+''',
+  # environment variable references and placeholders
+  '''\$\{[A-Za-z0-9_:\-]+\}''',
+  '''<[A-Za-z0-9 _-]+>''',
+]
+
+# identifiers that look like keys to the entropy rules: random UUIDs (test ids, entity ids), event names
+[[allowlists]]
+description = "UUIDs and dotted event names"
+regexes = [
+  '''[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}''',
+  '''[a-z]+(\.[a-z]+)+\.v[0-9]+''',
+]
+
+# the rule packs name their deadline rules with a `key:` field
+[[allowlists]]
+description = "deadline rule keys in rule packs"
+targetRules = ["generic-api-key"]
+paths = ['''rulepacks/(.+/)?deadlines\.yaml$''', '''DeadlinesTest\.kt$''']
+
+# the fake credentials that the secret checker's own test feeds to it
+[[allowlists]]
+description = "synthetic secrets in the tests of scripts/check-secrets.mjs"
+targetRules = ["generic-api-key", "aws-access-token", "jwt", "stripe-access-token", "private-key"]
+paths = ['''^scripts/check-secrets\.test\.mjs$''']

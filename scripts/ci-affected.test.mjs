@@ -48,6 +48,10 @@ const TREE = {
   'services/tax-engine/build.gradle.kts': service(),
   'services/document-service/pyproject.toml': '[project]\nname = "docscan"\n',
   'services/document-service/tests/conftest.py': 'S3 = "http://localhost:8333"\nPG = "port=5432"\n',
+  'services/svc-a/Dockerfile': 'FROM scratch\n',
+  'services/document-service/Dockerfile':
+    'FROM scratch AS build\nFROM scratch AS worker-bg\nFROM scratch AS runtime\n',
+  'apps/bff/Dockerfile': 'FROM scratch\n',
   'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n  - 'packages/*'\n",
   'package.json': '{"name":"root"}',
   'apps/client/package.json': pkg('@taxfiller/client', ['@taxfiller/test-data']),
@@ -181,6 +185,8 @@ test('a docs-only change runs only the docs check', () => {
     kotlin: [],
     ts: [],
     python: [],
+    images: [],
+    deps: false,
     contracts: false,
     flags: false,
     scripts: false,
@@ -235,6 +241,8 @@ test('files that no job cares about produce an empty matrix', () => {
     kotlin: [],
     ts: [],
     python: [],
+    images: [],
+    deps: false,
     contracts: false,
     flags: false,
     scripts: false,
@@ -384,4 +392,34 @@ test('the real repository: libs/pdf reaches the BG adapter and its services, the
     ]),
   );
   assert.ok(texts.includes('services/submission-service'), 'submission bundles the messages');
+});
+
+const imageNames = (result) => result.images.map((image) => image.name).sort();
+
+test('P03: the images to scan are those of the affected projects, derived from the Dockerfiles', () => {
+  assert.deepEqual(imageNames(affected('services/svc-a/src/main/kotlin/A.kt')), ['svc-a']);
+  assert.deepEqual(imageNames(affected('services/document-service/src/docscan/x.py')), [
+    'document-service',
+    'document-worker-bg',
+  ]);
+  assert.deepEqual(imageNames(affected('packages/flags/src/index.ts')), ['bff']);
+  assert.deepEqual(imageNames(affected('libs/web/src/main/kotlin/W.kt')), ['svc-a']);
+  assert.deepEqual(imageNames(affected('docs/README.md')), []);
+  assert.equal(affected('pnpm-lock.yaml').deps, true);
+  assert.equal(affected('services/svc-a/build.gradle.kts').deps, true);
+  assert.equal(affected('gradle/libs.versions.toml').deps, true);
+  assert.equal(affected('services/svc-a/src/main/kotlin/A.kt').deps, false);
+  assert.equal(affected('.github/workflows/ci.yml').deps, true);
+  assert.deepEqual(imageNames(affected('.github/workflows/ci.yml')), [
+    'bff',
+    'document-service',
+    'document-worker-bg',
+    'svc-a',
+  ]);
+  const worker = affected('services/document-service/Dockerfile').images.find((i) => i.target);
+  assert.deepEqual(worker, {
+    name: 'document-worker-bg',
+    dockerfile: 'services/document-service/Dockerfile',
+    target: 'worker-bg',
+  });
 });

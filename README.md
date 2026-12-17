@@ -411,5 +411,7 @@ pnpm ci:affected --base origin/main        # or --all, or file names; add nothin
 pnpm ci:test                               # the script's tests
 ```
 
+Three scan jobs (P03) run beside them: `scan-deps` (osv-scanner over `pnpm-lock.yaml`, `uv.lock` and Gradle lock files, when a manifest changed), `scan-images` (Trivy, one entry per affected image, from the `images` output) and `scan-secrets` (gitleaks over the pull request, or the whole history on `main`). They fail on HIGH or CRITICAL findings with a fix that are not on the allowlist with an expiry date; a nightly workflow repeats everything. Policy, allowlist and local commands (`pnpm scan:deps`, `scan:secrets`, `scan:image <name>`): [docs/security/scanning.md](docs/security/scanning.md).
+
 The one hand-kept table in the script is `CROSS_LINKS` (files that a test of another language reads, such as
 `contracts/openapi/tax-engine.yaml`); a test fails when a link no longer matches the test that reads it.

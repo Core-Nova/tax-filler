@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the container images on the Linux host (run with: pnpm vm docker-build-all.sh [--push] [name ...]).
-#   docker-build-all.sh [--push] [name ...]
+#   docker-build-all.sh [--push] [--pull] [name ...]    --pull: fetch fresh base images first (scripts/scan.mjs does: P03)
 # names: identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web (default: all)
 #   document-worker-<cc> is the scanner worker of one country (CY14): the document-service Dockerfile, target worker-<cc>
 # Every image gets these tags under taxfiller/<name>:
@@ -14,8 +14,8 @@ set -euo pipefail
 SRC="${SRC:-${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 WORK="${WORK:-$HOME/build/tax-filler}"
 ALL="identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web"
-PUSH=0; NAMES=()
-for a in "$@"; do case "$a" in --push) PUSH=1;; *) NAMES+=("$a");; esac; done
+PUSH=0; PULL=0; NAMES=()
+for a in "$@"; do case "$a" in --push) PUSH=1;; --pull) PULL=1;; *) NAMES+=("$a");; esac; done
 [ ${#NAMES[@]} -eq 0 ] && NAMES=($ALL)
 
 # Tags are taken before the copy: the copy has no .git directory.
@@ -47,6 +47,7 @@ export DOCKER_BUILDKIT=1
 for n in "${NAMES[@]}"; do
   f="$(dockerfile "$n")"
   args=()
+  [ "$PULL" = 1 ] && args+=(--pull)
   case "$n" in document-worker-*) args+=(--target "worker-${n#document-worker-}");; esac
   [ "$n" = client ] && args+=(--build-arg "EXPO_PUBLIC_BFF_URL=${EXPO_PUBLIC_BFF_URL:-}")
   for t in "${TAGS[@]}"; do args+=(-t "taxfiller/$n:$t"); done
