@@ -165,6 +165,11 @@ function historyHeadline(line: HistoryLine, language: Language): string {
   return `${kind} · ${who} · ${formatWhen(line.at, language)}`;
 }
 
+/** The service's own notes are codes with copy; anything else is what a person typed. */
+function noteText(note: string, language: Language): string {
+  return copyOrUndefined(language, `record.history.note.${note}`) ?? note;
+}
+
 /** Newest first: what happened, who did it, when, the status move and the names of changed fields. */
 export function HistoryList({
   history,
@@ -194,7 +199,9 @@ export function HistoryList({
               })}
             </Text>
           ) : null}
-          {line.note ? <Text color={colors.textSecondary}>{line.note}</Text> : null}
+          {line.note ? (
+            <Text color={colors.textSecondary}>{noteText(line.note, language)}</Text>
+          ) : null}
         </View>
       ))}
     </View>

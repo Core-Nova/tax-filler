@@ -1,5 +1,6 @@
 package bg.taxfiller.work.service
 
+import bg.taxfiller.records.Transition
 import bg.taxfiller.work.model.TransitionContext
 import bg.taxfiller.work.model.ValidationFailedException
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -9,6 +10,17 @@ import com.fasterxml.jackson.databind.node.ObjectNode
  * author, and the name is fixed until it is sent back, so nobody approves their own work by leaving or clearing it.
  */
 internal object AuthorRules {
+    /** The history note of an approval by the work's own author, which only a firm's one active member can make. */
+    private const val NO_SECOND_REVIEWER = "no_second_reviewer"
+
+    /** The note for a move whose key is in [approvals], made by the author in [field]; null for any other move. */
+    fun noSecondReviewer(
+        context: TransitionContext,
+        move: Transition<TransitionContext>,
+        field: String,
+        approvals: Set<String>,
+    ): String? = if (move.key in approvals && context.callerIsAuthor(field)) NO_SECOND_REVIEWER else null
+
     /** Puts the sender in [field] of [data] when it names nobody (the system sends for nobody). */
     fun nameSender(
         context: TransitionContext,

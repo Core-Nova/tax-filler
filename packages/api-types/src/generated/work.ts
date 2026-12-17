@@ -615,7 +615,7 @@ export interface paths {
         put?: never;
         /**
          * Move NRA letter to another status
-         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `drafting` (`start` from received, or `sendback` from approval with an optional `input.comment`, `job.review`), `received` (`back`), `approval` (`toapproval`; the sender becomes the owner of a letter without one), `filed` (`approve`, `job.review`; the approver is not the letter's `ownerId`, 403 `reviewer_must_differ`, and is stored as `partnerApprovedBy`), `closed` (`close`, the NRA confirmed).
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `drafting` (`start` from received, or `sendback` from approval with an optional `input.comment`, `job.review`), `received` (`back`), `approval` (`toapproval`; the sender becomes the owner of a letter without one), `filed` (`approve`, `job.review`; the approver is not the letter's `ownerId`, 403 `reviewer_must_differ`, unless they are the firm's only active member, then the history note is `no_second_reviewer`; stored as `partnerApprovedBy`), `closed` (`close`, the NRA confirmed).
          */
         post: operations["transitionNraLetter"];
         delete?: never;
@@ -656,7 +656,7 @@ export interface paths {
         put?: never;
         /**
          * Create client approval
-         * @description A retry with the same `Idempotency-Key` returns the first answer. The job must be in review or client_approval (else 400 `not_in_review` on `jobId`) with no other approval waiting (409 `duplicate`); `clientId` is the job's (`not_job_client`), `entityId` defaults to the job's. A job in review moves to client_approval (as the job's `request-approval` does, which also opens an approval), so the caller must be its reviewer: `job.review`, and not the preparer (403 `reviewer_must_differ`). Publishes `work.approval.requested.v1`. The firm comes from the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. The job must be in review or client_approval (else 400 `not_in_review` on `jobId`) with no other approval waiting (409 `duplicate`); `clientId` is the job's (`not_job_client`), `entityId` defaults to the job's. A job in review moves to client_approval (as the job's `request-approval` does, which also opens an approval), so the caller must be its reviewer: `job.review`, and not the preparer (403 `reviewer_must_differ`, except the firm's only active member). Publishes `work.approval.requested.v1`. The firm comes from the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`.
          */
         post: operations["createApproval"];
         delete?: never;
@@ -1091,7 +1091,7 @@ export interface paths {
         put?: never;
         /**
          * Move a job to another status
-         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `in_progress` (`start` from waiting, or `sendback` from review or client_approval with an optional `input.comment`, kept as the history note), `waiting` (`wait`, back from in_progress), `review` (`toreview` with an optional `input.reviewerId`, the sender becoming the preparer of a job without one, or `reopen` a ready_to_file job), `client_approval` (`request-approval`, the reviewer's decision: `job.review` and never the preparer, 403 `reviewer_must_differ`; opens a client approval, `/v1/approvals`, unless one is waiting), `ready_to_file` (`approve` from review or client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks the job, `job_filed`), `invoiced` (set by the system when billing-service issues an invoice that bills the filed job, `billing.firm_invoice.issued.v1`; never by a member). A filed or invoiced job is 409 `record_locked`. Each move publishes `work.job.status_changed.v1`.
+         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `in_progress` (`start` from waiting, or `sendback` from review or client_approval with an optional `input.comment`, kept as the history note), `waiting` (`wait`, back from in_progress), `review` (`toreview` with an optional `input.reviewerId`, the sender becoming the preparer of a job without one, or `reopen` a ready_to_file job), `client_approval` (`request-approval`, the reviewer's decision: `job.review` and never the preparer, 403 `reviewer_must_differ`; opens a client approval, `/v1/approvals`, unless one is waiting), `ready_to_file` (`approve` from review or client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks the job, `job_filed`), `invoiced` (set by the system when billing-service issues an invoice that bills the filed job, `billing.firm_invoice.issued.v1`; never by a member). A filed or invoiced job is 409 `record_locked`. The firm's only active member may approve a job they prepared and ask the client about it; the history note is then `no_second_reviewer`. Each move publishes `work.job.status_changed.v1`.
          */
         post: operations["transitionJob"];
         delete?: never;
@@ -1233,6 +1233,7 @@ export interface components {
             /** @description Status key after a transition */
             to?: string;
             changes?: string[];
+            /** @description What the person wrote with the move, or the code `no_second_reviewer` when the firm's only active member approved their own work */
             note?: string;
         };
         BulkRequest: {

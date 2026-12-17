@@ -126,12 +126,28 @@ data class RecordQuery(
     }
 }
 
-/** What a transition's guard sees: who asks, the record and the transition's input. */
+/**
+ * What a transition's guard sees: who asks, the record and the transition's input. [soleMember] says whether the caller
+ * is the firm's only active member; it is asked only when they would approve their own work.
+ */
 data class TransitionContext(
     val caller: Caller,
     val record: StoredRecord,
     val input: Map<String, Any?>,
-)
+    val soleMember: () -> Boolean = { false },
+) {
+    /** Whether the caller is the author named in [field] (a job's preparer, a letter's owner). */
+    fun callerIsAuthor(field: String): Boolean {
+        val author = record.data.path(field).asText("")
+        return author.isNotEmpty() && author == caller.sub
+    }
+
+    /**
+     * `reviewer_must_differ` when the caller did the work themselves ([field] names its author), or null. The only
+     * active member of a firm has nobody to ask, so they may; the history then says `no_second_reviewer`.
+     */
+    fun refuseAuthor(field: String): String? = if (callerIsAuthor(field) && !soleMember()) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
+}
 
 /** One change of a record, before and after, for the type's rules (references, events). */
 data class RecordChange(

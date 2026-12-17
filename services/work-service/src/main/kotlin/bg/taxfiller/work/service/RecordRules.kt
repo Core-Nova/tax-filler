@@ -37,7 +37,10 @@ interface RecordRules {
     ): ObjectNode = context.record.data
 
     /** The note of a move's history line (a send-back comment), or null. */
-    fun moveNote(context: TransitionContext): String? = null
+    fun moveNote(
+        context: TransitionContext,
+        move: Transition<TransitionContext>,
+    ): String? = null
 
     /** In the transaction of the change, after it is stored: dependent rows and events. [RecordChange.after] is null on delete. */
     fun saved(change: RecordChange) = Unit

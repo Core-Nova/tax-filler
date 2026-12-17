@@ -251,7 +251,10 @@ class TimesheetRules(
         return data
     }
 
-    override fun moveNote(context: TransitionContext): String? = MoveInputs.text(context, TimesheetKind.COMMENT, MAX_COMMENT)
+    override fun moveNote(
+        context: TransitionContext,
+        move: Transition<TransitionContext>,
+    ): String? = MoveInputs.text(context, TimesheetKind.COMMENT, MAX_COMMENT)
 
     override fun saved(change: RecordChange) {
         val before = change.before ?: return

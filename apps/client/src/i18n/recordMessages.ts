@@ -35,6 +35,8 @@ export const recordMessages = {
     'record.history.kind.comment': 'Коментар',
     'record.history.kind.system': 'Системна промяна',
     'record.history.changes': 'Променени: {fields}',
+    'record.history.note.no_second_reviewer':
+      'Без втори проверяващ: във фирмата няма друг активен член.',
     'record.lock.invoice_issued': 'Към записа има издадена фактура, затова не може да се променя.',
     'record.lock.proposal_sent': 'Офертата е изпратена за подпис. Оттегли я, за да я промениш.',
     'record.lock.proposal_signed': 'Офертата е подписана и не може да се променя.',
@@ -97,6 +99,8 @@ export const recordMessages = {
     'record.history.kind.comment': 'Comment',
     'record.history.kind.system': 'System change',
     'record.history.changes': 'Changed: {fields}',
+    'record.history.note.no_second_reviewer':
+      'No second reviewer: the firm has no other active member.',
     'record.lock.invoice_issued':
       'An invoice has been issued for this record, so it cannot change.',
     'record.lock.proposal_sent': 'The proposal is out for signature. Withdraw it to change it.',

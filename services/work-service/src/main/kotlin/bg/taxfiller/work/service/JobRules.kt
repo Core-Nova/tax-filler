@@ -95,7 +95,10 @@ class JobRules(
         return data
     }
 
-    override fun moveNote(context: TransitionContext): String? = comment(context)
+    override fun moveNote(
+        context: TransitionContext,
+        move: Transition<TransitionContext>,
+    ): String? = AuthorRules.noSecondReviewer(context, move, JobKind.PREPARER_ID, APPROVALS) ?: comment(context)
 
     override fun saved(change: RecordChange) {
         val before = change.before
@@ -224,6 +227,7 @@ class JobRules(
 
     private companion object {
         const val ENTITY_ID = "entityId"
+        val APPROVALS = setOf("approve", "request-approval")
         const val ENGAGEMENT_ID = "engagementId"
         const val JOB_ID = "jobId"
         const val PERIOD = "period"

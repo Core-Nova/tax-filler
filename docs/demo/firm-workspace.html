@@ -1094,7 +1094,7 @@ function advance(t, id, to, quiet) {
   const g = GUARD[t] && GUARD[t](r, target); if (g) { toast(g); return; }
   const from = r.st; r.st = target;
   const a = stInfo(t, target)[6];
-  logRec(r, stInfo(t, target)[1] + (a === 'client' ? ' (client)' : a === 'auto' ? ' (automatic)' : ' · Георги'));
+  logRec(r, stInfo(t, target)[1] + (a === 'client' ? ' (client)' : a === 'auto' ? ' (automatic)' : ' · Георги') + soloNote(t === 'nra' && target === 'filed' && r.who === ME));
   const extra = HOOK[t] ? HOOK[t](r, from, target) : '';
   if (!quiet) toast(`${LIFE[t].n}: ${recTitle(t, r)} → ${stInfo(t, target)[1]}${extra ? '. ' + extra : ''}`);
 }
@@ -1795,7 +1795,10 @@ function afterUpload(j) {
   else toast(`Received. ${j.docs[1] - j.docs[0]} still to go.`);
 }
 /* reviewer first: a job gets ready to file only from Review, and its preparer never approves it or asks the client */
-const ownReview = j => j.st === 'review' && j.who === ME;
+const ownReview = j => j.st === 'review' && j.who === ME && !soleMember();
+/* the firm's one active member has nobody to ask: they approve their own work and the history says so */
+const soleMember = () => Object.keys(MEM).every(m => m === ME || MEM[m].st === 'off');
+const soloNote = own => (own && soleMember() ? ' · no second reviewer' : '');
 /* the preparer is fixed from Review on, so nobody clears their own name to approve their own work */
 const prepLocked = j => !['waiting', 'progress'].includes(j.st);
 const ownerLocked = r => !['received', 'drafting'].includes(r.st);
@@ -1808,7 +1811,8 @@ function moveJob(id, d) {
   const j = J.find(x => x.id === id); const i = ST.findIndex(s => s[0] === j.st) + +d;
   if (i < 0 || i >= ST.length) return;
   const gate = reviewGate(j, ST[i][0]); if (gate) { toast(gate); return; }
-  j.st = ST[i][0]; logRec(j, stName(j.st) + ' · Георги');
+  const solo = soloNote(j.st === 'review' && +d > 0 && j.who === ME);
+  j.st = ST[i][0]; logRec(j, stName(j.st) + ' · Георги' + solo);
   const msgs = [`${E[j.e].n}: ${stName(j.st)}`];
   if (j.st === 'filed' && AUTO[2].on) msgs.push('NRA receipt sent to the client');
   if (j.st === 'filed' && AUTO[3].on) { j.st = 'invoiced'; logRec(j, 'Invoiced (automatic)'); msgs.push(`fee added to the December invoice, moved to Invoiced`); }
@@ -2324,7 +2328,7 @@ Object.assign(HOOK, {
   appr: (r, f, to) => { const j = rec('job', r.job); if (to === 'approved' && j && j.st === 'review') { j.st = 'ready'; logRec(j, 'Ready to file (the client approved)'); return 'The job moved to Ready to file'; } return to === 'query' ? 'The question is in the client’s Messages' : ''; },
   time: (r, f, to) => (to === 'submitted' ? 'Sent to a partner for approval' : to === 'approved' ? 'The hours count in the budgets and the profit report' : ''),
 });
-Object.assign(GUARD, { nra: (r, to) => (to === 'filed' && r.who === ME ? 'You own this reply, so a colleague approves it.' : ''), time: (r, to) => (to === 'submitted' && !r.e.length ? 'Log some time first' : to === 'approved' && MEM[ME].role !== 'Partner' ? 'Only a partner approves timesheets' : '') });
+Object.assign(GUARD, { nra: (r, to) => (to === 'filed' && r.who === ME && !soleMember() ? 'You own this reply, so a colleague approves it.' : ''), time: (r, to) => (to === 'submitted' && !r.e.length ? 'Log some time first' : to === 'approved' && MEM[ME].role !== 'Partner' ? 'Only a partner approves timesheets' : '') });
 const _remindInit = FLOW.remind.init;
 FLOW.remind.init = a => { const [t, id] = a.split('|'); const r = rec(t, id); if (r && !r.g && r.e) r.g = E[r.e].g; const v = _remindInit(a); if (t === 'appr') v.txt = 'Здравейте, ' + G[r.g].contacts[0][0].split(' ')[0] + '! Очакваме одобрението ви преди подаване: ' + S.brand.slug; return v; };
 Object.assign(ACT, {

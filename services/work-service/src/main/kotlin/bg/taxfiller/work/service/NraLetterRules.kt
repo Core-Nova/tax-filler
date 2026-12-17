@@ -49,7 +49,12 @@ class NraLetterRules(
         return data
     }
 
-    override fun moveNote(context: TransitionContext): String? = MoveInputs.text(context, NraLetterKind.COMMENT, MAX_COMMENT)
+    override fun moveNote(
+        context: TransitionContext,
+        move: Transition<TransitionContext>,
+    ): String? =
+        AuthorRules.noSecondReviewer(context, move, NraLetterKind.OWNER_ID, setOf("approve"))
+            ?: MoveInputs.text(context, NraLetterKind.COMMENT, MAX_COMMENT)
 
     private companion object {
         const val ENTITY_ID = "entityId"

@@ -253,6 +253,28 @@ describe('RecordPanel actions and history', () => {
     expect(onReload).toHaveBeenCalled();
   });
 
+  it('history: an approval without a second reviewer is explained, a typed note is shown as written', () => {
+    const line = { actorId: 'member-1', kind: 'transition' as const, from: 'review' };
+    const history = [
+      { ...line, at: '2026-12-02T10:00:00Z', to: 'ready_to_file', note: 'no_second_reviewer' },
+      { ...line, at: '2026-12-01T10:00:00Z', to: 'in_progress', note: 'Check the totals' },
+    ];
+    renderDom(
+      <RecordPanel
+        record={record()}
+        fields={FIELDS}
+        history={history}
+        onSave={ok}
+        onAction={ok}
+        language="bg"
+      />,
+    );
+    const lines = screen.getAllByTestId('history-line').map((l) => l.textContent ?? '');
+    expect(lines[0]).toContain('Без втори проверяващ');
+    expect(lines[0]).not.toContain('no_second_reviewer');
+    expect(lines[1]).toContain('Check the totals');
+  });
+
   it('history: newest first with who, kind, status move and changed field names', () => {
     const history = [
       { at: '2026-12-01T09:00:00Z', actorId: 'system', kind: 'created' as const },

@@ -80,6 +80,10 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `reviewerId = preparerId`. From review on `preparerId` is fixed (400 `immutable`, also in a bulk `assign`), so nobody
   clears their own name to approve their own work; `sendback` frees it. A job without a preparer gets the sender as its
   preparer with `toreview`. NRA letters follow the same two rules with `ownerId`, from `toapproval` on (`AuthorRules`).
+  **One-person firm:** the caller who is the only active member in `member_status` (`MemberCalendar`, asked only when
+  they are the author) passes these guards, and `approve` / `request-approval` write the history note
+  `no_second_reviewer` (a code; the app has the text). A firm whose members are not known yet stays strict, a second
+  active member of any role ends the exception, and a timesheet is never approved by its own member (`SoleMemberTest`).
 - **Clients.** Client groups and entities live in practice-service. A job names its `clientId` (required; the service
   keeps no entity list, so it cannot derive it and does not check that the entity belongs to the client) and the
   client is decided through the decision function (a hidden restricted client is 400 `not_found` on `clientId`). A

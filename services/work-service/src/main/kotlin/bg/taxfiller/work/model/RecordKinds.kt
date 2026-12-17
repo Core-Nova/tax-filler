@@ -194,14 +194,8 @@ object JobKind : RecordKind {
         return if (reviewer == preparer) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
     }
 
-    /** Whoever approves, sends back or asks the client is not the job's preparer. */
-    private fun callerIsNotPreparer(context: TransitionContext): String? {
-        val preparer =
-            context.record.data
-                .path(PREPARER_ID)
-                .asText("")
-        return if (preparer.isNotEmpty() && preparer == context.caller.sub) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
-    }
+    /** Whoever approves, sends back or asks the client is not the job's preparer, unless they are alone in the firm. */
+    private fun callerIsNotPreparer(context: TransitionContext): String? = context.refuseAuthor(PREPARER_ID)
 }
 
 /** Task (demo `LIFE.task`): open → in_progress → done, cancelled on the side; done and cancelled reopen. */

@@ -16,6 +16,7 @@ import bg.taxfiller.work.repository.BillingHolds
 import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.repository.ConsumedEvents
 import bg.taxfiller.work.repository.JdbcBillingHolds
+import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.service.AbsenceRouting
 import bg.taxfiller.work.service.AnswerPorts
@@ -197,7 +198,7 @@ class WorkConfig {
     ): RecordDataShape = RecordDataValidator(json, validator)
 
     @Bean
-    fun recordViews(): RecordViews = RecordViews()
+    fun recordViews(members: MemberCalendar): RecordViews = RecordViews(members)
 
     @Bean
     fun recordCore(

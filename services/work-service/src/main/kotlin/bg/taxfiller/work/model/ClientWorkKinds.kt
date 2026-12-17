@@ -136,14 +136,8 @@ object NraLetterKind : RecordKind {
             ),
         )
 
-    /** The partner who approves is not the one who drafted the reply. */
-    private fun callerIsNotOwner(context: TransitionContext): String? {
-        val owner =
-            context.record.data
-                .path(OWNER_ID)
-                .asText("")
-        return if (owner.isNotEmpty() && owner == context.caller.sub) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
-    }
+    /** The partner who approves is not the one who drafted the reply, unless they are alone in the firm. */
+    private fun callerIsNotOwner(context: TransitionContext): String? = context.refuseAuthor(OWNER_ID)
 }
 
 /**

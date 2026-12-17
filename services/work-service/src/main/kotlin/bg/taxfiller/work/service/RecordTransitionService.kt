@@ -12,7 +12,6 @@ import bg.taxfiller.work.model.RecordChange
 import bg.taxfiller.work.model.RecordKind
 import bg.taxfiller.work.model.RecordView
 import bg.taxfiller.work.model.StoredRecord
-import bg.taxfiller.work.model.TransitionContext
 import java.util.UUID
 
 /**
@@ -61,7 +60,7 @@ class RecordTransitionService(
         command: MoveCommand,
     ): StoredRecord {
         if (!kind.movesWhenLocked && !command.overLock) views.requireUnlocked(kind, current)
-        val context = TransitionContext(caller, current, command.input)
+        val context = views.context(caller, current, command.input)
         val move = kind.machine.move(current.status, command.to, context)
         caller.principal?.let { guard.require(it, Permission.fromKey(move.permission)!!, ClientReferences.resourceOf(kind, current)) }
         val typeRules = rules.of(kind.type)
@@ -75,7 +74,7 @@ class RecordTransitionService(
                 HistoryKind.TRANSITION,
                 from = current.status,
                 to = move.to,
-                note = typeRules.moveNote(context),
+                note = typeRules.moveNote(context, move),
             )
         store.activity.add(RecordRef(caller.firmId, kind.type, current.id), line)
         typeRules.saved(RecordChange(caller, current, updated))
