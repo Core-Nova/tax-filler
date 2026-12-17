@@ -259,23 +259,29 @@ function templating(name) {
   };
 }
 
+/** Builds panels top to bottom from [build(y), height] pairs. */
+function stackPanels(parts) {
+  let panels = [];
+  let y = 0;
+  for (const [build, height] of parts) {
+    panels = panels.concat(build(y));
+    y += height;
+  }
+  return panels;
+}
+
 /** One dashboard as a plain object. */
 export function dashboard({ name, kind }) {
   nextId = 1;
-  let panels = [];
-  let y = 0;
-  const add = (list, height) => {
-    panels = panels.concat(list);
-    y += height;
-  };
+  const parts = [];
   if (kind === 'spring') {
-    add(redPanels(name, y), 16);
-    add(jvmPanels(name, y), 15);
+    parts.push([(y) => redPanels(name, y), 16], [(y) => jvmPanels(name, y), 15]);
   } else {
-    if (NO_METRICS[kind]) add([note(NO_METRICS[kind], y)], 3);
-    if (kind === 'worker') add(workerPanels(y), 9);
+    if (NO_METRICS[kind]) parts.push([(y) => [note(NO_METRICS[kind], y)], 3]);
+    if (kind === 'worker') parts.push([workerPanels, 9]);
   }
-  add(containerPanels(name, y), 15);
+  parts.push([(y) => containerPanels(name, y), 15]);
+  const panels = stackPanels(parts);
   return {
     uid: `tf-${name}`.slice(0, 40),
     title: `Service · ${name}`,
@@ -291,8 +297,8 @@ export function dashboard({ name, kind }) {
   };
 }
 
-const gauge = (title, expr, x, y, unit = 'short', legend = '') =>
-  panel(title, [[expr, legend]], { x, y, w: 8, h: 6, unit });
+const gauge = (title, expr, x) =>
+  panel(title, [[expr, '']], { x, y: 0, w: 8, h: 6, unit: 'short' });
 const NS = 'namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"';
 
 /** The platform overview: what is up, what fires, where memory and disk go. */
@@ -303,19 +309,16 @@ export function overview() {
       'Firing alerts',
       'count(ALERTS{alertstate="firing", alertname!="Watchdog"}) or vector(0)',
       0,
-      0,
     ),
     gauge(
       'Deployments without an available pod',
       `count(kube_deployment_status_replicas_available{${NS}} == 0 and on (namespace, deployment) kube_deployment_spec_replicas{${NS}} > 0) or vector(0)`,
       8,
-      0,
     ),
     gauge(
       'Restarts in the last hour',
       `sum(increase(kube_pod_container_status_restarts_total{${NS}}[1h])) or vector(0)`,
       16,
-      0,
     ),
     panel(
       'Alerts by name',
@@ -394,6 +397,11 @@ export function overview() {
       { x: 12, y: 33 },
     ),
   ];
+  return overviewDashboard(panels);
+}
+
+/** The overview dashboard around its panels. */
+function overviewDashboard(panels) {
   return {
     uid: 'tf-platform-overview',
     title: 'Platform overview',
