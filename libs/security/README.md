@@ -49,6 +49,11 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
 - Tests: `PolicyVectorsTest` runs the shared vectors `contracts/permissions/vectors.yaml` (the test task passes the
   folder as `permissions.dir`; read with SnakeYAML) and checks they cover every deny reason, relationship, in-person
   permission with an actor and service set; `PolicyPropertiesTest` (Kotest property, fixed seed) checks the invariants.
+- `envelope/` (AC09, envelope encryption, Spring-free): `KeyRing` (key-encryption keys by id from `kid:base64key,...`,
+  the active one; a colon-free id, so `dek:1` never names one), `DataKeyWrapper` (random 256-bit data keys, wrapped with
+  the active KEK, associated data `dek|<owner>`; `needsRewrap` after a rotation), `AesGcm` (`iv | ciphertext | tag`) and
+  `TtlCache` (bounded, time to live, for unwrapped keys). Used by filing-service's per-taxpayer data keys; tests
+  `EnvelopeTest`. Never logs a key.
 - Configuration is read by the services: `taxfiller.security.jwks-uri` (`IDENTITY_JWKS_URI`),
   `issuer` (`IDENTITY_ISSUER`), `audience`.
 - Related: [identity-service](../../services/identity-service/README.md), [libs/web](../web/README.md).

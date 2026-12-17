@@ -1,9 +1,13 @@
 package bg.taxfiller.billing.client
 
+import bg.taxfiller.billing.model.ChargeRequest
+import bg.taxfiller.billing.model.CheckoutNotice
 import bg.taxfiller.billing.model.CheckoutRequest
 import bg.taxfiller.billing.model.CheckoutStart
 import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.ProviderNotice
+import bg.taxfiller.billing.model.SetupRequest
+import bg.taxfiller.billing.model.SetupStart
 import bg.taxfiller.billing.model.ValidationFailedException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -53,18 +57,28 @@ class HmacWebhookSignature(
 
 /**
  * The development and test payment provider (`fake`): no money moves and no card data exists. A checkout is a page
- * under [checkoutBaseUrl] named by the checkout id; the provider's notices are signed with [signature] and shaped
- * `{eventId, type, checkoutId, amount: {amount, currency}, paidAt}`. A real provider is another [PaymentProvider].
+ * under [pages]`.checkout` named by the checkout id, a method's setup a page under [pages]`.setup` named by the method
+ * id; a charge returns a reference at once and its outcome comes as a notice. Notices are signed with [signature] and
+ * shaped by what they name: `{eventId, type, checkoutId, amount: {amount, currency}, paidAt}` (a checkout),
+ * `{eventId, type, setupId, method: {token, last4, brand?, expMonth?, expYear?, mandateReference?}}` (a setup) or
+ * `{eventId, type, chargeId, at, failureCode?}` (a charge). A real provider is another [PaymentProvider].
  */
 class FakePaymentProvider(
-    private val checkoutBaseUrl: String,
+    private val pages: FakePages,
     private val signature: HmacWebhookSignature,
     private val json: ObjectMapper,
 ) : PaymentProvider {
     override val name = NAME
 
     override fun startCheckout(request: CheckoutRequest): CheckoutStart =
-        CheckoutStart("fake_${request.checkoutId}", "${checkoutBaseUrl.trimEnd('/')}/${request.checkoutId}")
+        CheckoutStart("fake_${request.checkoutId}", "${pages.checkout.trimEnd('/')}/${request.checkoutId}")
+
+    override fun startSetup(request: SetupRequest): SetupStart =
+        SetupStart("fake_setup_${request.methodId}", "${pages.setup.trimEnd('/')}/${request.methodId}")
+
+    override fun charge(request: ChargeRequest): String = "fake_charge_${request.attemptId}"
+
+    override fun detach(providerToken: String) = Unit
 
     override fun signatureValid(
         timestamp: String,
@@ -77,6 +91,18 @@ class FakePaymentProvider(
             runCatching { json.readTree(body) }.getOrNull()?.takeIf { it.isObject } ?: throw ValidationFailedException(BODY, "invalid")
         val eventId = text(node, EVENT_ID)?.takeIf { it.length <= MAX_ID } ?: throw ValidationFailedException(EVENT_ID, "required")
         val type = text(node, TYPE)?.takeIf { it.length <= MAX_ID } ?: throw ValidationFailedException(TYPE, "required")
+        return when {
+            node.has(SETUP_ID) -> FakeNotices.setup(node, eventId, type)
+            node.has(CHARGE_ID) -> FakeNotices.charge(node, eventId, type)
+            else -> checkout(node, eventId, type)
+        }
+    }
+
+    private fun checkout(
+        node: JsonNode,
+        eventId: String,
+        type: String,
+    ): CheckoutNotice {
         val checkoutId = text(node, CHECKOUT_ID)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         val amount = text(node.path(AMOUNT), AMOUNT)?.let { runCatching { BigDecimal(it) }.getOrNull() }?.takeIf { it.signum() > 0 }
         val currency = text(node.path(AMOUNT), CURRENCY)?.takeIf { it in CURRENCIES }
@@ -85,19 +111,8 @@ class FakePaymentProvider(
         if (amount == null || amount.scale() > CENTS) throw ValidationFailedException("$AMOUNT.$AMOUNT", "invalid")
         if (currency == null) throw ValidationFailedException("$AMOUNT.$CURRENCY", "invalid")
         if (paidAt == null) throw ValidationFailedException(PAID_AT, "invalid")
-        return ProviderNotice(eventId, type, checkoutId, amount, currency, paidAt)
+        return CheckoutNotice(eventId, type, checkoutId, amount, currency, paidAt)
     }
-
-    private fun text(
-        node: JsonNode,
-        field: String,
-    ): String? =
-        node
-            .path(field)
-            .takeIf { it.isTextual }
-            ?.asText()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
 
     companion object {
         const val NAME = "fake"
@@ -105,11 +120,31 @@ class FakePaymentProvider(
         private const val EVENT_ID = "eventId"
         private const val TYPE = "type"
         private const val CHECKOUT_ID = "checkoutId"
+        private const val SETUP_ID = "setupId"
+        private const val CHARGE_ID = "chargeId"
         private const val AMOUNT = "amount"
         private const val CURRENCY = "currency"
         private const val PAID_AT = "paidAt"
         private const val MAX_ID = 100
         private const val CENTS = 2
         private val CURRENCIES = setOf("BGN", "EUR")
+
+        /** A trimmed non-empty text field of [node], else null. */
+        internal fun text(
+            node: JsonNode,
+            field: String,
+        ): String? =
+            node
+                .path(field)
+                .takeIf { it.isTextual }
+                ?.asText()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
     }
 }
+
+/** Where the fake provider's hosted pages live (development only): checkouts and method setups. */
+data class FakePages(
+    val checkout: String,
+    val setup: String,
+)

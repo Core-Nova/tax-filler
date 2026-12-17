@@ -117,6 +117,17 @@ data class ResponseTimeRowDto(
     val waiting: Int,
 )
 
+/** Contract `SatisfactionRow`: `memberId` in the by-member report, `clientId` in the by-client one; `average` is 1 to 5, two places. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class SatisfactionRowDto(
+    val memberId: String?,
+    val clientId: UUID?,
+    val ratings: Int,
+    val average: String,
+    val positive: Int,
+    val negative: Int,
+)
+
 data class AmlRowDto(
     val state: String,
     val files: Int,

@@ -256,6 +256,12 @@ describe('report model', () => {
     expect(rowsOfOthersHidden('response-times', false)).toBe(true);
     expect(rowsOfOthersHidden('response-times', true)).toBe(false);
     expect(rowsOfOthersHidden('deadlines-upcoming', false)).toBe(false);
+    for (const name of ['satisfaction-by-member', 'satisfaction-by-client'] as const) {
+      expect(usesPeriod(name)).toBe(true);
+      expect(usesMember(name)).toBe(true);
+      expect(rowsOfOthersHidden(name, false)).toBe(true);
+      expect(rowsOfOthersHidden(name, true)).toBe(false);
+    }
     const cells = cellsOf(
       'documents-waiting',
       { clientId: 'c1', openRequests: 2, waitingSince: '2026-12-01', waitingDays: 16 },

@@ -146,6 +146,7 @@ class SecurityConfig(
                         "/v1/users/verify",
                         "/v1/password-reset/requests",
                         "/v1/password-reset/confirm",
+                        "/v1/client-claims/accept",
                     ).permitAll()
                     .requestMatchers("/actuator/health/**", "/actuator/info", "/error", VERSION_PATH)
                     .permitAll()
@@ -166,8 +167,13 @@ class SecurityConfig(
             // the public JSON endpoints and calls with a bearer token carry no session cookie, so there is nothing for CSRF to protect
             .csrf {
                 it
-                    .ignoringRequestMatchers("/v1/users", "/v1/users/verify", "/v1/password-reset/requests", "/v1/password-reset/confirm")
-                    .ignoringRequestMatchers(bearerRequests)
+                    .ignoringRequestMatchers(
+                        "/v1/users",
+                        "/v1/users/verify",
+                        "/v1/password-reset/requests",
+                        "/v1/password-reset/confirm",
+                        "/v1/client-claims/accept",
+                    ).ignoringRequestMatchers(bearerRequests)
             }.headers { SecurityHeaders.apply(it, https) }
             // no CORS at all: browsers only navigate here, the BFF calls identity server to server (see SKILL.md)
             .cors { it.disable() }

@@ -1,6 +1,7 @@
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../firm/hooks/useCopy';
 import { useChat } from '../hooks/useChat';
+import { FeedbackCard } from './FeedbackCard';
 import { MessagesView } from './MessagesView';
 import { EntitySwitcher, PortalGate } from './PortalParts';
 
@@ -22,6 +23,7 @@ export function MessagesScreen() {
           />
         )}
       </PortalGate>
+      <FeedbackCard />
     </FirmFrame>
   );
 }

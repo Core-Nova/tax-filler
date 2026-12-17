@@ -38,6 +38,7 @@ export const HIDDEN_TABS = [
   ['time', 'firm.time.title'],
   ['nra', 'firm.nra.title'],
   ['templates', 'firm.tpl.title'],
+  ['template-library', 'firm.tplib.title'],
   ['penalties', 'firm.pen.title'],
   ['notifications', 'firm.notif.title'],
   ['access-log', 'firm.log.title'],

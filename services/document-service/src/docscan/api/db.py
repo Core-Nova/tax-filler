@@ -75,16 +75,18 @@ class Database:
         content_type: str,
         actor_id: str,
         workspace_id: str | None = None,
+        object_key_id: str | None = None,
     ) -> dict[str, Any]:
         """``owner_id`` is the taxpayer (AC01: ``taxpayer_id`` is written with it);
-        ``workspace_id`` the custodian workspace of a managed taxpayer's document, else None."""
+        ``workspace_id`` the custodian workspace of a managed taxpayer's document, else None;
+        ``object_key_id`` ``dek:1`` when its objects are sealed with the taxpayer's key (AC09)."""
         doc_id = uuid.uuid4()
         key = storage_key_for(doc_id)
         with self.pool.connection() as c:
             return c.execute(
                 """insert into document (id, owner_id, taxpayer_id, workspace_id, case_id, tax_year,
-                   status, doc_type_hint, storage_key, size, content_type, actor_id)
-                   values (%s,%s,%s,%s,%s,%s,'awaiting_upload',%s,%s,%s,%s,%s) returning *""",
+                   status, doc_type_hint, storage_key, size, content_type, actor_id, object_key_id)
+                   values (%s,%s,%s,%s,%s,%s,'awaiting_upload',%s,%s,%s,%s,%s,%s) returning *""",
                 (
                     doc_id,
                     owner_id,
@@ -97,6 +99,7 @@ class Database:
                     size,
                     content_type,
                     actor_id,
+                    object_key_id,
                 ),
             ).fetchone()  # type: ignore[return-value]
 

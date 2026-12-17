@@ -191,10 +191,37 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   transaction. Commands go through the outbox, never a direct call, with ids and codes only (`automationId` in
   `refs`).
 
+## Templates library (AF38)
+
+One firm library of four kinds: task list, checklist, message (subject and body) and document-request list. Flag
+`firm.templates` (off by default; `/v1/templates/**` and `/v1/jobs/*/templates/**` answer 404 while it is off).
+Tables `firm_template`, `firm_template_version`, `template_use` (V6, forced RLS by firm). Code: `model/TemplateText.kt`
+(the placeholder engine), `model/Templates.kt`, `service/TemplateRules.kt` (validation), `service/TemplateRenderer.kt`,
+`service/TemplateLibraryService.kt`, `service/TemplateApplyService.kt`, `service/TemplateSeeds.kt`,
+`controller/TemplateController.kt`, `config/TemplateConfig.kt`.
+
+- Placeholders are `{group.name}` from a fixed list (`GET /v1/templates/fields`): `client.name`, `entity.name`,
+  `firm.name`, `sender.name` (from the caller's context) and `job.title`, `job.period`, `job.service`, `deadline`,
+  `today` (always from the job; a forged context value for a job field is ignored). No code runs: a token is looked up,
+  inserted once and never rescanned; values lose control characters and are cut at 200 characters; the HTML output
+  is escaped. An unknown field is refused at save (`unknown_field`, 400, with the path such as `content.items.2.text`).
+  The older `{{client}}` text of conversation-service message templates is a separate thing and is untouched.
+- Every edit is a new version (`If-Match` on the version, 412/428 otherwise); a name is unique among active templates;
+  archived templates cannot be edited or applied (409 `archived`) and can be restored. `template_use` records the
+  version a job used (`GET /v1/templates/uses?target=`); a task made from a task list has `source` template and
+  `templateKey` `<id>@<version>`.
+- Apply (`POST /v1/jobs/{jobId}/templates/{templateId}/apply`, `job.write`): task list makes tasks (due date relative to
+  the job's due date, else today in Europe/Sofia), checklist appends steps not yet present, request list makes a
+  document request for the job's client on the portal channel; a message is not applicable (400 `not_applicable`);
+  a filed job answers 409 `record_locked`. `.../render` previews any kind for a job (`job.read`); `POST
+  /v1/templates/preview` previews an unsaved draft.
+- `POST /v1/templates/seed` (`firm.manage`) adds six synthetic Bulgarian templates and skips names that exist.
+- Tests: `TemplateTextTest`, `TemplateTest`, `TemplateFlagOffTest`, `ServedContractTest`.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the
-deadline scheduler events, and a template store for `work.create_from_template`.
+deadline scheduler events, and a template store for `work.create_from_template` jobs (the firm library below holds task, checklist, request and message templates, not job templates).
 
 ## Tests
 

@@ -60,6 +60,33 @@ class ChecklistService(
             ChecklistView(updated, null)
         }
 
+    /**
+     * Adds steps (not ticked) after the existing ones, skipping a text the checklist already has; returns how many were
+     * added. For a template applied to a job (AF38): the same lock and history line as [save], no `If-Match` (the add
+     * is made on whatever is there). Runs inside the caller's firm transaction when there is one.
+     */
+    fun append(
+        caller: Caller,
+        jobId: UUID,
+        texts: List<String>,
+    ): Int =
+        transactions.inFirm(caller.firmId) {
+            val job = job(caller, jobId, forUpdate = true)
+            JobKind.ownLock(job)?.let { throw RecordLockedException(it.reason) }
+            val current = current(job, forUpdate = true)
+            val have = current.steps.map { it.text }.toMutableSet()
+            val added = texts.filter { have.add(it) }.map { ChecklistStep(it, false) }
+            if (added.isEmpty()) return@inFirm 0
+            val now = clock.instant()
+            val updated = current.copy(version = current.version + 1, steps = current.steps + added, updatedAt = now)
+            checklists.save(store.rows.toRow(updated))
+            store.activity.add(
+                RecordRef(caller.firmId, JobKind.type, jobId),
+                HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = listOf(CHECKLIST)),
+            )
+            added.size
+        }
+
     private fun job(
         caller: Caller,
         jobId: UUID,

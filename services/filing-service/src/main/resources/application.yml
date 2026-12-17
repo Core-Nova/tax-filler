@@ -22,6 +22,9 @@ taxfiller:
     audience: taxfiller-api
   filing:
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
+    # AC06: billing-service's client slots, read for a custodian's new case (the slotAvailable condition)
+    slots:
+      billing-url: ${BILLING_URL:http://localhost:8096}
     flags:
       # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
       # service reads admin-service's snapshot (it needs a service token); everything else keeps its registry default.
@@ -35,3 +38,12 @@ taxfiller:
       # FILING_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
       keys: ${FILING_FIELD_KEYS:}
       active-key: ${FILING_FIELD_KEY_ACTIVE:}
+      # AC09 key-encryption keys of the taxpayers' data keys (same format); empty = the field keys above wrap them
+      data-keks: ${FILING_DATA_KEKS:}
+      data-kek-active: ${FILING_DATA_KEK_ACTIVE:}
+      # unwrapped data keys stay in memory at most this long (a key shredded elsewhere stops working here within it)
+      data-key-cache-ttl: ${FILING_DATA_KEY_CACHE_TTL:5m}
+      # the rewrap (KEK rotation) and re-seal job (flag privacy.taxpayer_keys); off in tests
+      reseal-enabled: ${FILING_RESEAL_ENABLED:true}
+      reseal-interval-ms: ${FILING_RESEAL_INTERVAL_MS:300000}
+      reseal-batch: ${FILING_RESEAL_BATCH:200}

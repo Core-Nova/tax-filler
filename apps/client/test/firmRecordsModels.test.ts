@@ -657,9 +657,10 @@ describe('the More tab and record screens', () => {
     expect(recordLinks(me({ permissions: ['firm.read'] }))).toEqual([
       'time',
       'templates',
+      'template-library',
       'notifications',
     ]);
-    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(10);
+    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(11);
   });
 
   it('opens the records of the pack in the record panel with their own fields', () => {

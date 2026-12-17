@@ -1,10 +1,12 @@
 package bg.taxfiller.conversation.event
 
 import bg.taxfiller.conversation.service.AccessEventsService
+import bg.taxfiller.conversation.service.FeedbackJobEvents
 import bg.taxfiller.conversation.service.MemberStatusService
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.JobStatusChanged
 import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
@@ -55,6 +57,16 @@ class PracticeEventsListener(
 
     fun onPortalAccessChanged(event: Event) {
         access.portalAccessChanged(json.readValue(event.data, PortalAccessChanged::class.java))
+    }
+}
+
+/** work-service's `work.job.status_changed.v1`: a filed job asks the client group's contacts for a rating (AF43). */
+class WorkEventsListener(
+    private val feedback: FeedbackJobEvents,
+    private val json: ObjectMapper,
+) {
+    fun onJobStatusChanged(event: Event) {
+        feedback.statusChanged(json.readValue(event.data, JobStatusChanged::class.java))
     }
 }
 

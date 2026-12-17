@@ -14,7 +14,7 @@ import java.util.UUID
 /**
  * The firm's billing settings: read by anyone with `invoice.read`, changed with `firm.manage` (both decided before the
  * handler). A firm that saved none has the defaults: the configured payment term, no pause, overdue the day after the
- * due date, numbers from 1. The first number changes only until the series gave one (422 `series_started`), under the
+ * due date, numbers from 1, direct debits pre-notified 14 days ahead `[verify]`. The first number changes only until the series gave one (422 `series_started`), under the
  * series' lock so it cannot cross the firm's first issue `[verify]`.
  */
 class BillingSettingsService(
@@ -48,6 +48,7 @@ class BillingSettingsService(
                     pauseOnOverdue = change.pauseOnOverdue ?: current.pauseOnOverdue,
                     overdueDays = change.overdueDays ?: current.overdueDays,
                     firstInvoiceNumber = first ?: current.firstInvoiceNumber,
+                    debitNoticeDays = change.debitNoticeDays ?: current.debitNoticeDays,
                 )
             store.save(firm, next, caller.actorId, clock.instant())
             next.copy(seriesStarted = series.started(firm))

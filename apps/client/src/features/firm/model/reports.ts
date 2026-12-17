@@ -9,6 +9,8 @@ export const REPORTS = [
   'deadlines-upcoming',
   'documents-waiting',
   'response-times',
+  'satisfaction-by-member',
+  'satisfaction-by-client',
   'deadlines',
   'wip',
   'utilisation',
@@ -39,6 +41,8 @@ const BY_CLIENT: ReportName[] = [
   'overdue-work',
   'deadlines-upcoming',
   'documents-waiting',
+  'satisfaction-by-member',
+  'satisfaction-by-client',
 ];
 const BY_MEMBER: ReportName[] = [
   'workload',
@@ -47,6 +51,8 @@ const BY_MEMBER: ReportName[] = [
   'overdue-work',
   'deadlines-upcoming',
   'response-times',
+  'satisfaction-by-member',
+  'satisfaction-by-client',
 ];
 
 /**
@@ -59,6 +65,8 @@ const MEMBER_ROWS: ReportName[] = [
   'deadlines',
   'overdue-work',
   'response-times',
+  'satisfaction-by-member',
+  'satisfaction-by-client',
 ];
 
 export const rowsOfOthersHidden = (name: ReportName, canManage: boolean): boolean =>
@@ -106,6 +114,20 @@ export const COLUMNS: Record<ReportName, Column[]> = {
     { key: 'averageHours', kind: 'hours' },
     { key: 'medianHours', kind: 'hours' },
     { key: 'waiting', kind: 'number' },
+  ],
+  'satisfaction-by-member': [
+    { key: 'memberId', kind: 'member' },
+    { key: 'ratings', kind: 'number' },
+    { key: 'average', kind: 'number' },
+    { key: 'positive', kind: 'number' },
+    { key: 'negative', kind: 'number' },
+  ],
+  'satisfaction-by-client': [
+    { key: 'clientId', kind: 'client' },
+    { key: 'ratings', kind: 'number' },
+    { key: 'average', kind: 'number' },
+    { key: 'positive', kind: 'number' },
+    { key: 'negative', kind: 'number' },
   ],
   workload: [
     { key: 'memberId', kind: 'member' },

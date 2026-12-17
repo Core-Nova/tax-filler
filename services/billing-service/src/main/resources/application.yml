@@ -60,6 +60,8 @@ taxfiller:
       # payment service provider is chosen; it is another PaymentProvider behind the same webhook.
       provider: ${BILLING_PAYMENT_PROVIDER:fake}
       fake-checkout-url: ${BILLING_FAKE_CHECKOUT_URL:https://pay.taxfiller.localhost/checkout}
+      # the fake provider's pages that save a card or a direct-debit mandate (AF40; development only)
+      fake-setup-url: ${BILLING_FAKE_SETUP_URL:https://pay.taxfiller.localhost/setup}
       # HMAC-SHA256 key shared with the provider for /v1/webhooks/payments/{provider} (X-Signature over X-Timestamp, a
       # dot and the raw body). Empty refuses every webhook call; set it from a secret.
       webhook-secret: ${BILLING_PAYMENT_WEBHOOK_SECRET:}
@@ -69,6 +71,12 @@ taxfiller:
     sweep:
       # the overdue sweep (invoices unpaid the firm's overdueDays after their due date), hourly
       enabled: ${BILLING_SWEEP_ENABLED:true}
+      interval-ms: 3600000
+      batch-size: 100
+    direct-debit:
+      # AF40: schedules collections of invoices of client groups with a mandate (pre-notified the firm's debitNoticeDays
+      # ahead) and collects them on the day; runs with the overdue sweep (sweep.enabled), per firm only with the flag
+      # billing.direct_debit on
       interval-ms: 3600000
       batch-size: 100
     flags:

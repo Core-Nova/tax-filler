@@ -7,6 +7,7 @@ import bg.taxfiller.filing.model.JurisdictionList
 import bg.taxfiller.filing.model.JurisdictionSource
 import bg.taxfiller.filing.model.NewCase
 import bg.taxfiller.filing.model.RegisteredJurisdiction
+import bg.taxfiller.security.Principal
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
@@ -17,28 +18,46 @@ import java.util.UUID
  * Opening a case (CY09): the jurisdiction comes from the request, else the registry's default; it must be listed by
  * tax-engine's registry for the caller and, for a new case, open. The case is pinned to the registry's pack version and
  * currency. An existing case of the taxpayer in that jurisdiction is returned as it is, also in a closed year.
+ * Who may is [CaseOpeningAccess]: the taxpayer in person, or (AC06) the custodian of a managed taxpayer, whose new case
+ * belongs to the custodian workspace (`tax_case.workspace_id`, sent with `case.created` so billing counts the slot).
  */
 @Service
 class CaseOpeningService(
     private val cases: CaseRepository,
     private val jurisdictions: JurisdictionSource,
+    private val access: CaseOpeningAccess,
 ) {
     fun open(
-        owner: UUID,
+        principal: Principal,
         country: String?,
         taxYear: Int?,
         bearerToken: String,
     ): TaxCase {
+        val workspace = access.custodianWorkspace(principal)
+        val owner = UUID.fromString(principal.subject)
         val requested = country?.uppercase()
         if (requested != null && !COUNTRY.matches(requested)) throw notSupported()
         // both named: an existing case needs no registry call (and stays reachable while tax-engine is down)
-        if (requested != null && taxYear != null) cases.currentOf(owner, requested, taxYear)?.let { return it }
+        if (requested != null && taxYear != null) {
+            cases.currentOf(owner, requested, taxYear)?.let { return existing(principal, workspace, it) }
+        }
         val target = resolve(registry(owner, bearerToken), requested, taxYear)
-        cases.currentOf(owner, target.country, target.taxYear)?.let { return it }
+        cases.currentOf(owner, target.country, target.taxYear)?.let { return existing(principal, workspace, it) }
         if (!target.isOpen) {
             throw ConflictException("jurisdiction_not_open", "New returns can no longer be started for this tax year")
         }
-        return cases.findOrCreate(owner, NewCase.of(target))
+        if (workspace != null) access.requireNew(principal, workspace, target, bearerToken)
+        return cases.findOrCreate(owner, NewCase.of(target), workspace)
+    }
+
+    /** The case that exists; a custodian must be allowed to read it (their workspace holds it). */
+    private fun existing(
+        principal: Principal,
+        workspace: UUID?,
+        case: TaxCase,
+    ): TaxCase {
+        if (workspace != null) access.requireExisting(principal, case)
+        return case
     }
 
     private fun registry(

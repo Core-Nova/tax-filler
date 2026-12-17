@@ -12,6 +12,7 @@ import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.ReportQuery
 import bg.taxfiller.insights.model.ResponseSeconds
 import bg.taxfiller.insights.model.RevenueInvoice
+import bg.taxfiller.insights.model.SatisfactionSums
 import bg.taxfiller.insights.model.WipLine
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.math.BigDecimal
@@ -318,6 +319,36 @@ class JdbcReportRepository(
                     rs.getInt("waiting"),
                 )
             }.list()
+
+    override fun satisfaction(
+        query: ReportQuery,
+        byMember: Boolean,
+    ): List<SatisfactionSums> {
+        val group = if (byMember) "f.member_id" else "f.client_id"
+        return jdbc
+            .sql(
+                """
+                select $group as grp, count(*) as ratings, sum(f.score) as total,
+                       count(*) filter (where f.score >= 4) as positive, count(*) filter (where f.score <= 2) as negative
+                from feedback_fact f
+                where f.firm_id = :firm and $group is not null
+                    and cast(f.rated_at at time zone cast(:zone as text) as date) between :from and :to and $VISIBLE and $CLIENT
+                    and (cast(:member as text) is null or f.member_id = cast(:member as text))
+                group by $group order by $group
+                """.trimIndent(),
+            ).params(common(query))
+            .query { rs, _ ->
+                val key = rs.getString("grp")
+                SatisfactionSums(
+                    if (byMember) key else null,
+                    if (byMember) null else UUID.fromString(key),
+                    rs.getInt("ratings"),
+                    rs.getInt("total"),
+                    rs.getInt("positive"),
+                    rs.getInt("negative"),
+                )
+            }.list()
+    }
 
     override fun lastEventAt(firmId: UUID): Instant? =
         jdbc

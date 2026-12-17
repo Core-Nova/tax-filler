@@ -5,6 +5,7 @@ and, for the owner's data export, a short-lived pre-signed GET bound to one key 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from urllib.parse import quote
 
 import boto3
@@ -12,6 +13,8 @@ from botocore.client import Config
 from botocore.exceptions import ClientError
 
 from .config import Settings
+
+EXPORT_COPIES = "export-copies"
 
 
 class ObjectMissingError(Exception):
@@ -54,6 +57,25 @@ class Storage:
 
     def original_key(self, owner_id: str, doc_id: uuid.UUID | str) -> str:
         return self.document_prefix(owner_id, doc_id) + "original"
+
+    def taxpayer_original_key(self, taxpayer_id: str, doc_id: uuid.UUID | str) -> str:
+        """AC09 layout (flag ``privacy.taxpayer_keys``): every object of a taxpayer under
+        ``<prefix>taxpayers/<taxpayer id>/``, so it can be listed, erased or given a lifecycle rule
+        as one. Documents stored before keep their key (``document.storage_key``)."""
+        return f"{self.prefix}taxpayers/{quote(taxpayer_id, safe='')}/documents/{doc_id}/original"
+
+    def taxpayer_prefix(self, taxpayer_id: str) -> str:
+        return f"{self.prefix}taxpayers/{quote(taxpayer_id, safe='')}/"
+
+    @staticmethod
+    def object_prefix(storage_key: str) -> str:
+        """The folder of a document's objects (original and page images), from its stored key:
+        right for both layouts."""
+        return storage_key.rsplit("/", 1)[0] + "/"
+
+    def export_copy_key(self, copy_id: str, doc_id: uuid.UUID | str) -> str:
+        """A short-lived plain copy of a sealed original for the data export link (AC09)."""
+        return f"{self.prefix}{EXPORT_COPIES}/{copy_id}/{doc_id}"
 
     def firm_file_key(self, firm_id: str, file_id: uuid.UUID | str) -> str:
         """A firm file (AX11), under the firm's own prefix."""
@@ -139,6 +161,18 @@ class Storage:
             if not page.get("IsTruncated"):
                 return removed
             token = page["NextContinuationToken"]
+
+    def delete_older_than(self, prefix: str, cutoff: datetime) -> int:
+        """Delete every object under ``prefix`` last written before ``cutoff``."""
+        removed = 0
+        for page in self.client.get_paginator("list_objects_v2").paginate(
+            Bucket=self.bucket, Prefix=prefix
+        ):
+            for obj in page.get("Contents", []):
+                if obj["LastModified"] < cutoff:
+                    self.client.delete_object(Bucket=self.bucket, Key=obj["Key"])
+                    removed += 1
+        return removed
 
     def ping(self) -> None:
         self.client.head_bucket(Bucket=self.bucket)

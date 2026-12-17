@@ -75,8 +75,15 @@ paths:
         with the caller's token and cached for a short time; when tax-engine cannot answer, 503 `engine_unavailable`
         (nothing is stored; repeat the call) - there is no built-in list. With both `country` and `taxYear` named, an
         existing case is returned without asking the registry.
-      x-permission: case.manage
-      x-permission-note: 'a delegated token gets 403 `owner_in_person_required`'
+
+        **Managed taxpayers (AC06, flag `accountant.taxpayer_access`).** A custodian token (AC05) may open the managed
+        taxpayer's case for its workspace: an existing case when `case.read` allows it (`workspace_mismatch` for another
+        workspace), a new one as `case.create` with the workspace's slots for the season from billing-service (condition
+        `slotAvailable`: 403 `slot_limit_reached`, also when billing gives no usable answer; 503 `slots_unavailable`
+        when billing does not answer). The new case belongs to the workspace and its `case.created` carries
+        `workspaceId` and `taxpayerId`. Flag off, a custodian is refused as before (404).
+      x-permission: [case.manage, case.create]
+      x-permission-note: 'decided in the service: the taxpayer in person (`case.manage`; a delegated token gets 403 `owner_in_person_required`), or a custodian with a free slot (`case.create`)'
       requestBody:
         required: true
         content:
@@ -102,7 +109,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503':
-          description: "`engine_unavailable` (the registry could not be read, CY09) or `audit_unavailable`"
+          description: "`engine_unavailable` (the registry could not be read, CY09), `slots_unavailable` (AC06) or `audit_unavailable`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

@@ -181,6 +181,18 @@ export const PaymentBody = z
   })
   .strict();
 
+/** The firm's billing settings (AF40): fields left out keep their value; `seriesStarted` is the service's. */
+export const BillingSettingsBody = z
+  .object({
+    paymentTermDays: z.number().int().min(0).max(120),
+    pauseOnOverdue: z.boolean(),
+    overdueDays: z.number().int().min(0).max(365),
+    firstInvoiceNumber: z.number().int().min(1).max(9_999_999_999),
+    debitNoticeDays: z.number().int().min(1).max(30),
+  })
+  .partial()
+  .strict();
+
 const QuietHours = z
   .object({
     enabled: z.boolean(),

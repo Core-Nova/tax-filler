@@ -57,6 +57,7 @@ class ReportService(
     ): Report {
         val report = ReportName.of(name) ?: throw NotFoundException()
         val firm = firmOf(principal)
+        report.flag?.let { if (!permissions.enabled(principal, it)) throw NotFoundException() }
         SECOND_PERMISSION[report]?.let { if (!permissions.decide(principal, it)) throw ForbiddenException(PERMISSION_MISSING) }
         val query = ownRowsOnly(principal, report, queryOf(principal, firm, params))
         val built = if (report.hasAmounts) money.build(report, query) else transactions.inFirm(firm) { builder.build(report, query) }

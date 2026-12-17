@@ -24,6 +24,10 @@ events:
   user.erasure_completed: 1
   identity.grant.created.v1: 1
   identity.grant.revoked.v1: 1
+  identity.taxpayer.created.v1: 1
+  identity.taxpayer.archived.v1: 1
+  identity.taxpayer.unarchived.v1: 1
+  identity.taxpayer.claimed.v1: 1
   case.created: 1
   case.status_changed: 1
   case.awaiting_approval: 1
@@ -72,6 +76,7 @@ events:
   work.meeting.changed.v1: 1
   conversation.triage.item_created.v1: 1
   conversation.triage.item_changed.v1: 1
+  conversation.feedback.rated.v1: 1
   search.doc.upserted.v1: 1
   search.doc.removed.v1: 1
   conversation.message.received.v1: 1

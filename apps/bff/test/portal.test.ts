@@ -380,6 +380,112 @@ describe('portal routes: invoices and conversation (AX13 slice B)', () => {
   });
 });
 
+describe('portal feedback (AF43)', () => {
+  const FEEDBACK = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+  const asked = {
+    pending: {
+      id: FEEDBACK,
+      kind: 'job',
+      subjectId: JOB,
+      clientId: CLIENT,
+      requestedAt: '2026-12-09T09:00:00Z',
+    },
+    recent: null,
+  };
+
+  it('the prompt and the rating go to conversation-service with the contact token, the comment passes on unread', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['conversation GET /v1/feedback/prompt'] = { status: 200, body: asked };
+    const prompt = await ctx.app.inject({
+      url: '/api/portal/v1/feedback/prompt',
+      headers: { cookie },
+    });
+    expect(prompt.statusCode).toBe(200);
+    expect(prompt.json()).toEqual(asked);
+
+    ctx.upstream.answers[`conversation PUT /v1/feedback/${FEEDBACK}`] = {
+      status: 200,
+      body: { ...asked.pending, score: 5 },
+    };
+    const rated = await ctx.app.inject({
+      method: 'PUT',
+      url: `/api/portal/v1/feedback/${FEEDBACK}`,
+      headers: write,
+      payload: { score: 5, comment: 'Example comment' },
+    });
+    expect(rated.statusCode).toBe(200);
+    expect(rated.json().score).toBe(5);
+    expect(ctx.upstream.seen.map((s) => `${s.service} ${s.call.method} ${s.call.path}`)).toEqual([
+      'conversation GET /v1/feedback/prompt',
+      `conversation PUT /v1/feedback/${FEEDBACK}`,
+    ]);
+    expect(ctx.upstream.seen[1]?.call.body).toEqual({ score: 5, comment: 'Example comment' });
+  });
+
+  it('a score outside 1 to 5, extra fields or a long comment are 400 and never reach the service; closed and flag-off answers come back', async () => {
+    ctx = await portalApp();
+    for (const payload of [
+      { score: 0 },
+      { score: 6 },
+      { score: 3.5 },
+      {},
+      { score: 3, x: 1 },
+      { score: 3, comment: 'x'.repeat(501) },
+    ]) {
+      const res = await ctx.app.inject({
+        method: 'PUT',
+        url: `/api/portal/v1/feedback/${FEEDBACK}`,
+        headers: write,
+        payload,
+      });
+      expect(res.statusCode).toBe(400);
+    }
+    expect(
+      (
+        await ctx.app.inject({
+          method: 'PUT',
+          url: '/api/portal/v1/feedback/nope',
+          headers: write,
+          payload: { score: 4 },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(ctx.upstream.seen).toEqual([]);
+
+    const closed = { type: 'x', title: 'Conflict', status: 409, code: 'feedback_closed' };
+    ctx.upstream.answers[`conversation PUT /v1/feedback/${FEEDBACK}`] = {
+      status: 409,
+      body: closed,
+    };
+    const late = await ctx.app.inject({
+      method: 'PUT',
+      url: `/api/portal/v1/feedback/${FEEDBACK}`,
+      headers: write,
+      payload: { score: 4 },
+    });
+    expect(late.statusCode).toBe(409);
+    expect(late.json()).toEqual(closed);
+    ctx.upstream.answers['conversation GET /v1/feedback/prompt'] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    expect(
+      (await ctx.app.inject({ url: '/api/portal/v1/feedback/prompt', headers: { cookie } }))
+        .statusCode,
+    ).toBe(404);
+  });
+
+  it('a firm member cannot use the portal feedback routes', async () => {
+    ctx = await firmApp(memberToken);
+    await ctx.portalAccess.apply(access());
+    expect(
+      (await ctx.app.inject({ url: '/api/portal/v1/feedback/prompt', headers: { cookie } }))
+        .statusCode,
+    ).toBe(404);
+    expect(ctx.upstream.seen).toEqual([]);
+  });
+});
+
 describe('portal routes: entities, account, not offered (AX13 slice B)', () => {
   it('entities: per client group from practice-service, narrowed to the access; a refusal passes on', async () => {
     ctx = await portalApp();

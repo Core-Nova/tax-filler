@@ -12,7 +12,12 @@ const isWindows = process.platform === 'win32';
 const out = resolve(root, 'build', 'roundtrip');
 
 function run(cmd, args, cwd, env) {
-  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: isWindows, env: { ...process.env, ...env } });
+  const r = spawnSync(cmd, args, {
+    cwd,
+    stdio: 'inherit',
+    shell: isWindows,
+    env: { ...process.env, ...env },
+  });
   if (r.error) throw r.error;
   return r.status ?? 1;
 }
@@ -26,7 +31,13 @@ if (!skipRender) {
   mkdirSync(out, { recursive: true });
   const gradle = run(
     isWindows ? '.\\gradlew.bat' : './gradlew',
-    ['--console=plain', ':services:tax-engine:cleanTest', ':services:tax-engine:test', '--tests', '*RoundTripRenderTest*'],
+    [
+      '--console=plain',
+      ':services:tax-engine:cleanTest',
+      ':services:tax-engine:test',
+      '--tests',
+      '*RoundTripRenderTest*',
+    ],
     root,
     { ROUNDTRIP_OUT: out },
   );
@@ -35,7 +46,17 @@ if (!skipRender) {
 process.exit(
   run(
     'uv',
-    ['run', 'pytest', '-c', 'pyproject.toml', '../../tests/roundtrip', '-q', '-p', 'no:cacheprovider', ...pytestArgs],
+    [
+      'run',
+      'pytest',
+      '-c',
+      'pyproject.toml',
+      '../../tests/roundtrip',
+      '-q',
+      '-p',
+      'no:cacheprovider',
+      ...pytestArgs,
+    ],
     resolve(root, 'services/document-service'),
     { ROUNDTRIP_DIR: out, ROUNDTRIP_REQUIRED: '1' },
   ),

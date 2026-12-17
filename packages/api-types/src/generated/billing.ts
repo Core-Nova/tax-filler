@@ -230,6 +230,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/portal/invoices/{id}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay an invoice with a saved card (AF40)
+         * @description Flag `billing.saved_methods` (off: 404). Needs the access right `pay` on the invoice's client group. An off-session charge through the payment provider for what is still open on an issued, part paid or overdue invoice, with the client group's active saved card (another group's, a removed one or a direct-debit mandate: 422 `method_not_usable`). The `Idempotency-Key` (required) is the provider's idempotency key too: a repeat answers the same attempt; the same key for another invoice or method is 422 `idempotency_key_reused`. One open attempt per invoice (409 `payment_in_progress`). The answer is the `pending` attempt; the invoice changes only when the provider's signed notice (`charge.succeeded`, `charge.failed`) arrives at the webhook. A paid or credited invoice is 409 `transition_not_allowed`; the provider unreachable fails the attempt with `provider_unavailable` and answers 503 `provider_unavailable`. Card data never reaches the service.
+         */
+        post: operations["portalChargeInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/invoices/{id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments of an invoice with saved methods and how they went (AF40)
+         * @description Charges and direct-debit collections of the invoice, newest first (at most 20): `scheduled` (a collection pre-notified for `collectOn`), `pending`, `succeeded`, `failed` (with `failureReason`; the invoice stays unpaid) or `cancelled` (the mandate was removed, or the invoice was paid or credited meanwhile). Visible as the invoice is.
+         */
+        get: operations["portalListPaymentAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved payment methods of the contact's client groups (AF40)
+         * @description Flags `billing.saved_methods` (cards) and `billing.direct_debit` (mandates); both off: 404. The active methods of the client groups the contact has portal access to (decided per group with `portal.read`), newest first, one of each kind per group, and `offered`, the kinds the firm offers. Display hints only (brand, last four digits, expiry, the mandate reference): never a card number, an IBAN or the provider's token. A firm member is 403 `permission_missing`.
+         */
+        get: operations["portalListPaymentMethods"];
+        put?: never;
+        /**
+         * Start saving a card or a direct-debit mandate on the provider's page (AF40)
+         * @description The kind's flag off: 404. Needs the access right `pay` on the client group (no access to the group: 404; a member: 403). Opens the payment provider's hosted page (PCI SAQ-A: card numbers and IBANs are typed there, never here) and answers the `pending` method with that page. The method turns `active` when the provider's signed notice `setup.succeeded` arrives (a mandate needs its reference) and replaces the group's older method of that kind (its scheduled collections are cancelled); `setup.failed` removes it. The provider unreachable is 503 `provider_unavailable`.
+         */
+        post: operations["portalSavePaymentMethod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/payment-methods/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a saved method (AF40)
+         * @description Needs the access right `pay` on the method's client group. The provider's token is forgotten (and the provider told), the method's scheduled collections are cancelled (`method_removed`). A removed or unknown method, or one of a group the contact has no access to, is 404.
+         */
+        delete: operations["portalRemovePaymentMethod"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/payments/{provider}": {
         parameters: {
             query?: never;
@@ -240,8 +324,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A payment provider reports a payment
-         * @description Reached through the gateway route `/webhooks/payments/*`; no token. In this order, before anything of the body is read: its size (413 above 64 KiB), the provider (404 when the service has no such provider), the signature (hex HMAC-SHA256 under the provider's secret from the service's configuration over `X-Timestamp`, a dot and the raw body) and the time (more than five minutes off): both 401 `invalid_signature`; an empty secret refuses everything. Then the body is read by the provider's adapter (400 `validation_failed`; the fake provider's shape is `{eventId, type, checkoutId, amount: Money, paidAt}`), the checkout it names is found with no firm bound (404 when unknown, or when its firm's `firm.billing` is off) and, in that firm's transaction, a provider event id seen before changes nothing. `payment.succeeded` records a payment (`source` `provider`, `method` `card`) and moves the invoice as a recorded payment does; an invoice that is no longer payable keeps its status and the payment is kept for the firm to refund. Other event types are taken and ignored. 204 for a repeat too.
+         * A payment provider reports a payment, a saved method or a charge's outcome
+         * @description Reached through the gateway route `/webhooks/payments/*`; no token. In this order, before anything of the body is read: its size (413 above 64 KiB), the provider (404 when the service has no such provider), the signature (hex HMAC-SHA256 under the provider's secret from the service's configuration over `X-Timestamp`, a dot and the raw body) and the time (more than five minutes off): both 401 `invalid_signature`; an empty secret refuses everything. Then the body is read by the provider's adapter (400 `validation_failed`; the fake provider's shapes are `{eventId, type, checkoutId, amount: Money, paidAt}` for a checkout, `{eventId, type, setupId, method: {token, last4, brand?, expMonth?, expYear?, mandateReference?}}` for a saved method's setup and `{eventId, type, chargeId, at, failureCode?}` for a charge or collection, AF40), the checkout, method or attempt it names is found with no firm bound (404 when unknown, or when its firm's `firm.billing` is off; a setup also when its kind's flag is off) and, in that firm's transaction, a provider event id seen before changes nothing. `payment.succeeded` records a payment (`source` `provider`, `method` `card`) and moves the invoice as a recorded payment does; an invoice that is no longer payable keeps its status and the payment is kept for the firm to refund. `setup.succeeded` makes a pending method active (400 when a mandate has no reference), `setup.failed` removes it. `charge.succeeded` records the payment of a pending attempt (`method` `card`, or `direct_debit` for a collection); `charge.failed` fails it with the reason (`card_declined`, `insufficient_funds`, `expired_method`, `mandate_revoked`, else `other`), leaves the invoice unpaid, writes a `system` history line `payment_failed:<reason>` and notifies the portal contacts (`billing.invoice.payment_failed`); a revoked mandate is removed. Other event types are taken and ignored. 204 for a repeat too.
          */
         post: operations["paymentProviderWebhook"];
         delete?: never;
@@ -259,7 +343,7 @@ export interface paths {
         };
         /**
          * The firm's billing settings
-         * @description The firm's settings, or the defaults while it has saved none (`paymentTermDays` from the service's configuration, 14; `pauseOnOverdue` false; `overdueDays` 0; `firstInvoiceNumber` 1). `seriesStarted` says whether a number was given already.
+         * @description The firm's settings, or the defaults while it has saved none (`paymentTermDays` from the service's configuration, 14; `pauseOnOverdue` false; `overdueDays` 0; `firstInvoiceNumber` 1; `debitNoticeDays` 14). `seriesStarted` says whether a number was given already.
          */
         get: operations["getBillingSettings"];
         /**
@@ -314,7 +398,11 @@ export interface paths {
          *     for a short time (`taxfiller.billing.slots.counter-ttl-seconds`, 30) and dropped when a case event or a staff change
          *     alters it, so it may lag by that time on another replica; `GET .../slots` reads the tables. `held` is present only
          *     when `taxpayerId` is given (a client who holds a slot takes no new one). The caller passes the token it received
-         *     (a service holds no `slots.read` of its own yet); the same access as `GET /v1/workspaces/{id}/slots`.
+         *     (a service holds no `slots.read` of its own). Access: as `GET /v1/workspaces/{id}/slots`, and also the custodian
+         *     token of a managed taxpayer (AC05/AC06, forwarded by filing-service when the custodian opens a case) for its own
+         *     `taxpayerId` and its own `ws`: another workspace in the token is 403 `workspace_mismatch`, no `taxpayerId` or
+         *     another taxpayer 404 `workspace_not_found`. Decided in the service; every decision leaves an `audit.decision.v1`
+         *     record, and a custodian's lost record refuses with 503.
          */
         get: operations["getWorkspaceSlotFacts"];
         put?: never;
@@ -816,8 +904,11 @@ export interface components {
             amount: components["schemas"]["Money"];
             /** Format: date */
             paidOn: string;
-            /** @enum {string} */
-            method: "bank_transfer" | "cash" | "card" | "other";
+            /**
+             * @description `direct_debit` only from a collection (AF40)
+             * @enum {string}
+             */
+            method: "bank_transfer" | "cash" | "card" | "direct_debit" | "other";
             /** @enum {string} */
             source: "manual" | "provider";
             /** @description The bank reference, or the provider's payment reference */
@@ -847,6 +938,86 @@ export interface components {
              */
             checkoutUrl: string;
         };
+        /** @description A saved card or direct-debit mandate of a client group (AF40); display hints only, never a card number, an IBAN or the provider's token */
+        SavedMethod: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            kind: "card" | "direct_debit";
+            /** @enum {string} */
+            status: "pending" | "active" | "removed";
+            /**
+             * @description A card's brand
+             * @enum {string}
+             */
+            brand?: "visa" | "mastercard" | "amex" | "other";
+            /** @description The card's or the account's last four digits */
+            last4?: string;
+            expMonth?: number;
+            expYear?: number;
+            /** @description A direct-debit mandate's reference */
+            mandateReference?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            activatedAt?: string;
+        };
+        SavedMethodList: {
+            items: components["schemas"]["SavedMethod"][];
+            /** @description The kinds the firm offers (by flag) */
+            offered: ("card" | "direct_debit")[];
+        };
+        SavedMethodInput: {
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            kind: "card" | "direct_debit";
+        };
+        SavedMethodSetup: {
+            method: components["schemas"]["SavedMethod"];
+            /**
+             * Format: uri
+             * @description The payment provider's page where the card or the account is entered
+             */
+            setupUrl: string;
+        };
+        ChargeInput: {
+            /**
+             * Format: uuid
+             * @description The client group's active saved card
+             */
+            paymentMethodId: string;
+        };
+        /** @description A payment of an invoice with a saved method (AF40) */
+        PaymentAttempt: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: uuid */
+            paymentMethodId: string;
+            /** @enum {string} */
+            kind: "charge" | "collection";
+            /** @enum {string} */
+            status: "scheduled" | "pending" | "succeeded" | "failed" | "cancelled";
+            amount: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description A collection's day
+             */
+            collectOn?: string;
+            /** @enum {string} */
+            failureReason?: "card_declined" | "insufficient_funds" | "expired_method" | "mandate_revoked" | "provider_unavailable" | "method_removed" | "other";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaymentAttemptList: {
+            items: components["schemas"]["PaymentAttempt"][];
+        };
         WorkspaceSlots: {
             /** @description The tax year */
             season: number;
@@ -874,6 +1045,8 @@ export interface components {
             firstInvoiceNumber?: number;
             /** @description Whether the firm's series has given a number (set by the service) */
             readonly seriesStarted?: boolean;
+            /** @description AF40: days between a direct-debit collection's pre-notification and the collection; a collection is never sooner than this from the day it is scheduled `[verify]` (SEPA: 14 unless agreed otherwise) */
+            debitNoticeDays?: number;
         };
     };
     responses: {
@@ -1383,6 +1556,145 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalChargeInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeInput"];
+            };
+        };
+        responses: {
+            /** @description The attempt, waiting for the provider's outcome */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAttempt"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListPaymentAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAttemptList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListPaymentMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The methods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMethodList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalSavePaymentMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedMethodInput"];
+            };
+        };
+        responses: {
+            /** @description The pending method and the provider's page */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMethodSetup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRemovePaymentMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

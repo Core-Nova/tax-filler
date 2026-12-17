@@ -4,7 +4,8 @@ import { useFlag } from '../../flags/useFlag';
 import { useAuth, useI18n } from '../../../providers';
 import { SignedInGate } from '../../delegation/components/SignedInGate';
 import { useAccountantWorkspaces } from '../hooks/useAccountantWorkspaces';
-import { isAccountantTier } from '../model/accountantWorkspace';
+import { useManagedClients } from '../hooks/useManagedClients';
+import { canManageClients, isAccountantTier } from '../model/accountantWorkspace';
 import { AccountantWorkspaceView } from './AccountantWorkspaceView';
 
 function Workspaces() {
@@ -12,20 +13,34 @@ function Workspaces() {
   const { errorText } = useI18n();
   const withClients = useFlag('accountant.workspace_clients');
   const season = useMemo(() => new Date().getFullYear(), []);
-  const w = useAccountantWorkspaces(season, withClients);
+  const w = useAccountantWorkspaces(season);
+  const m = useManagedClients(w.selected, withClients);
+  const chosen =
+    w.list.status === 'ready' ? w.list.items.find((x) => x.id === w.selected) : undefined;
+  const code = w.errorCode ?? m.errorCode;
+  const clients = withClients
+    ? {
+        state: m.state,
+        canManage: canManageClients(chosen),
+        busy: m.busy,
+        switching: w.switching,
+        error: code ? errorText(code) : undefined,
+        onWork: (id: string) => void w.startWorking(id),
+        onRetry: m.reload,
+        onAdd: m.add,
+        onArchive: (id: string, archived: boolean) => void m.setArchived(id, archived),
+        onInvite: m.invite,
+      }
+    : null;
   return (
     <AccountantWorkspaceView
       list={w.list}
       selected={w.selected}
       slots={w.slots}
-      clients={withClients ? w.clients : null}
+      clients={clients}
       season={season}
-      switching={w.switching}
-      error={w.errorCode ? errorText(w.errorCode) : undefined}
       onSelect={w.select}
-      onWork={(id) => void w.startWorking(id)}
       onRetryList={w.reloadList}
-      onRetryClients={() => void w.reloadClients()}
       onBack={() => router.replace('/' as Href)}
     />
   );

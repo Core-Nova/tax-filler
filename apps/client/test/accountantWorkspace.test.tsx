@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountantWorkspaceScreen } from '../src/features/accountantWorkspace/components/AccountantWorkspaceScreen';
+import { ClientClaimScreen } from '../src/features/accountantWorkspace/components/ClientClaimScreen';
 import {
   initialWorkspaceId,
   isAccountantTier,
@@ -27,6 +28,7 @@ const SEASON = new Date().getFullYear();
 type Reply = { status: number; body?: unknown };
 let replies: Record<string, Reply>;
 let calls: string[];
+let bodies: Record<string, unknown[]>;
 
 const me = (extra: Record<string, unknown> = {}) => ({
   status: 200,
@@ -67,6 +69,7 @@ const SLOTS = `GET /api/v1/workspaces/${SOLO}/slots`;
 
 beforeEach(() => {
   calls = [];
+  bodies = {};
   router.replace.mockClear();
   router.push.mockClear();
   replies = {
@@ -77,6 +80,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${new URL(url).pathname}`;
     calls.push(key);
+    if (typeof init?.body === 'string') (bodies[key] ??= []).push(JSON.parse(init.body));
     const r = replies[key] ?? { status: 404, body: { code: 'not_found' } };
     return new Response(r.body === undefined ? null : JSON.stringify(r.body), {
       status: r.status,
@@ -146,12 +150,11 @@ describe('managed clients', () => {
     expect(called(CLIENTS)).toHaveLength(0);
   });
 
-  it('flag on and 501: a calm "coming soon", not an error', async () => {
+  it('flag on but off at the BFF (404): a calm note, not an error', async () => {
     clientsOn();
-    replies[CLIENTS] = { status: 501, body: { code: 'not_implemented' } };
     renderDom(<AccountantWorkspaceScreen />);
     await waitFor(() => expect(screen.getByTestId('aw-clients-soon')).toBeTruthy());
-    expect(text('aw-clients-soon')).toContain('Скоро');
+    expect(text('aw-clients-soon')).toBe('Клиентите още не са включени за теб.');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -171,12 +174,157 @@ describe('managed clients', () => {
 
   it('flag on and a server failure: says so and offers to try again', async () => {
     clientsOn();
-    replies[CLIENTS] = { status: 502, body: { code: 'upstream_unavailable' } };
+    replies[CLIENTS] = { status: 400, body: { code: 'validation_failed' } };
     renderDom(<AccountantWorkspaceScreen />);
     await waitFor(() => expect(screen.getByTestId('aw-clients-error')).toBeTruthy());
     replies[CLIENTS] = { status: 200, body: { items: [] } };
     fireEvent.click(screen.getByTestId('aw-clients-retry'));
     await waitFor(() => expect(screen.getByTestId('aw-clients-empty')).toBeTruthy());
+  });
+});
+
+const CLIENT_ACTION = (action: string) =>
+  `POST /api/v1/workspaces/${SOLO}/clients/${TAXPAYER}/${action}`;
+
+const listed = (extra: Record<string, unknown> = {}) => {
+  replies[CLIENTS] = { status: 200, body: { items: [managed(extra)] } };
+};
+
+describe('managing clients (AC06)', () => {
+  it('adds a client with a label and an address, then lists it again', async () => {
+    clientsOn();
+    replies[CLIENTS] = { status: 200, body: { items: [] } };
+    replies[`POST /api/v1/workspaces/${SOLO}/clients`] = { status: 201, body: managed() };
+    renderDom(<AccountantWorkspaceScreen />);
+    await waitFor(() => expect(screen.getByTestId('aw-add-client')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('aw-add-submit'));
+    await waitFor(() => expect(screen.getByTestId('field-error')).toBeTruthy());
+    expect(called(`POST /api/v1/workspaces/${SOLO}/clients`)).toHaveLength(0);
+
+    fireEvent.change(screen.getByTestId('aw-add-name'), { target: { value: ' Клиент Пример ' } });
+    fireEvent.change(screen.getByTestId('aw-add-email'), {
+      target: { value: 'client@example.test' },
+    });
+    listed();
+    fireEvent.click(screen.getByTestId('aw-add-submit'));
+    await waitFor(() => expect(screen.getByTestId(`aw-client-${TAXPAYER}`)).toBeTruthy());
+    expect(bodies[`POST /api/v1/workspaces/${SOLO}/clients`]).toEqual([
+      { displayName: 'Клиент Пример', email: 'client@example.test' },
+    ]);
+    expect(called(CLIENTS).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('archives and brings back', async () => {
+    clientsOn();
+    listed();
+    replies[CLIENT_ACTION('archive')] = { status: 200, body: managed({ status: 'archived' }) };
+    renderDom(<AccountantWorkspaceScreen />);
+    await waitFor(() => expect(screen.getByTestId(`aw-archive-${TAXPAYER}`)).toBeTruthy());
+    listed({ status: 'archived' });
+    fireEvent.click(screen.getByTestId(`aw-archive-${TAXPAYER}`));
+    await waitFor(() => expect(screen.getByTestId(`aw-unarchive-${TAXPAYER}`)).toBeTruthy());
+    expect(text(`aw-client-status-${TAXPAYER}`)).toBe('Архивиран');
+    expect(screen.queryByTestId(`aw-work-${TAXPAYER}`)).toBeNull();
+    replies[CLIENT_ACTION('unarchive')] = { status: 200, body: managed() };
+    listed();
+    fireEvent.click(screen.getByTestId(`aw-unarchive-${TAXPAYER}`));
+    await waitFor(() => expect(screen.getByTestId(`aw-work-${TAXPAYER}`)).toBeTruthy());
+    expect(called(CLIENT_ACTION('archive'))).toHaveLength(1);
+    expect(called(CLIENT_ACTION('unarchive'))).toHaveLength(1);
+  });
+
+  it('sends the claim link, and shows a refusal with its own text', async () => {
+    clientsOn();
+    listed();
+    replies[CLIENT_ACTION('invite')] = { status: 202, body: managed({ invited: true }) };
+    renderDom(<AccountantWorkspaceScreen />);
+    await waitFor(() => expect(screen.getByTestId(`aw-invite-${TAXPAYER}`)).toBeTruthy());
+    fireEvent.click(screen.getByTestId(`aw-invite-${TAXPAYER}`));
+    fireEvent.change(screen.getByTestId(`aw-invite-email-${TAXPAYER}`), {
+      target: { value: 'client@example.test' },
+    });
+    listed({ invited: true });
+    fireEvent.click(screen.getByTestId(`aw-invite-send-${TAXPAYER}`));
+    await waitFor(() => expect(text(`aw-client-status-${TAXPAYER}`)).toContain('Поканен'));
+    expect(bodies[CLIENT_ACTION('invite')]).toEqual([{ email: 'client@example.test' }]);
+
+    replies[CLIENT_ACTION('invite')] = { status: 409, body: { code: 'client_claimed' } };
+    fireEvent.click(screen.getByTestId(`aw-invite-${TAXPAYER}`));
+    fireEvent.change(screen.getByTestId(`aw-invite-email-${TAXPAYER}`), {
+      target: { value: 'client@example.test' },
+    });
+    fireEvent.click(screen.getByTestId(`aw-invite-send-${TAXPAYER}`));
+    await waitFor(() => expect(screen.getByTestId('aw-switch-error')).toBeTruthy());
+    expect(text('aw-switch-error')).toBe(errorText('bg', 'client_claimed'));
+  });
+
+  it('a claimed client can be worked on but not archived or invited', async () => {
+    clientsOn();
+    listed({ status: 'claimed', claimedAt: '2026-12-10T10:00:00.000Z' });
+    renderDom(<AccountantWorkspaceScreen />);
+    await waitFor(() => expect(screen.getByTestId(`aw-client-${TAXPAYER}`)).toBeTruthy());
+    expect(screen.queryByTestId(`aw-archive-${TAXPAYER}`)).toBeNull();
+    expect(screen.queryByTestId(`aw-invite-${TAXPAYER}`)).toBeNull();
+    expect(screen.queryByTestId(`aw-work-${TAXPAYER}`)).toBeNull();
+  });
+
+  it('a viewer of the workspace reads the list without the add form or actions', async () => {
+    clientsOn();
+    replies['GET /api/v1/workspaces'] = {
+      status: 200,
+      body: { items: [{ ...workspaces[1], roles: ['viewer'] }] },
+    };
+    listed();
+    renderDom(<AccountantWorkspaceScreen />);
+    await waitFor(() => expect(screen.getByTestId(`aw-client-${TAXPAYER}`)).toBeTruthy());
+    expect(screen.queryByTestId('aw-add-client')).toBeNull();
+    expect(screen.queryByTestId(`aw-archive-${TAXPAYER}`)).toBeNull();
+  });
+});
+
+const CLAIM = 'POST /api/v1/auth/client-claims/accept';
+const fill = () => {
+  fireEvent.change(screen.getByTestId('claim-email'), {
+    target: { value: 'client@example.test' },
+  });
+  fireEvent.change(screen.getByTestId('claim-password'), { target: { value: 'correct horse' } });
+  fireEvent.click(screen.getByTestId('claim-accept-terms'));
+  fireEvent.click(screen.getByTestId('claim-submit'));
+};
+
+describe('claiming my data (AC06)', () => {
+  it('creates the account with the code from the link and offers to sign in', async () => {
+    replies['GET /api/v1/me'] = { status: 401, body: { code: 'unauthenticated' } };
+    replies[CLAIM] = { status: 201, body: { status: 'claimed' } };
+    renderDom(<ClientClaimScreen code="code-1" />);
+    await waitFor(() => expect(screen.getByTestId('claim-title')).toBeTruthy());
+    fill();
+    await waitFor(() => expect(screen.getByTestId('claim-done')).toBeTruthy());
+    expect(bodies[CLAIM]).toEqual([
+      {
+        code: 'code-1',
+        email: 'client@example.test',
+        password: 'correct horse',
+        acceptTerms: true,
+      },
+    ]);
+  });
+
+  it.each(['claim_not_found', 'account_exists'])('shows %s with its own text', async (code) => {
+    replies['GET /api/v1/me'] = { status: 401, body: { code: 'unauthenticated' } };
+    replies[CLAIM] = { status: code === 'account_exists' ? 409 : 404, body: { code } };
+    renderDom(<ClientClaimScreen code="code-1" />);
+    await waitFor(() => expect(screen.getByTestId('claim-title')).toBeTruthy());
+    fill();
+    await waitFor(() => expect(text('field-error')).toBe(errorText('bg', code)));
+    expect(errorText('bg', code)).not.toBe(errorText('bg', 'generic'));
+    expect(errorText('en', code)).not.toBe(errorText('en', 'generic'));
+  });
+
+  it('a link without a code says so and sends nothing', async () => {
+    renderDom(<ClientClaimScreen code={undefined} />);
+    await waitFor(() => expect(screen.getByTestId('claim-missing-code')).toBeTruthy());
+    expect(called(CLAIM)).toHaveLength(0);
   });
 });
 

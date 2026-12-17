@@ -326,7 +326,45 @@ active id. So a key can be added without losing old data. **Re-encryption of old
 5. compliance-service and notification-service use the same key-list pattern; their re-encryption paths were not checked: **unverified**.
 6. Do not lose keys: a backup without its keys is unreadable (section 4).
 
-Retiring an old key (removing `k1`) is therefore not possible until P07 delivers re-encryption.
+Retiring an old field key of filing-service is possible since AC09: its re-seal job (every 5 minutes) moves every value
+not sealed with the active field key (or the taxpayer's data key) to it. Check that no row names `k1` any more before
+removing it, for example `select count(*) from taxpayer_details where details_kid = 'k1'` (likewise the other `<col>_kid`
+columns of `case_history`, `tax_case.status_note_kid`, `document_request_item.note_kid`). The other services still have
+no re-encryption job (P07).
+
+### 5.2a Per-taxpayer data keys and their key-encryption keys (AC09)
+
+filing-service and document-service seal a taxpayer's values and stored documents with that taxpayer's own data key (DEK)
+while flag `privacy.taxpayer_keys` is on. Each service keeps the DEKs of its taxpayers in its own table
+`taxpayer_data_key`, wrapped by a key-encryption key (KEK): `FILING_DATA_KEKS` / `FILING_DATA_KEK_ACTIVE` (empty = the
+field keys `FILING_FIELD_KEYS` wrap them) and `DOCUMENT_DATA_KEKS` / `DOCUMENT_DATA_KEK_ACTIVE` (empty = a public
+development key; new keys are then refused behind https). Same format as the field keys. These variables are **not yet in
+the Deployments or `app-secrets.env.example`**: add them before switching the flag on in a cluster.
+
+Before switching the flag on: every pod of both services runs the AC09 release (an older pod cannot read the new values),
+and the KEKs are set. The flag targets taxpayers, so a percentage or an allow list can go first.
+
+Rotate a KEK (no data is re-encrypted; only the small wrapped keys change):
+
+1. Add the new KEK and make it active (`FILING_DATA_KEKS=k1:<old>,k2:<new>`, `FILING_DATA_KEK_ACTIVE=k2`; the same for
+   `DOCUMENT_...`), re-apply the Secret, restart (5.1). New DEKs are wrapped with `k2`.
+2. Rewrap the existing DEKs: filing-service does it by itself (re-seal job, every 5 minutes, 200 keys per tick).
+   document-service has no timer yet: run `TaxpayerKeys.rewrap_batch` in a worker pod
+   (`python -c "from docscan.api.config import Settings; from docscan.api.db import Database; from docscan.api.datakeys import build_taxpayer_keys; d=Database(Settings().database_url); d.open(); k=build_taxpayer_keys(Settings(), d); print(sum(iter(lambda: k.rewrap_batch(200), 0)))"`) **[unverified in a cluster]**.
+3. Check that no key is still wrapped with `k1`: `select kek_id, count(*) from taxpayer_data_key where kek_id is not null group by kek_id`
+   in each service's database.
+4. Remove `k1` from the list and restart. **Destroying the old KEK is what makes database backups taken before a
+   crypto-shred unreadable** (they still hold the wrapped DEK, wrapped with the old KEK): keep each retired KEK exactly as
+   long as the backup retention and then destroy it. A regular rotation (proposal: monthly) bounds how long an erased
+   person's data stays readable in backups to rotation period + backup retention. Owner decision.
+
+Rotate a DEK: not supported (no need while KEKs rotate; a leaked DEK exposes one taxpayer).
+
+Crypto-shred happens on `user.deleted` in both services (tombstone row with `shredded_at`, one `audit.crypto` log line
+with the taxpayer id). A shredded taxpayer's values cannot be read even from a copy; writes for that taxpayer with the flag
+on fail. Pods that had the key cached keep it at most the cache time (5 minutes).
+
+Never lose a KEK that still wraps keys: every value of those taxpayers becomes unreadable (as with the field keys).
 
 ### 5.3 JWT signing keys (identity-service)
 
@@ -369,8 +407,9 @@ Rotation is implemented and automatic (identity SKILL, "Signing keys"):
 
 ### 6.1 What exists today
 
-No alerting is running: Prometheus, Alertmanager (disabled in the values), Grafana, Loki and Promtail are **not installed**
-(disk; values only in `deploy/platform/monitoring/`, items Y02 and Y09 to Y13). Today you have:
+No alerting is running yet: the monitoring stack (Prometheus, Grafana, rules, dashboards; item Y12) is written and checked offline
+but **not installed** (install: `pnpm vm vm-k8s-monitoring.sh`, section 6.2); Alertmanager is off by design, Loki and Promtail
+(Y13) are not installed. Today you have:
 
 - Health: `pnpm k8s:check`, `pnpm k8s:smoke`, `pnpm vm vm-k8s-apps-check.sh`, `/actuator/health/{liveness,readiness}` on every
   Kotlin service, `/api/v1/health` through Kong.

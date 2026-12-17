@@ -38,6 +38,8 @@ class CatalogueTest {
             "billing.invoice.reminder" to Audience.CONTACT,
             "billing.invoice.overdue" to Audience.CONTACT,
             "billing.invoice.overdue_lead" to Audience.MEMBER,
+            "billing.invoice.debit_notice" to Audience.CONTACT,
+            "billing.invoice.payment_failed" to Audience.CONTACT,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
     }
 
@@ -73,6 +75,8 @@ class CatalogueTest {
         catalogue.find("billing.invoice.reminder")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("billing.invoice.overdue")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("billing.invoice.overdue_lead")!!.linkRefs() shouldBe listOf("invoiceId")
+        catalogue.find("billing.invoice.debit_notice")!!.linkRefs() shouldBe listOf("invoiceId")
+        catalogue.find("billing.invoice.payment_failed")!!.linkRefs() shouldBe listOf("invoiceId")
     }
 
     @Test

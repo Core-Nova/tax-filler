@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type {
   BillingSlotsClient,
+  ClientClaimInput,
+  IdentityManagedClientsClient,
   IdentityWorkspaceDirectoryClient,
+  ManagedClientInput,
   SlotQuery,
 } from '../src/clients/accountantWorkspaces.js';
 import type {
@@ -14,7 +17,8 @@ import type {
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import {
   AccountantWorkspaceService,
-  NotYetManagedClients,
+  ClientClaimService,
+  IdentityManagedClients,
 } from '../src/services/accountantWorkspaces.js';
 import { ActingService, DelegationService } from '../src/services/delegation.js';
 import { MemorySessionStore } from '../src/session.js';
@@ -138,6 +142,58 @@ class FakeBilling implements BillingSlotsClient {
   }
 }
 
+const CLIENT = {
+  taxpayerId: TAXPAYER,
+  workspaceId: OWN,
+  displayName: 'Client A',
+  status: 'active',
+  invited: false,
+  createdAt: '2026-12-17T09:00:00Z',
+  archivedAt: null,
+  claimedAt: null,
+};
+
+/** identity-service's managed clients (AC06), recording every call; answers by operation. */
+class FakeManagedClients implements IdentityManagedClientsClient {
+  calls: { op: string; args: unknown[] }[] = [];
+  by: Record<string, UpstreamResponse | 'throw'> = {};
+
+  private pick(op: string, fallback: UpstreamResponse, ...args: unknown[]) {
+    this.calls.push({ op, args });
+    const r = this.by[op] ?? fallback;
+    if (r === 'throw') return Promise.reject(new Error('connection refused'));
+    return Promise.resolve(r);
+  }
+  list(token: string, workspaceId: string) {
+    const items = [
+      { ...CLIENT, internal: 'x' },
+      { taxpayerId: 'x', status: 'gone' },
+    ];
+    return this.pick('list', { status: 200, body: { items } }, token, workspaceId);
+  }
+  create(token: string, workspaceId: string, body: ManagedClientInput) {
+    return this.pick('create', { status: 201, body: CLIENT }, token, workspaceId, body);
+  }
+  setArchived(token: string, workspaceId: string, taxpayerId: string, archived: boolean) {
+    const status = archived ? 'archived' : 'active';
+    return this.pick(
+      archived ? 'archive' : 'unarchive',
+      { status: 200, body: { ...CLIENT, status } },
+      token,
+      workspaceId,
+      taxpayerId,
+    );
+  }
+  invite(token: string, workspaceId: string, taxpayerId: string, email: string) {
+    const body = { ...CLIENT, invited: true };
+    return this.pick('invite', { status: 202, body }, token, workspaceId, taxpayerId, email);
+  }
+  claim(input: ClientClaimInput) {
+    const body = { status: 'claimed', accountId: TAXPAYER, grantId: GRANT };
+    return this.pick('claim', { status: 201, body }, input);
+  }
+}
+
 const filingTokens: string[] = [];
 const filing = {
   listCases: async (token: string) => {
@@ -152,6 +208,7 @@ const headers = { cookie: `${sessionCookieName(config)}=sess-1`, 'x-csrf-token':
 let app: FastifyInstance;
 let identity: FakeIdentity;
 let billing: FakeBilling;
+let managed: FakeManagedClients;
 let store: MemorySessionStore;
 let now: number;
 let lines: string[];
@@ -179,6 +236,7 @@ beforeEach(async () => {
   );
   identity = new FakeIdentity();
   billing = new FakeBilling();
+  managed = new FakeManagedClients();
   const acting = new ActingService(identity, store, {
     idleSeconds: 1800,
     now: () => now,
@@ -196,11 +254,12 @@ beforeEach(async () => {
         identity,
         billing,
         acting,
-        new NotYetManagedClients(),
+        new IdentityManagedClients(managed),
         {
           clientsEnabled: async () => clientsOn,
         },
       ),
+      claims: new ClientClaimService(managed),
     },
     logStream: new Writable({
       write(chunk, _enc, done) {
@@ -309,35 +368,118 @@ describe('slots', () => {
   });
 });
 
-describe('managed clients (AC06 seam)', () => {
-  const calls = [
-    { method: 'GET' as const, url: `/api/v1/workspaces/${OWN}/clients` },
-    {
-      method: 'POST' as const,
-      url: `/api/v1/workspaces/${OWN}/clients`,
-      payload: { displayName: 'A client' },
-    },
-    { method: 'POST' as const, url: clientUrl('invite'), payload: { email: 'c@example.test' } },
-    { method: 'POST' as const, url: clientUrl('archive'), payload: {} },
-    { method: 'GET' as const, url: clientUrl('export') },
-  ];
+const clientCalls = [
+  { method: 'GET' as const, url: `/api/v1/workspaces/${OWN}/clients` },
+  {
+    method: 'POST' as const,
+    url: `/api/v1/workspaces/${OWN}/clients`,
+    payload: { displayName: 'A client' },
+  },
+  { method: 'POST' as const, url: clientUrl('invite'), payload: { email: 'c@example.test' } },
+  { method: 'POST' as const, url: clientUrl('archive'), payload: {} },
+  { method: 'POST' as const, url: clientUrl('unarchive'), payload: {} },
+  { method: 'GET' as const, url: clientUrl('export') },
+];
 
-  it('answers 501 not_implemented while the flag is on', async () => {
-    for (const call of calls) {
+describe('managed clients (AC06)', () => {
+  it("lists from identity with the caller's own token, narrowed to the contract", async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/workspaces/${OWN}/clients`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const view = { ...CLIENT } as Partial<typeof CLIENT>;
+    delete view.workspaceId;
+    expect(res.json()).toEqual({ items: [view] });
+    expect(managed.calls).toEqual([{ op: 'list', args: ['access-own', OWN] }]);
+  });
+
+  it('creates, invites, archives and brings back through identity', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: `/api/v1/workspaces/${OWN}/clients`,
+      headers,
+      payload: { displayName: 'Client A', email: 'client-a@example.test' },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().taxpayerId).toBe(TAXPAYER);
+    const plain = await app.inject({
+      method: 'POST',
+      url: `/api/v1/workspaces/${OWN}/clients`,
+      headers,
+      payload: { displayName: 'Client B' },
+    });
+    expect(plain.statusCode).toBe(201);
+    const invited = await app.inject({
+      method: 'POST',
+      url: clientUrl('invite'),
+      headers,
+      payload: { email: 'client-a@example.test' },
+    });
+    expect(invited.statusCode).toBe(202);
+    expect(invited.json().invited).toBe(true);
+    const archived = await app.inject({ method: 'POST', url: clientUrl('archive'), headers });
+    expect(archived.json().status).toBe('archived');
+    const back = await app.inject({
+      method: 'POST',
+      url: clientUrl('unarchive'),
+      headers,
+      payload: {},
+    });
+    expect(back.json().status).toBe('active');
+    expect(managed.calls).toEqual([
+      {
+        op: 'create',
+        args: ['access-own', OWN, { displayName: 'Client A', email: 'client-a@example.test' }],
+      },
+      { op: 'create', args: ['access-own', OWN, { displayName: 'Client B' }] },
+      { op: 'invite', args: ['access-own', OWN, TAXPAYER, 'client-a@example.test'] },
+      { op: 'archive', args: ['access-own', OWN, TAXPAYER] },
+      { op: 'unarchive', args: ['access-own', OWN, TAXPAYER] },
+    ]);
+    // neither the label nor the address reaches the log
+    expect(lines.join('')).not.toContain('client-a@example.test');
+    expect(lines.join('')).not.toContain('Client A');
+  });
+});
+
+describe('managed clients (AC06): refusals and the flag', () => {
+  it("passes identity's refusals on and turns its failures into 502", async () => {
+    managed.by.create = { status: 403, body: { code: 'permission_missing' } };
+    managed.by.list = { status: 404, body: { code: 'workspace_not_found' } };
+    managed.by.invite = { status: 409, body: { code: 'client_claimed' } };
+    managed.by.archive = 'throw';
+    managed.by.unarchive = { status: 200, body: { taxpayerId: TAXPAYER } };
+    const expected: [number, string][] = [
+      [404, 'workspace_not_found'],
+      [403, 'permission_missing'],
+      [409, 'client_claimed'],
+      [502, 'upstream_error'],
+      [502, 'upstream_error'],
+    ];
+    for (const [i, call] of clientCalls.slice(0, 5).entries()) {
       const res = await app.inject({ ...call, headers });
-      expect(res.statusCode, call.url).toBe(501);
-      expect(res.json().code).toBe('not_implemented');
+      expect([res.statusCode, res.json().code], call.url).toEqual(expected[i]);
     }
+  });
+
+  it("still answers 501 for a client's export", async () => {
+    const res = await app.inject({ method: 'GET', url: clientUrl('export'), headers });
+    expect(res.statusCode).toBe(501);
+    expect(res.json().code).toBe('not_implemented');
   });
 
   it('answers 404 while the flag is off, whatever the body', async () => {
     clientsOn = false;
-    for (const call of [...calls, { method: 'POST' as const, url: clientUrl('switch') }]) {
+    for (const call of [...clientCalls, { method: 'POST' as const, url: clientUrl('switch') }]) {
       const res = await app.inject({ ...call, payload: { junk: true }, headers });
       expect(res.statusCode, call.url).toBe(404);
       expect(res.json().code).toBe('not_found');
     }
     expect(identity.custodianExchanges).toBe(0);
+    expect(managed.calls).toEqual([]);
   });
 
   it('checks bodies strictly and ids before anything else', async () => {
@@ -346,6 +488,8 @@ describe('managed clients (AC06 seam)', () => {
       { url: `/api/v1/workspaces/${OWN}/clients`, payload: { displayName: 'A', extra: 1 } },
       { url: clientUrl('invite'), payload: { email: 'not-an-address' } },
       { url: clientUrl('archive'), payload: { reason: 'x' } },
+      { url: clientUrl('unarchive'), payload: { reason: 'x' } },
+      { url: `/api/v1/workspaces/${OWN}/clients`, payload: { displayName: 'A', email: 'no' } },
     ];
     for (const b of bodies) {
       const res = await app.inject({ method: 'POST', ...b, headers });
@@ -376,6 +520,60 @@ describe('managed clients (AC06 seam)', () => {
     });
     expect(res.statusCode).toBe(403);
     expect(res.json().code).toBe('csrf_token_invalid');
+  });
+});
+
+const claim = (payload: unknown, extra: Record<string, string> = {}) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/client-claims/accept',
+    headers: extra,
+    payload: payload as Record<string, unknown>,
+  });
+
+const claimBody = {
+  code: 'code-1',
+  email: 'client-a@example.test',
+  password: 'correct horse battery',
+  acceptTerms: true,
+};
+
+describe('claiming a managed taxpayer (AC06)', () => {
+  const body = claimBody;
+
+  it('is public: no session or CSRF token, the platform gives the consent channel', async () => {
+    const res = await claim(body, { 'x-client-platform': 'ios' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ status: 'claimed' });
+    expect(managed.calls).toEqual([{ op: 'claim', args: [{ ...body, channel: 'app' }] }]);
+    await claim(body);
+    expect(managed.calls[1]?.args).toEqual([{ ...body, channel: 'web' }]);
+    expect(lines.join('')).not.toContain('client-a@example.test');
+    expect(lines.join('')).not.toContain('code-1');
+  });
+
+  it("passes the refusals on; identity's 404 (also with its flag off) is claim_not_found", async () => {
+    const cases: [UpstreamResponse | 'throw', number, string][] = [
+      [{ status: 404, body: { code: 'not_found' } }, 404, 'claim_not_found'],
+      [{ status: 409, body: { code: 'account_exists' } }, 409, 'account_exists'],
+      [{ status: 400, body: { code: 'weak_password' } }, 400, 'weak_password'],
+      [{ status: 400, body: { code: 'something_else' } }, 502, 'upstream_error'],
+      [{ status: 500, body: {} }, 502, 'upstream_error'],
+      ['throw', 502, 'upstream_error'],
+    ];
+    for (const [answer, status, code] of cases) {
+      managed.by.claim = answer;
+      const res = await claim(body);
+      expect([res.statusCode, res.json().code]).toEqual([status, code]);
+    }
+  });
+
+  it('checks the body before calling identity', async () => {
+    for (const bad of [{ ...body, email: 'no' }, { ...body, extra: 1 }, { code: 'c' }]) {
+      const res = await claim(bad);
+      expect(res.statusCode).toBe(400);
+    }
+    expect(managed.calls).toEqual([]);
   });
 });
 

@@ -63,7 +63,8 @@ release, then removed. See README "Per-country workers".
 ## Responsibilities
 
 - Issue pre-signed upload URLs; register documents against an owner and a case.
-- Validate, virus-scan and store originals (encrypted, per-tenant key prefix).
+- Validate, virus-scan and store originals (AC09, flag `privacy.taxpayer_keys`: sealed with the taxpayer's data key
+  under `taxpayers/<taxpayer id>/`; see "Per-taxpayer data keys").
 - Run the pipeline; store results; publish `document.extracted`.
 - Serve page images and field bounding boxes for the confirm screen.
 - Delete originals and results on request or at retention expiry.
@@ -270,8 +271,8 @@ serves old versions over HTTP yet.
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
 `document.deleted`. Consumes `user.deleted`, `case.closed` (retention clock).
-On `user.deleted {userId}` the worker deletes the user's originals and page images in S3, then the
-rows (extractions cascade), then publishes `user.erasure_completed {eventId, occurredAt, userId,
+On `user.deleted {userId}` the worker deletes the user's originals and page images in S3 (and anything left under
+`taxpayers/<userId>/`), then the rows (extractions cascade), shreds the taxpayer's data key (AC09), then publishes `user.erasure_completed {eventId, occurredAt, userId,
 service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.
 A failure in any step naks; the step is repeatable (M14).
 
@@ -338,6 +339,42 @@ document is `not_found`, another workspace's `workspace_mismatch` (answered 404 
 recorded with `workspace_id` and its list is that taxpayer's documents in that workspace. Off, nothing changes (a custodian
 token is refused as a delegate without years). Tests: `tests/test_taxpayer_decisions.py`, `tests/service/test_taxpayer_access.py`,
 `tests/service/test_migrations.py`.
+
+## Per-taxpayer data keys (AC09)
+
+Envelope encryption of stored objects, the same design as filing-service (libs/security `envelope` there,
+`docscan/api/envelope.py` here). Code: `api/envelope.py` (AES-256-GCM, `KeyRing`, `DataKeyWrapper`, `TtlCache`, sealed
+object format), `api/keystore.py` (table `taxpayer_data_key`, revision 0006), `api/datakeys.py` (`TaxpayerKeys`,
+`SealedObjects`).
+
+- **Keys.** One DEK per taxpayer, stored only wrapped by a KEK of `DOCUMENT_DATA_KEKS` / `DOCUMENT_DATA_KEK_ACTIVE`
+  (`kid:base64key,...`, 32 bytes); this service keeps the wrapped keys of the taxpayers whose documents it holds. Empty =
+  a public development KEK, refused for new keys behind an https issuer (the upload then answers 503 `key_unavailable`).
+  Unwrapped keys are cached `DOCUMENT_DATA_KEY_CACHE_SECONDS` (300). Never logged.
+- **Client-side sealing, not SSE-C.** Uploads go from the browser straight to the store with a pre-signed PUT; SSE-C would
+  put the key in the browser's request (and in every presigned GET), and SeaweedFS's SSE-C support is recent and
+  unverified here. Sealing in the service works on any S3 store and the store never sees a key or a plaintext object
+  after `complete`. Format: `TFDK\x01 | iv | ciphertext | tag`, associated data `taxpayer|document|part` (`original`,
+  `page/<n>`); reads recognise it by the header, so plain objects keep working whatever the flag says.
+- **Flag `privacy.taxpayer_keys`** (default off, targeting key the taxpayer, `DOCUMENT_FLAGS_ENABLED`). On at `create`:
+  the key is `<prefix>taxpayers/<taxpayer id>/documents/<document id>/original` and `document.object_key_id = 'dek:1'`;
+  `complete` validates the plain upload, then (status `uploaded`, before the scan job exists) seals it in place
+  (`SealedObjects.ensure_sealed`, idempotent); the worker opens it to scan and seals the page images it stores. Plaintext
+  is at rest only between the upload and `complete` (stale uploads go after an hour). Off: the old layout, plain.
+  Existing objects are not moved or sealed (no job yet). Switch it on only after every pod runs this release.
+- Delete, rejection, stale-upload cleanup and erasure remove the document's folder derived from its `storage_key`, so
+  both layouts work.
+- **Data export.** A sealed original is opened and a plain copy is put under `<prefix>export-copies/<random>/<document>`
+  for the pre-signed link; the worker's cleanup removes copies older than twice `export_url_ttl`.
+- **Crypto-shred.** On `user.deleted` the worker shreds the taxpayer's key after deleting the objects: the wrapped key is
+  nulled and a tombstone row kept (`shredded_at`; no new key is made later). Any copy of the objects (store replica or
+  backup, a missed object) can no longer be opened. One `audit.crypto` log line (taxpayer id, reason, whether a key was
+  destroyed). Another process may hold the key in its cache up to `DOCUMENT_DATA_KEY_CACHE_SECONDS`.
+- **KEK rotation.** `TaxpayerKeys.rewrap_batch` rewraps keys of an older KEK (not scheduled yet: run it from a shell, see
+  the runbook 5.2a). Firm files (AX11) and the extraction JSON in the database are not sealed with the taxpayer key.
+- Tests: `tests/test_envelope.py`, `tests/service/test_taxpayer_keys.py` (new upload sealed under the taxpayer prefix with
+  sealed pages, plain document next to a sealed one, erasure deletes and shreds and a fresh process cannot open a copy,
+  export copy and its cleanup, KEK rotation), `tests/service/test_migrations.py` (0006).
 
 ## Database migrations
 

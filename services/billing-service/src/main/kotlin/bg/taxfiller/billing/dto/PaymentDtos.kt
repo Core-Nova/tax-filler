@@ -71,6 +71,7 @@ data class BillingSettingsData(
     @field:Min(0) @field:Max(365) val overdueDays: Int? = null,
     @field:Min(1) @field:Max(9_999_999_999) val firstInvoiceNumber: Long? = null,
     val seriesStarted: Boolean? = null,
+    @field:Min(1) @field:Max(30) val debitNoticeDays: Int? = null,
 )
 
 /** `InvoiceTotal`: one invoice's total in its own currency. */

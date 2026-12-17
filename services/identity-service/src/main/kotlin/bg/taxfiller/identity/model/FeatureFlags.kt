@@ -19,5 +19,12 @@ interface FeatureFlags {
          * (AC06) and the services deciding custodian records verify `ws` (`Subjects.ofVerified`).
          */
         const val CUSTODIAN_EXCHANGE = "identity.custodian_exchange"
+
+        /**
+         * AC06: the managed clients of a workspace (`/v1/workspaces/{id}/clients`) and the claim by sign-up
+         * (`/v1/client-claims`). The same key as the BFF's client routes, so one switch opens the whole feature. Off: those
+         * routes answer 404 `not_found`.
+         */
+        const val MANAGED_CLIENTS = "accountant.workspace_clients"
     }
 }

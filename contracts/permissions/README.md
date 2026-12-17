@@ -98,7 +98,9 @@ missing refuses `slotAvailable`; AC08: billing-service serves them, `GET /v1/wor
 5. A delegate holds `case.create` only with the grant scope `case:create` (planned with AC05; not yet in
    `Scopes.ALL_DELEGABLE`, so no invitation can name it) and then needs `slotAvailable`.
 6. `ws` is a claim, not proof. A service deciding workspace or custodian records passes a `ws` without roles only after
-   `WorkspaceClaims.verified` (Kotlin `Subjects.ofVerified(principal, membership)`).
+   `WorkspaceClaims.verified` (Kotlin `Subjects.ofVerified(principal, membership)`). One exception: billing-service's slot
+   facts route takes a custodian token's `ws` as identity signed it at the exchange (identity's membership endpoint answers
+   no exchanged token), only for that token's own taxpayer (services/billing-service/SKILL.md, "Custodian on the facts route").
 
 7. **`ws` is a firm only with `ws_roles`** (before flag `identity.own_workspace_claim` goes on). Services that read `ws`
    as a firm id (firm lookups, firm records, per-firm settings, flag targeting) go through `FirmClaims.firmClaim` /

@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
+import { consentChannel } from '../models/account.js';
 import {
+  ClientClaimBody,
   ClientParams,
   CreateClientBody,
   EmptyBody,
@@ -8,11 +10,17 @@ import {
   SlotsQuery,
   WorkspaceParams,
 } from '../schemas/accountantWorkspaces.js';
-import type { AccountantWorkspaceService, Caller } from '../services/accountantWorkspaces.js';
+import type {
+  AccountantWorkspaceService,
+  Caller,
+  ClientClaimService,
+} from '../services/accountantWorkspaces.js';
 import { invalid, problem, problemWith } from './problem.js';
 
 export interface AccountantWorkspaceDeps {
   workspaces: AccountantWorkspaceService;
+  /** The public claim of a managed client (AC06); absent, `/api/v1/auth/client-claims/accept` does not exist. */
+  claims?: ClientClaimService;
 }
 
 function send<T>(req: FastifyRequest, reply: FastifyReply, outcome: Outcome<T>) {
@@ -61,7 +69,7 @@ function registerDirectoryRoutes(app: FastifyInstance, { workspaces }: Accountan
 const validationFailed: Outcome<unknown> = { ok: false, status: 400, code: 'validation_failed' };
 const sessionRequired: Outcome<unknown> = { ok: false, status: 409, code: 'session_required' };
 
-/** The managed clients (AC06 seam): flag `accountant.workspace_clients` off is 404, on and not built yet is 501. */
+/** The managed clients (AC06): flag `accountant.workspace_clients` off is 404; identity decides the rest. */
 function registerClientRoutes(app: FastifyInstance, { workspaces }: AccountantWorkspaceDeps) {
   app.get('/api/v1/workspaces/:id/clients', async (req, reply) => {
     const caller = callerOf(req);
@@ -97,18 +105,20 @@ function registerClientRoutes(app: FastifyInstance, { workspaces }: AccountantWo
     return send(req, reply, outcome);
   });
 
-  app.post('/api/v1/workspaces/:id/clients/:taxpayerId/archive', async (req, reply) => {
-    const caller = callerOf(req);
-    if (!caller) return unauthenticated(req, reply);
-    const params = ClientParams.safeParse(req.params);
-    if (!params.success) return clientNotFound(req, reply);
-    const body = EmptyBody.safeParse(req.body ?? {});
-    const { id, taxpayerId } = params.data;
-    const outcome = await workspaces.withClients(caller, async (c) =>
-      body.success ? c.archive(caller, id, taxpayerId) : validationFailed,
-    );
-    return send(req, reply, outcome);
-  });
+  for (const action of ['archive', 'unarchive'] as const) {
+    app.post(`/api/v1/workspaces/:id/clients/:taxpayerId/${action}`, async (req, reply) => {
+      const caller = callerOf(req);
+      if (!caller) return unauthenticated(req, reply);
+      const params = ClientParams.safeParse(req.params);
+      if (!params.success) return clientNotFound(req, reply);
+      const body = EmptyBody.safeParse(req.body ?? {});
+      const { id, taxpayerId } = params.data;
+      const outcome = await workspaces.withClients(caller, async (c) =>
+        body.success ? c[action](caller, id, taxpayerId) : validationFailed,
+      );
+      return send(req, reply, outcome);
+    });
+  }
 
   app.get('/api/v1/workspaces/:id/clients/:taxpayerId/export', async (req, reply) => {
     const caller = callerOf(req);
@@ -118,6 +128,19 @@ function registerClientRoutes(app: FastifyInstance, { workspaces }: AccountantWo
     const { id, taxpayerId } = params.data;
     const outcome = await workspaces.withClients(caller, (c) => c.export(caller, id, taxpayerId));
     return send(req, reply, outcome);
+  });
+}
+
+/**
+ * The managed client's claim (AC06): public (no session, no CSRF token), passed to identity, which checks the mailed
+ * code and the address. No address, code or password is logged.
+ */
+function registerClaimRoute(app: FastifyInstance, claims: ClientClaimService) {
+  app.post('/api/v1/auth/client-claims/accept', async (req, reply) => {
+    const body = ClientClaimBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const channel = consentChannel(req.headers['x-client-platform']);
+    return send(req, reply, await claims.claim({ ...body.data, channel }));
   });
 }
 
@@ -164,4 +187,5 @@ export function registerAccountantWorkspaceRoutes(
   registerDirectoryRoutes(app, deps);
   registerClientRoutes(app, deps);
   registerSwitchRoutes(app, deps);
+  if (deps.claims) registerClaimRoute(app, deps.claims);
 }

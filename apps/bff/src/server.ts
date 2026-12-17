@@ -13,11 +13,13 @@ import { HttpIdentityWorkspaceClient } from './clients/workspaces.js';
 import { WorkspaceService } from './services/workspaces.js';
 import {
   HttpBillingSlotsClient,
+  HttpIdentityManagedClientsClient,
   HttpIdentityWorkspaceDirectoryClient,
 } from './clients/accountantWorkspaces.js';
 import {
   AccountantWorkspaceService,
-  NotYetManagedClients,
+  ClientClaimService,
+  IdentityManagedClients,
 } from './services/accountantWorkspaces.js';
 import { HandoffService } from './services/handoff.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
@@ -128,6 +130,8 @@ const acting = new ActingService(identityDelegation, store, {
   now: Date.now,
   custodian: identityDelegation,
 });
+// identity's managed clients of a workspace and their public claim (AC06)
+const managedClients = new HttpIdentityManagedClientsClient(config.IDENTITY_INTERNAL_URL);
 const app = await buildApp({
   config,
   store,
@@ -189,14 +193,14 @@ const app = await buildApp({
       new HttpIdentityWorkspaceDirectoryClient(config.IDENTITY_INTERNAL_URL),
       new HttpBillingSlotsClient(config.BILLING_URL),
       acting,
-      // AC06 replaces this with identity's managed-taxpayer endpoints
-      new NotYetManagedClients(),
+      new IdentityManagedClients(managedClients),
       {
         clientsEnabled: async (userId, roles) =>
           (await flags.forSubject({ userId, roles })).flags['accountant.workspace_clients'] ===
           true,
       },
     ),
+    claims: new ClientClaimService(managedClients),
   },
   handoff: {
     handoff: new HandoffService(

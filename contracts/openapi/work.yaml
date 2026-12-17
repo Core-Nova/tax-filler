@@ -71,6 +71,8 @@ tags:
     description: Tasks
   - name: checklists
     description: Checklists per job
+  - name: templates
+    description: The firm's templates library (AF38, behind firm.templates)
   - name: deadlines
     description: Deadlines made from rule packs
   - name: requests
@@ -3086,6 +3088,509 @@ paths:
       x-permission-note: "the service also checks per transition: approve and sendback need job.review (guard: a reviewer who
         is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen
         needs job.file"
+  /v1/templates:
+    get:
+      tags:
+        - templates
+      operationId: listTemplates
+      summary: List the firm's templates
+      description: >-
+        Behind `firm.templates` (off: 404). Every member reads. Sorted by name; `q` matches part of the name; `kind` is task_list, checklist, message or request_list; `status` active or archived.
+      x-permission: firm.read
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: A template kind
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: active or archived
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: Part of the name
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The templates, each with its current version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - templates
+      operationId: createTemplate
+      summary: Create a template
+      description: >-
+        Creates version 1. Every text may hold the fields of `GET /v1/templates/fields` as `{field}`; any other field is refused (400 `validation_failed`, `unknown_field` on the field that holds it). A name is unique among the active templates of a kind (400 `duplicate` on `name`).
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateInput"
+      responses:
+        "201":
+          description: The template
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/fields:
+    get:
+      tags:
+        - templates
+      operationId: listTemplateFields
+      summary: The fields a template may use
+      description: >-
+        The fixed list of placeholders: `client.name`, `entity.name`, `firm.name` and `sender.name` come from the caller's context (names live in practice-service and identity-service); `job.title`, `job.period`, `job.service`, `deadline` and `today` come from the job and the clock.
+      x-permission: firm.read
+      responses:
+        "200":
+          description: The fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateFields"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/seed:
+    post:
+      tags:
+        - templates
+      operationId: seedTemplates
+      summary: Add the standard Bulgarian practice templates
+      description: >-
+        Adds the standard templates the firm does not have yet (by kind and name): two task lists, a checklist, a request list and two messages. Generic prompts without client data; the firm edits them. Answers the ones made (possibly none).
+      x-permission: firm.manage
+      responses:
+        "201":
+          description: The templates made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/preview:
+    post:
+      tags:
+        - templates
+      operationId: previewTemplate
+      summary: Fill a draft that is not saved
+      description: >-
+        Renders a draft with the given context values (only the context fields are read) and the date; nothing is stored. `unknown` lists fields the draft names that no template may use, `missing` fields without a value (left as written). `bodyHtml` is the body escaped for an HTML e-mail.
+      x-permission: firm.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplatePreviewInput"
+      responses:
+        "200":
+          description: The filled draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderedTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/uses:
+    get:
+      tags:
+        - templates
+      operationId: listTemplateUses
+      summary: The template versions a job or request was made from
+      description: >-
+        Each time a template is applied, the version used is kept with the job (or the request it made), so a later edit of the template changes nothing there.
+      x-permission: firm.read
+      parameters:
+        - name: target
+          in: query
+          required: true
+          description: A job or request id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The uses, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateUses"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/{id}:
+    get:
+      tags:
+        - templates
+      operationId: getTemplate
+      summary: Read a template with its versions
+      description: >-
+        The current version's content and every version (newest first).
+      x-permission: firm.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The template
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    put:
+      tags:
+        - templates
+      operationId: editTemplate
+      summary: Edit a template (adds a version)
+      description: >-
+        The name and content become the next version; the old one stays. `If-Match` is the current version; the same content under the same name changes nothing. An archived template is not edited (409 `archived`).
+      x-permission: firm.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateEdit"
+      responses:
+        "200":
+          description: The template at its new version
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/{id}/versions/{version}:
+    get:
+      tags:
+        - templates
+      operationId: getTemplateVersion
+      summary: Read one version of a template
+      description: >-
+        One version with its name and content.
+      x-permission: firm.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVersion"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/{id}/archive:
+    post:
+      tags:
+        - templates
+      operationId: archiveTemplate
+      summary: Archive a template
+      description: >-
+        Kept with all versions (jobs keep what they used) but no longer applied or offered by default.
+      x-permission: firm.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The archived template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/{id}/restore:
+    post:
+      tags:
+        - templates
+      operationId: restoreTemplate
+      summary: Restore an archived template
+      description: >-
+        409 `duplicate` when an active template of the kind has the name now.
+      x-permission: firm.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The active template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/templates/{id}/render:
+    post:
+      tags:
+        - templates
+      operationId: renderTemplate
+      summary: Fill a saved template without a job
+      description: >-
+        The version asked for (default the current one) with the context values. Used to preview a message before it is made in conversation-service.
+      x-permission: firm.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateUseInput"
+      responses:
+        "200":
+          description: The filled template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderedTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/jobs/{jobId}/templates/{templateId}/render:
+    post:
+      tags:
+        - templates
+      operationId: renderTemplateForJob
+      summary: Fill a template with a job's fields
+      description: >-
+        As render, with `job.title`, `job.period`, `job.service`, `deadline` taken from the job. A message is previewed here, then created as a draft e-mail in conversation-service with the filled text.
+      x-permission: job.read
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateUseInput"
+      responses:
+        "200":
+          description: The filled template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderedTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/jobs/{jobId}/templates/{templateId}/apply:
+    post:
+      tags:
+        - templates
+      operationId: applyTemplateToJob
+      summary: Use a template on a job
+      description: >-
+        Task list: one task per item (`source` template, `templateKey` `<id>@<version>`), due dates counted from the job's due date, else today. Checklist: the steps are added to the job's checklist (existing texts skipped). Request list: a document request of the job's client with the items. A message is not applied (400 `not_applicable`). An archived template is 409 `archived`, a filed job 409 `record_locked`. The version used is kept (`GET /v1/templates/uses`).
+      x-permission: job.write
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateUseInput"
+      responses:
+        "201":
+          description: What was made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
 components:
   securitySchemes:
     bearer:
@@ -4395,3 +4900,256 @@ components:
           minimum: 1
           maximum: 365
           description: After the command was issued, check again (and issue again) every this many days until a condition fails
+    TemplateItem:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 200
+          description: May hold `{field}` placeholders
+        dueInDays:
+          type: integer
+          minimum: -365
+          maximum: 365
+          description: Task lists only; days from the job's due date (before it when negative), else from today
+        priority:
+          type: string
+          enum: [normal, urgent]
+          description: Task lists only
+    TemplateContent:
+      type: object
+      description: By kind. A message has `subject` and `body`; a list has `items`; a request list also `title` and `dueInDays` (from today).
+      properties:
+        subject:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 10000
+        title:
+          type: string
+          maxLength: 200
+        dueInDays:
+          type: integer
+          minimum: -365
+          maximum: 365
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/TemplateItem"
+    TemplateInput:
+      type: object
+      required: [kind, name, content]
+      properties:
+        kind:
+          type: string
+          enum: [task_list, checklist, message, request_list]
+        name:
+          type: string
+          maxLength: 120
+        content:
+          $ref: "#/components/schemas/TemplateContent"
+    TemplateEdit:
+      type: object
+      required: [name, content]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        content:
+          $ref: "#/components/schemas/TemplateContent"
+    TemplatePreviewInput:
+      type: object
+      required: [kind, content]
+      properties:
+        kind:
+          type: string
+          enum: [task_list, checklist, message, request_list]
+        content:
+          $ref: "#/components/schemas/TemplateContent"
+        context:
+          type: object
+          maxProperties: 20
+          additionalProperties:
+            type: string
+          description: Values of `client.name`, `entity.name`, `firm.name` and `sender.name`; anything else is ignored
+    TemplateUseInput:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Default the current version
+        context:
+          type: object
+          maxProperties: 20
+          additionalProperties:
+            type: string
+    TemplateVersion:
+      type: object
+      required: [templateId, version, name, content, createdAt, createdBy]
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        name:
+          type: string
+        content:
+          $ref: "#/components/schemas/TemplateContent"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: Account id
+    Template:
+      type: object
+      required: [id, kind, name, status, version, content, fields, createdAt, updatedAt, createdBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [task_list, checklist, message, request_list]
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, archived]
+        version:
+          type: integer
+          minimum: 1
+        content:
+          $ref: "#/components/schemas/TemplateContent"
+        fields:
+          type: array
+          items:
+            type: string
+          description: The fields the content uses
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        versions:
+          type: array
+          description: Only on a single read, newest first
+          items:
+            $ref: "#/components/schemas/TemplateVersion"
+    TemplateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Template"
+    TemplateField:
+      type: object
+      required: [key, source]
+      properties:
+        key:
+          type: string
+          example: client.name
+        source:
+          type: string
+          enum: [job, context]
+    TemplateFields:
+      type: object
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateField"
+    TemplateUse:
+      type: object
+      required: [templateId, version, kind, targetType, targetId, usedBy, usedAt]
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        kind:
+          type: string
+        targetType:
+          type: string
+          enum: [job, request]
+        targetId:
+          type: string
+          format: uuid
+        usedBy:
+          type: string
+        usedAt:
+          type: string
+          format: date-time
+    TemplateUses:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateUse"
+    RenderedTemplate:
+      type: object
+      required: [kind, items, missing, unknown]
+      properties:
+        kind:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        bodyHtml:
+          type: string
+          description: The body with template and values HTML-escaped and line breaks as `<br>`; safe to put in an HTML e-mail
+        title:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+        missing:
+          type: array
+          items:
+            type: string
+          description: Fields without a value; they stay as written in the text
+        unknown:
+          type: array
+          items:
+            type: string
+          description: Fields no template may use (a draft only; a save refuses them)
+    AppliedTemplate:
+      type: object
+      required: [templateId, version, kind, taskIds, stepsAdded, missing]
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        kind:
+          type: string
+        taskIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        requestId:
+          type: string
+          format: uuid
+        stepsAdded:
+          type: integer
+        missing:
+          type: array
+          items:
+            type: string

@@ -4,6 +4,7 @@ import bg.taxfiller.conversation.event.ConversationEventRecorder
 import bg.taxfiller.conversation.event.MessageFacts
 import bg.taxfiller.conversation.event.NotifyCommand
 import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.FeedbackKinds
 import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.RecordDataShape
 import bg.taxfiller.conversation.model.RecordFieldNames
@@ -33,7 +34,7 @@ data class MessageSelection(
 
 /**
  * What the message routes work with besides the record core: shapes, access, the thread counters, the events and the
- * client groups' portal contacts (told when a member writes in their chat).
+ * client groups' portal contacts (told when a member writes in their chat, and asked for a rating, AF43).
  */
 data class MessageParts(
     val shape: RecordDataShape,
@@ -47,6 +48,7 @@ data class MessageParts(
 data class ChatEvents(
     val events: ConversationEventRecorder,
     val contacts: PortalContacts,
+    val feedback: FeedbackRequests,
 )
 
 /**
@@ -150,6 +152,7 @@ class MessageService(
         if (recipients.isEmpty()) return
         val refs = mapOf("messageId" to message.id.toString(), "threadId" to thread.id.toString(), "clientId" to clientId.toString())
         parts.chat.events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, CHAT_MESSAGE, recipients, refs))
+        parts.chat.feedback.request(FeedbackSubject(caller.firmId, clientId, FeedbackKinds.MESSAGE, message.id, caller.sub))
     }
 
     /** The thread the message goes to: the one it names, or the client's chat thread (made now when it has none). */

@@ -15,7 +15,8 @@ info:
 
     - `GET /v1/today/{memberId}`: the counts behind the Today page (my work, waiting for my review, risk, my time this week).
     - `GET /v1/reports/{name}`: `wip`, `workload`, `aging`, `utilisation`, `deadlines-at-risk`, and (AX12) `deadlines`,
-      `revenue`, `aml`, and (AF26) `overdue-work`, `deadlines-upcoming`, `documents-waiting`, `response-times`.
+      `revenue`, `aml`, and (AF26) `overdue-work`, `deadlines-upcoming`, `documents-waiting`, `response-times`, and (AF43, behind the flag `firm.feedback`) `satisfaction-by-member`,
+      `satisfaction-by-client`.
     - `GET /v1/planner?week=`: what falls on each day of a week, per member, and each member's capacity.
     - `GET /v1/search?q=`: the global search (Ctrl+K), PostgreSQL full text with trigram and `unaccent`.
 
@@ -93,7 +94,10 @@ paths:
         `response-times` (per assignee: triage items done in the period, average and median hours from arrival to done,
         and items still assigned and waiting; from the triage events). `overdue-work`, `workload`, `utilisation`,
         `deadlines` and `response-times` name members: a role holding `firm.manage` reads every member, any other role
-        only its own rows, and asking for another member's is 403 `permission_missing`.
+        only its own rows, and asking for another member's is 403 `permission_missing`. (AF43) `satisfaction-by-member` and
+        `satisfaction-by-client` (what clients rated, 1 to 5, in the period: per member, the job's preparer or the reply's
+        author, or per client group; the average to two places, how many were good (4 or 5) and poor (1 or 2); from
+        `conversation.feedback.rated.v1`; never the comment) follow the same member rule and answer 404 while `firm.feedback` is off for the firm.
         Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
         unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
         `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
@@ -323,7 +327,7 @@ components:
             overdue: { type: integer, minimum: 0 }
     ReportName:
       type: string
-      enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml, overdue-work, deadlines-upcoming, documents-waiting, response-times]
+      enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml, overdue-work, deadlines-upcoming, documents-waiting, response-times, satisfaction-by-member, satisfaction-by-client]
     Report:
       type: object
       description: One report. `columns` names the keys of every row; the shape of `rows` follows `name`.
@@ -348,6 +352,7 @@ components:
               - $ref: '#/components/schemas/JobDueRow'
               - $ref: '#/components/schemas/DocumentWaitRow'
               - $ref: '#/components/schemas/ResponseTimeRow'
+              - $ref: '#/components/schemas/SatisfactionRow'
         partial:
           type: array
           description: Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole.
@@ -457,6 +462,17 @@ components:
         averageHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '4.00' }
         medianHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '3.50' }
         waiting: { type: integer, minimum: 0 }
+    SatisfactionRow:
+      type: object
+      description: 'AF43 (`satisfaction-by-member`: `memberId`; `satisfaction-by-client`: `clientId`): the ratings clients gave in the period'
+      required: [ratings, average, positive, negative]
+      properties:
+        memberId: { type: string, format: uuid, description: The member the ratings are for (by-member report only) }
+        clientId: { type: string, format: uuid, description: The client group that rated (by-client report only) }
+        ratings: { type: integer, minimum: 1 }
+        average: { type: string, pattern: '^[1-5](\.[0-9]{1,2})?$', example: '4.50', description: Average score, 1 to 5 }
+        positive: { type: integer, minimum: 0, description: Ratings of 4 or 5 }
+        negative: { type: integer, minimum: 0, description: Ratings of 1 or 2 }
     Planner:
       type: object
       required: [weekStart, weekEnd, items, capacity]

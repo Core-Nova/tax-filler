@@ -6,6 +6,7 @@ bytes, and never an extracted value or OCR text (those live in filing-service on
 from __future__ import annotations
 
 import logging
+import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -14,7 +15,9 @@ from docscan.authz import Allow, Deny, Resource
 
 from .audit import DecisionAuditor
 from .auth import InvalidTokenError, Principal
+from .datakeys import SealedObjects
 from .db import Database
+from .envelope import DATA_KEY_ID
 from .logs import actor_var, ctx
 from .problems import ProblemError, unauthenticated
 from .storage import Storage
@@ -39,8 +42,10 @@ class ExportService:
         storage: Storage,
         link_ttl_seconds: int,
         audit: DecisionAuditor | None = None,
+        objects: SealedObjects | None = None,
     ):
         self.db, self.storage, self.ttl, self.audit = db, storage, link_ttl_seconds, audit
+        self.objects = objects
 
     def export(self, principal: Principal) -> dict[str, Any]:
         # account.export is in person: a delegate is refused; either way a decision record (PV08)
@@ -80,7 +85,13 @@ class ExportService:
     def _link(self, doc: dict[str, Any]) -> str:
         ext = EXTENSIONS.get(doc["content_type"], "bin")
         name = f"taxfiller-{doc['id']}.{ext}"
-        return self.storage.presign_get(doc["storage_key"], self.ttl, name)
+        if doc.get("object_key_id") != DATA_KEY_ID or self.objects is None:
+            return self.storage.presign_get(doc["storage_key"], self.ttl, name)
+        # AC09: a sealed original is opened here and a plain copy is linked under an unguessable
+        # key; the worker's cleanup removes copies once their links have expired
+        key = self.storage.export_copy_key(uuid.uuid4().hex, doc["id"])
+        self.storage.put(key, self.objects.read(doc), doc["content_type"])
+        return self.storage.presign_get(key, self.ttl, name)
 
 
 def _principal(request: Request) -> Principal:
@@ -107,4 +118,5 @@ def export_my_data(
 ) -> dict[str, Any]:
     c = request.app.state.c
     response.headers["Cache-Control"] = "no-store"
-    return ExportService(c.db, c.storage, c.settings.export_url_ttl, c.audit).export(who)
+    objects = c.service.objects
+    return ExportService(c.db, c.storage, c.settings.export_url_ttl, c.audit, objects).export(who)

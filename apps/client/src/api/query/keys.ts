@@ -28,6 +28,10 @@ const workspaces = keyFactory('workspaces');
 const account = keyFactory('account');
 const delegations = keyFactory('delegations');
 const documents = keyFactory('documents');
+const accountantWorkspace = keyFactory('accountantWorkspace');
+const portal = keyFactory('portal');
+const firmBilling = keyFactory('firmBilling');
+const templateLibrary = keyFactory('templateLibrary');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -53,4 +57,28 @@ export const queryKeys = {
     clients: () => delegations.of('clients'),
   },
   documents: { all: documents.all, list: (caseId: string) => documents.of('list', caseId) },
+  portal: {
+    all: portal.all,
+    /** The rating the contact is asked for (AF43). */
+    feedback: () => portal.of('feedback'),
+    /** The saved cards and mandates of the contact's client groups (AF40). */
+    paymentMethods: () => portal.of('payment-methods'),
+    /** The payments of one invoice with saved methods (AF40). */
+    attempts: (invoiceId: string) => portal.of('attempts', invoiceId),
+  },
+  /** The firm's templates library (AF38). */
+  templateLibrary: {
+    all: templateLibrary.all,
+    list: (kind: string, status: string) => templateLibrary.of('list', kind, status),
+    detail: (id: string) => templateLibrary.of('detail', id),
+    fields: () => templateLibrary.of('fields'),
+    uses: (target: string) => templateLibrary.of('uses', target),
+  },
+  /** The firm's billing settings (AF40: pause on overdue clients, direct-debit notice). */
+  firmBilling: { all: firmBilling.all, settings: () => firmBilling.of('settings') },
+  accountantWorkspace: {
+    all: accountantWorkspace.all,
+    /** The managed clients of one workspace (AC06). */
+    clients: (workspaceId: string) => accountantWorkspace.of('clients', workspaceId),
+  },
 } as const;

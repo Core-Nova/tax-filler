@@ -7,6 +7,20 @@ export type AccountantWorkspace = Schemas['AccountantWorkspace'];
 export type WorkspaceSlots = Schemas['WorkspaceSlots'];
 export type ManagedClient = Schemas['ManagedClient'];
 
+/** What the add-client form sends: the label for the list and, optionally, the contact address. */
+export interface NewManagedClient {
+  displayName: string;
+  email?: string;
+}
+
+/** Managed clients live in an own (solo) workspace; a `viewer` there reads but does not change them. */
+export const canManageClients = (workspace: AccountantWorkspace | undefined): boolean =>
+  workspace?.kind === 'solo' && !workspace.roles.includes('viewer');
+
+/** A rough address check before sending (the BFF and identity check it for real). */
+export const looksLikeEmail = (value: string): boolean =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
 /** Only accountant accounts see the area; a missing tier counts as personal. */
 export const isAccountantTier = (tier: string | undefined): boolean => tier === 'accountant';
 

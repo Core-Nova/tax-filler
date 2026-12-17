@@ -37,6 +37,9 @@ fun interface FeatureFlags {
 
         /** Deadlines made from tax-engine rule packs (`/deadlines/generate`); off until the `deadlines` section exists (AX11). */
         const val DEADLINE_GENERATION = "firm.deadline_generation"
+
+        /** The firm templates library (AF38): task lists, checklists, messages and request lists; off, its routes answer 404. */
+        const val TEMPLATES = "firm.templates"
     }
 }
 

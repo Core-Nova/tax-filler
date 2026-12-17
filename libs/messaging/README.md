@@ -35,7 +35,8 @@ conversation-service asks for a task with the id it chose and a `sourceRef`, nev
 `ConversationEvents` (AX08): stream `CONVERSATION` (`conversation.>`, 30 days), `conversation.triage.item_created.v1`
 (`TriageItemCreated`: item and channel), `conversation.triage.item_changed.v1` (`TriageItemChanged`, AX12: status,
 assignee, client group) and `conversation.message.received.v1` (`MessageReceived`: message, thread,
-client once filed, channel); ids and channel codes only, never an address, a subject or text.
+client once filed, channel) and `conversation.feedback.rated.v1` (`FeedbackRated`, AF43: feedback, kind, job or message, client,
+member, score 1 to 5; never the comment); ids and channel codes only, never an address, a subject or text.
 `ComplianceEvents` (AX09): stream `COMPLIANCE` (`compliance.>`, 30 days), `compliance.aml.submitted.v1`,
 `.high_risk.v1`, `.approved.v1` and `.rereview_due.v1` (`AmlFileEvent`: file, client group, rating); ids and the
 rating code only, never an answer or an owner.

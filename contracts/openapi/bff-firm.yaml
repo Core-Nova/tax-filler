@@ -133,7 +133,7 @@ paths:
         - name: name
           in: path
           required: true
-          description: Report name (insights-service owns the list)
+          description: Report name (insights-service owns the list; `satisfaction-by-member` and `satisfaction-by-client` are behind the flag `firm.feedback`)
           schema: { type: string, maxLength: 60 }
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
@@ -311,6 +311,354 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Checklist' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library:
+    get:
+      tags: [firm-records]
+      operationId: listFirmTemplates
+      summary: 'The firm''s templates'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - { name: kind, in: query, required: false, description: 'task_list, checklist, message or request_list', schema: { type: string } }
+        - { name: status, in: query, required: false, description: 'active or archived', schema: { type: string } }
+        - { name: q, in: query, required: false, description: 'Part of the name', schema: { type: string } }
+      responses:
+        '200':
+          description: The templates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplateList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm-records]
+      operationId: createFirmTemplate
+      summary: 'Create a template'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmTemplateInput' }
+      responses:
+        '201':
+          description: The template at version 1
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/fields:
+    get:
+      tags: [firm-records]
+      operationId: listFirmTemplateFields
+      summary: 'The fields a template may use'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      responses:
+        '200':
+          description: The fields
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplateFields' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/uses:
+    get:
+      tags: [firm-records]
+      operationId: listFirmTemplateUses
+      summary: 'The template versions a job or request was made from'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - { name: target, in: query, required: true, description: 'A job or request id', schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The uses
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplateUses' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/seed:
+    post:
+      tags: [firm-records]
+      operationId: seedFirmTemplates
+      summary: 'Add the standard Bulgarian practice templates'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '201':
+          description: The templates made (none when the firm has them all)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplateList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/preview:
+    post:
+      tags: [firm-records]
+      operationId: previewFirmTemplate
+      summary: 'Fill a draft that is not saved'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmTemplatePreviewInput' }
+      responses:
+        '200':
+          description: The filled draft, with `unknown` fields and `missing` values
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmRenderedTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/{id}:
+    get:
+      tags: [firm-records]
+      operationId: getFirmTemplate
+      summary: 'A template with its versions'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The template
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplate' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: editFirmTemplate
+      summary: 'Edit a template: the edit is a new version'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member''s token. `If-Match` is the current version.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmTemplateEdit' }
+      responses:
+        '200':
+          description: The template at its new version
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/{id}/versions/{version}:
+    get:
+      tags: [firm-records]
+      operationId: getFirmTemplateVersion
+      summary: 'One version of a template'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplateVersion' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/{id}/archive:
+    post:
+      tags: [firm-records]
+      operationId: archiveFirmTemplate
+      summary: 'Archive a template'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The archived template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplate' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/{id}/restore:
+    post:
+      tags: [firm-records]
+      operationId: restoreFirmTemplate
+      summary: 'Restore an archived template'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The active template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmTemplate' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/template-library/{id}/render:
+    post:
+      tags: [firm-records]
+      operationId: renderFirmTemplate
+      summary: 'Fill a saved template without a job'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member''s token.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmTemplateUseInput' }
+      responses:
+        '200':
+          description: The filled template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmRenderedTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/jobs/{jobId}/templates/{templateId}/render:
+    post:
+      tags: [firm-records]
+      operationId: renderFirmTemplateForJob
+      summary: 'Fill a template with a job''s fields'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`job.read`); the job''s title, period, service and due date fill the job fields. A message is previewed here, then made as a draft e-mail with the filled text (`draft-mail`).'
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmTemplateUseInput' }
+      responses:
+        '200':
+          description: The filled template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmRenderedTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/jobs/{jobId}/templates/{templateId}/draft-mail:
+    post:
+      tags: [firm-records]
+      operationId: draftFirmTemplateMail
+      summary: 'Make a draft e-mail of the job''s client from a message template'
+      x-permission: firm.read
+      x-permission-note: 'work-service fills the template with the job (`job.read`); conversation-service keeps the draft (`mail.send`) and answers the e-mail record, which is not sent. A template that is not a message is 400 `not_a_message`. `Idempotency-Key` is optional (a UUID).'
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmDraftMailInput' }
+      responses:
+        '201':
+          description: The draft e-mail (the conversation-service record envelope)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/jobs/{jobId}/templates/{templateId}/apply:
+    post:
+      tags: [firm-records]
+      operationId: applyFirmTemplateToJob
+      summary: 'Use a template on a job'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`job.write`): a task list makes tasks, a checklist adds steps, a request list makes a document request; a filed job is 409 `record_locked`, an archived template 409 `archived`.'
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmTemplateUseInput' }
+      responses:
+        '201':
+          description: What was made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmAppliedTemplate' }
         '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Conflict' }
         '401': { $ref: '#/components/responses/Problem' }
@@ -774,6 +1122,48 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/billing-settings:
+    get:
+      tags: [firm-records]
+      operationId: getFirmBillingSettings
+      summary: "The firm's billing settings (payment term, overdue days, pause work on overdue clients, direct-debit notice)"
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.read`); its flag `firm.billing` off is 404.'
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: setFirmBillingSettings
+      summary: "Change the firm's billing settings (AF40: the pause on overdue clients and the direct-debit notice among them)"
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`firm.manage`). Fields left out keep their value; the first invoice number is fixed once a number was given (422 `series_started`).'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillingSettings' }
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/notifications/preferences:
     get:
@@ -1365,6 +1755,109 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/invoices/{id}/charges:
+    post:
+      tags: [portal]
+      operationId: portalChargeInvoice
+      summary: 'Pay an invoice with a saved card (AF40)'
+      description: billing-service charges the card off-session through the payment provider; the answer is the pending attempt and the invoice turns paid when the provider's signed notice arrives. The `Idempotency-Key` makes a repeat the same payment. Flag `billing.saved_methods` off is 404.
+      x-permission: portal.pay
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChargeInput' }
+      responses:
+        '202':
+          description: The attempt, waiting for the provider's outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentAttempt' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/invoices/{id}/attempts:
+    get:
+      tags: [portal]
+      operationId: portalListPaymentAttempts
+      summary: 'Payments of an invoice with saved methods and how they went (AF40)'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The attempts, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentAttemptList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/payment-methods:
+    get:
+      tags: [portal]
+      operationId: portalListPaymentMethods
+      summary: 'Saved cards and direct-debit mandates of the contact''s client groups (AF40)'
+      description: Display hints only (brand, last four digits, expiry, mandate reference); `offered` lists the kinds the firm offers. Both flags (`billing.saved_methods`, `billing.direct_debit`) off is 404.
+      x-permission: portal.read
+      responses:
+        '200':
+          description: The methods
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedMethodList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [portal]
+      operationId: portalSavePaymentMethod
+      summary: 'Start saving a card or a direct-debit mandate on the payment provider''s page (AF40)'
+      description: The answer is the pending method and the provider's page; card numbers and IBANs are typed there, never in the app. The method turns active when the provider's signed notice arrives. A client group the contact has no access to is 404.
+      x-permission: portal.pay
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedMethodInput' }
+      responses:
+        '201':
+          description: The pending method and the provider's page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedMethodSetup' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/payment-methods/{id}:
+    delete:
+      tags: [portal]
+      operationId: portalRemovePaymentMethod
+      summary: 'Remove a saved method; its scheduled collections are cancelled (AF40)'
+      x-permission: portal.pay
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/messages:
     get:
       tags: [portal]
@@ -1411,6 +1904,53 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/feedback/prompt:
+    get:
+      tags: [portal]
+      operationId: portalFeedbackPrompt
+      summary: 'The rating the contact is asked for now'
+      description: |
+        conversation-service's prompt (AF43, flag `firm.feedback`: off, 404): `pending` is the one unanswered request
+        shown today (a filed job, or a firm reply; at most one a day), `recent` the latest answer still open to change
+        for 7 days. Either may be null.
+      x-permission: portal.read
+      responses:
+        '200':
+          description: The prompt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalFeedbackPrompt' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/feedback/{id}:
+    put:
+      tags: [portal]
+      operationId: portalRateFeedback
+      summary: 'Rate a filed job or a firm reply, or change the rating'
+      description: One tap, 1 to 5, with an optional comment of at most 500 characters. Changeable for 7 days (409 `feedback_closed` after).
+      x-permission: portal.message
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortalFeedbackRequest' }
+      responses:
+        '200':
+          description: The request with its answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalFeedback' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/documents:
     get:
@@ -2233,6 +2773,109 @@ components:
         threadId: { type: string, format: uuid, description: Absent starts a new thread }
         entityId: { type: string, format: uuid }
         body: { type: string, maxLength: 5000 }
+    PortalFeedbackRequest:
+      type: object
+      required: [score]
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 500 }
+    PortalFeedback:
+      type: object
+      description: One request for a rating and its answer (conversation-service `Feedback`)
+      required: [id, kind, subjectId, clientId, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [job, message] }
+        subjectId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        requestedAt: { type: string, format: date-time }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 500 }
+        changeableUntil: { type: string, format: date-time }
+    PortalFeedbackPrompt:
+      type: object
+      required: [pending, recent]
+      properties:
+        pending: { oneOf: [{ $ref: '#/components/schemas/PortalFeedback' }, { type: 'null' }] }
+        recent: { oneOf: [{ $ref: '#/components/schemas/PortalFeedback' }, { type: 'null' }] }
+    BillingSettings:
+      type: object
+      description: "The firm's billing settings (billing-service `BillingSettings`); on a change fields left out keep their value"
+      properties:
+        paymentTermDays: { type: integer, minimum: 0, maximum: 120 }
+        pauseOnOverdue: { type: boolean, description: "New work of a client with an overdue invoice is paused until it is paid or credited" }
+        overdueDays: { type: integer, minimum: 0, maximum: 365, description: Days past the due date before an unpaid invoice is overdue (and the pause starts) }
+        firstInvoiceNumber: { type: integer, format: int64, minimum: 1, maximum: 9999999999 }
+        seriesStarted: { type: boolean, readOnly: true }
+        debitNoticeDays: { type: integer, minimum: 1, maximum: 30, description: "Days between a direct debit's pre-notification and the collection `[verify]`" }
+    SavedMethod:
+      type: object
+      description: A saved card or direct-debit mandate (AF40); display hints only
+      required: [id, clientId, kind, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        kind: { type: string, enum: [card, direct_debit] }
+        status: { type: string, enum: [pending, active, removed] }
+        brand: { type: string, enum: [visa, mastercard, amex, other] }
+        last4: { type: string, pattern: '^[0-9]{4}$' }
+        expMonth: { type: integer, minimum: 1, maximum: 12 }
+        expYear: { type: integer, minimum: 2000, maximum: 2100 }
+        mandateReference: { type: string, maxLength: 35 }
+        createdAt: { type: string, format: date-time }
+        activatedAt: { type: string, format: date-time }
+    SavedMethodList:
+      type: object
+      required: [items, offered]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SavedMethod' }
+        offered:
+          type: array
+          items: { type: string, enum: [card, direct_debit] }
+    SavedMethodInput:
+      type: object
+      required: [clientId, kind]
+      additionalProperties: false
+      properties:
+        clientId: { type: string, format: uuid }
+        kind: { type: string, enum: [card, direct_debit] }
+    SavedMethodSetup:
+      type: object
+      required: [method, setupUrl]
+      properties:
+        method: { $ref: '#/components/schemas/SavedMethod' }
+        setupUrl: { type: string, format: uri, description: "The payment provider's page" }
+    ChargeInput:
+      type: object
+      required: [paymentMethodId]
+      additionalProperties: false
+      properties:
+        paymentMethodId: { type: string, format: uuid }
+    PaymentAttempt:
+      type: object
+      required: [id, invoiceId, paymentMethodId, kind, status, amount, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        paymentMethodId: { type: string, format: uuid }
+        kind: { type: string, enum: [charge, collection] }
+        status: { type: string, enum: [scheduled, pending, succeeded, failed, cancelled] }
+        amount: { $ref: '#/components/schemas/Money' }
+        collectOn: { type: string, format: date }
+        failureReason:
+          type: string
+          enum: [card_declined, insufficient_funds, expired_method, mandate_revoked, provider_unavailable, method_removed, other]
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PaymentAttemptList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentAttempt' }
     CheckoutLink:
       type: object
       required: [checkoutUrl]
@@ -2260,3 +2903,133 @@ components:
         displayName: { type: string, example: Sample Contact }
         language: { type: string, enum: [bg, en] }
         firmName: { type: string }
+    FirmTemplateItem:
+      type: object
+      properties:
+        text: { type: string, maxLength: 200, description: 'May hold {field} placeholders' }
+        dueInDays: { type: integer, minimum: -365, maximum: 365 }
+        priority: { type: string, enum: [normal, urgent] }
+    FirmTemplateContent:
+      type: object
+      properties:
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 10000 }
+        title: { type: string, maxLength: 200 }
+        dueInDays: { type: integer, minimum: -365, maximum: 365 }
+        items: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/FirmTemplateItem' } }
+    FirmTemplateInput:
+      type: object
+      required: [kind, name, content]
+      properties:
+        kind: { type: string, enum: [task_list, checklist, message, request_list] }
+        name: { type: string, maxLength: 120 }
+        content: { $ref: '#/components/schemas/FirmTemplateContent' }
+    FirmTemplateEdit:
+      type: object
+      required: [name, content]
+      properties:
+        name: { type: string, maxLength: 120 }
+        content: { $ref: '#/components/schemas/FirmTemplateContent' }
+    FirmTemplatePreviewInput:
+      type: object
+      required: [kind, content]
+      properties:
+        kind: { type: string, enum: [task_list, checklist, message, request_list] }
+        content: { $ref: '#/components/schemas/FirmTemplateContent' }
+        context: { type: object, additionalProperties: { type: string, maxLength: 200 }, description: 'Values of client.name, entity.name, firm.name, sender.name' }
+    FirmTemplateUseInput:
+      type: object
+      properties:
+        version: { type: integer, minimum: 1 }
+        context: { type: object, additionalProperties: { type: string, maxLength: 200 } }
+    FirmTemplateVersion:
+      type: object
+      required: [templateId, version, name, content, createdAt, createdBy]
+      properties:
+        templateId: { type: string, format: uuid }
+        version: { type: integer }
+        name: { type: string }
+        content: { $ref: '#/components/schemas/FirmTemplateContent' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    FirmTemplate:
+      type: object
+      required: [id, kind, name, status, version, content, fields, createdAt, updatedAt, createdBy]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [task_list, checklist, message, request_list] }
+        name: { type: string }
+        status: { type: string, enum: [active, archived] }
+        version: { type: integer, minimum: 1 }
+        content: { $ref: '#/components/schemas/FirmTemplateContent' }
+        fields: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        versions: { type: array, description: 'Only on a single read, newest first', items: { $ref: '#/components/schemas/FirmTemplateVersion' } }
+    FirmTemplateList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FirmTemplate' } }
+    FirmTemplateFields:
+      type: object
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            required: [key, source]
+            properties:
+              key: { type: string, example: client.name }
+              source: { type: string, enum: [job, context] }
+    FirmTemplateUses:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [templateId, version, kind, targetType, targetId, usedBy, usedAt]
+            properties:
+              templateId: { type: string, format: uuid }
+              version: { type: integer }
+              kind: { type: string }
+              targetType: { type: string, enum: [job, request] }
+              targetId: { type: string, format: uuid }
+              usedBy: { type: string }
+              usedAt: { type: string, format: date-time }
+    FirmRenderedTemplate:
+      type: object
+      required: [kind, items, missing, unknown]
+      properties:
+        kind: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        bodyHtml: { type: string, description: 'Escaped for an HTML e-mail, line breaks as <br>' }
+        title: { type: string }
+        items: { type: array, items: { type: string } }
+        missing: { type: array, items: { type: string }, description: 'Fields without a value; they stay as written' }
+        unknown: { type: array, items: { type: string }, description: 'Fields no template may use (a draft only)' }
+    FirmAppliedTemplate:
+      type: object
+      required: [templateId, version, kind, taskIds, stepsAdded, missing]
+      properties:
+        templateId: { type: string, format: uuid }
+        version: { type: integer }
+        kind: { type: string }
+        taskIds: { type: array, items: { type: string, format: uuid } }
+        requestId: { type: string, format: uuid }
+        stepsAdded: { type: integer }
+        missing: { type: array, items: { type: string } }
+    FirmDraftMailInput:
+      type: object
+      required: [to]
+      properties:
+        version: { type: integer, minimum: 1 }
+        context: { type: object, additionalProperties: { type: string, maxLength: 200 } }
+        to: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: email, example: client@example.test } }
+        cc: { type: array, maxItems: 20, items: { type: string, format: email } }
+        mailboxId: { type: string, format: uuid }

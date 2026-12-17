@@ -7,7 +7,11 @@ import { useChecklist, useComments, useReviewMoves } from '../hooks/useJobReview
 import { useDirectory } from '../hooks/useDirectory';
 import { reviewActions } from '../model/jobReview';
 import { ChecklistCard, CommentsCard, ReviewMovesCard } from './JobReview';
+import { TemplateUseCard } from './TemplateUseCard';
 import { useLiveRefresh } from '../hooks/FirmLive';
+
+const clientIdOf = (record: RecordEnvelope): string | undefined =>
+  typeof record.data.clientId === 'string' ? record.data.clientId : undefined;
 
 /** Under a job's record panel: its review moves, checklist and comment thread (AF10). */
 export function JobReviewSection({
@@ -53,6 +57,7 @@ export function JobReviewSection({
         onTick={(index) => void checklist.tick(index)}
         onRetry={checklist.reload}
       />
+      <TemplateUseCard jobId={record.id} clientId={clientIdOf(record)} />
       <CommentsCard
         load={comments.state}
         items={comments.items}

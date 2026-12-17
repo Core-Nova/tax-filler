@@ -1,7 +1,9 @@
 package bg.taxfiller.conversation.event
 
+import bg.taxfiller.conversation.model.FeedbackFacts
 import bg.taxfiller.messaging.ConversationEvents
 import bg.taxfiller.messaging.CreateTask
+import bg.taxfiller.messaging.FeedbackRated
 import bg.taxfiller.messaging.MessageReceived
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
@@ -11,6 +13,7 @@ import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -91,6 +94,13 @@ interface ConversationEventRecorder {
         actorId: String?,
         command: TaskCommand,
     )
+
+    /** `conversation.feedback.rated.v1` (AF43): a contact rated, or changed the rating; the score only, never the comment. */
+    fun feedbackRated(
+        actorId: String?,
+        rated: FeedbackFacts,
+        at: Instant,
+    )
 }
 
 class OutboxConversationEventRecorder(
@@ -167,6 +177,17 @@ class OutboxConversationEventRecorder(
                 command.assigneeChosen,
             )
         add(id, WorkEvents.CREATE_TASK, payload)
+    }
+
+    override fun feedbackRated(
+        actorId: String?,
+        rated: FeedbackFacts,
+        at: Instant,
+    ) {
+        val id = UUID.randomUUID()
+        val f = rated.feedback
+        val payload = FeedbackRated(id, at, f.firmId, actorId, f.id, f.kind, f.subjectId, f.clientId, f.memberSub, rated.score)
+        add(id, ConversationEvents.FEEDBACK_RATED, payload)
     }
 
     private fun add(

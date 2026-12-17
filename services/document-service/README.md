@@ -196,7 +196,7 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
 (AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),
-`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`. Read by the scanner itself (`src/docscan/adapters.py`):
+`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning); AC09 per-taxpayer data keys (flag `privacy.taxpayer_keys`): `DOCUMENT_DATA_KEKS` / `DOCUMENT_DATA_KEK_ACTIVE` (key-encryption keys `kid:base64key,...`; empty = a public development key, refused for new keys behind an https issuer) and `DOCUMENT_DATA_KEY_CACHE_SECONDS` (300), see SKILL.md "Per-taxpayer data keys". Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`. Read by the scanner itself (`src/docscan/adapters.py`):
 `SCAN_COUNTRY` (`BG`), the country whose scanner adapter this process loads (and whose scan subject the API publishes
 to and the worker consumes). Worker only: `SCAN_LEGACY_SUBJECT` (`true`, BG only, see "Per-country workers"),
 `METRICS_PORT` (`0`, off).

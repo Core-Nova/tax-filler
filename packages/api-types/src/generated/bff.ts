@@ -195,6 +195,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/client-claims/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim my data kept by an accountant, by creating my account (AC06)
+         * @description Passes identity-service's `POST /v1/client-claims/accept` with the code from the claim link, the address it was
+         *     sent to and a new password. Public: no session, no CSRF token. `acceptTerms` must be true; the channel comes
+         *     from `X-Client-Platform` as for registration. The new account (already verified) has the managed taxpayer's id,
+         *     so the return and documents the accountant prepared are the person's own; the accountant's workspace owner gets
+         *     a grant the person can revoke. Then sign in as usual. Refusals: 404 `claim_not_found` (unknown, used, replaced
+         *     or expired link, or another address; also while the flag is off), 409 `account_exists`, 400 `weak_password`,
+         *     `terms_not_accepted`, `validation_failed`.
+         */
+        post: operations["acceptClientClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/verify-email": {
         parameters: {
             query?: never;
@@ -2325,16 +2351,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The managed clients of a workspace (AC06 seam)
-         * @description Flag `accountant.workspace_clients` off: 404 `not_found`. On: 501 `not_implemented` until AC06 adds managed
-         *     taxpayers to identity-service; the shape below is the contract AC06 fills.
+         * The managed clients of a workspace (AC06)
+         * @description Flag `accountant.workspace_clients` off: 404 `not_found`. On: identity-service `GET /v1/workspaces/{id}/clients`
+         *     with the caller's own token, narrowed to the fields below (active, archived and claimed clients; never an
+         *     address). identity decides: a member of the solo workspace (`viewer` reads), the accountant tier (403
+         *     `tier_required`); anyone else 404 `workspace_not_found`.
          */
         get: operations["listManagedClients"];
         put?: never;
         /**
-         * Create a managed client in the workspace (AC06 seam)
-         * @description Flag off: 404 `not_found`. On: the body is checked (400 `validation_failed`), then 501 `not_implemented` until AC06.
-         *     The name is shown only in the accountant's list; never logged.
+         * Create a managed client in the workspace (AC06)
+         * @description Flag off: 404 `not_found`. On: the body is checked (400 `validation_failed`), then identity-service
+         *     `POST /v1/workspaces/{id}/clients` (a `managed` taxpayer in the workspace's custody; label and optional contact
+         *     address stored encrypted there). Takes no client slot (slots are counted per case). `owner` and `preparer` only
+         *     (`viewer`: 403 `permission_missing`). The name and address are never logged.
          */
         post: operations["createManagedClient"];
         delete?: never;
@@ -2353,9 +2383,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Invite a managed client to their own account (AC06 seam)
-         * @description Flag off: 404 `not_found`. On: the body is checked, then 501 `not_implemented` until AC06. The address is for the
-         *     mail only (identity-service will store a hash); never logged.
+         * Send a managed client the link to claim their data (AC06)
+         * @description Flag off: 404 `not_found`. On: the body is checked, then identity-service
+         *     `POST /v1/workspaces/{id}/clients/{taxpayerId}/invite`: a single-use link (7 days) to `/claim?code=...` is mailed
+         *     to the address; a new invite replaces the open one. 409 `client_claimed` once the client has an account. The
+         *     address is never logged.
          */
         post: operations["inviteManagedClient"];
         delete?: never;
@@ -2374,10 +2406,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Archive a managed client (AC06 seam)
-         * @description Flag off: 404 `not_found`. On: 501 `not_implemented` until AC06. Body: none or `{}`.
+         * Archive a managed client (AC06)
+         * @description Flag off: 404 `not_found`. On: identity-service `POST /v1/workspaces/{id}/clients/{taxpayerId}/archive`. The data
+         *     is kept; no custodian token is issued for an archived client. 409 `client_claimed`. Body: none or `{}`.
          */
         post: operations["archiveManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/clients/{taxpayerId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring an archived managed client back (AC06)
+         * @description Flag off: 404 `not_found`. On: identity-service `POST /v1/workspaces/{id}/clients/{taxpayerId}/unarchive`. 409 `client_claimed`. Body: none or `{}`.
+         */
+        post: operations["unarchiveManagedClient"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2423,8 +2476,9 @@ export interface paths {
          * Download one managed client's data (AC06 seam)
          * @description Flag off: 404 `not_found`. On: 501 `not_implemented`. The account export (`GET /api/v1/account/export`) cannot be
          *     reused with the custodian token: its parts are owner-only (`account.export` is not in the custodian bundle, so the
-         *     services answer 403 `owner_in_person_required`). AC06 decides the permission and the parts; the 200 shape is then
-         *     the account export file.
+         *     services answer 403 `owner_in_person_required`). Still 501 after AC06: the permission and the parts of a managed
+         *     client's export are an open decision (a claimed client exports their own account); the 200 shape is then the
+         *     account export file.
          */
         get: operations["exportManagedClient"];
         put?: never;
@@ -3136,17 +3190,24 @@ export interface components {
             /** @description Whether the asked taxpayer holds a slot (only with `taxpayerId`) */
             held?: boolean;
         };
-        /** @description A managed client of a workspace (AC06 fills it; ids and the accountant's label only) */
+        /** @description A managed client of a workspace (AC06; ids and the accountant's label only, never the address) */
         ManagedClient: {
             /** Format: uuid */
             taxpayerId: string;
             displayName: string;
-            /** @enum {string} */
-            status: "active" | "archived";
-            /** @description An invitation to their own account was sent */
+            /**
+             * @description `claimed`: the client signed up and owns the data; the workspace works under their grant
+             * @enum {string}
+             */
+            status: "active" | "archived" | "claimed";
+            /** @description A claim link was sent */
             invited: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            archivedAt?: string | null;
+            /** Format: date-time */
+            claimedAt?: string | null;
         };
         ClientEntry: {
             /** Format: uuid */
@@ -4301,6 +4362,51 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            502: components["responses"]["Problem"];
+        };
+    };
+    acceptClientClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    /** Format: email */
+                    email: string;
+                    password: string;
+                    acceptTerms: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The account exists; sign in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "claimed";
+                    };
+                };
+            };
+            /** @description `validation_failed`, `weak_password` or `terms_not_accepted` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };
@@ -8028,8 +8134,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            501: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     createManagedClient: {
@@ -8051,6 +8157,11 @@ export interface operations {
             content: {
                 "application/json": {
                     displayName: string;
+                    /**
+                     * Format: email
+                     * @description Contact address for the claim link (optional)
+                     */
+                    email?: string;
                 };
             };
         };
@@ -8068,8 +8179,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            501: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     inviteManagedClient: {
@@ -8097,19 +8208,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Invitation sent */
+            /** @description Link sent */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            501: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     archiveManagedClient: {
@@ -8147,8 +8261,49 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            501: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    unarchiveManagedClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, unknown>;
+            };
+        };
+        responses: {
+            /** @description Active again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     switchToManagedClient: {

@@ -29,6 +29,7 @@ data class IdentityProperties(
     val delegation: Delegation = Delegation(),
     val breakGlass: BreakGlass = BreakGlass(),
     val firms: Firms = Firms(),
+    val managedClients: ManagedClients = ManagedClients(),
     val google: Google = Google(),
     val flags: Flags = Flags(),
     val consents: Consents = Consents(),
@@ -141,6 +142,17 @@ data class IdentityProperties(
         val openHours: Long = 4,
         val tokenMinutes: Long = 30,
         val activityPath: String = "/data-access",
+    )
+
+    /**
+     * Managed clients (AC06): a claim link works for [claimDays] and points to [claimPath] on `publicBaseUrl`. The grant a
+     * claim gives the workspace covers the tax years from [grantPastYears] before this year to this year (the limitation
+     * period of a return, so every year the workspace may have filed) and the longest grant (`delegation.max-grant-months`).
+     */
+    data class ManagedClients(
+        val claimDays: Long = 7,
+        val claimPath: String = "/claim",
+        val grantPastYears: Int = 5,
     )
 
     /**

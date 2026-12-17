@@ -35,7 +35,10 @@ Image: `services/filing-service/Dockerfile` (build context is the repository roo
 `src/main/resources/application.yml`, overridable by environment: `FILING_DB_URL`, `FILING_DB_USER`,
 `FILING_DB_PASSWORD`, `TAX_ENGINE_URL` (default `http://localhost:8083`), `IDENTITY_JWKS_URI`,
 `IDENTITY_ISSUER`, `FILING_FIELD_KEYS` (`kid1:base64key,kid2:base64key`, 32-byte AES keys) and
-`FILING_FIELD_KEY_ACTIVE` (the key id for new values). The outbox relay (events `case.created`, `case.status_changed`, `case.data_accessed`) is tuned by `taxfiller.filing.outbox.*` (`relay-enabled`, `interval-ms`, `batch-size`, `base-backoff-seconds`, `max-backoff-seconds`, `retention-days`) and needs NATS at `taxfiller.filing.nats-url`; see SKILL.md. Without keys a public development key is used and the
+`FILING_FIELD_KEY_ACTIVE` (the key id for new values); AC09 per-taxpayer data keys (flag `privacy.taxpayer_keys`):
+`FILING_DATA_KEKS` / `FILING_DATA_KEK_ACTIVE` (key-encryption keys, same format; empty = the field keys),
+`FILING_DATA_KEY_CACHE_TTL` (5m), `FILING_RESEAL_ENABLED` (true), `FILING_RESEAL_INTERVAL_MS`, `FILING_RESEAL_BATCH`
+(SKILL.md, "Per-taxpayer data keys"). The outbox relay (events `case.created`, `case.status_changed`, `case.data_accessed`) is tuned by `taxfiller.filing.outbox.*` (`relay-enabled`, `interval-ms`, `batch-size`, `base-backoff-seconds`, `max-backoff-seconds`, `retention-days`) and needs NATS at `taxfiller.filing.nats-url`; see SKILL.md. Without keys a public development key is used and the
 service refuses to start when the issuer is https. New cases start in the jurisdictions of tax-engine's pack registry
 (`GET /v1/jurisdictions`, CY09), cached per caller for `FILING_JURISDICTIONS_TTL` (default `30s`); there is no list of
 supported years in the configuration any more. `FILING_COUNTRY` (default `BG`) is only the country of the deadline

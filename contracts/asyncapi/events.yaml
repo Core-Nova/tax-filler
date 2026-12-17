@@ -25,6 +25,7 @@ info:
     | `FLAGS` | `flags.>` | 24 hours | admin-service |
     | `AUDIT` | `audit.>` | 30 days | every service that decides access (no consumer until audit-service is built) |
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
+    | `TAXPAYERS` | `identity.taxpayer.>` | 30 days | identity-service (managed clients of a workspace, AC06; ids only) |
     | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
     | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`); conversation-service publishes the command `work.create_task` here (AX08) |
@@ -149,6 +150,34 @@ channels:
       side that access ended (O05, durable `notification-account-grant-revoked`).
     messages:
       revoked: { $ref: '#/components/messages/GrantRevoked' }
+  taxpayerCreated:
+    address: identity.taxpayer.created.v1
+    description: |
+      A workspace member added a managed client (AC06): a `managed` taxpayer held by the workspace (custody). Outbox event of identity-service (stream TAXPAYERS), written in the same
+      transaction, `Nats-Msg-Id` = eventId. Ids only: never the label or the contact address. No consumer yet.
+    messages:
+      created: { $ref: '#/components/messages/TaxpayerCreated' }
+  taxpayerArchived:
+    address: identity.taxpayer.archived.v1
+    description: |
+      A managed client was archived (AC06): no custodian token is issued for them until they are brought back. Outbox event of identity-service (stream TAXPAYERS), written in the same
+      transaction, `Nats-Msg-Id` = eventId. Ids only: never the label or the contact address. No consumer yet.
+    messages:
+      archived: { $ref: '#/components/messages/TaxpayerArchived' }
+  taxpayerUnarchived:
+    address: identity.taxpayer.unarchived.v1
+    description: |
+      An archived managed client was brought back (AC06). Outbox event of identity-service (stream TAXPAYERS), written in the same
+      transaction, `Nats-Msg-Id` = eventId. Ids only: never the label or the contact address. No consumer yet.
+    messages:
+      unarchived: { $ref: '#/components/messages/TaxpayerUnarchived' }
+  taxpayerClaimed:
+    address: identity.taxpayer.claimed.v1
+    description: |
+      A managed client signed up with the claim link (AC06): the taxpayer is now the `self` taxpayer of the account with the same id; the workspace owner got a grant unless the client was archived (`identity.grant.created.v1`). Outbox event of identity-service (stream TAXPAYERS), written in the same
+      transaction, `Nats-Msg-Id` = eventId. Ids only: never the label or the contact address. No consumer yet.
+    messages:
+      claimed: { $ref: '#/components/messages/TaxpayerClaimed' }
   caseCreated:
     address: case.created
     messages:
@@ -447,6 +476,12 @@ channels:
       A triage item's status, assignee or client group changed (a command or the snooze sweep); never its subject, sender or resolution (AX12, insights-service's triage count). Published by conversation-service through its outbox (AX12). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationTriageItemChanged' }
+  conversationFeedbackRated:
+    address: conversation.feedback.rated.v1
+    description: |
+      A portal contact rated a filed job or a firm reply (1 to 5), or changed the rating within 7 days (AF43). Ids and the score only: the comment stays sealed in conversation-service. Published by conversation-service through its outbox; consumed by insights-service (satisfaction reports). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationFeedbackRated' }
   conversationMessageReceived:
     address: conversation.message.received.v1
     description: |
@@ -592,6 +627,22 @@ operations:
     action: send
     channel: { $ref: '#/channels/grantCreated' }
     title: identity-service, an invitation was accepted and a grant created (outbox, Nats-Msg-Id = eventId)
+  identityService_publishTaxpayerCreated:
+    action: send
+    channel: { $ref: '#/channels/taxpayerCreated' }
+    title: identity-service, a managed client was created (AC06; outbox, Nats-Msg-Id = eventId)
+  identityService_publishTaxpayerArchived:
+    action: send
+    channel: { $ref: '#/channels/taxpayerArchived' }
+    title: identity-service, a managed client was archived (AC06; outbox, Nats-Msg-Id = eventId)
+  identityService_publishTaxpayerUnarchived:
+    action: send
+    channel: { $ref: '#/channels/taxpayerUnarchived' }
+    title: identity-service, a managed client was unarchived (AC06; outbox, Nats-Msg-Id = eventId)
+  identityService_publishTaxpayerClaimed:
+    action: send
+    channel: { $ref: '#/channels/taxpayerClaimed' }
+    title: identity-service, a managed client was claimed (AC06; outbox, Nats-Msg-Id = eventId)
   identityService_publishGrantRevoked:
     action: send
     channel: { $ref: '#/channels/grantRevoked' }
@@ -1163,7 +1214,7 @@ operations:
   conversation-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
-    title: conversation-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `conversation-work-job-status-changed`)
+    title: "conversation-service consumes work.job.status_changed.v1 (AF43, a job filed asks its client's portal contacts for a rating; durable `conversation-work-job-status-changed`)"
   work-service_publishWorkJobAssigned:
     action: send
     channel: { $ref: '#/channels/workJobAssigned' }
@@ -1344,6 +1395,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/conversationTriageItemChanged' }
     title: insights-service consumes conversation.triage.item_changed.v1 (AX12; durable `insights-conversation-triage-item-changed`)
+  conversation-service_publishConversationFeedbackRated:
+    action: send
+    channel: { $ref: '#/channels/conversationFeedbackRated' }
+    title: conversation-service publishes conversation.feedback.rated.v1 (AF43, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveConversationFeedbackRated:
+    action: receive
+    channel: { $ref: '#/channels/conversationFeedbackRated' }
+    title: insights-service consumes conversation.feedback.rated.v1 (AF43; durable `insights-conversation-feedback-rated`)
   conversation-service_publishConversationMessageReceived:
     action: send
     channel: { $ref: '#/channels/conversationMessageReceived' }
@@ -1519,7 +1578,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; billing-service for payment reminders and overdue invoices to the client group's portal contacts, AX10, outbox, event keys `billing.invoice.reminder` and `billing.invoice.overdue`, and to the member who issued an overdue invoice, `billing.invoice.overdue_lead`, refs `invoiceId` and `clientId`; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; billing-service for payment reminders and overdue invoices to the client group's portal contacts, AX10, outbox, event keys `billing.invoice.reminder` and `billing.invoice.overdue`, and to the member who issued an overdue invoice, `billing.invoice.overdue_lead`, refs `invoiceId` and `clientId`; and, AF40, the direct-debit pre-notification `billing.invoice.debit_notice` and a failed payment with a saved method `billing.invoice.payment_failed` to the portal contacts, refs `invoiceId` and `clientId`; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -1604,6 +1663,22 @@ components:
       x-schema-version: 1
       name: identity.grant.revoked.v1
       payload: { $ref: '#/components/schemas/GrantRevoked' }
+    TaxpayerCreated:
+      x-schema-version: 1
+      name: identity.taxpayer.created.v1
+      payload: { $ref: '#/components/schemas/TaxpayerEvent' }
+    TaxpayerArchived:
+      x-schema-version: 1
+      name: identity.taxpayer.archived.v1
+      payload: { $ref: '#/components/schemas/TaxpayerEvent' }
+    TaxpayerUnarchived:
+      x-schema-version: 1
+      name: identity.taxpayer.unarchived.v1
+      payload: { $ref: '#/components/schemas/TaxpayerEvent' }
+    TaxpayerClaimed:
+      x-schema-version: 1
+      name: identity.taxpayer.claimed.v1
+      payload: { $ref: '#/components/schemas/TaxpayerEvent' }
     CaseEvent:
       x-schema-version: 1
       name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared / case.deleted
@@ -1800,6 +1875,11 @@ components:
       name: conversation.triage.item_changed.v1
       summary: "A triage item's status, assignee or client group changed. Published by conversation-service through its outbox (AX12)."
       payload: { $ref: '#/components/schemas/ConversationTriageItemChanged' }
+    ConversationFeedbackRated:
+      x-schema-version: 1
+      name: conversation.feedback.rated.v1
+      summary: "A portal contact rated a filed job or a firm reply, or changed the rating. Published by conversation-service through its outbox (AF43)."
+      payload: { $ref: '#/components/schemas/ConversationFeedbackRated' }
     SearchDocUpserted:
       x-schema-version: 1
       name: search.doc.upserted.v1
@@ -1998,6 +2078,16 @@ components:
         taxYears: { type: array, items: { type: integer } }
         countries: { type: array, items: { type: string }, description: 'ISO 3166-1 alpha-2, default ["BG"]' }
         expiresAt: { type: string, format: date-time, description: "The grant's planned end" }
+    TaxpayerEvent:
+      type: object
+      required: [eventId, occurredAt, taxpayerId, workspaceId, actorId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
+        occurredAt: { type: string, format: date-time }
+        taxpayerId: { type: string, format: uuid, description: 'The managed taxpayer; after a claim also the id of the new account' }
+        workspaceId: { type: string, format: uuid, description: The workspace that holds (or held) the taxpayer }
+        actorId: { type: string, format: uuid, description: 'The member who acted; the new account for `claimed`' }
     GrantRevoked:
       type: object
       required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, reason, revokedBy, expiresAt]
@@ -2049,7 +2139,7 @@ components:
         workspaceId:
           type: string
           format: uuid
-          description: 'AC08: the workspace that holds the case for a managed taxpayer (`tax_case.workspace_id`). Optional and additive; absent on a personal case. billing-service counts client slots from it. Not published yet: nothing writes `workspace_id` before AC06'
+          description: 'AC08: the workspace that holds the case for a managed taxpayer (`tax_case.workspace_id`). Optional and additive; absent on a personal case. billing-service counts client slots from it. Sent on `case.created` since AC06: a custodian opens the managed taxpayer''s case for the workspace'
         taxpayerId:
           type: string
           format: uuid
@@ -2676,6 +2766,22 @@ components:
         status: { type: string, enum: [new, assigned, snoozed, done] }
         assigneeId: { type: [string, 'null'], format: uuid, description: Account id }
         clientId: { type: [string, 'null'], format: uuid, description: Null while not filed }
+    ConversationFeedbackRated:
+      type: object
+      description: "A portal contact rated a filed job or a firm reply (1 to 5), or changed the rating within 7 days. Published by conversation-service through its outbox (AF43). Never the comment."
+      required: [eventId, occurredAt, firmId, feedbackId, kind, subjectId, clientId, score]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time, description: When the rating was given or changed; a later change replaces an earlier one }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'The contact (token `sub`)' }
+        feedbackId: { type: string, format: uuid }
+        kind: { type: string, enum: [job, message] }
+        subjectId: { type: string, format: uuid, description: The job or the message rated }
+        clientId: { type: string, format: uuid }
+        memberId: { type: [string, 'null'], format: uuid, description: "Account id of the member the rating is for: the job's preparer or the author of the reply; null when none" }
+        score: { type: integer, minimum: 1, maximum: 5 }
     SearchDoc:
       type: object
       description: "One record of the search feed (AX12). `label` (upserted only, at most 200 characters) is the name or number as the source shows it unsealed; removed carries none."

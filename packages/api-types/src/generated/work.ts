@@ -1100,6 +1100,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the firm's templates
+         * @description Behind `firm.templates` (off: 404). Every member reads. Sorted by name; `q` matches part of the name; `kind` is task_list, checklist, message or request_list; `status` active or archived.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        /**
+         * Create a template
+         * @description Creates version 1. Every text may hold the fields of `GET /v1/templates/fields` as `{field}`; any other field is refused (400 `validation_failed`, `unknown_field` on the field that holds it). A name is unique among the active templates of a kind (400 `duplicate` on `name`).
+         */
+        post: operations["createTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fields a template may use
+         * @description The fixed list of placeholders: `client.name`, `entity.name`, `firm.name` and `sender.name` come from the caller's context (names live in practice-service and identity-service); `job.title`, `job.period`, `job.service`, `deadline` and `today` come from the job and the clock.
+         */
+        get: operations["listTemplateFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the standard Bulgarian practice templates
+         * @description Adds the standard templates the firm does not have yet (by kind and name): two task lists, a checklist, a request list and two messages. Generic prompts without client data; the firm edits them. Answers the ones made (possibly none).
+         */
+        post: operations["seedTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a draft that is not saved
+         * @description Renders a draft with the given context values (only the context fields are read) and the date; nothing is stored. `unknown` lists fields the draft names that no template may use, `missing` fields without a value (left as written). `bodyHtml` is the body escaped for an HTML e-mail.
+         */
+        post: operations["previewTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The template versions a job or request was made from
+         * @description Each time a template is applied, the version used is kept with the job (or the request it made), so a later edit of the template changes nothing there.
+         */
+        get: operations["listTemplateUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a template with its versions
+         * @description The current version's content and every version (newest first).
+         */
+        get: operations["getTemplate"];
+        /**
+         * Edit a template (adds a version)
+         * @description The name and content become the next version; the old one stays. `If-Match` is the current version; the same content under the same name changes nothing. An archived template is not edited (409 `archived`).
+         */
+        put: operations["editTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one version of a template
+         * @description One version with its name and content.
+         */
+        get: operations["getTemplateVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a template
+         * @description Kept with all versions (jobs keep what they used) but no longer applied or offered by default.
+         */
+        post: operations["archiveTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived template
+         * @description 409 `duplicate` when an active template of the kind has the name now.
+         */
+        post: operations["restoreTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a saved template without a job
+         * @description The version asked for (default the current one) with the context values. Used to preview a message before it is made in conversation-service.
+         */
+        post: operations["renderTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{jobId}/templates/{templateId}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a template with a job's fields
+         * @description As render, with `job.title`, `job.period`, `job.service`, `deadline` taken from the job. A message is previewed here, then created as a draft e-mail in conversation-service with the filled text.
+         */
+        post: operations["renderTemplateForJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{jobId}/templates/{templateId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a template on a job
+         * @description Task list: one task per item (`source` template, `templateKey` `<id>@<version>`), due dates counted from the job's due date, else today. Checklist: the steps are added to the job's checklist (existing texts skipped). Request list: a document request of the job's client with the items. A message is not applied (400 `not_applicable`). An archived template is 409 `archived`, a filed job 409 `record_locked`. The version used is kept (`GET /v1/templates/uses`).
+         */
+        post: operations["applyTemplateToJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1651,6 +1899,134 @@ export interface components {
             };
             /** @description After the command was issued, check again (and issue again) every this many days until a condition fails */
             repeatEveryDays?: number;
+        };
+        TemplateItem: {
+            /** @description May hold `{field}` placeholders */
+            text?: string;
+            /** @description Task lists only; days from the job's due date (before it when negative), else from today */
+            dueInDays?: number;
+            /**
+             * @description Task lists only
+             * @enum {string}
+             */
+            priority?: "normal" | "urgent";
+        };
+        /** @description By kind. A message has `subject` and `body`; a list has `items`; a request list also `title` and `dueInDays` (from today). */
+        TemplateContent: {
+            subject?: string;
+            body?: string;
+            title?: string;
+            dueInDays?: number;
+            items?: components["schemas"]["TemplateItem"][];
+        };
+        TemplateInput: {
+            /** @enum {string} */
+            kind: "task_list" | "checklist" | "message" | "request_list";
+            name: string;
+            content: components["schemas"]["TemplateContent"];
+        };
+        TemplateEdit: {
+            name: string;
+            content: components["schemas"]["TemplateContent"];
+        };
+        TemplatePreviewInput: {
+            /** @enum {string} */
+            kind: "task_list" | "checklist" | "message" | "request_list";
+            content: components["schemas"]["TemplateContent"];
+            /** @description Values of `client.name`, `entity.name`, `firm.name` and `sender.name`; anything else is ignored */
+            context?: {
+                [key: string]: string;
+            };
+        };
+        TemplateUseInput: {
+            /** @description Default the current version */
+            version?: number;
+            context?: {
+                [key: string]: string;
+            };
+        };
+        TemplateVersion: {
+            /** Format: uuid */
+            templateId: string;
+            version: number;
+            name: string;
+            content: components["schemas"]["TemplateContent"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Account id */
+            createdBy: string;
+        };
+        Template: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "task_list" | "checklist" | "message" | "request_list";
+            name: string;
+            /** @enum {string} */
+            status: "active" | "archived";
+            version: number;
+            content: components["schemas"]["TemplateContent"];
+            /** @description The fields the content uses */
+            fields: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            createdBy: string;
+            /** @description Only on a single read, newest first */
+            versions?: components["schemas"]["TemplateVersion"][];
+        };
+        TemplateList: {
+            items: components["schemas"]["Template"][];
+        };
+        TemplateField: {
+            /** @example client.name */
+            key: string;
+            /** @enum {string} */
+            source: "job" | "context";
+        };
+        TemplateFields: {
+            fields: components["schemas"]["TemplateField"][];
+        };
+        TemplateUse: {
+            /** Format: uuid */
+            templateId: string;
+            version: number;
+            kind: string;
+            /** @enum {string} */
+            targetType: "job" | "request";
+            /** Format: uuid */
+            targetId: string;
+            usedBy: string;
+            /** Format: date-time */
+            usedAt: string;
+        };
+        TemplateUses: {
+            items: components["schemas"]["TemplateUse"][];
+        };
+        RenderedTemplate: {
+            kind: string;
+            subject?: string;
+            body?: string;
+            /** @description The body with template and values HTML-escaped and line breaks as `<br>`; safe to put in an HTML e-mail */
+            bodyHtml?: string;
+            title?: string;
+            items: string[];
+            /** @description Fields without a value; they stay as written in the text */
+            missing: string[];
+            /** @description Fields no template may use (a draft only; a save refuses them) */
+            unknown: string[];
+        };
+        AppliedTemplate: {
+            /** Format: uuid */
+            templateId: string;
+            version: number;
+            kind: string;
+            taskIds: string[];
+            /** Format: uuid */
+            requestId?: string;
+            stepsAdded: number;
+            missing: string[];
         };
     };
     responses: {
@@ -4346,6 +4722,412 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: {
+                /** @description A template kind */
+                kind?: string;
+                /** @description active or archived */
+                status?: string;
+                /** @description Part of the name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates, each with its current version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The template */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listTemplateFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fields */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateFields"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    seedTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    previewTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplatePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The filled draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderedTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listTemplateUses: {
+        parameters: {
+            query: {
+                /** @description A job or request id */
+                target: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uses, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUses"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateEdit"];
+            };
+        };
+        responses: {
+            /** @description The template at its new version */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTemplateVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersion"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    archiveTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archived template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    restoreTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    renderTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUseInput"];
+            };
+        };
+        responses: {
+            /** @description The filled template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderedTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    renderTemplateForJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUseInput"];
+            };
+        };
+        responses: {
+            /** @description The filled template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderedTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    applyTemplateToJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUseInput"];
+            };
+        };
+        responses: {
+            /** @description What was made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppliedTemplate"];
                 };
             };
             400: components["responses"]["Problem"];

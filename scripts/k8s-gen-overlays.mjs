@@ -279,6 +279,7 @@ function configPatches(env, app, data) {
       jwks,
       replaceOp('/data/FILING_DB_URL', jdbcUrl(data, 'filing')),
       replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
+      replaceOp('/data/BILLING_URL', `http://billing-service.${app}.svc:8096`),
       replaceOp('/data/TAXFILLER_FILING_NATSURL', `nats://nats.${data}.svc:4222`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'submission-service-config' }, [

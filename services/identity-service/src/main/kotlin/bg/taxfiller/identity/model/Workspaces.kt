@@ -29,6 +29,12 @@ enum class WorkspaceRole(
     OWNER("owner"),
     PREPARER("preparer"),
     VIEWER("viewer"),
+    ;
+
+    companion object {
+        /** The role with this code, or null for an unknown one. */
+        fun of(code: String): WorkspaceRole? = entries.firstOrNull { it.code == code }
+    }
 }
 
 /**

@@ -3,7 +3,9 @@ package bg.taxfiller.conversation.config
 import bg.taxfiller.conversation.event.ConversationEventConsumers
 import bg.taxfiller.conversation.event.MemberEventsListener
 import bg.taxfiller.conversation.event.PracticeEventsListener
+import bg.taxfiller.conversation.event.WorkEventsListener
 import bg.taxfiller.conversation.service.AccessEventsService
+import bg.taxfiller.conversation.service.FeedbackJobEvents
 import bg.taxfiller.conversation.service.FirmTransactions
 import bg.taxfiller.conversation.service.MemberStatusService
 import bg.taxfiller.messaging.ConsumerRunner
@@ -12,6 +14,7 @@ import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.StreamSpec
+import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -36,6 +39,12 @@ class EventListenersConfig {
         transactions: FirmTransactions,
         json: ObjectMapper,
     ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), json)
+
+    @Bean
+    fun workEventsListener(
+        feedback: FeedbackJobEvents,
+        json: ObjectMapper,
+    ): WorkEventsListener = WorkEventsListener(feedback, json)
 }
 
 /** The durable consumers (asyncapi: `conversation-identity-member-joined`, `conversation-practice-client-access-changed`, ...). */
@@ -47,6 +56,7 @@ class EventConsumerConfig {
         props: ConversationProperties,
         members: MemberEventsListener,
         practice: PracticeEventsListener,
+        work: WorkEventsListener,
     ): ConversationEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -75,6 +85,13 @@ class EventConsumerConfig {
                     "conversation-practice-portal-access-changed",
                     PracticeEvents.PORTAL_ACCESS_CHANGED,
                     practice::onPortalAccessChanged,
+                ),
+                runner(
+                    props,
+                    WorkEvents.streamSpec,
+                    "conversation-work-job-status-changed",
+                    WorkEvents.JOB_STATUS_CHANGED,
+                    work::onJobStatusChanged,
                 ),
             ),
         )

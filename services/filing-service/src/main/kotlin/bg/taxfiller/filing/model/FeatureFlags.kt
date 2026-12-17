@@ -15,5 +15,12 @@ interface FeatureFlags {
          * case and a grant is held to its countries. Off (default): the resource is as before AC01.
          */
         const val TAXPAYER_ACCESS = "accountant.taxpayer_access"
+
+        /**
+         * AC09: new personal values of a taxpayer are sealed with the taxpayer's own data key (envelope encryption) and
+         * moved there by the re-seal job. Off (default): the service-wide field key, as before. Reading never depends on
+         * it. Switch it on only after every pod runs a release that reads `dek:1` values.
+         */
+        const val TAXPAYER_KEYS = "privacy.taxpayer_keys"
     }
 }

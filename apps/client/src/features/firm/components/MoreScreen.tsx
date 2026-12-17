@@ -5,6 +5,7 @@ import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
 import { can, canSeeSettings, recordLinks } from '../model/more';
+import { BillingSettingsCard } from './BillingSettingsCard';
 import { FirmFrame } from './FirmParts';
 import { MoreView, SettingsCard } from './MoreView';
 
@@ -12,7 +13,12 @@ function FirmSettingsSection() {
   const { api } = useFirm();
   const { lang } = useI18n();
   const { state, reload } = useLoad(() => api.firm(), lang);
-  return <SettingsCard settings={state} onRetry={reload} />;
+  return (
+    <>
+      <SettingsCard settings={state} onRetry={reload} />
+      <BillingSettingsCard />
+    </>
+  );
 }
 
 /** The More tab. Work, documents, time, approvals, billing and team are later items of the phone plan. */

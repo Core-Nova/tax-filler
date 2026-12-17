@@ -36,6 +36,21 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/me` | `firm.read` | not compared |
 | GET | `/api/firm/v1/jobs/{id}/checklist` | `firm.read`; work-service decides (`job.read`); passed through with the member's token (GET /v1/checklists/{jobId}). | not compared |
 | PUT | `/api/firm/v1/jobs/{id}/checklist` | `firm.read`; work-service decides (`job.write`); a filed job's checklist is 409 `record_locked`. | not compared |
+| GET | `/api/firm/v1/template-library` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/template-library` | `firm.read`; work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| GET | `/api/firm/v1/template-library/fields` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| GET | `/api/firm/v1/template-library/uses` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/template-library/seed` | `firm.read`; work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/template-library/preview` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| GET | `/api/firm/v1/template-library/{id}` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| PUT | `/api/firm/v1/template-library/{id}` | `firm.read`; work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member's token. `If-Match` is the current version. | not compared |
+| GET | `/api/firm/v1/template-library/{id}/versions/{version}` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/template-library/{id}/archive` | `firm.read`; work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/template-library/{id}/restore` | `firm.read`; work-service decides (`firm.manage`) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/template-library/{id}/render` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |
+| POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/render` | `firm.read`; work-service decides (`job.read`); the job's title, period, service and due date fill the job fields. A message is previewed here, then made as a draft e-mail with the filled text (`draft-mail`). | not compared |
+| POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/draft-mail` | `firm.read`; work-service fills the template with the job (`job.read`); conversation-service keeps the draft (`mail.send`) and answers the e-mail record, which is not sent. A template that is not a message is 400 `not_a_message`. `Idempotency-Key` is optional (a UUID). | not compared |
+| POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/apply` | `firm.read`; work-service decides (`job.write`): a task list makes tasks, a checklist adds steps, a request list makes a document request; a filed job is 409 `record_locked`, an archived template 409 `archived`. | not compared |
 | GET | `/api/firm/v1/comments` | `firm.read`; conversation-service asks the record's owner whether the member may read it (404 when not). Mentions are member ids; the client resolves names from the `members` list. | not compared |
 | POST | `/api/firm/v1/comments` | `firm.read`; conversation-service decides (`comment.write`); a mention that is not an active member (or not assigned to a restricted client) is 400 `mention_not_allowed`. | not compared |
 | GET | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
@@ -52,6 +67,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/aml-files/{id}/owners` | `firm.read`; compliance-service decides (`aml.write`); owner details are encrypted at rest and never come back in events or logs. | not compared |
 | POST | `/api/firm/v1/invoices/{id}/payments` | `firm.read`; billing-service decides (`invoice.issue`). More than is still open is 422 `overpayment`; a draft or paid invoice is 409 `transition_not_allowed`. The bank reference is never card data. | not compared |
 | POST | `/api/firm/v1/invoices/{id}/remind` | `firm.read`; billing-service decides (`invoice.issue`); the answer is 202 whether or not the client group has portal contacts. | not compared |
+| GET | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`invoice.read`); its flag `firm.billing` off is 404. | not compared |
+| PUT | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`firm.manage`). Fields left out keep their value; the first invoice number is fixed once a number was given (422 `series_started`). | not compared |
 | GET | `/api/firm/v1/notifications/preferences` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
 | PUT | `/api/firm/v1/notifications/preferences` | `firm.read`; What is left out stays as it is. A locked key, a channel the key does not allow or an unknown key is 400 from notification-service, relayed unchanged. | not compared |
 | GET | `/api/firm/v1/notifications/devices` | `firm.read`; notification-service answers for the caller only; the push token is never returned. | not compared |
@@ -78,8 +95,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/portal/v1/invoices` | `portal.read` | not compared |
 | GET | `/api/portal/v1/invoices/{id}` | `portal.read` | not compared |
 | POST | `/api/portal/v1/invoices/{id}/pay` | `portal.pay` | not compared |
+| POST | `/api/portal/v1/invoices/{id}/charges` | `portal.pay` | not compared |
+| GET | `/api/portal/v1/invoices/{id}/attempts` | `portal.read` | not compared |
+| GET | `/api/portal/v1/payment-methods` | `portal.read` | not compared |
+| POST | `/api/portal/v1/payment-methods` | `portal.pay` | not compared |
+| DELETE | `/api/portal/v1/payment-methods/{id}` | `portal.pay` | not compared |
 | GET | `/api/portal/v1/messages` | `portal.read` | not compared |
 | POST | `/api/portal/v1/messages` | `portal.message` | not compared |
+| GET | `/api/portal/v1/feedback/prompt` | `portal.read` | not compared |
+| PUT | `/api/portal/v1/feedback/{id}` | `portal.message` | not compared |
 | GET | `/api/portal/v1/documents` | `portal.read` | not compared |
 | POST | `/api/portal/v1/changes` | `portal.upload` | not compared |
 | GET | `/api/portal/v1/colleagues` | `portal.colleagues` | not compared |
@@ -98,6 +122,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/auth/callback` | none (anonymous: finishes the sign-in redirect) | not compared |
 | POST | `/api/v1/auth/logout` | none (ends the caller's own session) | not compared |
 | POST | `/api/v1/auth/register` | none (anonymous: relays registration to identity-service) | not compared |
+| POST | `/api/v1/auth/client-claims/accept` | none (anonymous: relays the claim to identity-service, where the mailed single-use code is the proof) | not compared |
 | POST | `/api/v1/auth/verify-email` | none (anonymous: the e-mail link token is the proof) | not compared |
 | POST | `/api/v1/auth/password-reset/requests` | none (anonymous: always answers the same) | not compared |
 | POST | `/api/v1/auth/password-reset/confirm` | none (anonymous: the reset link token is the proof) | not compared |
@@ -208,6 +233,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/workspaces/{id}/clients` | `client.create` | not compared |
 | POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/invite` | `client.invite` | not compared |
 | POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/archive` | `client.archive` | not compared |
+| POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/unarchive` | `client.archive` | not compared |
 | POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/switch` | `workspace.read` | not compared |
 | GET | `/api/v1/workspaces/{id}/clients/{taxpayerId}/export` | `workspace.read` | not compared |
 | POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
@@ -242,11 +268,16 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/portal/invoices` | `portal.read` | @DecidedInService |
 | GET | `/v1/portal/invoices/{id}` | `portal.read` | @Requires |
 | POST | `/v1/portal/invoices/{id}/checkout` | `portal.pay` | @Requires |
+| POST | `/v1/portal/invoices/{id}/charges` | `portal.pay` | @Requires |
+| GET | `/v1/portal/invoices/{id}/attempts` | `portal.read` | @Requires |
+| GET | `/v1/portal/payment-methods` | `portal.read` | @DecidedInService |
+| POST | `/v1/portal/payment-methods` | `portal.pay` | @DecidedInService |
+| DELETE | `/v1/portal/payment-methods/{id}` | `portal.pay` | @DecidedInService |
 | POST | `/v1/webhooks/payments/{provider}` | none (signed by the payment provider (HMAC over the body), checked by the service; no user token) | @NoPermission |
 | GET | `/v1/settings` | `invoice.read` | @Requires |
 | PUT | `/v1/settings` | `firm.manage` | @Requires |
 | GET | `/v1/workspaces/{id}/slots` | `slots.read` | @Requires |
-| GET | `/v1/workspaces/{id}/slots/{season}/facts` | `slots.read` | @Requires |
+| GET | `/v1/workspaces/{id}/slots/{season}/facts` | `slots.read` | @DecidedInService |
 | PUT | `/v1/workspaces/{id}/slots/{season}` | `slots.manage` | @Requires |
 | GET | `/v1/extra-work` | `invoice.read` | @Requires |
 | POST | `/v1/extra-work` | `invoice.issue` | @Requires |
@@ -331,6 +362,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | @Requires |
 | DELETE | `/v1/comments/{id}` | `comment.write` | @Requires |
 | PATCH | `/v1/comments/{id}` | `comment.write` | @Requires |
+| GET | `/v1/feedback/prompt` | `portal.read` | @DecidedInService |
+| PUT | `/v1/feedback/{id}` | `portal.message` | @DecidedInService |
 | POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
@@ -364,7 +397,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
 | GET | `/v1/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
-| POST | `/v1/cases` | `case.manage` (in person); a delegated token gets 403 `owner_in_person_required` | @Requires |
+| POST | `/v1/cases` | `case.create` + `case.manage` (in person); decided in the service: the taxpayer in person (`case.manage`; a delegated token gets 403 `owner_in_person_required`), or a custodian with a free slot (`case.create`) | @DecidedInService |
 | GET | `/v1/cases/{id}` | `case.read` | @Requires |
 | POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `filed` `filing.submit` (in person, PV20); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
 | GET | `/v1/cases/{id}/interview` | `case.read` | @Requires |
@@ -458,6 +491,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/users/me/active-firm` | `account.manage` (in person) | @Requires |
 | GET | `/v1/workspaces` | `account.manage` (in person) | @Requires |
 | GET | `/v1/workspaces/{id}` | `account.manage` (in person) | @Requires |
+| GET | `/v1/workspaces/{id}/clients` | `workspace.read`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
+| POST | `/v1/workspaces/{id}/clients` | `client.create`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
+| POST | `/v1/workspaces/{id}/clients/{taxpayerId}/archive` | `client.archive`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
+| POST | `/v1/workspaces/{id}/clients/{taxpayerId}/unarchive` | `client.archive`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
+| POST | `/v1/workspaces/{id}/clients/{taxpayerId}/invite` | `client.invite`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
+| POST | `/v1/client-claims/accept` | none (anonymous: the single-use code mailed to the contact address is the proof; it reads nothing else) | @NoPermission |
 | GET | `/v1/taxpayers/me` | `account.manage` (in person) | @Requires |
 | GET | `/v1/members` | `firm.read` | @Requires |
 | GET | `/v1/members/{id}` | `firm.read` | @Requires |
@@ -766,5 +805,19 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 | POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | @Requires |
+| GET | `/v1/templates` | `firm.read` | @Requires |
+| POST | `/v1/templates` | `firm.manage` | @Requires |
+| GET | `/v1/templates/fields` | `firm.read` | @Requires |
+| POST | `/v1/templates/seed` | `firm.manage` | @Requires |
+| POST | `/v1/templates/preview` | `firm.read` | @Requires |
+| GET | `/v1/templates/uses` | `firm.read` | @Requires |
+| GET | `/v1/templates/{id}` | `firm.read` | @Requires |
+| PUT | `/v1/templates/{id}` | `firm.manage` | @Requires |
+| GET | `/v1/templates/{id}/versions/{version}` | `firm.read` | @Requires |
+| POST | `/v1/templates/{id}/archive` | `firm.manage` | @Requires |
+| POST | `/v1/templates/{id}/restore` | `firm.manage` | @Requires |
+| POST | `/v1/templates/{id}/render` | `firm.read` | @Requires |
+| POST | `/v1/jobs/{jobId}/templates/{templateId}/render` | `job.read` | @Requires |
+| POST | `/v1/jobs/{jobId}/templates/{templateId}/apply` | `job.write` | @Requires |
 
 Back to [permissions](README.md).

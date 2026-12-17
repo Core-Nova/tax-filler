@@ -6,6 +6,8 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "boto3>=1.44.3",
+    # AC09: AES-256-GCM for the taxpayers' data keys and sealed objects (also under pyjwt[crypto])
+    "cryptography>=50.0.2",
     "fastapi>=0.163.1",
     "httpx>=0.28.1",
     "nats-py>=2.16.0",

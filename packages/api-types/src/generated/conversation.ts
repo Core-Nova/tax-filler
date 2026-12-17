@@ -692,6 +692,52 @@ export interface paths {
         patch: operations["updateComment"];
         trace?: never;
     };
+    "/v1/feedback/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rating the portal contact is asked for now
+         * @description For a portal contact, behind the flag `firm.feedback` (off: 404). `pending` is the one unanswered request shown today:
+         *     at most one prompt per contact per day (the same one when asked again the same day; none once it is answered or
+         *     after the 14 days a request stays open). `recent` is the latest answer still open to change (7 days after it was
+         *     first given). A request is made for each contact of the client group when a job is filed, and when a firm member
+         *     writes in the client's chat (at most one unanswered reply request a day); never sent as e-mail.
+         */
+        get: operations["getFeedbackPrompt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/feedback/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rate a filed job or a firm reply (1 to 5), or change the rating
+         * @description Only the contact the request was made for (another is 404). The score may be changed, with the comment, for 7 days
+         *     after it was first given (409 `feedback_closed` after). A new or changed score is announced as
+         *     `conversation.feedback.rated.v1` (ids and the score, never the comment). The comment is sealed at rest.
+         */
+        put: operations["rateFeedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inbound/{mailboxToken}": {
         parameters: {
             query?: never;
@@ -1223,6 +1269,43 @@ export interface components {
                 /** @enum {unknown} */
                 key?: "open" | "archived";
             };
+        };
+        FeedbackInput: {
+            score: number;
+            /** @description Optional; personal data */
+            comment?: string;
+        };
+        /** @description One request for a rating and its answer (AF43) */
+        Feedback: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description A filed job
+             * @enum {string}
+             */
+            kind: "job" | "message";
+            /**
+             * Format: uuid
+             * @description The job or the message
+             */
+            subjectId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @description Absent until rated */
+            score?: number;
+            /** @description The contact's own comment */
+            comment?: string;
+            /**
+             * Format: date-time
+             * @description Seven days after the first rating; absent until rated
+             */
+            changeableUntil?: string;
+        };
+        FeedbackPrompt: {
+            pending: components["schemas"]["Feedback"] | null;
+            recent: components["schemas"]["Feedback"] | null;
         };
         /** @description A message record */
         Message: components["schemas"]["RecordEnvelope"] & {
@@ -2807,6 +2890,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFeedbackPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prompt (both members may be null) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPrompt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    rateFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackInput"];
+            };
+        };
+        responses: {
+            /** @description The request with its answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
                 };
             };
             400: components["responses"]["Problem"];

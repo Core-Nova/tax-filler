@@ -1,5 +1,7 @@
 import type {
   BillingSlotsClient,
+  ClientClaimInput,
+  IdentityManagedClientsClient,
   IdentityWorkspaceDirectoryClient,
   SlotQuery,
 } from '../clients/accountantWorkspaces.js';
@@ -7,6 +9,7 @@ import type { ActingView } from '../models/delegation.js';
 import { type Failure, type Outcome, ok } from '../models/finish.js';
 import type { Session } from '../session.js';
 import type { ActingService } from './delegation.js';
+import type { UpstreamResponse } from '../upstream.js';
 import { asObject, attempt, failureOf, isSuccess } from './upstreamOutcome.js';
 
 /** One workspace of an accountant (AC03): their own (`solo`) or a firm's. Ids and display data only. */
@@ -33,14 +36,26 @@ export interface Caller {
   token: string;
 }
 
-/** What the browser sends to create a managed client (AC06 defines the stored record). */
+/** What the browser sends to create a managed client (AC06): a label and, optionally, the contact address. */
 export interface NewManagedClient {
   displayName: string;
+  email?: string | undefined;
+}
+
+/** A managed client as the BFF sends it (bff.yaml `ManagedClient`): ids, the label and dates, never the address. */
+export interface ManagedClientView {
+  taxpayerId: string;
+  displayName: string;
+  status: 'active' | 'archived' | 'claimed';
+  invited: boolean;
+  createdAt: string;
+  archivedAt: string | null;
+  claimedAt: string | null;
 }
 
 /**
- * The managed clients of a workspace (AC06 seam). identity-service has no managed-taxpayer endpoints yet, so the only
- * implementation answers 501 `not_implemented`; AC06 wires one that calls identity with the caller's token.
+ * The managed clients of a workspace (AC06): [IdentityManagedClients] calls identity-service with the caller's token.
+ * The export is still 501 (its permission is an open decision); [NotYetManagedClients] is the seam before AC06.
  */
 export interface ManagedClients {
   list(caller: Caller, workspaceId: string): Promise<Outcome<unknown>>;
@@ -52,13 +67,14 @@ export interface ManagedClients {
     email: string,
   ): Promise<Outcome<unknown>>;
   archive(caller: Caller, workspaceId: string, taxpayerId: string): Promise<Outcome<unknown>>;
+  unarchive(caller: Caller, workspaceId: string, taxpayerId: string): Promise<Outcome<unknown>>;
   /** One managed client's data as a file; needs a permission the custodian bundle lacks today (`account.export`). */
   export(caller: Caller, workspaceId: string, taxpayerId: string): Promise<Outcome<unknown>>;
 }
 
 const notImplemented = (): Failure => ({ ok: false, status: 501, code: 'not_implemented' });
 
-/** Until AC06: every managed-client call is 501. */
+/** Before AC06 (and for tests): every managed-client call is 501. */
 export class NotYetManagedClients implements ManagedClients {
   list() {
     return Promise.resolve(notImplemented());
@@ -72,8 +88,114 @@ export class NotYetManagedClients implements ManagedClients {
   archive() {
     return Promise.resolve(notImplemented());
   }
+  unarchive() {
+    return Promise.resolve(notImplemented());
+  }
   export() {
     return Promise.resolve(notImplemented());
+  }
+}
+
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+
+const STATUSES = new Set(['active', 'archived', 'claimed']);
+const instant = (v: unknown) => (typeof v === 'string' && v.length <= 40 ? v : null);
+
+function managedClientOf(raw: unknown): ManagedClientView | undefined {
+  const c = asObject(raw);
+  const taxpayerId = text(c.taxpayerId, 64);
+  const createdAt = instant(c.createdAt);
+  if (!taxpayerId || !createdAt || typeof c.status !== 'string' || !STATUSES.has(c.status)) {
+    return undefined;
+  }
+  return {
+    taxpayerId,
+    displayName: text(c.displayName, 200) ?? '',
+    status: c.status as ManagedClientView['status'],
+    invited: c.invited === true,
+    createdAt,
+    archivedAt: instant(c.archivedAt),
+    claimedAt: instant(c.claimedAt),
+  };
+}
+
+const malformed = (): Failure => ({ ok: false, status: 502, code: 'upstream_error' });
+
+/** One client in the answer, narrowed; a body that is not a client is the service's fault (502). */
+function oneClient(res: UpstreamResponse): Outcome<unknown> {
+  if (!isSuccess(res)) return failureOf(res);
+  const client = managedClientOf(res.body);
+  return client ? { ok: true, status: res.status, value: client } : malformed();
+}
+
+/**
+ * The managed clients from identity-service (AC06) with the caller's own token: identity decides who may (members of
+ * the solo workspace, the accountant tier). Answers are narrowed to bff.yaml's `ManagedClient`; nothing is logged.
+ */
+export class IdentityManagedClients implements ManagedClients {
+  constructor(private identity: IdentityManagedClientsClient) {}
+
+  async list(caller: Caller, workspaceId: string): Promise<Outcome<unknown>> {
+    const res = await attempt(() => this.identity.list(caller.token, workspaceId));
+    if (!isSuccess(res)) return failureOf(res);
+    const { items } = asObject(res.body);
+    const list = Array.isArray(items) ? items.map(managedClientOf) : [];
+    return ok({ items: list.filter((c): c is ManagedClientView => c !== undefined) });
+  }
+
+  async create(caller: Caller, workspaceId: string, body: NewManagedClient) {
+    const input = body.email ? body : { displayName: body.displayName };
+    return oneClient(await attempt(() => this.identity.create(caller.token, workspaceId, input)));
+  }
+
+  async invite(caller: Caller, workspaceId: string, taxpayerId: string, email: string) {
+    return oneClient(
+      await attempt(() => this.identity.invite(caller.token, workspaceId, taxpayerId, email)),
+    );
+  }
+
+  async archive(caller: Caller, workspaceId: string, taxpayerId: string) {
+    return oneClient(
+      await attempt(() => this.identity.setArchived(caller.token, workspaceId, taxpayerId, true)),
+    );
+  }
+
+  async unarchive(caller: Caller, workspaceId: string, taxpayerId: string) {
+    return oneClient(
+      await attempt(() => this.identity.setArchived(caller.token, workspaceId, taxpayerId, false)),
+    );
+  }
+
+  /** Still 501: what a managed client's export holds and who may take it is not decided (AC06 left it open). */
+  export() {
+    return Promise.resolve(notImplemented());
+  }
+}
+
+/** Why a claim failed, as the screen shows it; anything else from identity is a 502. */
+const CLAIM_REFUSALS = new Set([
+  'claim_not_found',
+  'account_exists',
+  'weak_password',
+  'terms_not_accepted',
+  'validation_failed',
+]);
+
+/**
+ * A managed client claims their data by creating their account (AC06; public). identity checks the mailed code and the
+ * address; the BFF passes only the outcome on (no id), and with the flag off identity's 404 reads as `claim_not_found`.
+ */
+export class ClientClaimService {
+  constructor(private identity: IdentityManagedClientsClient) {}
+
+  async claim(input: ClientClaimInput): Promise<Outcome<{ status: 'claimed' }>> {
+    const res = await attempt(() => this.identity.claim(input));
+    if (res.status === 201) return { ok: true, status: 201, value: { status: 'claimed' } };
+    const failure = failureOf(res);
+    if (failure.status === 404) return { ok: false, status: 404, code: 'claim_not_found' };
+    if (CLAIM_REFUSALS.has(failure.code)) return failure;
+    return malformed();
   }
 }
 
@@ -81,9 +203,6 @@ export interface AccountantWorkspaceOptions {
   /** Flag `accountant.workspace_clients` for this person: off, the client routes answer 404. */
   clientsEnabled: (userId: string, roles: string[]) => Promise<boolean>;
 }
-
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
-const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
 
 function workspaceOf(raw: unknown): AccountantWorkspace | undefined {
   const e = asObject(raw);

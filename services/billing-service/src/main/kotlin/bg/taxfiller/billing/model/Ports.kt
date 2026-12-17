@@ -40,6 +40,12 @@ fun interface FeatureFlags {
 
         /** AC08: the client slots routes (under `/v1/workspaces`); off, they answer 404. The case events are always recorded. */
         const val SLOTS = "accountant.slots"
+
+        /** AF40: saved cards of a client group and payments with them; off, those portal routes answer 404. */
+        const val SAVED_METHODS = "billing.saved_methods"
+
+        /** AF40: direct-debit mandates and collections on the due date; off, no mandate is saved and none is collected. */
+        const val DIRECT_DEBIT = "billing.direct_debit"
     }
 }
 

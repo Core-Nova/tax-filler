@@ -1177,6 +1177,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The managed clients of my workspace
+         * @description Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+         *     solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+         *     `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+         *     or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+         *     is recorded (503 `audit_unavailable` when it cannot be).
+         *     Active, archived and claimed clients, oldest first, with their label (decrypted for the member) and whether a claim
+         *     link was sent; never the contact address.
+         */
+        get: operations["listManagedClients"];
+        put?: never;
+        /**
+         * Add a managed client
+         * @description Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+         *     solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+         *     `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+         *     or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+         *     is recorded (503 `audit_unavailable` when it cannot be).
+         *     Creates a `managed` taxpayer held by the workspace (custody) with a label and, optionally, a contact address; both are
+         *     stored encrypted, the address also as a hash for the claim. Takes no client slot: slots are counted per case (AC08).
+         *     Writes `identity.taxpayer.created.v1` (ids only).
+         */
+        post: operations["createManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/clients/{taxpayerId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a managed client
+         * @description Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+         *     solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+         *     `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+         *     or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+         *     is recorded (503 `audit_unavailable` when it cannot be).
+         *     An archived client keeps their data but no custodian token is issued for them (AC05 exchange: `not_found`). Archiving
+         *     an archived client changes nothing. Writes `identity.taxpayer.archived.v1`.
+         */
+        post: operations["archiveManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/clients/{taxpayerId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring an archived client back
+         * @description Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+         *     solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+         *     `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+         *     or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+         *     is recorded (503 `audit_unavailable` when it cannot be).
+         *     Writes `identity.taxpayer.unarchived.v1`.
+         */
+        post: operations["unarchiveManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/clients/{taxpayerId}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the client a link to claim their data
+         * @description Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+         *     solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+         *     `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+         *     or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+         *     is recorded (503 `audit_unavailable` when it cannot be).
+         *     Stores the contact address (encrypted, and its hash) and mails a single-use claim link (template
+         *     `client_claim_invitation`, `<web app>/claim?code=...`, valid 7 days); a new invite replaces the open one. The client
+         *     signs up through `POST /v1/client-claims/accept`.
+         */
+        post: operations["inviteManagedClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-claims/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim a managed taxpayer by signing up with the contact address (AC06)
+         * @description Public (no token, exempt from CSRF), flag `accountant.workspace_clients` (off: 404). The code from the claim link
+         *     and the address it was sent to (compared by hash) create an own account whose id is the managed taxpayer's id: the
+         *     taxpayer becomes `self`, so the cases and documents already kept for it are the new account's without being moved or
+         *     re-keyed. The account starts verified (the code proves the mailbox) with the consents of `acceptTerms` and
+         *     `channel`. Unless the client was archived, the workspace owner gets a grant (all delegable scopes, the current and
+         *     five past tax years, the longest grant period) that the client can revoke like any other. Writes
+         *     `identity.user.registered`, `identity.user.verified`, `identity.taxpayer.claimed.v1` and, with a grant,
+         *     `identity.grant.created.v1`. Refusals: unknown, used, replaced or expired code, or another address, 404
+         *     `claim_not_found`; an account already registered with the address 409 `account_exists` (adopting an existing
+         *     account is not supported yet); a weak password 400 `weak_password`; `acceptTerms` not true 400 `terms_not_accepted`.
+         */
+        post: operations["acceptClientClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/taxpayers/me": {
         parameters: {
             query?: never;
@@ -1190,7 +1334,8 @@ export interface paths {
          *     account's id, so it is the `taxpayer_id` of the caller's cases (filing-service) and documents (document-service).
          *     Every account gets one at sign-up (V21 gave one to every account that existed); one still missing is created on
          *     this call. In person only (`owner_in_person_required` for an exchanged token). A managed taxpayer (`kind`
-         *     `managed`, held by a workspace) is never returned here; AC06 adds their routes.
+         *     `managed`, held by a workspace) is never returned here: see `/v1/workspaces/{id}/clients`. A claimed managed
+         *     taxpayer (AC06) became the claiming account's `self` taxpayer, with the same id.
          */
         get: operations["getMyTaxpayer"];
         put?: never;
@@ -1753,7 +1898,8 @@ export interface paths {
          *     caller on the personal tier `tier_required`; scopes outside the custodian scopes `permission_missing`. Claims: `sub`
          *     = the taxpayer, `act.sub` = the caller, `act.tier`, `ws` = the workspace (no `ws_roles`), `scope` (list), `azp`,
          *     `amr` (the caller's), `roles` = []; no `delegation_id`, `tax_years`, `countries` or `grant_exp`. 5 minutes, no
-         *     refresh token. Until managed taxpayers exist (AC06) no taxpayer is in custody, so every request is `not_found`.
+         *     refresh token. Managed taxpayers come from `POST /v1/workspaces/{id}/clients` (AC06); an archived or claimed one is
+         *     `not_found`.
          *     Client authentication: `client_secret_basic` or `client_secret_post`. The phone app (`taxfiller-mobile`, G10) is
          *     public: it sends `client_id` in the body and no secret; the code redemption is proven by `code_verifier`, a
          *     refresh by the refresh token itself. It gets a 10-minute access token and a refresh token (12 h) that rotates on
@@ -2414,6 +2560,63 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             archivedAt: string | null;
+        };
+        ManagedClientCreate: {
+            /** @description The workspace's label for the client; stored encrypted */
+            displayName: string;
+            /**
+             * Format: email
+             * @description Contact address for the claim; stored encrypted and as a hash
+             */
+            email?: string | null;
+        };
+        ManagedClientInvite: {
+            /** Format: email */
+            email: string;
+        };
+        /** @description A managed taxpayer of the workspace (AC06). The label only; never the contact address. */
+        ManagedClient: {
+            /** Format: uuid */
+            taxpayerId: string;
+            /** Format: uuid */
+            workspaceId: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "active" | "archived" | "claimed";
+            /** @description A claim link was sent */
+            invited: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            claimedAt: string | null;
+        };
+        ManagedClients: {
+            items: components["schemas"]["ManagedClient"][];
+        };
+        ClientClaimRequest: {
+            code: string;
+            /** Format: email */
+            email: string;
+            password: string;
+            acceptTerms?: boolean | null;
+            /** @enum {string|null} */
+            channel?: "web" | "app" | null;
+        };
+        ClientClaim: {
+            /** @constant */
+            status: "claimed";
+            /**
+             * Format: uuid
+             * @description The new account's id: the managed taxpayer's id
+             */
+            accountId: string;
+            /**
+             * Format: uuid
+             * @description The workspace owner's grant; null for an archived client
+             */
+            grantId: string | null;
         };
         Workspaces: {
             items: components["schemas"]["Workspace"][];
@@ -4718,6 +4921,257 @@ export interface operations {
                 };
             };
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listManagedClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClients"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found` or `client_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createManagedClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedClientCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found` or `client_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    archiveManagedClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found` or `client_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `client_claimed`: the client has an account of their own */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    unarchiveManagedClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found` or `client_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `client_claimed`: the client has an account of their own */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    inviteManagedClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedClientInvite"];
+            };
+        };
+        responses: {
+            /** @description Link sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedClient"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found` or `client_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `client_claimed`: the client has an account of their own */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    acceptClientClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description The account */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientClaim"];
+                };
+            };
+            /** @description `validation_failed`, `weak_password` or `terms_not_accepted` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `claim_not_found` (or `not_found` with the flag off) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `account_exists` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
         };
     };
     getMyTaxpayer: {

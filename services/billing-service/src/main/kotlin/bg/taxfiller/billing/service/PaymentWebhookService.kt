@@ -1,7 +1,9 @@
 package bg.taxfiller.billing.service
 
 import bg.taxfiller.billing.model.Caller
+import bg.taxfiller.billing.model.ChargeNotice
 import bg.taxfiller.billing.model.Checkout
+import bg.taxfiller.billing.model.CheckoutNotice
 import bg.taxfiller.billing.model.FeatureFlags
 import bg.taxfiller.billing.model.InvalidSignatureException
 import bg.taxfiller.billing.model.InvoiceKind
@@ -12,6 +14,7 @@ import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.PaymentProviders
 import bg.taxfiller.billing.model.PaymentSources
 import bg.taxfiller.billing.model.ProviderNotice
+import bg.taxfiller.billing.model.SetupNotice
 import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.model.WebhookCall
 import bg.taxfiller.billing.repository.CheckoutStore
@@ -36,6 +39,8 @@ data class WebhookParts(
     val seen: ProviderEvents,
     val settlement: InvoiceSettlement,
     val flags: FeatureFlags,
+    /** The notices about saved methods and their payments (AF40). */
+    val saved: SavedMethodNotices,
 )
 
 /**
@@ -44,7 +49,8 @@ data class WebhookParts(
  * read by the provider's adapter (400), the checkout it names is found with no firm bound (404, also when its firm has
  * `firm.billing` off), and in that firm's transaction: an event id seen before changes nothing; `payment.succeeded`
  * records the payment (`provider`, `card`, the provider's reference), marks the checkout paid and settles the invoice
- * while it still takes payments (else the payment is only kept, for the firm to refund). Nothing of the body is logged.
+ * while it still takes payments (else the payment is only kept, for the firm to refund). Notices that name a method's
+ * setup or a charge with a saved method go to [SavedMethodNotices] (AF40). Nothing of the body is logged.
  */
 class PaymentWebhookService(
     core: RecordCore,
@@ -59,7 +65,17 @@ class PaymentWebhookService(
         if (call.body.size > settings.maxBytes) throw PayloadTooLargeException()
         val provider = parts.providers.of(call.provider) ?: throw NotFoundException()
         verify(provider, call)
-        val notice = provider.read(call.body)
+        when (val notice = provider.read(call.body)) {
+            is CheckoutNotice -> checkout(provider, notice)
+            is SetupNotice -> parts.saved.setup(provider, notice).forEach(provider::detach)
+            is ChargeNotice -> parts.saved.charge(provider, notice)
+        }
+    }
+
+    private fun checkout(
+        provider: PaymentProvider,
+        notice: CheckoutNotice,
+    ) {
         val checkout = transactions.withoutFirm { parts.checkouts.forWebhook(notice.checkoutId) } ?: throw NotFoundException()
         if (checkout.provider != provider.name) throw NotFoundException()
         if (!parts.flags.enabled(FeatureFlags.BILLING, checkout.firmId.toString(), emptySet())) throw NotFoundException()
@@ -84,7 +100,7 @@ class PaymentWebhookService(
     private fun take(
         provider: PaymentProvider,
         found: Checkout,
-        notice: ProviderNotice,
+        notice: CheckoutNotice,
     ) {
         val firmId = found.firmId
         if (!parts.seen.firstTime(firmId, provider.name, notice.eventId, clock.instant())) return

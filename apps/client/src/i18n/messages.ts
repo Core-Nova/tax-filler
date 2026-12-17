@@ -20,9 +20,11 @@ import { firmMessages } from './firmMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
 import { firmWorkMessages } from './firmWorkMessages';
+import { templateLibraryMessages } from './templateLibraryMessages';
 import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
 import { portalMessages } from './portalMessages';
+import { paymentMethodMessages } from './paymentMethodMessages';
 import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
@@ -273,9 +275,11 @@ export const messages = {
     ...recordMessages.bg,
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
+    ...templateLibraryMessages.bg,
     ...firmFileMessages.bg,
     ...firmRecordsMessages.bg,
     ...portalMessages.bg,
+    ...paymentMethodMessages.bg,
     ...workspaceMessages.bg,
     ...accountantWorkspaceMessages.bg,
     ...uploadQueueMessages.bg,
@@ -524,9 +528,11 @@ export const messages = {
     ...recordMessages.en,
     ...firmMessages.en,
     ...firmWorkMessages.en,
+    ...templateLibraryMessages.en,
     ...firmFileMessages.en,
     ...firmRecordsMessages.en,
     ...portalMessages.en,
+    ...paymentMethodMessages.en,
     ...workspaceMessages.en,
     ...accountantWorkspaceMessages.en,
     ...uploadQueueMessages.en,

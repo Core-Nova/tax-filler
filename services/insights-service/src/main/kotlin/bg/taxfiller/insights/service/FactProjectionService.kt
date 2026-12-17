@@ -2,6 +2,7 @@ package bg.taxfiller.insights.service
 
 import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
+import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
@@ -36,6 +37,8 @@ class FactProjectionService(
     fun request(request: RequestSnapshot) = apply(request.firmId, request.sentAt ?: request.completedAt!!) { facts.saveRequest(request) }
 
     fun triage(triage: TriageSnapshot) = apply(triage.firmId, triage.at) { facts.saveTriage(triage) }
+
+    fun feedback(feedback: FeedbackSnapshot) = apply(feedback.firmId, feedback.at) { facts.saveFeedback(feedback) }
 
     fun timeEntry(entry: TimeEntrySnapshot) = apply(entry.firmId, entry.at) { facts.saveTimeEntry(entry) }
 

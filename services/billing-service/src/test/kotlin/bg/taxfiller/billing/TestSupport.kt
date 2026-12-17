@@ -51,7 +51,10 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 /** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
 const val CONSUMERS_OFF = "taxfiller.billing.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.billing.outbox.relay-enabled=false"
-const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing,accountant.slots"
+const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing,accountant.slots,billing.saved_methods,billing.direct_debit"
+
+/** `firm.billing` on, the AF40 flags at their registry default (off). */
+const val BILLING_ONLY = "taxfiller.billing.flags.enabled=firm.billing"
 const val SWEEP_OFF = "taxfiller.billing.sweep.enabled=false"
 
 /** The payment provider's webhook key in the tests (made up). */

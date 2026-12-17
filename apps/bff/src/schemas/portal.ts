@@ -33,6 +33,14 @@ export const UploadBody = z
 /** The file whose bytes were PUT to the address `upload` gave. */
 export const CompleteUploadBody = z.object({ fileId: Uuid }).strict();
 
+/** AF43: the one-tap rating (1 to 5) and an optional short comment (conversation-service seals it). */
+export const FeedbackBody = z
+  .object({
+    score: z.number().int().min(1).max(5),
+    comment: z.string().max(500).optional(),
+  })
+  .strict();
+
 export const ApprovalAnswerBody = z
   .object({
     answer: z.enum(['approve', 'question']),

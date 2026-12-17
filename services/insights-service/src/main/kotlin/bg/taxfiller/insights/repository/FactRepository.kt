@@ -2,6 +2,7 @@ package bg.taxfiller.insights.repository
 
 import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
+import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
@@ -34,6 +35,9 @@ interface FactRepository {
 
     /** Keeps the earliest arrival and the newest change of a triage item. */
     fun saveTriage(triage: TriageSnapshot)
+
+    /** Keeps the newest rating of a feedback request (a change within its 7 days replaces the earlier score). */
+    fun saveFeedback(feedback: FeedbackSnapshot)
 
     fun saveTimeEntry(entry: TimeEntrySnapshot)
 

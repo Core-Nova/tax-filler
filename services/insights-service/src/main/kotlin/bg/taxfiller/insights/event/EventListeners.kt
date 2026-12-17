@@ -3,6 +3,7 @@ package bg.taxfiller.insights.event
 import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.FactCodes
+import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
@@ -22,6 +23,7 @@ import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.DeadlineAlert
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FeedbackRated
 import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.JobPlanned
@@ -341,6 +343,14 @@ class ConversationEventsListener(
         val item = json.readValue(event.data, TriageItemCreated::class.java)
         facts.item(ItemSnapshot(item.firmId, FactCodes.KIND_TRIAGE, item.itemId, null, null, FactCodes.TRIAGE_NEW, null, item.occurredAt))
         facts.triage(TriageSnapshot(item.firmId, item.itemId, true, FactCodes.TRIAGE_NEW, null, null, item.occurredAt))
+    }
+
+    /** `conversation.feedback.rated.v1` (AF43): a client's rating; a later one for the same request replaces the score. */
+    fun onFeedbackRated(event: Event) {
+        val rated = json.readValue(event.data, FeedbackRated::class.java)
+        facts.feedback(
+            FeedbackSnapshot(rated.firmId, rated.feedbackId, rated.clientId, rated.memberId, rated.kind, rated.score, rated.occurredAt),
+        )
     }
 
     fun onTriageChanged(event: Event) {

@@ -11,6 +11,7 @@ import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ReportName
 import bg.taxfiller.insights.model.ReportQuery
 import bg.taxfiller.insights.model.ResponseTimeLine
+import bg.taxfiller.insights.model.SatisfactionLine
 import bg.taxfiller.insights.model.UtilisationLine
 import bg.taxfiller.insights.model.WorkloadLine
 import bg.taxfiller.insights.repository.ReportRepository
@@ -44,6 +45,8 @@ class ReportBuilder(
             ReportName.DEADLINES_UPCOMING -> deadlinesUpcoming(query)
             ReportName.DOCUMENTS_WAITING -> documentsWaiting(query)
             ReportName.RESPONSE_TIMES -> responseTimes(query)
+            ReportName.SATISFACTION_BY_MEMBER -> satisfaction(ReportName.SATISFACTION_BY_MEMBER, query, byMember = true)
+            ReportName.SATISFACTION_BY_CLIENT -> satisfaction(ReportName.SATISFACTION_BY_CLIENT, query, byMember = false)
             ReportName.AGING, ReportName.REVENUE -> throw IllegalArgumentException("${name.key} is built by MoneyReports")
         }
 
@@ -188,6 +191,44 @@ class ReportBuilder(
             )
         return report(ReportName.RESPONSE_TIMES, query, rows, totals)
     }
+
+    /**
+     * AF43: what clients rated in the period (1 to 5): per member (the job's preparer or the reply's author) or per client
+     * group, with the average to two places and how many ratings were good (4 or 5) and poor (1 or 2). The totals count
+     * every rating the rows have; the average is over all of them.
+     */
+    private fun satisfaction(
+        name: ReportName,
+        query: ReportQuery,
+        byMember: Boolean,
+    ): Report {
+        val sums = reports.satisfaction(query, byMember)
+        val rows =
+            sums.map {
+                SatisfactionLine(
+                    it.memberId,
+                    it.clientId,
+                    it.ratings,
+                    averageOf(it.total, it.ratings),
+                    it.positive,
+                    it.negative,
+                )
+            }
+        val ratings = sums.sumOf { it.ratings }
+        val totals =
+            mapOf(
+                "ratings" to ratings.toString(),
+                "average" to averageOf(sums.sumOf { it.total }, ratings).toPlainString(),
+                "positive" to sums.sumOf { it.positive }.toString(),
+                "negative" to sums.sumOf { it.negative }.toString(),
+            )
+        return report(name, query, rows, totals)
+    }
+
+    private fun averageOf(
+        total: Int,
+        count: Int,
+    ): BigDecimal = if (count == 0) BigDecimal.ZERO.setScale(2) else BigDecimal(total).divide(BigDecimal(count), 2, RoundingMode.HALF_UP)
 
     private fun hoursOf(seconds: Double): BigDecimal = BigDecimal.valueOf(seconds).divide(SECONDS_PER_HOUR, 2, RoundingMode.HALF_UP)
 

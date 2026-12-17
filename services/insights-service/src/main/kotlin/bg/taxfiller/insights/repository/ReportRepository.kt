@@ -11,6 +11,7 @@ import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.ReportQuery
 import bg.taxfiller.insights.model.ResponseSeconds
 import bg.taxfiller.insights.model.RevenueInvoice
+import bg.taxfiller.insights.model.SatisfactionSums
 import bg.taxfiller.insights.model.SearchQuery
 import bg.taxfiller.insights.model.SearchResult
 import bg.taxfiller.insights.model.WipLine
@@ -74,6 +75,12 @@ interface ReportRepository {
 
     /** Per assignee: triage items done in the query's period with their handling time, and the items still waiting. */
     fun responseTimes(query: ReportQuery): List<ResponseSeconds>
+
+    /** Ratings given in the query's period, summed per member (clients: null) or per client group (member: null). */
+    fun satisfaction(
+        query: ReportQuery,
+        byMember: Boolean,
+    ): List<SatisfactionSums>
 
     /** When the firm's read models last took in an event, or null. */
     fun lastEventAt(firmId: UUID): Instant?

@@ -50,6 +50,19 @@ data class CaseDocumentsRequested(
     val actorId: UUID,
 )
 
+/**
+ * Payload of `case.created` for a case a workspace holds (AC06): the usage fields plus [workspaceId] and [taxpayerId], from
+ * which billing-service counts the workspace's client slots (AC08). A personal case keeps the plain usage payload.
+ */
+data class WorkspaceCaseCreated(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+    val workspaceId: UUID,
+    val taxpayerId: UUID,
+)
+
 /** Payload of `case.status_changed`. Ids, statuses and the version only: no answers, no amounts. */
 data class CaseStatusChanged(
     val eventId: UUID,

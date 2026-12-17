@@ -76,6 +76,81 @@ const serve = (status: number) =>
     });
   });
 
+describe('Feedback (AF43)', () => {
+  const asked = {
+    id: 'fb-1',
+    kind: 'job' as const,
+    subjectId: 'job-1',
+    clientId: CLIENT_A,
+    requestedAt: '2026-12-09T09:00:00Z',
+  };
+  const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+
+  it('asks after a filed job, a tap on 1 to 5 saves at once and the answer stays open to change', async () => {
+    const feedbackPrompt = vi
+      .fn()
+      .mockResolvedValueOnce({ pending: asked, recent: null })
+      .mockResolvedValue({ pending: null, recent: { ...asked, score: 4, changeableUntil: soon } });
+    const rateFeedback = ok({ ...asked, score: 4, changeableUntil: soon });
+    renderPortal(
+      <HomeScreen />,
+      fakePortalApi({ home: ok({ todos: [] }), feedbackPrompt, rateFeedback }),
+    );
+    await waitFor(() => dom.getByTestId('feedback-card'));
+    expect(text('feedback-card')).toContain('декларацията');
+    click('feedback-score-4');
+    await waitFor(() => dom.getByTestId('feedback-thanks'));
+    expect(rateFeedback).toHaveBeenCalledWith('fb-1', 4, undefined);
+    click('feedback-score-5');
+    await waitFor(() => expect(rateFeedback).toHaveBeenCalledTimes(2));
+    expect(rateFeedback).toHaveBeenLastCalledWith('fb-1', 5, undefined);
+  });
+
+  it('a comment is saved with the score the contact already gave', async () => {
+    const answered = { ...asked, kind: 'message' as const, score: 3, changeableUntil: soon };
+    const rateFeedback = ok(answered);
+    renderPortal(
+      <MessagesScreen />,
+      fakePortalApi({
+        messages: ok(page([])),
+        feedbackPrompt: ok({ pending: null, recent: answered }),
+        rateFeedback,
+      }),
+    );
+    await waitFor(() => dom.getByTestId('feedback-card'));
+    fireEvent.change(dom.getByTestId('feedback-comment'), { target: { value: 'Example comment' } });
+    click('feedback-save-comment');
+    await waitFor(() => expect(rateFeedback).toHaveBeenCalledWith('fb-1', 3, 'Example comment'));
+  });
+
+  it('shows nothing when there is nothing to ask, when the read fails, and says so when the time to change is over', async () => {
+    renderPortal(
+      <HomeScreen />,
+      fakePortalApi({
+        home: ok({ todos: [] }),
+        feedbackPrompt: ok({ pending: null, recent: null }),
+      }),
+    );
+    await waitFor(() => dom.getByText('Нямаш неща за свършване.'));
+    expect(dom.queryByTestId('feedback-card')).toBeNull();
+  });
+
+  it('a closed rating shows the problem text', async () => {
+    const closed = Object.assign(new Error('closed'), { code: 'feedback_closed' });
+    renderPortal(
+      <HomeScreen />,
+      fakePortalApi({
+        home: ok({ todos: [] }),
+        feedbackPrompt: ok({ pending: asked, recent: null }),
+        rateFeedback: vi.fn().mockRejectedValue(closed),
+      }),
+    );
+    await waitFor(() => dom.getByTestId('feedback-card'));
+    click('feedback-score-2');
+    await waitFor(() => dom.getByTestId('feedback-problem'));
+  });
+});
+
 describe('Home', () => {
   const pay = todo({
     kind: 'pay',

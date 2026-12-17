@@ -298,6 +298,53 @@ export class PortalService {
     return this.call('billing', caller, { method: 'POST', path, headers: {} });
   }
 
+  /** AF40: the saved methods of the contact's client groups and the kinds the firm offers. */
+  paymentMethods(caller: PortalCaller): Promise<UpstreamResponse> {
+    return this.call('billing', caller, {
+      method: 'GET',
+      path: '/v1/portal/payment-methods',
+      headers: {},
+    });
+  }
+
+  /** AF40: starts saving a card or a mandate; billing answers the provider's page. */
+  savePaymentMethod(
+    caller: PortalCaller,
+    body: { clientId: string; kind: 'card' | 'direct_debit' },
+  ): Promise<UpstreamResponse> {
+    return this.call('billing', caller, {
+      method: 'POST',
+      path: '/v1/portal/payment-methods',
+      headers: {},
+      body,
+    });
+  }
+
+  removePaymentMethod(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/payment-methods/${encodeURIComponent(id)}`;
+    return this.call('billing', caller, { method: 'DELETE', path, headers: {} });
+  }
+
+  /** AF40: pays the invoice with a saved card; the key is the contact's, so a repeat is the same payment. */
+  chargeInvoice(
+    caller: PortalCaller,
+    id: string,
+    paymentMethodId: string,
+    key: string,
+  ): Promise<UpstreamResponse> {
+    return this.call('billing', caller, {
+      method: 'POST',
+      path: `/v1/portal/invoices/${encodeURIComponent(id)}/charges`,
+      headers: { 'idempotency-key': key },
+      body: { paymentMethodId },
+    });
+  }
+
+  paymentAttempts(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/invoices/${encodeURIComponent(id)}/attempts`;
+    return this.call('billing', caller, { method: 'GET', path, headers: {} });
+  }
+
   messages(caller: PortalCaller, clientId: string, page: string): Promise<UpstreamResponse> {
     const path = `/v1/messages?client=${clientId}${page ? `&${page}` : ''}`;
     return this.labelled('conversation', caller, { method: 'GET', path, headers: {} }, 'messages');
@@ -323,6 +370,25 @@ export class PortalService {
       },
       'messages',
     );
+  }
+
+  /** AF43: the rating the contact is asked for now (at most one a day) and the latest one still open to change. */
+  feedbackPrompt(caller: PortalCaller): Promise<UpstreamResponse> {
+    return this.call('conversation', caller, {
+      method: 'GET',
+      path: '/v1/feedback/prompt',
+      headers: {},
+    });
+  }
+
+  /** AF43: rates a filed job or a firm reply (1 to 5, optional comment), or changes the rating within 7 days. */
+  rateFeedback(
+    caller: PortalCaller,
+    id: string,
+    body: { score: number; comment?: string | undefined },
+  ): Promise<UpstreamResponse> {
+    const path = `/v1/feedback/${encodeURIComponent(id)}`;
+    return this.call('conversation', caller, { method: 'PUT', path, headers: {}, body });
   }
 
   documents(caller: PortalCaller, clientId: string, page: string): Promise<UpstreamResponse> {

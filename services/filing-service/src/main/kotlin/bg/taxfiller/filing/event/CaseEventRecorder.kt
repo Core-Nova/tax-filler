@@ -8,6 +8,7 @@ import bg.taxfiller.filing.model.CaseEventSubjects
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseStatusChanged
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.WorkspaceCaseCreated
 import bg.taxfiller.filing.repository.OutboxRepository
 import bg.taxfiller.messaging.CaseEvent
 import bg.taxfiller.security.Principal
@@ -64,7 +65,14 @@ class OutboxCaseEventRecorder(
 ) : CaseEventRecorder {
     override fun created(case: TaxCase) {
         val id = UUID.randomUUID()
-        add(id, CaseEventSubjects.CREATED, CaseEvent(id, clock.instant(), case.id, case.taxYear))
+        val workspace = case.workspaceId
+        val payload =
+            if (workspace == null) {
+                CaseEvent(id, clock.instant(), case.id, case.taxYear)
+            } else {
+                WorkspaceCaseCreated(id, clock.instant(), case.id, case.taxYear, workspace, case.taxpayerId)
+            }
+        add(id, CaseEventSubjects.CREATED, payload)
     }
 
     override fun statusChanged(

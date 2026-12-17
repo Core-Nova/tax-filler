@@ -1,8 +1,10 @@
 package bg.taxfiller.billing.config
 
+import bg.taxfiller.billing.client.FakePages
 import bg.taxfiller.billing.client.FakePaymentProvider
 import bg.taxfiller.billing.client.HmacWebhookSignature
 import bg.taxfiller.billing.event.BillingEventRecorder
+import bg.taxfiller.billing.event.DebitSweepScheduler
 import bg.taxfiller.billing.event.SweepScheduler
 import bg.taxfiller.billing.mapper.PaymentDtoMapper
 import bg.taxfiller.billing.model.FeatureFlags
@@ -14,6 +16,7 @@ import bg.taxfiller.billing.repository.JdbcPortalRepository
 import bg.taxfiller.billing.repository.JdbcRecordRepository
 import bg.taxfiller.billing.repository.JdbcSettingsRepository
 import bg.taxfiller.billing.service.BillingSettingsService
+import bg.taxfiller.billing.service.DirectDebitSweepService
 import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.InvoiceSettlement
 import bg.taxfiller.billing.service.InvoiceTotalsService
@@ -26,6 +29,7 @@ import bg.taxfiller.billing.service.PortalInvoiceService
 import bg.taxfiller.billing.service.PortalParts
 import bg.taxfiller.billing.service.RecordCore
 import bg.taxfiller.billing.service.RecordStore
+import bg.taxfiller.billing.service.SavedMethodNotices
 import bg.taxfiller.billing.service.WebhookParts
 import bg.taxfiller.billing.service.WebhookSettings
 import bg.taxfiller.web.authz.PermissionGuard
@@ -68,7 +72,8 @@ class PaymentConfig {
         props: BillingProperties,
         json: ObjectMapper,
     ): PaymentProviders {
-        val fake = FakePaymentProvider(props.payments.fakeCheckoutUrl, HmacWebhookSignature(props.payments.webhookSecret), json)
+        val pages = FakePages(props.payments.fakeCheckoutUrl, props.payments.fakeSetupUrl)
+        val fake = FakePaymentProvider(pages, HmacWebhookSignature(props.payments.webhookSecret), json)
         require(props.payments.provider == fake.name) { "unknown payment provider '${props.payments.provider}'" }
         return PaymentProviders(listOf(fake))
     }
@@ -118,7 +123,8 @@ class PaymentConfig {
         payments: JdbcPaymentRepository,
         settlement: InvoiceSettlement,
         flags: FeatureFlags,
-    ): WebhookParts = WebhookParts(providers, payments, payments, settlement, flags)
+        saved: SavedMethodNotices,
+    ): WebhookParts = WebhookParts(providers, payments, payments, settlement, flags, saved)
 
     @Bean
     fun paymentWebhookService(
@@ -157,4 +163,10 @@ class SweepSchedulingConfig {
         overdue: OverdueSweepService,
         props: BillingProperties,
     ): SweepScheduler = SweepScheduler(overdue, props.sweep.batchSize)
+
+    @Bean
+    fun debitSweepScheduler(
+        debits: DirectDebitSweepService,
+        props: BillingProperties,
+    ): DebitSweepScheduler = DebitSweepScheduler(debits, props.directDebit.batchSize)
 }

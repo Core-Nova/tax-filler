@@ -87,7 +87,7 @@ data class TaxCase(
      * on compute. Null only for a case from before CY09 without a stored version, until its next interview step pins it.
      */
     val packVersion: String? = null,
-    /** The accountant workspace the case belongs to (AC03); null for a personal case. Nothing sets it yet. */
+    /** The accountant workspace the case belongs to (AC03); null for a personal case. Set when a custodian opens it (AC06). */
     val workspaceId: UUID? = null,
 ) {
     val isCorrective: Boolean get() = kind == KIND_CORRECTIVE
@@ -131,22 +131,28 @@ class CaseRepository(
     fun findOrCreate(
         taxpayerId: UUID,
         new: NewCase,
-    ): TaxCase = findOrCreateTracked(taxpayerId, new).first
+        workspaceId: UUID? = null,
+    ): TaxCase = findOrCreateTracked(taxpayerId, new, workspaceId).first
 
-    /** Like [findOrCreate]; the flag is true only for the call that created the case (which also records `case.created`). */
+    /**
+     * Like [findOrCreate]; the flag is true only for the call that created the case (which also records `case.created`).
+     * [workspaceId]: the workspace that holds a managed taxpayer's new case (AC06); an existing case keeps its own.
+     */
     @Transactional
     fun findOrCreateTracked(
         taxpayerId: UUID,
         new: NewCase,
+        workspaceId: UUID? = null,
     ): Pair<TaxCase, Boolean> {
         val inserted =
             jdbc
                 .sql(
                     """
-                    insert into tax_case (id, taxpayer_id, country, tax_year, currency, pack_version) values (?, ?, ?, ?, ?, ?)
+                    insert into tax_case (id, taxpayer_id, country, tax_year, currency, pack_version, workspace_id)
+                    values (?, ?, ?, ?, ?, ?, ?)
                     on conflict (taxpayer_id, country, tax_year) where kind = 'original' do nothing
                     """.trimIndent(),
-                ).params(UUID.randomUUID(), taxpayerId, new.country, new.taxYear, new.currency, new.packVersion)
+                ).params(UUID.randomUUID(), taxpayerId, new.country, new.taxYear, new.currency, new.packVersion, workspaceId)
                 .update() == 1
         val case = currentOf(taxpayerId, new.country, new.taxYear)!!
         if (inserted) events.created(case)

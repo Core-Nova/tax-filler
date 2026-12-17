@@ -54,10 +54,11 @@ class PaymentDtoMapper {
             settings.overdueDays,
             settings.firstInvoiceNumber,
             settings.seriesStarted,
+            settings.debitNoticeDays,
         )
 
     fun change(data: BillingSettingsData): SettingsChange =
-        SettingsChange(data.paymentTermDays, data.pauseOnOverdue, data.overdueDays, data.firstInvoiceNumber)
+        SettingsChange(data.paymentTermDays, data.pauseOnOverdue, data.overdueDays, data.firstInvoiceNumber, data.debitNoticeDays)
 
     private fun money(
         amount: BigDecimal,

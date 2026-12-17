@@ -17,7 +17,7 @@ from PIL import Image
 from docscan.adapters import current_adapter
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
-from docscan.flags import TAXPAYER_ACCESS, FlagClient
+from docscan.flags import TAXPAYER_ACCESS, TAXPAYER_KEYS, FlagClient
 from docscan.malware import MalwareScanUnavailable
 from docscan.packs import pack_template_files
 from docscan.pagepng import to_png as _png
@@ -28,7 +28,9 @@ from .audit import DecisionAuditor
 from .auth import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
 from .bus import Bus
 from .config import Settings
+from .datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
 from .db import FINAL_STATUSES, Database
+from .envelope import DATA_KEY_ID
 from .logs import ctx
 from .problems import ProblemError, conflict, invalid, not_found
 from .revoked import RevokedGrantCache
@@ -128,6 +130,9 @@ class DocumentService:
         self.revoked = revoked
         self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
         self.flags: FlagClient | None = None  # wired in app (AC01, accountant.taxpayer_access)
+        # AC09: originals and page images through the taxpayer's key (privacy.taxpayer_keys)
+        self.keys = build_taxpayer_keys(settings, db)
+        self.objects = SealedObjects(storage, self.keys)
 
     def _revoked_ids(self) -> frozenset[str]:
         return self.revoked.ids() if self.revoked is not None else frozenset()
@@ -135,6 +140,10 @@ class DocumentService:
     def _tenancy(self, principal: Principal) -> bool:
         """AC01: decide by the taxpayer's tenancy (custodian workspace); targeted by ``sub``."""
         return self.flags is not None and self.flags.enabled(TAXPAYER_ACCESS, principal.subject)
+
+    def _sealing(self, principal: Principal) -> bool:
+        """AC09: new uploads of this taxpayer go under ``taxpayers/<id>/`` sealed with its key."""
+        return self.flags is not None and self.flags.enabled(TAXPAYER_KEYS, principal.subject)
 
     def _custodian_ws(self, principal: Principal) -> str | None:
         """The workspace a custodian's new document is held by; None for anyone else."""
@@ -212,16 +221,19 @@ class DocumentService:
         if size > self.s.max_bytes:
             too_large = self.uploads.too_large()
             raise ProblemError(too_large.status, too_large.code, too_large.message)
+        sealing = self._sealing(principal)
+        key_for = self.storage.taxpayer_original_key if sealing else self.storage.original_key
         doc = self.db.insert_document(
             owner_id=principal.subject,
             case_id=case_id,
             tax_year=tax_year,
             doc_type_hint=type_hint,
-            storage_key_for=lambda i: self.storage.original_key(principal.subject, i),
+            storage_key_for=lambda i: key_for(principal.subject, i),
             size=size,
             content_type=content_type,
             actor_id=principal.audit_actor,
             workspace_id=self._custodian_ws(principal),
+            object_key_id=DATA_KEY_ID if sealing else None,
         )
         url = self.storage.presign_put(doc["storage_key"], content_type, size)
         log.info("document created", extra=ctx(documentId=str(doc["id"]), taxYear=tax_year))
@@ -249,7 +261,7 @@ class DocumentService:
             raise ProblemError(503, "malware_scan_unavailable", "Try again shortly") from None
         if problem:
             self.db.transition(doc["id"], "rejected", failure_reason=problem.code)
-            self.storage.delete_prefix(self.storage.document_prefix(doc["owner_id"], doc["id"]))
+            self.storage.delete_prefix(self.storage.object_prefix(doc["storage_key"]))
             log.info("upload rejected", extra=ctx(documentId=str(doc["id"]), reason=problem.code))
             raise ProblemError(problem.status, problem.code, problem.message)
         return pages
@@ -269,6 +281,9 @@ class DocumentService:
         elif status == "rejected":
             raise ProblemError(422, doc["failure_reason"] or "rejected", "Document rejected")
         if status == "uploaded":
+            # AC09: sealed before the scan job exists (the worker reads it through the key); a
+            # repeat after a crash finds it sealed
+            await to_thread.run_sync(self._seal_original, doc)
             # queued only once the job is on the stream: a failed publish leaves "uploaded" and the
             # client may call complete again
             await self._publish_scan(doc, principal)
@@ -277,6 +292,13 @@ class DocumentService:
             # "Try again": a young job is left alone, an old one is put back
             await requeue_if_stuck(self.s, self.db, self.bus, doc["id"])
         return {"documentId": str(doc["id"]), "status": self.db.get_document(doc["id"])["status"]}
+
+    def _seal_original(self, doc: dict[str, Any]) -> None:
+        try:
+            self.objects.ensure_sealed(doc)
+        except DataKeyError:
+            log.error("original not sealed", extra=ctx(documentId=str(doc["id"])))
+            raise ProblemError(503, "key_unavailable", "Try again shortly") from None
 
     async def _publish_scan(self, doc: dict[str, Any], principal: Principal) -> None:
         assert self.bus is not None
@@ -366,14 +388,15 @@ class DocumentService:
             raise not_found("page_not_found")
         if n < 0 or n >= doc["page_count"]:
             raise not_found("page_not_found")
-        stored = self.storage.page_key(doc["storage_key"], n)
         try:
-            return self.storage.get(stored)  # the straightened page the pipeline read
+            return self.objects.read(doc, f"page/{n}")  # the straightened page the pipeline read
         except ObjectMissingError:
             pass
+        except DataKeyError:
+            raise not_found("page_not_found") from None
         try:
-            data = self.storage.get(doc["storage_key"])
-        except ObjectMissingError:
+            data = self.objects.read(doc)
+        except (ObjectMissingError, DataKeyError):
             raise not_found("page_not_found") from None
         return render_page_png(data, n)
 
@@ -401,7 +424,7 @@ class DocumentService:
 
     def purge(self, doc: dict[str, Any]) -> None:
         """Delete the object(s) first, then the rows: a crash leaves a row that can be retried."""
-        self.storage.delete_prefix(self.storage.document_prefix(doc["owner_id"], doc["id"]))
+        self.storage.delete_prefix(self.storage.object_prefix(doc["storage_key"]))
         self.db.delete_document(doc["id"])
         log.info("document deleted", extra=ctx(documentId=str(doc["id"])))
 

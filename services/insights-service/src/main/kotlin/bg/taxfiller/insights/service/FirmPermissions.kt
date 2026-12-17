@@ -1,5 +1,6 @@
 package bg.taxfiller.insights.service
 
+import bg.taxfiller.insights.model.FeatureFlags
 import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.FirmRole
@@ -16,7 +17,14 @@ import bg.taxfiller.web.authz.PermissionGuard
  */
 class FirmPermissions(
     private val guard: PermissionGuard,
+    private val flags: FeatureFlags,
 ) {
+    /** Whether feature flag [key] is on for the caller's firm (a report behind a flag is 404 while it is off). */
+    fun enabled(
+        principal: Principal,
+        key: String,
+    ): Boolean = flags.enabled(key, FirmClaims.firmClaim(principal), principal.wsRoles)
+
     fun decide(
         principal: Principal,
         permission: Permission,

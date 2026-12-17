@@ -1687,6 +1687,226 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/workspaces/{id}/clients:
+    get:
+      tags: [workspace]
+      operationId: listManagedClients
+      summary: The managed clients of my workspace
+      description: |
+        Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+        solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+        `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+        or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+        is recorded (503 `audit_unavailable` when it cannot be).
+        Active, archived and claimed clients, oldest first, with their label (decrypted for the member) and whether a claim
+        link was sent; never the contact address.
+      x-permission: workspace.read
+      x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      responses:
+        '200':
+          description: The clients
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClients' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found` or `client_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [workspace]
+      operationId: createManagedClient
+      summary: Add a managed client
+      description: |
+        Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+        solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+        `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+        or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+        is recorded (503 `audit_unavailable` when it cannot be).
+        Creates a `managed` taxpayer held by the workspace (custody) with a label and, optionally, a contact address; both are
+        stored encrypted, the address also as a hash for the claim. Takes no client slot: slots are counted per case (AC08).
+        Writes `identity.taxpayer.created.v1` (ids only).
+      x-permission: client.create
+      x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManagedClientCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found` or `client_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/workspaces/{id}/clients/{taxpayerId}/archive:
+    post:
+      tags: [workspace]
+      operationId: archiveManagedClient
+      summary: Archive a managed client
+      description: |
+        Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+        solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+        `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+        or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+        is recorded (503 `audit_unavailable` when it cannot be).
+        An archived client keeps their data but no custodian token is issued for them (AC05 exchange: `not_found`). Archiving
+        an archived client changes nothing. Writes `identity.taxpayer.archived.v1`.
+      x-permission: client.archive
+      x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      responses:
+        '200':
+          description: The client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found` or `client_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`client_claimed`: the client has an account of their own"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/workspaces/{id}/clients/{taxpayerId}/unarchive:
+    post:
+      tags: [workspace]
+      operationId: unarchiveManagedClient
+      summary: Bring an archived client back
+      description: |
+        Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+        solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+        `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+        or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+        is recorded (503 `audit_unavailable` when it cannot be).
+        Writes `identity.taxpayer.unarchived.v1`.
+      x-permission: client.archive
+      x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      responses:
+        '200':
+          description: The client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found` or `client_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`client_claimed`: the client has an account of their own"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/workspaces/{id}/clients/{taxpayerId}/invite:
+    post:
+      tags: [workspace]
+      operationId: inviteManagedClient
+      summary: Send the client a link to claim their data
+      description: |
+        Managed clients (AC06, flag `accountant.workspace_clients`; off: 404 `not_found`). Only for a member of the
+        solo workspace `{id}` in person (`workspace_member`: `owner` and `preparer` change, `viewer` reads, else 403
+        `permission_missing`); the accountant tier (403 `tier_required`); anyone else, a firm workspace, an exchanged token
+        or a malformed id gets 404 `workspace_not_found`; a client of another workspace 404 `client_not_found`. Every decision
+        is recorded (503 `audit_unavailable` when it cannot be).
+        Stores the contact address (encrypted, and its hash) and mails a single-use claim link (template
+        `client_claim_invitation`, `<web app>/claim?code=...`, valid 7 days); a new invite replaces the open one. The client
+        signs up through `POST /v1/client-claims/accept`.
+      x-permission: client.invite
+      x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManagedClientInvite' }
+      responses:
+        '202':
+          description: Link sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedClient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found` or `client_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`client_claimed`: the client has an account of their own"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/client-claims/accept:
+    post:
+      tags: [workspace]
+      operationId: acceptClientClaim
+      summary: Claim a managed taxpayer by signing up with the contact address (AC06)
+      description: |
+        Public (no token, exempt from CSRF), flag `accountant.workspace_clients` (off: 404). The code from the claim link
+        and the address it was sent to (compared by hash) create an own account whose id is the managed taxpayer's id: the
+        taxpayer becomes `self`, so the cases and documents already kept for it are the new account's without being moved or
+        re-keyed. The account starts verified (the code proves the mailbox) with the consents of `acceptTerms` and
+        `channel`. Unless the client was archived, the workspace owner gets a grant (all delegable scopes, the current and
+        five past tax years, the longest grant period) that the client can revoke like any other. Writes
+        `identity.user.registered`, `identity.user.verified`, `identity.taxpayer.claimed.v1` and, with a grant,
+        `identity.grant.created.v1`. Refusals: unknown, used, replaced or expired code, or another address, 404
+        `claim_not_found`; an account already registered with the address 409 `account_exists` (adopting an existing
+        account is not supported yet); a weak password 400 `weak_password`; `acceptTerms` not true 400 `terms_not_accepted`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the single-use code mailed to the contact address is the proof; it reads nothing else'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientClaimRequest' }
+      responses:
+        '201':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientClaim' }
+        '400':
+          description: "`validation_failed`, `weak_password` or `terms_not_accepted`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`claim_not_found` (or `not_found` with the flag off)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`account_exists`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConflictProblem' }
   /v1/taxpayers/me:
     get:
       tags: [taxpayer]
@@ -1697,7 +1917,8 @@ paths:
         account's id, so it is the `taxpayer_id` of the caller's cases (filing-service) and documents (document-service).
         Every account gets one at sign-up (V21 gave one to every account that existed); one still missing is created on
         this call. In person only (`owner_in_person_required` for an exchanged token). A managed taxpayer (`kind`
-        `managed`, held by a workspace) is never returned here; AC06 adds their routes.
+        `managed`, held by a workspace) is never returned here: see `/v1/workspaces/{id}/clients`. A claimed managed
+        taxpayer (AC06) became the claiming account's `self` taxpayer, with the same id.
       x-permission: account.manage
       responses:
         '200':
@@ -2516,7 +2737,8 @@ paths:
         caller on the personal tier `tier_required`; scopes outside the custodian scopes `permission_missing`. Claims: `sub`
         = the taxpayer, `act.sub` = the caller, `act.tier`, `ws` = the workspace (no `ws_roles`), `scope` (list), `azp`,
         `amr` (the caller's), `roles` = []; no `delegation_id`, `tax_years`, `countries` or `grant_exp`. 5 minutes, no
-        refresh token. Until managed taxpayers exist (AC06) no taxpayer is in custody, so every request is `not_found`.
+        refresh token. Managed taxpayers come from `POST /v1/workspaces/{id}/clients` (AC06); an archived or claimed one is
+        `not_found`.
         Client authentication: `client_secret_basic` or `client_secret_post`. The phone app (`taxfiller-mobile`, G10) is
         public: it sends `client_id` in the body and no secret; the code redemption is proven by `code_verifier`, a
         refresh by the refresh token itself. It gets a 10-minute access token and a refresh token (12 h) that rotates on
@@ -3224,6 +3446,51 @@ components:
         claimedBy: { type: [string, 'null'], format: uuid, description: The account that claimed a managed taxpayer (AC06); else null }
         createdAt: { type: string, format: date-time }
         archivedAt: { type: [string, 'null'], format: date-time }
+    ManagedClientCreate:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 200, description: "The workspace's label for the client; stored encrypted" }
+        email: { type: [string, 'null'], format: email, maxLength: 254, description: Contact address for the claim; stored encrypted and as a hash }
+    ManagedClientInvite:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    ManagedClient:
+      type: object
+      description: A managed taxpayer of the workspace (AC06). The label only; never the contact address.
+      required: [taxpayerId, workspaceId, displayName, status, invited, createdAt, archivedAt, claimedAt]
+      properties:
+        taxpayerId: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        displayName: { type: string }
+        status: { type: string, enum: [active, archived, claimed] }
+        invited: { type: boolean, description: A claim link was sent }
+        createdAt: { type: string, format: date-time }
+        archivedAt: { type: [string, 'null'], format: date-time }
+        claimedAt: { type: [string, 'null'], format: date-time }
+    ManagedClients:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ManagedClient' } }
+    ClientClaimRequest:
+      type: object
+      required: [code, email, password]
+      properties:
+        code: { type: string, maxLength: 200 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, maxLength: 200 }
+        acceptTerms: { type: [boolean, 'null'] }
+        channel: { type: [string, 'null'], enum: [web, app, null] }
+    ClientClaim:
+      type: object
+      required: [status, accountId, grantId]
+      properties:
+        status: { type: string, const: claimed }
+        accountId: { type: string, format: uuid, description: "The new account's id: the managed taxpayer's id" }
+        grantId: { type: [string, 'null'], format: uuid, description: "The workspace owner's grant; null for an archived client" }
     Workspaces:
       type: object
       required: [items]

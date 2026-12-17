@@ -6,6 +6,7 @@ import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
 import type { PortalTodo } from '../model/types';
+import { FeedbackCard } from './FeedbackCard';
 import { HomeView } from './HomeView';
 import { PortalGate } from './PortalParts';
 
@@ -46,6 +47,7 @@ export function HomeScreen() {
           />
         )}
       </PortalGate>
+      <FeedbackCard />
     </FirmFrame>
   );
 }

@@ -82,6 +82,20 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   status, assignee, client group) whenever a command or the snooze sweep changes a triage item's status, assignee or
   client group, and the command `notify.requested` (stream `NOTIFY`) per comment with new
   mentions. Ids and codes only. Access decision records (`audit.decision.v1`) use the same outbox.
+- **Client feedback** (AF43, flag `firm.feedback`, default off, read per firm). A portal contact is asked for a one-tap
+  rating 1 to 5 (five taps; thumbs would give the reports no average) with an optional comment of at most 500 characters.
+  Requests (`feedback`, V5) are made inside this service: from `work.job.status_changed.v1` to `filed` (durable
+  `conversation-work-job-status-changed`; one per contact of the client group, member = the job's preparer) and when a
+  member writes in the client's chat (member = the author; a contact with an unanswered reply request from the last
+  24 hours gets no second). One request per (job or message, contact) (unique), so a reopened and filed-again job asks
+  nobody twice. Nothing is e-mailed: `GET /v1/feedback/prompt` (contact only) gives `pending`, the newest unanswered
+  request of the last 14 days and at most one per contact per day (`feedback_prompt_day`, Europe/Sofia; the same one when
+  asked again that day), and `recent`, the latest answer still open to change. `PUT /v1/feedback/{id}` rates (only the
+  contact the request is for, `portal.message` on its client group; 400 `score` / `comment`) and may change it for 7
+  days after the first rating (409 `feedback_closed`). The comment is sealed (`sealed_content`, type `feedback`) and
+  never in an event or history. A new or changed score sends `conversation.feedback.rated.v1` (ids, member, score;
+  insights-service takes the latest `occurredAt` per `feedbackId`); a comment-only change sends nothing. Tests `FeedbackTest`,
+  `FeedbackFlagOffTest`. Not yet: erasing a contact's ratings on account deletion.
 - **Flag** `firm.conversation` (default off, targeting key = firm id): off, every `/v1` route is 404
   (`ConversationFlagGate`, before the access check; the webhook checks the mailbox's firm itself). Until the service
   can fetch admin-service's snapshot, an environment turns it on with `CONVERSATION_FLAGS_ENABLED=firm.conversation`.

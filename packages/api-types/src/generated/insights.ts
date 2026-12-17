@@ -50,7 +50,10 @@ export interface paths {
          *     `response-times` (per assignee: triage items done in the period, average and median hours from arrival to done,
          *     and items still assigned and waiting; from the triage events). `overdue-work`, `workload`, `utilisation`,
          *     `deadlines` and `response-times` name members: a role holding `firm.manage` reads every member, any other role
-         *     only its own rows, and asking for another member's is 403 `permission_missing`.
+         *     only its own rows, and asking for another member's is 403 `permission_missing`. (AF43) `satisfaction-by-member` and
+         *     `satisfaction-by-client` (what clients rated, 1 to 5, in the period: per member, the job's preparer or the reply's
+         *     author, or per client group; the average to two places, how many were good (4 or 5) and poor (1 or 2); from
+         *     `conversation.feedback.rated.v1`; never the comment) follow the same member rule and answer 404 while `firm.feedback` is off for the firm.
          *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
          *     unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
          *     `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
@@ -261,7 +264,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times";
+        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times" | "satisfaction-by-member" | "satisfaction-by-client";
         /** @description One report. `columns` names the keys of every row; the shape of `rows` follows `name`. */
         Report: {
             name: components["schemas"]["ReportName"];
@@ -271,7 +274,7 @@ export interface components {
             from?: string;
             /** Format: date */
             to?: string;
-            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"])[];
+            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"] | components["schemas"]["SatisfactionRow"])[];
             /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole. */
             partial?: string[];
             /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
@@ -396,6 +399,29 @@ export interface components {
             /** @example 3.50 */
             medianHours: string;
             waiting: number;
+        };
+        /** @description AF43 (`satisfaction-by-member`: `memberId`; `satisfaction-by-client`: `clientId`): the ratings clients gave in the period */
+        SatisfactionRow: {
+            /**
+             * Format: uuid
+             * @description The member the ratings are for (by-member report only)
+             */
+            memberId?: string;
+            /**
+             * Format: uuid
+             * @description The client group that rated (by-client report only)
+             */
+            clientId?: string;
+            ratings: number;
+            /**
+             * @description Average score
+             * @example 4.50
+             */
+            average: string;
+            /** @description Ratings of 4 or 5 */
+            positive: number;
+            /** @description Ratings of 1 or 2 */
+            negative: number;
         };
         Planner: {
             /** Format: date */

@@ -130,6 +130,16 @@ class Settings:
         default_factory=lambda: _env("PRACTICE_SUBJECT_PREFIX", "practice")
     )
 
+    # AC09: key-encryption keys of the taxpayers' data keys (`kid:base64key,...`, 32 bytes each) and
+    # the one new keys are wrapped with; empty = a public development key, which is refused for new
+    # keys behind an https issuer. Unwrapped data keys stay in memory at most this many seconds.
+    data_keks: str = field(default_factory=lambda: _env("DOCUMENT_DATA_KEKS", ""))
+    data_kek_active: str = field(default_factory=lambda: _env("DOCUMENT_DATA_KEK_ACTIVE", ""))
+    data_key_cache_seconds: float = field(
+        default_factory=lambda: float(_env("DOCUMENT_DATA_KEY_CACHE_SECONDS", "300"))
+    )
+    data_key_cache_size: int = 10_000
+
     # Flags this environment turns on for everyone (comma-separated keys of flags/registry.yaml);
     # default none. Until the service reads admin-service's snapshot this is how an environment
     # turns on `firm.files`.

@@ -121,7 +121,20 @@ custodian of that workspace (AC05 token, `ws` = the workspace) work on a managed
 another workspace (`workspace_mismatch`) and holds a grant to its countries (`grant_country_mismatch`). Off, the resource is
 as before AC01. Tests: `TaxpayerAccessTest` (flag on: own, other person, custodian, other workspace, other client,
 accountant in person, delegate, revoked grant, countries, details key), `TaxpayerAccessOffTest`, `TaxpayerKeysBackfillTest`.
-Opening a case for a managed taxpayer (`case.create` with slots) is AC06.
+**Opening a managed taxpayer's case (AC06).** `POST /v1/cases` is decided in `service/CaseOpeningAccess` (the controller is
+`@DecidedInService`): the taxpayer in person as before (`case.manage` on the own account; a delegate is refused with
+`owner_in_person_required`). With `accountant.taxpayer_access` on for the taxpayer, a custodian token (actor, no grant, `ws`)
+may open too: an existing case is returned when `case.read` allows it (its workspace; another workspace
+`workspace_mismatch`, a personal case 404); a **new** case is `case.create` on the taxpayer's record in the token's workspace
+with the season's slots as facts (condition `slotAvailable`), read from billing-service's counter
+`GET /v1/workspaces/{id}/slots/{season}/facts?taxpayerId=` with the caller's token (`SlotFactsSource`, `client/BillingSlotFacts`,
+`config/SlotConfig`, `taxfiller.filing.slots.billing-url` = `BILLING_URL`, 3 s). No usable answer (a 4xx, billing's flag off)
+refuses with `slot_limit_reached`; billing down is 503 `slots_unavailable` and nothing is opened. The new case gets
+`tax_case.workspace_id`, and its `case.created` carries `workspaceId` and `taxpayerId` (`WorkspaceCaseCreated`), from which
+billing counts the slot (AC08). Flag off: a custodian is refused as before (404). billing-service answers the custodian
+token on the facts route only, for the taxpayer in the token and its workspace (billing SKILL, "Custodian on the facts
+route"). Tests: `CustodianCaseOpeningTest` (also over HTTP: the custodian's own token reaches a stand-in of billing's
+facts route), `CustodianCaseOpeningOffTest`. No migration (`workspace_id` is V22).
 
 - **Opening** (`POST /v1/cases`, `service/CaseOpeningService`): `country` and `taxYear` are optional. The list of
   jurisdictions is tax-engine's pack registry, `GET /v1/jurisdictions` with the caller's token (`client/TaxEngineJurisdictions`,
@@ -327,7 +340,7 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
 `user.deleted`.
-Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
+Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
@@ -348,7 +361,8 @@ cascade`). `erased_user(user_id, erased_at)` records it and makes it idempotent:
 again (anything written since) but writes `user.erasure_completed {userId, service: "filing-service"}`
 to the outbox only the first time. Outbox rows of the erased cases stay until the relay's 7-day
 retention purges them: they hold ids, statuses and counts only. Acknowledged after commit; no
-idempotency store (the erasure itself is idempotent).
+idempotency store (the erasure itself is idempotent). AC09: the same transaction shreds the taxpayer's data key
+(see "Per-taxpayer data keys").
 
 ## Document requests (N12)
 
@@ -414,12 +428,52 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   tag) next to `<col>_kid`), `KeyProvider`. The associated data is `caseId|column`, so a value cannot be moved to
   another row or column. Decryption picks the key by the stored key id: add the new key to `FILING_FIELD_KEYS`
   (`kid1:base64key,kid2:base64key`, 32 bytes each), set `FILING_FIELD_KEY_ACTIVE` to it, keep the old one until
-  rows are re-saved (there is no re-encryption job yet).
+  rows are re-saved, or let the AC09 re-seal job move them (below).
 - With no keys configured a fixed development key (`dev-insecure-key`, public) is used; the service **refuses to
   start** when that would happen behind an https issuer (same rule as identity-service's MFA key).
 - Column names in the associated data are part of the format (`details_enc`, and until the CY10 contract step `egn_enc`,
   `iban_enc`, `address_enc`, `children_enc`, `spouse_enc`, `repaired_home_enc`): never rename
   them without re-sealing. Never log a plaintext or a ciphertext.
+
+### Per-taxpayer data keys (AC09, envelope encryption)
+
+- **What.** Each taxpayer (`tax_case.taxpayer_id`) gets its own AES-256 data key (DEK). Sealed values of that taxpayer's
+  cases (details document and BG columns, history values, status note, document-request notes) are sealed with it and
+  stored with key id `dek:1` in `<col>_kid` (a colon never occurs in a `FILING_FIELD_KEYS` id); associated data
+  `taxpayerId|caseId|column`. Values with a field-key id stay readable as before: `crypto/TaxpayerFieldCipher` picks by
+  the stored key id, never by the flag.
+- **Where the keys live.** Table `taxpayer_data_key` (V26, expand only): the DEK wrapped by a key-encryption key (KEK),
+  `kek_id`, `created_at`, `rewrapped_at`, `shredded_at`. filing-service keeps the wrapped keys of the taxpayers it holds
+  data for; document-service keeps its own (services never share a database). KEKs: `FILING_DATA_KEKS` /
+  `FILING_DATA_KEK_ACTIVE` (same format as the field keys); empty = the field keys are the KEK ring (separate keys
+  recommended). Wrap: AES-GCM, associated data `dek|<taxpayer id>`. Primitives: libs/security `envelope` (`KeyRing`,
+  `DataKeyWrapper`, `AesGcm`, `TtlCache`).
+- **Write path behind flag `privacy.taxpayer_keys`** (default off, targeting key the taxpayer; `FILING_FLAGS_ENABLED`).
+  On: `service/TaxpayerKeyService.writeKey` gives the DEK, made on first use **in its own transaction** (so a rolled-back
+  write never leaves a cached key that is not stored; a race between pods ends with both using the stored row). An
+  unknown case gets the field key. Switch the flag on only after every pod runs this release (an older pod cannot open
+  `dek:1`).
+- **Cache.** Unwrapped DEKs in memory for `FILING_DATA_KEY_CACHE_TTL` (5 min, at most 10 000), the taxpayer of a case for
+  an hour. A key shredded by another pod stays usable here at most that long. Keys are never logged.
+- **Moving old values (lazy + job).** Lazy: every save seals with the key the flag picks. Job: `TaxpayerKeyScheduler`
+  (every `FILING_RESEAL_INTERVAL_MS`, 5 min; off with `FILING_RESEAL_ENABLED=false`, as in tests) rewraps DEKs whose KEK is
+  not the active one, and walks `SealedColumnRepository.tables` one batch (`FILING_RESEAL_BATCH`, 200) per table and tick:
+  a row whose values are not all sealed with the target key (the DEK while the flag is on for its taxpayer, else the
+  active field key, which also retires old field keys, P07) is re-sealed whole, compare-and-set (a row saved meanwhile
+  waits for the next walk; a details row is always re-sealed with its document, so the CY10 trigger does not clear it).
+  `TaxpayerResealService.resealAll` walks everything at once (tests, runbook). The CY10 contract step must also remove the
+  BG detail columns from `SealedColumnRepository.tables`.
+- **Crypto-shred.** `UserErasureService` (`user.deleted`) shreds the taxpayer's key in the erasure transaction: the
+  wrapped key is set to null and the row stays as a tombstone (`shredded_at`), so no new key is made later (a write with
+  the flag on then fails). One `audit.crypto` log line: taxpayer id, reason code, whether a key was destroyed; nothing
+  personal. Copies of the sealed values (replica, dump) cannot be opened with this database's keys any more; a database
+  backup taken before the shred still holds the wrapped key until its KEK is retired (runbook 5.2a). A managed
+  taxpayer's deletion has no event yet: call `TaxpayerKeyService.shred` from its consumer when identity publishes one.
+- Tests: libs/security `EnvelopeTest` (round trip, owner binding, KEK rotation and retirement, key ring errors, cache);
+  `crypto/TaxpayerFieldCipherTest` (dek:1 round trip, bound to case, column and taxpayer, legacy values, shredded key);
+  `TaxpayerDataKeyTest` (flag on: details and history under `dek:1`, one wrapped key, old values read and moved by the job,
+  KEK rotation and a ring without the old KEK, shred makes a copy unreadable and refuses new writes, the audit line,
+  erasure shreds); `TaxpayerKeysOffTest` (flag off: field key, no DEK, job leaves rows; `dek:1` values still read).
 
 ## Taxpayer details (I10)
 

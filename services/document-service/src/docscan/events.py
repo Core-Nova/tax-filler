@@ -92,6 +92,11 @@ EVENT_VERSIONS: dict[str, int] = {
     "search.doc.removed.v1": 1,
     "work.create_from_template": 1,
     "work.create_task": 1,
+    "identity.taxpayer.created.v1": 1,
+    "identity.taxpayer.archived.v1": 1,
+    "identity.taxpayer.unarchived.v1": 1,
+    "identity.taxpayer.claimed.v1": 1,
+    "conversation.feedback.rated.v1": 1,
 }
 
 Upcaster = Callable[[dict[str, Any]], dict[str, Any]]

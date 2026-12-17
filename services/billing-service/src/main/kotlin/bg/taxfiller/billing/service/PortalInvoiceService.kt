@@ -123,7 +123,7 @@ class PortalInvoiceService(
     }
 
     /** The invoice [id] if the contact's access covers it: never a draft, only an entity the access names (else 404). */
-    private fun visible(
+    internal fun visible(
         caller: Caller,
         id: UUID,
     ): StoredRecord {

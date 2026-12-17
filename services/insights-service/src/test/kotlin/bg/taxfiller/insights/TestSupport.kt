@@ -52,6 +52,9 @@ const val CONSUMERS_OFF = "taxfiller.insights.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.insights.outbox.relay-enabled=false"
 const val INSIGHTS_ON = "taxfiller.insights.flags.enabled=firm.insights"
 
+/** Client feedback (AF43) on as well: the satisfaction reports. */
+const val FEEDBACK_ON = "taxfiller.insights.flags.enabled=firm.insights,firm.feedback"
+
 /**
  * billing-service's invoice totals as the tests want them: amounts per invoice, a switch for an outage, and the token
  * and ids of the last call. Replaces the HTTP client (a real server is covered by `HttpBillingTotalsTest`).

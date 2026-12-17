@@ -59,6 +59,9 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 const val CONSUMERS_OFF = "taxfiller.conversation.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.conversation.outbox.relay-enabled=false"
 const val CONVERSATION_ON = "taxfiller.conversation.flags.enabled=firm.conversation"
+
+/** Client feedback (AF43) on as well, for the tests of its own. */
+const val FEEDBACK_ON = "taxfiller.conversation.flags.enabled=firm.conversation,firm.feedback"
 const val SWEEP_OFF = "taxfiller.conversation.snooze.sweep-enabled=false"
 const val SCHEDULE_OFF = "taxfiller.conversation.mail.schedule-enabled=false"
 

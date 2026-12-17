@@ -45,7 +45,49 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
 | `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}` | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                                                                                                                         | `portal.read` (list: in service) |
 | `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                                                                                                                   | `portal.pay`                     |
 | `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                   | none (signature)                 |
-| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only)                                                                                                                                                                     | `invoice.read` / `firm.manage`   |
+| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only), `debitNoticeDays` (AF40)                                                                                                                                                                     | `invoice.read` / `firm.manage`   |
+
+## Saved methods and direct debit (AF40, flags `billing.saved_methods`, `billing.direct_debit`)
+
+A portal contact saves a card or a SEPA direct-debit mandate for a client group on the provider's hosted page (PCI
+SAQ-A: card numbers and IBANs never reach the platform). Table `payment_method` (V4) keeps only the provider's token,
+the mandate reference and display hints (brand, last four digits, expiry); one active method per kind and client group
+(a newer one replaces the older, whose token is detached at the provider). `payment_attempt` keeps every charge and
+collection with its idempotency key, the provider's reference, the collection day and a failure reason.
+
+| Route                                       | What                                                                                                                       | Permission                   |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `GET /v1/portal/payment-methods`            | Active methods of the contact's client groups and the kinds on offer; both flags off is 404                                 | `portal.read` (in service)   |
+| `POST /v1/portal/payment-methods`           | `{clientId, kind}`: a pending method and the provider's setup page; the kind's flag off is 404                             | `portal.pay` (in service)    |
+| `DELETE /v1/portal/payment-methods/{id}`    | Removes it; its scheduled collections are cancelled (`method_removed`); 204                                                 | `portal.pay` (in service)    |
+| `POST /v1/portal/invoices/{id}/charges`     | `{paymentMethodId}` + `Idempotency-Key`: an off-session charge of what is open with the group's active card; 202 pending    | `portal.pay` on the invoice  |
+| `GET /v1/portal/invoices/{id}/attempts`     | The invoice's attempts, newest first (at most 20)                                                                            | `portal.read` on the invoice |
+
+- **Charges.** The same key answers the same attempt (another invoice or method under it is 409 `idempotency_key_reused`);
+  one open attempt (scheduled or pending) per invoice (409 `payment_in_progress`); only an active card of the invoice's
+  client group (422 `method_not_usable`); the invoice must take payments and have something open (409). The provider is
+  called outside the transaction with the attempt id as its idempotency key; unreachable → the attempt fails
+  `provider_unavailable` and the call answers 503.
+- **Notices** (the same signed webhook, its order above): `method.setup_succeeded` activates the method with its hints (a
+  mandate needs its reference, else 400), `method.setup_failed` removes it; `charge.succeeded` records the payment
+  (`provider`, `card` or `direct_debit`, reference = the provider's charge) and settles the invoice; `charge.failed`
+  marks the attempt failed with its reason (`card_declined`, `insufficient_funds`, `expired_method`, `mandate_revoked`
+  — which also retires the mandate —, `provider_unavailable`, `other`), writes a `system` history note
+  `payment_failed:<reason>` and asks `notify.requested` `billing.invoice.payment_failed` for the portal contacts. The
+  invoice's status never moves on a failure: it stays open (issued, partial or overdue). Charge outcomes are recorded
+  while `firm.billing` is on even if `billing.saved_methods` was switched off meanwhile.
+- **Direct-debit sweep** (`DirectDebitSweepService`, hourly with the overdue sweep, `taxfiller.billing.direct-debit.*`):
+  through the select-only policy on `app.debit_sweep` it finds firms with an active mandate or a scheduled collection,
+  then per firm with `firm.billing` and `billing.direct_debit` on: schedules each payable invoice of a group with a
+  mandate (no open attempt, no earlier collection) for `max(dueDate, today + debitNoticeDays)`, history note
+  `debit_scheduled` and `notify.requested` `billing.invoice.debit_notice` (the pre-notification; no amount in the
+  notice, the portal shows it); on the day it collects `min(open, notified amount)` with the attempt id as idempotency
+  key, or cancels the attempt when the mandate is gone (`method_removed`) or nothing is open. An unreachable provider
+  leaves it scheduled for the next run. A failed collection is not retried by itself; a cancelled one may be scheduled
+  again.
+- **Settings.** `debitNoticeDays` (1–30, default 14 `[verify]` against the SEPA rulebook and the firm's mandate text).
+- The fake provider (`fake_setup_<id>`, `fake_charge_<attempt>` references, pages under
+  `taxfiller.billing.payments.fake-setup-url`) moves no money; tests send its notices signed with a made-up key.
 
 ## Client slots (AC08, flag `accountant.slots`)
 
@@ -75,9 +117,17 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
 - **Who may read**: the person in person in their own workspace (`ws` without `ws_roles`, accountant tier) or staff.
   The `ws` claim is kept only when identity-service confirms membership (`Subjects.ofVerified` in the service's
   `SubjectResolver`; `IdentityWorkspaceMembership` calls `GET /v1/workspaces/{id}` with the caller's own token and
-  remembers a yes for 60 s; anything but 200 is "not a member"). Not yet possible: a custodian (exchanged) token, because
-  identity answers that endpoint only to the person in person, and a service token (no service holds `slots.read`); the
-  caller of the facts route forwards the accountant's own token.
+  remembers a yes for 60 s; anything but 200 is "not a member").
+- **Custodian on the facts route** (AC06 follow-up): filing-service forwards the custodian token (AC05: an actor, no grant,
+  `ws` without `ws_roles`) when a custodian opens a managed taxpayer's case. `SlotFactsAccess` (`@DecidedInService`,
+  `PermissionGuard`, every decision recorded, a lost custodian record is 503 `audit_unavailable`) decides `slots.read`
+  on the taxpayer's slot in the workspace (`owner` = `taxpayerId`, `workspace` = the path id), so the catalogue's
+  custodian bundle applies (accountant tier). Its `ws` is taken as identity signed it: the exchange issues it only to an
+  owner of that workspace for a taxpayer in its custody, for 5 minutes, and identity's `GET /v1/workspaces/{id}` answers
+  no exchanged token. Another workspace in the token: 403 `workspace_mismatch`; no `taxpayerId`, or another taxpayer:
+  404; `GET .../slots` and `PUT` stay closed to it. Chosen over a filing service token: no machine client of
+  filing-service is registered in identity, a service set with `slots.read` would read every workspace's slots, and
+  in-request reads here forward the caller's token (as the membership check does). Tests: `SlotTest`, `SlotFactsAccessTest`.
 
 ## Rules
 
@@ -185,6 +235,6 @@ events, portal contacts, relay without texts or amounts), `HttpEngagementFeesTes
 permissions, restricted clients, paging, reminders), `PortalAndWebhookTest` (a contact's invoices by client group and
 entity, members refused, checkout and reuse, signed notices once, other event types, refused calls),
 `OverdueAndSettingsTest` (the sweep once with event and notices, overdue days and pause, deactivated issuer, settings
-defaults and changes, the first number). Against the local PostgreSQL `billing` database, each JVM in a throwaway
+defaults and changes, the first number), `SavedMethodTest` (activation, hints and replacement, permissions, an idempotent charge settled by its notice, a failed charge with history and notice, unusable methods, refused notices), `DirectDebitTest` (scheduling with pre-notification, collection on the day, failure back to open, partial payments, removal and revoked mandates, the notice days setting), `SavedMethodFlagOffTest` (404s and no sweep with only `firm.billing`). Against the local PostgreSQL `billing` database, each JVM in a throwaway
 schema; practice-service is a fake (`FakeEngagementFees`), the provider the fake with a made-up secret; made-up texts and
 random UUIDs only.

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from .api.db import Database
 from .api.logs import ctx
-from .api.storage import Storage
+from .api.storage import EXPORT_COPIES, Storage
 
 log = logging.getLogger("docscan.retention")
 
@@ -17,8 +17,9 @@ def delete_user_documents(db: Database, storage: Storage, owner_id: str) -> int:
     interrupted run can be repeated. Returns the number of documents removed."""
     docs = db.documents_of_owner(owner_id)
     for doc in docs:
-        storage.delete_prefix(storage.document_prefix(owner_id, doc["id"]))
+        storage.delete_prefix(storage.object_prefix(doc["storage_key"]))
         db.delete_document(doc["id"])
+    storage.delete_prefix(storage.taxpayer_prefix(owner_id))  # AC09 layout: anything left over
     log.info("user documents deleted", extra=ctx(count=len(docs)))
     return len(docs)
 
@@ -29,6 +30,18 @@ def cleanup_stale_uploads(
     """Remove ``awaiting_upload`` rows (and any partial object) older than an hour."""
     stale = db.stale_uploads(older_than_seconds, now)
     for doc in stale:
-        storage.delete_prefix(storage.document_prefix(doc["owner_id"], doc["id"]))
+        storage.delete_prefix(storage.object_prefix(doc["storage_key"]))
         db.delete_document(doc["id"])
     return len(stale)
+
+
+def cleanup_export_copies(
+    storage: Storage, older_than_seconds: int, now: datetime | None = None
+) -> int:
+    """Remove the plain copies of sealed originals made for data export links (AC09) once their
+    links have expired."""
+    cutoff = (now or datetime.now(UTC)) - timedelta(seconds=older_than_seconds)
+    removed = storage.delete_older_than(f"{storage.prefix}{EXPORT_COPIES}/", cutoff)
+    if removed:
+        log.info("export copies removed", extra=ctx(count=removed))
+    return removed

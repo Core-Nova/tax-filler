@@ -52,3 +52,11 @@ class PayloadTooLargeException : ProblemException(HttpStatus.PAYLOAD_TOO_LARGE, 
 /** 503 `provider_unavailable`: the payment provider could not open a checkout now. */
 class ProviderUnavailableException :
     ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "provider_unavailable", "Online payment is not available now, try again shortly")
+
+/** 409 `payment_in_progress`: the invoice already has a payment with a saved method waiting for its outcome (AF40). */
+class PaymentInProgressException :
+    ProblemException(HttpStatus.CONFLICT, "payment_in_progress", "A payment of this invoice is already on its way")
+
+/** 422 `method_not_usable`: the saved method is not active, not a card or of another client group (AF40). */
+class MethodNotUsableException :
+    ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "method_not_usable", "This payment method cannot pay this invoice")

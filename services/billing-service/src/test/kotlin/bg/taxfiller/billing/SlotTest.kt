@@ -65,6 +65,35 @@ class SlotTest : BillingTestBase() {
         )
     }
 
+    /** A custodian token as identity's exchange signs it (AC05): the taxpayer as `sub`, the accountant as actor, no grant. */
+    private fun custodian(
+        taxpayer: String,
+        workspace: String,
+        tier: String = "accountant",
+    ): String =
+        tokens.sign(
+            JWTClaimsSet
+                .Builder()
+                .subject(taxpayer)
+                .issuer(tokens.issuer)
+                .audience(tokens.audience)
+                .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                .expirationTime(Date.from(Instant.now().plusSeconds(300)))
+                .claim("roles", emptyList<String>())
+                .claim("act", mapOf("sub" to someone(), "tier" to tier))
+                .claim("ws", workspace)
+                .claim("scope", "case:read case:write documents:read documents:write filing:prepare")
+                .claim("amr", listOf("pwd"))
+                .claim("azp", "taxfiller-bff")
+                .build(),
+        )
+
+    private fun facts(
+        workspace: String,
+        token: String,
+        taxpayer: String?,
+    ): Answer = getSlots(workspace, token, path = "slots/$season/facts", query = taxpayer?.let { "taxpayerId=$it" } ?: "")
+
     private fun getSlots(
         workspace: String,
         token: String,
@@ -248,5 +277,51 @@ class SlotTest : BillingTestBase() {
         val ws = someone()
         getSlots(ws, ownerOf(ws), "season=1999").status shouldBe 400
         getSlots(ws, ownerOf(ws), "").status shouldBe 400
+    }
+
+    @Test
+    fun `the custodian of a client of the workspace reads that client's slot facts, recorded as custodian`() {
+        val ws = someone()
+        val client = someone()
+        setLimit(ws, 2)
+        cases.onCreated(event(ws, someone()))
+        val answer = facts(ws, custodian(client, ws), client)
+        answer.status shouldBe 200
+        answer.body!!["used"].asInt() shouldBe 1
+        answer.body!!["limit"].asInt() shouldBe 2
+        answer.body!!["held"].asBoolean() shouldBe false
+        val records = outboxWhere("audit.decision.v1", "owner", client)
+        records.map { it["permission"].asText() to it["relationship"].asText() } shouldBe listOf("slots.read" to "custodian")
+    }
+
+    @Test
+    fun `a custodian token reaches nothing else, not another workspace, client or slot route`() {
+        val ws = someone()
+        val client = someone()
+        facts(ws, custodian(client, someone()), client).let {
+            it.status shouldBe 403
+            it.code shouldBe "workspace_mismatch"
+        }
+        facts(ws, custodian(client, ws), null).status shouldBe 404
+        facts(ws, custodian(someone(), ws), client).status shouldBe 404
+        getSlots(ws, custodian(client, ws), "season=$season&taxpayerId=$client").status shouldBe 404
+        setLimit(ws, 9, custodian(client, ws)).status shouldBe 403
+        facts(ws, custodian(client, ws, tier = "personal"), client).let {
+            it.status shouldBe 403
+            it.code shouldBe "tier_required"
+        }
+    }
+
+    @Test
+    fun `the facts route refuses a personal token, a delegate and a stranger's workspace claim`() {
+        val ws = someone()
+        val client = someone()
+        facts(ws, tokens.user(client), client).let {
+            it.status shouldBe 403
+            it.code shouldBe "tier_required"
+        }
+        facts(ws, tokens.delegated(client, someone(), setOf("case:read"), setOf(season)), client).status shouldBe 403
+        facts(ws, ownerOf(someone()), client).status shouldBe 404
+        facts(ws, ownerOf(ws), client).status shouldBe 200
     }
 }

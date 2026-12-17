@@ -145,6 +145,12 @@ class EventListenersConfig {
                 "insights-conversation-triage-item-changed",
                 conversation::onTriageChanged,
             ),
+            Subscription(
+                stream,
+                ConversationEvents.FEEDBACK_RATED,
+                "insights-conversation-feedback-rated",
+                conversation::onFeedbackRated,
+            ),
         )
     }
 

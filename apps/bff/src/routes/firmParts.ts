@@ -6,6 +6,7 @@ import {
   AmlCheckBody,
   AmlCheckParams,
   AmlOwnerBody,
+  BillingSettingsBody,
   IdempotencyKey,
   IfMatch,
   PaymentBody,
@@ -47,9 +48,10 @@ function send(
 }
 
 /**
- * The part routes of files, timesheets, AML files and invoices (AF11, AF23, AF24, AF31): operations of the owning
- * service that are not a move of the record's machine, so the generic routes cannot carry them. Passed through with the
- * member's token; the service decides the permission and its problems come back unchanged.
+ * The part routes of files, timesheets, AML files and invoices (AF11, AF23, AF24, AF31) and the firm's billing
+ * settings (AF40): operations of the owning service that are not a move of the record's machine, so the generic routes
+ * cannot carry them. Passed through with the member's token; the service decides the permission and its problems come
+ * back unchanged.
  */
 export function registerFirmPartRoutes(app: FastifyInstance, records: RecordProxy): void {
   registerFileAndTimeRoutes(app, records);
@@ -159,6 +161,18 @@ function registerInvoiceRoutes(app: FastifyInstance, records: RecordProxy) {
       body: body.data,
       headers: { ...key, 'if-match': ifMatch },
     };
+    return send(req, reply, records, 'billing', call);
+  });
+
+  // AF40: the firm's billing settings (payment term, overdue days, pause work on overdue clients, direct-debit notice)
+  app.get('/api/firm/v1/billing-settings', async (req, reply) =>
+    send(req, reply, records, 'billing', { method: 'GET', path: '/v1/settings', headers: {} }),
+  );
+
+  app.put('/api/firm/v1/billing-settings', async (req, reply) => {
+    const body = BillingSettingsBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const call: RecordCall = { method: 'PUT', path: '/v1/settings', body: body.data, headers: {} };
     return send(req, reply, records, 'billing', call);
   });
 

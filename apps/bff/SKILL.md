@@ -57,6 +57,7 @@ GET  /version                    → this BFF's {service, version, commit, built
 
 /api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
+/api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
 POST /api/v1/auth/login|callback|logout      → web sign-in (OIDC code flow)
@@ -401,13 +402,18 @@ shared `ActingService`; dep `accountantWorkspaces` in `buildApp`; test `test/acc
   narrowed to `{season, used, limit, held?}`; billing's 404 while `accountant.slots` is off, `workspace_not_found` and
   `tier_required` pass through.
 - **Managed clients** (flag `accountant.workspace_clients`, `client: true`; off: every client route, the switch included,
-  404 `not_found` whatever was sent): `GET` / `POST /api/v1/workspaces/{id}/clients` (`{displayName}`),
-  `POST .../clients/{taxpayerId}/invite` (`{email}`), `POST .../clients/{taxpayerId}/archive` (no body or `{}`),
-  `GET .../clients/{taxpayerId}/export`. The bodies are checked (400), then the `ManagedClients` seam answers: today
-  `NotYetManagedClients`, 501 `not_implemented` for all of them, because identity has no managed-taxpayer endpoints (AC06
-  replaces it in `server.ts` with an identity-backed implementation; the contract shapes `ManagedClient` are in bff.yaml).
-  The export cannot reuse "Download my data" with a custodian token: its parts are owner-only (`account.export` is not in
-  the custodian bundle), so AC06 decides the permission and the parts.
+  404 `not_found` whatever was sent): `GET` / `POST /api/v1/workspaces/{id}/clients` (`{displayName, email?}`),
+  `POST .../clients/{taxpayerId}/invite` (`{email}`), `POST .../clients/{taxpayerId}/archive|unarchive` (no body or `{}`),
+  `GET .../clients/{taxpayerId}/export`. The bodies are checked (400), then `IdentityManagedClients` (AC06) calls
+  identity-service's `/v1/workspaces/{id}/clients...` with the caller's own token through `callJson` (F10 wrapper; POSTs
+  are not repeated) and narrows each answer to bff.yaml's `ManagedClient` (no address ever); identity's refusals
+  (`workspace_not_found`, `client_not_found`, `permission_missing`, `tier_required`, `client_claimed`) pass through, a
+  malformed answer or no answer is 502. The export is still 501 `not_implemented`: "Download my data" cannot be reused with
+  a custodian token (`account.export` is owner-only) and the parts of a managed client's export are an open decision.
+- **Claim** (AC06, public like registration, in `ANONYMOUS_POSTS`): `POST /api/v1/auth/client-claims/accept`
+  (`{code, email, password, acceptTerms}`, strict; channel from `X-Client-Platform`) -> identity
+  `POST /v1/client-claims/accept` (`ClientClaimService`); 201 `{status: "claimed"}` (no ids), identity's 404 (also its flag
+  off) is `claim_not_found`, `account_exists`, `weak_password`, `terms_not_accepted`, `validation_failed` pass, anything else 502. Nothing of the body is logged.
 - **Switch**: `POST .../clients/{taxpayerId}/switch` (no body or `{}`, cookie session only: 409 `session_required`) runs
   the AC05 exchange (`taxpayer_id`, `workspace_id`; `exchangeCustodian` of `HttpIdentityDelegationClient`) and keeps the
   token as the session's acting context (`ActingContext.custody = {workspaceId}`, `grantId` empty), so the PV10 preHandler
@@ -455,6 +461,16 @@ shared `ActingService`; dep `accountantWorkspaces` in `buildApp`; test `test/acc
   `test/firmScreens.test.ts`, `test/firmRecords.test.ts`, `test/firmEvents.test.ts`, `test/portal.test.ts` (harness
   `test/firmHarness.ts`).
 
+## Firm templates library (AF38)
+
+`routes/firmTemplates.ts`, `schemas/firmTemplates.ts`, `services/firmTemplates.ts`: `/api/firm/v1/template-library`
+(list, create, `fields`, `uses`, `seed`, `preview`, `{id}`, versions, archive, restore, render) and
+`/api/firm/v1/jobs/{jobId}/templates/{templateId}/render|apply|draft-mail`, all passed to work-service with the
+member's token (it decides; 404 while `firm.templates` is off). The prefix is not `/templates` because that is the
+generic record route of conversation-service's message templates. `draft-mail` renders in work-service, reads the
+job for its client, and creates a draft in conversation-service (`POST /v1/mail`); `400 not_a_message` for other kinds.
+Test: `test/firmTemplates.test.ts`.
+
 ## Firm event stream (AX13 slice B)
 
 `GET /api/firm/v1/events` (`routes/firmEvents.ts`, `services/firmEvents.ts` `FirmEventHub`, `services/eventAccess.ts`,
@@ -494,7 +510,11 @@ shared `ActingService`; dep `accountantWorkspaces` in `buildApp`; test `test/acc
   group (narrowed to the access's entities; a refusal passes on); `requests/{id}/items/{itemId}/upload` → document
   `POST /v1/files` (`source: portal`, shared, this year in Europe/Sofia, request and item ids) answered as `UploadTarget`;
   `approvals/{id}` → work `POST /v1/approvals/{id}/answer` (`comment` → `question`, `If-Match` passed on); `invoices`,
-  `invoices/{id}`, `invoices/{id}/pay` → billing `/v1/portal/invoices...` (`pay` → `/checkout`); `messages` → conversation
+  `invoices/{id}`, `invoices/{id}/pay` → billing `/v1/portal/invoices...` (`pay` → `/checkout`); AF40 (`routes/portalPayments.ts`):
+  `payment-methods` (GET, POST strict `{clientId, kind}` with a client group the contact has, else 404 before billing;
+  no card data is ever accepted), `payment-methods/{id}` (DELETE), `invoices/{id}/charges` (POST strict
+  `{paymentMethodId}`, `Idempotency-Key` required, else 400) and `invoices/{id}/attempts` → billing
+  `/v1/portal/payment-methods...` and `/v1/portal/invoices/{id}/charges|attempts`; `messages` → conversation
   `/v1/messages` (the client group's chat); `documents` → document `GET /v1/files?client=`; `account` → the contact id.
   `client` (query) names the client group when the contact has several (else 400 `client_required`; not theirs: 404).
   `Idempotency-Key` is passed on when sent, else a new one is made.

@@ -22,6 +22,7 @@ import bg.taxfiller.conversation.model.RecordKinds
 import bg.taxfiller.conversation.model.RecordReads
 import bg.taxfiller.conversation.model.TriageItemKind
 import bg.taxfiller.conversation.repository.CommentStore
+import bg.taxfiller.conversation.repository.FeedbackStore
 import bg.taxfiller.conversation.repository.InboundMessages
 import bg.taxfiller.conversation.repository.MailScheduleReader
 import bg.taxfiller.conversation.repository.MailboxTokens
@@ -34,6 +35,11 @@ import bg.taxfiller.conversation.service.ClientReferences
 import bg.taxfiller.conversation.service.CommentEffects
 import bg.taxfiller.conversation.service.CommentPorts
 import bg.taxfiller.conversation.service.CommentService
+import bg.taxfiller.conversation.service.FeedbackJobEvents
+import bg.taxfiller.conversation.service.FeedbackParts
+import bg.taxfiller.conversation.service.FeedbackRequestService
+import bg.taxfiller.conversation.service.FeedbackRequests
+import bg.taxfiller.conversation.service.FeedbackService
 import bg.taxfiller.conversation.service.FirmTransactions
 import bg.taxfiller.conversation.service.InboundEffects
 import bg.taxfiller.conversation.service.InboundMailService
@@ -322,7 +328,39 @@ class ConversationConfig {
     fun chatEvents(
         events: ConversationEventRecorder,
         contacts: PortalContacts,
-    ): ChatEvents = ChatEvents(events, contacts)
+        feedback: FeedbackRequests,
+    ): ChatEvents = ChatEvents(events, contacts, feedback)
+
+    /** Client feedback (AF43): the requests for a rating, the work event that makes them and the portal's prompt and answer. */
+    @Bean
+    fun feedbackRequests(
+        store: FeedbackStore,
+        contacts: PortalContacts,
+        flags: FeatureFlags,
+        clock: Clock,
+    ): FeedbackRequests = FeedbackRequestService(store, contacts, flags, clock)
+
+    @Bean
+    fun feedbackJobEvents(
+        requests: FeedbackRequests,
+        transactions: FirmTransactions,
+    ): FeedbackJobEvents = FeedbackJobEvents(requests, transactions)
+
+    @Bean
+    fun feedbackParts(
+        flags: FeatureFlags,
+        guard: PermissionGuard,
+        sealed: SealedFields,
+        events: ConversationEventRecorder,
+        clock: Clock,
+    ): FeedbackParts = FeedbackParts(flags, guard, sealed, events, clock)
+
+    @Bean
+    fun feedbackService(
+        store: FeedbackStore,
+        parts: FeedbackParts,
+        transactions: FirmTransactions,
+    ): FeedbackService = FeedbackService(store, parts, transactions)
 
     /** `to-task`: the task's title sealed on the item and the command `work.create_task`. */
     @Bean

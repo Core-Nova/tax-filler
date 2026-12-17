@@ -6,7 +6,9 @@ import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
 import { openCheckout } from '../model/open';
+import { invoiceRow } from '../model/invoices';
 import { InvoiceDetailView, InvoicesView } from './InvoicesView';
+import { SavedPaymentSection } from './PaymentMethodsSection';
 import { PortalGate } from './PortalParts';
 
 /** The Invoices tab. */
@@ -30,7 +32,10 @@ export function InvoicesScreen() {
   );
 }
 
-/** One invoice; Pay asks the BFF for the provider's checkout address and opens it (no card data here). */
+/**
+ * One invoice; Pay asks the BFF for the provider's checkout address and opens it (no card data here). With a saved card
+ * (AF40) it can also be paid off-session, and the latest payment with a saved method is shown.
+ */
 export function InvoiceScreen({ id }: { id: string }) {
   const { api } = usePortal();
   const { lang } = useI18n();
@@ -56,12 +61,19 @@ export function InvoiceScreen({ id }: { id: string }) {
     <FirmFrame title={copyOf('portal.tab.invoices')}>
       <PortalGate load={state} name="invoice" onRetry={reload}>
         {(record) => (
-          <InvoiceDetailView
-            record={record}
-            paying={paying}
-            failed={failed}
-            onPay={() => void pay()}
-          />
+          <>
+            <InvoiceDetailView
+              record={record}
+              paying={paying}
+              failed={failed}
+              onPay={() => void pay()}
+            />
+            <SavedPaymentSection
+              invoiceId={id}
+              clientId={typeof record.data.clientId === 'string' ? record.data.clientId : undefined}
+              payable={invoiceRow(record, lang).payable}
+            />
+          </>
         )}
       </PortalGate>
     </FirmFrame>

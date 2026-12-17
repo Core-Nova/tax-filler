@@ -2,13 +2,7 @@ import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../../delegation/api/attempt';
-import {
-  type ClientsOutcome,
-  fetchAccountantWorkspaces,
-  fetchManagedClients,
-  fetchSlots,
-  switchToClient,
-} from '../api/accountantWorkspaces';
+import { fetchAccountantWorkspaces, fetchSlots, switchToClient } from '../api/accountantWorkspaces';
 import {
   type AccountantWorkspace,
   CLIENT_LANDING,
@@ -27,20 +21,17 @@ export type SlotsState =
   | { status: 'error' }
   | { status: 'ready'; slots: WorkspaceSlots };
 
-export type ClientsState = { kind: 'loading' } | ClientsOutcome;
-
 /**
  * The accountant workspace area (AC11): the workspaces, the selected one's slots for the season, and (flag
- * `accountant.workspace_clients`) its managed clients with "work on this client's return". Every load for a workspace
- * that is no longer selected is dropped.
+ * `accountant.workspace_clients`) "work on this client's return"; the client list itself is `useManagedClients`. Every
+ * load for a workspace that is no longer selected is dropped.
  */
-export function useAccountantWorkspaces(season: number, withClients: boolean) {
+export function useAccountantWorkspaces(season: number) {
   const { api, reload: reloadMe } = useAuth();
   const router = useRouter();
   const [list, setList] = useState<ListState>({ status: 'loading' });
   const [selected, setSelected] = useState<string | null>(null);
   const [slots, setSlots] = useState<SlotsState>({ status: 'loading' });
-  const [clients, setClients] = useState<ClientsState>({ kind: 'loading' });
   const [switching, setSwitching] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const current = useRef<string | null>(null);
@@ -70,22 +61,11 @@ export function useAccountantWorkspaces(season: number, withClients: boolean) {
     [api, season],
   );
 
-  const loadClients = useCallback(
-    (id: string) => {
-      setClients({ kind: 'loading' });
-      void fetchManagedClients(api, id).then((outcome) => {
-        if (current.current === id) setClients(outcome);
-      });
-    },
-    [api],
-  );
-
   useEffect(() => {
     if (!selected) return;
     setErrorCode(null);
     loadSlots(selected);
-    if (withClients) loadClients(selected);
-  }, [selected, withClients, loadSlots, loadClients]);
+  }, [selected, loadSlots]);
 
   const startWorking = useCallback(
     async (taxpayerId: string) => {
@@ -110,12 +90,10 @@ export function useAccountantWorkspaces(season: number, withClients: boolean) {
     selected,
     select: setSelected,
     slots,
-    clients,
     switching,
     errorCode,
     startWorking,
     reloadList: loadList,
-    reloadClients: () => selected && loadClients(selected),
     reloadSlots: () => selected && loadSlots(selected),
   };
 }

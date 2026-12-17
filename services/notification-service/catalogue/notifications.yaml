@@ -249,6 +249,40 @@ notices:
         body: 'An invoice you issued was not paid on time. Open it to see what to do next.',
       }
 
+  # AF40: payments with a saved method. The pre-notification of a direct-debit collection names no amount or date here
+  # (no money in notifications); the portal's invoice shows both [verify] against the SEPA pre-notification rules.
+  billing.invoice.debit_notice:
+    audience: contact
+    label: { bg: 'Предстоящо директно дебитиране', en: 'Upcoming direct debit' }
+    channels: { in_app: true, push: false, email: true, sms: false, viber: false }
+    link: /portal/invoices/{invoiceId}
+    bg:
+      {
+        title: 'Предстои събиране по директен дебит',
+        body: 'Фактура ще бъде платена от сметката ви по директен дебит. Влезте, за да видите подробностите.',
+      }
+    en:
+      {
+        title: 'A direct debit is coming up',
+        body: 'An invoice will be paid from your account by direct debit. Sign in to see the details.',
+      }
+
+  billing.invoice.payment_failed:
+    audience: contact
+    label: { bg: 'Неуспешно плащане', en: 'Payment failed' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/invoices/{invoiceId}
+    bg:
+      {
+        title: 'Плащането на фактура не успя',
+        body: 'Плащането със запазения ви метод не мина. Влезте, за да видите причината и да платите по друг начин.',
+      }
+    en:
+      {
+        title: 'An invoice payment failed',
+        body: 'The payment with your saved method did not go through. Sign in to see why and pay another way.',
+      }
+
   # O05: notices to a person's own account, from the events of identity-service, document-service and filing-service.
   # Text is generic on purpose: no document name, no accountant name, no tax year, no amount.
   account.verified:

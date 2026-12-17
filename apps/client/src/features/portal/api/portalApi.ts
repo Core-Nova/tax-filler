@@ -1,6 +1,8 @@
 import type { Api } from '../../../api/client';
 import type {
   CheckoutLink,
+  PortalFeedback,
+  PortalFeedbackPrompt,
   PortalAccount,
   PortalEntity,
   PortalHome,
@@ -44,6 +46,10 @@ export interface PortalApi {
   invoice(id: string): Promise<RecordEnvelope>;
   pay(id: string): Promise<CheckoutLink>;
   approve(id: string): Promise<RecordEnvelope>;
+  /** AF43: the rating asked for now (one a day at most) and the latest one still open to change. */
+  feedbackPrompt(): Promise<PortalFeedbackPrompt>;
+  /** AF43: rates a filed job or a firm reply (1 to 5), or changes the rating within 7 days. */
+  rateFeedback(id: string, score: number, comment?: string): Promise<PortalFeedback>;
 }
 
 const BASE = '/api/portal/v1';
@@ -138,6 +144,19 @@ export class HttpPortalApi implements PortalApi {
     return this.api.request<CheckoutLink>('POST', `${BASE}/invoices/${seg(id)}/pay`, undefined, {
       language: this.language(),
     });
+  }
+
+  feedbackPrompt() {
+    return this.read<PortalFeedbackPrompt>('/feedback/prompt');
+  }
+
+  rateFeedback(id: string, score: number, comment?: string) {
+    return this.api.request<PortalFeedback>(
+      'PUT',
+      `${BASE}/feedback/${seg(id)}`,
+      comment ? { score, comment } : { score },
+      { language: this.language() },
+    );
   }
 
   approve(id: string) {

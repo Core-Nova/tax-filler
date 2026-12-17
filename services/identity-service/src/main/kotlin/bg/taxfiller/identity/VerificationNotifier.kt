@@ -180,6 +180,39 @@ class NotifyPortalInvitationNotifier(
     }
 }
 
+/**
+ * Asks for the claim link to a managed client (AC06, template `client_claim_invitation`, params `link` and `date`, the
+ * last day the code works). Filed under the inviting workspace member's account id: the client has no account yet.
+ */
+interface ClientClaimNotifier {
+    fun requestClaim(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    )
+}
+
+class NotifyClientClaimNotifier(
+    publisher: CommandPublisher,
+    json: ObjectMapper,
+    props: IdentityProperties,
+) : ClientClaimNotifier {
+    private val sender = EmailCommandSender(publisher, json, props, "client claim email")
+
+    override fun requestClaim(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) = sender.requestAfterCommit(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+
+    companion object {
+        const val TEMPLATE = "client_claim_invitation"
+        const val REASON = "client.claim_invited"
+    }
+}
+
 /** Wiring for the email command: a lazily connecting publisher, so the service starts without NATS. */
 @Configuration
 class NotifyConfig {
@@ -224,4 +257,11 @@ class NotifyConfig {
         json: ObjectMapper,
         props: IdentityProperties,
     ): PortalInvitationNotifier = NotifyPortalInvitationNotifier(publisher, json, props)
+
+    @Bean
+    fun clientClaimNotifier(
+        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
+        json: ObjectMapper,
+        props: IdentityProperties,
+    ): ClientClaimNotifier = NotifyClientClaimNotifier(publisher, json, props)
 }

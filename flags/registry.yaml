@@ -165,10 +165,33 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF38): the templates library of work-service (task lists, checklists, messages, document-request
+  # lists; versions, archive, use on a job). Off: /v1/templates and /v1/jobs/{id}/templates answer 404. Targeting key is
+  # the firm (token `ws`). Read by work-service (WORK_FLAGS_ENABLED).
+  firm.templates:
+    description: The firm's templates library (task lists, checklists, messages and document-request lists) and using a template on a job
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX08): conversation-service as a whole; off, every /v1 route of the service answers 404 and the
   # inbound webhook takes nothing for the firm. Targeting key is the firm (token `ws`).
   firm.conversation:
     description: conversation-service (mailboxes, inbound e-mail and triage; threads, chat, firm e-mail, comments and templates in later slices) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF43): client feedback. On for a firm, a portal contact is asked for a one-tap rating (1 to 5) after
+  # a job is filed and after a firm reply, and insights-service reports satisfaction per member and per client group.
+  # Read by conversation-service (requests, portal routes) and insights-service (satisfaction reports). Targeting key
+  # is the firm.
+  firm.feedback:
+    description: Client feedback - a one-tap rating after a filed job or a firm reply, and satisfaction in the firm reports
     owner: firm
     type: boolean
     default: false
@@ -200,6 +223,30 @@ flags:
   # Targeting key is the firm (token `ws`).
   firm.billing:
     description: billing-service firm invoicing (invoices with lines, numbering, issue, credit notes, extra work and write-offs; payments in a later slice) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF40): a client group's portal contacts save a card on the payment provider's hosted page and pay the
+  # firm's invoices with it (an off-session charge). Off: billing-service's `/v1/portal/payment-methods` routes (cards)
+  # and `/v1/portal/invoices/{id}/charges` answer 404. Needs `firm.billing`. Read by billing-service
+  # (BILLING_FLAGS_ENABLED); the client shows the screens when the list answers. Targeting key is the firm.
+  billing.saved_methods:
+    description: Saved cards of a client group (provider token and display hints only) and paying the firm's invoices with them
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF40): direct-debit mandates saved on the provider's hosted page; billing-service schedules a
+  # collection of each unpaid invoice of the client group, pre-notified the firm's `debitNoticeDays` ahead, and collects
+  # it on the due date. Off: no mandate is saved and the sweep skips the firm. Needs `firm.billing`. Read by
+  # billing-service (BILLING_FLAGS_ENABLED). Targeting key is the firm.
+  billing.direct_debit:
+    description: Direct-debit mandates of a client group and collection of the firm's invoices on their due date
     owner: firm
     type: boolean
     default: false
@@ -383,8 +430,9 @@ flags:
   # the record carries its country and the workspace that holds a managed taxpayer's records, so a custodian token
   # (AC05) of that workspace may work on them and a grant is held to its countries. Off (default): records are decided
   # as before AC01 (owner and delegate on `sub`). Turn on with `identity.custodian_exchange` once managed taxpayers
-  # exist (AC06). Read by filing-service (FILING_FLAGS_ENABLED) and document-service (DOCUMENT_FLAGS_ENABLED); the
-  # targeting key is the taxpayer.
+  # exist (AC06). Also lets that custodian open the managed taxpayer's case in filing-service (`case.create` with the
+  # workspace's slots from billing, AC06). Read by filing-service (FILING_FLAGS_ENABLED) and document-service
+  # (DOCUMENT_FLAGS_ENABLED); the targeting key is the taxpayer.
   accountant.taxpayer_access:
     description: Decide cases and documents by the taxpayer's tenancy (custodian workspace, the grant's countries)
     owner: accountant
@@ -393,16 +441,31 @@ flags:
     client: false
     removeBy: '2027-09-30'
 
-  # AC10 managed clients of an accountant workspace in the BFF (`/api/v1/workspaces/{id}/clients...`: list, create,
-  # invite, archive, export, and the custodian switch). Off (default): those routes answer 404. On: the switch runs the
-  # AC05 custodian exchange (identity also needs `identity.custodian_exchange`), the others answer 501 until AC06 adds
-  # managed taxpayers. `client: true` so the AC11 screens show the client list only when it is on.
+  # AC10/AC06 managed clients of an accountant workspace. BFF (`/api/v1/workspaces/{id}/clients...`: list, create,
+  # invite, archive, export, and the custodian switch) and identity-service (AC06: `/v1/workspaces/{id}/clients...` and
+  # the claim by sign-up `/v1/client-claims/accept`, read from IDENTITY_FLAGS_ENABLED, not targeted). Off (default): those
+  # routes answer 404. On: the switch runs the AC05 custodian exchange (identity also needs `identity.custodian_exchange`);
+  # the export still answers 501. `client: true` so the AC11 screens show the client list only when it is on.
   accountant.workspace_clients:
     description: Managed clients of an accountant workspace in the app (list, create, invite, switch, export)
     owner: accountant
     type: boolean
     default: false
     client: true
+    removeBy: '2027-09-30'
+
+  # AC09 per-taxpayer data keys (envelope encryption). On for a taxpayer (targeting key = the taxpayer id):
+  # filing-service seals new personal values with the taxpayer's own data key and its re-seal job moves older values
+  # there; document-service seals new originals and page images with the taxpayer's key under taxpayers/<id>/. Off
+  # (default): the service-wide field key and the old object layout, as before. Reading never depends on the flag.
+  # Switch it on only after every pod of both services runs a release that reads the new format. Read by filing-service
+  # (FILING_FLAGS_ENABLED) and document-service (DOCUMENT_FLAGS_ENABLED).
+  privacy.taxpayer_keys:
+    description: Seal a taxpayer's personal values and stored documents with the taxpayer's own data key (crypto-shred on erasure)
+    owner: accountant
+    type: boolean
+    default: false
+    client: false
     removeBy: '2027-09-30'
 
   # Country flags of the pack registry (CY07), one per country: `jurisdiction.<cc>_enabled` (flag keys are lower case

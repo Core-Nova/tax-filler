@@ -15,141 +15,146 @@ classify:
   margin: 0.15
   form_number: null
   title_phrases:
-    - "Годишна данъчна декларация по чл. 50 ЗДДФЛ"
-    - "Подготвено, не е подадено в НАП"
+    - 'Годишна данъчна декларация по чл. 50 ЗДДФЛ'
+    - 'Подготвено, не е подадено в НАП'
   negative_phrases:
-    - "СЛУЖЕБНА БЕЛЕЖКА"
-    - "СПРАВКА ЗА ДОХОДИТЕ"
+    - 'СЛУЖЕБНА БЕЛЕЖКА'
+    - 'СПРАВКА ЗА ДОХОДИТЕ'
   anchors:
-    - { text: "Данъчна година", zone: top }
-    - { text: "Версия на правилата", zone: top }
-    - { text: "Обща годишна данъчна основа", zone: middle }
+    - { text: 'Данъчна година', zone: top }
+    - { text: 'Версия на правилата', zone: top }
+    - { text: 'Обща годишна данъчна основа', zone: middle }
 
 fields:
   tax_year:
-    anchor: "Данъчна година"
+    anchor: 'Данъчна година'
     region: right_of
     type: year
-    ocr: { psm: 7, whitelist: "0123456789" }
+    ocr: { psm: 7, whitelist: '0123456789' }
     required: true
   currency:
-    anchor: "Валута"
+    anchor: 'Валута'
     region: right_of
     type: text
     pattern: '\b(?:EUR|BGN)\b'
     required: true
   rule_pack:
-    anchor: "Версия на правилата"
+    anchor: 'Версия на правилата'
     region: right_of
     type: text
     pattern: '\d{4}\.\d+\.\d+'
   # Part IV, rows 1 to 12 (main.IV.*)
   iv_total_base:
-    anchor: "Сума от годишните данъчни основи по чл. 17 от ЗДДФЛ"
+    anchor: 'Сума от годишните данъчни основи по чл. 17 от ЗДДФЛ'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   iv_reliefs_total:
-    anchor: "Общ размер на данъчните облекчения"
+    anchor: 'Общ размер на данъчните облекчения'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   iv_taxable_base:
-    anchor: "Обща годишна данъчна основа"
+    anchor: 'Обща годишна данъчна основа'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   iv_tax_due:
-    anchor: "Данък върху общата годишна данъчна основа"
+    anchor: 'Данък върху общата годишна данъчна основа'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   iv_tax_withheld:
-    anchor: "Данъци, подлежащи на приспадане"
+    anchor: 'Данъци, подлежащи на приспадане'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   iv_tax_after_deductions:
     # the label wraps after "(може да е": the amount is the end of the first line, far right of the words before it
-    anchor: "Данък, намален със сумите по ред 5 и ред 6 (може да е"
+    anchor: 'Данък, намален със сумите по ред 5 и ред 6 (може да е'
     region: right_of
     max_gap: 0.5
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   iv_to_pay:
-    anchor: "Дължим данък за довнасяне"
+    anchor: 'Дължим данък за довнасяне'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   iv_to_pay_after_discount:
-    anchor: "Дължим данък за довнасяне, намален с отстъпката"
+    anchor: 'Дължим данък за довнасяне, намален с отстъпката'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   iv_to_refund:
-    anchor: "Надвнесен данък"
+    anchor: 'Надвнесен данък'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
     required: true
   # Appendix 1 (employment income)
   app1_total_income:
-    anchor: "Придобит облагаем доход от трудови правоотношения, общо"
+    anchor: 'Придобит облагаем доход от трудови правоотношения, общо'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   app1_tax_withheld:
-    anchor: "Част III, ред 1: общ размер на удържания данък от работодателя"
+    anchor: 'Част III, ред 1: общ размер на удържания данък от работодателя'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   # Appendix 3 (other business income, the freelancer)
   app3_income_25:
-    anchor: "Част II, ред 1, к. 8: придобит доход с кодове 306 и 307"
+    anchor: 'Част II, ред 1, к. 8: придобит доход с кодове 306 и 307'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   app3_expenses_25:
-    anchor: "Част II, ред 4, к. 8: разходи за дейността (25 на сто от ред 3)"
+    anchor: 'Част II, ред 4, к. 8: разходи за дейността (25 на сто от ред 3)'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   app3_taxable_total:
-    anchor: "Част II, ред 6: общ размер на облагаемия доход"
+    anchor: 'Част II, ред 6: общ размер на облагаемия доход'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   app3_tax_base:
-    anchor: "Част II, ред 10: годишна данъчна основа за доходите от друга"
+    anchor: 'Част II, ред 10: годишна данъчна основа за доходите от друга'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   # Appendix 4 (rent)
   app4_gross_rent:
-    anchor: "Брутен размер на дохода от наем"
+    anchor: 'Брутен размер на дохода от наем'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   app4_taxable_total:
-    anchor: "Общо облагаем доход"
+    anchor: 'Общо облагаем доход'
     region: right_of
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
   # Appendix 10 (reliefs)
   app10_children_allowed:
     # the label wraps after "се намалява"
-    anchor: "Част IX, ред 7, к. 4: облекчение за деца, с което се намалява"
+    anchor: 'Част IX, ред 7, к. 4: облекчение за деца, с което се намалява'
     region: right_of
     max_gap: 0.5
     type: money
-    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    ocr: { psm: 7, whitelist: '0123456789 ,.-' }
 
 checks:
   # the printed arithmetic of Part IV: the total base less the reliefs is the base the tax is computed on
-  - { name: base_less_reliefs, expr: "iv_taxable_base == iv_total_base - iv_reliefs_total", tolerance: 0.01, on_fail: flag }
+  - {
+      name: base_less_reliefs,
+      expr: 'iv_taxable_base == iv_total_base - iv_reliefs_total',
+      tolerance: 0.01,
+      on_fail: flag,
+    }

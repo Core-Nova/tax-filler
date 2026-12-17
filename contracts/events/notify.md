@@ -66,6 +66,7 @@ in a template or in `reason`.
 | `break_glass_opened` | `date`, `link` | identity-service, `POST /v1/admin/break-glass/{id}/token` (PV13): a support member opened the user's data in an approved break-glass session; `link` to `<web app>/data-access`; `reason` `breakglass.opened`; no ticket, reason or staff name in the message |
 | `firm_invitation` | `link`, `date` | identity-service, `POST /v1/invites` (AX04): link to `<web app>/firm/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting member's id (the invited person may have no account yet); `reason` `firm.invited` |
 | `portal_invitation` | `link`, `date` | identity-service, `POST /v1/contact-invites` (asked by practice-service): link to `<web app>/portal/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting member's id (the contact may have no account yet); `reason` `portal.invited` |
+| `client_claim_invitation` | `link`, `date` | identity-service, `POST /v1/workspaces/{id}/clients/{taxpayerId}/invite` (AC06): link to `<web app>/claim?code=...` where the managed taxpayer signs up with the contact address and the account becomes theirs; `date` the last day the code works (7 days, single use, a new invite replaces it); `recipient.userId` is the inviting member's id (the client has no account yet); `reason` `client.claim_invited` |
 
 ## Outcomes
 

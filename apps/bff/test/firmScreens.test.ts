@@ -264,7 +264,12 @@ describe('composed screens: triage, planner, reports, search, firm', () => {
     const row = { clientId: CLIENT, openRequests: 2, waitingSince: '2026-12-01', waitingDays: 16 };
     ctx.upstream.answers['insights GET /v1/reports/documents-waiting'] = {
       status: 200,
-      body: { name: 'documents-waiting', asOf: today.asOf, rows: [row], totals: { clients: '1', requests: '2' } },
+      body: {
+        name: 'documents-waiting',
+        asOf: today.asOf,
+        rows: [row],
+        totals: { clients: '1', requests: '2' },
+      },
     };
     const ok = await get('/api/firm/v1/reports/documents-waiting?client=' + CLIENT);
     expect(ok.json().sections).toEqual([
@@ -363,5 +368,33 @@ describe('composed screens: search and firm settings', () => {
       body: { timezone: 'Europe/Sofia' },
       headers: { 'if-match': '"3"', 'content-type': 'application/merge-patch+json' },
     });
+  });
+});
+
+describe('composed screens: satisfaction reports (AF43)', () => {
+  it('reports (AF43): the satisfaction reports pass through, the flag-off 404 comes back as it is', async () => {
+    ctx = await firmApp();
+    const row = { memberId: MEMBER, ratings: 3, average: '4.33', positive: 2, negative: 0 };
+    ctx.upstream.answers['insights GET /v1/reports/satisfaction-by-member'] = {
+      status: 200,
+      body: {
+        name: 'satisfaction-by-member',
+        asOf: today.asOf,
+        rows: [row],
+        totals: { ratings: '3', average: '4.33' },
+      },
+    };
+    const ok = await get(
+      '/api/firm/v1/reports/satisfaction-by-member?from=2026-12-01&to=2026-12-31',
+    );
+    expect(ok.json().sections).toEqual([
+      { key: 'rows', count: 1, items: [row] },
+      { key: 'totals', items: [{ ratings: '3', average: '4.33' }] },
+    ]);
+    ctx.upstream.answers['insights GET /v1/reports/satisfaction-by-client'] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    expect((await get('/api/firm/v1/reports/satisfaction-by-client')).statusCode).toBe(404);
   });
 });

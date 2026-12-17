@@ -31,6 +31,9 @@ fun interface FeatureFlags {
     companion object {
         /** The flag the whole service sits behind; off, every `/v1` route answers 404. */
         const val CONVERSATION = "firm.conversation"
+
+        /** Client feedback (AF43): ratings after a filed job or a firm reply; off, no request is made and its routes answer 404. */
+        const val FEEDBACK = "firm.feedback"
     }
 }
 

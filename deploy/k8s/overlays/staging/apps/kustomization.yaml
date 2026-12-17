@@ -151,6 +151,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/BILLING_URL",
+          "value": "http://billing-service.taxfiller-staging.svc:8096"
+        },
+        {
+          "op": "replace",
           "path": "/data/TAXFILLER_FILING_NATSURL",
           "value": "nats://nats.taxfiller-staging-data.svc:4222"
         }

@@ -51,6 +51,8 @@ tags:
     description: Message templates and snippets
   - name: comments
     description: Team comments on any record
+  - name: feedback
+    description: Client feedback, a portal contact's one-tap rating (AF43)
   - name: inbound
     description: Provider webhook
   - name: operations
@@ -1215,6 +1217,57 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/feedback/prompt:
+    get:
+      tags: [feedback]
+      operationId: getFeedbackPrompt
+      summary: The rating the portal contact is asked for now
+      description: |
+        For a portal contact, behind the flag `firm.feedback` (off: 404). `pending` is the one unanswered request shown today:
+        at most one prompt per contact per day (the same one when asked again the same day; none once it is answered or
+        after the 14 days a request stays open). `recent` is the latest answer still open to change (7 days after it was
+        first given). A request is made for each contact of the client group when a job is filed, and when a firm member
+        writes in the client's chat (at most one unanswered reply request a day); never sent as e-mail.
+      x-permission: portal.read
+      responses:
+        '200':
+          description: The prompt (both members may be null)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeedbackPrompt' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/feedback/{id}:
+    put:
+      tags: [feedback]
+      operationId: rateFeedback
+      summary: Rate a filed job or a firm reply (1 to 5), or change the rating
+      description: |
+        Only the contact the request was made for (another is 404). The score may be changed, with the comment, for 7 days
+        after it was first given (409 `feedback_closed` after). A new or changed score is announced as
+        `conversation.feedback.rated.v1` (ids and the score, never the comment). The comment is sealed at rest.
+      x-permission: portal.message
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackInput' }
+      responses:
+        '200':
+          description: The request with its answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Feedback' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/inbound/{mailboxToken}:
     post:
       tags: [inbound]
@@ -1756,6 +1809,31 @@ components:
             status:
               properties:
                 key: { enum: [open, archived] }
+    FeedbackInput:
+      type: object
+      required: [score]
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 500, description: Optional; personal data, sealed at rest and never in an event }
+    Feedback:
+      type: object
+      description: One request for a rating and its answer (AF43)
+      required: [id, kind, subjectId, clientId, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [job, message], description: A filed job, or a firm member's reply in the client chat }
+        subjectId: { type: string, format: uuid, description: The job or the message }
+        clientId: { type: string, format: uuid }
+        requestedAt: { type: string, format: date-time }
+        score: { type: integer, minimum: 1, maximum: 5, description: Absent until rated }
+        comment: { type: string, maxLength: 500, description: The contact's own comment, when there is one }
+        changeableUntil: { type: string, format: date-time, description: Seven days after the first rating; absent until rated }
+    FeedbackPrompt:
+      type: object
+      required: [pending, recent]
+      properties:
+        pending: { oneOf: [{ $ref: '#/components/schemas/Feedback' }, { type: 'null' }] }
+        recent: { oneOf: [{ $ref: '#/components/schemas/Feedback' }, { type: 'null' }] }
     Message:
       description: A message record
       allOf:

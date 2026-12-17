@@ -46,6 +46,7 @@ from docscan.pipeline import ScanError, ScanResult, scan
 
 from .api.bus import Bus
 from .api.config import Settings
+from .api.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
 from .api.db import FINAL_STATUSES, Database
 from .api.logs import configure as configure_logging
 from .api.logs import ctx
@@ -53,7 +54,7 @@ from .api.service import requeue_if_stuck, template_set_version
 from .api.storage import ObjectMissingError, Storage
 from .metrics import serve_metrics
 from .pagepng import array_to_png
-from .retention import cleanup_stale_uploads, delete_user_documents
+from .retention import cleanup_export_copies, cleanup_stale_uploads, delete_user_documents
 from .sandbox import ScanKilled, ScanSandbox
 
 log = logging.getLogger("docscan.worker")
@@ -91,6 +92,9 @@ class Worker:
             store.enable(settings.flags_enabled_keys)
             flags = store
         self.flags = flags
+        # AC09: originals and page images through the taxpayer's data key
+        self.keys = build_taxpayer_keys(settings, db)
+        self.objects = SealedObjects(storage, self.keys)
         self.sandbox = sandbox
         self.scan_fn = sandbox.scan if sandbox is not None else scan_fn
         self.backoff_base = backoff_base
@@ -198,6 +202,9 @@ class Worker:
                 )
                 if n:
                     log.info("stale uploads removed", extra=ctx(count=n))
+                await to_thread.run_sync(
+                    cleanup_export_copies, self.storage, 2 * self.s.export_url_ttl
+                )
             except Exception as exc:
                 log.error("cleanup failed", extra=ctx(error=type(exc).__name__))
             await asyncio.sleep(600)
@@ -281,8 +288,8 @@ class Worker:
             return "redelivered"
         await to_thread.run_sync(self.db.transition, doc["id"], "reading")
         try:
-            data = await to_thread.run_sync(self.storage.get, doc["storage_key"])
-        except ObjectMissingError:
+            data = await to_thread.run_sync(self.objects.read, doc)
+        except (ObjectMissingError, DataKeyError):
             await self._fail(doc, "object_missing", tsv)
             return "failed"
         t0 = asyncio.get_running_loop().time()
@@ -344,7 +351,7 @@ class Worker:
     def _store_pages(self, doc: dict[str, Any], result: ScanResult) -> None:
         pngs = result.page_pngs or [array_to_png(p) for p in result.prepared_pages]
         for i, png in enumerate(pngs):
-            self.storage.put(self.storage.page_key(doc["storage_key"], i), png, "image/png")
+            self.objects.write(doc, f"page/{i}", png, "image/png")
 
     # ------------------------------------------------------------------ outcomes
     async def _fail(self, doc: dict[str, Any], reason: str, tsv: str) -> None:
@@ -377,7 +384,7 @@ class Worker:
                 failure_reason=UNREADABLE_FILE,
             )
         )
-        prefix = self.storage.document_prefix(doc["owner_id"], doc["id"])
+        prefix = self.storage.object_prefix(doc["storage_key"])
         try:
             await to_thread.run_sync(self.storage.delete_prefix, prefix)
         except Exception as err:  # the retention cleanup removes what is left
@@ -450,6 +457,8 @@ class Worker:
             return
         try:
             n = await to_thread.run_sync(delete_user_documents, self.db, self.storage, user_id)
+            # AC09: the taxpayer's data key goes too (crypto-shred: any copy left is unreadable)
+            await to_thread.run_sync(self.keys.shred, user_id, "user_deleted")
         except Exception as exc:
             log.error("user deletion failed", extra=ctx(error=type(exc).__name__))
             await msg.nak(delay=5)

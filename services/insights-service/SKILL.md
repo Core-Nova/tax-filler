@@ -93,8 +93,9 @@ unknown name 404). Every report leaves out clients the caller may not see, like 
 | `deadlines-upcoming`| AF26: open jobs due from today to 30 days ahead (no period)                                                |
 | `documents-waiting` | AF26: per client group, document requests sent and not completed since (`request_fact`, from `work.request.sent/completed.v1`), oldest sending and days waiting (no period) |
 | `response-times`    | AF26: per assignee, triage items done in the period (`triage_fact`): average and median hours from arrival to done, and items still assigned |
+| `satisfaction-by-member` / `satisfaction-by-client` | AF43, behind `firm.feedback` (404 while off for the firm): the 1 to 5 ratings clients gave in the period (`feedback_fact`, V6, from `conversation.feedback.rated.v1`, the newest `rated_at` per `feedbackId` wins), per member (the job's preparer or the reply's author) or per client group: ratings, average (two places), good (4 or 5), poor (1 or 2). Ids and scores only, never a comment |
 
-**Own rows only (AF26).** `workload`, `utilisation`, `deadlines`, `overdue-work` and `response-times` name members: a role
+**Own rows only (AF26, AF43).** `workload`, `utilisation`, `deadlines`, `overdue-work`, `response-times` and the two satisfaction reports name members: a role
 holding `firm.manage` (partner) reads everyone, any other role only its own rows (the member filter is narrowed to the
 caller; asking for another member is 403 `permission_missing`). Response time ends at "done": no reply event exists yet.
 

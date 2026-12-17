@@ -136,6 +136,17 @@ data class TriageSnapshot(
     val at: Instant,
 )
 
+/** A client's rating (1 to 5) of a filed job or a firm reply, for [memberId] (the preparer or the author; null when none). */
+data class FeedbackSnapshot(
+    val firmId: UUID,
+    val feedbackId: UUID,
+    val clientId: UUID,
+    val memberId: String?,
+    val kind: String,
+    val score: Int,
+    val at: Instant,
+)
+
 /** The codes the read models keep. */
 object FactCodes {
     const val INVOICE_ISSUED = "issued"

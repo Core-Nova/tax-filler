@@ -5,6 +5,7 @@ import bg.taxfiller.insights.mapper.ReportDtoMapper
 import bg.taxfiller.insights.mapper.TodayDtoMapper
 import bg.taxfiller.insights.model.BearerTokenSource
 import bg.taxfiller.insights.model.BillingTotals
+import bg.taxfiller.insights.model.FeatureFlags
 import bg.taxfiller.insights.model.TodaySettings
 import bg.taxfiller.insights.repository.FactRepository
 import bg.taxfiller.insights.repository.JdbcFactRepository
@@ -58,7 +59,10 @@ class InsightsConfig {
         )
 
     @Bean
-    fun firmPermissions(guard: PermissionGuard): FirmPermissions = FirmPermissions(guard)
+    fun firmPermissions(
+        guard: PermissionGuard,
+        flags: FeatureFlags,
+    ): FirmPermissions = FirmPermissions(guard, flags)
 
     @Bean
     fun todayService(

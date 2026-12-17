@@ -4,6 +4,7 @@ import bg.taxfiller.identity.entity.DeletableAccountEntity
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.DeletionRequester
 import bg.taxfiller.identity.repository.AccountErasureRepository
+import bg.taxfiller.identity.repository.ManagedClientRepository
 import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ForbiddenException
@@ -23,6 +24,9 @@ import java.time.Instant
  * confirmation, or, for an account without a password, a fresh Google sign-in of its linked Google account recorded by
  * [AccountReauthenticationService] from the same session; never a delegate. One transaction turns the account into a tombstone, removes everything
  * hanging off it, ends its delegation grants and writes `user.deleted` to the outbox; then every session of the account is ended.
+ * While the person's own workspace holds managed clients that never claimed their account (archived ones included), the
+ * deletion is refused with 409 `workspace_holds_clients` (AC06): the clients' records are not the accountant's to erase,
+ * and they can neither be handed over nor deleted yet.
  */
 @Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
@@ -33,6 +37,7 @@ class AccountDeletionService(
     private val events: UserEventRecorder,
     private val sessions: UserSessions,
     private val grants: DelegationGrantService,
+    private val managedClients: ManagedClientRepository,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(AccountDeletionService::class.java)
@@ -54,6 +59,10 @@ class AccountDeletionService(
             throw ProblemException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts", "Try again later")
         }
         confirmPerson(requester, account, password)
+        // AC06 (A-AC-03d): a workspace's managed clients are not the owner's to erase, and there is no transfer yet
+        if (managedClients.unclaimedInOwnWorkspace(account.id) > 0) {
+            throw ConflictException("workspace_holds_clients", "Your workspace still holds clients")
+        }
         if (!accounts.markDeleted(account.id, now)) throw ConflictException("already_deleted", "This account is already deleted")
         accounts.deleteDependents(account.id)
         events.userDeleted(account.id, now)

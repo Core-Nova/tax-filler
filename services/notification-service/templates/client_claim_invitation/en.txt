@@ -1,0 +1,7 @@
+Hello,
+
+your accountant on Tax Filler prepares your tax return. You can have your own account with this data: open the link and create an account with this address. The data stays as it is, and your accountant gets access you can withdraw at any time:
+
+{{link}}
+
+The link is valid until {{date}} inclusive and can be used once. If you did not expect this message, ignore it.

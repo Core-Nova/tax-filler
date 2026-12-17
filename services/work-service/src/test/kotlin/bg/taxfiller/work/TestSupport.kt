@@ -53,7 +53,7 @@ const val RELAY_OFF = "taxfiller.work.outbox.relay-enabled=false"
 const val WORK_ON = "taxfiller.work.flags.enabled=firm.work"
 
 /** `firm.work` and deadline generation from rule packs on (the generation reads [FakeDeadlineSource]). */
-const val WORK_AND_DEADLINES_ON = "taxfiller.work.flags.enabled=firm.work,firm.deadline_generation"
+const val WORK_AND_DEADLINES_ON = "taxfiller.work.flags.enabled=firm.work,firm.deadline_generation,firm.templates"
 const val SWEEP_OFF = "taxfiller.work.automations.sweep-enabled=false"
 
 /** Stands in for tax-engine's rule packs: the deadlines a test sets for a year (none by default). */

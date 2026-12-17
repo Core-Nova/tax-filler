@@ -5,7 +5,8 @@ The firm invoicing module (AX10): a firm's invoices to its client groups with li
 instead of edits, extra work and write-offs, on the record pattern of [libs/records](../../libs/records/README.md);
 issuing tells work-service to move the billed filed jobs to `invoiced`. Payments recorded by hand or reported by the
 payment provider's signed webhook, the portal's invoices and checkout (a fake provider until a real one is chosen),
-reminders, an hourly overdue sweep and the firm's billing settings, including "pause on overdue" that work-service
+reminders, an hourly overdue sweep, saved cards and direct-debit mandates with off-session charges and scheduled
+collections (AF40, behind flags) and the firm's billing settings, including "pause on overdue" that work-service
 follows; the platform's own checkout for taxpayers is a later module. The invoice rules are `[verify]`
 until checked against ЗДДС. Contract: [openapi/billing.yaml](../../contracts/openapi/billing.yaml); rules and what is
 built: [SKILL.md](SKILL.md).
@@ -40,6 +41,7 @@ the webhook is signed with a made-up key.
 | `BILLING_PAYMENT_TERM_DAYS`                                | `14`                                                                  | Default days from issue to due (a firm's own setting wins)                     |
 | `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                | Provider of the portal's checkouts (only `fake`: no money moves)               |
 | `BILLING_FAKE_CHECKOUT_URL`                                | `https://pay.taxfiller.localhost/checkout`                            | Where the fake provider's checkout pages live                                  |
+| `BILLING_FAKE_SETUP_URL`                                   | `https://pay.taxfiller.localhost/setup`                               | Where the fake provider's pages to save a card or mandate live (AF40)          |
 | `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                 | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call       |
 | `BILLING_SWEEP_ENABLED`                                    | `true`                                                                | The hourly overdue sweep                                                       |
 | `BILLING_IDENTITY_URL`                                     | `http://localhost:8081`                                               | identity-service, asked who belongs to a workspace (client slots, AC08)        |
@@ -49,12 +51,13 @@ the webhook is signed with a made-up key.
 ## Layout
 
 `controller/` (`InvoiceController`, `ExtraWorkController`, `PaymentController`, `PortalInvoiceController`,
-`PaymentWebhookController`, `SettingsController`, `RecordEndpoints`, `RequestProblems`), `service/` (query, command,
+`PaymentWebhookController`, `SavedMethodController`, `SettingsController`, `RecordEndpoints`, `RequestProblems`), `service/` (query, command,
 transition, the record loader, `InvoiceRules`, `InvoiceLines`, `InvoiceIssuing`, `ExtraWorkRules`, `ExtraWorkBilling`,
 `InvoiceSettlement`, `PaymentService`, `PortalInvoiceService`, `PaymentWebhookService`, `OverdueSweepService`,
+`SavedMethodService`, `SavedMethodCharges`, `SavedMethodNotices`, `DirectDebitSweepService`,
 `BillingSettingsService`, client references, the access projection), `repository/` (`JdbcRecordRepository`, the number
-series, `JdbcPaymentRepository`, `JdbcSettingsRepository`, `JdbcPortalRepository`), `client/` (`HttpEngagementFees`,
-`FakePaymentProvider`, `HmacWebhookSignature`), `entity/`, `dto/`, `model/` (record kinds and state machines, caller,
+series, `JdbcPaymentRepository`, `JdbcSettingsRepository`, `JdbcPortalRepository`, `JdbcSavedMethodRepository`), `client/` (`HttpEngagementFees`,
+`FakePaymentProvider`, `FakeNotices`, `HmacWebhookSignature`), `entity/`, `dto/`, `model/` (record kinds and state machines, caller,
 ports, payments, `InvoiceMath`, `InvoicePolicy`, problems), `mapper/`, `event/` (outbox events, consumers, relay and
 sweep timers), `config/`.
-Migrations in `src/main/resources/db/migration`.
+Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`).

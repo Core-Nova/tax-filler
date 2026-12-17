@@ -3,8 +3,10 @@ package bg.taxfiller.conversation.config
 import bg.taxfiller.conversation.mapper.RecordRowMapper
 import bg.taxfiller.conversation.model.ActiveFirmSource
 import bg.taxfiller.conversation.repository.CommentStore
+import bg.taxfiller.conversation.repository.FeedbackStore
 import bg.taxfiller.conversation.repository.InboundMessages
 import bg.taxfiller.conversation.repository.JdbcCommentStore
+import bg.taxfiller.conversation.repository.JdbcFeedbackStore
 import bg.taxfiller.conversation.repository.JdbcInboundMessages
 import bg.taxfiller.conversation.repository.JdbcMailScheduleReader
 import bg.taxfiller.conversation.repository.JdbcMailboxTokens
@@ -127,6 +129,9 @@ class RecordsConfig {
 
     @Bean
     fun commentStore(jdbc: JdbcClient): CommentStore = JdbcCommentStore(jdbc)
+
+    @Bean
+    fun feedbackStore(jdbc: JdbcClient): FeedbackStore = JdbcFeedbackStore(jdbc)
 
     @Bean
     fun mailScheduleReader(jdbc: JdbcClient): MailScheduleReader = JdbcMailScheduleReader(jdbc)

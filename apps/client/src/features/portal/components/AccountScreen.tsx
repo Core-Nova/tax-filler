@@ -7,6 +7,7 @@ import { useCopy } from '../../firm/hooks/useCopy';
 import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
+import { PaymentMethodsSection } from './PaymentMethodsSection';
 import { ComingSoon, PortalGate } from './PortalParts';
 
 function Row({ label, value }: { label: string; value: string | undefined }) {
@@ -22,7 +23,10 @@ function Row({ label, value }: { label: string; value: string | undefined }) {
   );
 }
 
-/** The Account tab: who is signed in, the firm, the entities, language and sign out; colleagues come later. */
+/**
+ * The Account tab: who is signed in, the firm, the entities, the saved payment methods (AF40), language and sign out;
+ * colleagues come later.
+ */
 export function AccountScreen() {
   const { api, entities } = usePortal();
   const { signOut } = useAuth();
@@ -45,6 +49,7 @@ export function AccountScreen() {
           </Card>
         )}
       </PortalGate>
+      <PaymentMethodsSection />
       <WorkspaceSwitcher />
       <ComingSoon name="colleagues" />
       <SecondaryButton testID="language" label={t('lang.switch')} onPress={toggle} />

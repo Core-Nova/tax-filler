@@ -18,6 +18,7 @@ data class BillingProperties(
     val invoices: Invoices = Invoices(),
     val payments: Payments = Payments(),
     val sweep: Sweep = Sweep(),
+    val directDebit: DirectDebit = DirectDebit(),
     /** identity-service, asked who belongs to a workspace (`GET /v1/workspaces/{id}` with the caller's token). */
     val identityUrl: String = "http://localhost:8081",
     val slots: Slots = Slots(),
@@ -31,6 +32,8 @@ data class BillingProperties(
         val provider: String = "fake",
         /** Where the fake provider's checkout pages live (development only). */
         val fakeCheckoutUrl: String = "https://pay.taxfiller.localhost/checkout",
+        /** Where the fake provider's pages that save a card or a direct-debit mandate live (development only, AF40). */
+        val fakeSetupUrl: String = "https://pay.taxfiller.localhost/setup",
         /** HMAC-SHA256 key shared with the provider (`X-Signature`). Empty refuses every webhook call. Never logged. */
         val webhookSecret: String = "",
         /** The largest webhook body taken (64 KiB). */
@@ -39,6 +42,12 @@ data class BillingProperties(
         val maxSkewSeconds: Long = 300,
         /** How long an open checkout of the same invoice and amount is handed out again. */
         val checkoutReuseMinutes: Long = 30,
+    )
+
+    /** The direct-debit sweep (AF40): how often it runs and how many firms one pass takes. Runs with the overdue sweep. */
+    data class DirectDebit(
+        val intervalMs: Long = 3_600_000,
+        val batchSize: Int = 100,
     )
 
     /** Client slots (AC08): how long the cached counter and a confirmed workspace membership are trusted. */

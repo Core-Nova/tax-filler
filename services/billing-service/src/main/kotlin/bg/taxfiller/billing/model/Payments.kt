@@ -11,9 +11,12 @@ object PaymentSources {
     const val PROVIDER = "provider"
 }
 
-/** How a payment was made (the contract's `method`); a provider payment is `card`. */
+/** How a payment was made (the contract's `method`); a provider payment is `card`, a collection `direct_debit`. */
 object PaymentMethods {
     const val CARD = "card"
+
+    /** Only the provider reports it (a direct-debit collection, AF40); a member records the others. */
+    const val DIRECT_DEBIT = "direct_debit"
     val ALL = setOf("bank_transfer", "cash", CARD, "other")
 }
 
@@ -97,19 +100,50 @@ data class CheckoutStart(
     val url: String,
 )
 
-/** A provider event as its adapter reads it: only [ProviderNotice.SUCCEEDED] records a payment. */
-data class ProviderNotice(
-    val eventId: String,
-    val type: String,
+/**
+ * A provider event as its adapter reads it, by what it names: a checkout ([CheckoutNotice]), a method being saved
+ * ([SetupNotice]) or a payment with a saved method ([ChargeNotice]).
+ */
+sealed interface ProviderNotice {
+    val eventId: String
+    val type: String
+
+    companion object {
+        /** A checkout was paid: the only checkout event that records a payment. */
+        const val SUCCEEDED = "payment.succeeded"
+        const val SETUP_SUCCEEDED = "setup.succeeded"
+        const val SETUP_FAILED = "setup.failed"
+        const val CHARGE_SUCCEEDED = "charge.succeeded"
+        const val CHARGE_FAILED = "charge.failed"
+    }
+}
+
+/** A checkout's event: only [ProviderNotice.SUCCEEDED] records a payment. */
+data class CheckoutNotice(
+    override val eventId: String,
+    override val type: String,
     val checkoutId: UUID,
     val amount: BigDecimal,
     val currency: String,
     val paidAt: Instant,
-) {
-    companion object {
-        const val SUCCEEDED = "payment.succeeded"
-    }
-}
+) : ProviderNotice
+
+/** A method's setup: [setupId] is our method id; [details] come with `setup.succeeded`. */
+data class SetupNotice(
+    override val eventId: String,
+    override val type: String,
+    val setupId: UUID,
+    val details: MethodDetails?,
+) : ProviderNotice
+
+/** A charge's or collection's outcome: [chargeId] is our attempt id; [failureCode] comes with `charge.failed`. */
+data class ChargeNotice(
+    override val eventId: String,
+    override val type: String,
+    val chargeId: UUID,
+    val at: Instant,
+    val failureCode: String?,
+) : ProviderNotice
 
 /**
  * A payment service provider: opens hosted checkouts (card data never reaches this service), checks the signature of
@@ -121,6 +155,18 @@ interface PaymentProvider {
 
     /** Opens a checkout; [ProviderUnavailableException] when the provider cannot be reached. */
     fun startCheckout(request: CheckoutRequest): CheckoutStart
+
+    /** Opens the hosted page that saves a card or a direct-debit mandate (AF40); [ProviderUnavailableException] as above. */
+    fun startSetup(request: SetupRequest): SetupStart
+
+    /**
+     * Asks for an off-session payment with a saved method (a card charge or a direct-debit collection); returns the
+     * provider's reference. The outcome comes through the webhook. [ProviderUnavailableException] as above.
+     */
+    fun charge(request: ChargeRequest): String
+
+    /** Tells the provider a saved method is no longer used (the token is forgotten here either way). */
+    fun detach(providerToken: String)
 
     /** Whether [signature] is the provider's over [timestamp] and the exact [body]. */
     fun signatureValid(
@@ -164,7 +210,14 @@ data class BillingSettings(
     val overdueDays: Int,
     val firstInvoiceNumber: Long,
     val seriesStarted: Boolean = false,
-)
+    /** `[verify]` Days between a direct-debit collection's pre-notification and the collection (AF40). */
+    val debitNoticeDays: Int = DEFAULT_DEBIT_NOTICE_DAYS,
+) {
+    companion object {
+        /** `[verify]` The SEPA rulebook's 14 calendar days unless agreed otherwise. */
+        const val DEFAULT_DEBIT_NOTICE_DAYS = 14
+    }
+}
 
 /** A `PUT /v1/settings`: fields left null keep their value. */
 data class SettingsChange(
@@ -172,6 +225,7 @@ data class SettingsChange(
     val pauseOnOverdue: Boolean? = null,
     val overdueDays: Int? = null,
     val firstInvoiceNumber: Long? = null,
+    val debitNoticeDays: Int? = null,
 )
 
 /** An unpaid invoice the overdue sweep found, by firm. */

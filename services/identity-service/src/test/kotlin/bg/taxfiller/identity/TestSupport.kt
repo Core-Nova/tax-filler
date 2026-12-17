@@ -188,6 +188,26 @@ class CapturingPortalInvitationNotifier : PortalInvitationNotifier {
             .substringAfter("code=")
 }
 
+/** Captures the claim links to managed clients (AC06) identity-service would have asked notification-service to send. */
+class CapturingClaimNotifier : ClientClaimNotifier {
+    val sent = CopyOnWriteArrayList<CapturingFirmInvitationNotifier.Sent>()
+
+    override fun requestClaim(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) {
+        sent.add(CapturingFirmInvitationNotifier.Sent(inviterUserId, email, link, lastDay))
+    }
+
+    fun codeFor(email: String): String =
+        sent
+            .last { it.email == email }
+            .link
+            .substringAfter("code=")
+}
+
 /** Captures the break-glass notices (PV13) identity-service would have asked notification-service to send. */
 class CapturingBreakGlassNotifier : bg.taxfiller.identity.service.BreakGlassNotifier {
     data class Sent(
@@ -322,6 +342,10 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingPortalInvitationNotifier(): CapturingPortalInvitationNotifier = CapturingPortalInvitationNotifier()
+
+    @Bean
+    @Primary
+    fun capturingClaimNotifier(): CapturingClaimNotifier = CapturingClaimNotifier()
 
     @Bean
     @Primary

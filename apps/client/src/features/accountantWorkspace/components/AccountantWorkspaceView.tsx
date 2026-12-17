@@ -3,10 +3,10 @@ import { Card, LinkButton, Screen, SecondaryButton, Text } from '../../../compon
 import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { breakpoints, radius, space } from '../../../theme/tokens';
-import type { ClientsState, ListState, SlotsState } from '../hooks/useAccountantWorkspaces';
+import { ManagedClients, type ManagedClientsProps } from './ManagedClients';
+import type { ListState, SlotsState } from '../hooks/useAccountantWorkspaces';
 import {
   type AccountantWorkspace,
-  type ManagedClient,
   type WorkspaceSlots,
   slotsFull,
   slotsPercent,
@@ -17,16 +17,11 @@ export interface AccountantWorkspaceViewProps {
   list: ListState;
   selected: string | null;
   slots: SlotsState;
-  /** Null while the flag `accountant.workspace_clients` is off: the section is not shown at all. */
-  clients: ClientsState | null;
+  /** Null while the flag `accountant.workspace_clients` is off (or no workspace is chosen): no section at all. */
+  clients: Omit<ManagedClientsProps, 'wide'> | null;
   season: number;
-  switching: string | null;
-  /** Text of a refusal (already translated). */
-  error: string | undefined;
   onSelect: (id: string) => void;
-  onWork: (taxpayerId: string) => void;
   onRetryList: () => void;
-  onRetryClients: () => void;
   onBack: () => void;
 }
 
@@ -173,115 +168,6 @@ function Slots({ slots, season }: { slots: SlotsState; season: number }) {
   );
 }
 
-function ClientRow({
-  client,
-  props,
-  wide,
-}: {
-  client: ManagedClient;
-  props: AccountantWorkspaceViewProps;
-  wide: boolean;
-}) {
-  const { t } = useI18n();
-  const colors = useColors();
-  const busy = props.switching === client.taxpayerId;
-  return (
-    <Card>
-      <View
-        testID={`aw-client-${client.taxpayerId}`}
-        style={{
-          flexDirection: wide ? 'row' : 'column',
-          alignItems: wide ? 'center' : 'stretch',
-          gap: space.md,
-        }}
-      >
-        <View style={{ flex: 1, gap: space.xs }}>
-          <Text variant="answer">{client.displayName}</Text>
-          <Text color={colors.textSecondary}>
-            {t(client.status === 'archived' ? 'aw.client.archived' : 'aw.client.active')}
-            {client.invited ? ` · ${t('aw.client.invited')}` : ''}
-          </Text>
-        </View>
-        {client.status === 'active' ? (
-          <SecondaryButton
-            testID={`aw-work-${client.taxpayerId}`}
-            label={busy ? t('common.loading') : t('aw.client.work')}
-            onPress={() => (props.switching ? undefined : props.onWork(client.taxpayerId))}
-          />
-        ) : null}
-      </View>
-    </Card>
-  );
-}
-
-function ClientsBody({
-  state,
-  props,
-  wide,
-}: {
-  state: ClientsState;
-  props: AccountantWorkspaceViewProps;
-  wide: boolean;
-}) {
-  const { t } = useI18n();
-  const colors = useColors();
-  if (state.kind === 'loading') return <Spinner />;
-  if (state.kind === 'soon') {
-    return (
-      <Text color={colors.textSecondary} testID="aw-clients-soon">
-        {t('aw.clients.soon')}
-      </Text>
-    );
-  }
-  if (state.kind === 'error') {
-    return (
-      <>
-        <Text color={colors.error} accessibilityRole="alert" testID="aw-clients-error">
-          {t('aw.clients.failed')}
-        </Text>
-        <LinkButton
-          testID="aw-clients-retry"
-          label={t('common.tryAgain')}
-          onPress={props.onRetryClients}
-        />
-      </>
-    );
-  }
-  if (state.clients.length === 0) {
-    return (
-      <Text color={colors.textSecondary} testID="aw-clients-empty">
-        {t('aw.clients.none')}
-      </Text>
-    );
-  }
-  return (
-    <>
-      {state.clients.map((client) => (
-        <ClientRow key={client.taxpayerId} client={client} props={props} wide={wide} />
-      ))}
-    </>
-  );
-}
-
-function Clients({ props, wide }: { props: AccountantWorkspaceViewProps; wide: boolean }) {
-  const { t } = useI18n();
-  const colors = useColors();
-  if (!props.clients || !props.selected) return null;
-  return (
-    <View style={{ gap: space.md }} testID="aw-clients">
-      <Text variant="title" accessibilityRole="header">
-        {t('aw.clients.title')}
-      </Text>
-      {props.error ? (
-        <Text color={colors.error} accessibilityRole="alert" testID="aw-switch-error">
-          {props.error}
-        </Text>
-      ) : null}
-      <ClientsBody state={props.clients} props={props} wide={wide} />
-    </View>
-  );
-}
-
 /** The accountant's workspace area (AC11): workspaces, slots for the season, managed clients. Wide rows from desktop. */
 export function AccountantWorkspaceView(props: AccountantWorkspaceViewProps) {
   const { t } = useI18n();
@@ -299,7 +185,7 @@ export function AccountantWorkspaceView(props: AccountantWorkspaceViewProps) {
         <Text>{t('aw.intro')}</Text>
         <Workspaces props={props} />
         {props.selected ? <Slots slots={props.slots} season={props.season} /> : null}
-        <Clients props={props} wide={wide} />
+        {props.clients && props.selected ? <ManagedClients {...props.clients} wide={wide} /> : null}
       </ScrollView>
     </Screen>
   );

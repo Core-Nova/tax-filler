@@ -54,6 +54,8 @@ app_user.tier personal|accountant                                               
 workspace(id, kind solo|firm, firm_id (= id for a firm), name, created_by, created_at)          -- V20, AC03, see "Workspaces"
 workspace_member(workspace_id, user_id, role owner|preparer|viewer, added_at)                   -- V20: solo workspaces only
 taxpayer(id, kind self|managed, owner_user_id, workspace_id, claimed_by_user_id, created_at, archived_at) -- V21, AC01, see "Taxpayers"
+managed_client(taxpayer_id, workspace_id, display_name_cipher, email_cipher, email_hash, created_by, created_at, invited_at, claimed_at) -- V22, AC06, see "Managed clients"
+client_claim(id, taxpayer_id, email_hash, code_hash, status open|used|cancelled, expires_at, created_by, created_at, used_at) -- V22, AC06
 consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
 consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
 ```
@@ -107,6 +109,8 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
 - Workspaces (AC03, section "Workspaces" below): `GET /v1/workspaces`, `GET /v1/workspaces/{id}`
 - Taxpayers (AC01, section "Taxpayers" below): `GET /v1/taxpayers/me`
+- Managed clients (AC06, section "Managed clients" below): `GET|POST /v1/workspaces/{id}/clients`,
+  `POST /v1/workspaces/{id}/clients/{taxpayerId}/archive|unarchive|invite`; public `POST /v1/client-claims/accept`
 - Firm tenancy (AX04, section "Firm tenancy" below): `/v1/firms`, `/v1/firms/current`, `/v1/users/me/firms`,
   `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/contact-invites`, `/v1/absences`
 
@@ -121,7 +125,8 @@ person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /v1
 `user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
 detection), `identity.grant.created.v1`, `identity.grant.revoked.v1` (PV10; the design names were `delegation.granted` and
 `delegation.revoked`; stream `GRANTS`), the firm events `identity.firm.created.v1` and `identity.member.joined|deactivated|absence_set|absence_removed.v1`
-(AX04, stream `MEMBERS`), `accountant.verified` (not built: N01 decisions are recorded in the `audit.admin` log and as
+(AX04, stream `MEMBERS`), `identity.taxpayer.created|archived|unarchived|claimed.v1` (AC06, stream `TAXPAYERS`, ids
+only: taxpayer, workspace, actor), `accountant.verified` (not built: N01 decisions are recorded in the `audit.admin` log and as
 decision records, no event has a consumer yet). All but the last are outbox events (see "Account events:
 the outbox").
 
@@ -387,7 +392,9 @@ it already owns custody (AC05) and the claim by sign-up (AC06) is an account mat
   not deleted (identity cannot see which have cases), and created on first use when still missing
   (`GET /v1/taxpayers/me`, in person, `account.manage`). Removed with the account (`AccountErasureRepository.deleteDependents`).
 - `managed`: a client held by a workspace (`workspace_id` not null, no `owner_user_id`); `claimed_by_user_id` once the client
-  claims it with an account (AC06), `archived_at` when archived. The custodian token's `sub` is its id. AC06 writes them.
+  claims it with an account (AC06), `archived_at` when archived. The custodian token's `sub` is its id. Written by the
+  managed-client routes (AC06, "Managed clients" below); a claim turns the row into `self` (same id), so
+  `claimed_by_user_id` stays unused.
 - Ids and times only: names and identifiers stay in filing-service's sealed details. Other services never read this table:
   they get the taxpayer as the token's `sub` (a custodian token's `ws` is the workspace in custody, checked at the exchange).
 
@@ -414,9 +421,51 @@ from a test bean), `DelegationTest` (flag off). Flag `identity.custodian_exchang
   the decision takes the custodian relationship). 5 minutes, no refresh token, nothing stored. Services deciding on it keep
   `ws` only through `Subjects.ofVerified` (libs/security).
 - **Custody**: who holds a managed taxpayer is `CustodyRepository.workspaceOf`, read from the `taxpayer` table (AC01): a
-  `managed` taxpayer not archived and not claimed is held by its `workspace_id`. Nothing writes managed taxpayers yet (AC06),
-  so every exchange is still `not_found`. Firm workspaces are not offered yet: only the caller's own (solo) workspace counts (firm custody with
+  `managed` taxpayer not archived and not claimed is held by its `workspace_id`; managed taxpayers come from
+  `POST /v1/workspaces/{id}/clients` (AC06); a claimed one is `self` and no longer in custody. Firm workspaces are not offered yet: only the caller's own (solo) workspace counts (firm custody with
   AC10/AC11).
+
+## Managed clients (AC06)
+
+A workspace member creates a client who has no account (a `managed` taxpayer in the workspace's custody, AC05), works on the
+client's return with the custodian token, and can mail the client a link to **claim** the data with an own account. Flag
+`accountant.workspace_clients` (identity reads it from `IDENTITY_FLAGS_ENABLED`; off: every route below is 404 `not_found`).
+Code: `controller/ManagedClientController`, `controller/ClientClaimController`, `service/ManagedClientAccess` (decision),
+`service/ManagedClientService`, `service/ClientClaimService`, `repository/ManagedClientRepository`,
+`repository/ClientClaimRepository`, `event/TaxpayerEventRecorder` (stream `TAXPAYERS`), `config/ManagedClientConfig`,
+`NotifyClientClaimNotifier` (template `client_claim_invitation`). Settings `taxfiller.identity.managed-clients.*`
+(`claim-days` 7, `claim-path` `/claim`, `grant-past-years` 5). Tests: `ManagedClientTest`, `ManagedClientOffTest`.
+
+- **Who**: a member of the solo workspace in `workspace_member`, in person (an exchanged token: 404). `owner` and `preparer`
+  create, archive and invite; `viewer` lists only (403 `permission_missing`). The decision is the shared function's
+  `workspace` relationship (`workspace.read`, `client.create`, `client.archive`, `client.invite`, condition
+  `tierAccountant`: 403 `tier_required`), recorded like every decision; a non-member, a firm workspace or a malformed id is
+  404 `workspace_not_found`, a client of another workspace 404 `client_not_found`. Firm workspaces get clients later.
+- **Stored**: the label and contact address in `managed_client`, AES-GCM with the service's `SecretCipher`, the address also as
+  SHA-256 (`EmailHashes`) for the claim; the `taxpayer` row stays ids only. The list never returns the address. Creating a
+  client takes **no slot**: billing counts slots per case (AC08) from filing's `case.created` with `workspaceId`.
+- **Archive**: `taxpayer.archived_at`; an archived client is not in custody (no custodian token) until unarchived. A claimed
+  client cannot be archived or invited (409 `client_claimed`).
+- **Claim** (`POST /v1/client-claims/accept`, public, CSRF-exempt): `invite` stores the address and mails a single-use code
+  (SHA-256 stored, 7 days, a new invite cancels the open one). The person posts the code, the same address (hash compared),
+  a password and `acceptTerms: true`. In one transaction: a new `app_user` **with the managed taxpayer's id**, verified
+  (the code proves the mailbox), consents recorded; the `taxpayer` row becomes `self` (`owner_user_id = id`, no workspace);
+  the contact address is erased from `managed_client` (the label stays for the workspace's list, status `claimed`); the
+  claim is used; unless the client was archived, the **workspace owner gets a grant** (all delegable scopes, the current and
+  five past years, the configured countries, the longest grant period) that the client can revoke like any grant. Events:
+  `user.registered`, `user.verified`, `identity.grant.created.v1`, `identity.taxpayer.claimed.v1`. Refusals: unknown, used,
+  replaced or expired code or another address 404 `claim_not_found`; an account with the address 409 `account_exists`.
+- **Why the new account takes the taxpayer's id** (not "records move to a new account id", not "a separate account plus a
+  link"): AC01's rule is `self` taxpayer id == account id, and filing's cases, document-service's documents and AC09's
+  per-taxpayer data keys are all keyed by the taxpayer id. Reusing the id makes the claim a row change in identity only:
+  nothing in another service moves or is re-keyed ("data moved unchanged"), and the workspace keeps working through the
+  ordinary grant (PV10) instead of custody. Adopting a managed taxpayer into an **existing** account is not supported
+  (409): it would need a second taxpayer per account (token taxpayer switch) or re-keying, both open owner decisions.
+- **Owner erasure** (A-AC-03d): `DELETE /v1/users/me` is refused with 409 `workspace_holds_clients` while the owner's
+  solo workspace holds managed taxpayers that were never claimed (archived ones included), so no client's data is orphaned
+  silently. Claimed clients are their own accounts; their `managed_client` rows go with the workspace. Transfer to
+  another workspace, or deleting managed clients, is not built (owner decision). A downgrade to personal is not blocked:
+  the clients stay, the custodian exchange then refuses with `tier_required`.
 
 ## Firm tenancy (AX04)
 
@@ -545,6 +594,8 @@ admin-service's durable consumers keep working; only the delivery changed: the r
   proof, 202) and the link flow's ticket-plus-round-trip pattern; it proves the very sign-in method the account has; an e-mail
   link would make deletion asynchronous, needs a new notification-service template, and proves only the mailbox, which is
   already what the password reset (the other way for such an account) rests on. Tests: `AccountReauthenticationTest`.
+- Refused with 409 `workspace_holds_clients` while the account's own workspace holds unclaimed managed clients (AC06,
+  "Managed clients").
 - One transaction: `app_user` becomes a tombstone (status `deleted`, `deleted_at`, email
   `deleted:<id>`, unusable password hash); one-time links, consents, TOTP secret, recovery codes and
   roles are deleted; `user.deleted {eventId, occurredAt, userId}` goes to the outbox (`outbox_event`,

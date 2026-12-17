@@ -14,6 +14,7 @@ import bg.taxfiller.insights.dto.PlannerItemDto
 import bg.taxfiller.insights.dto.ReportDto
 import bg.taxfiller.insights.dto.ResponseTimeRowDto
 import bg.taxfiller.insights.dto.RevenueRowDto
+import bg.taxfiller.insights.dto.SatisfactionRowDto
 import bg.taxfiller.insights.dto.SearchHitDto
 import bg.taxfiller.insights.dto.SearchResultsDto
 import bg.taxfiller.insights.dto.UtilisationRowDto
@@ -29,6 +30,7 @@ import bg.taxfiller.insights.model.Planner
 import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ResponseTimeLine
 import bg.taxfiller.insights.model.RevenueLine
+import bg.taxfiller.insights.model.SatisfactionLine
 import bg.taxfiller.insights.model.SearchResult
 import bg.taxfiller.insights.model.UtilisationLine
 import bg.taxfiller.insights.model.WipLine
@@ -106,6 +108,8 @@ class ReportDtoMapper {
                     line.medianHours.toPlainString(),
                     line.waiting,
                 )
+            is SatisfactionLine ->
+                SatisfactionRowDto(line.memberId, line.clientId, line.ratings, line.average.toPlainString(), line.positive, line.negative)
             else -> error("no row shape for ${line::class.simpleName}")
         }
 

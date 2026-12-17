@@ -49,13 +49,43 @@ no client flag exists for it, the call is the gate. Screens read the BFF firm mo
 fakeable in tests); a `partial` section shows "try again"; lists are `FlatList`. Records open the `RecordPanel`. Not built yet:
 portal tabs, push, camera, biometrics, deep links, offline queue, the sticky footer of the record screen.
 
+## Templates library screen (AF38)
+
+`/firm/template-library` (hidden tab, a link in More), `features/firm/components/TemplateLibraryScreen.tsx`,
+`TemplateEditor.tsx` (field picker, live server-side preview, versions, archive), `TemplateUseCard.tsx` (under a job
+in `JobReviewSection`: preview, make tasks / steps / request, or a draft e-mail). Data through TanStack Query
+(G08): `api/query/keys.ts` `templateLibrary`, `features/firm/api/templateLibraryQueries.ts`,
+`hooks/useTemplateLibrary.ts`, `useTemplateSave.ts`, `useTemplateUseFlow.ts`; copy `i18n/templateLibraryMessages.ts`
+(`firm.tplib.*`). The older conversation `TemplatesScreen` (`/firm/templates`) stays. Sending a draft e-mail is not
+reachable from the client yet. Tests: `templateLibraryModels.test.ts`, `templateLibraryScreens.test.tsx`.
+
+## Saved payment methods and billing settings (AF40)
+
+Portal: the Account tab shows the chosen client group's saved card and direct-debit mandate (`PaymentMethodsSection`;
+brand, last four digits, expiry or mandate reference only) with "save" buttons for the kinds the firm offers and no
+active method yet; saving opens the provider's page (`openCheckout`), so card numbers and IBANs are never typed in the
+app. The invoice screen adds "Pay with Visa •••• 4242" (one `Idempotency-Key` per payment, kept across a repeat after a
+network failure) and the latest attempt's state or failure reason (`SavedPaymentSection`). Both read
+`PaymentMethodsApi` (`features/portal/api/paymentMethodsApi.ts`, fakeable through `PaymentMethodsApiContext`) with
+TanStack Query (`queryKeys.portal.paymentMethods()`, `attempts(id)`); a 404 (flags `billing.saved_methods` and
+`billing.direct_debit` off) hides them. Firm: the More tab's `BillingSettingsCard` (members who manage the firm) turns
+"pause work for clients with overdue invoices" on or off and picks the days after the due date
+(`GET`/`PUT /api/firm/v1/billing-settings`, `queryKeys.firmBilling.settings()`); billing's 404 or 403 hides it. Text in
+`i18n/paymentMethodMessages.ts`; tests `test/paymentMethods.test.tsx`.
+
 ## Accountant workspace (AC11)
 
 `src/app/accountant/workspaces.tsx` and `src/features/accountantWorkspace/`; reached from the account screen
 ("Workspace", only when `me.tier` is `accountant`; a personal account that opens the address is sent to the start). Shows the
 workspaces (`GET /api/v1/workspaces`, own first), the selected one's slots for the current calendar year ("used of
 limit"; billing's 404 hides the card) and, only with client flag `accountant.workspace_clients`, its managed clients
-(`GET .../clients`; 501 `not_implemented` or 404 is a calm "coming soon", other failures offer "try again").
+(AC06, `hooks/useManagedClients.ts` on TanStack Query, `api/accountantWorkspaceQueries.ts`, key
+`queryKeys.accountantWorkspace.clients(id)`; 404 or 501 is a calm note, other failures offer "try again"). In an own
+workspace (not as `viewer`) the section (`components/ManagedClients.tsx`) adds a client (label, optional address; testIDs
+`aw-add-*`), archives or brings one back (`aw-archive-*`, `aw-unarchive-*`) and sends the claim link (`aw-invite-*`); each
+change invalidates the list and a refusal shows its `errorText`. A claimed client shows "has their own account" and no
+actions. The claim link opens `src/app/claim.tsx` (`/claim?code=`, public, `ClientClaimScreen`, testIDs `claim-*`): address,
+password and terms -> `POST /api/v1/auth/client-claims/accept`, then "sign in".
 "Work on this client's return" calls `POST .../clients/{taxpayerId}/switch`, reads `/me` again and opens `/review`; the
 acting banner handles both kinds: `custody` (grantId null) shows "Back to my workspace", which calls
 `POST /api/v1/workspaces/switch-back` and opens the workspace area; `grant` still ends its grant. Refusals

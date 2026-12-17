@@ -351,7 +351,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, malware_detected, polyglot_file, active_content, malware_scan_unavailable, queue_unavailable, not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor; jurisdiction_not_supported (CY01: reserved for a `country` no scanner serves, CY14; not returned yet). */
+            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, malware_detected, polyglot_file, active_content, malware_scan_unavailable, queue_unavailable, key_unavailable (AC09), not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor; jurisdiction_not_supported (CY01: reserved for a `country` no scanner serves, CY14; not returned yet). */
             code: string;
             detail?: string;
             requestId?: string;
@@ -882,7 +882,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `queue_unavailable`: call complete again; `malware_scan_unavailable` (P08): the malware scan is on and gave no verdict, nothing was read and the document stays `awaiting_upload`: call complete again shortly; or `audit_unavailable` (see AuditUnavailable) */
+            /** @description `queue_unavailable`: call complete again; `malware_scan_unavailable` (P08): the malware scan is on and gave no verdict, nothing was read and the document stays `awaiting_upload`: call complete again shortly; `key_unavailable` (AC09): the taxpayer's data key could not be used to seal the original, the document stays `uploaded`: call complete again; or `audit_unavailable` (see AuditUnavailable) */
             503: {
                 headers: {
                     [name: string]: unknown;

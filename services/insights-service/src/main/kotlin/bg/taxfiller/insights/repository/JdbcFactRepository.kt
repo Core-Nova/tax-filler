@@ -2,6 +2,7 @@ package bg.taxfiller.insights.repository
 
 import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
+import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
@@ -114,6 +115,19 @@ class JdbcFactRepository(
             .param("assignee", triage.assigneeId)
             .param("client", triage.clientId)
             .param("at", Timestamp.from(triage.at))
+            .update()
+    }
+
+    override fun saveFeedback(feedback: FeedbackSnapshot) {
+        jdbc
+            .sql(SAVE_FEEDBACK)
+            .param("firm", feedback.firmId)
+            .param("feedback", feedback.feedbackId)
+            .param("client", feedback.clientId)
+            .param("member", feedback.memberId)
+            .param("kind", feedback.kind)
+            .param("score", feedback.score)
+            .param("at", Timestamp.from(feedback.at))
             .update()
     }
 
@@ -330,6 +344,15 @@ class JdbcFactRepository(
                                  then coalesce(excluded.client_id, triage_fact.client_id) else triage_fact.client_id end,
                 state_at = case when excluded.opened_at is null then greatest(triage_fact.state_at, excluded.state_at)
                                 else triage_fact.state_at end
+            """.trimIndent()
+
+        val SAVE_FEEDBACK =
+            """
+            insert into feedback_fact (firm_id, feedback_id, client_id, member_id, kind, score, rated_at)
+            values (:firm, :feedback, :client, cast(:member as text), :kind, :score, :at)
+            on conflict (firm_id, feedback_id) do update set
+                score = excluded.score, rated_at = excluded.rated_at
+            where feedback_fact.rated_at <= excluded.rated_at
             """.trimIndent()
 
         val SAVE_ITEM =

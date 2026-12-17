@@ -31,10 +31,15 @@ enum class ReportName(
     DEADLINES_UPCOMING("deadlines-upcoming"),
     DOCUMENTS_WAITING("documents-waiting"),
     RESPONSE_TIMES("response-times"),
+    SATISFACTION_BY_MEMBER("satisfaction-by-member"),
+    SATISFACTION_BY_CLIENT("satisfaction-by-client"),
     ;
 
     /** The reports whose rows name members: a role without `firm.manage` reads only its own rows (AF26). */
     val byMember: Boolean get() = this in MEMBER_REPORTS
+
+    /** The feature flag a report sits behind (404 while it is off for the firm), or null. */
+    val flag: String? get() = if (this in FEEDBACK_REPORTS) FeatureFlags.FEEDBACK else null
 
     /** The reports with amounts, which read invoice totals from billing-service. */
     val hasAmounts: Boolean get() = this == AGING || this == REVENUE
@@ -42,7 +47,9 @@ enum class ReportName(
     companion object {
         fun of(key: String): ReportName? = entries.firstOrNull { it.key == key }
 
-        private val MEMBER_REPORTS = setOf(WORKLOAD, UTILISATION, DEADLINES, OVERDUE_WORK, RESPONSE_TIMES)
+        private val FEEDBACK_REPORTS = setOf(SATISFACTION_BY_MEMBER, SATISFACTION_BY_CLIENT)
+        private val MEMBER_REPORTS =
+            setOf(WORKLOAD, UTILISATION, DEADLINES, OVERDUE_WORK, RESPONSE_TIMES, SATISFACTION_BY_MEMBER, SATISFACTION_BY_CLIENT)
     }
 }
 
@@ -172,6 +179,26 @@ data class ResponseSeconds(
     val averageSeconds: Double,
     val medianSeconds: Double,
     val waiting: Int,
+)
+
+/** Ratings (1 to 5) clients gave in the period: [memberId] for the by-member report, [clientId] for the by-client one. */
+data class SatisfactionLine(
+    val memberId: String?,
+    val clientId: UUID?,
+    val ratings: Int,
+    val average: BigDecimal,
+    val positive: Int,
+    val negative: Int,
+)
+
+/** The sums over a group of ratings as the repository reads them: [total] is the sum of the scores. */
+data class SatisfactionSums(
+    val memberId: String?,
+    val clientId: UUID?,
+    val ratings: Int,
+    val total: Int,
+    val positive: Int,
+    val negative: Int,
 )
 
 data class AmlLine(

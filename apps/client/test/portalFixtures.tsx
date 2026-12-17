@@ -71,6 +71,8 @@ export function fakePortalApi(over: Partial<PortalApi> = {}): PortalApi {
     invoice: never(),
     pay: never(),
     approve: never(),
+    feedbackPrompt: never(),
+    rateFeedback: never(),
     ...over,
   } as PortalApi;
 }

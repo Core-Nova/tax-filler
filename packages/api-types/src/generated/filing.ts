@@ -34,6 +34,13 @@ export interface paths {
          *     with the caller's token and cached for a short time; when tax-engine cannot answer, 503 `engine_unavailable`
          *     (nothing is stored; repeat the call) - there is no built-in list. With both `country` and `taxYear` named, an
          *     existing case is returned without asking the registry.
+         *
+         *     **Managed taxpayers (AC06, flag `accountant.taxpayer_access`).** A custodian token (AC05) may open the managed
+         *     taxpayer's case for its workspace: an existing case when `case.read` allows it (`workspace_mismatch` for another
+         *     workspace), a new one as `case.create` with the workspace's slots for the season from billing-service (condition
+         *     `slotAvailable`: 403 `slot_limit_reached`, also when billing gives no usable answer; 503 `slots_unavailable`
+         *     when billing does not answer). The new case belongs to the workspace and its `case.created` carries
+         *     `workspaceId` and `taxpayerId`. Flag off, a custodian is refused as before (404).
          */
         post: operations["createCase"];
         delete?: never;
@@ -1590,7 +1597,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `engine_unavailable` (the registry could not be read, CY09) or `audit_unavailable` */
+            /** @description `engine_unavailable` (the registry could not be read, CY09), `slots_unavailable` (AC06) or `audit_unavailable` */
             503: {
                 headers: {
                     [name: string]: unknown;

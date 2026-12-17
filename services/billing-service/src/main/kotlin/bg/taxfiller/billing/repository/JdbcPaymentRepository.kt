@@ -191,14 +191,17 @@ class JdbcSettingsRepository(
     OverdueSweepReader {
     override fun find(firmId: UUID): BillingSettings? =
         jdbc
-            .sql("select payment_term_days, pause_on_overdue, overdue_days, first_invoice_number from billing_settings where firm_id = ?")
-            .param(firmId)
+            .sql(
+                "select payment_term_days, pause_on_overdue, overdue_days, first_invoice_number, debit_notice_days " +
+                    "from billing_settings where firm_id = ?",
+            ).param(firmId)
             .query { rs, _ ->
                 BillingSettings(
                     rs.getInt("payment_term_days"),
                     rs.getBoolean("pause_on_overdue"),
                     rs.getInt("overdue_days"),
                     rs.getLong("first_invoice_number"),
+                    debitNoticeDays = rs.getInt("debit_notice_days"),
                 )
             }.optional()
             .orElse(null)
@@ -212,9 +215,10 @@ class JdbcSettingsRepository(
         jdbc
             .sql(
                 "insert into billing_settings (firm_id, payment_term_days, pause_on_overdue, overdue_days, first_invoice_number, " +
-                    "updated_by, updated_at) values (?, ?, ?, ?, ?, ?, ?) on conflict (firm_id) do update set " +
+                    "debit_notice_days, updated_by, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (firm_id) do update set " +
                     "payment_term_days = excluded.payment_term_days, pause_on_overdue = excluded.pause_on_overdue, " +
                     "overdue_days = excluded.overdue_days, first_invoice_number = excluded.first_invoice_number, " +
+                    "debit_notice_days = excluded.debit_notice_days, " +
                     "updated_by = excluded.updated_by, updated_at = excluded.updated_at",
             ).params(
                 firmId,
@@ -222,6 +226,7 @@ class JdbcSettingsRepository(
                 settings.pauseOnOverdue,
                 settings.overdueDays,
                 settings.firstInvoiceNumber,
+                settings.debitNoticeDays,
                 by,
                 Timestamp.from(at),
             ).update()

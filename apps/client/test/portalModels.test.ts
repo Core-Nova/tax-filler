@@ -6,6 +6,7 @@ import {
   groupLabel,
   needsChoice,
 } from '../src/features/portal/model/entities';
+import { SCORES, canChange, shownFeedback, titleKey } from '../src/features/portal/model/feedback';
 import { invoiceRow } from '../src/features/portal/model/invoices';
 import { chatOf, sendable, threadOf } from '../src/features/portal/model/messages';
 import { isClientRequired, isComingSoon } from '../src/features/portal/model/problems';
@@ -122,5 +123,39 @@ describe('invoices and documents', () => {
     expect(isComingSoon('not_implemented')).toBe(true);
     expect(isClientRequired('client_required')).toBe(true);
     expect(isComingSoon('client_required')).toBe(false);
+  });
+});
+
+const at = (iso: string) => Date.parse(iso);
+
+describe('feedback model (AF43)', () => {
+  const asked = {
+    id: 'f1',
+    kind: 'job',
+    subjectId: 's',
+    clientId: 'c',
+    requestedAt: '2026-12-09T09:00:00Z',
+  } as const;
+  const rated = { ...asked, score: 4, changeableUntil: '2026-12-16T09:00:00Z' };
+
+  it('offers the scale 1 to 5 and a question per kind', () => {
+    expect([...SCORES]).toEqual([1, 2, 3, 4, 5]);
+    expect(titleKey(asked)).toBe('portal.feedback.title.job');
+    expect(titleKey({ ...asked, kind: 'message' })).toBe('portal.feedback.title.message');
+  });
+
+  it('an answer can be changed until its 7 days end, an unanswered request always', () => {
+    expect(canChange(asked, at('2027-01-01T00:00:00Z'))).toBe(true);
+    expect(canChange(rated, at('2026-12-16T09:00:00Z'))).toBe(true);
+    expect(canChange(rated, at('2026-12-16T09:00:01Z'))).toBe(false);
+  });
+
+  it('shows the pending request first, else the latest answer while it can change, else nothing', () => {
+    const now = at('2026-12-10T09:00:00Z');
+    expect(shownFeedback(undefined, now)).toBeNull();
+    expect(shownFeedback({ pending: asked, recent: rated }, now)).toBe(asked);
+    expect(shownFeedback({ pending: null, recent: rated }, now)).toBe(rated);
+    expect(shownFeedback({ pending: null, recent: rated }, at('2026-12-20T00:00:00Z'))).toBeNull();
+    expect(shownFeedback({ pending: null, recent: null }, now)).toBeNull();
   });
 });

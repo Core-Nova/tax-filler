@@ -6,6 +6,7 @@ import {
   ClientQuery,
   CompleteUploadBody,
   DocumentQuery,
+  FeedbackBody,
   MessageBody,
   PageQuery,
   PortalIdParams,
@@ -20,6 +21,7 @@ import {
 } from '../services/portal.js';
 import { upstreamOr502 } from './firmContext.js';
 import { portalCallerOf, portalGate } from './portalContext.js';
+import { registerPaymentMethodRoutes } from './portalPayments.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
 const notFound = (req: FastifyRequest, reply: FastifyReply) =>
@@ -159,6 +161,23 @@ function registerTaskRoutes(app: FastifyInstance, portal: PortalService) {
   });
 }
 
+/** AF43 (flag `firm.feedback` in conversation-service: off, 404): the prompt after a filed job or a firm reply, and the rating. */
+function registerFeedbackRoutes(app: FastifyInstance, portal: PortalService) {
+  app.get('/api/portal/v1/feedback/prompt', async (req, reply) =>
+    upstreamOr502(req, reply, () => portal.feedbackPrompt(portalCallerOf(req))),
+  );
+
+  app.put('/api/portal/v1/feedback/:id', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = FeedbackBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return upstreamOr502(req, reply, () =>
+      portal.rateFeedback(portalCallerOf(req), params.data.id, body.data),
+    );
+  });
+}
+
 function registerInvoiceRoutes(app: FastifyInstance, portal: PortalService) {
   app.get('/api/portal/v1/invoices', async (req, reply) => {
     const query = PageQuery.safeParse(req.query);
@@ -225,6 +244,8 @@ export function registerPortalRoutes(app: FastifyInstance, portal: PortalService
   registerHomeRoutes(app, portal);
   registerTaskRoutes(app, portal);
   registerInvoiceRoutes(app, portal);
+  registerPaymentMethodRoutes(app, portal);
   registerConversationRoutes(app, portal);
+  registerFeedbackRoutes(app, portal);
   registerNotOffered(app);
 }
