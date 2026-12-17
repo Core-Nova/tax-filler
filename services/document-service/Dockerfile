@@ -13,13 +13,21 @@ COPY services/document-service/pyproject.toml services/document-service/uv.lock 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
-# 2. The package (installed editable: src/ stays at /app/src, with templates/ and tessdata/ beside it,
-#    which is where docscan looks for them).
+# 2. The package (installed editable: src/ stays at /app/src, with tessdata/ beside it, which is where docscan looks
+#    for it).
 COPY services/document-service/src ./src
-COPY services/document-service/templates ./templates
 COPY services/document-service/tessdata ./tessdata
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
+
+# 3. The scanner templates come from the rule packs (CY13): only <CC>/<YYYY>/templates/ of each pack is kept (no
+#    rules, no history snapshots), in /app/rulepacks, which DOCSCAN_PACKS names below.
+COPY services/tax-engine/src/main/resources/rulepacks /tmp/rulepacks
+RUN set -eu; cd /tmp/rulepacks; \
+    for t in */[0-9][0-9][0-9][0-9]/templates; do \
+      [ -d "$t" ] || continue; mkdir -p "/app/rulepacks/$t"; cp -R "$t/." "/app/rulepacks/$t/"; \
+    done; \
+    test -n "$(ls /app/rulepacks)"; rm -rf /tmp/rulepacks
 
 FROM python:3.12-slim-bookworm AS runtime
 # Tesseract 5 is the OCR engine; the language data (bul, eng, osd) comes from ./tessdata, not from apt.
@@ -34,6 +42,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     TESSDATA_DIR=/app/tessdata \
+    DOCSCAN_PACKS=/app/rulepacks \
     TMPDIR=/tmp \
     PORT=8085
 USER 10001:10001

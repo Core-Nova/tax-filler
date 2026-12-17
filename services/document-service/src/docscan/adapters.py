@@ -3,7 +3,8 @@
 The core pipeline (imaging, text layer, OCR call, word boxes, fuzzy matching, classification,
 extraction, checks) is country-neutral. Everything that depends on the country is asked of the
 adapter: OCR languages, identifier recognisers and validators, lookalike folding, date and number
-formats, the script check of a text layer and where the templates are.
+formats, the script check of a text layer and the defaults of a template (locale, languages). The
+templates themselves come from the country's rule packs (``docscan.packs``, CY13).
 
 Adapters are separate packages (``docscan_bg`` today) found through the Python entry point group
 ``taxfiller.scanner_adapters``; the entry point's name is the country code and its value a
@@ -57,6 +58,9 @@ class ScannerAdapter(Protocol):
 
     country: str  # ISO 3166-1 alpha-2, upper case; equals the entry point name
     ocr_languages: str  # Tesseract ``-l`` value, e.g. "bul+eng"
+    # ``locale`` and ``languages`` of a template that names none, e.g. "bg-BG" and ("bul",)
+    template_locale: str
+    template_languages: tuple[str, ...]
     min_script_ratio: float  # share of letters of a text layer that must be in known scripts
     digit_lookalikes: Mapping[str, str]  # letters OCR confuses with digits -> the digit
     identifiers: Mapping[str, IdentifierRule]  # template field type -> rule
@@ -85,10 +89,6 @@ class ScannerAdapter(Protocol):
 
     def repair_iban(self, value: str) -> str | None:
         """A local IBAN with digit-position lookalikes repaired, if mod-97 then passes."""
-        ...
-
-    def template_dir(self) -> Path:
-        """Where this country's document templates are."""
         ...
 
     def generate_samples(self, out: Path, count: int, seed: int) -> Any:

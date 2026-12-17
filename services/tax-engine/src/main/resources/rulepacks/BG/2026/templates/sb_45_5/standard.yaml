@@ -9,6 +9,9 @@ layout: standard
 version: 1
 locale: bg-BG
 languages: [bul]
+# validYears: tax years this layout serves (CY13). The form (ЗМФ-996, ДВ 94/2019) has been in use since 2019; the app
+# serves 2025 on. Whether a newer edition replaces it for 2026 is [verify].
+validYears: [2025, 2026]
 
 classify:
   threshold: 0.75

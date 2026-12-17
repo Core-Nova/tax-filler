@@ -1,0 +1,116 @@
+# Example template: employer certificate under чл. 45, ал. 1 ЗДДФЛ (образец № 1, 2025 edition).
+# Illustrative only (files named *.example.yaml are not loaded). The anchors are the official wording; regions must be
+# tuned on real layouts. Field types: text, money, egn, personal_id (ЕГН or ЛНЧ, the "ЕГН/ЛН/ЛНЧ" box), eik, iban,
+# year, date, checkbox. A check may name a checkbox field in `when`: it runs only when that box is ticked.
+doc_type: sb_45_1
+layout: generic
+version: 1
+locale: bg-BG            # decimal comma, DD.MM.YYYY
+languages: [bul]
+# validYears: tax years this layout serves (CY13). The 2025 edition (ЗМФ-1099, ДВ 109/2025) is the one employers
+# issue for income of 2025 on; that it stays unchanged for 2026 is [verify].
+validYears: [2025, 2026]
+
+classify:
+  threshold: 0.75
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "СЛУЖЕБНА БЕЛЕЖКА"
+    - "за облагаеми доходи от трудови правоотношения"
+    - "чл. 45, ал. 1 от ЗДДФЛ"
+  negative_phrases:
+    - "чл. 45, ал. 4"
+    - "чл. 45, ал. 5"
+  anchors:
+    - { text: "ЕИК/Служебен № от регистъра на НАП", zone: top }
+    - { text: "в уверение на това, че през", zone: middle }
+    - { text: "Облагаем доход", zone: middle }
+
+fields:
+  employer_eik:
+    anchor: "ЕИК/Служебен № от регистъра на НАП"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  employer_name:
+    anchor: "НАИМЕНОВАНИЕ/ИМЕ"
+    region: right_of
+    type: text
+    required: true
+  # the box in "Данни за работодателя"; a main employer fills the reconciliation rows (2, 5, 6, 10, 12, 15 to 19)
+  main_employer:
+    anchor: "Работодател по основно трудово правоотношение към 31 декември на данъчната година"
+    region: same_line
+    type: checkbox
+  employee_name:
+    anchor: "Собствено име, презиме и фамилно име"
+    region: right_of
+    type: text
+    required: true
+  employee_egn:
+    anchor: "ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП"
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  tax_year:
+    anchor: "изплатени през"
+    region: same_line
+    type: year
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  # column 5: before contributions
+  taxable_income:
+    anchor: "Облагаем доход"
+    region: right_of
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  # column 6
+  contributions_withheld:
+    anchor: "Удържани по реда на КСО и ЗЗО"
+    region: right_of
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  # column 9: advance tax during the year, not the tax to deduct
+  advance_tax:
+    anchor: "Авансов данък по чл. 42 от ЗДДФЛ"
+    region: right_of
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  # row 6, empty on a certificate from an employer that is not the main one
+  annual_tax_base:
+    anchor: "Годишна данъчна основа по чл. 49, ал. 1 от ЗДДФЛ (ред 2 + ред 5)"
+    region: right_of
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  # row 20: the tax to deduct (Appendix 1 Part III row 1)
+  tax_total:
+    anchor: "Общ размер на удържания данък за доходите от трудови правоотношения"
+    region: right_of
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+# Row values are cut to whole units (row 17), so the checks allow one unit. The base check holds only on a main
+# employer's certificate (row 6 is empty otherwise) and only for one row of code 101.
+checks:
+  - name: base_equals_income_minus_contributions
+    expr: "annual_tax_base == taxable_income - contributions_withheld"
+    tolerance: 1
+    on_fail: flag
+    when: main_employer
+  - name: tax_not_above_ten_percent
+    expr: "tax_total <= annual_tax_base * 0.10"
+    tolerance: 1
+    on_fail: flag
+    when: main_employer
+  - name: advance_not_above_ten_percent
+    expr: "advance_tax <= taxable_income * 0.10"
+    tolerance: 1
+    on_fail: flag
+
+maps_to:
+  appendix: 1

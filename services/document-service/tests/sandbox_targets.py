@@ -12,10 +12,12 @@ from docscan.ocr import OcrError
 from docscan.pipeline import ScanError
 
 
-def run(data: bytes, filename: str = "") -> object:
+def run(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
     command, _, arg = data.decode().partition(":")
     if command == "pid":
         return os.getpid()
+    if command == "year":  # the tax year the parent passed (CY13)
+        return tax_year
     if command == "hang":  # a grandchild like Tesseract, then no answer
         _start_grandchild(arg)
         time.sleep(3600)
@@ -55,7 +57,7 @@ def _once(data: bytes) -> None:
             os._exit(137)
 
 
-def scan_or_misbehave(data: bytes, filename: str = "") -> object:
+def scan_or_misbehave(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
     """The real scan, except for files that carry a marker comment after the PDF."""
     from docscan.pipeline import scan
 
@@ -66,4 +68,4 @@ def scan_or_misbehave(data: bytes, filename: str = "") -> object:
     _once(data)
     if b"% slow-now" in data:
         time.sleep(1.5)
-    return scan(data, filename)
+    return scan(data, filename, tax_year=tax_year)

@@ -2,8 +2,9 @@
 
 Rule-based document scanning (Python 3.12, FastAPI API plus a NATS worker): OCR, form identification and
 field extraction with no LLM and no cloud OCR. Country-neutral core `docscan` in `src/docscan`, the Bulgarian
-scanner adapter `docscan_bg` in `src/docscan_bg` (see [Country adapters](#country-adapters)), templates in
-`templates/`. Port 8085. Contract and rules: [SKILL.md](SKILL.md); API:
+scanner adapter `docscan_bg` in `src/docscan_bg` (see [Country adapters](#country-adapters)), templates in the rule
+packs (`rulepacks/<CC>/<YYYY>/templates/`, see [Templates from the rule packs](#templates-from-the-rule-packs)). Port
+8085. Contract and rules: [SKILL.md](SKILL.md); API:
 [contracts/openapi/document.yaml](../../contracts/openapi/document.yaml); flow:
 [documents contract](../../contracts/documents/README.md).
 
@@ -27,7 +28,8 @@ Set-up of the tools and the data stores: [root README, Getting started](../../RE
 
 ## Real-world samples
 
-The templates in `templates/` use synthetic layouts. The official blank samples to compare wording and
+The templates (in the BG rule packs, `services/tax-engine/src/main/resources/rulepacks/BG/<year>/templates/`) use
+synthetic layouts. The official blank samples to compare wording and
 fields against (no files are kept in this repository; see
 [the documents check](../../docs/legal/documents-check-2026-11.md)):
 
@@ -62,10 +64,11 @@ distribution (`pyproject.toml` builds `src/docscan` and `src/docscan_bg`):
 
 - `docscan` (the core, "docscan-core" in the design): imaging, text layer, OCR call, word boxes, fuzzy matching,
   classification, extraction, checks, generic IBAN mod-97 (`docscan.iban`) and amount parsing (`docscan.numbers`).
-  `docscan/adapters.py` defines the `ScannerAdapter` protocol: `country`, `ocr_languages`, `min_script_ratio`,
-  `digit_lookalikes`, `identifiers` (template field type to `IdentifierRule`: pattern, lengths, validator),
-  `date_pattern`, `iban_fold_variants`, `fold_text`, `is_known_letter`, `parse_date`, `parse_number`, `repair_digits`,
-  `repair_iban`, `template_dir` and `generate_samples` (the synthetic golden set).
+  `docscan/adapters.py` defines the `ScannerAdapter` protocol: `country`, `ocr_languages`, `template_locale`,
+  `template_languages`, `min_script_ratio`, `digit_lookalikes`, `identifiers` (template field type to `IdentifierRule`:
+  pattern, lengths, validator), `date_pattern`, `iban_fold_variants`, `fold_text`, `is_known_letter`, `parse_date`,
+  `parse_number`, `repair_digits`, `repair_iban` and `generate_samples` (the synthetic golden set). (`template_dir` is
+  gone since CY13: templates come from the packs, `docscan/packs.py`.)
 - `docscan_bg`: ЕГН, ЛНЧ, ЕИК and BG IBAN rules (`identifiers.py`), Cyrillic and Latin lookalike folding, d.m.yyyy
   dates and the Cyrillic/Latin script check (`text.py`), OCR languages `bul+eng`, the synthetic samples
   (`samples.py`, `uv run python -m docscan_bg.samples --out <dir>`) and `adapter.py` (`BulgarianScannerAdapter`).
@@ -76,9 +79,30 @@ them sorted by country; a duplicate country, a name that is not a country code, 
 `ScannerAdapter` or a country that does not match its name is an `AdapterError`, and asking for a country with no
 adapter is `UnknownCountryError` naming the installed ones. A process scans for one country: `SCAN_COUNTRY` (default
 `BG`); `docscan.adapters.use_adapter(...)` overrides it in tests and tools. The core never imports an adapter package:
-`tests/test_adapters.py` checks every core module's imports (AST), and import-linter has the same contract. Templates
-stay in `templates/` until CY13 moves them into the rule packs. After changing entry points run `uv sync` (they are
-package metadata).
+`tests/test_adapters.py` checks every core module's imports (AST), and import-linter has the same contract. The adapter
+also gives a template's defaults (`template_locale`, `template_languages`; BG `bg-BG`, `bul`); the templates themselves
+are in the rule packs (next section). After changing entry points run `uv sync` (they are package metadata).
+
+## Templates from the rule packs
+
+Since CY13 the scanner templates belong to the rule pack of their country and year:
+`services/tax-engine/src/main/resources/rulepacks/<CC>/<YYYY>/templates/<doc_type>/<layout>.yaml` (BG 2026 today; the
+packs stay in tax-engine's resources until CY07's bundle store). `docscan/packs.py` finds them:
+
+- **Packs root**: `DOCSCAN_PACKS`; unset, the repository's pack folder found relative to this service (no machine
+  path). The image sets `DOCSCAN_PACKS=/app/rulepacks`; the Dockerfile copies only `<CC>/<YYYY>/templates/` of each pack
+  (build context: the repository root).
+- **Years**: a template's `validYears` lists the tax years its layout serves, or is `any` for a layout that does not
+  change with the tax year (invoice, bank statement, payroll: not dated tax forms); without it, its pack's year. The
+  worker passes the case's tax year (`document.tax_year`) to the scan, which classifies only against the templates of
+  `SCAN_COUNTRY` that serve that year (`any` ones always); when two packs carry the same `doc_type`/`layout`, the pack of
+  that year wins, else the newest. A year no dated template serves takes the newest pack's dated templates (the document
+  is still read; filing's year check flags it). Without a year (tools, the golden set) the newest pack's year is used.
+- **Template set version**: a hash over the names (`<YYYY>/templates/...`) and bytes of every template of the country's
+  packs; a changed template means results are redone on redelivery, as before.
+- **Pack versions**: the templates are pack files, so they are in the pack checksum; a change to a released pack needs a
+  new pack version (`pnpm rulepacks:release`, [tax-engine README](../tax-engine/README.md)). CI runs this service's
+  tests when a pack template changes (`scripts/ci-affected.mjs`, CROSS_LINKS).
 
 ## Run, test (from `services/document-service`)
 

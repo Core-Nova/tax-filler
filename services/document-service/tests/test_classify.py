@@ -2,10 +2,12 @@ import pytest
 
 from docscan import textlayer
 from docscan.classify import UNKNOWN, classify, score_template
+from docscan.packs import repo_packs_root
 from docscan.templates import load_templates
 from docscan_bg.samples import LAYOUTS, make_document, make_unknown
 
-TEMPLATES = load_templates()
+BG_2026 = repo_packs_root() / "BG" / "2026" / "templates"
+TEMPLATES = load_templates(BG_2026)
 
 
 def pages_of(doc):
@@ -80,7 +82,7 @@ def test_ambiguity_between_types_is_unknown(monkeypatch):
     fake = mod.TemplateScore
     scores = [fake("a", "x", 0.9, 1, 1, None, 0), fake("b", "y", 0.85, 1, 1, None, 0)]
     monkeypatch.setattr(mod, "score_template", lambda t, p: scores.pop(0))
-    tpls = load_templates()[:2]
+    tpls = load_templates(BG_2026)[:2]
     tpls = [
         type(tpls[0])(**{**tpls[0].__dict__, "doc_type": "a", "layout": "x"}),
         type(tpls[0])(**{**tpls[0].__dict__, "doc_type": "b", "layout": "y"}),

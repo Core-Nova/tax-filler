@@ -88,6 +88,12 @@ def test_a_clean_child_is_reused_and_replaced_after_n_scans():
         box.close()
 
 
+def test_the_tax_year_reaches_the_scan_in_the_child(sandbox):
+    """CY13: the worker passes the case's tax year, which picks the templates that serve it."""
+    assert sandbox.scan(b"year", "", tax_year=2025) == 2025
+    assert sandbox.scan(b"year") is None
+
+
 def test_errors_of_the_scan_keep_their_type_and_the_child(sandbox):
     pid = sandbox.scan(b"pid")
     with pytest.raises(ScanError):

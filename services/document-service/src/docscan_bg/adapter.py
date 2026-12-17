@@ -11,7 +11,6 @@ from typing import Any
 
 from docscan.adapters import IdentifierRule, Repair
 from docscan.numbers import parse_amount
-from docscan.templates import default_templates_dir
 
 from . import identifiers as ids
 from . import text
@@ -24,6 +23,8 @@ class BulgarianScannerAdapter:
 
     country = "BG"
     ocr_languages = "bul+eng"
+    template_locale = "bg-BG"  # decimal comma, DD.MM.YYYY
+    template_languages = ("bul",)
     min_script_ratio = text.MIN_SCRIPT_RATIO
     digit_lookalikes = MappingProxyType(ids._DIGIT_LOOKALIKES)
     identifiers = MappingProxyType(
@@ -54,9 +55,6 @@ class BulgarianScannerAdapter:
 
     def repair_iban(self, value: str) -> str | None:
         return text.iban_digit_repair(value)
-
-    def template_dir(self) -> Path:
-        return default_templates_dir()  # templates stay in the service folder until CY13
 
     def generate_samples(self, out: Path, count: int, seed: int) -> Any:
         from .samples import generate_set  # noqa: PLC0415  (reportlab and fonts only when asked)

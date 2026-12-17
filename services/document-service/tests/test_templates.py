@@ -4,13 +4,15 @@ from pathlib import Path
 import pytest
 import yaml
 
+from docscan.packs import repo_packs_root
 from docscan.templates import (
     TemplateError,
-    default_templates_dir,
     load_template,
     load_templates,
     parse_template,
 )
+
+BG_2026 = repo_packs_root() / "BG" / "2026" / "templates"
 
 GOOD = {
     "doc_type": "demo",
@@ -65,7 +67,7 @@ def test_good_template_parses():
 
 
 def test_shipped_example_is_valid():
-    example = default_templates_dir() / "sb_45_1" / "generic.example.yaml"
+    example = BG_2026 / "sb_45_1" / "generic.example.yaml"
     t = load_template(example)
     assert t.doc_type == "sb_45_1" and t.fields["tax_total"].required
     assert t.fields["employee_egn"].type == "personal_id"
@@ -73,7 +75,7 @@ def test_shipped_example_is_valid():
 
 
 def test_shipped_templates_load_and_cover_the_supported_types():
-    templates = load_templates()
+    templates = load_templates(BG_2026)
     pairs = {(t.doc_type, t.layout) for t in templates}
     assert pairs == {
         ("sb_45_1", "label_value"),
@@ -159,7 +161,7 @@ def test_duplicate_doc_type_and_layout_is_rejected(tmp_path: Path):
 
 
 def test_the_shipped_employer_certificate_templates_use_the_official_wording():
-    for t in load_templates():
+    for t in load_templates(BG_2026):
         if t.doc_type != "sb_45_1":
             continue
         assert t.fields["main_employer"].type == "checkbox"
@@ -173,7 +175,7 @@ def test_the_shipped_employer_certificate_templates_use_the_official_wording():
 
 
 def test_the_payer_templates_follow_the_official_forms():
-    by_type = {t.doc_type: t for t in load_templates()}
+    by_type = {t.doc_type: t for t in load_templates(BG_2026)}
     cert = by_type["sb_45_5"]
     # four code-group columns x rows 1 to 4, no quarters, no expenses, no single code
     grid = {k: f for k, f in cert.fields.items() if f.region == "grid"}

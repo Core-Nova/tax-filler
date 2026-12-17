@@ -1,8 +1,8 @@
 """Scans in a child process (K24): a file that makes pdfium, OpenCV or Tesseract hang or take all
 the memory costs one child, not the worker.
 
-``ScanSandbox.scan(data, filename)`` has the signature of ``pipeline.scan`` and returns the same
-result (it runs that function; the child is started with ``spawn``, so it works on Windows too).
+``ScanSandbox.scan(data, filename, tax_year)`` takes what ``pipeline.scan`` takes and returns the
+same result (it runs that function; the child is started with ``spawn``, so it works on Windows).
 One child serves many scans (start-up is a few seconds of imports and template loading), one scan
 at a time. The child is replaced after ``max_scans`` scans and after anything that is not a clean
 answer.
@@ -118,9 +118,10 @@ def _load_target(target: str) -> Any:
     return getattr(module, attr)
 
 
-def _answer(fn: Any, data: bytes, filename: str) -> tuple[Any, ...]:
+def _answer(fn: Any, data: bytes, filename: str, tax_year: int | None) -> tuple[Any, ...]:
     try:
-        return ("ok", _slim(fn(data, filename)))
+        result = fn(data, filename) if tax_year is None else fn(data, filename, tax_year=tax_year)
+        return ("ok", _slim(result))
     except ScanError as exc:
         return ("scan_error", str(exc))
     except OcrError as exc:
@@ -156,7 +157,7 @@ def _child_main(conn: Connection, target: str, memory_limit_bytes: int) -> None:
             return
         if msg is None:
             return
-        reply = _answer(fn, msg[0], msg[1])
+        reply = _answer(fn, msg[0], msg[1], msg[2])
         try:
             conn.send(reply)
         except MemoryError:
@@ -220,11 +221,11 @@ class ScanSandbox:
     def pid(self) -> int | None:
         return self._proc.pid if self._proc is not None else None
 
-    def scan(self, data: bytes, filename: str = "") -> ScanResult:
+    def scan(self, data: bytes, filename: str = "", tax_year: int | None = None) -> ScanResult:
         with self._lock:
             conn = self._ensure_child()
             try:
-                reply = self._exchange(conn, data, filename)
+                reply = self._exchange(conn, (data, filename, tax_year))
             except ScanKilled:
                 self._discard()
                 raise
@@ -292,9 +293,9 @@ class ScanSandbox:
                 proc.close()
 
     # ------------------------------------------------------------------ one scan
-    def _exchange(self, conn: Connection, data: bytes, filename: str) -> tuple[Any, ...]:
+    def _exchange(self, conn: Connection, job: tuple[bytes, str, int | None]) -> tuple[Any, ...]:
         try:
-            conn.send((data, filename))
+            conn.send(job)
             if not conn.poll(self.timeout):
                 raise ScanTimeout(f"no answer within {self.timeout:g} s")
             reply = conn.recv()

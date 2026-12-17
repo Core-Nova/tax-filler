@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   PACKS_REL,
+  checksumOfDir,
   checksumOfFiles,
   compareVersions,
   goldenChangelogProblems,
@@ -16,6 +17,7 @@ import {
   manifestText,
   packDir,
   packKey,
+  packFileNames,
   packKeys,
   parseKey,
   parseManifest,
@@ -115,6 +117,35 @@ test('release copies the pack to history/<version>/ and records its checksum; a 
     assert.equal(again.created, false);
     assert.equal(readFileSync(manifestPath(root, KEY), 'utf8'), text);
     assert.deepEqual(verify(root), []);
+  } finally {
+    done();
+  }
+});
+
+test('files in subfolders are pack files named by their path, snapshotted and checked (CY13 templates)', () => {
+  const { root, dir, done } = fixture();
+  try {
+    mkdirSync(join(dir, 'templates', 'demo'), { recursive: true });
+    writeFileSync(join(dir, 'templates', 'demo', 'one.yaml'), 'doc_type: demo\n');
+    assert.deepEqual(packFileNames(dir), [
+      'pack.yaml',
+      'parameters.yaml',
+      'questions.yaml',
+      'templates/demo/one.yaml',
+    ]);
+    // the same bytes tax-engine hashes: the name is the path inside the pack with '/'
+    const files = packFileNames(dir).map((name) => [name, readFileSync(join(dir, name))]);
+    assert.equal(checksumOfDir(dir), checksumOfFiles(files));
+    const { checksum } = release(root, KEY);
+    const snapshot = join(dir, 'history', '2031.0.1');
+    assert.equal(
+      readFileSync(join(snapshot, 'templates', 'demo', 'one.yaml'), 'utf8'),
+      'doc_type: demo\n',
+    );
+    assert.equal(checksumOfDir(snapshot), checksum);
+    assert.ok(!packFileNames(dir).some((name) => name.startsWith('history/')));
+    writeFileSync(join(dir, 'templates', 'demo', 'one.yaml'), 'doc_type: changed\n');
+    assert.match(verify(root).join('\n'), /differs from the released 2031\.0\.1/);
   } finally {
     done();
   }

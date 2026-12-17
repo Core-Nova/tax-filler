@@ -51,6 +51,15 @@ class PackChecksumTest {
                 "pack.yaml",
                 "parameters.yaml",
                 "questions.yaml",
+                // CY13: the scanner templates are pack files in a subfolder
+                "templates/bank_statement/standard.yaml",
+                "templates/invoice/standard.yaml",
+                "templates/payroll/standard.yaml",
+                "templates/sb_45_1/generic.example.yaml",
+                "templates/sb_45_1/label_value.yaml",
+                "templates/sb_45_1/stacked_table.yaml",
+                "templates/sb_45_5/standard.yaml",
+                "templates/smetka_izplateni_sumi/standard.yaml",
             ).map { name ->
                 name to
                     checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/$name")) { "missing $name" }
@@ -63,6 +72,7 @@ class PackChecksumTest {
     @Test
     fun `history snapshots and the changelog are not part of the checksum`() {
         PackChecksum.isPackFile("questions.yaml") shouldBe true
+        PackChecksum.isPackFile("templates/sb_45_1/label_value.yaml") shouldBe true
         PackChecksum.isPackFile("history/2026.0.12/questions.yaml") shouldBe false
         PackChecksum.isPackFile("history/manifest.json") shouldBe false
         PackChecksum.isPackFile("CHANGELOG.md") shouldBe false
@@ -88,7 +98,7 @@ class PackChecksumTest {
             val files =
                 org.springframework.core.io.support
                     .PathMatchingResourcePatternResolver()
-                    .getResources("classpath:$prefix*.yaml")
+                    .getResources("classpath:$prefix**/*.yaml")
                     .map { res -> res.url.toString().substringAfter(prefix) to res.inputStream.use { it.readBytes() } }
             PackChecksum.of(files) shouldBe recorded.asText()
         }

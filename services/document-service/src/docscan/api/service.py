@@ -14,11 +14,12 @@ import pypdfium2 as pdfium
 from anyio import to_thread
 from PIL import Image
 
+from docscan.adapters import current_adapter
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
+from docscan.packs import pack_template_files
 from docscan.pagepng import to_png as _png
 from docscan.pipeline import sniff
-from docscan.templates import default_templates_dir
 from docscan.upload_check import UploadRejected, inspect_upload, render_scale
 
 from .audit import DecisionAuditor
@@ -40,13 +41,12 @@ DOC_TYPE_HINT_MAX = 64
 
 @lru_cache(maxsize=1)
 def template_set_version() -> str:
-    """Hash of every template file: changes whenever a template does, so results can be redone."""
+    """Hash of every template file of the scanning country's packs (name within the country's
+    folder and bytes): changes whenever a template does, so results can be redone."""
     h = hashlib.sha256()
-    for p in sorted(default_templates_dir().glob("*/*.yaml")):
-        if p.name.endswith(".example.yaml"):
-            continue
-        h.update(p.relative_to(default_templates_dir()).as_posix().encode())
-        h.update(p.read_bytes())
+    for name, path in pack_template_files(current_adapter().country):
+        h.update(name.encode())
+        h.update(path.read_bytes())
     return h.hexdigest()[:16]
 
 

@@ -7,6 +7,8 @@ layout: standard
 version: 1
 locale: bg-BG
 languages: [bul]
+# validYears (CY13): `any`, the layout serves every tax year: not a dated tax form, it does not change with the tax year.
+validYears: any
 
 classify:
   threshold: 0.75

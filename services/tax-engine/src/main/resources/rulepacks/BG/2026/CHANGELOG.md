@@ -4,6 +4,17 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.0.16
+
+- The document scanner's templates moved into the pack (CY13): `templates/<doc_type>/<layout>.yaml`, from
+  `services/document-service/templates/` (moved with git, history kept). Each template gains `validYears`, the tax
+  years its layout serves: the employer certificate (чл. 45, ал. 1, 2025 edition) and the two payer forms (ЗМФ-996) serve
+  2025 and 2026 `[verify]` that the editions are unchanged for 2026; the invoice, bank statement and payroll layouts
+  have `validYears: any` (not dated tax forms: they serve every tax year). document-service reads them from here (`DOCSCAN_PACKS`). The checksum covers the files in
+  subfolders too (it always did in tax-engine; `scripts/lib/rulepacks.mjs` now does as well), so the template files are
+  part of the pack. No question, number, form row or golden result changed; the version moves because the pack
+  checksum changes.
+
 ## 2026.0.15
 
 - The pack moved from `rulepacks/2026/` to `rulepacks/BG/2026/` and its golden cases from `golden/2026/` to

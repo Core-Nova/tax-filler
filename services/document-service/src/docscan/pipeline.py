@@ -1,12 +1,11 @@
-"""scan(file_bytes, filename) -> ScanResult: text layer or image path, then classify, extract,
-check. Deterministic: the same bytes and template set always give the same result."""
+"""scan(file_bytes, filename, tax_year=...) -> ScanResult: text layer or image path, then classify,
+extract, check. Deterministic: the same bytes and template set always give the same result. The
+templates are those of the scanning country's rule packs that serve the tax year (docscan.packs)."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 import cv2
@@ -18,7 +17,8 @@ from .adapters import current_adapter
 from .checks import CheckOutcome, corroborated_fields, run_checks
 from .classify import UNKNOWN, Classification, classify
 from .extract import ExtractResult, FieldResult, cap_unverified, extract
-from .templates import OcrHints, Template, load_templates
+from .packs import templates_for
+from .templates import OcrHints, Template
 from .upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
 from .words import PageWords, Word
 
@@ -76,14 +76,10 @@ class ScanResult:
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=2)
 
 
-def default_templates() -> tuple[Template, ...]:
-    """The templates of the current country (``ScannerAdapter.template_dir``), loaded once."""
-    return _templates_in(current_adapter().template_dir())
-
-
-@lru_cache(maxsize=4)
-def _templates_in(directory: Path) -> tuple[Template, ...]:
-    return tuple(load_templates(directory))
+def default_templates(tax_year: int | None = None) -> tuple[Template, ...]:
+    """The templates of the current country's packs that serve ``tax_year`` (None: the newest pack's
+    year). Every pack of the country is loaded once, on the first call."""
+    return templates_for(current_adapter().country, tax_year)
 
 
 def sniff(data: bytes) -> str:
@@ -139,6 +135,7 @@ def scan(
     file_bytes: bytes,
     filename: str = "",
     templates: list[Template] | tuple[Template, ...] | None = None,
+    tax_year: int | None = None,
 ) -> ScanResult:
     if len(file_bytes) > MAX_BYTES:
         raise ScanError("file larger than 20 MB")
@@ -147,7 +144,7 @@ def scan(
         inspect_upload(file_bytes, MAX_PAGES)
     except UploadRejected as exc:
         raise ScanError(exc.message) from exc
-    tpls = list(templates if templates is not None else default_templates())
+    tpls = list(templates if templates is not None else default_templates(tax_year))
 
     prepared: list[np.ndarray] = []
     if kind == "pdf":

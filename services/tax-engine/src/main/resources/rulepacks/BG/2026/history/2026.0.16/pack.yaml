@@ -1,0 +1,21 @@
+# Header of the rule pack BG/2026 (CY02): which jurisdiction this pack is for and what it needs. Read by tax-engine
+# (`PackHeader`, checked at start against questions.yaml) and by `scripts/lib/rulepacks.mjs`.
+#
+# country    ISO 3166-1 alpha-2; must equal the folder rulepacks/<country>/
+# year       the tax year; must equal the folder rulepacks/<country>/<year>/ and `taxYear` in questions.yaml
+# version    the pack version; must equal `version` in questions.yaml (that file stays the one the client reads)
+# currency   ISO 4217; must equal `currency` in questions.yaml (EUR from tax year 2026)
+# languages  ISO 639-1 codes the pack's texts are written in, the first is the pack's own language
+# deadline   filing (and payment) deadline of the annual return, ISO date, quoted: 30 April of the next year
+#            (ЗДДФЛ чл. 53, ал. 1; skills/tax-law/bg-deadlines-and-penalties). Statutory, not moved off a weekend.
+# adapter    the country adapter module the pack needs and the adapter versions it works with (CY03/CY04 build it;
+#            nothing checks the range until then)
+# extends    the pack this one builds on (<country>/<year>), resolved at build time (CY08); null: a complete pack
+country: BG
+year: 2026
+version: '2026.0.16'
+currency: EUR
+languages: [bg, en]
+deadline: '2027-04-30'
+adapter: { id: bg, range: '^1' }
+extends: null

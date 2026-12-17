@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -20,10 +19,11 @@ CORE_TYPES = ("text", "money", "iban", "year", "date", "checkbox")
 NUMERIC_TYPES = ("money", "year")
 ZONES = ("top", "middle", "bottom")
 ON_FAIL = ("flag", "reject")
+ANY_YEAR = "any"  # validYears of a layout that serves every tax year (not a dated tax form)
 
 _TOP_KEYS = {
-    "doc_type", "layout", "version", "locale", "languages", "classify", "fields", "checks",
-    "maps_to",
+    "doc_type", "layout", "version", "locale", "languages", "validYears", "classify", "fields",
+    "checks", "maps_to",
 }  # fmt: skip
 _CLASSIFY_KEYS = {
     "threshold", "margin", "form_number", "title_phrases", "negative_phrases", "anchors",
@@ -112,6 +112,12 @@ class Template:
     checks: tuple[CheckSpec, ...] = ()
     maps_to: dict[str, Any] = field(default_factory=dict)
     source: str = ""
+    # Tax years the layout serves (``validYears``, CY13); empty: the year of the pack it is in.
+    valid_years: tuple[int, ...] = ()
+    any_year: bool = False  # ``validYears: any``: a layout that does not change with the tax year
+    pack_year: int = (
+        0  # the year of the pack it was loaded from (docscan.packs); 0 when not from a pack
+    )
 
 
 def field_types() -> tuple[str, ...]:
@@ -119,16 +125,10 @@ def field_types() -> tuple[str, ...]:
     return (*CORE_TYPES, *current_adapter().identifiers)
 
 
-def default_templates_dir() -> Path:
-    env = os.environ.get("DOCSCAN_TEMPLATES")
-    if env:
-        return Path(env)
-    return Path(__file__).resolve().parents[2] / "templates"
-
-
-def load_templates(directory: Path | str | None = None) -> list[Template]:
-    """Load every ``<doc_type>/<layout>.yaml`` (files named ``*.example.yaml`` are skipped)."""
-    root = Path(directory) if directory else default_templates_dir()
+def load_templates(directory: Path | str) -> list[Template]:
+    """Load every ``<doc_type>/<layout>.yaml`` of one folder (``*.example.yaml`` files are skipped).
+    The templates of a country and year: ``docscan.packs.templates_for``."""
+    root = Path(directory)
     found = sorted(p for p in root.glob("*/*.yaml") if not p.name.endswith(".example.yaml"))
     templates = [load_template(p) for p in found]
     seen: dict[tuple[str, str], str] = {}
@@ -161,11 +161,14 @@ def parse_template(data: Any, source: str = "<memory>") -> Template:
     if not isinstance(version, int) or isinstance(version, bool) or version < 1:
         problems.append("version: must be an integer >= 1")
         version = 0
-    locale = _str(data, "locale", "", problems, default="bg-BG")
-    languages = data.get("languages", ["bul"])
+    adapter = current_adapter()
+    locale = _str(data, "locale", "", problems, default=adapter.template_locale)
+    languages = data.get("languages", list(adapter.template_languages))
     if not isinstance(languages, list) or not all(isinstance(x, str) for x in languages):
         problems.append("languages: must be a list of strings")
         languages = []
+    any_year = data.get("validYears") == ANY_YEAR
+    valid_years = () if any_year else _valid_years(data.get("validYears"), problems)
 
     classify = _parse_classify(data.get("classify"), problems)
     fields = _parse_fields(data.get("fields"), problems)
@@ -190,7 +193,27 @@ def parse_template(data: Any, source: str = "<memory>") -> Template:
         checks=tuple(checks),
         maps_to=maps_to,
         source=source,
+        valid_years=valid_years,
+        any_year=any_year,
     )
+
+
+def _valid_years(v: Any, problems: list[str]) -> tuple[int, ...]:
+    """``validYears``: absent, or a non-empty list of distinct four-digit years (sorted); ``any``
+    is handled by the caller."""
+    if v is None:
+        return ()
+    ok = (
+        isinstance(v, list)
+        and v
+        and all(isinstance(y, int) and not isinstance(y, bool) and 1900 <= y <= 2999 for y in v)
+    )
+    if not ok or len(set(v)) != len(v):
+        problems.append(
+            "validYears: must be 'any' or a non-empty list of distinct years, e.g. [2025, 2026]"
+        )
+        return ()
+    return tuple(sorted(v))
 
 
 def _unknown(data: dict, allowed: set[str], where: str, problems: list[str]) -> None:

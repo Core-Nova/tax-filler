@@ -1,0 +1,281 @@
+# Texts of the 2026 computation: issues, missing details and explanation steps, in both languages.
+# Wording has had no accountant or native-speaker review yet. No numbers belong in here.
+issues:
+  sales_needs_accountant:
+    bg: 'Продажба на автомобил, притежаван до година, и на други неща още не се изчислява тук. Нужен е счетоводител.'
+    en: 'The sale of a vehicle held up to a year and of other things is not computed here yet. An accountant is needed.'
+  sale_item_missing:
+    bg: 'Липсва документ за продажбата (нотариален акт или отчет на брокера), затова облагаемият доход не е изчислен.'
+    en: 'The document for the sale (notary deed or broker statement) is missing, so the taxable amount is not computed.'
+  sale_currency_not_converted:
+    bg: 'Сумите в документа за продажба са в друга валута. Конвертирането още не е изчислено, документът не е използван.'
+    en: 'The amounts in the sale document are in another currency. Conversion is not computed yet, the document was not used.'
+  sale_share_invalid:
+    bg: 'Делът от имота не е разбираем: напиши го като дроб (1/2) или процент (50). Продажбата не е изчислена.'
+    en: 'The share of the property cannot be read: write it as a fraction (1/2) or a percent (50). The sale was not computed.'
+  sale_gift_cost_zero:
+    bg: 'Имотът е получен като дарение, затова цената на придобиване е нула. Посочената цена не е използвана.'
+    en: 'The property was received as a gift, so its acquisition price is zero. The price given was not used.'
+  sale_cost_before_1998:
+    bg: 'Имотът е придобит преди 1998 г.: цената на придобиване трябва да е актуализирана с индекса на потребителските цени до 1997 г. Провери, че посочената цена е актуализираната.'
+    en: 'The property was acquired before 1998: its acquisition price must be updated with the consumer price index up to 1997. Check that the price given is the updated one.'
+  sale_received_above_price:
+    bg: 'Полученото през годината е повече от продажната цена на твоя дял. Взета е цялата цена; провери сумите.'
+    en: 'The amount received in the year is more than the sale price of your share. The whole price was used; check the amounts.'
+  regulated_market_not_exempt:
+    bg: 'Освобождаването за регулиран пазар важи само за акции, дялове във фондове, права и държавни ценни книжа. Тази сделка се облага.'
+    en: 'The regulated market exemption covers only shares, fund units, rights and government securities. This trade is taxed.'
+  sale_code_mismatch:
+    bg: 'Посоченият код на дохода не отговаря на вида на актива. В декларацията кодът е по вида на актива.'
+    en: 'The income code given does not match the kind of asset. The return uses the code of the asset kind.'
+  abroad_needs_accountant:
+    bg: 'Доходите от чужбина още не се изчисляват тук. Нужен е счетоводител.'
+    en: 'Income from abroad is not computed here yet. An accountant is needed.'
+  non_resident_not_supported:
+    bg: 'Покриваме само местни лица за данъчни цели.'
+    en: 'Only tax residents of Bulgaria are covered.'
+  resident_unsure:
+    bg: 'Не е ясно дали си местно лице за данъчни цели.'
+    en: 'It is not clear whether you are a Bulgarian tax resident.'
+  income_kind_ambiguous:
+    bg: 'Не става ясно дали документът е за свободна практика или за наем. Документът не е изчислен.'
+    en: 'It is not clear whether this document is for freelance work or rent. It was not computed.'
+  income_code_unknown:
+    bg: 'Документът не казва точния код на дохода (например 304 или 307), а за приложение 3 той е нужен. Процентът разходи е според колоната или сметката; посочи кода в документа.'
+    en: 'The document does not give the exact income code (for example 304 or 307), which Appendix 3 needs. The expense share follows the column or the slip; give the code in the document.'
+  income_code_assumed:
+    bg: 'Не е посочено какво е земеделието: прието е, че си регистриран земеделски стопанин (код 301, 60% разходи).'
+    en: 'The kind of farming is not given: you are taken to be a registered farmer (code 301, 60% expenses).'
+  slip_expense_rate_unknown:
+    bg: 'Разходите на ред 2 от сметката не са 10%, 25%, 40% или 60% от ред 1, а кодът на дохода не е посочен. Сметката не е изчислена.'
+    en: 'The expenses on row 2 of the slip are not 10, 25, 40 or 60% of row 1, and no income code is given. The slip was not computed.'
+  slip_code_rate_mismatch:
+    bg: 'Процентът разходи в сметката не отговаря на посочения код на дохода. В декларацията разходите са по кода.'
+    en: 'The expense share on the slip does not match the income code given. The return uses the share of the code.'
+  certificate_columns_empty:
+    bg: 'В служебната бележка няма сума в нито една колона (ред 1). Бележката не е изчислена.'
+    en: 'The certificate has no amount in any column (row 1). It was not computed.'
+  item_field_missing:
+    bg: 'В документа липсва задължителна стойност. Документът не е изчислен.'
+    en: 'A required value is missing in the document. It was not computed.'
+  invalid_amount:
+    bg: 'Сума не е валидна: очаква се неотрицателно число с до две цифри след точката.'
+    en: 'An amount is not valid: expected a non-negative number with at most two decimals.'
+  answer_missing:
+    bg: 'Липсва отговор, нужен за изчислението.'
+    en: 'An answer needed for the computation is missing.'
+  selfinsured_unsure:
+    bg: 'Не е ясно дали сам плащаш осигуровките си. Годишното изравняване не е изчислено.'
+    en: 'It is not clear whether you pay your own social security. The yearly balance was not computed.'
+  selfinsured_months_assumed:
+    bg: 'Не са посочени месеците на осигуряване: приети са първите месеци от годината.'
+    en: 'The months of insurance are not given: the first months of the year were assumed.'
+  selfinsured_months_invalid:
+    bg: 'Списъкът с месеци на осигуряване не е валиден (брой, повторения или стойности извън 1 до 12). Приети са първите месеци от годината.'
+    en: 'The list of insured months is not valid (count, repeats or values outside 1 to 12). The first months of the year were assumed.'
+  employment_income_missing:
+    bg: 'Липсва служебна бележка от работодател. Доходът от трудов договор не е включен.'
+    en: 'An employer certificate is missing. Employment income is not included.'
+  company_income_missing:
+    bg: 'Липсва документ от фирма. Доходът от фирми не е включен.'
+    en: 'A document from a company is missing. Income from companies is not included.'
+  income_item_unused:
+    bg: 'Документът не отговаря на нито един отговор в анкетата и не е използван.'
+    en: 'The document matches no answer in the questionnaire and was not used.'
+  slip_covered_by_certificate:
+    bg: 'Сметката за изплатени суми е от платец, чийто документ вече е включен. Не е добавена втори път.'
+    en: 'The payment slip is from a payer whose certificate is already included. It was not added twice.'
+  employer_income_on_main_certificate:
+    bg: 'Доходът от този работодател вече е в служебната бележка на основния работодател (годишното преизчисляване). Не е добавен втори път.'
+    en: 'The income from this employer is already on the main employer''s certificate (the annual reconciliation). It was not added twice.'
+  duplicate_employer_income:
+    bg: 'Доход от един и същи работодател е в повече от една служебна бележка и сумите не съвпадат. Броен е веднъж; провери кой документ е верен.'
+    en: 'Income from the same employer is on more than one certificate and the amounts differ. It was counted once; check which document is right.'
+  employer_relief_above_allowed:
+    bg: 'Работодателят е приложил по-голямо облекчение от допустимото по декларацията. Разликата се облага.'
+    en: 'The employer applied a larger relief than the return allows. The difference is taxed.'
+  item_year_mismatch:
+    bg: 'Годината в документа е различна от годината на декларацията.'
+    en: 'The year in the document differs from the tax year.'
+  item_type_unknown:
+    bg: 'Видът документ е непознат и не е използван.'
+    en: 'The document type is unknown and was not used.'
+  relief_detail_missing:
+    bg: 'Облекчението не е приложено: липсва стойност, която анкетата не събира.'
+    en: 'The relief was not applied: a value the questionnaire does not collect is missing.'
+  relief_parameter_unknown:
+    bg: 'Облекчението не е приложено: сумата за годината още не е известна.'
+    en: 'The relief was not applied: the amount for the year is not known yet.'
+  relief_answer_unsure:
+    bg: 'Облекчението не е приложено, докато отговорът е „не съм сигурен“.'
+    en: 'The relief was not applied while the answer is ''not sure''.'
+  relief_contractor_condition:
+    bg: 'Облекчението за ремонт не е приложено: ремонтът трябва да е извършен от лице или фирма от България, друга държава от ЕС или ЕИП, с които не сте свързани лица (отговорът е „не“, „не съм сигурен“ или „от друга държава“). Фирма може да извърши ремонта.'
+    en: 'The home repair relief was not applied: the work must be done by a person or a firm from Bulgaria or another EU or EEA state that is not related to you (the answer is "no", "not sure" or "another country"). A firm may do the work.'
+  relief_spouse_claims:
+    bg: 'Облекчението за млади семейства не е приложено: за една година го ползва само единият съпруг, а ти отговори, че съпругът ти ще го ползва.'
+    en: 'The young-family relief was not applied: only one spouse uses it for a year, and you answered that your spouse will use it.'
+  relief_other_home:
+    bg: 'Облекчението за млади семейства не е приложено: ипотекираното жилище трябва да е единственото жилище на семейството през годината, а ти, съпругът ти или дете под 18 години сте притежавали друго жилище или дял от жилище.'
+    en: 'The young-family relief was not applied: the mortgaged home must be the family''s only home in the year, and you, your spouse or a child under 18 owned another home or a share of one.'
+  relief_remainder_children:
+    bg: 'Доходът ти не стига за цялото облекчение за деца. Неизползваният остатък от {amount} {currency} може да ползва другият родител в своята годишна декларация. Ти ползваш {used} {currency}: кажи на другия родител тази сума, тя се вписва в неговото Приложение 10 като ползвана от теб.'
+    en: 'Your income is not enough for the whole children relief. The other parent may use the unused remainder of {amount} {currency} in their own annual return. You use {used} {currency}: tell the other parent this amount, they enter it in their Appendix 10 as the part you used.'
+  relief_remainder_children_disabled:
+    bg: 'Доходът ти не стига за цялото облекчение за деца с увреждания. Неизползваният остатък от {amount} {currency} може да ползва другият родител в своята годишна декларация. Ти ползваш {used} {currency}: кажи на другия родител тази сума, тя се вписва в неговото Приложение 10 като ползвана от теб.'
+    en: 'Your income is not enough for the whole relief for children with disabilities. The other parent may use the unused remainder of {amount} {currency} in their own annual return. You use {used} {currency}: tell the other parent this amount, they enter it in their Appendix 10 as the part you used.'
+  relief_used_by_other_above_full:
+    bg: 'Сумата, която другият родител е ползвал, е по-голяма от пълния размер на облекчението за децата. Не остава нищо за теб; провери сумата.'
+    en: 'The amount the other parent used is more than the full relief for the children. Nothing is left for you; check the amount.'
+  relief_home_business_condition:
+    bg: 'Облекчението за ремонт не е приложено: жилището не бива да е включено в предприятието на търговец, например в имуществото на твой ЕТ (отговорът е „не“ или „не съм сигурен“).'
+    en: 'The home repair relief was not applied: the home must not be part of the business of a trader, for example the assets of your sole proprietorship (the answer is "no" or "not sure").'
+  relief_document_part_above_total:
+    bg: 'В документа частта, която се признава, е по-голяма от общата сума. Проверете сумите.'
+    en: 'In the document the part that counts is larger than the total. Check the amounts.'
+  foreign_tax_not_computed:
+    bg: 'Документът за платен данък в чужбина е запазен за счетоводителя: доходите от чужбина и данъчният кредит още не се изчисляват тук.'
+    en: 'The proof of tax paid abroad is kept for the accountant: income from abroad and the tax credit are not computed here yet.'
+  relief_blocked_public_debts:
+    bg: 'Облекчението не е приложено заради публични задължения.'
+    en: 'The relief was not applied because of public debts.'
+  public_debts_unsure:
+    bg: 'Не е ясно дали има публични задължения. Облекчения и отстъпка не са приложени.'
+    en: 'It is not clear whether there are public debts. Reliefs and the discount were not applied.'
+  advance_tax_amount_missing:
+    bg: 'Липсва сумата на платения авансов данък. Не е приспадната.'
+    en: 'The amount of advance tax paid is missing. It was not deducted.'
+  advance_tax_unused:
+    bg: 'Платеният авансов данък няма към кой доход да бъде отнесен и не е приспаднат.'
+    en: 'The advance tax paid has no income to attach to and was not deducted.'
+  nra_row_duplicates_document:
+    bg: 'Редът от справката на НАП е за платец и код, за които имаш документ от платеца. Използван е документът; редът от справката не е добавен втори път.'
+    en: 'The row of the NRA statement is for a payer and code you have a document from the payer for. The document is used; the NRA row was not added twice.'
+  nra_row_amount_differs:
+    bg: 'Редът от справката на НАП е за платец и код, за които имаш документ от платеца, но сумите се различават. Използван е документът на платеца, сумите не са събрани; провери кое е вярно.'
+    en: 'The row of the NRA statement is for a payer and code you have a payer document for, but the amounts differ. The payer''s document is used and the amounts are not added up; check which one is right.'
+  nra_row_repeated:
+    bg: 'В справката на НАП има повече от един ред за един и същи платец и код. Броен е веднъж, както НАП указва за помощната таблица.'
+    en: 'The NRA statement has more than one row for the same payer and code. It was counted once, as the NRA asks for its helper table.'
+  nra_row_incomplete:
+    bg: 'Записът от справката на НАП е само с обща сума, без ЕИК на платеца и код на дохода. Не е използван: въведи всеки ред от справката отделно.'
+    en: 'The NRA statement entry has only a total, without the payer''s EIK and the income code. It was not used: enter each row of the statement on its own.'
+  income_kinds_need_split:
+    bg: 'Посочи си няколко вида дейност, а сумата от частни лица и клиенти от чужбина е една. Въведи дохода по видове (по един запис „Доход от дейност без документ от платеца“ за всеки код); дотогава сумата не е изчислена.'
+    en: 'You named several kinds of work, but the amount from private people and clients abroad is one total. Enter the income per kind (one entry "Business income without a payer document" per code); until then the amount is not computed.'
+  typed_income_differs:
+    bg: 'Сумата, въведена по видове дейност без платец, се различава от общата сума от частни лица и клиенти от чужбина. Използвани са записите по видове; провери сумите.'
+    en: 'The income you entered per kind of work without a payer differs from the total from private people and clients abroad. The entries per kind are used; check the amounts.'
+  main_employer_not_marked:
+    bg: 'Отговори си, че имаш основен работодател към 31 декември, но в нито една служебна бележка или ред от справката на НАП не е отбелязано „Работодател по основно трудово правоотношение“. Отбележи го в документа на този работодател.'
+    en: 'You said you had a main employer on 31 December, but no certificate or NRA row is marked as the main employer. Tick the box on that employer''s document.'
+  main_employer_answer_conflict:
+    bg: 'Отговори си, че нямаш основен работодател към 31 декември, а документ е отбелязан като от основния работодател. Документът е използван; провери отговора или отметката.'
+    en: 'You said you had no main employer on 31 December, but a document is marked as from the main employer. The document is used; check the answer or the box.'
+  employer_reliefs_missing:
+    bg: 'Отговори си, че работодател е прилагал облекчения, но в служебните бележки няма суми на редове 7 до 14. Въведи ги от бележката, за да не се ползва облекчение два пъти.'
+    en: 'You said an employer applied reliefs, but the certificates have no amounts on rows 7 to 14. Enter them from the certificate, so that no relief is used twice.'
+  other_income_missing:
+    bg: 'Отбеляза доход от други източници, но няма служебна бележка, запис или ред от справката на НАП за него. Този доход не е включен.'
+    en: 'You marked income from other sources, but there is no certificate, entry or NRA row for it. That income is not included.'
+  other_income_kind_unsure:
+    bg: 'Не е ясно какъв е другият доход. Част от доходите (например лихви по банкови сметки, обезщетения за вреди) не се облагат или се облагат с окончателен данък и не се декларират тук. Провери със счетоводител.'
+    en: 'It is not clear what the other income is. Some income (for example bank interest, compensation for damage) is not taxed or is taxed with a final tax and is not declared here. Check with an accountant.'
+  other_income_covered_by_certificate:
+    bg: 'Записът е за платец, чиято служебна бележка по образец № 4 вече е включена. Не е добавен втори път.'
+    en: 'The entry is for a payer whose certificate (образец № 4) is already included. It was not added twice.'
+
+details:
+  children.count:
+    bg: 'Брой деца за облекчението'
+    en: 'Number of children for the relief'
+  children.disabled_count:
+    bg: 'Брой деца с ТЕЛК решение'
+    en: 'Number of children with a disability decision'
+  relief.voluntary_pension:
+    bg: 'Платени вноски във фонд за доброволно пенсионно осигуряване'
+    en: 'Contributions paid to a voluntary pension fund'
+  relief.voluntary_insurance:
+    bg: 'Платени премии по доброволно здравно или животозастрахователно осигуряване'
+    en: 'Premiums paid for voluntary health or life insurance'
+  relief.donations:
+    bg: 'Сума на даренията по получател'
+    en: 'Donations by recipient class'
+  relief.mortgage.interest:
+    bg: 'Платена лихва по ипотечния кредит'
+    en: 'Interest paid on the mortgage'
+  relief.mortgage.principal:
+    bg: 'Главница на ипотечния кредит'
+    en: 'Principal of the mortgage'
+  relief.pension_service:
+    bg: 'Платени вноски за изкупуване на осигурителен стаж'
+    en: 'Contributions paid to buy missing pension service years'
+  relief.home_repair:
+    bg: 'Платена стойност на труда за ремонт на жилището'
+    en: 'Labour costs paid for home repairs'
+  advance.freelance:
+    bg: 'Платен авансов данък за свободна практика'
+    en: 'Advance tax paid for freelance work'
+
+steps:
+  base.total:
+    bg: 'Обща годишна данъчна основа'
+    en: 'Total annual tax base'
+  base.taxable:
+    bg: 'Данъчна основа след облекчения'
+    en: 'Tax base after reliefs'
+  tax.due:
+    bg: 'Дължим годишен данък'
+    en: 'Annual tax due'
+  credit.cashless:
+    bg: 'Облекчение за безкасови плащания'
+    en: 'Cashless payments credit'
+  tax.result:
+    bg: 'Резултат: за довнасяне (положителен) или за връщане (отрицателен)'
+    en: 'Result: to pay (positive) or refund (negative)'
+  discount:
+    bg: 'Отстъпка при ранно подаване'
+    en: 'Early-filing discount'
+  transfer.realestate:
+    bg: 'Продажба на имот: облагаема печалба след 10% разходи (при плащане на части: за полученото през годината)'
+    en: 'Sale of a property: taxable gain after 10% expenses (paid in instalments: for the part received in the year)'
+  transfer.securities:
+    bg: 'Продажба на акции, фондове, валута или крипто: печалбите минус загубите за годината, намалени с 10% разходи'
+    en: 'Sale of shares, funds, currency or crypto: gains less losses of the year, less 10% expenses'
+  selfinsured.insurable:
+    bg: 'Осигурителен доход за годината след минимума и максимума'
+    en: 'Insurable income of the year after the minimum and maximum'
+  selfinsured.due:
+    bg: 'Осигурителни вноски, дължими за годината'
+    en: 'Contributions due for the year'
+  selfinsured.balance:
+    bg: 'Изравняване на осигуровките: за довнасяне (положително) или надплатено (отрицателно)'
+    en: 'Contribution balance: to pay (positive) or overpaid (negative)'
+income:
+  EMPLOYMENT:
+    bg: 'Доход от трудов договор'
+    en: 'Employment income'
+  FREELANCE:
+    bg: 'Доход от свободна практика'
+    en: 'Freelance income'
+  RENT:
+    bg: 'Доход от наем'
+    en: 'Rental income'
+  TRANSFER:
+    bg: 'Доход от продажба на имущество'
+    en: 'Income from the sale of property'
+  OTHER:
+    bg: 'Доход от други източници'
+    en: 'Income from other sources'
+
+# {placeholders} are filled in by the calculator
+templates:
+  relief:
+    bg: 'Облекчение: {key}'
+    en: 'Relief: {key}'
+  detail_missing:
+    bg: 'Липсва стойност: {key}'
+    en: 'A value is missing: {key}'
+  field_missing:
+    bg: 'Липсва стойност „{field}“ в документ {docType}'
+    en: "Value '{field}' is missing in document {docType}"

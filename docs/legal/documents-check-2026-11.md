@@ -33,7 +33,8 @@ other parent's L1 "partly" with L1A / L1B) and the young-family "only home" cond
 
 - `services/tax-engine/src/main/resources/rulepacks/2026/documents.yaml` (documents and their fields) and
   `questions.yaml` (pack 2026.0.6: the questions that trigger them);
-- the scanner templates in `services/document-service/templates/**` (anchors, fields, checks, `maps_to`).
+- the scanner templates in `services/document-service/templates/**` (since CY13 in the rule packs,
+  `services/tax-engine/src/main/resources/rulepacks/BG/2026/templates/**`) (anchors, fields, checks, `maps_to`).
   Their layouts are synthetic (made by `docscan.samples`), so this review compares their wording and fields
   with the official samples, not their geometry;
 - the flow of confirmed values: filing-service proposals, then `IncomeBuilder2026`, `SalesBuilder2026`,

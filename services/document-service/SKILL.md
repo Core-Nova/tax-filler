@@ -27,6 +27,10 @@ languages, script check, synthetic samples). Rules: the core never imports `docs
 a new country is a new `docscan_<cc>` package plus one entry point, with no change to the core. Details:
 [README, Country adapters](README.md#country-adapters).
 
+Templates come from the rule packs (CY13): `rulepacks/<CC>/<YYYY>/templates/` under `DOCSCAN_PACKS` (default: the
+repository's packs in tax-engine's resources). A scan classifies only against the templates of its country whose
+`validYears` include the case's tax year (or are `any`). Details: [README, Templates from the rule packs](README.md#templates-from-the-rule-packs).
+
 ## Contracts
 
 - [openapi/document.yaml](../../contracts/openapi/document.yaml): upload, scan and page images
@@ -120,9 +124,14 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 
 ## Template format (data, not code)
 
-Templates live in `templates/<doc_type>/<layout>.yaml` with sample pages and
-expected output in `golden/<doc_type>/<layout>/`. See
-`templates/sb_45_1/generic.example.yaml`.
+Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepacks/<CC>/<YYYY>/templates/<doc_type>/<layout>.yaml`
+(CY13), with sample pages and expected output in `golden/<doc_type>/<layout>/`. See
+`rulepacks/BG/2026/templates/sb_45_1/generic.example.yaml`.
+
+- `validYears: [2025, 2026]`: the tax years the layout serves (dated NRA forms); `validYears: any` for a layout that
+  does not change with the tax year (invoice, bank statement, payroll); without it, the pack's year. A template
+  change is a pack change: new pack version and `pnpm rulepacks:release`.
+- `locale` and `languages` default to the country adapter's (`template_locale`, `template_languages`).
 
 - Field types: `text`, `money`, `egn`, `personal_id` (the "ЕГН/ЛН/ЛНЧ" box of the NRA forms: valid as an ЕГН or an
   ЛНЧ; a service number has no checksum and is left to the person), `eik`, `iban`, `year`, `date`, `checkbox`.

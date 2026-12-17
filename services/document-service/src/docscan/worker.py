@@ -22,6 +22,7 @@ same de-duplication id (so subscribers see it once).
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import signal
 import uuid
@@ -248,7 +249,9 @@ class Worker:
             return "failed"
         t0 = asyncio.get_running_loop().time()
         try:
-            result: ScanResult = await to_thread.run_sync(self.scan_fn, data, "")
+            # the templates are those of the case's tax year (CY13: validYears in the packs)
+            job = functools.partial(self.scan_fn, data, "", tax_year=doc["tax_year"])
+            result: ScanResult = await to_thread.run_sync(job)
         except ScanError:
             await self._fail(doc, "unreadable", tsv)
             return "failed"

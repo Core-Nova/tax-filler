@@ -3,9 +3,10 @@
 // version is copied to <country>/<year>/history/<version>/ and its checksum is written to
 // <country>/<year>/history/manifest.json; both are frozen from then on. The checksum is the one tax-engine computes at
 // run time (`PackChecksum.of(PackKey)`): SHA-256 over the pack's own files, each as name, 0 byte, bytes, 0 byte, in
-// name order; `history/` and `CHANGELOG.md` are not part of the pack, and the folder is not part of it either, so
-// moving a pack (rulepacks/2026 to rulepacks/BG/2026) keeps every released checksum. So the checksum a stored
-// computation carries can be found in the manifest and its snapshot opened.
+// name order; a name is the path inside the pack folder with `/` (the scanner templates of CY13 are in subfolders:
+// `templates/<doc_type>/<layout>.yaml`). `history/` and `CHANGELOG.md` are not part of the pack, and the folder is not
+// part of it either, so moving a pack (rulepacks/2026 to rulepacks/BG/2026) keeps every released checksum. So the
+// checksum a stored computation carries can be found in the manifest and its snapshot opened.
 //
 // A "key" below is `{ country, year }`; `keyLabel` writes it as BG/2026.
 import { createHash } from 'node:crypto';
@@ -18,11 +19,11 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 export const PACKS_REL = 'services/tax-engine/src/main/resources/rulepacks';
 export const GOLDEN_REL = 'services/tax-engine/src/test/resources/golden';
-const NOT_PART_OF_PACK = new Set(['CHANGELOG.md']);
+const NOT_PART_OF_PACK = new Set(['CHANGELOG.md', 'history']);
 /** The country a pack without one means: the layout before CY02 (rulepacks/<year>) and the year-only API. */
 export const DEFAULT_COUNTRY = 'BG';
 export const HEADER_FILE = 'pack.yaml';
@@ -38,10 +39,17 @@ export function parseKey(text) {
   return packKey(match[1] ?? DEFAULT_COUNTRY, match[2]);
 }
 
-/** Names of the files that make up the pack in a folder (the folder's own files, no subfolders, no changelog). */
-export function packFileNames(dir) {
-  return readdirSync(dir)
-    .filter((name) => statSync(join(dir, name)).isFile() && !NOT_PART_OF_PACK.has(name))
+/**
+ * Names of the files that make up the pack in a folder: paths inside it with `/`, subfolders included (CY13:
+ * `templates/...`), without `history/` and `CHANGELOG.md` at the top (as tax-engine's `PackChecksum.isPackFile`).
+ */
+export function packFileNames(dir, prefix = '') {
+  return readdirSync(join(dir, prefix))
+    .filter((name) => prefix !== '' || !NOT_PART_OF_PACK.has(name))
+    .flatMap((name) => {
+      const rel = prefix === '' ? name : `${prefix}/${name}`;
+      return statSync(join(dir, rel)).isDirectory() ? packFileNames(dir, rel) : [rel];
+    })
     .sort();
 }
 
@@ -170,7 +178,10 @@ export function release(root, key) {
   if (existsSync(target))
     throw new Error(`${label}: ${target} exists but ${version} is not in the manifest`);
   mkdirSync(target, { recursive: true });
-  for (const name of packFileNames(dir)) cpSync(join(dir, name), join(target, name));
+  for (const name of packFileNames(dir)) {
+    mkdirSync(dirname(join(target, name)), { recursive: true });
+    cpSync(join(dir, name), join(target, name));
+  }
   writeFileSync(
     manifestPath(root, key),
     manifestText({ versions: { ...manifest.versions, [version]: checksum } }),
