@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.config
 
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.controller.RecordEndpoints
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.mapper.RecordDataValidator
@@ -143,21 +144,28 @@ class PracticeConfig {
         catalogue: ServiceCatalogue,
     ): RecordRules = ServiceRules(catalogue, store.reader)
 
+    /** The currency of each year's fees (CY06), from `taxfiller.practice.currency-since`. */
     @Bean
+    fun currencyCalendar(props: PracticeProperties): CurrencyCalendar = CurrencyCalendar(props.currencySince)
+
+    @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun engagementRules(
         store: RecordStore,
         clients: ClientReferences,
         catalogue: ServiceCatalogue,
         effects: EngagementEffects,
         clock: Clock,
-    ): RecordRules = EngagementRules(clients, store.reader, catalogue, effects, clock)
+        currencies: CurrencyCalendar,
+    ): RecordRules = EngagementRules(clients, store.reader, catalogue, effects, clock, currencies)
 
     @Bean
     fun proposalRules(
         store: RecordStore,
         clients: ClientReferences,
         catalogue: ServiceCatalogue,
-    ): RecordRules = ProposalRules(clients, store.reader, catalogue)
+        currencies: CurrencyCalendar,
+    ): RecordRules = ProposalRules(clients, store.reader, catalogue, currencies)
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean

@@ -12,6 +12,7 @@ import bg.taxfiller.engine.rules.DeadlineCalendar
 import bg.taxfiller.engine.rules.DeadlineOccurrence
 import bg.taxfiller.engine.rules.DeadlinePack
 import bg.taxfiller.engine.rules.PenaltyRange
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import org.springframework.stereotype.Service
 
 /**
@@ -23,13 +24,13 @@ import org.springframework.stereotype.Service
 class DeadlineService(
     private val packs: RulePacks,
 ) {
-    fun deadlines(year: Int): DeadlinesResponse {
-        val pack = packs.deadlines(year)
+    fun deadlines(key: JurisdictionKey): DeadlinesResponse {
+        val pack = packs.deadlines(key)
         return DeadlinesResponse(
             taxYear = pack.taxYear,
             currency = pack.currency,
-            packVersion = packs.pack(year).version,
-            packChecksum = packs.checksum(year),
+            packVersion = packs.pack(key).version,
+            packChecksum = packs.checksum(key),
             nonWorkingDaysApplied = false,
             deadlines = DeadlineCalendar.occurrences(pack).map { itemOf(pack, it) },
             obligations = pack.obligations.map { ObligationItem(it.serviceKey, it.entityKinds, it.deadlines) },

@@ -59,8 +59,8 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
   by hand (`description`, `unitPrice`). `jobId` names the filed job it bills. Quantity defaults to 1, `vatRate` to the
   configured default; `net`, `vat`, `total` per line and the invoice's totals are computed (`InvoiceMath`, half up to
   cents per line `[verify]`).
-- **Money.** Decimal strings; the currency follows the period's year (`Currency.forTaxYear`: BGN up to 2025, EUR from
-  2026); an engagement fee or extra work in another currency is 400 `wrong_currency`. Extra work's amount is in the
+- **Money.** Decimal strings; the currency follows the period's year (`CurrencyCalendar` from
+  `taxfiller.billing.currency-since`, written from the country's packs, CY06: BGN up to 2025, EUR from 2026 for BG); an engagement fee or extra work in another currency is 400 `wrong_currency`. Extra work's amount is in the
   currency of its work date's year.
 - **Numbering.** `invoice_number_series` per firm: issuing (and each credit note) takes the next number by an upsert
   with the row locked in the transaction of the issue, so concurrent issues queue and a rolled-back issue gives its

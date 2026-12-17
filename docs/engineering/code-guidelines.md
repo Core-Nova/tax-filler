@@ -98,7 +98,7 @@ behind a flag. Flags are read through the shared flag client (`libs/flags`, `pac
 
 ## 6. Other rules that already apply
 
-- Money is decimal; currency follows the tax year (BGN ≤ 2025, EUR ≥ 2026).
+- Money is decimal; currency follows the rule pack (`pack.yaml`; CY06): tax-engine reads it from the pack header, filing-service stores the pack's currency on a new case, firm services read a `CurrencyCalendar` configured from the packs. No code picks a currency by year.
 - Tax-year logic lives in tax-engine rule packs.
 - Authorize on token `sub`, audit on `act`; every service checks for itself.
 - No personal or tax data in logs, analytics, notifications, flags or test fixtures.

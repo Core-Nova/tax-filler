@@ -93,7 +93,13 @@ class ReminderConfig {
         filing: bg.taxfiller.filing.FilingProperties,
         props: ReminderProperties,
         tokens: ServiceTokenSource,
-    ): DeadlineSource = TaxEngineDeadlineSource(RestClient.builder().baseUrl(filing.engineUrl).build(), tokens, props.deadlineRuleKey)
+    ): DeadlineSource =
+        TaxEngineDeadlineSource(
+            RestClient.builder().baseUrl(filing.engineUrl).build(),
+            tokens,
+            props.deadlineRuleKey,
+            filing.country,
+        )
 }
 
 @Configuration

@@ -1,6 +1,5 @@
 package bg.taxfiller.filing
 
-import bg.taxfiller.common.Currency
 import bg.taxfiller.filing.crypto.EncryptedValue
 import bg.taxfiller.filing.crypto.FieldCipher
 import bg.taxfiller.filing.event.CaseEventRecorder
@@ -8,6 +7,7 @@ import bg.taxfiller.filing.event.CaseHistoryRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.filing.model.EngineCaseInput
+import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.HistoryChange
 import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.model.SavedOutcome
@@ -33,6 +33,8 @@ import java.util.UUID
 data class FilingProperties(
     val engineUrl: String,
     val supportedYears: List<Int>,
+    /** The country of this deployment's cases (ISO 3166-1 alpha-2), sent to tax-engine in every path (CY05) until CY09. */
+    val country: String,
     val natsUrl: String = "nats://localhost:4222",
     /** Off in tests that do not need the document event consumer. */
     val consumerEnabled: Boolean = true,
@@ -52,7 +54,10 @@ data class TaxCase(
     val id: UUID,
     val taxpayerId: UUID,
     val taxYear: Int,
-    val currency: Currency,
+    /** ISO 3166-1 alpha-2: the deployment's country (`taxfiller.filing.country`) until tax_case has the column (CY09). */
+    val country: String,
+    /** ISO 4217 code of the case's money: the pack's currency when the case was opened (CY06). */
+    val currency: String,
     val status: String,
     val rulePackVersion: String?,
     val version: Int,
@@ -75,6 +80,9 @@ data class TaxCase(
     val filed: ApprovalMark? = null,
 ) {
     val isCorrective: Boolean get() = kind == KIND_CORRECTIVE
+
+    /** Where tax-engine computes this case: `/v1/{country}/{year}/...` (CY05). */
+    val jurisdiction: EngineJurisdiction get() = EngineJurisdiction(country, taxYear)
 
     companion object {
         const val KIND_ORIGINAL = "original"
@@ -103,19 +111,25 @@ class CaseRepository(
     private val events: CaseEventRecorder,
     private val cipher: FieldCipher,
     private val history: CaseHistoryRecorder,
+    private val props: FilingProperties,
 ) {
-    /** Creates the case for this taxpayer and year, or returns the one that already exists. */
+    /**
+     * Creates the case for this taxpayer and year, or returns the one that already exists. [currency] is the pack's
+     * (tax-engine `GET /v1/{country}/{year}/pack`, CY06); an existing case keeps its own.
+     */
     @Transactional
     fun findOrCreate(
         taxpayerId: UUID,
         taxYear: Int,
-    ): TaxCase = findOrCreateTracked(taxpayerId, taxYear).first
+        currency: String,
+    ): TaxCase = findOrCreateTracked(taxpayerId, taxYear, currency).first
 
     /** Like [findOrCreate]; the flag is true only for the call that created the case (which also records `case.created`). */
     @Transactional
     fun findOrCreateTracked(
         taxpayerId: UUID,
         taxYear: Int,
+        currency: String,
     ): Pair<TaxCase, Boolean> {
         val inserted =
             jdbc
@@ -124,7 +138,7 @@ class CaseRepository(
                     insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, ?, ?)
                     on conflict (taxpayer_id, tax_year) where kind = 'original' do nothing
                     """.trimIndent(),
-                ).params(UUID.randomUUID(), taxpayerId, taxYear, Currency.forTaxYear(taxYear).name)
+                ).params(UUID.randomUUID(), taxpayerId, taxYear, currency)
                 .update() == 1
         val case = currentOf(taxpayerId, taxYear)!!
         if (inserted) events.created(case)
@@ -451,7 +465,8 @@ class CaseRepository(
         id = rs.getObject("id", UUID::class.java),
         taxpayerId = rs.getObject("taxpayer_id", UUID::class.java),
         taxYear = rs.getInt("tax_year"),
-        currency = Currency.valueOf(rs.getString("currency")),
+        country = props.country,
+        currency = rs.getString("currency"),
         status = rs.getString("status"),
         rulePackVersion = rs.getString("rule_pack_version"),
         version = rs.getInt("version"),
@@ -498,7 +513,7 @@ class CaseRepository(
 interface EngineClient {
     /** The next step for these answers, as the engine's JSON. */
     fun next(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         answers: Map<String, Any?>,
         bearerToken: String,
         at: String? = null,
@@ -507,7 +522,7 @@ interface EngineClient {
 
     /** Null when the answer is valid, otherwise a stable error code. */
     fun validate(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         key: String,
         value: Any?,
         bearerToken: String,
@@ -515,31 +530,40 @@ interface EngineClient {
 
     /** The engine's required-documents JSON for these answers. */
     fun requiredDocuments(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         answers: Map<String, Any?>,
         bearerToken: String,
     ): JsonNode
 
     /** Labels and types of a document type's fields; null when the engine does not know the type. */
     fun documentFields(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         docType: String,
         bearerToken: String,
     ): JsonNode?
 
     /** The engine's `Computation` for this input; throws [EngineUnavailableException] when it cannot answer. */
     fun compute(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
     ): JsonNode
 
     /** The engine's `{ currency, missing }` for this input; throws [EngineUnavailableException] when it cannot answer. */
     fun missing(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
     ): JsonNode
+
+    /**
+     * The currency of the jurisdiction's pack (`GET /v1/{country}/{year}/pack`, CY06): what a new case's money is in.
+     * Throws [EngineUnavailableException] when the engine cannot answer.
+     */
+    fun currency(
+        jurisdiction: EngineJurisdiction,
+        bearerToken: String,
+    ): String
 }
 
 /** tax-engine could not be reached or failed. Carries no request data. */
@@ -554,7 +578,7 @@ class HttpEngineClient(
     private val http = RestClient.builder().baseUrl(props.engineUrl).build()
 
     override fun next(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         answers: Map<String, Any?>,
         bearerToken: String,
         at: String?,
@@ -562,7 +586,7 @@ class HttpEngineClient(
     ): JsonNode =
         http
             .post()
-            .uri("/v1/{year}/interview/next", taxYear)
+            .uri("/v1/{country}/{year}/interview/next", jurisdiction.country, jurisdiction.taxYear)
             .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
             .contentType(MediaType.APPLICATION_JSON)
             .body(mapOf<String, Any?>("answers" to answers) + listOfNotNull(at?.let { "at" to it }, view?.let { "view" to it }))
@@ -570,7 +594,7 @@ class HttpEngineClient(
             .body(JsonNode::class.java)!!
 
     override fun validate(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         key: String,
         value: Any?,
         bearerToken: String,
@@ -578,7 +602,7 @@ class HttpEngineClient(
         val res =
             http
                 .post()
-                .uri("/v1/{year}/interview/validate", taxYear)
+                .uri("/v1/{country}/{year}/interview/validate", jurisdiction.country, jurisdiction.taxYear)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(mapOf("key" to key, "value" to value))
@@ -588,13 +612,13 @@ class HttpEngineClient(
     }
 
     override fun requiredDocuments(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         answers: Map<String, Any?>,
         bearerToken: String,
     ): JsonNode =
         http
             .post()
-            .uri("/v1/{year}/documents/required", taxYear)
+            .uri("/v1/{country}/{year}/documents/required", jurisdiction.country, jurisdiction.taxYear)
             .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
             .contentType(MediaType.APPLICATION_JSON)
             .body(mapOf("answers" to answers))
@@ -602,14 +626,14 @@ class HttpEngineClient(
             .body(JsonNode::class.java)!!
 
     override fun documentFields(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         docType: String,
         bearerToken: String,
     ): JsonNode? =
         try {
             http
                 .get()
-                .uri("/v1/{year}/documents/fields/{docType}", taxYear, docType)
+                .uri("/v1/{country}/{year}/documents/fields/{docType}", jurisdiction.country, jurisdiction.taxYear, docType)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
                 .retrieve()
                 .body(JsonNode::class.java)
@@ -618,27 +642,45 @@ class HttpEngineClient(
         }
 
     override fun compute(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
-    ): JsonNode = post("/v1/{year}/compute", taxYear, input, bearerToken)
+    ): JsonNode = post("/v1/{country}/{year}/compute", jurisdiction, input, bearerToken)
 
     override fun missing(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
-    ): JsonNode = post("/v1/{year}/missing", taxYear, input, bearerToken)
+    ): JsonNode = post("/v1/{country}/{year}/missing", jurisdiction, input, bearerToken)
+
+    override fun currency(
+        jurisdiction: EngineJurisdiction,
+        bearerToken: String,
+    ): String {
+        val header =
+            try {
+                http
+                    .get()
+                    .uri("/v1/{country}/{year}/pack", jurisdiction.country, jurisdiction.taxYear)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
+                    .retrieve()
+                    .body(JsonNode::class.java)
+            } catch (e: org.springframework.web.client.RestClientException) {
+                throw EngineUnavailableException(e)
+            }
+        return header?.path("currency")?.textValue()?.takeIf { CURRENCY.matches(it) } ?: throw EngineUnavailableException()
+    }
 
     private fun post(
         uri: String,
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
     ): JsonNode =
         try {
             http
                 .post()
-                .uri(uri, taxYear)
+                .uri(uri, jurisdiction.country, jurisdiction.taxYear)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(input)
@@ -647,4 +689,9 @@ class HttpEngineClient(
         } catch (e: org.springframework.web.client.RestClientException) {
             throw EngineUnavailableException(e)
         }
+
+    private companion object {
+        /** ISO 4217 shape of a pack's currency. */
+        val CURRENCY = Regex("[A-Z]{3}")
+    }
 }

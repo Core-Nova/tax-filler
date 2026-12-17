@@ -10,6 +10,7 @@ import bg.taxfiller.billing.model.RecordChange
 import bg.taxfiller.billing.model.StoredRecord
 import bg.taxfiller.billing.model.TransitionContext
 import bg.taxfiller.billing.model.ValidationFailedException
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.records.Transition
 import bg.taxfiller.records.TransitionNotAllowedException
@@ -37,6 +38,8 @@ data class InvoiceParts(
  */
 class InvoiceRules(
     private val parts: InvoiceParts,
+    /** The currency of the period's year (CY06), configured from the country's packs. */
+    private val currencies: CurrencyCalendar,
 ) : RecordRules {
     override val type = InvoiceKind.type
 
@@ -52,7 +55,9 @@ class InvoiceRules(
             parts.clients.requireSameClient(before, sent)
         }
         val period = data.path(InvoiceKind.PERIOD).asText("").ifEmpty { throw ValidationFailedException(InvoiceKind.PERIOD, "required") }
-        val currency = InvoiceMath.currencyOf(period.take(YEAR_DIGITS).toInt())
+        val currency =
+            period.take(YEAR_DIGITS).toIntOrNull()?.let(currencies::currencyOf)
+                ?: throw ValidationFailedException(InvoiceKind.PERIOD, "invalid")
         data.put(InvoiceKind.CURRENCY, currency)
         parts.lines.build(LineTarget(draft.id, draft.caller.firmId, clientId, period, currency), data)
         return data

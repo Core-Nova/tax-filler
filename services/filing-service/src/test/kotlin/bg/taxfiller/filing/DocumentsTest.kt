@@ -56,7 +56,7 @@ abstract class DocumentsTestBase {
         vararg scopes: String,
     ) = "Bearer ${tokens.delegated(client, accountant, scopes.toSet(), setOf(2026))}"
 
-    protected fun newCase(owner: String): TaxCase = cases.findOrCreate(UUID.fromString(owner), 2026)
+    protected fun newCase(owner: String): TaxCase = cases.findOrCreate(UUID.fromString(owner), 2026, "EUR")
 
     protected fun extractedEvent(
         case: TaxCase,

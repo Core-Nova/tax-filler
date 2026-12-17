@@ -35,7 +35,7 @@ class TaxEngineDeadlineSourceTest {
             it.sendResponseHeaders(200, body.size.toLong())
             it.responseBody.use { out -> out.write(body) }
         }
-        server.createContext("/v1/2026/deadlines") {
+        server.createContext("/v1/BG/2026/deadlines") {
             seenAuth.add(it.requestHeaders.getFirst("Authorization"))
             val body = pack.toByteArray()
             it.responseHeaders.add("Content-Type", "application/json")
@@ -71,7 +71,7 @@ class TaxEngineDeadlineSourceTest {
                 "",
                 clock,
             )
-        val source = TaxEngineDeadlineSource(client(), tokens, "annual_personal_return")
+        val source = TaxEngineDeadlineSource(client(), tokens, "annual_personal_return", "BG")
         source.filingDeadline(2026) shouldBe LocalDate.parse("2027-04-30")
         source.filingDeadline(2026) shouldBe LocalDate.parse("2027-04-30")
         tokenCalls shouldBe 1
@@ -91,10 +91,10 @@ class TaxEngineDeadlineSourceTest {
                 "",
                 clock,
             )
-        TaxEngineDeadlineSource(client(), tokens, "annual_personal_return").filingDeadline(2031) shouldBe null
-        TaxEngineDeadlineSource(client(), tokens, "no_such_rule").filingDeadline(2026) shouldBe null
+        TaxEngineDeadlineSource(client(), tokens, "annual_personal_return", "BG").filingDeadline(2031) shouldBe null
+        TaxEngineDeadlineSource(client(), tokens, "no_such_rule", "BG").filingDeadline(2026) shouldBe null
         shouldThrow<DeadlineUnavailableException> {
-            TaxEngineDeadlineSource(client(), NoServiceToken(), "annual_personal_return").filingDeadline(2026)
+            TaxEngineDeadlineSource(client(), NoServiceToken(), "annual_personal_return", "BG").filingDeadline(2026)
         }.code shouldBe "no_service_client"
     }
 }

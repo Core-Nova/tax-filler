@@ -46,7 +46,7 @@ with the official Bulgarian holiday calendar, not a fixed table.
 
 ## What the engine knows (firm product, AX11)
 
-tax-engine's `rulepacks/BG/2026/deadlines.yaml` (served as `GET /v1/2026/deadlines`, read by work-service to make deadline
+tax-engine's `rulepacks/BG/2026/deadlines.yaml` (served as `GET /v1/BG/2026/deadlines`, read by work-service to make deadline
 records for a firm's clients) holds the obligations below. **Every row is `[verify]`** in the pack (`verify: true`): the
 first group is stated in these skills, the second is only the article we believe applies and was not checked at all.
 

@@ -5,7 +5,8 @@ import bg.taxfiller.jurisdiction.JurisdictionKey
 /**
  * Where the pack of a jurisdiction lives on the classpath (CY02, keyed by libs/jurisdiction's [JurisdictionKey] since
  * CY04): `rulepacks/<country>/<year>/`. Loaders, the checksum and the start-up validation take the key. The HTTP API
- * still names only the year (`/v1/{year}/...`, CY05 adds the country): it means [DEFAULT_COUNTRY].
+ * names both (`/v1/{country}/{year}/...`, CY05); a year alone (the deprecated `/v1/{year}/...` alias, an estimate
+ * without `country`) means [DEFAULT_COUNTRY].
  */
 object PackPaths {
     /** The only country with packs today; what a year without a country means (API, events, contracts). */

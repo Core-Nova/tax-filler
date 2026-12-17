@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tax-engine
-  version: 1.0.0
+  version: 1.1.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -19,8 +19,14 @@ info:
     BFF and the client never call this service directly, except `POST /v1/estimate`, which is the one
     **public** call (no token; the BFF rate-limits it for anonymous visitors).
 
-    The year in the path selects the rule pack (latest pack of that year). A year without a pack gives
-    404 `tax_year_not_supported`. Tax-year-dependent logic lives only in the packs.
+    The country and year in the path select the rule pack (`/v1/{country}/{year}/...`, CY05; latest pack of that
+    jurisdiction). A country without any pack gives 404 `jurisdiction_not_supported`, a year without a pack 404
+    `tax_year_not_supported`. Tax-year-dependent logic lives only in the packs and the country adapters; the currency
+    of every amount is the pack's (`pack.yaml`, CY06).
+
+    **Deprecated:** the year-only paths `/v1/{year}/...` are an alias of `/v1/BG/{year}/...` with the same answers
+    plus `Deprecation` (since 2026-12-17) and `Sunset` (2027-03-17) headers (libs/web `@DeprecatedEndpoint`). Nothing
+    in the repository calls them; they are removed after the sunset.
 
     The question format, with the rules the client follows, is described in prose in
     `contracts/questions/README.md`; the schemas below are the machine-readable form of it.
@@ -44,7 +50,7 @@ tags:
 security:
   - bearer: []
 paths:
-  /v1/{year}/interview/next:
+  /v1/{country}/{year}/interview/next:
     post:
       tags: [interview]
       operationId: nextStep
@@ -55,7 +61,7 @@ paths:
         `outcome` is evaluated only when no applicable question is left unanswered.
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
         content:
@@ -69,8 +75,8 @@ paths:
               schema: { $ref: '#/components/schemas/InterviewStep' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /v1/{year}/interview/validate:
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/interview/validate:
     post:
       tags: [interview]
       operationId: validateAnswer
@@ -82,7 +88,7 @@ paths:
         not_text, too_long, invalid_characters, not_a_date, out_of_range.
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
         content:
@@ -96,15 +102,15 @@ paths:
               schema: { $ref: '#/components/schemas/ValidateResponse' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /v1/{year}/questions:
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/questions:
     get:
       tags: [interview]
       operationId: getRulePack
       summary: The whole questions rule pack of the year (blocks, questions, outcomes)
       x-permission: none
       x-permission-reason: 'rule pack data (questions, document fields); no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       responses:
         '200':
           description: The pack as loaded
@@ -112,15 +118,15 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RulePack' }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /v1/{year}/documents/required:
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/documents/required:
     post:
       tags: [documents]
       operationId: requiredDocuments
       summary: Which documents the answers make necessary
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
         content:
@@ -140,8 +146,8 @@ paths:
                     items: { $ref: '#/components/schemas/RequiredDocument' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /v1/{year}/documents/fields/{docType}:
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/documents/fields/{docType}:
     get:
       tags: [documents]
       operationId: documentFields
@@ -149,6 +155,7 @@ paths:
       x-permission: none
       x-permission-reason: 'rule pack data (questions, document fields); no user data'
       parameters:
+        - { $ref: '#/components/parameters/Country' }
         - { $ref: '#/components/parameters/Year' }
         - name: docType
           in: path
@@ -162,17 +169,17 @@ paths:
               schema: { $ref: '#/components/schemas/DocumentFields' }
         '401': { $ref: '#/components/responses/Problem' }
         '404':
-          description: "`tax_year_not_supported` or `document_type_unknown`"
+          description: "`jurisdiction_not_supported`, `tax_year_not_supported` or `document_type_unknown`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /v1/{year}/deadlines:
+  /v1/{country}/{year}/deadlines:
     get:
       tags: [deadlines]
       operationId: getDeadlines
-      summary: The filing deadlines, obligations and fines of the year's rule pack (AX11)
+      summary: The filing deadlines, obligations and fines of the jurisdiction's rule pack (AX11)
       description: |
-        The `deadlines.yaml` of the year's rule pack, its rules expanded into one deadline per period of the tax year
+        The `deadlines.yaml` of the jurisdiction's rule pack, its rules expanded into one deadline per period of the tax year
         (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
         a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
         `due` is the statutory date: it is **not** moved off weekends or public holidays (`nonWorkingDaysApplied`
@@ -182,7 +189,7 @@ paths:
         year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
       x-permission: none
       x-permission-reason: 'rule pack data (questions, document fields); no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       responses:
         '200':
           description: The deadlines of the year
@@ -191,23 +198,23 @@ paths:
               schema: { $ref: '#/components/schemas/Deadlines' }
         '401': { $ref: '#/components/responses/Problem' }
         '404':
-          description: "`tax_year_not_supported` or `deadlines_not_defined`"
+          description: "`jurisdiction_not_supported`, `tax_year_not_supported` or `deadlines_not_defined`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /v1/{year}/compute:
+  /v1/{country}/{year}/compute:
     post:
       tags: [computation]
       operationId: compute
       summary: The annual result of a case, with form rows and the explanation
       description: |
-        A pure function of the case and the year's rule pack. Only the answers that still apply are used.
-        Money is a string with 2 decimals; the currency follows the year (EUR from 2026). `formRows` are filled
+        A pure function of the case and the jurisdiction's rule pack. Only the answers that still apply are used.
+        Money is a string with 2 decimals; the currency is the pack's (`pack.yaml`, CY06; EUR for BG 2026). `formRows` are filled
         from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
         which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
         content:
@@ -221,15 +228,15 @@ paths:
               schema: { $ref: '#/components/schemas/Computation' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /v1/{year}/validate:
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/validate:
     post:
       tags: [computation]
       operationId: validateCase
       summary: Only the issues of a case (cheap, used on every answer)
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
-      parameters: [{ $ref: '#/components/parameters/Year' }]
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
         content:
@@ -250,12 +257,301 @@ paths:
                     items: { $ref: '#/components/schemas/Issue' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /v1/{year}/missing:
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/missing:
     post:
       tags: [computation]
       operationId: missing
       summary: What is still needed to complete the case
+      description: Unanswered questions, documents with too few items, and details the questionnaire does not collect.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '200':
+          description: The gaps, questions first in questionnaire order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currency, missing]
+                properties:
+                  currency: { type: string }
+                  missing:
+                    type: array
+                    items: { $ref: '#/components/schemas/Missing' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{country}/{year}/pack:
+    get:
+      tags: [interview]
+      operationId: getPackHeader
+      summary: The header of the jurisdiction's pack (currency, languages, version, deadline)
+      description: |
+        `pack.yaml` of the jurisdiction's current pack (CY05). filing-service reads the currency of a new case here
+        (CY06): money of every computation of the pack is in `currency`, no service picks one itself.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The pack header
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackHeader' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+  /v1/{year}/interview/next:
+    post:
+      tags: [interview]
+      operationId: legacyNextStep
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/interview/next: What to ask next, given the answers so far'
+      description: |
+        A pure function of the pack and the answers: same input, same step. `at` revisits an answered
+        (or the current) question; an unknown, non-applicable or not yet reachable key is ignored.
+        `outcome` is evaluated only when no applicable question is left unanswered.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NextRequest' }
+      responses:
+        '200':
+          description: The step
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewStep' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/interview/validate:
+    post:
+      tags: [interview]
+      operationId: legacyValidateAnswer
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/interview/validate: Check one answer against its question'
+      description: |
+        An invalid answer is **not** an HTTP error: the answer is 200 with `valid: false` and a `code`.
+        Codes: unknown_question, required, not_an_option, not_a_list, duplicate_option, exclusive_option,
+        not_a_number, too_small, too_large, too_many_decimals, not_a_whole_number, not_a_country,
+        not_text, too_long, invalid_characters, not_a_date, out_of_range.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidateRequest' }
+      responses:
+        '200':
+          description: Verdict
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidateResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/questions:
+    get:
+      tags: [interview]
+      operationId: legacyGetRulePack
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/questions: The whole questions rule pack of the year (blocks, questions, outcomes)'
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The pack as loaded
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RulePack' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/documents/required:
+    post:
+      tags: [documents]
+      operationId: legacyRequiredDocuments
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/documents/required: Which documents the answers make necessary'
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequiredDocumentsRequest' }
+      responses:
+        '200':
+          description: Documents with counts and the question keys behind each
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/RequiredDocument' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/documents/fields/{docType}:
+    get:
+      tags: [documents]
+      operationId: legacyDocumentFields
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/documents/fields/{docType}: The fields of one document type, with labels and answer types'
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters:
+        - { $ref: '#/components/parameters/Year' }
+        - name: docType
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Field list
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentFields' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`tax_year_not_supported` or `document_type_unknown`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/{year}/deadlines:
+    get:
+      tags: [deadlines]
+      operationId: legacyGetDeadlines
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/deadlines: The filing deadlines, obligations and fines of the year''s rule pack (AX11)'
+      description: |
+        The `deadlines.yaml` of the year's rule pack, its rules expanded into one deadline per period of the tax year
+        (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
+        a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
+        `due` is the statutory date: it is **not** moved off weekends or public holidays (`nonWorkingDaysApplied`
+        false; the pack holds no holiday calendar), so the real deadline is never earlier but may be later.
+        `verify: true` marks a date rule or fine that was not checked against the primary source; in the 2026 pack
+        every one is. A fine amount that is not known is null, never invented. 404 `tax_year_not_supported` for a
+        year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The deadlines of the year
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deadlines' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`tax_year_not_supported` or `deadlines_not_defined`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/{year}/compute:
+    post:
+      tags: [computation]
+      operationId: legacyCompute
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/compute: The annual result of a case, with form rows and the explanation'
+      description: |
+        A pure function of the case and the year's rule pack. Only the answers that still apply are used.
+        Money is a string with 2 decimals; the currency is the pack's (`pack.yaml`, CY06; EUR for BG 2026). `formRows` are filled
+        from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
+        which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '200':
+          description: The computation
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Computation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/validate:
+    post:
+      tags: [computation]
+      operationId: legacyValidateCase
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/validate: Only the issues of a case (cheap, used on every answer)'
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '200':
+          description: The issues
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currency, issues]
+                properties:
+                  currency: { type: string }
+                  issues:
+                    type: array
+                    items: { $ref: '#/components/schemas/Issue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/missing:
+    post:
+      tags: [computation]
+      operationId: legacyMissing
+      deprecated: true
+      summary: 'Deprecated alias of /v1/BG/{year}/missing: What is still needed to complete the case'
       description: Unanswered questions, documents with too few items, and details the questionnaire does not collect.
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
@@ -268,6 +564,9 @@ paths:
       responses:
         '200':
           description: The gaps, questions first in questionnaire order
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
           content:
             application/json:
               schema:
@@ -351,19 +650,53 @@ components:
       bearerFormat: JWT
       description: Access token from identity-service. Any valid token is accepted; no scope or role is required.
   parameters:
+    Country:
+      name: country
+      in: path
+      required: true
+      description: >-
+        ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country
+        without any pack is 404 `jurisdiction_not_supported`. Today BG has packs.
+      schema: { type: string, pattern: '^[A-Za-z]{2}$', examples: [BG] }
     Year:
       name: year
       in: path
       required: true
       description: Tax year; selects the rule pack. Today 2026 has a pack.
       schema: { type: integer, minimum: 2000, maximum: 2100 }
+  headers:
+    Deprecation:
+      description: "RFC 9745: `@<unix seconds>` of the day the year-only alias was deprecated (2026-12-17)"
+      schema: { type: string, examples: ['@1797465600'] }
+    Sunset:
+      description: 'RFC 8594: the HTTP date after which the alias may be removed (end of 2027-03-17, UTC)'
+      schema: { type: string, examples: ['Wed, 17 Mar 2027 23:59:59 GMT'] }
   responses:
     Problem:
       description: Error (problem details with a stable `code`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    JurisdictionNotFound:
+      description: "`jurisdiction_not_supported` (a country without packs) or `tax_year_not_supported` (no pack for the year)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    PackHeader:
+      type: object
+      required: [country, taxYear, packVersion, packChecksum, currency, languages, filingDeadline]
+      properties:
+        country: { type: string, examples: [BG] }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        packChecksum: { type: string, description: SHA-256 (hex) of the pack files }
+        currency: { type: string, description: 'ISO 4217; money of every computation of the pack is in it', examples: [EUR] }
+        languages:
+          type: array
+          description: ISO 639-1 codes; the first is the pack's own language
+          items: { type: string }
+        filingDeadline: { type: [string, 'null'], format: date }
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]
@@ -628,7 +961,7 @@ components:
       required: [taxYear, currency, packVersion, packChecksum, incomes, transfers, totalBase, reliefs, totalReliefs, taxableBase, tax, partI, formRows, appendices, attachments, steps, issues, verify]
       properties:
         taxYear: { type: integer }
-        currency: { type: string, enum: [BGN, EUR], description: Follows the tax year (EUR from 2026) }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'ISO 4217, from the pack header (pack.yaml, CY06); EUR for BG 2026' }
         packVersion: { type: string }
         packChecksum:
           type: string
@@ -697,6 +1030,10 @@ components:
       description: Every number is optional. Money is a string with at most 2 decimals.
       properties:
         taxYear: { type: integer }
+        country:
+          type: string
+          pattern: '^[A-Za-z]{2}$'
+          description: "ISO 3166-1 alpha-2 (CY05); left out means BG. A country without packs is 404 `jurisdiction_not_supported`."
         employmentTaxable: { type: string, examples: ['18000.00'] }
         employmentTaxWithheld: { type: string }
         freelanceGross: { type: string }
@@ -801,7 +1138,7 @@ components:
         packChecksum:
           type: string
           description: SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order
-        currency: { type: string, enum: [BGN, EUR] }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'ISO 4217, from the pack header (pack.yaml, CY06)' }
         blocks:
           type: array
           items: { $ref: '#/components/schemas/Block' }
@@ -1025,7 +1362,7 @@ components:
       required: [taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations, penalties]
       properties:
         taxYear: { type: integer }
-        currency: { type: string, enum: [BGN, EUR] }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'ISO 4217, from the pack header (pack.yaml, CY06)' }
         packVersion: { type: string }
         packChecksum: { type: string, description: SHA-256 of the pack files (H02) }
         nonWorkingDaysApplied:

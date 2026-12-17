@@ -42,7 +42,7 @@ class DocumentEntryService(
         bearerToken: String,
     ): JsonNode {
         val case = access.authorize(caseId, principal, Permission.DOCUMENT_READ)
-        return engine.documentFields(case.taxYear, docType, bearerToken) ?: throw NotFoundException("document_type_unknown")
+        return engine.documentFields(case.jurisdiction, docType, bearerToken) ?: throw NotFoundException("document_type_unknown")
     }
 
     /** What is stored for [documentId]; 404 `document_not_found` when nothing is (a scan nobody confirmed has no values). */

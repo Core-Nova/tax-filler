@@ -21,7 +21,7 @@ class ExportMapper {
         CaseExportDto(
             id = export.case.id,
             taxYear = export.case.taxYear,
-            currency = export.case.currency.name,
+            currency = export.case.currency,
             status = export.case.status,
             version = export.case.version,
             rulePackVersion = export.case.rulePackVersion,

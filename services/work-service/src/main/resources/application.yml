@@ -37,6 +37,12 @@ taxfiller:
       interval-ms: 2000
     # tax-engine: the rule packs' deadlines section (/v1/deadlines/generate, behind firm.deadline_generation)
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
+    # the firm product's country: tax-engine's /v1/{country}/{year}/deadlines (CY05)
+    country: ${WORK_COUNTRY:BG}
+    # the currency of a period's money (job fees), first year of each: written from the country's packs (CY06)
+    currency-since:
+      '1999': BGN
+      '2026': EUR
     capacity:
       hours-per-day: ${WORK_CAPACITY_HOURS_PER_DAY:8}
     automations:

@@ -97,7 +97,14 @@ ids and counts, never values); the table name `case_event` was left alone to avo
 - Tests: `CaseVersionTest`, `VersionDiffsTest`.
 - Not recorded: the interview's outcome and rule-pack version (derived, no version bump), usage markers, reads.
 
-`currency` is derived from `tax_year` (BGN ≤ 2025, EUR ≥ 2026) and never editable.
+`currency` is the rule pack's (CY06): a new case reads it from tax-engine's `GET /v1/{country}/{year}/pack` (503
+`engine_unavailable` when the engine cannot answer; an existing case is returned without asking), and it is never
+editable. The table's `BGN`/`EUR`-by-year check stays until CY09 moves it to the application.
+
+**Engine calls (CY05).** `HttpEngineClient` calls tax-engine on `/v1/{country}/{year}/...` (`TaxCase.jurisdiction`); the
+country is `taxfiller.filing.country` (`FILING_COUNTRY`, default BG) until tax_case has the column (CY09). The compute and
+missing bodies carry the case's pinned `packVersion` (`CaseInput.packVersion`). The deadline and correction-window
+clients use the same country.
 
 ## Status machine
 
@@ -196,7 +203,7 @@ Test: `CorrectionTest`.
   year.
 - `GET /v1/cases/{id}/correction` (`case.read`, no-store) → `CorrectionState`: the link, `openCorrectionId`, `canStart`
   and `blockedBy`, and the deadline `phase` from the rule pack (`client/TaxEngineCorrectionWindows` reads tax-engine's
-  `GET /v1/{year}/deadlines` `corrections` with the caller's token; `taxfiller.filing.correction-rule-key`):
+  `GET /v1/{country}/{year}/deadlines` `corrections` with the caller's token; `taxfiller.filing.correction-rule-key`):
   `replaces_original` until the filing deadline, `one_correction` until the correction limit, `nra_procedure` after it,
   `unknown` when the engine does not answer. **The phase never refuses**; `noticeRequired` (every phase but
   `replaces_original`) makes the client show "check the deadline with the NRA". The dates are `[verify deadline]` in
@@ -436,7 +443,7 @@ change, found by `ReminderScheduler` (hourly). A publish that fails releases its
 `in_progress` case at `taxfiller.filing.reminders.deadline-offsets-days` (default 30, 7, 1) days before the filing deadline, once per case and offset
 (`reminder_log` kind `deadline_<n>d`, marker the deadline, so a deadline moved later asks again). Off unless `deadline-enabled` (flag
 `email.deadline_reminders`, default off) and `enabled`. The date is **not** in this service: `TaxEngineDeadlineSource` reads rule `annual_personal_return`
-(`deadline-rule-key`) of tax-engine's `GET /v1/{year}/deadlines` for the case's tax year (`[verify]`: the whole pack is unchecked, 30 April of
+(`deadline-rule-key`) of tax-engine's `GET /v1/{country}/{year}/deadlines` for the case's tax year (`[verify]`: the whole pack is unchecked, 30 April of
 Y+1, and a weekend or holiday is not moved). tax-engine needs a bearer token and no user is present, so filing-service uses its own client credentials
 (`engine-token-url`, `engine-client-id`, `engine-client-secret`, `engine-scope`); blank means the deadline is unavailable and nothing is sent.
 A sweep sends only the nearest offset already reached (a service that was away does not send three mails), nothing after the deadline, and only

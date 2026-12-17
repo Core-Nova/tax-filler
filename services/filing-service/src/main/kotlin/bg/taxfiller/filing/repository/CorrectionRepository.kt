@@ -32,7 +32,7 @@ class CorrectionRepository(
                     id,
                     original.taxpayerId,
                     original.taxYear,
-                    original.currency.name,
+                    original.currency,
                     original.rulePackVersion,
                     original.id,
                     original.version,

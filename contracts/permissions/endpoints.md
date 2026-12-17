@@ -60,7 +60,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/notifications/inbox` | `firm.read`; notification-service answers for the caller only, with the catalogue text in the caller's language. | not compared |
 | POST | `/api/firm/v1/notifications/inbox/{id}/read` | `firm.read`; notification-service: idempotent; 404 when the id is not the caller's. | not compared |
 | GET | `/api/firm/v1/access-log` | `firm.read`; audit-service decides (`audit.read.firm`, the partner role only): another firm role is 403, no active firm 404. Entries hold codes and opaque ids, never a name. | not compared |
-| GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
+| GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{country}/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
 | POST | `/api/firm/v1/proposals/{id}/send` | `firm.read`; practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`). | not compared |
 | POST | `/api/firm/v1/portal-access/{id}/invite` | `firm.read`; practice-service decides (`client.write`); the BFF forwards the token and relays a 400, 403, 404, 409 or 503 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/firm/v1/{records}/{id}/history` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
@@ -612,6 +612,16 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
+| POST | `/v1/{country}/{year}/interview/next` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/interview/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/questions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/documents/required` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/documents/fields/{docType}` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/deadlines` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/pack` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{year}/interview/next` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/interview/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{year}/questions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |

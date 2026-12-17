@@ -42,7 +42,9 @@ data class ParameterSet(
 
     private fun check(p: Parameter) {
         require(p.key.isNotBlank() && p.article.isNotBlank()) { "parameter ${p.key} needs a key and an article" }
-        require(p.unit in UNITS) { "parameter ${p.key} has unknown unit ${p.unit}" }
+        require(
+            p.unit in UNITS || p.unit == currency,
+        ) { "parameter ${p.key} has unit ${p.unit}: not ${UNITS.sorted()} or the pack's $currency" }
         require(p.value == null || p.list == null) { "parameter ${p.key} has both a value and a list" }
         if (p.unit == REFERENCE) {
             require(p.value == null && p.list == null) { "parameter ${p.key} is a reference and carries no number" }
@@ -66,7 +68,9 @@ data class ParameterSet(
     companion object {
         const val LIST = "list"
         const val REFERENCE = "reference"
-        val UNITS = setOf("EUR", "BGN", "percent", "count", LIST, REFERENCE)
+
+        /** The units that are not money; a money parameter's unit is the pack's currency (`pack.yaml`, CY06). */
+        val UNITS = setOf("percent", "count", LIST, REFERENCE)
         private val mapper = ObjectMapper().registerKotlinModule().findAndRegisterModules()
 
         /** The file of a pack that holds the parameters. */

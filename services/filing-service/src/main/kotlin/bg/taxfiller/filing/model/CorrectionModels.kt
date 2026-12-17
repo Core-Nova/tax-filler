@@ -6,7 +6,7 @@ import java.util.UUID
 
 /**
  * How long a filed return of a tax year may be corrected, as the year's rule pack says (tax-engine `corrections` of
- * `GET /v1/{year}/deadlines`, PV20 `[verify deadline]`). The dates are never in this service's code.
+ * `GET /v1/{country}/{year}/deadlines`, PV20 `[verify deadline]`). The dates are never in this service's code.
  */
 data class CorrectionWindow(
     val filingDeadline: LocalDate,

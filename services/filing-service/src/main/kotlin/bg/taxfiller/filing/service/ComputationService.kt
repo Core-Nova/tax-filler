@@ -78,7 +78,7 @@ class ComputationService(
     ): StoredComputation {
         val result =
             try {
-                engine.compute(case.taxYear, input, bearerToken)
+                engine.compute(case.jurisdiction, input, bearerToken)
             } catch (_: EngineUnavailableException) {
                 throw engineUnavailable()
             }

@@ -229,4 +229,10 @@ export const AccessLogQuery = z.object({
 
 export const PenaltyQuery = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
+  /** The jurisdiction of the rule pack (CY05); BG until the registry's default jurisdiction (CY17). */
+  country: z
+    .string()
+    .regex(/^[A-Za-z]{2}$/)
+    .transform((c) => c.toUpperCase())
+    .default('BG'),
 });

@@ -1,7 +1,6 @@
 package bg.taxfiller.engine.service
 
 import bg.taxfiller.engine.Adapters
-import bg.taxfiller.engine.PackPaths
 import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.Text
 import bg.taxfiller.engine.dto.MissingResponse
@@ -21,7 +20,7 @@ import org.springframework.stereotype.Service
  * Compute, validate and completeness check of a case. Keeps only the answers that still apply
  * (a changed answer retires what hung on it), hands them to the jurisdiction's calculator (a country adapter, through
  * [Adapters]), and adds what only the rule pack knows: unanswered questions and missing documents. Nothing is stored
- * or logged. The year-only API means the default country ([PackPaths.of]).
+ * or logged. The jurisdiction comes from the path (`/v1/{country}/{year}/...`, CY05).
  */
 @Service
 class ComputationService(
@@ -30,23 +29,22 @@ class ComputationService(
 ) {
     /** The adapter's full result of [input]; the response body is its `document`, the same JSON as before CY04. */
     fun compute(
-        year: Int,
+        key: JurisdictionKey,
         input: CaseInput,
-    ): Computation = calculate(PackPaths.of(year), input.toCalculationInput()).computation
+    ): Computation = calculate(key, input.toCalculationInput()).computation
 
     fun validate(
-        year: Int,
+        key: JurisdictionKey,
         input: CaseInput,
     ): ValidationResponse {
-        val c = calculate(PackPaths.of(year), input.toCalculationInput()).computation
+        val c = calculate(key, input.toCalculationInput()).computation
         return ValidationResponse(c.currency.currencyCode, c.issues.map(NeutralMapper::issue))
     }
 
     fun missing(
-        year: Int,
+        key: JurisdictionKey,
         input: CaseInput,
     ): MissingResponse {
-        val key = PackPaths.of(year)
         val calculation = calculate(key, input.toCalculationInput())
         val interview = packs.interview(key)
         val effective = interview.effective(input.answers)

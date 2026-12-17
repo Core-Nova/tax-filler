@@ -3,6 +3,7 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
@@ -66,7 +67,7 @@ data class CaseResponse(
             CaseResponse(
                 case.id,
                 case.taxYear,
-                case.currency.name,
+                case.currency,
                 case.status,
                 case.version,
                 case.outcome,
@@ -119,13 +120,27 @@ class CaseController(
     fun create(
         @RequestBody body: CreateCaseRequest,
         principal: Principal,
+        request: HttpServletRequest,
     ): ResponseEntity<CaseResponse> {
         if (body.taxYear !in props.supportedYears) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_not_supported", "This tax year is not supported")
         }
-        val case = cases.findOrCreate(UUID.fromString(principal.subject), body.taxYear)
+        val owner = UUID.fromString(principal.subject)
+        val case = cases.currentOf(owner, body.taxYear) ?: cases.findOrCreate(owner, body.taxYear, packCurrency(body.taxYear, request))
         return ResponseEntity.ok(case.toResponse())
     }
+
+    /** The currency of a new case is its pack's (CY06): asked of tax-engine only when the case does not exist yet. */
+    private fun packCurrency(
+        taxYear: Int,
+        request: HttpServletRequest,
+    ): String =
+        try {
+            engine.currency(EngineJurisdiction(props.country, taxYear), request.bearer())
+        } catch (_: EngineUnavailableException) {
+            // the same answer as service.engineUnavailable(): the call can be repeated, nothing was stored
+            throw ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "engine_unavailable", "The calculation is not available right now")
+        }
 
     /**
      * The caller's cases; a delegate sees the years granted. A break-glass token (PV13b) lists the cases of the user it
@@ -199,7 +214,7 @@ class CaseController(
         if (!KEY.matches(key)) throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_question", "Unknown question")
         val token = request.bearer()
 
-        val problem = engine.validate(case.taxYear, key, body.value, token)
+        val problem = engine.validate(case.jurisdiction, key, body.value, token)
         if (problem != null) throw ProblemException(HttpStatus.BAD_REQUEST, problem, "The answer is not valid")
 
         val expected = request.getHeader("If-Match")?.trim('"')?.toIntOrNull()
@@ -236,13 +251,13 @@ class CaseController(
         val tidy = tidyAs != null
         var case = initial
         var answers = cases.answers(case.id)
-        var step = engine.next(case.taxYear, answers, token, at, view)
+        var step = engine.next(case.jurisdiction, answers, token, at, view)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
         if (obsolete.isNotEmpty()) {
             // a read-only caller sees the step without them; only the owner or a writer stores the change
             if (tidyAs != null) cases.markAnswersObsolete(case.id, obsolete, tidyAs)
             answers = answers - obsolete.toSet()
-            step = engine.next(case.taxYear, answers, token, at, view)
+            step = engine.next(case.jurisdiction, answers, token, at, view)
         }
         val packVersion = step["packVersion"]?.takeIf { !it.isNull }?.asText()
         if (tidy && packVersion != null && packVersion != case.rulePackVersion) {

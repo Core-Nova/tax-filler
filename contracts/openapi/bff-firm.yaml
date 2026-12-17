@@ -941,9 +941,10 @@ paths:
       operationId: firmPenalties
       summary: 'The filing deadlines of a tax year with the fine of each rule'
       x-permission: firm.read
-      x-permission-note: 'tax-engine rule pack data (`GET /v1/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one.'
+      x-permission-note: 'tax-engine rule pack data (`GET /v1/{country}/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one.'
       parameters:
         - { name: year, in: query, required: false, description: 'Tax year (default: the current year)', schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: country, in: query, required: false, description: 'ISO 3166-1 alpha-2 country of the rule pack (CY05; default BG until the registry default, CY17). A country without packs is 404 `jurisdiction_not_supported`.', schema: { type: string, pattern: '^[A-Za-z]{2}$', default: BG } }
       responses:
         '200':
           description: The rules of the year

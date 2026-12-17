@@ -104,7 +104,7 @@ class DocumentController(
     fun required(
         @AuthorizedRecord case: TaxCase,
         request: HttpServletRequest,
-    ): JsonNode = engine.requiredDocuments(case.taxYear, cases.answers(case.id), request.bearer())
+    ): JsonNode = engine.requiredDocuments(case.jurisdiction, cases.answers(case.id), request.bearer())
 
     /**
      * The documents that have a proposal or stored values in this case, by source. Typed-by-hand documents
@@ -160,7 +160,7 @@ class DocumentController(
         token: String,
     ): Map<UUID, String> {
         val fieldOf =
-            runCatching { engine.requiredDocuments(case.taxYear, cases.answers(case.id), token)["documents"] }
+            runCatching { engine.requiredDocuments(case.jurisdiction, cases.answers(case.id), token)["documents"] }
                 .getOrNull()
                 ?.mapNotNull { d -> d["labelField"]?.asText()?.let { d["docType"].asText() to it } }
                 ?.toMap()
@@ -183,7 +183,7 @@ class DocumentController(
     ): ProposalResponse {
         events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
-        val labels = p.docType?.let { engine.documentFields(case.taxYear, it, request.bearer()) }
+        val labels = p.docType?.let { engine.documentFields(case.jurisdiction, it, request.bearer()) }
         return ProposalResponse(p.documentId, p.status, p.docType, p.reason, p.receivedAt, merge(p, labels), p.warnings)
     }
 
@@ -276,7 +276,7 @@ class DocumentController(
         token: String,
     ): Map<String, Any> {
         val spec =
-            engine.documentFields(case.taxYear, docType, token)
+            engine.documentFields(case.jurisdiction, docType, token)
                 ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_document_type", "Unknown document type")
         val defs = spec["fields"].associateBy { it["key"].asText() }
         val result = LinkedHashMap<String, Any>()

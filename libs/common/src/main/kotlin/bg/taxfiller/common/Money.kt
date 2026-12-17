@@ -3,15 +3,13 @@ package bg.taxfiller.common
 import java.math.BigDecimal
 import java.math.RoundingMode
 
+/**
+ * The currencies [Money] is used with today. Which one a year's money is in is never decided here: tax-engine takes it
+ * from the rule pack header (`pack.yaml`), firm services from their configured [CurrencyCalendar] (CY06).
+ */
 enum class Currency {
     BGN,
     EUR,
-    ;
-
-    companion object {
-        /** Bulgaria adopted the euro on 1 January 2026: tax years up to 2025 are declared in leva. */
-        fun forTaxYear(year: Int): Currency = if (year <= 2025) BGN else EUR
-    }
 }
 
 /**
@@ -76,10 +74,5 @@ data class Money(
             amount: String,
             currency: Currency,
         ): Money = Money(BigDecimal(amount), currency)
-
-        fun forTaxYear(
-            amount: String,
-            taxYear: Int,
-        ): Money = Money(BigDecimal(amount), Currency.forTaxYear(taxYear))
     }
 }

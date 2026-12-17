@@ -116,9 +116,9 @@ class PlanningConfig {
         props: WorkProperties,
     ): CapacityService = CapacityService(transactions, calendar, planning, store, props.capacity.hoursPerDay)
 
-    /** tax-engine's rule packs (`GET /v1/{year}/deadlines`); tests replace it with a fake. */
+    /** tax-engine's rule packs (`GET /v1/{country}/{year}/deadlines`); tests replace it with a fake. */
     @Bean
-    fun deadlineSource(props: WorkProperties): DeadlineSource = TaxEngineDeadlineSource(props.engineUrl)
+    fun deadlineSource(props: WorkProperties): DeadlineSource = TaxEngineDeadlineSource(props.engineUrl, props.country)
 
     @Bean
     fun deadlineGeneratorPorts(

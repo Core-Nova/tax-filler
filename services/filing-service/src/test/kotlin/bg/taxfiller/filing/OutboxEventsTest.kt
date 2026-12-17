@@ -124,7 +124,7 @@ class OutboxEventsTest : StatusTestBase() {
         val owner = UUID.randomUUID()
         runCatching {
             TransactionTemplate(transactions).execute {
-                cases.findOrCreate(owner, 2026)
+                cases.findOrCreate(owner, 2026, "EUR")
                 error("fail after the insert")
             }
         }

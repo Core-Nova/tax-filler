@@ -2807,6 +2807,8 @@ export interface operations {
             query?: {
                 /** @description Tax year (default: the current year) */
                 year?: number;
+                /** @description ISO 3166-1 alpha-2 country of the rule pack (CY05; default BG until the registry default, CY17). A country without packs is 404 `jurisdiction_not_supported`. */
+                country?: string;
             };
             header?: never;
             path?: never;

@@ -13,14 +13,6 @@ class MoneyTest {
     private fun eur(v: String) = Money.of(v, Currency.EUR)
 
     @Test
-    fun `currency follows the tax year`() {
-        Currency.forTaxYear(2024) shouldBe Currency.BGN
-        Currency.forTaxYear(2025) shouldBe Currency.BGN
-        Currency.forTaxYear(2026) shouldBe Currency.EUR
-        Money.forTaxYear("10", 2026).currency shouldBe Currency.EUR
-    }
-
-    @Test
     fun `arithmetic is exact and does not round`() {
         (eur("0.10") + eur("0.20")) shouldBe eur("0.30")
         eur("100").percent(BigDecimal("10")) shouldBe eur("10")

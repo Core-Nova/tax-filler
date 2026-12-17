@@ -26,12 +26,10 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `line amounts round half up to cents and the currency follows the year`() {
+    fun `line amounts round half up to cents`() {
         val line = InvoiceMath.line(BigDecimal("3"), BigDecimal("0.335"), BigDecimal("20"))
         line.net shouldBe BigDecimal("1.01")
         line.vat shouldBe BigDecimal("0.20")
         line.total shouldBe BigDecimal("1.21")
-        InvoiceMath.currencyOf(2025) shouldBe "BGN"
-        InvoiceMath.currencyOf(2026) shouldBe "EUR"
     }
 }

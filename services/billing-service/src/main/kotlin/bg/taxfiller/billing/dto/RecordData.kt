@@ -16,7 +16,7 @@ import java.util.UUID
 private const val PERIOD = "^[0-9]{4}-(0[1-9]|1[0-2])$"
 private const val AMOUNT = "^-?[0-9]+(\\.[0-9]{1,2})?$"
 
-/** `Money`: a decimal amount as a string and its currency (BGN for periods up to 2025, EUR from 2026). */
+/** `Money`: a decimal amount as a string and its currency (the currency of the period's year, `currency-since`, CY06). */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class MoneyData(
     @field:NotNull @field:Pattern(regexp = AMOUNT) val amount: String? = null,

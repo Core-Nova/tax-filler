@@ -16,7 +16,7 @@ import java.util.Locale
 @Import(EngineTokenConfig::class)
 class ServedContractTest {
     /** springdoc does not apply `@JsonUnwrapped` (RulePackResponse inlines the pack), so it sees only `packChecksum`. */
-    private val ignore = setOf("GET /v1/{}/questions response")
+    private val ignore = setOf("GET /v1/{}/questions response", "GET /v1/{}/{}/questions response")
 
     @Autowired lateinit var openApi: OpenApiWebMvcResource
 

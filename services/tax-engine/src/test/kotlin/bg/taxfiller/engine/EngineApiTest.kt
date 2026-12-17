@@ -36,7 +36,7 @@ class EngineApiTest {
     @Test
     fun `calls without a token are refused`() {
         mvc
-            .post("/v1/2026/interview/next") {
+            .post("/v1/BG/2026/interview/next") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{}}"""
             }.andExpect { status { isUnauthorized() } }
@@ -45,7 +45,7 @@ class EngineApiTest {
     @Test
     fun `next returns the first question with both languages`() {
         mvc
-            .post("/v1/2026/interview/next") {
+            .post("/v1/BG/2026/interview/next") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{}}"""
@@ -57,14 +57,14 @@ class EngineApiTest {
                 jsonPath("$.question.text.en") { exists() }
                 jsonPath("$.question.options[6].exclusive") { value(true) }
                 jsonPath("$.done") { value(false) }
-                jsonPath("$.packVersion") { value("2026.0.15") }
+                jsonPath("$.packVersion") { value("2026.0.16") }
             }
     }
 
     @Test
     fun `next carries the outcome at the end of the none path`() {
         mvc
-            .post("/v1/2026/interview/next") {
+            .post("/v1/BG/2026/interview/next") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{"S1":["none"],"S2":"yes","S5":["pension"],"S6":"yes","S7":["none"]}}"""
@@ -85,7 +85,7 @@ class EngineApiTest {
     @Test
     fun `next follows the answers sent with the call`() {
         mvc
-            .post("/v1/2026/interview/next") {
+            .post("/v1/BG/2026/interview/next") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{"S1":["employed"],"S2":"yes","S3":"no"}}"""
@@ -98,7 +98,7 @@ class EngineApiTest {
     @Test
     fun `next with at shows that earlier question and its previous`() {
         mvc
-            .post("/v1/2026/interview/next") {
+            .post("/v1/BG/2026/interview/next") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{"S1":["employed"],"S2":"yes","S3":"no"},"at":"S2"}"""
@@ -111,7 +111,7 @@ class EngineApiTest {
     @Test
     fun `validate reports a stable code`() {
         mvc
-            .post("/v1/2026/interview/validate") {
+            .post("/v1/BG/2026/interview/validate") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"key":"S2","value":"maybe"}"""
@@ -124,7 +124,7 @@ class EngineApiTest {
     @Test
     fun `an unsupported tax year is a clean 404`() {
         mvc
-            .post("/v1/1999/interview/next") {
+            .post("/v1/BG/1999/interview/next") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{}}"""
@@ -137,8 +137,8 @@ class EngineApiTest {
     @Test
     fun `health is open and the question list needs a token`() {
         mvc.get("/actuator/health").andExpect { status { isOk() } }
-        mvc.get("/v1/2026/questions").andExpect { status { isUnauthorized() } }
-        mvc.get("/v1/2026/questions") { header("Authorization", bearer()) }.andExpect {
+        mvc.get("/v1/BG/2026/questions").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/BG/2026/questions") { header("Authorization", bearer()) }.andExpect {
             status { isOk() }
             jsonPath("$.blocks[0].key") { value("situation") }
         }

@@ -272,6 +272,21 @@ test('the real repository: a service contract change runs the service whose test
   assert.ok(document.python.some((p) => p.name === 'document-service'));
 });
 
+test('the real repository: a scanner template in a rule pack runs document-service and tax-engine (CY13)', () => {
+  const template = computeAffected(repoRoot, [
+    'services/tax-engine/src/main/resources/rulepacks/BG/2026/templates/invoice/standard.yaml',
+  ]);
+  assert.ok(template.python.some((p) => p.name === 'document-service'));
+  assert.ok(
+    kotlinNames(template).includes('services/tax-engine'),
+    'the templates are in the pack checksum',
+  );
+  const form = computeAffected(repoRoot, [
+    'services/tax-engine/src/main/resources/rulepacks/BG/2026/form.yaml',
+  ]);
+  assert.ok(!form.python.some((p) => p.name === 'document-service'));
+});
+
 test('the real repository: libs/messaging reaches every service that depends on it', () => {
   const result = computeAffected(repoRoot, ['libs/messaging/src/main/kotlin/x.kt']);
   const names = kotlinNames(result);

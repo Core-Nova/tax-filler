@@ -21,6 +21,12 @@ import java.math.BigDecimal
  * by one (no reflection), so a path can reach exactly what is named here and nothing else.
  */
 object ComputationTree {
+    /**
+     * ISO 4217 "no currency": the prototype only shapes the paths a form may read, so it names no real currency; every
+     * real computation carries its pack's (CY06).
+     */
+    private const val PROTOTYPE_CURRENCY = "XXX"
+
     fun of(c: Computation): Map<String, Any?> =
         mapOf(
             "totalBase" to c.totalBase,
@@ -294,7 +300,7 @@ object ComputationTree {
         val computation =
             Computation(
                 taxYear = 0,
-                currency = "EUR",
+                currency = PROTOTYPE_CURRENCY,
                 packVersion = "prototype",
                 incomes = incomes,
                 transfers = listOf(prototypeTransfer(zero)),

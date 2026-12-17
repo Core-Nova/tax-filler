@@ -1,6 +1,7 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.model.EngineCaseInput
+import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
@@ -69,7 +70,7 @@ class FakeEngine : EngineClient {
     @Volatile var outcomeReason = "handoff"
 
     override fun next(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         answers: Map<String, Any?>,
         bearerToken: String,
         at: String?,
@@ -121,7 +122,7 @@ class FakeEngine : EngineClient {
     }
 
     override fun validate(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         key: String,
         value: Any?,
         bearerToken: String,
@@ -134,7 +135,7 @@ class FakeEngine : EngineClient {
         }
 
     override fun requiredDocuments(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         answers: Map<String, Any?>,
         bearerToken: String,
     ): JsonNode {
@@ -191,7 +192,7 @@ class FakeEngine : EngineClient {
     }
 
     override fun compute(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
     ): JsonNode {
@@ -200,7 +201,7 @@ class FakeEngine : EngineClient {
         lastInput = input
         return json.valueToTree(
             mapOf(
-                "taxYear" to taxYear,
+                "taxYear" to jurisdiction.taxYear,
                 "currency" to "EUR",
                 "packVersion" to packVersion,
                 "packChecksum" to packChecksum,
@@ -220,7 +221,7 @@ class FakeEngine : EngineClient {
     }
 
     override fun missing(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         input: EngineCaseInput,
         bearerToken: String,
     ): JsonNode {
@@ -231,7 +232,7 @@ class FakeEngine : EngineClient {
     }
 
     override fun documentFields(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         docType: String,
         bearerToken: String,
     ): JsonNode? {
@@ -271,6 +272,17 @@ class FakeEngine : EngineClient {
                 else -> return null
             }
         return json.valueToTree(mapOf("docType" to docType, "scanned" to (docType == "sb_45_1"), "fields" to fields))
+    }
+
+    /** The jurisdictions the stand-in was asked about, in order (CY05). */
+    val jurisdictionsSeen = mutableListOf<EngineJurisdiction>()
+
+    override fun currency(
+        jurisdiction: EngineJurisdiction,
+        bearerToken: String,
+    ): String {
+        jurisdictionsSeen += jurisdiction
+        return "EUR"
     }
 }
 
@@ -406,12 +418,15 @@ class FilingServiceTest {
     }
 
     @Test
-    fun `creating a case is idempotent and the currency follows the tax year`() {
+    fun `creating a case is idempotent and the currency is the pack's`() {
         val auth = bearer(user())
+        val asked = engine.jurisdictionsSeen.size
         val first = createCase(auth)
         val second = createCase(auth)
         second["id"].asText() shouldBe first["id"].asText()
         first["currency"].asText() shouldBe "EUR"
+        // the pack is asked once, for the new case, in the deployment's country (CY05, CY06)
+        engine.jurisdictionsSeen.drop(asked) shouldBe listOf(EngineJurisdiction("BG", 2026))
         first["taxYear"].asInt() shouldBe 2026
         mvc.get("/v1/cases") { header("Authorization", auth) }.andExpect {
             jsonPath("$.length()") { value(1) }

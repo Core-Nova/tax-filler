@@ -84,8 +84,8 @@ src/
    (document thumbnail or "you answered"), and can be opened.
 5. **Acting-for banner.** When an accountant is inside a client's case the
    client's name is permanently visible, in a distinct colour, on every screen.
-6. **Money display.** Currency follows the case's tax year (лв for 2025, € from
-   2026). Never mix in one screen; format with the Bulgarian locale.
+6. **Money display.** Currency is the case's (`currency`, the rule pack's, CY06:
+   лв for BG 2025, € from 2026). Never mix in one screen; format with the Bulgarian locale.
 
 ## Security on device
 

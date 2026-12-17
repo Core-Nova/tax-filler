@@ -319,7 +319,7 @@ class DocumentsApiTest {
     @Test
     fun `required documents need a token`() {
         mvc
-            .post("/v1/2026/documents/required") {
+            .post("/v1/BG/2026/documents/required") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{}}"""
             }.andExpect { status { isUnauthorized() } }
@@ -328,7 +328,7 @@ class DocumentsApiTest {
     @Test
     fun `required documents come back in the contract shape`() {
         mvc
-            .post("/v1/2026/documents/required") {
+            .post("/v1/BG/2026/documents/required") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{"S1":["employed"],"E1":"2"}}"""
@@ -345,7 +345,7 @@ class DocumentsApiTest {
     @Test
     fun `an unsupported year is not found`() {
         mvc
-            .post("/v1/2031/documents/required") {
+            .post("/v1/BG/2031/documents/required") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"answers":{}}"""
@@ -355,7 +355,7 @@ class DocumentsApiTest {
     @Test
     fun `field labels are served per document type`() {
         mvc
-            .get("/v1/2026/documents/fields/sb_45_5") {
+            .get("/v1/BG/2026/documents/fields/sb_45_5") {
                 header("Authorization", bearer())
             }.andExpect {
                 status { isOk() }
@@ -364,7 +364,7 @@ class DocumentsApiTest {
                 jsonPath("$.fields[5].key") { value("income_301") }
             }
         mvc
-            .get("/v1/2026/documents/fields/unknown") {
+            .get("/v1/BG/2026/documents/fields/unknown") {
                 header("Authorization", bearer())
             }.andExpect { status { isNotFound() } }
     }

@@ -16,6 +16,8 @@ data class PracticeProperties(
     val outbox: Outbox = Outbox(),
     val flags: Flags = Flags(),
     val esign: Esign = Esign(),
+    /** First year of each currency of the firm's fees, from the country's packs' `pack.yaml` (CY06): `{1999: BGN, 2026: EUR}`. */
+    val currencySince: Map<Int, String> = emptyMap(),
 ) {
     data class Outbox(
         /** On by default; tests switch it off and run the relay themselves. */

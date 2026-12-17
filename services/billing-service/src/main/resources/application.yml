@@ -34,6 +34,10 @@ taxfiller:
     consumers-enabled: ${BILLING_CONSUMERS_ENABLED:true}
     # practice-service, read with the caller's token for the fee of an engagement an invoice line names
     practice-url: ${BILLING_PRACTICE_URL:http://localhost:8091}
+    # the currency of a period's or work date's money, first year of each: written from the country's packs (CY06)
+    currency-since:
+      '1999': BGN
+      '2026': EUR
     outbox:
       # publishes billing.* events and audit.decision.v1 records written in the change's transaction
       relay-enabled: ${BILLING_OUTBOX_RELAY_ENABLED:true}

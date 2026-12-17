@@ -65,6 +65,8 @@ paths:
         (PV20), the answer is the one the person works on: the newest correction that was not abandoned, else the
         original. `country` is optional (CY01) and means BG when absent; until cases are pinned (CY09) the service
         reads only `taxYear`. A closed or switched-off jurisdiction will answer `jurisdiction_not_open` (CY07).
+        A new case takes its `currency` from tax-engine's pack header (`GET /v1/{country}/{year}/pack`, CY06), so
+        creating one needs tax-engine: 503 `engine_unavailable` when it cannot answer (nothing is stored; repeat the call).
       x-permission: case.manage
       x-permission-note: 'a delegated token gets 403 `owner_in_person_required`'
       requestBody:
@@ -86,7 +88,11 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503':
+          description: "`engine_unavailable` (CY06: the pack's currency of a new case could not be read) or `audit_unavailable`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     get:
       tags: [cases]
       operationId: listCases
@@ -1280,7 +1286,7 @@ components:
           $ref: '#/components/schemas/Country'
         jurisdiction:
           $ref: '#/components/schemas/Jurisdiction'
-        currency: { type: string, enum: [BGN, EUR], description: "BGN up to 2025, EUR from 2026" }
+        currency: { type: string, enum: [BGN, EUR], description: "The rule pack's currency when the case was opened (pack.yaml, CY06; BG 2026: EUR)" }
         status:
           type: string
           enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filing, filed, correcting, closed, abandoned]

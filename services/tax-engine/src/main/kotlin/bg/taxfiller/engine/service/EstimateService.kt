@@ -2,6 +2,7 @@ package bg.taxfiller.engine.service
 
 import bg.taxfiller.engine.Adapters
 import bg.taxfiller.engine.PackPaths
+import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.EstimateResponse
 import bg.taxfiller.engine.model.Amounts
 import bg.taxfiller.engine.model.EstimateInput
@@ -20,10 +21,11 @@ import java.math.BigDecimal
 class EstimateService(
     private val adapters: Adapters,
     private val computations: ComputationService,
+    private val packs: RulePacks,
 ) {
     fun estimate(input: EstimateInput): EstimateResponse {
         val year = input.taxYear ?: throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_required", "A tax year is required")
-        val key = PackPaths.of(year)
+        val key = packs.key(input.country ?: PackPaths.DEFAULT_COUNTRY, year)
         val served = adapters.calculator(key)
         check(input)
         val case = served.calculator.estimate(served.pack, request(input))

@@ -116,7 +116,7 @@ class EstimateApiTest {
     fun `only the estimate is public and the other computation paths still need a token`() {
         listOf("compute", "validate", "missing", "interview/next").forEach {
             mvc
-                .post("/v1/2026/$it") {
+                .post("/v1/BG/2026/$it") {
                     contentType = MediaType.APPLICATION_JSON
                     content = """{"answers":{}}"""
                 }.andExpect { status { isUnauthorized() } }
@@ -139,7 +139,7 @@ class EstimateApiTest {
              "details":{"children.count":"1"}}
             """.trimIndent()
         mvc
-            .post("/v1/2026/compute") {
+            .post("/v1/BG/2026/compute") {
                 header("Authorization", "Bearer ${tokens.user("user-1")}")
                 contentType = MediaType.APPLICATION_JSON
                 content = body

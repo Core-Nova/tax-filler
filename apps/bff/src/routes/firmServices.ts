@@ -131,7 +131,7 @@ function registerAccessLogRoute(app: FastifyInstance, records: RecordProxy) {
 }
 
 /**
- * The fines of a tax year's filing deadlines (AF42): tax-engine's `GET /v1/{year}/deadlines` with each rule's fine
+ * The fines of a tax year's filing deadlines (AF42): tax-engine's `GET /v1/{country}/{year}/deadlines` with each rule's fine
  * joined to it. An amount the rule pack does not know is `null` (never invented) and `verify` says it is unchecked.
  */
 function registerPenaltyRoute(app: FastifyInstance, records: RecordProxy, today: () => string) {
@@ -142,7 +142,7 @@ function registerPenaltyRoute(app: FastifyInstance, records: RecordProxy, today:
     try {
       const res = await passCall(records, 'taxengine', callerOf(req).token, {
         method: 'GET',
-        path: `/v1/${year}/deadlines`,
+        path: `/v1/${query.data.country}/${year}/deadlines`,
         headers: {},
       });
       if (res.status !== 200) return passThrough(req, reply, res);

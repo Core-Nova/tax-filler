@@ -117,7 +117,7 @@ All documentation is indexed in `docs/README.md`; link every new README or SKILL
 
 ## Non-negotiables
 
-- Money is decimal. Currency follows the tax year (BGN ≤ 2025, EUR ≥ 2026).
+- Money is decimal. Currency follows the rule pack (pack.yaml).
 - Tax-year-dependent logic lives in tax-engine rule packs, never in service code.
 - Authorize on token `sub`, audit on `act`; every service checks for itself.
 - No personal or tax data in logs, analytics, notifications or test fixtures.

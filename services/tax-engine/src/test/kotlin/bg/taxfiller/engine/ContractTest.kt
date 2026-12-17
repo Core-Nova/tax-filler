@@ -50,21 +50,21 @@ class ContractTest {
     @Test
     fun `responses carry every field the contract requires`() {
         missingFields(
-            "/v1/{year}/interview/next",
+            "/v1/{country}/{year}/interview/next",
             "post",
-            postJson("/v1/2026/interview/next", """{"answers":{}}"""),
+            postJson("/v1/BG/2026/interview/next", """{"answers":{}}"""),
         ).shouldBeEmpty()
-        missingFields("/v1/{year}/questions", "get", getWithToken("/v1/2026/questions")).shouldBeEmpty()
-        missingFields("/v1/{year}/deadlines", "get", getWithToken("/v1/2026/deadlines")).shouldBeEmpty()
+        missingFields("/v1/{country}/{year}/questions", "get", getWithToken("/v1/BG/2026/questions")).shouldBeEmpty()
+        missingFields("/v1/{country}/{year}/deadlines", "get", getWithToken("/v1/BG/2026/deadlines")).shouldBeEmpty()
         missingFields(
-            "/v1/{year}/compute",
+            "/v1/{country}/{year}/compute",
             "post",
-            postJson("/v1/2026/compute", EMPLOYEE_WITH_CHILD),
+            postJson("/v1/BG/2026/compute", EMPLOYEE_WITH_CHILD),
         ).shouldBeEmpty()
         missingFields(
-            "/v1/{year}/documents/required",
+            "/v1/{country}/{year}/documents/required",
             "post",
-            postJson("/v1/2026/documents/required", """{"answers":{}}"""),
+            postJson("/v1/BG/2026/documents/required", """{"answers":{}}"""),
         ).shouldBeEmpty()
         missingFields("/v1/estimate", "post", postJson("/v1/estimate", ESTIMATE, token = false)).shouldBeEmpty()
     }
@@ -72,11 +72,11 @@ class ContractTest {
     @Test
     fun `the checksum of the pack files is in the questions, the interview and the computation`() {
         val checksum = PackChecksum.of(PackPaths.of(2026))
-        getWithToken("/v1/2026/questions")
+        getWithToken("/v1/BG/2026/questions")
             .andExpect { jsonPath("$.packChecksum") { value(checksum) } }
-        postJson("/v1/2026/interview/next", """{"answers":{}}""")
+        postJson("/v1/BG/2026/interview/next", """{"answers":{}}""")
             .andExpect { jsonPath("$.packChecksum") { value(checksum) } }
-        postJson("/v1/2026/compute", EMPLOYEE_WITH_CHILD)
+        postJson("/v1/BG/2026/compute", EMPLOYEE_WITH_CHILD)
             .andExpect { jsonPath("$.packChecksum") { value(checksum) } }
     }
 

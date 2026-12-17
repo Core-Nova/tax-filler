@@ -36,6 +36,10 @@ taxfiller:
     # identity.firm.contact_joined.v1 (stream MEMBERS) and
     # compliance.aml.approved.v1 (stream COMPLIANCE, the AML gate behind firm.aml_required)
     consumers-enabled: ${PRACTICE_CONSUMERS_ENABLED:true}
+    # the currency of a fee's year, first year of each: written from the country's packs (CY06)
+    currency-since:
+      '1999': BGN
+      '2026': EUR
     outbox:
       # publishes practice.* events and audit.decision.v1 records written in the change's transaction
       relay-enabled: ${PRACTICE_OUTBOX_RELAY_ENABLED:true}

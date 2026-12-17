@@ -174,7 +174,7 @@ class DeadlinesApiTest {
 
     @Test
     fun `the deadlines of 2026 in the shape work-service reads`() {
-        get("/v1/2026/deadlines").andExpect {
+        get("/v1/BG/2026/deadlines").andExpect {
             status { isOk() }
             jsonPath("$.taxYear") { value(2026) }
             jsonPath("$.currency") { value("EUR") }
@@ -200,10 +200,10 @@ class DeadlinesApiTest {
 
     @Test
     fun `a year without a pack is 404 and a token is required`() {
-        get("/v1/2019/deadlines").andExpect {
+        get("/v1/BG/2019/deadlines").andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("tax_year_not_supported") }
         }
-        mvc.get("/v1/2026/deadlines").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/BG/2026/deadlines").andExpect { status { isUnauthorized() } }
     }
 }

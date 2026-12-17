@@ -36,12 +36,12 @@ class MissingService(
         val refund = computations.forCase(case, bearerToken, actor, store).isRefund
         val fromEngine =
             try {
-                engine.missing(case.taxYear, builder.build(case), bearerToken)
+                engine.missing(case.jurisdiction, builder.build(case), bearerToken)
             } catch (_: EngineUnavailableException) {
                 throw engineUnavailable()
             }
         val own = missingDetails(details.find(case.id), refund)
-        val currency = fromEngine["currency"]?.asText() ?: case.currency.name
+        val currency = fromEngine["currency"]?.asText() ?: case.currency
         return MissingResult(case, currency, entries(fromEngine) + own)
     }
 

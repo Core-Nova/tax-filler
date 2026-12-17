@@ -66,7 +66,7 @@ data class RuleDeadline(
 )
 
 /**
- * The deadlines of a tax year's rule pack (tax-engine `GET /v1/{year}/deadlines`, the rule pack section of AX11).
+ * The deadlines of a tax year's rule pack (tax-engine `GET /v1/{country}/{year}/deadlines`, the rule pack section of AX11).
  * Empty when the rule pack has no `deadlines` section; throws [DeadlinesUnavailableException] when tax-engine cannot
  * answer. [bearerToken] is the caller's token, forwarded.
  */

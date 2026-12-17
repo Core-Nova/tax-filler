@@ -1,6 +1,6 @@
 package bg.taxfiller.practice.service
 
-import bg.taxfiller.common.Currency
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.model.ValidationFailedException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -25,16 +25,17 @@ internal fun dateIn(
         }
 
 /**
- * A fee is in the currency of the year it is for (libs/common `Currency.forTaxYear`: BGN up to 2025, EUR from 2026):
+ * A fee is in the currency of the year it is for ([currencies], configured from the country's packs, CY06):
  * 400 `wrong_currency` on [field]`.currency` otherwise.
  */
 internal fun requireCurrencyOfYear(
     fee: JsonNode,
     date: LocalDate?,
     field: String,
+    currencies: CurrencyCalendar,
 ) {
     if (date == null || !fee.isObject) return
-    if (fee.path(CURRENCY).asText() != Currency.forTaxYear(date.year).name) {
+    if (fee.path(CURRENCY).asText() != currencies.currencyOf(date.year)) {
         throw ValidationFailedException("$field.$CURRENCY", "wrong_currency")
     }
 }

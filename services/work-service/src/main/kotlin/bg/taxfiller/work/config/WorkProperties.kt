@@ -18,6 +18,10 @@ data class WorkProperties(
     val flags: Flags = Flags(),
     /** tax-engine, for the rule packs' `deadlines` section (`/deadlines/generate`). */
     val engineUrl: String = "http://localhost:8083",
+    /** The country of the firm product (ISO 3166-1 alpha-2): tax-engine's jurisdiction path (CY05) and the money calendar (CY06). */
+    val country: String = "BG",
+    /** First year of each currency of [country]'s money, from its packs' `pack.yaml` (CY06): `{1999: BGN, 2026: EUR}`. */
+    val currencySince: Map<Int, String> = emptyMap(),
     val capacity: Capacity = Capacity(),
     val automations: Automations = Automations(),
 ) {

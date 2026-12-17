@@ -17,7 +17,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * [DeadlineSource] over tax-engine's `GET /v1/{year}/deadlines`: the date of the rule [ruleKey] for the period of the year
+ * [DeadlineSource] over tax-engine's `GET /v1/{country}/{year}/deadlines`: the date of the rule [ruleKey] for the period of the year
  * (the annual return). A 404 (no pack for the year) is no deadline; anything else that fails is
  * [DeadlineUnavailableException]. Rule pack data only: no user data is sent or read.
  */
@@ -25,13 +25,15 @@ class TaxEngineDeadlineSource(
     private val http: RestClient,
     private val tokens: ServiceTokenSource,
     private val ruleKey: String,
+    /** The jurisdiction's country in the engine path (CY05, `taxfiller.filing.country`). */
+    private val country: String,
 ) : DeadlineSource {
     override fun filingDeadline(taxYear: Int): LocalDate? {
         val body =
             try {
                 http
                     .get()
-                    .uri("/v1/{year}/deadlines", taxYear)
+                    .uri("/v1/{country}/{year}/deadlines", country, taxYear)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer ${tokens.token()}")
                     .retrieve()
                     .body(JsonNode::class.java)

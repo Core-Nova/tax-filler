@@ -24,7 +24,7 @@ class TaxEngineDeadlineSourceTest {
 
     @Volatile private var body = "{}"
 
-    private fun source() = TaxEngineDeadlineSource("http://localhost:${server.address.port}")
+    private fun source() = TaxEngineDeadlineSource("http://localhost:${server.address.port}", "BG")
 
     @BeforeEach
     fun start() {
@@ -50,7 +50,7 @@ class TaxEngineDeadlineSourceTest {
                 RuleDeadline("vat_return_monthly", setOf("vat_monthly"), "2026-01", LocalDate.parse("2026-02-14")),
                 RuleDeadline("annual_personal_return", setOf("personal_return"), "2026", LocalDate.parse("2027-04-30")),
             )
-        seen.single() shouldBe "/v1/2026/deadlines Bearer tok"
+        seen.single() shouldBe "/v1/BG/2026/deadlines Bearer tok"
     }
 
     @Test

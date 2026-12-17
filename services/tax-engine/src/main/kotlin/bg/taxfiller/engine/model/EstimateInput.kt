@@ -7,6 +7,8 @@ package bg.taxfiller.engine.model
 data class EstimateInput(
     /** Required: a call without it is a 400 `tax_year_required`. */
     val taxYear: Int? = null,
+    /** ISO 3166-1 alpha-2 (CY05); left out means the default country (BG). One without packs is 404 `jurisdiction_not_supported`. */
+    val country: String? = null,
     /** Taxable income from employment, as on the employer's certificate. */
     val employmentTaxable: String? = null,
     val employmentTaxWithheld: String? = null,

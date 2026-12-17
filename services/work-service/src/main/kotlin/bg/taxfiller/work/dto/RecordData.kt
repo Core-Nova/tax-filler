@@ -21,7 +21,7 @@ import java.util.UUID
 // every response. Fields are nullable so a missing one is a 400 `validation_failed` naming it, not a parse error.
 // Member ids are account ids (token `sub`, identity `MemberData.userId`), the ids the access checks use.
 
-/** `Money`: a decimal amount as a string with its currency (BGN up to 2025, EUR from 2026). */
+/** `Money`: a decimal amount as a string with its currency (the currency of the period's year, `currency-since`, CY06). */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class MoneyData(
     @field:NotNull @field:Pattern(regexp = "^-?[0-9]+(\\.[0-9]{1,2})?$") val amount: String? = null,

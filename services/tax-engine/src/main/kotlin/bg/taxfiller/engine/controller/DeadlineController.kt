@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.controller
 
+import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.DeadlinesResponse
 import bg.taxfiller.engine.model.EngineAccess
 import bg.taxfiller.engine.service.DeadlineService
@@ -16,11 +17,13 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class DeadlineController(
     private val service: DeadlineService,
+    private val packs: RulePacks,
 ) {
-    @GetMapping("/{year}/deadlines")
+    @GetMapping("/{country}/{year}/deadlines")
     @NoPermission(EngineAccess.RULE_PACK)
     fun deadlines(
+        @PathVariable country: String,
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): DeadlinesResponse = service.deadlines(year)
+    ): DeadlinesResponse = service.deadlines(packs.key(country, year))
 }

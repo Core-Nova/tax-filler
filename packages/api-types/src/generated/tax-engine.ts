@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/v1/{year}/interview/next": {
+    "/v1/{country}/{year}/interview/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -26,7 +26,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/{year}/interview/validate": {
+    "/v1/{country}/{year}/interview/validate": {
         parameters: {
             query?: never;
             header?: never;
@@ -49,7 +49,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/{year}/questions": {
+    "/v1/{country}/{year}/questions": {
         parameters: {
             query?: never;
             header?: never;
@@ -58,6 +58,215 @@ export interface paths {
         };
         /** The whole questions rule pack of the year (blocks, questions, outcomes) */
         get: operations["getRulePack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/documents/required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which documents the answers make necessary */
+        post: operations["requiredDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/documents/fields/{docType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fields of one document type, with labels and answer types */
+        get: operations["documentFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The filing deadlines, obligations and fines of the jurisdiction's rule pack (AX11)
+         * @description The `deadlines.yaml` of the jurisdiction's rule pack, its rules expanded into one deadline per period of the tax year
+         *     (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
+         *     a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
+         *     `due` is the statutory date: it is **not** moved off weekends or public holidays (`nonWorkingDaysApplied`
+         *     false; the pack holds no holiday calendar), so the real deadline is never earlier but may be later.
+         *     `verify: true` marks a date rule or fine that was not checked against the primary source; in the 2026 pack
+         *     every one is. A fine amount that is not known is null, never invented. 404 `tax_year_not_supported` for a
+         *     year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
+         */
+        get: operations["getDeadlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The annual result of a case, with form rows and the explanation
+         * @description A pure function of the case and the jurisdiction's rule pack. Only the answers that still apply are used.
+         *     Money is a string with 2 decimals; the currency is the pack's (`pack.yaml`, CY06; EUR for BG 2026). `formRows` are filled
+         *     from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
+         *     which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
+         */
+        post: operations["compute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Only the issues of a case (cheap, used on every answer) */
+        post: operations["validateCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What is still needed to complete the case
+         * @description Unanswered questions, documents with too few items, and details the questionnaire does not collect.
+         */
+        post: operations["missing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The header of the jurisdiction's pack (currency, languages, version, deadline)
+         * @description `pack.yaml` of the jurisdiction's current pack (CY05). filing-service reads the currency of a new case here
+         *     (CY06): money of every computation of the pack is in `currency`, no service picks one itself.
+         */
+        get: operations["getPackHeader"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/interview/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated alias of /v1/BG/{year}/interview/next: What to ask next, given the answers so far
+         * @deprecated
+         * @description A pure function of the pack and the answers: same input, same step. `at` revisits an answered
+         *     (or the current) question; an unknown, non-applicable or not yet reachable key is ignored.
+         *     `outcome` is evaluated only when no applicable question is left unanswered.
+         */
+        post: operations["legacyNextStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/interview/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated alias of /v1/BG/{year}/interview/validate: Check one answer against its question
+         * @deprecated
+         * @description An invalid answer is **not** an HTTP error: the answer is 200 with `valid: false` and a `code`.
+         *     Codes: unknown_question, required, not_an_option, not_a_list, duplicate_option, exclusive_option,
+         *     not_a_number, too_small, too_large, too_many_decimals, not_a_whole_number, not_a_country,
+         *     not_text, too_long, invalid_characters, not_a_date, out_of_range.
+         */
+        post: operations["legacyValidateAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deprecated alias of /v1/BG/{year}/questions: The whole questions rule pack of the year (blocks, questions, outcomes)
+         * @deprecated
+         */
+        get: operations["legacyGetRulePack"];
         put?: never;
         post?: never;
         delete?: never;
@@ -75,8 +284,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Which documents the answers make necessary */
-        post: operations["requiredDocuments"];
+        /**
+         * Deprecated alias of /v1/BG/{year}/documents/required: Which documents the answers make necessary
+         * @deprecated
+         */
+        post: operations["legacyRequiredDocuments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -90,8 +302,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The fields of one document type, with labels and answer types */
-        get: operations["documentFields"];
+        /**
+         * Deprecated alias of /v1/BG/{year}/documents/fields/{docType}: The fields of one document type, with labels and answer types
+         * @deprecated
+         */
+        get: operations["legacyDocumentFields"];
         put?: never;
         post?: never;
         delete?: never;
@@ -108,7 +323,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The filing deadlines, obligations and fines of the year's rule pack (AX11)
+         * Deprecated alias of /v1/BG/{year}/deadlines: The filing deadlines, obligations and fines of the year's rule pack (AX11)
+         * @deprecated
          * @description The `deadlines.yaml` of the year's rule pack, its rules expanded into one deadline per period of the tax year
          *     (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
          *     a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
@@ -118,7 +334,7 @@ export interface paths {
          *     every one is. A fine amount that is not known is null, never invented. 404 `tax_year_not_supported` for a
          *     year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
          */
-        get: operations["getDeadlines"];
+        get: operations["legacyGetDeadlines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -137,13 +353,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The annual result of a case, with form rows and the explanation
+         * Deprecated alias of /v1/BG/{year}/compute: The annual result of a case, with form rows and the explanation
+         * @deprecated
          * @description A pure function of the case and the year's rule pack. Only the answers that still apply are used.
-         *     Money is a string with 2 decimals; the currency follows the year (EUR from 2026). `formRows` are filled
+         *     Money is a string with 2 decimals; the currency is the pack's (`pack.yaml`, CY06; EUR for BG 2026). `formRows` are filled
          *     from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
          *     which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
          */
-        post: operations["compute"];
+        post: operations["legacyCompute"];
         delete?: never;
         options?: never;
         head?: never;
@@ -159,8 +376,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Only the issues of a case (cheap, used on every answer) */
-        post: operations["validateCase"];
+        /**
+         * Deprecated alias of /v1/BG/{year}/validate: Only the issues of a case (cheap, used on every answer)
+         * @deprecated
+         */
+        post: operations["legacyValidateCase"];
         delete?: never;
         options?: never;
         head?: never;
@@ -177,10 +397,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * What is still needed to complete the case
+         * Deprecated alias of /v1/BG/{year}/missing: What is still needed to complete the case
+         * @deprecated
          * @description Unanswered questions, documents with too few items, and details the questionnaire does not collect.
          */
-        post: operations["missing"];
+        post: operations["legacyMissing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -253,6 +474,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PackHeader: {
+            /** @example BG */
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** @description SHA-256 (hex) of the pack files */
+            packChecksum: string;
+            /**
+             * @description ISO 4217; money of every computation of the pack is in it
+             * @example EUR
+             */
+            currency: string;
+            /** @description ISO 639-1 codes; the first is the pack's own language */
+            languages: string[];
+            /** Format: date */
+            filingDeadline: string | null;
+        };
         VersionInfo: {
             /** @example tax-engine */
             service: string;
@@ -511,11 +749,8 @@ export interface components {
         };
         Computation: {
             taxYear: number;
-            /**
-             * @description Follows the tax year (EUR from 2026)
-             * @enum {string}
-             */
-            currency: "BGN" | "EUR";
+            /** @description ISO 4217, from the pack header (pack.yaml, CY06); EUR for BG 2026 */
+            currency: string;
             packVersion: string;
             /** @description SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order; names the exact pack bytes the result came from */
             packChecksum: string;
@@ -560,6 +795,8 @@ export interface components {
         /** @description Every number is optional. Money is a string with at most 2 decimals. */
         EstimateInput: {
             taxYear: number;
+            /** @description ISO 3166-1 alpha-2 (CY05); left out means BG. A country without packs is 404 `jurisdiction_not_supported`. */
+            country?: string;
             /** @example 18000.00 */
             employmentTaxable?: string;
             employmentTaxWithheld?: string;
@@ -647,8 +884,8 @@ export interface components {
             version: string;
             /** @description SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order */
             packChecksum: string;
-            /** @enum {string} */
-            currency: "BGN" | "EUR";
+            /** @description ISO 4217, from the pack header (pack.yaml, CY06) */
+            currency: string;
             blocks: components["schemas"]["Block"][];
             questions: components["schemas"]["Question"][];
             outcomes: components["schemas"]["Outcome"][];
@@ -808,8 +1045,8 @@ export interface components {
         };
         Deadlines: {
             taxYear: number;
-            /** @enum {string} */
-            currency: "BGN" | "EUR";
+            /** @description ISO 4217, from the pack header (pack.yaml, CY06) */
+            currency: string;
             packVersion: string;
             /** @description SHA-256 of the pack files (H02) */
             packChecksum: string;
@@ -849,13 +1086,29 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `jurisdiction_not_supported` (a country without packs) or `tax_year_not_supported` (no pack for the year) */
+        JurisdictionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
+        /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+        Country: string;
         /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
         Year: number;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description RFC 9745: `@<unix seconds>` of the day the year-only alias was deprecated (2026-12-17) */
+        Deprecation: string;
+        /** @description RFC 8594: the HTTP date after which the alias may be removed (end of 2027-03-17, UTC) */
+        Sunset: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -865,6 +1118,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -887,7 +1142,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
         };
     };
     validateAnswer: {
@@ -895,6 +1150,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -917,7 +1174,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
         };
     };
     getRulePack: {
@@ -925,6 +1182,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -942,7 +1201,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
         };
     };
     requiredDocuments: {
@@ -950,6 +1209,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -974,7 +1235,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
         };
     };
     documentFields: {
@@ -982,6 +1243,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
                 docType: string;
@@ -1000,7 +1263,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            /** @description `tax_year_not_supported` or `document_type_unknown` */
+            /** @description `jurisdiction_not_supported`, `tax_year_not_supported` or `document_type_unknown` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1016,6 +1279,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -1033,7 +1298,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            /** @description `tax_year_not_supported` or `deadlines_not_defined` */
+            /** @description `jurisdiction_not_supported`, `tax_year_not_supported` or `deadlines_not_defined` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1049,6 +1314,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -1071,7 +1338,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
         };
     };
     validateCase: {
@@ -1079,6 +1346,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
                 /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
                 year: components["parameters"]["Year"];
             };
@@ -1104,10 +1373,335 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
         };
     };
     missing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseInput"];
+            };
+        };
+        responses: {
+            /** @description The gaps, questions first in questionnaire order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        missing: components["schemas"]["Missing"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
+        };
+    };
+    getPackHeader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack header */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackHeader"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
+        };
+    };
+    legacyNextStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextRequest"];
+            };
+        };
+        responses: {
+            /** @description The step */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewStep"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    legacyValidateAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Verdict */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    legacyGetRulePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack as loaded */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePack"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    legacyRequiredDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequiredDocumentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Documents with counts and the question keys behind each */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documents: components["schemas"]["RequiredDocument"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    legacyDocumentFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Field list */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFields"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `tax_year_not_supported` or `document_type_unknown` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    legacyGetDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deadlines of the year */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deadlines"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `tax_year_not_supported` or `deadlines_not_defined` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    legacyCompute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseInput"];
+            };
+        };
+        responses: {
+            /** @description The computation */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Computation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    legacyValidateCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseInput"];
+            };
+        };
+        responses: {
+            /** @description The issues */
+            200: {
+                headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        issues: components["schemas"]["Issue"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    legacyMissing: {
         parameters: {
             query?: never;
             header?: never;
@@ -1126,6 +1720,8 @@ export interface operations {
             /** @description The gaps, questions first in questionnaire order */
             200: {
                 headers: {
+                    Deprecation: components["headers"]["Deprecation"];
+                    Sunset: components["headers"]["Sunset"];
                     [name: string]: unknown;
                 };
                 content: {

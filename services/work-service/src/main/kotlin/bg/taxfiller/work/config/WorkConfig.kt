@@ -1,5 +1,6 @@
 package bg.taxfiller.work.config
 
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.PermissionGuard
@@ -84,12 +85,17 @@ class WorkConfig {
         holds: BillingHolds,
     ): JobDependants = JobDependants(store, checklists, approvals, holds)
 
+    /** The currency of each year's money (CY06), from `taxfiller.work.currency-since`. */
+    @Bean
+    fun currencyCalendar(props: WorkProperties): CurrencyCalendar = CurrencyCalendar(props.currencySince)
+
     @Bean
     fun jobRules(
         clients: ClientReferences,
         dependants: JobDependants,
         events: WorkEventRecorder,
-    ): RecordRules = JobSearchFeedRules(JobRules(clients, dependants, events), events)
+        currencies: CurrencyCalendar,
+    ): RecordRules = JobSearchFeedRules(JobRules(clients, dependants, events, currencies), events)
 
     @Bean
     fun billingHolds(jdbc: JdbcClient): BillingHolds = JdbcBillingHolds(jdbc)

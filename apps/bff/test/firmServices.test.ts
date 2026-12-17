@@ -195,22 +195,25 @@ describe('the penalty view (AF42)', () => {
 
   it('serves the view for a year, defaulting to the current one', async () => {
     ctx = await firmApp();
-    ctx.upstream.answers['taxengine GET /v1/2026/deadlines'] = { status: 200, body: pack };
+    ctx.upstream.answers['taxengine GET /v1/BG/2026/deadlines'] = { status: 200, body: pack };
     const res = await get('/api/firm/v1/penalties');
     expect(res.statusCode).toBe(200);
     expect(res.json().rules).toHaveLength(2);
     expect(ctx.upstream.seen[0]).toMatchObject({
       service: 'taxengine',
-      call: { path: '/v1/2026/deadlines' },
+      call: { path: '/v1/BG/2026/deadlines' },
     });
     await get('/api/firm/v1/penalties?year=2025');
-    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/2025/deadlines');
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/BG/2025/deadlines');
+    await get('/api/firm/v1/penalties?year=2026&country=xt');
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/XT/2026/deadlines');
+    expect((await get('/api/firm/v1/penalties?country=BGR')).statusCode).toBe(400);
   });
 
   it('relays a year without a pack and refuses a bad year', async () => {
     ctx = await firmApp();
     const missing = { type: 'x', title: 'No', status: 404, code: 'tax_year_not_supported' };
-    ctx.upstream.answers['taxengine GET /v1/2019/deadlines'] = { status: 404, body: missing };
+    ctx.upstream.answers['taxengine GET /v1/BG/2019/deadlines'] = { status: 404, body: missing };
     const res = await get('/api/firm/v1/penalties?year=2019');
     expect(res.statusCode).toBe(404);
     expect(res.json().code).toBe('tax_year_not_supported');

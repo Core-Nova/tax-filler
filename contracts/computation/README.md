@@ -14,7 +14,7 @@ plus one calculator class for that year:
 | --- | --- | --- |
 | Questions | `questions.yaml` | the interview (exists) |
 | Documents | `documents.yaml` | which documents, field meaning (exists) |
-| Parameters | `parameters.yaml` | every number: rates, expense percentages, relief amounts and caps, insurable income by date range, thresholds. Each entry has `key`, `value`, `unit` (`EUR`, `percent`, `count`), `article`, `provisional` (true = `verify`), and optional `validFrom`/`validTo` |
+| Parameters | `parameters.yaml` | every number: rates, expense percentages, relief amounts and caps, insurable income by date range, thresholds. Each entry has `key`, `value`, `unit` (the pack's currency from `pack.yaml` such as `EUR` (CY06: no other currency), `percent`, `count`, `list`, `reference`), `article`, `provisional` (true = `verify`), and optional `validFrom`/`validTo` |
 | Form model | `form.yaml` | main form parts I to V and the appendices as rows; each row = `code`, label `{bg,en}`, `from` (a path into the computation); see "Form model" below |
 | Calculator | `bg.taxfiller.jurisdictions.bg.y2026.Calculator2026` (module jurisdictions/bg, CY04) | the order of steps for that year; `Bg2026Calculator` implements libs/jurisdiction's `TaxCalculator`; reads every number from `parameters.yaml` |
 
@@ -34,9 +34,9 @@ The parameters file is part of the pack version: changing a number is a new pack
 
 | Endpoint | Body | Returns |
 | --- | --- | --- |
-| `POST /v1/{year}/compute` | `CaseInput` | `Computation` |
-| `POST /v1/{year}/validate` | `CaseInput` | `{ issues: [Issue] }` only (cheap, used on every answer) |
-| `POST /v1/{year}/missing` | `CaseInput` | `{ missing: [Missing] }` (H24) |
+| `POST /v1/{country}/{year}/compute` | `CaseInput` | `Computation` |
+| `POST /v1/{country}/{year}/validate` | `CaseInput` | `{ issues: [Issue] }` only (cheap, used on every answer) |
+| `POST /v1/{country}/{year}/missing` | `CaseInput` | `{ missing: [Missing] }` (H24) |
 | `POST /v1/estimate` | `EstimateInput` (no case, **no token**; the BFF rate-limits it for anonymous visitors) | `{ currency, result, low, high, verify }` (H23, see "Quick estimate") |
 
 `explain` is not a separate call: every `Computation` carries its `steps`.

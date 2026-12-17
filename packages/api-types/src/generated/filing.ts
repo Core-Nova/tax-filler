@@ -24,6 +24,8 @@ export interface paths {
          *     (PV20), the answer is the one the person works on: the newest correction that was not abandoned, else the
          *     original. `country` is optional (CY01) and means BG when absent; until cases are pinned (CY09) the service
          *     reads only `taxYear`. A closed or switched-off jurisdiction will answer `jurisdiction_not_open` (CY07).
+         *     A new case takes its `currency` from tax-engine's pack header (`GET /v1/{country}/{year}/pack`, CY06), so
+         *     creating one needs tax-engine: 503 `engine_unavailable` when it cannot answer (nothing is stored; repeat the call).
          */
         post: operations["createCase"];
         delete?: never;
@@ -891,7 +893,7 @@ export interface components {
             country?: components["schemas"]["Country"];
             jurisdiction?: components["schemas"]["Jurisdiction"];
             /**
-             * @description BGN up to 2025, EUR from 2026
+             * @description The rule pack's currency when the case was opened (pack.yaml, CY06; BG 2026: EUR)
              * @enum {string}
              */
             currency: "BGN" | "EUR";
@@ -1552,7 +1554,15 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            503: components["responses"]["AuditUnavailable"];
+            /** @description `engine_unavailable` (CY06: the pack's currency of a new case could not be read) or `audit_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getCase: {

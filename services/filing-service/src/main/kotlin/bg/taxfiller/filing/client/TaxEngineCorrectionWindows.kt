@@ -11,13 +11,15 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * [CorrectionWindowSource] over tax-engine's `GET /v1/{year}/deadlines` (`corrections`, PV20), called with the caller's
+ * [CorrectionWindowSource] over tax-engine's `GET /v1/{country}/{year}/deadlines` (`corrections`, PV20), called with the caller's
  * token. Rule pack data only: nothing of the user is sent. Any failure is "no window" (the client then shows the
  * conservative notice), logged with the exception class only.
  */
 class TaxEngineCorrectionWindows(
     private val http: RestClient,
     private val returnRule: String,
+    /** The jurisdiction's country in the engine path (CY05, `taxfiller.filing.country`). */
+    private val country: String,
 ) : CorrectionWindowSource {
     private val log = LoggerFactory.getLogger(TaxEngineCorrectionWindows::class.java)
 
@@ -29,7 +31,7 @@ class TaxEngineCorrectionWindows(
             try {
                 http
                     .get()
-                    .uri("/v1/{year}/deadlines", taxYear)
+                    .uri("/v1/{country}/{year}/deadlines", country, taxYear)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
                     .retrieve()
                     .body(JsonNode::class.java)

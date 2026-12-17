@@ -2,11 +2,11 @@ package bg.taxfiller.billing.service
 
 import bg.taxfiller.billing.model.BillingPermissions
 import bg.taxfiller.billing.model.ExtraWorkKind
-import bg.taxfiller.billing.model.InvoiceMath
 import bg.taxfiller.billing.model.StoredRecord
 import bg.taxfiller.billing.model.TransitionContext
 import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.repository.InvoiceLinks
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.records.Transition
 import bg.taxfiller.records.TransitionNotAllowedException
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -21,6 +21,8 @@ import java.time.LocalDate
 class ExtraWorkRules(
     private val clients: ClientReferences,
     private val links: InvoiceLinks,
+    /** The currency of a work date's year (CY06), configured from the country's packs. */
+    private val currencies: CurrencyCalendar,
 ) : RecordRules {
     override val type = ExtraWorkKind.type
 
@@ -35,7 +37,7 @@ class ExtraWorkRules(
             clients.requireSameClient(before, sent)
         }
         val year = LocalDate.parse(data.path(ExtraWorkKind.WORK_DATE).asText()).year
-        if (data.path(ExtraWorkKind.AMOUNT).path(CURRENCY).asText() != InvoiceMath.currencyOf(year)) {
+        if (data.path(ExtraWorkKind.AMOUNT).path(CURRENCY).asText() != currencies.currencyOf(year)) {
             throw ValidationFailedException("${ExtraWorkKind.AMOUNT}.$CURRENCY", "wrong_currency")
         }
         return data

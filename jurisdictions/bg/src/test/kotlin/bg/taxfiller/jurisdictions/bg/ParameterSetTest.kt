@@ -80,6 +80,15 @@ class ParameterSetTest {
     }
 
     @Test
+    fun `a money parameter is in the pack's currency, whatever that currency is (CY06)`() {
+        ParameterSet(2026, "EUR", listOf(p("a").copy(unit = "EUR")))
+        ParameterSet(2025, "BGN", listOf(p("a").copy(unit = "BGN")))
+        ParameterSet(2026, "USD", listOf(p("a").copy(unit = "USD")))
+        assertThrows(IllegalArgumentException::class.java) { ParameterSet(2026, "EUR", listOf(p("a").copy(unit = "BGN"))) }
+        assertThrows(IllegalArgumentException::class.java) { ParameterSet(2025, "BGN", listOf(p("a").copy(unit = "EUR"))) }
+    }
+
+    @Test
     fun `a number that changes during the year is picked by date`() {
         val dated = ParameterSet(2026, "EUR", listOf(p("m", "1", from = "2026-01-01", to = "2026-07-31"), p("m", "2", from = "2026-08-01")))
         dated.get("m", LocalDate.parse("2026-03-01")).value shouldBe BigDecimal("1")

@@ -7,7 +7,7 @@ return until the user confirms it.**
 
 ## 1. Which documents are needed — tax-engine
 
-`POST /v1/{year}/documents/required` with `{ "answers": { ... } }` →
+`POST /v1/{country}/{year}/documents/required` (CY05; the year-only path is a deprecated BG alias) with `{ "answers": { ... } }` →
 
 ```jsonc
 {

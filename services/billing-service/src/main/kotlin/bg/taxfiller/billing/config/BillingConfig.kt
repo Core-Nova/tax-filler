@@ -33,6 +33,7 @@ import bg.taxfiller.billing.service.RecordRulesRegistry
 import bg.taxfiller.billing.service.RecordStore
 import bg.taxfiller.billing.service.RecordTransitionService
 import bg.taxfiller.billing.service.RecordViews
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.IdempotencyStore
 import bg.taxfiller.security.authz.ResourceOwnerLoader
@@ -108,20 +109,27 @@ class BillingConfig {
         clock: Clock,
     ): ExtraWorkBilling = ExtraWorkBilling(store, clock)
 
+    /** The currency of each year's money (CY06), from `taxfiller.billing.currency-since`. */
     @Bean
+    fun currencyCalendar(props: BillingProperties): CurrencyCalendar = CurrencyCalendar(props.currencySince)
+
+    @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun invoiceRules(
         lines: InvoiceLines,
         clients: ClientReferences,
         issuing: InvoiceIssuing,
         extraWork: ExtraWorkBilling,
         events: BillingEventRecorder,
-    ): RecordRules = InvoiceRules(InvoiceParts(lines, clients, issuing, extraWork, events))
+        currencies: CurrencyCalendar,
+    ): RecordRules = InvoiceRules(InvoiceParts(lines, clients, issuing, extraWork, events), currencies)
 
     @Bean
     fun extraWorkRules(
         clients: ClientReferences,
         repository: JdbcRecordRepository,
-    ): RecordRules = ExtraWorkRules(clients, repository)
+        currencies: CurrencyCalendar,
+    ): RecordRules = ExtraWorkRules(clients, repository, currencies)
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean

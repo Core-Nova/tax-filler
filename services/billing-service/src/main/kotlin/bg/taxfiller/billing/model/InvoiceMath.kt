@@ -1,6 +1,5 @@
 package bg.taxfiller.billing.model
 
-import bg.taxfiller.common.Currency
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -14,7 +13,7 @@ data class LineAmounts(
 /**
  * The arithmetic of an invoice `[verify]` against ЗДДС and the accounting rules: a line's net is quantity x unit price
  * and its VAT is net x rate / 100, each rounded half up to cents on the line; the invoice's totals are the sums of its
- * lines. The currency is the one of the period's year (BGN up to 2025, EUR from 2026; libs/common `Currency`).
+ * lines. The currency is the one of the period's year (libs/common `CurrencyCalendar`, configured from the packs, CY06).
  */
 object InvoiceMath {
     private val HUNDRED = BigDecimal(100)
@@ -38,9 +37,6 @@ object InvoiceMath {
 
     /** An amount as the contract writes it: a plain decimal with two places. */
     fun text(amount: BigDecimal): String = amount.setScale(CENTS, RoundingMode.HALF_UP).toPlainString()
-
-    /** The currency of a period `YYYY-MM` (or a date's year). */
-    fun currencyOf(year: Int): String = Currency.forTaxYear(year).name
 
     private fun zero(): BigDecimal = BigDecimal.ZERO.setScale(CENTS)
 }

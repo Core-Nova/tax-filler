@@ -39,18 +39,23 @@ rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 
   form.yaml            # form 2001 (parts I-V as on the official form) and appendices as rows: code, label, `from` path into the computation, `formRow`, `round` (H21)
   deadlines.yaml       # optional (AX11): filing deadlines of a firm's clients (`deadlines`), which catalogue services of which
                        # entity kinds bring them (`obligations`), fine ranges (`penalties`); every rule `verify` in 2026
+  templates/           # CY13: document-service's scanner templates, <doc_type>/<layout>.yaml, each with `validYears`
+                       # (years, or `any`);
+                       # tax-engine does not read them, but they are pack files (checksum, release); format in
+                       # services/document-service/SKILL.md
 src/test/resources/golden/BG/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
 **Keys (CY02, CY04).** Every loader, the checksum, the caches of `RulePacks` and the start-up validation take a
 `JurisdictionKey` of libs/jurisdiction (country, year; `PackPaths` gives its folder `rulepacks/<country>/<year>/`). The API
-still names only the year (`/v1/{year}/...`), which means `PackPaths.DEFAULT_COUNTRY` (BG) until CY05. At start every
+names both (`/v1/{country}/{year}/...`, CY05; `RulePacks.key` checks the country). At start every
 `rulepacks/*/*/questions.yaml` is loaded with its `pack.yaml`, read by `PackHeaders` into libs/jurisdiction's `PackHeader`
 (the one header type; `extends` is checked but not kept): a folder without a header, or a header whose country, year,
 version or currency disagrees, stops the service. The adapter range is `^N[.N[.N]]` or an exact version.
 
-**Checksum (H02).** `PackChecksum.of(key)` is the SHA-256 (hex) over the pack's own files directly under `rulepacks/<country>/<year>/`
-(PV17: not `history/`, not `CHANGELOG.md`), name and bytes, in name order. `RulePacks` computes it once per pack, logs it at start
+**Checksum (H02).** `PackChecksum.of(key)` is the SHA-256 (hex) over the pack's own files under `rulepacks/<country>/<year>/`,
+subfolders included (`templates/...`, CY13; the name is the path inside the pack), PV17: not `history/`, not `CHANGELOG.md`;
+name and bytes, in name order. `RulePacks` computes it once per pack, logs it at start
 (`rule pack BG/2026 version ... checksum ...`) and returns it as `packChecksum` next to `packVersion` in the
 questions, interview step and computation responses. A changed pack changes the checksum, so a stored result can be
 tied to the exact pack bytes that produced it.
@@ -106,6 +111,15 @@ All calls are internal (bearer JWT, no ownership to check: every call carries wh
 data, and the case is authorized in filing-service, which calls with the caller's token; a permission here would have no
 record to decide on and would refuse narrower grants filing allows. `ArchitectureTest` fails for an endpoint that declares
 neither. The decider bean is wired (`config/AuthzConfig`) for a future `admin.rulepacks.publish` endpoint.
+
+**Jurisdiction paths (CY05).** Every pack call names the country and the year: `/v1/{country}/{year}/...` (ISO 3166-1
+alpha-2, lower case accepted). A country without any pack is 404 `jurisdiction_not_supported`; a known country in a year
+without a pack stays 404 `tax_year_not_supported`. The year-only paths below (`/v1/{taxYear}/...`) are served by
+`controller/LegacyYearController` as a **deprecated alias of `/v1/BG/{taxYear}/...`**: same answers, plus `Deprecation`
+(since 2026-12-17) and `Sunset` (2027-03-17) headers from libs/web `@DeprecatedEndpoint`; nothing in the repository calls
+them any more, and the class goes after the sunset. `GET /v1/{country}/{year}/pack` returns the pack header (`country`,
+`taxYear`, `packVersion`, `packChecksum`, `currency`, `languages`, `filingDeadline`); filing-service reads a new case's
+currency there (CY06). `POST /v1/estimate` takes an optional `country` (default BG).
 
 - `POST /v1/{taxYear}/interview/next`, `POST /v1/{taxYear}/interview/validate`
 - `POST /v1/{taxYear}/compute` body `CaseInput` -> `Computation` (incomes, reliefs, tax, `steps` = the
@@ -181,7 +195,8 @@ adapter [jurisdictions/bg](../../jurisdictions/bg/SKILL.md) since CY04; this ser
 2. Add the year to the country's adapter (for BG: [jurisdictions/bg](../../jurisdictions/bg/SKILL.md), "How to add a
    Bulgarian tax year"); nothing changes in this service.
 3. Add golden cases in `src/test/resources/golden/<country>/<year>/` first, then run the whole suite.
-4. Currency follows the year (BGN up to 2025, EUR from 2026).
+4. Money is in the pack's `currency` (`pack.yaml`, CY06; for BG: BGN up to 2025, EUR from 2026). `parameters.yaml` money
+   units must be that currency (the BG adapter's `ParameterSet` refuses any other); no code picks a currency by year.
 
 ## Build and deployment
 

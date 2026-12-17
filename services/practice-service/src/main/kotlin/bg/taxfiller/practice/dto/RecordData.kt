@@ -77,7 +77,7 @@ data class AssignmentData(
     val restricted: Boolean? = null,
 )
 
-/** `Money`: a decimal amount as a string and its currency (BGN for periods up to 2025, EUR from 2026). */
+/** `Money`: a decimal amount as a string and its currency (the currency of the period's year, `currency-since`, CY06). */
 data class MoneyData(
     @field:NotNull @field:Pattern(regexp = "^-?[0-9]+(\\.[0-9]{1,2})?$") val amount: String? = null,
     @field:NotNull @field:Pattern(regexp = "BGN|EUR") val currency: String? = null,

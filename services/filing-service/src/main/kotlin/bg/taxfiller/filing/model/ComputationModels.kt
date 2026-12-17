@@ -13,11 +13,24 @@ data class EngineItem(
     val fields: Map<String, String?>,
 )
 
-/** The body of tax-engine's compute and missing calls (contracts/computation/README.md `CaseInput`). No names or identifiers. */
+/**
+ * The body of tax-engine's compute and missing calls (contracts/computation/README.md `CaseInput`). No names or
+ * identifiers. [packVersion] is the version the case is pinned to (CY05); null before the interview stamped one.
+ */
 data class EngineCaseInput(
     val answers: Map<String, Any?>,
     val items: List<EngineItem>,
     val details: Map<String, String>,
+    val packVersion: String? = null,
+)
+
+/**
+ * The jurisdiction tax-engine computes a case in (CY05): its paths are `/v1/{country}/{year}/...`. The country is the
+ * deployment's (`taxfiller.filing.country`) until tax_case carries one (CY09).
+ */
+data class EngineJurisdiction(
+    val country: String,
+    val taxYear: Int,
 )
 
 /** The engine's result for one version of one case. [result] is the engine's `Computation` unchanged. */

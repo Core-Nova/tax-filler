@@ -130,6 +130,21 @@ export const CROSS_LINKS = [
     ],
   },
   {
+    // CY13: the scanner templates are in the packs; document-service reads them from there (DOCSCAN_PACKS)
+    re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/templates\//,
+    python: ['services/document-service'],
+    guards: [
+      {
+        file: 'services/document-service/src/docscan/packs.py',
+        needle: '"tax-engine"',
+      },
+      {
+        file: 'services/document-service/Dockerfile',
+        needle: 'services/tax-engine/src/main/resources/rulepacks',
+      },
+    ],
+  },
+  {
     re: /^contracts\/openapi\/[^/]+\.yaml$/,
     ts: ['@taxfiller/api-types'],
     guards: [{ file: 'packages/api-types/scripts/generate.mjs', needle: 'contracts/openapi' }],

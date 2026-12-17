@@ -166,7 +166,7 @@ class DocumentRequestService(
         return items.mapIndexed { index, item ->
             val docType = item.docType.trim()
             if (!DocumentRequestLimits.DOC_TYPE.matches(docType)) throw invalid("items[$index].docType")
-            if (docType !in known && engine.documentFields(case.taxYear, docType, bearerToken) == null) {
+            if (docType !in known && engine.documentFields(case.jurisdiction, docType, bearerToken) == null) {
                 throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_document_type", "Unknown document type", "items[$index].docType")
             }
             known += docType

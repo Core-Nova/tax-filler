@@ -1,6 +1,6 @@
 package bg.taxfiller.work.service
 
-import bg.taxfiller.common.Currency
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.records.DuplicateRecordException
 import bg.taxfiller.records.Transition
 import bg.taxfiller.web.ForbiddenException
@@ -49,6 +49,8 @@ class JobRules(
     private val clients: ClientReferences,
     private val dependants: JobDependants,
     private val events: WorkEventRecorder,
+    /** The currency of a period's year (CY06): configured from the country's packs, never decided in code. */
+    private val currencies: CurrencyCalendar,
 ) : RecordRules {
     override val type = JobKind.type
 
@@ -126,9 +128,7 @@ class JobRules(
                 .take(YEAR_DIGITS)
                 .toIntOrNull()
         if (!fee.isObject || year == null) return
-        if (fee.path(CURRENCY).asText() !=
-            Currency.forTaxYear(year).name
-        ) {
+        if (fee.path(CURRENCY).asText() != currencies.currencyOf(year)) {
             throw ValidationFailedException("$FEE.$CURRENCY", "wrong_currency")
         }
     }

@@ -19,6 +19,8 @@ data class BillingProperties(
     val payments: Payments = Payments(),
     val sweep: Sweep = Sweep(),
     val flags: Flags = Flags(),
+    /** First year of each currency of invoices and extra work, from the country's packs' `pack.yaml` (CY06). */
+    val currencySince: Map<Int, String> = emptyMap(),
 ) {
     /** The payment provider portal checkouts go to and its webhook (`/v1/webhooks/payments/{provider}`). */
     data class Payments(

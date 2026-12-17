@@ -37,7 +37,7 @@ class GoldenCasesTest {
     @MethodSource("cases")
     fun `case matches its expected values`(case: GoldenCase) {
         assertEquals("engineering", case.status, "a case is signed off by an accountant, not by an engineer")
-        val computation = service.compute(YEAR, case.input)
+        val computation = service.compute(PackPaths.of(YEAR), case.input)
         val json = mapper.valueToTree<com.fasterxml.jackson.databind.JsonNode>(computation.document)
         case.expected.forEach { (pointer, value) ->
             val node = json.at(pointer)
@@ -63,7 +63,7 @@ class GoldenCasesTest {
                 "F6" to "500.00",
                 "F7" to 13,
             ) + listOf("L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10").associateWith { "no" }
-        val computation = service.compute(YEAR, CaseInput(answers = answers))
+        val computation = service.compute(PackPaths.of(YEAR), CaseInput(answers = answers))
         computation.issues.map { it.code } shouldContain "answer_missing"
     }
 

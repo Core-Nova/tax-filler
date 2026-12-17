@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.service
 
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.model.Caller
 import bg.taxfiller.practice.model.PracticePermissions
 import bg.taxfiller.practice.model.ProposalKind
@@ -24,6 +25,7 @@ class ProposalRules(
     private val clients: ClientReferences,
     private val reader: RecordReader,
     private val catalogue: ServiceCatalogue,
+    private val currencies: CurrencyCalendar,
 ) : NoRules(ProposalKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val caller = draft.caller
@@ -37,7 +39,7 @@ class ProposalRules(
             val field = "$LINES[$i]"
             catalogue.requireLive(caller.firmId, line.path(SERVICE_KEY).asText(), "$field.$SERVICE_KEY")
             clients.requireEntity(caller, client.id, uuidIn(line, ENTITY_ID), "$field.$ENTITY_ID")
-            requireCurrencyOfYear(line.path(FEE), dateIn(line, FROM), "$field.$FEE")
+            requireCurrencyOfYear(line.path(FEE), dateIn(line, FROM), "$field.$FEE", currencies)
         }
         val data = draft.data.deepCopy()
         val total = totalOf(lines.map { it.path(FEE) }, data)

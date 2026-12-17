@@ -12,13 +12,14 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * [DeadlineSource] over tax-engine's `GET /v1/{year}/deadlines`: the `deadlines.yaml` of the year's rule pack (AX11),
+ * [DeadlineSource] over tax-engine's `GET /v1/{country}/{year}/deadlines`: the `deadlines.yaml` of the rule pack (AX11),
  * read as `{deadlines: [{ruleKey, serviceKeys, period, due}]}` (its other fields are not used here). A 404 (no year, no section) is no
  * deadlines; any other failure is 503 `engine_unavailable`. A row it cannot read is left out. The caller's token is
- * forwarded.
+ * forwarded. [country] is the firm product's jurisdiction (`taxfiller.work.country`, CY05).
  */
 class TaxEngineDeadlineSource(
     engineUrl: String,
+    private val country: String,
 ) : DeadlineSource {
     private val http = RestClient.builder().baseUrl(engineUrl).build()
 
@@ -30,7 +31,7 @@ class TaxEngineDeadlineSource(
             try {
                 http
                     .get()
-                    .uri("/v1/{year}/deadlines", year)
+                    .uri("/v1/{country}/{year}/deadlines", country, year)
                     .headers { headers -> bearerToken?.let { headers.set(HttpHeaders.AUTHORIZATION, "Bearer $it") } }
                     .retrieve()
                     .body(JsonNode::class.java)

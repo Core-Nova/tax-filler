@@ -415,7 +415,7 @@ class TaxEngineCorrectionWindowsTest {
     @BeforeEach
     fun start() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/v1/2026/deadlines") {
+        server.createContext("/v1/BG/2026/deadlines") {
             seenAuth.add(it.requestHeaders.getFirst("Authorization"))
             val bytes = body.toByteArray()
             it.responseHeaders.add("Content-Type", "application/json")
@@ -432,6 +432,7 @@ class TaxEngineCorrectionWindowsTest {
         TaxEngineCorrectionWindows(
             RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build(),
             "annual_personal_return",
+            "BG",
         )
 
     @Test

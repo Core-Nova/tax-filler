@@ -111,7 +111,7 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   preparer this way; no event names a preparer today, so the jobs the system makes are still unassigned. The record
   keeps the absent member's account id in the read-only `coveredFor` (tasks and jobs; it stays when the record is
   reassigned), and the lists of both filter on it: what the cover handled, for the member who is back.
-- **Money.** A job's `fee` is in the currency of its period's year (`Currency.forTaxYear`, `wrong_currency`).
+- **Money.** A job's `fee` is in the currency of its period's year (`CurrencyCalendar` from `taxfiller.work.currency-since`, written from the packs, CY06; `wrong_currency`).
 - **Events** through the outbox (`outbox_event`, relay every 2 s, stream `WORK`, `work.>`): `work.job.status_changed.v1`
   on every move (client, from, to, preparer and reviewer), `work.job.assigned.v1` when preparer or reviewer change,
   `work.job.planned.v1` (AX12) for a new job and every change of its due date or budget (status, preparer, reviewer,
@@ -158,7 +158,7 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   absence counts no more (AF05). Not known here: public holidays, part-time hours, recurring admin.
 - **Deadlines.** One per entity, `ruleKey`, `year` and `period` (code check and unique index; 409 `duplicate`); a
   `jobId` gives the client group. `POST /v1/deadlines/generate?year=` (`firm.manage`) reads the year's rule pack
-  `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{year}/deadlines`,
+  `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{country}/{year}/deadlines`, country `taxfiller.work.country`,
   shape `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, the caller's token forwarded; 404 = no section, other
   failures 503 `engine_unavailable`). tax-engine serves the section since AX11 (2026 pack, every rule `[verify]`; its
   service keys are `vat_monthly`, `payroll`, `self_insured`, `advance_tax`, `personal_return`, `sole_trader_return`,

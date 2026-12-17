@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.service
 
+import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.event.EngagementFacts
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.EngagementKind
@@ -108,6 +109,7 @@ class EngagementRules(
     private val catalogue: ServiceCatalogue,
     effects: EngagementEffects,
     private val clock: Clock,
+    private val currencies: CurrencyCalendar,
 ) : RecordRules {
     override val type = EngagementKind.type
 
@@ -133,7 +135,7 @@ class EngagementRules(
         clients.requireClient(draft.caller, entity?.clientId, PracticePermissions.CLIENT_WRITE, EngagementPeriods.ENTITY_ID)
         if (before == null) catalogue.requireLive(draft.caller.firmId, serviceKey, EngagementPeriods.SERVICE_KEY)
         requireOrderedDates(data)
-        requireCurrencyOfYear(data.path(FEE), dateIn(data, FROM), FEE)
+        requireCurrencyOfYear(data.path(FEE), dateIn(data, FROM), FEE, currencies)
         return data
     }
 
