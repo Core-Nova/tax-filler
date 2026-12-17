@@ -41,6 +41,7 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
   wrong-type file and an empty file is dispatched on the drop area (three rows, one result each, summary), a drop on the
   body is refused (`defaultPrevented`), and the "choose from your computer" button opens a multiple-file chooser whose
   files go through the same checks.
+- `milestone-2.spec.ts` (J19, both projects): the employee-with-two-children journey in Bulgarian, then the same screens in English, auditing every screen (console and network errors, sideways scroll, clipped text, unnamed controls, Tab order and focus ring, axe, wrong-language words) and writing one json per layout and a screenshot per screen to `test-results/j19` (`J19_OUT`). It collects findings and does not fail on them; results: [docs/testing/milestone-2-check.md](../../docs/testing/milestone-2-check.md).
 - `layouts.spec.ts` (Z04, desktop project): welcome, sign-in, home, a question, the block page, documents, review and
   account at 1920 and 1024 pixels wide do not scroll sideways (`desktop.ts`, `expectNoSideScroll`).
 - `accessibility.spec.ts` and `firm/accessibility-firm.spec.ts` (Q04, both projects): axe-core through

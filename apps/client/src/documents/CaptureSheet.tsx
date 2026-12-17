@@ -78,6 +78,8 @@ export function CaptureSheet({
         />
         <View
           testID="capture-sheet"
+          role="dialog"
+          aria-label={docTitle || t('capture.title')}
           accessibilityViewIsModal
           style={{
             backgroundColor: colors.surface,

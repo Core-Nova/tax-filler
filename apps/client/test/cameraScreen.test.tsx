@@ -313,6 +313,13 @@ describe('the entry in the add-a-document sheet', () => {
     expect(screen.queryByTestId('capture-scan')).toBeNull();
   });
 
+  it('is a named dialog, so aria-modal is allowed on it (axe aria-allowed-attr, J19)', () => {
+    sheet();
+    const dialog = screen.getByTestId('capture-sheet');
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(dialog.getAttribute('aria-label')).toBe('Договор');
+  });
+
   it('opens the camera from its button', () => {
     const open = vi.fn();
     sheet(open);

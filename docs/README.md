@@ -111,6 +111,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Release digest pins (prod)](../deploy/k8s/releases/README.md)
 - [Kyverno admission policies (Y11)](../deploy/platform/kyverno/README.md)
 - [Monitoring: Prometheus, Grafana, dashboards, alerts (Y12)](../deploy/platform/monitoring/README.md)
+- [Milestone 2 check: employee journey on phone and desktop (J19)](testing/milestone-2-check.md)
 
 ## Skills
 
