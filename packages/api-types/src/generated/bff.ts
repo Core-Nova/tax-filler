@@ -2078,7 +2078,7 @@ export interface components {
             userId: string;
             /** @enum {string} */
             reason: "user_request" | "incident" | "data_correction" | "legal_request";
-            /** @description Support ticket reference (opaque */
+            /** @description Support ticket reference (opaque, no personal data) */
             ticket: string;
         };
         /** @description identity `BreakGlassSession` (PV13, PV13b) */

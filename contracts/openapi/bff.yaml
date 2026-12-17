@@ -3183,7 +3183,7 @@ components:
       properties:
         userId: { type: string, format: uuid, description: Account id of the user whose data is needed }
         reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
-        ticket: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._#-]+$', description: Support ticket reference (opaque, no personal data) }
+        ticket: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._#-]+$', description: "Support ticket reference (opaque, no personal data)" }
     BreakGlassSession:
       type: object
       description: identity `BreakGlassSession` (PV13, PV13b)
