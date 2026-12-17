@@ -1,17 +1,21 @@
 package bg.taxfiller.submission.mapper
 
+import bg.taxfiller.submission.client.ChannelOfferSource
 import bg.taxfiller.submission.dto.PreparationListResponse
 import bg.taxfiller.submission.dto.PreparationResponse
 import bg.taxfiller.submission.entity.PreparationEntity
-import bg.taxfiller.submission.model.FilingChannelRules
 import bg.taxfiller.submission.model.Preparation
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Component
 
-/** Entity <-> model <-> DTO. The only place that parses or writes the snapshot text. */
+/**
+ * Entity <-> model <-> DTO. The only place that parses or writes the snapshot text. The filing channels of a response
+ * come from the country adapter through [channels] (CY16).
+ */
 @Component
 class PreparationMapper(
     private val json: ObjectMapper,
+    private val channels: ChannelOfferSource,
 ) {
     fun toModel(entity: PreparationEntity): Preparation =
         Preparation(
@@ -50,7 +54,7 @@ class PreparationMapper(
         )
 
     fun toResponse(model: Preparation): PreparationResponse {
-        val offer = FilingChannelRules.offerFor(model.snapshot["computation"])
+        val offer = channels.offerFor(model)
         return PreparationResponse(
             id = model.id,
             caseId = model.caseId,
@@ -64,7 +68,7 @@ class PreparationMapper(
             createdBy = model.preparedBy,
             channels = offer.channels,
             electronicOnly = offer.electronicOnly,
-            electronicOnlyReason = offer.electronicOnlyReason,
+            electronicOnlyReason = offer.restrictionReason.takeIf { offer.electronicOnly },
         )
     }
 

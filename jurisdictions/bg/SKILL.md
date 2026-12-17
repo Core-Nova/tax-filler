@@ -45,7 +45,8 @@ service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (Se
 - `model/Neutral` turns the result into the neutral `Computation` (summary, `tree` = `ComputationTree`, steps, issues,
   verify) with the full Bulgarian computation as its `document`, which tax-engine returns as the response body unchanged.
   `BgModule` (adapter `bg` 1.0.0, years 2026..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
-  `BgFilingChannels` (electronic only for the self-insured; same rule as submission-service's until CY16),
+  `BgFilingChannels` (electronic only for the self-insured; the only copy of the rule since CY16, submission-service asks for it
+  through the registry; table in `BgFilingChannelsTest`),
   `BgIdentifier` (ЕГН, ЛНЧ, ЕИК, IBAN through libs/validation until CY11) and `BgDetailsRules` (identifier fields
   by the `egn`/`eik`/`iban` key names until details.yaml, CY10).
 - `form/` (H21): `FormModel` reads and checks `form.yaml` (at tax-engine's start, when `Adapters.checkAtStart` hands every pack to its adapter),

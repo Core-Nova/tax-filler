@@ -56,12 +56,14 @@ receipt route is built it must declare `@Requires("filing.submit", ...)` and, li
 ## Filing routes and attachments (FX08, FX12)
 
 - **Routes offered.** Every `Preparation` carries `channels`, `electronicOnly` and `electronicOnlyReason`, decided by
-  `FilingChannelRules` from the stored computation. A self-insured person (Part I item 9, `partI.selfInsured`; also any
+  the country adapter's `FilingChannelRules` (libs/jurisdiction; BG: `BgFilingChannels`), asked through the jurisdiction
+  registry by `client/RegistryChannelOfferSource` with the stored computation (CY16: the service keeps no copy of the rule).
+  A jurisdiction no adapter serves gets `[electronic]` with no reason (never paper or post the law may forbid). A self-insured person (Part I item 9, `partI.selfInsured`; also any
   computation with a form 2004 attachment or an equalisation, so an old snapshot is never offered paper by mistake) gets
   `channels: [electronic]`, `electronicOnly: true`, reason `self_insured_electronic_only`: the form 2001 instructions
   allow them to file electronically only (чл. 53, ал. 7 ЗДДФЛ). Everyone else gets `[electronic, paper, post]`. A client shows
   exactly these routes; when the filing routes of the later design below are built, `POST /filings` must refuse a channel that
-  is not in the preparation's `channels` (the rule lives in `FilingChannelRules`, not in the adapters). The PDF says so on its first page.
+  is not in the preparation's `channels` (the rule lives in the country adapter's `FilingChannelRules`, asked through `ChannelOfferSource`). The PDF says so on its first page.
 - **Attachments of Part III.** The PDF lists `attachments` of the computation (rows 14.1, 15, 16) in its header. Form 2004 prints
   as the section of its `att2004.*` rows. Forms 2005 and 2006 are **not** reproduced in the official layout: each gets a marked
   helper sheet ("not the official form") with the relief the return claims, the steps to get, sign and attach the official form,

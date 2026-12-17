@@ -54,6 +54,14 @@ copies `pack.yaml`, `messages.yaml` and `history/manifest.json` of every pack fr
 The visual baseline and the text regression of the layout moved with it (`VisualBaselineTest`, `PrintRegressionTest` in
 jurisdictions/bg).
 
+## Filing channels (CY16)
+
+The `channels`, `electronicOnly` and `electronicOnlyReason` of a preparation come from the country adapter's
+`FilingChannelRules` (BG: `BgFilingChannels`, electronic only for the self-insured), asked through the jurisdiction
+registry by `client/RegistryChannelOfferSource` with the computation of the snapshot and the pack. The service keeps no
+copy of the rule; `FilingChannelRulesTest` holds the table of every BG 2026 decision. A jurisdiction no adapter serves
+is offered electronic filing only, without a reason.
+
 ## Quality gates
 
 detekt baseline `detekt-baseline.xml` (empty); ArchUnit freeze store in `src/test/resources/archunit_store` (no
