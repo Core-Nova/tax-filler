@@ -8,6 +8,7 @@ import bg.taxfiller.flags.provider.TaxfillerFlagProvider
 import bg.taxfiller.flags.registry.FlagRegistry
 import bg.taxfiller.flags.store.FlagSnapshotStore
 import bg.taxfiller.notification.model.FeatureFlags
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.BearerAuthFilter
 import bg.taxfiller.web.NotFoundException
@@ -63,7 +64,8 @@ class NotificationsFlagGate(
         handler: Any,
     ): Boolean {
         val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
-        if (!flags.enabled(FeatureFlags.NOTIFICATIONS, principal?.ws)) throw NotFoundException()
+        val firm = principal?.let { FirmClaims.firmClaim(it) }
+        if (!flags.enabled(FeatureFlags.NOTIFICATIONS, firm)) throw NotFoundException()
         return true
     }
 }

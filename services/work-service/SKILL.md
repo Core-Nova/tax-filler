@@ -81,7 +81,7 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   client is decided through the decision function (a hidden restricted client is 400 `not_found` on `clientId`). A
   task is firm-wide (no client), of a client, or of a job (the job's client, filled in; another is `not_job_client`).
   Client and entity never change. A former client's lock is not known here yet.
-- **Tenancy.** The firm is the token's `ws`. Every transaction starts with `FirmScope.bind` (`FirmTransactions`); every
+- **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws`, `FirmClaims`, `SoloWorkspaceTest`). Every transaction starts with `FirmScope.bind` (`FirmTransactions`); every
   table except `outbox_event` has forced RLS on `firm_id`; queries still filter by firm. The `/{id}` loader
   (`RecordAccessService`, also for `/checklists/{jobId}`) reads in the caller's firm (another firm: 404) and the
   resource carries the client, so a restricted client's work is 404 for unassigned people; lists leave it out.

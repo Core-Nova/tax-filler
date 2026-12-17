@@ -64,7 +64,7 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
   `decisionId`, `time`, `actor {relationship, bundle, id}`, `service`, `permission`, `resourceType`, `result`. The
   client shows a label from `relationship`/`bundle` ("your accountant", "support", "service filing-service").
 - `GET /v1/audit/firm?cursor=&limit=` (`audit.read.firm` on the active firm, `ResourceTypes.ACTIVE_FIRM`; only the
-  `partner` firm role holds it; AX11): every record whose `firm_id` is the caller's active firm (`ws`), by anyone
+  `partner` firm role holds it; AX11): every record whose `firm_id` is the caller's active firm (`ws` with `ws_roles`; a solo `ws` is 404), by anyone
   (members, portal contacts, staff, services, the partners' own reads), allows and refusals, newest first. Same items
   and paging as `/v1/audit/me`. Another firm role is 403 `permission_missing`, no active firm 404.
 - `GET /v1/audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.

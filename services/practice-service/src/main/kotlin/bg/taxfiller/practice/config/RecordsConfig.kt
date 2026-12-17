@@ -10,6 +10,7 @@ import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.FirmScope
 import bg.taxfiller.records.FirmScopedFacts
 import bg.taxfiller.records.IdempotencyStore
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.CataloguePolicyDecider
 import bg.taxfiller.security.authz.PolicyDecider
@@ -33,7 +34,7 @@ class RequestActiveFirm : ActiveFirmSource {
     override fun current(): UUID? {
         val request = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request ?: return null
         val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal ?: return null
-        return principal.ws?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        return FirmClaims.firmOrNull(principal)
     }
 }
 

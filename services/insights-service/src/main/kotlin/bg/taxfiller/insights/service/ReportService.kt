@@ -5,6 +5,7 @@ import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ReportName
 import bg.taxfiller.insights.model.ReportQuery
 import bg.taxfiller.insights.repository.ReportRepository
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ForbiddenException
@@ -106,9 +107,8 @@ class ReportService(
     }
 }
 
-/** The firm of the token `ws`; a token without one (or not a firm id) gets 404, as if the route did not exist. */
-internal fun firmOf(principal: Principal): UUID =
-    principal.ws?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: throw NotFoundException()
+/** The firm of the token (`ws` with `ws_roles`); a token without one (or not a firm id) gets 404, as if the route did not exist. */
+internal fun firmOf(principal: Principal): UUID = FirmClaims.firmOrNull(principal) ?: throw NotFoundException()
 
 /** A UUID filter as its canonical text, null when not given; anything else is 400 with [code]. */
 internal fun uuidOf(

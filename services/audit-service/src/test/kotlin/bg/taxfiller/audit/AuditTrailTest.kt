@@ -301,6 +301,13 @@ class AuditTrailTest {
     }
 
     @Test
+    fun `AC04 a ws without ws_roles is a solo workspace, not a firm - the firm log is not found`() {
+        val solo = "Bearer ${tokens.member(someone(), someone(), emptyList())}"
+        mvc.get("/v1/audit/firm") { header("Authorization", solo) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/audit/firm") { header("Authorization", "Bearer ${tokens.user(someone())}") }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
     fun `AX11 the firm's access log is for partners of the active firm only`() {
         val firm = someone()
         mvc

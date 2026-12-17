@@ -58,7 +58,7 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   key is refused behind an https issuer), bound to firm, type and id, opened into a copy of `data` for the response.
   `q` is an owner's whole name or identifier, matched through keyed HMAC indexes (`ownerIndex`, never in a response).
   Deleting a draft erases its sealed row.
-- **Tenancy.** The firm is the token's `ws`. Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
+- **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws`, `FirmClaims`, `SoloWorkspaceTest`). Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
   every table except `outbox_event` has forced RLS on `firm_id`. The `/{id}` loader reads in the caller's firm and the
   resource carries the client, so another firm's or a restricted client's file is 404; lists leave them out.
 - **Access projection.** `practice.client.access_changed.v1` → `client_access`, `practice.portal.access_changed.v1` →

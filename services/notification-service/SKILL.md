@@ -170,7 +170,7 @@ when a delivery is sent, so a change made while a delivery waits (quiet hours, r
   `CatalogueEntry.isUrgent` = locked or urgent; `breaksMute` = urgent or mention.
 - **Precedence of the grid** (`AccountPreferences.enabled`): the account's own setting, else the firm's default, else the
   catalogue default; a locked key keeps its catalogue default. The firm is the one of the command (`firmId`) or of the
-  caller's token (`ws`); no firm, no firm default. `default` in the preferences API is what the cell would be without
+  caller's token (`ws` with `ws_roles`, `FirmClaims`; a solo `ws` without them is no firm, and the flag is not targeted by it); no firm, no firm default. `default` in the preferences API is what the cell would be without
   the account's own choice, `source` is `own`, `firm` or `catalogue`. A `reset` setting deletes the own row.
 - **Firm defaults** (`notification_firm_default`): `GET /v1/notifications/firm-defaults` needs `firm.read` and
   `PUT` needs `firm.manage` on the active firm (`ResourceTypes.ACTIVE_FIRM`; no new permission). The firm is never a

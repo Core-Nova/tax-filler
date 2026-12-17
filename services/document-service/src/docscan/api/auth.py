@@ -50,6 +50,12 @@ class Principal:
         )
 
     @property
+    def firm(self) -> str | None:
+        """The active firm: ``ws`` only with ``ws_roles``. A ws without them is an own (solo) or
+        custodian workspace, never a firm."""
+        return self.ws if self.ws and self.ws_roles else None
+
+    @property
     def audit_actor(self) -> str:
         return self.actor or self.subject
 

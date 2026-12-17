@@ -100,6 +100,14 @@ missing refuses `slotAvailable`; AC08: billing-service serves them, `GET /v1/wor
 6. `ws` is a claim, not proof. A service deciding workspace or custodian records passes a `ws` without roles only after
    `WorkspaceClaims.verified` (Kotlin `Subjects.ofVerified(principal, membership)`).
 
+7. **`ws` is a firm only with `ws_roles`** (before flag `identity.own_workspace_claim` goes on). Services that read `ws`
+   as a firm id (firm lookups, firm records, per-firm settings, flag targeting) go through `FirmClaims.firmClaim` /
+   `firmOrNull` (libs/security, Kotlin) or `Principal.firm` (document-service); a `ws` without `ws_roles` then behaves
+   like no `ws`: no firm data (404) and the flag is not targeted by it. Safe now, each with a `SoloWorkspaceTest` (or
+   `test_firm_files.py`): notification-service, compliance, conversation, insights (flag gate, record mappers,
+   `FirmPermissions`), practice, work, document-service and audit-service (`audit.read.firm`). Left: billing-service
+   (`FlagConfig`, `RecordsConfig`, `RecordDtoMapper`, and the `ACTIVE_FIRM` routes of `ExtraWorkController`, which read
+   `ws` the same way) before the flag can go on.
 
 ## Firms
 

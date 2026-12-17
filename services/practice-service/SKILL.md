@@ -44,7 +44,7 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   (`application/merge-patch+json`), validated against the type's `*Data` DTO after the merge; `Idempotency-Key` on
   creates (a retry returns the record the first request made; another body is 422); a history line per change with
   field names only.
-- **Tenancy.** The firm is the token's `ws`, never the request. Every transaction starts with `FirmScope.bind`
+- **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws`, `FirmClaims`, `SoloWorkspaceTest`), never the request. Every transaction starts with `FirmScope.bind`
   (`FirmTransactions`); every table except `outbox_event` has forced RLS on `firm_id`; queries still filter by firm.
   The `/{id}` loader (`RecordAccessService`) reads in the caller's firm, so another firm's record is 404; the resource
   carries `client`, so a restricted client is 404 for unassigned people without `client.restricted.read`. Lists leave

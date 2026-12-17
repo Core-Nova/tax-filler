@@ -1,5 +1,6 @@
 package bg.taxfiller.insights.service
 
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.FirmRole
 import bg.taxfiller.security.authz.FirmRoleBundles
@@ -20,7 +21,7 @@ class FirmPermissions(
         principal: Principal,
         permission: Permission,
     ): Boolean {
-        val firm = principal.ws ?: return false
+        val firm = FirmClaims.firmClaim(principal) ?: return false
         return guard.allows(principal, permission, Resource(ResourceTypes.FIRM, firm, owner = null, firm = firm))
     }
 

@@ -5,9 +5,11 @@ import bg.taxfiller.audit.dto.ChainReportDto
 import bg.taxfiller.audit.mapper.AuditDtoMapper
 import bg.taxfiller.audit.service.AccessHistoryService
 import bg.taxfiller.audit.service.ChainVerificationService
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
+import bg.taxfiller.web.NotFoundException
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
@@ -34,7 +36,7 @@ class AuditController(
         principal: Principal,
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false) limit: String?,
-    ): AccessPageDto = mapper.toDto(access.forFirm(requireNotNull(principal.ws), cursor, limit))
+    ): AccessPageDto = mapper.toDto(access.forFirm(FirmClaims.firmClaim(principal) ?: throw NotFoundException(), cursor, limit))
 
     @GetMapping("/audit/chain/{day}")
     @Requires("audit.read.all")

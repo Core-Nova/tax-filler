@@ -73,9 +73,10 @@ class FileAccess:
     def firm_of(self, principal: Principal) -> str:
         """The caller's firm when the module is on for it; else 404 (as if the route were not
         there)."""
-        if principal.ws is None or not self.flags.enabled(FIRM_FILES, principal.ws):
+        firm = principal.firm
+        if firm is None or not self.flags.enabled(FIRM_FILES, firm):
             raise not_found("not_found")
-        return principal.ws
+        return firm
 
     def permission(self, principal: Principal, action: str) -> str:
         table = CONTACT_PERMISSIONS if is_contact(principal) else MEMBER_PERMISSIONS
@@ -84,7 +85,7 @@ class FileAccess:
     def _context(
         self, principal: Principal, client: str | None, entity: str | None
     ) -> DecisionContext:
-        firm = principal.ws or ""
+        firm = principal.firm or ""
         facts = self.access.facts(firm, principal.subject, client, entity)
         sub = principal.subject
         return DecisionContext(
@@ -101,7 +102,7 @@ class FileAccess:
     def decision(self, principal: Principal, action: str, target: dict[str, Any]):
         """The decision on ``target`` (``id``, ``client``, ``entity``) without recording it."""
         resource = Resource(
-            RESOURCE_TYPE, target.get("id") or "-", firm=principal.ws, client=target.get("client")
+            RESOURCE_TYPE, target.get("id") or "-", firm=principal.firm, client=target.get("client")
         )
         permission = self.permission(principal, action)
         context = self._context(principal, target.get("client"), target.get("entity"))
@@ -123,7 +124,7 @@ class FileAccess:
 
     def refuse_unseen(self, principal: Principal, action: str, file_id: str) -> None:
         """A file the caller may not know exists: recorded as not_found, answered 404."""
-        resource = Resource(RESOURCE_TYPE, file_id, firm=principal.ws)
+        resource = Resource(RESOURCE_TYPE, file_id, firm=principal.firm)
         self.record(principal, self.permission(principal, action), resource, Deny("not_found"))
         raise not_found("not_found")
 

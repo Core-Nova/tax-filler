@@ -46,3 +46,12 @@ def test_firm_claims_and_the_decision_subject():
 def test_firm_roles_count_only_with_an_active_firm():
     principal = to_principal({"sub": "m-1", "ws": " ", "ws_roles": ["partner"]})
     assert principal.ws is None and principal.ws_roles == frozenset()
+
+
+def test_a_ws_is_a_firm_only_with_ws_roles():
+    firm = to_principal({"sub": "m-1", "ws": "firm-1", "ws_roles": ["partner"]})
+    solo = to_principal({"sub": "m-1", "ws": "ws-1"})
+    none = to_principal({"sub": "m-1"})
+    assert firm.firm == "firm-1"
+    assert solo.ws == "ws-1" and solo.firm is None
+    assert none.firm is None

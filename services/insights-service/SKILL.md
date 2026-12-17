@@ -19,7 +19,7 @@ the `insights-service_receive*` operations of [asyncapi/events.yaml](../../contr
 
 ## Built (slice A)
 
-`GET /v1/today/{memberId}` (`job.read`, firm from the token `ws`): the counts of one member's day. `memberId` is the
+`GET /v1/today/{memberId}` (`job.read`, firm from the token `ws`, only with `ws_roles`: a solo workspace behaves like no `ws`, `FirmClaims`, `SoloWorkspaceTest`): the counts of one member's day. `memberId` is the
 member's account id (token `sub`). A member reads their own; another member's day needs `firm.manage` (a partner,
 decided by the guard and recorded; else 403 `permission_missing`) and a member of the caller's firm (`member_status`
 or their jobs; else 404). A bad id is 404.

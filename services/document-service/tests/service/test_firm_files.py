@@ -91,6 +91,16 @@ async def test_the_routes_answer_404_while_the_flag_is_off(client, member):
     assert r.status_code == 404 and r.json()["code"] == "not_found"
 
 
+async def test_a_ws_without_ws_roles_is_a_solo_workspace_not_a_firm(client, on, token, comps):
+    """The flag is on for everyone, yet a token with ws and no ws_roles reaches no firm file (404)."""
+    solo = auth(token(ACCOUNTANT, ws=FIRM, scope=None))
+    none = auth(token(ACCOUNTANT, scope=None))
+    for headers in (solo, none):
+        assert (await client.get("/v1/files", headers=headers)).status_code == 404
+        assert (await create(client, headers, b"%PDF-1.4")).status_code == 404
+        assert (await client.get(f"/v1/files/{uuid.uuid4()}", headers=headers)).status_code == 404
+
+
 async def test_upload_ticket_complete_read_and_list(client, on, member, sample):
     key = str(uuid.uuid4())
     r = await create(client, member(), sample.pdf, key=key)

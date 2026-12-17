@@ -183,6 +183,7 @@ Adding a layout:
 
 ## Firm files (AX11, `/v1/files`, flag `firm.files`)
 
+The firm of a token is `ws` only with `ws_roles` (`Principal.firm`; a solo `ws` reaches no firm file and does not target the flag).
 The files a firm keeps per client group (and entity), year and kind (folders `<year>/<kind>`, `to_sort` without a
 kind), in the record pattern of libs/records rebuilt in Python: `docscan/records.py` (If-Match, merge patch, state
 machine, envelope, keyset cursors) and the package `docscan/firm/` (controller → service → repository, with `access`,

@@ -7,11 +7,11 @@ import bg.taxfiller.compliance.model.RecordQuery
 import bg.taxfiller.compliance.model.RecordView
 import bg.taxfiller.records.RecordEnvelope
 import bg.taxfiller.records.RecordPage
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
-import java.util.UUID
 
 /** Search, sort and page of a list request. */
 data class PageParams(
@@ -27,7 +27,7 @@ class RecordDtoMapper(
 ) {
     /** The caller in their active firm; a token without one has no firm records (404). */
     fun caller(principal: Principal): Caller {
-        val firm = principal.ws?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: throw NotFoundException()
+        val firm = FirmClaims.firmOrNull(principal) ?: throw NotFoundException()
         return Caller(principal, firm)
     }
 

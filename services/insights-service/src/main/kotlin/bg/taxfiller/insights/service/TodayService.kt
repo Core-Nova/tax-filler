@@ -13,6 +13,7 @@ import bg.taxfiller.insights.model.TodayWindow
 import bg.taxfiller.insights.model.WaitingForReview
 import bg.taxfiller.insights.model.WeekTime
 import bg.taxfiller.insights.repository.TodayRepository
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ForbiddenException
@@ -43,7 +44,7 @@ class TodayService(
         principal: Principal,
         memberId: String,
     ): Today {
-        val firm = principal.ws?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: throw NotFoundException()
+        val firm = FirmClaims.firmOrNull(principal) ?: throw NotFoundException()
         val member = runCatching { UUID.fromString(memberId).toString() }.getOrNull() ?: throw NotFoundException()
         if (member != principal.subject) requireOtherMember(principal, firm, member)
         val query = TodayQuery(firm, member, principal.subject, seesRestricted(principal), sections(principal), window())

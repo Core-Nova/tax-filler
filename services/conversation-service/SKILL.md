@@ -56,7 +56,7 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 - **Clients.** A mailbox has no client. An item gets one by `file` (the client is decided through the decision
   function: a hidden restricted client is 400 `not_found` on `input.clientId`), which also moves the thread and its
   messages to that client and adds the entity to the thread's `entityIds`.
-- **Tenancy.** The firm is the token's `ws`. Every transaction starts with `FirmScope.bind` (`FirmTransactions`); every
+- **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws`, `FirmClaims`, `SoloWorkspaceTest`). Every transaction starts with `FirmScope.bind` (`FirmTransactions`); every
   table except `outbox_event` has forced RLS on `firm_id`; two select-only policies open exactly what the webhook
   (`app.inbound_token`) and the snooze sweep (`app.sweep = 'snooze'`, snoozed items only) need with no firm bound.
   The `/{id}` loader reads in the caller's firm and the resource carries the client, so another firm's or a
