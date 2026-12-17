@@ -32,7 +32,6 @@ Notes:
   the scanner's document types, the pack version and its CHANGELOG. It is passed to `scan(templates=...)`.
 - On the scanned pages an amount that nothing confirms stays below confidence 0.9 (by design); a row printed as 0,00 may
   be missed there, a row with an amount may not.
-- `test_only_the_listed_appendices_are_printed` is a strict `xfail`: the printer prints every appendix of the engine's rows,
-  also those Part III does not list. It fails the run when the printer is fixed, so the marker is removed then.
+- `test_only_the_listed_appendices_are_printed` checks that the printout carries exactly the appendices Part III lists.
 - `test_compare.py` tests the comparison itself without a PDF (it names a changed, a missing and an unexpected amount).
 - Lint: `uv run ruff check ../../tests/roundtrip` in `services/document-service` (`pnpm lint:python` does it).

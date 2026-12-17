@@ -71,11 +71,6 @@ def test_a_scan_of_the_printout_reads_back_to_the_golden_case(case, templates):
     assert all(c.status == "passed" for c in result.checks)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BgFormPrinter prints every appendix of the engine's formRows, also those Part III "
-    "does not list (found by M05); remove the marker when the printer follows `appendices`",
-)
 def test_only_the_listed_appendices_are_printed(case, templates):
     _, pdf, meta = case
     printed = set()

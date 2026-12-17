@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from compare import expected_fields, golden_fields, mismatches
+from compare import expected_fields, golden_fields, mismatches, printed_rows
 from rows import whole_down
 
 
@@ -91,3 +91,8 @@ def test_a_zero_row_may_be_missing_on_a_scan_but_an_amount_may_not():
     assert mismatches(no_zero, META, zero_rows_optional=True) == []
     no_amount = {k: v for k, v in READ.items() if k != "iv_tax_due"}
     assert mismatches(no_amount, META, zero_rows_optional=True) != []
+
+
+def test_rows_of_an_appendix_part_iii_does_not_list_are_not_expected_on_the_page():
+    meta = {**META, "formRows": [*META["formRows"], row("app5.total.amount", "0.00")]}
+    assert "app5.total.amount" not in printed_rows(meta)

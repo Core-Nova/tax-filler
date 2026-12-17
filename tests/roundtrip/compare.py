@@ -8,6 +8,7 @@ their stable codes).
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -28,9 +29,16 @@ def _dec(value: object) -> Decimal | None:
         return None
 
 
+def _printed(code: str, listed: set[str]) -> bool:
+    """Whether the printer prints the row (unlisted appendices are left out)."""
+    match = re.match(r"app([A-Za-z0-9]+)\.", code)
+    return match is None or match.group(1) in listed
+
+
 def printed_rows(meta: dict[str, Any]) -> dict[str, Decimal]:
-    """The amount of every printed row by its code."""
-    return {r["code"]: Decimal(r["value"]) for r in meta["formRows"]}
+    """The amount of every printed row by its code (rows of unlisted appendices are not printed)."""
+    listed = {str(a) for a in meta["appendices"]}
+    return {r["code"]: Decimal(r["value"]) for r in meta["formRows"] if _printed(r["code"], listed)}
 
 
 def expected_fields(meta: dict[str, Any]) -> dict[str, Decimal]:

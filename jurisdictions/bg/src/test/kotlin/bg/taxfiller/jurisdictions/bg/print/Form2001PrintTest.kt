@@ -13,6 +13,7 @@ import bg.taxfiller.jurisdictions.bg.print.PrintSamples.snapshot
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.apache.pdfbox.Loader
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -154,5 +155,32 @@ class Form2001PrintTest {
         BgMoney.format("999", "BGN") shouldBe "999,00 лв."
         BgMoney.format("1000000.005", "EUR") shouldBe "1 000 000,005 €"
         BgMoney.format("n/a", "EUR") shouldBe "n/a"
+    }
+
+    @Test
+    fun `only the appendices Part III lists are printed, rows of others are left out`() {
+        val unlisted =
+            PrintSamples.row("app5.total.amount", "Общо по приложение 5", "Appendix 5 total", "0.00") + "," +
+                PrintSamples.row("app6.total.amount", "Общо по приложение 6", "Appendix 6 total", "0.00")
+        val text = flat(print(snapshot(computation(extraRows = 1, extra = mapOf("rows" to unlisted)))))
+        text shouldContain "Приложение № 1"
+        text shouldContain "Приложение № 3"
+        text shouldNotContain "Приложение № 5"
+        text shouldNotContain "Приложение № 6"
+        text shouldNotContain "Appendix 5 total"
+        text shouldContain "Приложения (част III) / Appendices (Part III): 1, 3"
+    }
+
+    @Test
+    fun `unlisted appendices do not add pages`() {
+        val unlisted = (5..9).joinToString(",") { PrintSamples.row("app$it.total.amount", "Общо $it", "Total $it", "0.00") }
+        val plain = pages(print()).size
+        pages(print(snapshot(computation(extraRows = 1, extra = mapOf("rows" to unlisted))))).size shouldBe plain
+    }
+
+    @Test
+    fun `a computation without an appendices list prints every appendix it has rows for`() {
+        val raw = computation(extraRows = 1).replace(Regex("\"appendices\":\\[[^\\]]*\\],"), "")
+        flat(print(snapshot(raw))) shouldContain "Приложение № 3"
     }
 }

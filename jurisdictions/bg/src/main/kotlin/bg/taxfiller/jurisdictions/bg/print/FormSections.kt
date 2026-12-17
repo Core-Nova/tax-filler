@@ -20,7 +20,9 @@ internal data class FormSection(
 
 /**
  * Groups the `formRows` of a computation into sections by the stable row code (`main.<part>.<name>`,
- * `app<id>.<name>`). Only layout: no value is read for any purpose but printing it.
+ * `app<id>.<name>`). Only layout: no value is read for any purpose but printing it. When the computation names the
+ * appendices of Part III (`appendices`), only those appendices are printed, as the form's own header lists them; a
+ * computation without that list prints every appendix it has rows for.
  */
 internal object FormSections {
     private val MAIN = Regex("^main\\.([A-Za-z0-9]+)\\.")
@@ -33,9 +35,11 @@ internal object FormSections {
     ): List<FormSection> {
         val grouped = linkedMapOf<String, MutableList<FormRowView>>()
         val titles = mutableMapOf<String, Pair<String, String>>()
+        val listed = computation["appendices"]?.takeIf { it.isArray }?.map { it.asText() }?.toSet()
         for (row in computation["formRows"] ?: return emptyList()) {
             val code = row["code"]?.asText().orEmpty()
             val (key, title) = classify(code)
+            if (listed != null && key.startsWith("app.") && key.removePrefix("app.") !in listed) continue
             titles.putIfAbsent(key, title)
             grouped.getOrPut(key) { mutableListOf() } += view(row, currency)
         }
