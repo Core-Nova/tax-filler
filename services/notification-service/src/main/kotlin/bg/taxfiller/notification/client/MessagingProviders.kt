@@ -31,6 +31,16 @@ interface PushSender {
     fun send(message: PushMessage): PushResult
 }
 
+/**
+ * A provider refused or could not take a message. [code] is a code (`http_503`, `rejected`), never the provider's text, a
+ * number or a token. [retryable] false for a refusal that will not change (bad number, bad credentials): the delivery then
+ * ends `failed` without retries; true (provider down, 429, 5xx) it is retried and ends `dead` after the last attempt.
+ */
+class ProviderFailureException(
+    val code: String,
+    val retryable: Boolean,
+) : RuntimeException(code)
+
 /** One text message. [phone] is used to deliver and never stored or logged. */
 data class TextMessage(
     val phone: String,

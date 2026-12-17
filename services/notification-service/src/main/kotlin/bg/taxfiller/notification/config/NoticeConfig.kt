@@ -4,10 +4,15 @@ import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.notification.client.DevSinkTextSender
 import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.client.ExpoPushReceipts
 import bg.taxfiller.notification.client.ExpoPushSender
 import bg.taxfiller.notification.client.HttpExpoTransport
+import bg.taxfiller.notification.client.HttpSmsSender
+import bg.taxfiller.notification.client.HttpTextProvider
+import bg.taxfiller.notification.client.HttpViberSender
+import bg.taxfiller.notification.client.JdkTextTransport
 import bg.taxfiller.notification.client.LogOnlyPushReceipts
 import bg.taxfiller.notification.client.LogOnlyPushSender
 import bg.taxfiller.notification.client.LogOnlySmsSender
@@ -174,11 +179,47 @@ class NoticeConfig {
         clock: Clock,
     ): PushReceiptService = PushReceiptService(tickets, devices, receipts, flags, clock)
 
+    /** `log` (default, accepts and forgets), `dev` (in-memory sink) or `http` (the provider at `NOTIFICATION_SMS_URL`). */
     @Bean
-    fun smsSender(): SmsSender = LogOnlySmsSender()
+    fun smsSender(
+        props: NotificationProperties,
+        json: ObjectMapper,
+    ): SmsSender =
+        when (props.notices.sms) {
+            "http" ->
+                HttpSmsSender(
+                    HttpTextProvider("sms", JdkTextTransport(requireUrl("sms", props.notices.smsUrl), props.notices.smsToken), json),
+                )
+            "dev" -> DevSinkTextSender("sms")
+            else -> LogOnlySmsSender()
+        }
 
+    /** As [smsSender], for Viber (`NOTIFICATION_VIBER_URL`). */
     @Bean
-    fun viberSender(): ViberSender = LogOnlyViberSender()
+    fun viberSender(
+        props: NotificationProperties,
+        json: ObjectMapper,
+    ): ViberSender =
+        when (props.notices.viber) {
+            "http" ->
+                HttpViberSender(
+                    HttpTextProvider(
+                        "viber",
+                        JdkTextTransport(requireUrl("viber", props.notices.viberUrl), props.notices.viberToken),
+                        json,
+                    ),
+                )
+            "dev" -> DevSinkTextSender("viber")
+            else -> LogOnlyViberSender()
+        }
+
+    private fun requireUrl(
+        channel: String,
+        url: String,
+    ): String =
+        url.ifBlank {
+            throw IllegalStateException("NOTIFICATION_${channel.uppercase()}_URL is required when the $channel provider is http")
+        }
 
     @Bean
     fun linkBuilder(props: NotificationProperties): LinkBuilder = LinkBuilder(props.notices.webBase, props.notices.appScheme)
@@ -194,8 +235,8 @@ class NoticeConfig {
             InAppChannel(),
             EmailChannel(providers.directory, providers.email, renderer, links, providers.suppression),
             PushChannel(pushing.devices, pushing.cipher, providers.push, links, pushing.tickets, pushing.flags, pushing.clock),
-            SmsChannel(providers.directory, providers.sms, links),
-            ViberChannel(providers.directory, providers.viber, links),
+            SmsChannel(providers.directory, providers.sms, links, pushing.flags),
+            ViberChannel(providers.directory, providers.viber, links, pushing.flags),
         )
 
     @Bean

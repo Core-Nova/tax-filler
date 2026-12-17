@@ -128,11 +128,12 @@ class PushChannel(
     }
 }
 
-/** SMS: the title and a link, kept short. */
+/** SMS: the title and a link, kept short. Behind the flag `notifications.sms`; a number that is not E.164 is skipped, never sent. */
 class SmsChannel(
     private val directory: RecipientDirectory,
     private val sender: SmsSender,
     private val links: LinkBuilder,
+    private val flags: FeatureFlags,
 ) : ChannelAdapter {
     override val channel = Channel.SMS
 
@@ -140,16 +141,19 @@ class SmsChannel(
         accountId: UUID,
         notice: Notice,
     ): DeliveryOutcome {
+        if (!flags.enabled(FeatureFlags.SMS, null)) return DeliveryOutcome.Skipped("sms_off")
         val phone = directory.lookup(accountId).phone ?: return DeliveryOutcome.Skipped("no_phone")
+        if (!E164.matches(phone)) return DeliveryOutcome.Skipped("invalid_phone")
         return DeliveryOutcome.Sent(sender.send(TextMessage(phone, "${notice.title}: ${links.web(notice.path)}")))
     }
 }
 
-/** Viber: title, body and a link. */
+/** Viber: title, body and a link. Behind the flag `notifications.viber`. */
 class ViberChannel(
     private val directory: RecipientDirectory,
     private val sender: ViberSender,
     private val links: LinkBuilder,
+    private val flags: FeatureFlags,
 ) : ChannelAdapter {
     override val channel = Channel.VIBER
 
@@ -157,7 +161,12 @@ class ViberChannel(
         accountId: UUID,
         notice: Notice,
     ): DeliveryOutcome {
+        if (!flags.enabled(FeatureFlags.VIBER, null)) return DeliveryOutcome.Skipped("viber_off")
         val phone = directory.lookup(accountId).phone ?: return DeliveryOutcome.Skipped("no_phone")
+        if (!E164.matches(phone)) return DeliveryOutcome.Skipped("invalid_phone")
         return DeliveryOutcome.Sent(sender.send(TextMessage(phone, "${notice.title}\n${notice.body}\n${links.web(notice.path)}")))
     }
 }
+
+/** An international phone number: `+`, then 7 to 15 digits, the first not 0. */
+private val E164 = Regex("^\\+[1-9][0-9]{6,14}$")

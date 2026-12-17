@@ -45,8 +45,13 @@ data class NotificationProperties(
         val push: String = "log",
         val expoUrl: String = "https://exp.host/--/api/v2/push/send",
         val expoAccessToken: String = "",
+        /** `log`, `dev` (in-memory sink) or `http` (a provider at [smsUrl]); the vendor is an owner decision (AF22). */
         val sms: String = "log",
+        val smsUrl: String = "",
+        val smsToken: String = "",
         val viber: String = "log",
+        val viberUrl: String = "",
+        val viberToken: String = "",
         /** `kid1:base64key,kid2:base64key` (32 bytes each); empty = development key, refused behind an https issuer. */
         val tokenKeys: String = "",
         val tokenKeyActive: String = "",

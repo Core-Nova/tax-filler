@@ -1,5 +1,6 @@
 package bg.taxfiller.notification.mapper
 
+import bg.taxfiller.notification.dto.ChannelDeliveryDto
 import bg.taxfiller.notification.dto.ChannelStateDto
 import bg.taxfiller.notification.dto.DeviceDto
 import bg.taxfiller.notification.dto.DigestDto
@@ -39,6 +40,7 @@ class NotificationDtoMapper {
                     ?: QuietHoursDto(false),
             digest = DigestDto(view.digestAvailable, preferences.digest != null, preferences.digest?.hour),
             notifications = view.entries.map { entry -> setting(preferences, entry, view.firmDefaults) },
+            deliveries = view.lastDeliveries.map { ChannelDeliveryDto(it.channel.code, it.status.code, it.failure, it.at) },
         )
     }
 

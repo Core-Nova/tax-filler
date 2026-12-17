@@ -231,7 +231,7 @@ class NoticeRoutingTest {
     }
 
     @Test
-    fun `a failing push is retried with backoff, then marked failed`() {
+    fun `a failing push is retried with backoff, then goes to the dead letter (dead)`() {
         val contact = contact()
         push.failuresLeft.set(100)
         val event = send("work.request.reminder", listOf(contact))
@@ -240,7 +240,7 @@ class NoticeRoutingTest {
             clock.now = clock.now.plus(Duration.ofHours(2))
             deliveries.runDue()
         }
-        statuses(event)["push"] shouldBe "failed"
+        statuses(event)["push"] shouldBe "dead"
         jdbc
             .sql("select attempts, failure from notification_delivery where event_id = ? and channel = 'push'")
             .param(event)

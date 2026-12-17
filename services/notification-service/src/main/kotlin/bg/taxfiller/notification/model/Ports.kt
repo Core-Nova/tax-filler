@@ -28,6 +28,12 @@ fun interface FeatureFlags {
 
         /** O06: push through Expo (sending, and reading the receipts). Off, push deliveries are skipped `push_off`. Not firm-targeted. */
         const val PUSH = "notifications.push"
+
+        /** AF22: SMS deliveries. Off, an SMS delivery is skipped `sms_off`. Not firm-targeted. */
+        const val SMS = "notifications.sms"
+
+        /** AF22: Viber deliveries. Off, a Viber delivery is skipped `viber_off`. Not firm-targeted. */
+        const val VIBER = "notifications.viber"
     }
 }
 

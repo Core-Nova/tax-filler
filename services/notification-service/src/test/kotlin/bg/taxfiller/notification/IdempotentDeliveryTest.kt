@@ -267,7 +267,7 @@ class IdempotentDeliveryTest {
     }
 
     @Test
-    fun `a failing e-mail retries after 30 s, 1, 2 and 4 minutes and then stops with one failed record`() {
+    fun `a failing e-mail retries after 30 s, 1, 2 and 4 minutes and then stops with one dead record`() {
         val contact = contactWithAddress()
         val eventId = UUID.randomUUID()
         sender.failuresLeft.set(1000)
@@ -281,14 +281,14 @@ class IdempotentDeliveryTest {
         }
         waits shouldBe listOf(30L, 60L, 120L, 240L)
         emailRow(eventId).let {
-            it.first shouldBe "failed"
+            it.first shouldBe "dead"
             it.second shouldBe 5
         }
         sender.failuresLeft.set(0)
         clock.now = clock.now.plus(Duration.ofDays(1))
         deliveries.runDue()
         sender.to(directory.points.getValue(contact).email!!) shouldHaveSize 0 // the limit is final
-        emailRow(eventId).first shouldBe "failed"
+        emailRow(eventId).first shouldBe "dead"
     }
 
     @Test

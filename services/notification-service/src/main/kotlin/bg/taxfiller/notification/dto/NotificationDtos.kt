@@ -49,6 +49,18 @@ data class PreferencesDto(
     val quietHours: QuietHoursDto,
     val digest: DigestDto,
     val notifications: List<NotificationSettingDto>,
+    val deliveries: List<ChannelDeliveryDto> = emptyList(),
+)
+
+/**
+ * How the newest delivery on a channel ended for the caller (AF22): `sent`, `retrying`, `failed` (the provider refused for
+ * good) or `dead` (every attempt failed). `failure` is a code, never a provider text, an address or a number.
+ */
+data class ChannelDeliveryDto(
+    val channel: String,
+    val status: String,
+    val failure: String? = null,
+    val at: Instant,
 )
 
 /** One switch in `PUT /v1/notifications/preferences`: `enabled`, or `reset` to follow the firm's or the catalogue's default again. */

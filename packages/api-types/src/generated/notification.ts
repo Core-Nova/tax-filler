@@ -470,6 +470,19 @@ export interface components {
             quietHours: components["schemas"]["QuietHours"];
             digest: components["schemas"]["Digest"];
             notifications: components["schemas"]["NotificationSetting"][];
+            /** @description How the newest delivery on each channel (not in-app) ended for the caller (AF22); a channel never used is absent */
+            deliveries?: components["schemas"]["ChannelDelivery"][];
+        };
+        /** @description The newest delivery of the caller on one channel. `dead`: every attempt failed (dead letter); `failed`: the provider refused for good. Codes only. */
+        ChannelDelivery: {
+            /** @enum {string} */
+            channel: "email" | "push" | "sms" | "viber";
+            /** @enum {string} */
+            status: "sent" | "retrying" | "failed" | "dead";
+            /** @description A code (`http_503`, `provider_unreachable`, ...); never a provider text, an address or a number */
+            failure?: string;
+            /** Format: date-time */
+            at: string;
         };
         /** @description The daily e-mail digest of non-urgent notices (AF20; flag `notifications.digest`) */
         Digest: {

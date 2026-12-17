@@ -109,6 +109,16 @@ data class PreferencesView(
     val entries: List<CatalogueEntry>,
     val firmDefaults: List<ChannelSetting> = emptyList(),
     val digestAvailable: Boolean = false,
+    /** How the last delivery on each channel ended for this account (AF22); a channel never used is absent. */
+    val lastDeliveries: List<ChannelDelivery> = emptyList(),
+)
+
+/** How the newest delivery of an account on one [channel] stands: its [status] and the time it last changed. Codes only. */
+data class ChannelDelivery(
+    val channel: Channel,
+    val status: DeliveryStatus,
+    val failure: String?,
+    val at: Instant,
 )
 
 /** An account's mutes and "urgent only" in one firm. */

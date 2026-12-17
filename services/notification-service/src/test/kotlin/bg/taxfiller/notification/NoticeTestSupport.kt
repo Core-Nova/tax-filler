@@ -1,6 +1,7 @@
 ﻿package bg.taxfiller.notification
 
 import bg.taxfiller.notification.client.ContactPoints
+import bg.taxfiller.notification.client.ProviderFailureException
 import bg.taxfiller.notification.client.PushMessage
 import bg.taxfiller.notification.client.PushReceipt
 import bg.taxfiller.notification.client.PushReceipts
@@ -85,21 +86,29 @@ class FakePushReceipts : PushReceipts {
     }
 }
 
-/** Records SMS messages. */
+/** Records SMS messages; can fail the next sends with [failure] (retryable or not). */
 class FakeSmsSender : SmsSender {
     val sent = CopyOnWriteArrayList<TextMessage>()
+    val failuresLeft = AtomicInteger(0)
+
+    @Volatile var failure = ProviderFailureException("http_503", true)
 
     override fun send(message: TextMessage): String {
+        if (failuresLeft.getAndUpdate { if (it > 0) it - 1 else 0 } > 0) throw failure
         sent.add(message)
         return "sms-${sent.size}"
     }
 }
 
-/** Records Viber messages. */
+/** Records Viber messages; can fail the next sends with [failure] (retryable or not). */
 class FakeViberSender : ViberSender {
     val sent = CopyOnWriteArrayList<TextMessage>()
+    val failuresLeft = AtomicInteger(0)
+
+    @Volatile var failure = ProviderFailureException("http_503", true)
 
     override fun send(message: TextMessage): String {
+        if (failuresLeft.getAndUpdate { if (it > 0) it - 1 else 0 } > 0) throw failure
         sent.add(message)
         return "viber-${sent.size}"
     }

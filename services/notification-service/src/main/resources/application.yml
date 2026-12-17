@@ -64,9 +64,14 @@ taxfiller:
       push: ${NOTIFICATION_PUSH_PROVIDER:log}
       expo-url: ${EXPO_PUSH_URL:https://exp.host/--/api/v2/push/send}
       expo-access-token: ${EXPO_ACCESS_TOKEN:}
-      # no SMS or Viber provider is chosen yet: log only
+      # no SMS or Viber vendor is chosen yet (owner decision): log (default), dev (in-memory sink) or http
       sms: ${NOTIFICATION_SMS_PROVIDER:log}
       viber: ${NOTIFICATION_VIBER_PROVIDER:log}
+      # provider http: the URL (and optional bearer token) of the chosen SMS aggregator / Viber business API relay
+      sms-url: ${NOTIFICATION_SMS_URL:}
+      sms-token: ${NOTIFICATION_SMS_TOKEN:}
+      viber-url: ${NOTIFICATION_VIBER_URL:}
+      viber-token: ${NOTIFICATION_VIBER_TOKEN:}
       # device tokens sealed at rest: kid1:base64key,kid2:base64key (32 bytes each); empty = development key,
       # refused behind an https issuer (then registering a device answers 503 push_unavailable)
       token-keys: ${NOTIFICATION_TOKEN_KEYS:}

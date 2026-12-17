@@ -68,7 +68,18 @@ interface DeliveryRepository {
         accountId: UUID,
         now: Instant,
     ): Boolean
+
+    /** The newest delivery of [accountId] per channel, in-app excluded: its status, failure code and time (AF22). */
+    fun lastPerChannel(accountId: UUID): List<LastDelivery>
 }
+
+/** The newest delivery of an account on one channel, as stored: codes and a time. */
+data class LastDelivery(
+    val channel: String,
+    val status: String,
+    val failure: String?,
+    val at: Instant,
+)
 
 class JdbcDeliveryRepository(
     private val jdbc: JdbcClient,
@@ -223,6 +234,19 @@ class JdbcDeliveryRepository(
                 """.trimIndent(),
             ).params(Timestamp.from(now), id, accountId)
             .update() == 1
+
+    override fun lastPerChannel(accountId: UUID): List<LastDelivery> =
+        jdbc
+            .sql(
+                """
+                select distinct on (channel) channel, status, failure, updated_at
+                from notification_delivery
+                where account_id = ? and channel <> 'in_app' and status in ('sent', 'failed', 'dead', 'retrying')
+                order by channel, updated_at desc
+                """.trimIndent(),
+            ).params(accountId)
+            .query { rs, _ -> LastDelivery(rs.getString(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant()) }
+            .list()
 
     private fun map(
         rs: ResultSet,

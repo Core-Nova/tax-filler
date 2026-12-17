@@ -1,5 +1,6 @@
 package bg.taxfiller.notification.service
 
+import bg.taxfiller.notification.client.ProviderFailureException
 import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.model.AccountPreferences
 import bg.taxfiller.notification.model.ChannelRequest
@@ -35,7 +36,8 @@ data class RetryPolicy(
 /**
  * Sends the deliveries that are due: checks the preference again (it may have changed while waiting), holds an
  * interrupting channel inside quiet hours, renders the notice from the catalogue and hands it to the channel's
- * adapter. A provider failure is retried with backoff up to [RetryPolicy.maxAttempts], then the record is `failed`.
+ * adapter. A retryable provider failure is retried with backoff up to [RetryPolicy.maxAttempts], then the record is `dead`
+ * (dead letter); a permanent one is `failed` at once.
  * Records and logs keep ids and codes only.
  */
 class DeliveryService(
@@ -75,6 +77,8 @@ class DeliveryService(
         val outcome =
             try {
                 adapter.deliver(delivery.accountId, notice)
+            } catch (e: ProviderFailureException) {
+                DeliveryOutcome.Failed(e.code.take(MAX_CODE), e.retryable)
             } catch (e: Exception) {
                 DeliveryOutcome.Failed(e.javaClass.simpleName.take(MAX_CODE))
             }
@@ -106,7 +110,8 @@ class DeliveryService(
         now: Instant,
     ): DeliveryUpdate {
         val attempts = delivery.attempts + 1
-        if (attempts >= policy.maxAttempts) return DeliveryUpdate(DeliveryStatus.FAILED.code, null, null, outcome.code, true)
+        if (!outcome.retryable) return DeliveryUpdate(DeliveryStatus.FAILED.code, null, null, outcome.code, true)
+        if (attempts >= policy.maxAttempts) return DeliveryUpdate(DeliveryStatus.DEAD.code, null, null, outcome.code, true)
         val next = now.plus(policy.delayAfter(attempts))
         val due = preferences?.let { NoticeRequestService.dueAt(delivery.channel, it, next) } ?: next
         return DeliveryUpdate(DeliveryStatus.RETRYING.code, due, null, outcome.code, true)

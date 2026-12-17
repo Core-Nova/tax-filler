@@ -51,7 +51,7 @@ refused and counted (`notification.refused`), never sent. Rules in [SKILL.md](SK
 
 Settings of this path (environment): `NOTIFICATION_NOTICES_ENABLED` (consumer and delivery timer),
 `NOTIFICATION_WEB_BASE`, `NOTIFICATION_APP_SCHEME`, `NOTIFICATION_PUSH_PROVIDER` (`log` or `expo`), `EXPO_PUSH_URL`,
-`EXPO_ACCESS_TOKEN` (optional), `NOTIFICATION_SMS_PROVIDER` and `NOTIFICATION_VIBER_PROVIDER` (`log` only for now),
+`EXPO_ACCESS_TOKEN` (optional), `NOTIFICATION_SMS_PROVIDER` and `NOTIFICATION_VIBER_PROVIDER` (`log`, `dev` or `http` with `NOTIFICATION_SMS_URL`/`_TOKEN`, `NOTIFICATION_VIBER_URL`/`_TOKEN`; AF22),
 `NOTIFICATION_TOKEN_KEYS` and `NOTIFICATION_TOKEN_KEY_ACTIVE` (`kid:base64` of 32 bytes; empty = a public development
 key, refused behind an https issuer, where registering a device then answers 503 `push_unavailable`),
 `NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`, `notifications.push`). Push (O06): `NOTIFICATION_PUSH_PROVIDER=expo` and
@@ -75,7 +75,7 @@ The recipient's address is asked from identity-service at send time (`client/Htt
 empty switches lookups off) and `NOTIFICATION_SERVICE_CLIENT_SECRET` (the same value as in identity-service; the development
 default is refused behind an https issuer).
 
-Not done yet: phone numbers (identity-service has none, so SMS and Viber are skipped as `no_phone`), real SMS and Viber providers, a relay from the chosen provider's bounce format to the neutral webhook, the deployment's token
+Not done yet: phone numbers (identity-service has none, so SMS and Viber are skipped as `no_phone`), a chosen SMS and Viber vendor (the `http` provider is generic), a relay from the chosen provider's bounce format to the neutral webhook, the deployment's token
 key secret and flag setting, the preferences in the M14 export, and the line `'notification.yaml'` in
 `scripts/contract-permissions.mjs` `KOTLIN_SOURCES` so `pnpm contracts:check` compares the contract with the
 controllers.

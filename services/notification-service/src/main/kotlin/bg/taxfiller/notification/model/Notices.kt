@@ -133,7 +133,7 @@ data class PreferenceChange(
     val digest: DigestChange? = null,
 )
 
-/** Lifecycle of one delivery. `sent`, `failed` and `skipped` are final. */
+/** Lifecycle of one delivery. `sent`, `failed`, `dead` and `skipped` are final. */
 enum class DeliveryStatus(
     val code: String,
 ) {
@@ -141,7 +141,12 @@ enum class DeliveryStatus(
     SENDING("sending"),
     RETRYING("retrying"),
     SENT("sent"),
+
+    /** The provider refused for good (a permanent failure): not retried. */
     FAILED("failed"),
+
+    /** The dead-letter state (AF22): every attempt failed with a retryable failure. Kept for the owner to look at, never sent again. */
+    DEAD("dead"),
     SKIPPED("skipped"),
 
     /** An e-mail waiting for the account's daily digest (AF20). Not sent on its own. */
@@ -190,9 +195,13 @@ sealed interface DeliveryOutcome {
         val code: String,
     ) : DeliveryOutcome
 
-    /** The provider failed; the delivery is retried with backoff. */
+    /**
+     * The provider failed. A [retryable] failure (the default: provider down, 429, 5xx) is retried with backoff and ends
+     * `dead` after the last attempt; a permanent one (the provider refused for good) ends `failed` at once.
+     */
     data class Failed(
         val code: String,
+        val retryable: Boolean = true,
     ) : DeliveryOutcome
 }
 

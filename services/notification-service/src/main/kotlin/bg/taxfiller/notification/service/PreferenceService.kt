@@ -4,6 +4,8 @@ import bg.taxfiller.messaging.TransactionRunner
 import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.model.CatalogueEntry
 import bg.taxfiller.notification.model.Channel
+import bg.taxfiller.notification.model.ChannelDelivery
+import bg.taxfiller.notification.model.DeliveryStatus
 import bg.taxfiller.notification.model.DigestChange
 import bg.taxfiller.notification.model.FeatureFlags
 import bg.taxfiller.notification.model.PreferenceChange
@@ -57,7 +59,13 @@ class PreferenceService(
             entries(),
             firmId?.let { mapper.toSettings(extras.firmSettings.defaults(it)) } ?: emptyList(),
             extras.flags.enabled(FeatureFlags.DIGEST, null),
+            lastDeliveries(accountId),
         )
+
+    private fun lastDeliveries(accountId: UUID): List<ChannelDelivery> =
+        context.deliveries.lastPerChannel(accountId).mapNotNull { row ->
+            Channel.fromCode(row.channel)?.let { ChannelDelivery(it, DeliveryStatus.fromCode(row.status), row.failure, row.at) }
+        }
 
     fun update(
         accountId: UUID,

@@ -658,6 +658,19 @@ components:
         notifications:
           type: array
           items: { $ref: '#/components/schemas/NotificationSetting' }
+        deliveries:
+          type: array
+          description: 'How the newest delivery on each channel (not in-app) ended for the caller (AF22); a channel never used is absent'
+          items: { $ref: '#/components/schemas/ChannelDelivery' }
+    ChannelDelivery:
+      type: object
+      required: [channel, status, at]
+      description: 'The newest delivery of the caller on one channel. `dead`: every attempt failed (dead letter); `failed`: the provider refused for good. Codes only.'
+      properties:
+        channel: { type: string, enum: [email, push, sms, viber] }
+        status: { type: string, enum: [sent, retrying, failed, dead] }
+        failure: { type: string, description: 'A code (`http_503`, `provider_unreachable`, ...); never a provider text, an address or a number' }
+        at: { type: string, format: date-time }
     Digest:
       type: object
       description: The daily e-mail digest of non-urgent notices (AF20; flag `notifications.digest`)

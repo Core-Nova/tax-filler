@@ -147,13 +147,13 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   default; a locked key keeps its defaults. Push, SMS and Viber wait for the end of quiet hours; e-mail and in-app go
   at once. The preference is checked again when a held delivery is sent.
 - **Delivery records** (`notification_delivery`): one per (command, account, channel), so a redelivered command sends
-  nothing twice; status `scheduled`, `sending`, `retrying`, `sent`, `failed`, `skipped` with a code (`no_address`,
+  nothing twice; status `scheduled`, `sending`, `retrying`, `sent`, `failed`, `dead`, `skipped` with a code (`no_address`,
   `no_device`, `no_phone`, `preference_off`, `quiet_hours`, the exception class). No text, no address. Failures retry
-  with backoff (30 s doubling, 5 attempts) through `DeliveryService.runDue` (timer every 5 s, `for update skip locked`).
+  with backoff (30 s doubling, 5 attempts, then `dead`) through `DeliveryService.runDue` (timer every 5 s, `for update skip locked`).
   In-app rows are the inbox (`read_at`).
 - **Channels** are `ChannelAdapter`s in a list (`service/channel`): in-app; e-mail through `EmailSender` in the shared
   layout; push through `PushSender` (`ExpoPushSender`, data `{key, url}` with `taxfiller://` deep links; devices Expo
-  reports `DeviceNotRegistered` are removed); `SmsSender` and `ViberSender` (log only: no provider chosen, no
+  reports `DeviceNotRegistered` are removed); `SmsSender` and `ViberSender` (AF22, "Text channels" below; no vendor chosen, no
   credentials in the repository). Addresses and phone numbers come from `RecipientDirectory` at send time and are
   never stored or logged (section "The recipient's address" below).
 - **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
@@ -199,6 +199,33 @@ go to the same host's `getReceipts`, `expoReceiptsUrl`). Everything is behind th
 Tests: `ExpoHttpTest` (fake HTTP server: body, header, chunks of 100, 429 and 500, receipts), `PushReceiptTest` (tickets,
 receipts, `DeviceNotRegistered`, other errors, young and old tickets, flag off, erasure through the device), `PushProviderTest`,
 `NotificationApiTest`.
+
+## Delivery channels, retries and dead letter (AF22)
+
+`ChannelAdapter` (`service/channel`) is the delivery-channel interface: `deliver(accountId, notice)` returns `Sent(providerId)`,
+`Skipped(code)` or `Failed(code, retryable)` (or throws `ProviderFailureException(code, retryable)`). Adapters: in-app, e-mail
+(wraps `EmailSender`), push (wraps O06's `PushSender`), SMS, Viber. Which channels an event uses is the account's grid (catalogue
+default, firm default, own choice; AF20), unchanged.
+
+- **Text channels**: `SmsSender` / `ViberSender` have three providers (`NOTIFICATION_SMS_PROVIDER`, `NOTIFICATION_VIBER_PROVIDER`):
+  `log` (default; accepts and forgets), `dev` (`DevSinkTextSender`: last 200 messages kept in memory, never over HTTP, log line has
+  the id and the length only) and `http` (`HttpTextProvider` + `JdkTextTransport` to `NOTIFICATION_SMS_URL` / `NOTIFICATION_VIBER_URL`,
+  optional bearer `..._TOKEN`; body `{channel, to, text}`, answer `{id}`; a blank URL stops the start). The vendor is an owner
+  decision: a vendor with another wire format goes behind a relay or a new `TextTransport`; nothing else changes. Nothing in tests or
+  defaults calls an external service.
+- **Flags** `notifications.sms` and `notifications.viber` (default off, not firm-targeted): off, the delivery is skipped `sms_off` /
+  `viber_off`. A number that is not E.164 is skipped `invalid_phone`. The number comes from `RecipientDirectory` at send time and is
+  never stored or logged (identity-service has none yet, so `no_phone` until it has).
+- **Failures**: retryable (provider down, 408, 429, 5xx, no answer) are retried with the usual backoff (30 s doubling, 5 attempts) and
+  end `dead` (the dead letter: final, kept, with the code); permanent (any other 4xx, an answer with no id, `retryable=false`) end
+  `failed` at once, without retries. Failure codes only: `http_503`, `provider_unreachable`, `provider_no_id`, an exception class.
+- **Idempotency**: one `notification_delivery` row per (event id, account, channel) (unique key); a redelivered event sends nothing
+  twice. A crash after the provider accepted and before `sent` is written can still send once more (at-least-once, as for e-mail).
+- **Status for the settings**: `GET|PUT /v1/notifications/preferences` carries `deliveries`: per channel (not in-app) how the newest
+  delivery of the caller ended (`sent`, `retrying`, `failed`, `dead`, code, time). Codes and times only.
+
+Tests: `TextProvidersTest` (fake HTTP provider, both channels, status mapping, dev sink), `TextChannelsTest` (flags, numbers, retry,
+dead letter, permanent failure, idempotency, status in the preferences), `NoticeRoutingTest`, `IdempotentDeliveryTest`.
 
 ## The recipient's address
 
