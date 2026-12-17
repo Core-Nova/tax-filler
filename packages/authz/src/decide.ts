@@ -18,6 +18,16 @@ import type {
   Subject,
 } from './model.js';
 import { firmCandidates, inactiveReason, partnerOnly, type Candidate } from './firm.js';
+import {
+  custodianCandidate,
+  everyoneCandidate,
+  jurisdictionReason,
+  mismatchReason,
+  tierRequired,
+  workspaceCandidate,
+  workspaceConditionReason,
+} from './workspace.js';
+import { DEFAULT_GRANT_COUNTRIES } from './model.js';
 
 /** Permissions that change a case; refused once the case is locked (being filed or filed; PV11). */
 export const WRITE_PERMISSIONS: readonly Permission[] = [
@@ -53,14 +63,25 @@ function ownerCandidate(): Candidate {
   };
 }
 
+/**
+ * The delegate's bundle: what its grant scopes map to, plus its conditional entries; a conditional entry for a
+ * permission a scope maps to (case.create, scope case:create) counts only when the grant has that scope.
+ */
 function delegateCandidate(grant: Grant): Candidate {
   const delegate = RELATIONSHIPS.delegate;
   const permissions = new Set<Permission>(delegate.permissions);
+  const scoped = new Set<Permission>();
   for (const scope of grant.scopes) {
-    if (Object.hasOwn(DELEGATE_SCOPES, scope))
-      permissions.add(DELEGATE_SCOPES[scope] as Permission);
+    if (Object.hasOwn(DELEGATE_SCOPES, scope)) scoped.add(DELEGATE_SCOPES[scope] as Permission);
   }
-  return { kind: 'delegate', bundle: 'delegate', permissions, conditional: delegate.conditional };
+  for (const permission of scoped) permissions.add(permission);
+  const targets = new Set<string>(Object.values(DELEGATE_SCOPES));
+  const conditional = Object.fromEntries(
+    Object.entries(delegate.conditional).filter(
+      ([permission]) => !targets.has(permission) || scoped.has(permission as Permission),
+    ),
+  );
+  return { kind: 'delegate', bundle: 'delegate', permissions, conditional };
 }
 
 function staffCandidates(subject: PersonSubject): Candidate[] {
@@ -78,13 +99,26 @@ function staffCandidates(subject: PersonSubject): Candidate[] {
   return candidates;
 }
 
+function present(...candidates: (Candidate | undefined)[]): Candidate[] {
+  return candidates.filter((candidate): candidate is Candidate => candidate !== undefined);
+}
+
 function personCandidates(subject: PersonSubject, resource: Resource): Candidate[] {
   const ownsRecord = resource.owner !== undefined && subject.sub === resource.owner;
+  const everyone = present(everyoneCandidate(resource));
   if (subject.actor !== undefined) {
-    if (!ownsRecord || subject.grant === undefined) return [];
-    return [delegateCandidate(subject.grant)];
+    const acting =
+      ownsRecord && subject.grant !== undefined
+        ? delegateCandidate(subject.grant)
+        : custodianCandidate(subject, resource);
+    return [...present(acting), ...everyone];
   }
-  return [...(ownsRecord ? [ownerCandidate()] : []), ...staffCandidates(subject)];
+  return [
+    ...(ownsRecord ? [ownerCandidate()] : []),
+    ...present(workspaceCandidate(subject, resource)),
+    ...staffCandidates(subject),
+    ...everyone,
+  ];
 }
 
 function relationshipsOf(
@@ -101,9 +135,10 @@ function relationshipsOf(
 }
 
 function noRelationshipReason(subject: Subject, permission: Permission): DenyReason {
-  return subject.kind === 'person' && PERMISSIONS[permission].audience === 'staff'
-    ? 'staff_role_required'
-    : 'not_found';
+  if (subject.kind === 'person' && PERMISSIONS[permission].audience === 'staff') {
+    return 'staff_role_required';
+  }
+  return tierRequired(subject, permission) ? 'tier_required' : 'not_found';
 }
 
 function missingPermissionReason(
@@ -115,6 +150,7 @@ function missingPermissionReason(
   const notInPerson = subject.actor !== undefined || first.kind === 'staff';
   if (PERMISSIONS[permission].inPerson && notInPerson) return 'owner_in_person_required';
   if (PERMISSIONS[permission].audience === 'staff') return 'staff_role_required';
+  if (first.kind !== 'staff' && tierRequired(subject, permission)) return 'tier_required';
   if (first.kind === 'member' && partnerOnly(permission)) return 'partner_only';
   return 'permission_missing';
 }
@@ -129,6 +165,10 @@ function grantReason(
   if (match.kind !== 'delegate' || grant === undefined) return undefined;
   const ended = grant.expiresAt !== null && context.now().getTime() >= grant.expiresAt.getTime();
   if (ended || context.revokedGrantIds.has(grant.id)) return 'grant_expired';
+  const countries = grant.countries ?? DEFAULT_GRANT_COUNTRIES;
+  if (resource.country !== undefined && !countries.includes(resource.country)) {
+    return 'grant_country_mismatch';
+  }
   if (resource.taxYear !== undefined && !grant.taxYears.includes(resource.taxYear)) {
     return 'grant_year_mismatch';
   }
@@ -159,6 +199,7 @@ function conditionalReason(
   subject: PersonSubject,
   permission: Permission,
   resource: Resource,
+  context: DecisionContext,
   match: Candidate,
 ): DenyReason | undefined {
   const condition = match.conditional[permission];
@@ -168,7 +209,7 @@ function conditionalReason(
   if (condition === 'ownGrant') {
     return resource.id === subject.grant?.id ? undefined : 'permission_missing';
   }
-  return undefined;
+  return workspaceConditionReason(condition, subject, context);
 }
 
 function conditionReason(
@@ -182,18 +223,22 @@ function conditionReason(
     const personReason =
       grantReason(subject, resource, context, match) ??
       inactiveReason(subject, context, match) ??
+      mismatchReason(subject, resource, match) ??
       secondFactorReason(subject, match) ??
       staffClientReason(subject, match) ??
-      conditionalReason(subject, permission, resource, match);
+      jurisdictionReason(permission, resource, match) ??
+      conditionalReason(subject, permission, resource, context, match);
     if (personReason !== undefined) return personReason;
   }
+  const jurisdiction = jurisdictionReason(permission, resource, match);
+  if (jurisdiction !== undefined) return jurisdiction;
   return WRITE_PERMISSIONS.includes(permission) && resource.locked ? 'case_locked' : undefined;
 }
 
 /**
  * The permission decision, mirroring the Kotlin `CataloguePolicyDecider`. Pure: no I/O, time from the context.
- * Order: relationships (service, owner, delegate, staff roles; on a firm record member and contact; the first
- * whose bundle holds the permission wins), then the reason when none does, then the conditions of the winner, then allow.
+ * Order: relationships (service, owner, delegate or custodian, workspace, staff roles, everyone; on a firm record
+ * member and contact; the first whose bundle holds the permission wins), then the reason when none does, then the conditions of the winner, then allow.
  */
 export function decide(
   subject: Subject,

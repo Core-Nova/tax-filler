@@ -19,6 +19,7 @@ from docscan.authz import (
     Person,
     Resource,
     Service,
+    SlotFacts,
     Subject,
     decide,
 )
@@ -49,17 +50,31 @@ SUBJECT_KEYS = {
     "service",
     "ws",
     "wsRoles",
+    "tier",
 }
-RESOURCE_KEYS = {"type", "id", "owner", "taxYear", "locked", "firm", "client"}
+RESOURCE_KEYS = {
+    "type",
+    "id",
+    "owner",
+    "taxYear",
+    "locked",
+    "firm",
+    "client",
+    "country",
+    "workspace",
+    "jurisdictionOpen",
+}
 CONTEXT_KEYS = {
     "now",
     "revokedGrants",
     "inactiveMembers",
     "restrictedClients",
     "portalAccess",
+    "slots",
 }
+SLOT_KEYS = {"used", "limit", "held"}
 CASE_KEYS = {"name", "subject", "permission", "resource", "context", "expect"}
-GRANT_KEYS = {"id", "scopes", "taxYears", "expiresAt"}
+GRANT_KEYS = {"id", "scopes", "taxYears", "expiresAt", "countries"}
 
 
 @dataclass(frozen=True)
@@ -92,6 +107,7 @@ def _grant(raw: dict[str, Any] | None) -> Grant | None:
         scopes=frozenset(raw.get("scopes", [])),
         tax_years=frozenset(raw.get("taxYears", [])),
         expires_at=None if expires is None else _instant(expires),
+        countries=frozenset(raw.get("countries", ["BG"])),
     )
 
 
@@ -113,6 +129,7 @@ def _subject(raw: dict[str, Any]) -> Subject:
         break_glass_subject=raw.get("breakGlassSubject"),
         ws=raw.get("ws"),
         ws_roles=frozenset(raw.get("wsRoles", [])),
+        tier=raw.get("tier"),
     )
 
 
@@ -126,7 +143,17 @@ def _resource(raw: dict[str, Any]) -> Resource:
         locked=raw.get("locked", False),
         firm=raw.get("firm"),
         client=raw.get("client"),
+        country=raw.get("country"),
+        workspace=raw.get("workspace"),
+        jurisdiction_open=raw.get("jurisdictionOpen", False),
     )
+
+
+def _slots(raw: dict[str, Any] | None) -> SlotFacts | None:
+    if raw is None:
+        return None
+    _check_keys(raw, SLOT_KEYS, "slots")
+    return SlotFacts(used=raw["used"], limit=raw["limit"], held=raw.get("held", False))
 
 
 def _context(raw: dict[str, Any]) -> DecisionContext:
@@ -143,6 +170,7 @@ def _context(raw: dict[str, Any]) -> DecisionContext:
             sub: {client: frozenset(rights) for client, rights in clients.items()}
             for sub, clients in raw.get("portalAccess", {}).items()
         },
+        slots=_slots(raw.get("slots")),
     )
 
 
@@ -198,7 +226,17 @@ def test_covers_every_deny_reason_and_relationship() -> None:
     reasons = {v.expected.reason for v in VECTORS if isinstance(v.expected, Deny)}
     kinds = {v.expected.relationship for v in VECTORS if isinstance(v.expected, Allow)}
     assert reasons == set(DENY_REASONS) - WORKFLOW_DENY_REASONS
-    assert kinds == {"owner", "delegate", "staff", "service", "member", "contact"}
+    assert kinds == {
+        "owner",
+        "delegate",
+        "staff",
+        "service",
+        "member",
+        "contact",
+        "custodian",
+        "workspace",
+        "everyone",
+    }
 
 
 def test_tries_every_firm_role_as_a_member_allow_bundle() -> None:

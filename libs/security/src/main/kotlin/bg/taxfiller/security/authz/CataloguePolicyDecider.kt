@@ -3,11 +3,11 @@ package bg.taxfiller.security.authz
 /**
  * The [PolicyDecider] over the generated permission catalogue. Pure: no I/O, time from the context.
  *
- * Order: (1) the relationships the subject has to the resource (service, owner, delegate, staff roles; on a firm
- * record only member and contact, see [FirmCandidates]), the first one whose bundle holds the permission wins; none at
- * all is `not_found`. (2) No bundle holds it: in-person, staff-role, partner-only or plain missing permission. (3) The
- * conditions of the winning relationship (grant, inactive member, second factor, staff client, conditional bundle
- * entries, locked case). (4) Allow.
+ * Order: (1) the relationships the subject has to the resource (service, owner, delegate or custodian, workspace, staff
+ * roles, everyone; on a firm record only member and contact, see [FirmCandidates] and [WorkspaceCandidates]), the first
+ * one whose bundle holds the permission wins; none at all is `not_found`. (2) No bundle holds it: in-person, staff-role,
+ * tier, partner-only or plain missing permission. (3) The conditions of the winning relationship (grant, inactive
+ * member, workspace, second factor, staff client, open jurisdiction, conditional bundle entries, locked case). (4) Allow.
  */
 class CataloguePolicyDecider : PolicyDecider {
     override fun decide(
@@ -55,19 +55,26 @@ class CataloguePolicyDecider : PolicyDecider {
         resource: Resource,
     ): List<Candidate> {
         val ownsRecord = resource.owner != null && subject.sub == resource.owner
+        val everyone = listOfNotNull(WorkspaceCandidates.everyone(resource))
         if (subject.actor != null) {
             val grant = subject.grant
-            if (!ownsRecord || grant == null) return emptyList()
-            return listOf(delegateCandidate(grant))
+            val acting = if (ownsRecord && grant != null) delegateCandidate(grant) else WorkspaceCandidates.custodian(subject, resource)
+            return listOfNotNull(acting) + everyone
         }
         val owner = if (ownsRecord) listOf(OWNER_CANDIDATE) else emptyList()
-        return owner + staffCandidates(subject)
+        return owner + listOfNotNull(WorkspaceCandidates.workspace(subject, resource)) + staffCandidates(subject) + everyone
     }
 
+    /**
+     * The delegate's bundle: what its grant scopes map to, plus its conditional entries; a conditional entry for a
+     * permission a scope maps to (`case.create`, scope `case:create`) counts only when the grant has that scope.
+     */
     private fun delegateCandidate(grant: Grant): Candidate {
         val scoped = grant.scopes.mapNotNull { Relationships.DELEGATE_SCOPES[it] }.toSet()
+        val scopeTargets = Relationships.DELEGATE_SCOPES.values.toSet()
         val delegate = Relationships.DELEGATE
-        return Candidate(RelationshipKind.DELEGATE, delegate.name, delegate.permissions + scoped, delegate.conditional)
+        val conditional = delegate.conditional.filterKeys { it !in scopeTargets || it in scoped }
+        return Candidate(RelationshipKind.DELEGATE, delegate.name, delegate.permissions + scoped, conditional)
     }
 
     private fun staffCandidates(subject: Subject.Person): List<Candidate> =
@@ -80,10 +87,10 @@ class CataloguePolicyDecider : PolicyDecider {
         subject: Subject,
         permission: Permission,
     ): DenyReason =
-        if (subject is Subject.Person && permission.audience == Audience.STAFF) {
-            DenyReason.STAFF_ROLE_REQUIRED
-        } else {
-            DenyReason.NOT_FOUND
+        when {
+            subject is Subject.Person && permission.audience == Audience.STAFF -> DenyReason.STAFF_ROLE_REQUIRED
+            WorkspaceCandidates.tierRequired(subject, permission) -> DenyReason.TIER_REQUIRED
+            else -> DenyReason.NOT_FOUND
         }
 
     private fun missingPermissionReason(
@@ -96,6 +103,8 @@ class CataloguePolicyDecider : PolicyDecider {
         return when {
             permission.inPerson && notInPerson -> DenyReason.OWNER_IN_PERSON_REQUIRED
             permission.audience == Audience.STAFF -> DenyReason.STAFF_ROLE_REQUIRED
+            first.kind != RelationshipKind.STAFF && WorkspaceCandidates.tierRequired(subject, permission) ->
+                DenyReason.TIER_REQUIRED
             first.kind == RelationshipKind.MEMBER && FirmCandidates.partnerOnly(permission) -> DenyReason.PARTNER_ONLY
             else -> DenyReason.PERMISSION_MISSING
         }
@@ -112,11 +121,15 @@ class CataloguePolicyDecider : PolicyDecider {
             val personReason =
                 grantReason(subject, resource, context, match)
                     ?: FirmCandidates.inactiveReason(subject, context, match)
+                    ?: WorkspaceCandidates.mismatchReason(subject, resource, match)
                     ?: secondFactorReason(subject, match)
                     ?: staffClientReason(subject, match)
-                    ?: conditionalReason(subject, permission, resource, match)
+                    ?: WorkspaceCandidates.jurisdictionReason(permission, resource, match)
+                    ?: conditionalReason(subject, permission, resource, context, match)
             if (personReason != null) return personReason
         }
+        val jurisdiction = WorkspaceCandidates.jurisdictionReason(permission, resource, match)
+        if (jurisdiction != null) return jurisdiction
         return if (permission in WRITE_PERMISSIONS && resource.locked) DenyReason.CASE_LOCKED else null
     }
 
@@ -131,6 +144,7 @@ class CataloguePolicyDecider : PolicyDecider {
         val expired = grant.expiresAt != null && !context.now.isBefore(grant.expiresAt)
         return when {
             expired || grant.id in context.revokedGrantIds -> DenyReason.GRANT_EXPIRED
+            resource.country != null && resource.country !in grant.countries -> DenyReason.GRANT_COUNTRY_MISMATCH
             resource.taxYear != null && resource.taxYear !in grant.taxYears -> DenyReason.GRANT_YEAR_MISMATCH
             else -> null
         }
@@ -161,13 +175,15 @@ class CataloguePolicyDecider : PolicyDecider {
         subject: Subject.Person,
         permission: Permission,
         resource: Resource,
+        context: DecisionContext,
         match: Candidate,
     ): DenyReason? =
-        when (match.conditional[permission]) {
+        when (val condition = match.conditional[permission]) {
             Condition.BREAK_GLASS -> breakGlassReason(subject, resource)
             Condition.OWN_GRANT ->
                 if (resource.id == subject.grant?.id) null else DenyReason.PERMISSION_MISSING
-            Condition.SECOND_APPROVER, null -> null
+            Condition.TIER_ACCOUNTANT, Condition.SLOT_AVAILABLE -> WorkspaceCandidates.conditionReason(condition, subject, context)
+            Condition.SECOND_APPROVER, Condition.JURISDICTION_OPEN, null -> null
         }
 
     /** A break-glass session counts only with its ticket and only on records of the user it was opened for. */

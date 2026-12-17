@@ -1,4 +1,4 @@
-import { type Api, ApiError, TAX_YEAR } from '../../../api/client';
+import { type Api, ApiError } from '../../../api/client';
 import type { InterviewResponse } from '../../../interview/types';
 import { atFor } from '../model/routing';
 import { rememberCase, rememberedCase } from '../model/stepMemory';
@@ -12,11 +12,11 @@ export function isConflict(e: unknown): boolean {
   return e instanceof ApiError && e.status === 409;
 }
 
-/** The user's case for this tax year: remembered for the session, else created or found. */
+/** The person's current case: the one picked on Home or found earlier in the session, else the registry's default. */
 async function caseIdFor(api: Api, userId: string): Promise<string> {
   const known = rememberedCase(userId);
   if (known) return known;
-  const created = await api.createCase(TAX_YEAR);
+  const created = await api.createCase();
   rememberCase(userId, created.id);
   return created.id;
 }

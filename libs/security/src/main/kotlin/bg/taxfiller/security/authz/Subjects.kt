@@ -1,6 +1,8 @@
 package bg.taxfiller.security.authz
 
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.WorkspaceClaims
+import bg.taxfiller.security.WorkspaceMembership
 
 /**
  * Turns a verified token ([Principal]) into the [Subject] the [PolicyDecider] reads, so every service builds it alike.
@@ -14,9 +16,26 @@ import bg.taxfiller.security.Principal
  *   answers `not_found` for every record.
  * - A missing `amr` is an empty set: no second factor.
  * - A `bg` claim (break-glass session, PV13) gives the ticket and the user it was opened for.
+ * - `tier` is the acting person's tier (`act.tier` on an exchanged token), read by the `tierAccountant` condition.
+ * - `ws` is passed as the token has it. Before a service decides workspace or custodian records it must keep `ws`
+ *   only when `WorkspaceClaims.verified` confirms it (see [ofVerified]).
  */
 object Subjects {
     fun of(principal: Principal): Subject = serviceOf(principal) ?: personOf(principal)
+
+    /**
+     * As [of], but a `ws` without `ws_roles` (an own or custodian workspace, AC03/AC05) is kept only when [membership]
+     * confirms the acting person belongs to it; a firm `ws` (with `ws_roles`) is left to the firm rules
+     * (`FirmFacts.inactiveMembers`).
+     */
+    fun ofVerified(
+        principal: Principal,
+        membership: WorkspaceMembership,
+    ): Subject {
+        val subject = of(principal)
+        if (subject !is Subject.Person || subject.ws == null || subject.wsRoles.isNotEmpty()) return subject
+        return subject.copy(ws = WorkspaceClaims.verified(principal, membership)?.toString())
+    }
 
     private fun serviceOf(principal: Principal): Subject.Service? {
         val client = principal.azp ?: return null
@@ -37,6 +56,7 @@ object Subjects {
             breakGlassSubject = principal.breakGlass?.subject,
             ws = principal.ws,
             wsRoles = principal.wsRoles,
+            tier = principal.tier,
         )
 
     private fun grantOf(

@@ -1,0 +1,3 @@
+# XT/2027 texts that differ from XT/2026: merged by section and key, each text replaced whole.
+issues:
+  withheld_exceeds_wages: { en: 'The tax withheld by all employers is more than the wages.' }

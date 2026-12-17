@@ -259,9 +259,29 @@ packs they have no return in (`GET /api/v1/jurisdictions`; `model/returns.ts`). 
 return or something to start, and a start list needs more than one open pack: with one Bulgarian return and one open year
 Home is byte-identical to before (`test/home.test.tsx` compares the HTML and keeps a snapshot). A country is named only
 when more than one country is in play (`country.<CC>` message, the ISO code when there is none). `api.createCase(taxYear?,
-country?)` sends only what is named; the registry's default fills the rest. `TAX_YEAR` is still used by the case-starting
-screens (CY18 removes it). Rows are not links yet: the interview, documents and review screens work on the latest case until CY18.
-Failures of the two extra reads show nothing.
+country?)` sends only what is named; the registry's default fills the rest. Failures of the two extra reads show nothing. CY18 below makes the rows links.
+
+## Countries and years without a constant (CY18)
+
+- `TAX_YEAR` is gone. The screens that start or find a case call `api.createCase()` with nothing: the registry's default
+  jurisdiction fills country and year (BFF `POST /api/v1/cases`). The accountant invitation's year choices end with the
+  registry's default year (`useDelegationManager`, `taxYear`; the calendar year while the registry cannot be read).
+- **Current case.** A return row on Home is a link (`open-return-<CC>-<year>`) when `HomeReturns` gets `onOpen`: it calls
+  `chooseCase(userId, caseId)` (`questionnaire/model/stepMemory.ts`) and opens `/interview`. The interview loader, the
+  documents screens and `useCaseData` (details, review, prepared) then work on the chosen case; "Continue" and
+  "Documents" on Home call `unchooseCase()` and go back to the default one. The chosen case lasts until sign-out. The stage
+  list at the top of Home still shows the latest return.
+- The year and country choices stay Home's "Start a return for" list: drawn only while more than one pack is open, so with
+  Bulgaria 2026 alone nothing changes.
+- **Country wording.** The words that name the country (НАП/NRA, ЕГН/EGN, ЛНЧ, forms 2005 and 2006: 13 keys such as
+  `details.pid`, `interview.outcomeNotAdvice`, `prepared.notFiled`) live in `i18n/countryUi.ts`, not in the message files. The
+  file is the Bulgarian pack's wording as a bundled default; `Providers` reads the pack's `ui` messages (`api.packUi`, BFF
+  `GET /api/v1/jurisdictions/{country}/{year}/ui`) for the default jurisdiction once the person is known, and for a chosen
+  return (`useI18n().selectCountry(country, year)`), and `t()` prefers the pack's text for those keys only. A failed read keeps
+  the bundled words. A new country-worded text: add the key to `countryUi.ts` and to the pack's `ui:` section.
+  `test/countryWording.test.tsx` snapshots the words and the BG details screen.
+- The details screen is not yet rendered from `details.yaml`: the pack has none (CY10); the seam is `loadForm` and
+  `DetailsView`, which keep their Bulgarian fields.
 
 ## Screen map
 

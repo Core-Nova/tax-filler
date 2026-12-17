@@ -1,0 +1,10 @@
+# Which answers of the XT/2026 return may prefill the XT/2027 one (CY08). Never inherited: it maps the year before into
+# this year. `<last year's key>: <this year's key>` copies the answer; null says it is not carried (written down so a
+# review sees the choice); a key not listed is not carried either. The only transform is `copy`.
+from: XT/2026
+answers:
+  W1: W1
+  # last year's wages are not this year's
+  W2: null
+  # fictional: shows a renamed question
+  W3: { to: W4, transform: copy }

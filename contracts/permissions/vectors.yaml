@@ -90,6 +90,29 @@ subjects:
   firm-member-no-ws: { sub: m-acct-1, wsRoles: [accountant], amr: [pwd, otp], azp: taxfiller-bff }
   firm-delegated: { sub: m-acct-1, actor: acct-1, ws: f-1, wsRoles: [accountant], amr: [pwd, otp], grant: { id: g-6, scopes: ['case:read'], taxYears: [2025] } }
   contact: { sub: c-contact-1, ws: f-1, wsRoles: [contact], amr: [pwd], azp: taxfiller-mobile }
+  # accountant workspaces and custody (AC04): `ws` without `wsRoles` is an own workspace (in person) or, on an exchanged
+  # token without a grant, the workspace in custody of the taxpayer `sub`; `tier` is the acting person's tier
+  acct-ws: { sub: acct-1, roles: [TAX_USER, ACCOUNTANT], ws: w-1, tier: accountant, amr: [pwd], azp: taxfiller-bff }
+  acct-ws-downgraded: { sub: acct-1, roles: [TAX_USER], ws: w-1, tier: personal, amr: [pwd], azp: taxfiller-bff }
+  firm-partner-accountant: { sub: m-partner-1, ws: f-1, wsRoles: [partner], tier: accountant, amr: [pwd, otp], azp: taxfiller-bff }
+  custodian-a: { sub: tp-a-1, actor: acct-1, ws: w-1, tier: accountant, amr: [pwd], azp: taxfiller-bff }
+  custodian-a-personal: { sub: tp-a-1, actor: acct-1, ws: w-1, tier: personal, amr: [pwd], azp: taxfiller-bff }
+  custodian-no-ws: { sub: tp-a-1, actor: acct-1, tier: accountant, amr: [pwd], azp: taxfiller-bff }
+  # a preparer of workspace w-1 holding a token for tp-b-1, a client of workspace w-2
+  custodian-wrong-ws: { sub: tp-b-1, actor: acct-1, ws: w-1, tier: accountant, amr: [pwd], azp: taxfiller-bff }
+  custodian-on-self-taxpayer: { sub: p-owner-1, actor: acct-1, ws: w-1, tier: accountant, amr: [pwd], azp: taxfiller-bff }
+  delegate-bg:
+    sub: p-owner-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd]
+    tier: accountant
+    grant:
+      id: g-7
+      scopes: ['case:read', 'case:create']
+      taxYears: [2025, 2026]
+      countries: [BG]
+      expiresAt: '2026-06-30T23:59:59Z'
   svc-filing: { service: filing-service }
   svc-submission: { service: submission-service }
   svc-document: { service: document-service }
@@ -115,6 +138,25 @@ resources:
   firm-aml-file: { type: aml-file, id: aml-1, firm: f-1, client: cl-1 }
   firm-invoice: { type: invoice, id: i-1, firm: f-1, client: cl-1 }
   firm-settings: { type: firm, id: f-1, firm: f-1 }
+  # accountant workspaces (AC04): `workspace` = the workspace that holds the record; managed taxpayers tp-a-1 and tp-a-2
+  # are clients of w-1, tp-b-1 of w-2; `jurisdictionOpen` = the pack registry's answer for the country and year
+  ws-1: { type: workspace, id: w-1, workspace: w-1 }
+  ws-2: { type: workspace, id: w-2, workspace: w-2 }
+  ws-firm: { type: workspace, id: f-1, workspace: f-1 }
+  slots-1: { type: slots, id: w-1-2026, workspace: w-1 }
+  client-a: { type: client, id: tp-a-1, owner: tp-a-1, workspace: w-1 }
+  client-b: { type: client, id: tp-b-1, owner: tp-b-1, workspace: w-2 }
+  managed-case-a: { type: case, id: case-a-1, owner: tp-a-1, workspace: w-1, taxYear: 2026, country: BG }
+  managed-doc-a2: { type: document, id: doc-a2-1, owner: tp-a-2, workspace: w-1, country: BG }
+  managed-doc-b: { type: document, id: doc-b-1, owner: tp-b-1, workspace: w-2, country: BG }
+  new-case-a-open: { type: case, id: case-a-2, owner: tp-a-1, workspace: w-1, taxYear: 2026, country: BG, jurisdictionOpen: true }
+  new-case-a-closed: { type: case, id: case-a-3, owner: tp-a-1, workspace: w-1, taxYear: 2026, country: BG }
+  new-case-open: { type: case, id: case-6, owner: p-owner-1, taxYear: 2025, country: BG, jurisdictionOpen: true }
+  new-case-closed: { type: case, id: case-7, owner: p-owner-1, taxYear: 2025, country: BG }
+  case-bg-2025: { type: case, id: case-8, owner: p-owner-1, taxYear: 2025, country: BG }
+  case-de-2025: { type: case, id: case-9, owner: p-owner-1, taxYear: 2025, country: DE }
+  pack-open: { type: jurisdiction_pack, id: BG-2026, country: BG, taxYear: 2026, jurisdictionOpen: true }
+  pack-draft: { type: jurisdiction_pack, id: XT-2026, country: XT, taxYear: 2026 }
 
 cases:
   # owner
@@ -255,3 +297,53 @@ cases:
   - { name: contact does not see another client, subject: contact, permission: portal.read, resource: firm-job-client-2, expect: { decision: deny, reason: not_found } }
   - { name: contact holds no firm permission, subject: contact, permission: job.read, resource: firm-job, expect: { decision: deny, reason: permission_missing } }
   - { name: removed contact is refused at once, subject: contact, permission: portal.read, resource: firm-job, context: { inactiveMembers: ['c-contact-1'] }, expect: { decision: deny, reason: member_inactive } }
+
+  # accountant in their own workspace (AC04): workspace permissions need the accountant tier
+  - { name: accountant reads own workspace, subject: acct-ws, permission: workspace.read, resource: ws-1, expect: { decision: allow, relationship: workspace, bundle: workspace } }
+  - { name: accountant manages own workspace, subject: acct-ws, permission: workspace.manage, resource: ws-1, expect: { decision: allow, relationship: workspace, bundle: workspace } }
+  - { name: accountant adds a managed client, subject: acct-ws, permission: client.create, resource: ws-1, expect: { decision: allow, relationship: workspace, bundle: workspace } }
+  - { name: accountant invites a client, subject: acct-ws, permission: client.invite, resource: ws-1, expect: { decision: allow, relationship: workspace, bundle: workspace } }
+  - { name: accountant archives a client of own workspace, subject: acct-ws, permission: client.archive, resource: client-a, expect: { decision: allow, relationship: workspace, bundle: workspace } }
+  - { name: accountant reads own slots, subject: acct-ws, permission: slots.read, resource: slots-1, expect: { decision: allow, relationship: workspace, bundle: workspace } }
+  - { name: downgraded accountant still naming the workspace needs the tier, subject: acct-ws-downgraded, permission: workspace.read, resource: ws-1, expect: { decision: deny, reason: tier_required } }
+  - { name: personal account asking for a workspace permission needs the tier, subject: owner, permission: client.create, resource: ws-1, expect: { decision: deny, reason: tier_required } }
+  - { name: accountant does not open a managed client's case in person, subject: acct-ws, permission: case.read, resource: managed-case-a, expect: { decision: deny, reason: permission_missing } }
+  - { name: a firm ws is never an own workspace, subject: firm-partner-accountant, permission: workspace.read, resource: ws-firm, expect: { decision: deny, reason: not_found } }
+  # cross-workspace and cross-client attempts (AC04): none may reach another workspace's or another taxpayer's records
+  - { name: cross-workspace read of another workspace, subject: acct-ws, permission: workspace.read, resource: ws-2, expect: { decision: deny, reason: not_found } }
+  - { name: cross-workspace archive of another workspace's client, subject: acct-ws, permission: client.archive, resource: client-b, expect: { decision: deny, reason: not_found } }
+  - { name: cross-workspace custodian token of workspace A on a client of workspace B, subject: custodian-wrong-ws, permission: document.read, resource: managed-doc-b, expect: { decision: deny, reason: workspace_mismatch } }
+  - { name: cross-client custodian of client A reads client A2 of the same workspace, subject: custodian-a, permission: document.read, resource: managed-doc-a2, expect: { decision: deny, reason: not_found } }
+  - { name: cross-client custodian of client A reads a client of another workspace, subject: custodian-a, permission: document.read, resource: managed-doc-b, expect: { decision: deny, reason: not_found } }
+  - { name: cross-client custodian token on a self taxpayer, subject: custodian-on-self-taxpayer, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+  - { name: cross-country grant for BG used on a DE case, subject: delegate-bg, permission: case.read, resource: case-de-2025, expect: { decision: deny, reason: grant_country_mismatch } }
+  - { name: grant for BG used on a BG case, subject: delegate-bg, permission: case.read, resource: case-bg-2025, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: custodian token without a workspace, subject: custodian-no-ws, permission: case.read, resource: managed-case-a, expect: { decision: deny, reason: not_found } }
+  # custodian of a managed taxpayer (AC04; the token exchange is AC05)
+  - { name: custodian reads the managed client's case, subject: custodian-a, permission: case.read, resource: managed-case-a, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: custodian writes the managed client's case, subject: custodian-a, permission: case.write, resource: managed-case-a, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: custodian prepares the return, subject: custodian-a, permission: filing.prepare, resource: managed-case-a, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: custodian cannot approve for the client, subject: custodian-a, permission: filing.approve, resource: managed-case-a, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: custodian cannot submit for the client, subject: custodian-a, permission: filing.submit, resource: managed-case-a, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: custodian archives the client, subject: custodian-a, permission: client.archive, resource: client-a, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: custodian reads the client's workspace entry, subject: custodian-a, permission: workspace.read, resource: client-a, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: custodian on the personal tier cannot archive, subject: custodian-a-personal, permission: client.archive, resource: client-a, expect: { decision: deny, reason: tier_required } }
+  - { name: custodian cannot invite, subject: custodian-a, permission: client.invite, resource: client-a, expect: { decision: deny, reason: permission_missing } }
+  - { name: custodian opens a case with a free slot, subject: custodian-a, permission: case.create, resource: new-case-a-open, context: { slots: { used: 3, limit: 5 } }, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: custodian opens a case when every slot is used, subject: custodian-a, permission: case.create, resource: new-case-a-open, context: { slots: { used: 5, limit: 5 } }, expect: { decision: deny, reason: slot_limit_reached } }
+  - { name: a client holding a slot this season takes no new one, subject: custodian-a, permission: case.create, resource: new-case-a-open, context: { slots: { used: 5, limit: 5, held: true } }, expect: { decision: allow, relationship: custodian, bundle: custodian } }
+  - { name: unknown slots refuse a new case, subject: custodian-a, permission: case.create, resource: new-case-a-open, expect: { decision: deny, reason: slot_limit_reached } }
+  - { name: custodian cannot open a case in a closed year, subject: custodian-a, permission: case.create, resource: new-case-a-closed, context: { slots: { used: 0, limit: 5 } }, expect: { decision: deny, reason: jurisdiction_not_open } }
+  # case.create and jurisdiction packs (AC04)
+  - { name: owner opens a case in an open year, subject: owner, permission: case.create, resource: new-case-open, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner cannot open a case in a closed year, subject: owner, permission: case.create, resource: new-case-closed, expect: { decision: deny, reason: jurisdiction_not_open } }
+  - { name: delegate with case create scope opens a case with a free slot, subject: delegate-bg, permission: case.create, resource: new-case-open, context: { slots: { used: 1, limit: 5 } }, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate opens a case only with a free slot, subject: delegate-bg, permission: case.create, resource: new-case-open, context: { slots: { used: 5, limit: 5 } }, expect: { decision: deny, reason: slot_limit_reached } }
+  - { name: delegate cannot open a case in a closed year, subject: delegate-bg, permission: case.create, resource: new-case-closed, context: { slots: { used: 1, limit: 5 } }, expect: { decision: deny, reason: jurisdiction_not_open } }
+  - { name: delegate without the case create scope cannot open a case, subject: delegate-full, permission: case.create, resource: new-case-open, context: { slots: { used: 1, limit: 5 } }, expect: { decision: deny, reason: permission_missing } }
+  - { name: anyone reads an open pack, subject: owner, permission: jurisdiction.pack.read, resource: pack-open, expect: { decision: allow, relationship: everyone, bundle: everyone } }
+  - { name: a delegate reads an open pack, subject: delegate-read, permission: jurisdiction.pack.read, resource: pack-open, expect: { decision: allow, relationship: everyone, bundle: everyone } }
+  - { name: a user cannot read a draft pack, subject: owner, permission: jurisdiction.pack.read, resource: pack-draft, expect: { decision: deny, reason: jurisdiction_not_open } }
+  - { name: admin reads a draft pack, subject: admin, permission: jurisdiction.pack.read, resource: pack-draft, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
+  - { name: admin reads a workspace's slots, subject: admin, permission: slots.read, resource: slots-1, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
+  - { name: analyst cannot read a workspace's slots, subject: analyst, permission: slots.read, resource: slots-1, expect: { decision: deny, reason: permission_missing } }

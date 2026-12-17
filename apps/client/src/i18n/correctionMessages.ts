@@ -5,11 +5,7 @@
  */
 export const correctionMessages = {
   bg: {
-    'correction.markIntro':
-      'Подаде ли декларацията в НАП? Отбележи го тук. След това тя се заключва и промени се правят с коригираща декларация.',
     'correction.mark': 'Подадох декларацията',
-    'correction.markConfirm':
-      'Сигурен ли си? Отбелязвай само декларация, която вече си подал в НАП. После тя не може да се променя.',
     'correction.markYes': 'Да, подадох я',
     'correction.cancel': 'Отказ',
     'correction.filed': 'Тази декларация е подадена и е заключена за промени.',
@@ -18,8 +14,6 @@ export const correctionMessages = {
     'correction.banner':
       'Това е коригираща декларация. Започнахме я с данните от подадената ти декларация.',
     'correction.openOriginal': 'Виж подадената декларация',
-    'correction.notice':
-      'Срокът за редовно подаване може да е изтекъл. Провери в НАП дали и как можеш да коригираш декларацията.',
     'correction.dates':
       'По правилата, които използваме (за проверка): до {deadline} нова декларация заменя подадената; до {limit} е разрешена една корекция.',
     'history.kind.correction_started': 'Започната корекция',
@@ -30,11 +24,7 @@ export const correctionMessages = {
       'Първо прегледай изчислението, после отбележи декларацията като подадена.',
   },
   en: {
-    'correction.markIntro':
-      'Have you filed the return with the NRA? Mark it here. It is then locked, and changes are made with a corrective return.',
     'correction.mark': 'I have filed this return',
-    'correction.markConfirm':
-      'Are you sure? Only mark a return you have already filed with the NRA. It cannot be changed afterwards.',
     'correction.markYes': 'Yes, I filed it',
     'correction.cancel': 'Cancel',
     'correction.filed': 'This return is filed and locked for changes.',
@@ -43,8 +33,6 @@ export const correctionMessages = {
     'correction.banner':
       'This is a corrective return. We started it with the data of your filed return.',
     'correction.openOriginal': 'See the filed return',
-    'correction.notice':
-      'The regular filing deadline may have passed. Check with the NRA whether and how you can correct the return.',
     'correction.dates':
       'Under the rules we use (to be verified): until {deadline} a new return replaces the filed one; until {limit} one correction is allowed.',
     'history.kind.correction_started': 'Correction started',

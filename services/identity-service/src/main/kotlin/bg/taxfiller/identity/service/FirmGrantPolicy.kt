@@ -34,8 +34,8 @@ class FirmGrantPolicy(
     private val tiers: AccountTierRepository,
 ) {
     /**
-     * For a grant to oneself a verified accountant profile (else 403 `accountant_not_verified`, N01) and the ACCOUNTANT
-     * role are needed; for a grant to the firm an active firm in which one is a partner or an accountant. Anything else
+     * For a grant to oneself a verified accountant profile (else 403 `accountant_not_verified`, N01), the ACCOUNTANT
+     * role and the accountant tier (else 403 `tier_required`, AC04) are needed; for a grant to the firm an active firm in which one is a partner or an accountant. Anything else
      * is 403 `permission_missing`.
      */
     fun granteeFor(
@@ -67,7 +67,8 @@ class FirmGrantPolicy(
 
     /**
      * Why a holder may not act under the grant now, or null: an accountant grant needs a verified accountant profile
-     * (`accountant_not_verified`, N01) and the ACCOUNTANT role (`permission_missing`); a firm grant an active
+     * (`accountant_not_verified`, N01), the ACCOUNTANT role (`permission_missing`) and the accountant tier
+     * (`tier_required`, the catalogue condition `tierAccountant`, AC04); a firm grant an active
      * membership (`grant_expired`, as a revoked grant) with a working role
      * (`permission_missing`).
      */
@@ -82,15 +83,15 @@ class FirmGrantPolicy(
     }
 
     /**
-     * Why [userId] may not work as an accountant on their own account, or null. The account tier (AC02) is checked here
-     * too; AC04 turns it into the catalogue condition `tierAccountant` (deny reason `tier_required`) for workspace
-     * permissions, and this check then uses that reason.
+     * Why [userId] may not work as an accountant on their own account, or null. The account tier (AC02) is the
+     * catalogue condition `tierAccountant` (AC04): read here from the account row, as the token's `tier` would be, and
+     * refused with `tier_required`.
      */
     private fun accountantDenial(userId: UUID): DenyReason? =
         when {
             !accountants.isVerified(userId) -> DenyReason.ACCOUNTANT_NOT_VERIFIED
             Role.ACCOUNTANT !in users.roles(userId) -> DenyReason.PERMISSION_MISSING
-            tiers.tierOf(userId) != AccountTier.ACCOUNTANT -> DenyReason.PERMISSION_MISSING
+            tiers.tierOf(userId) != AccountTier.ACCOUNTANT -> DenyReason.TIER_REQUIRED
             else -> null
         }
 

@@ -157,6 +157,11 @@ BFF adds the pack's `languages` from the cached registry list when filing does n
 case without a `jurisdiction` leaves the body as it came, and a case never fails because of it). The BFF never branches on a
 country.
 
+**Country wording (CY18).** `GET /api/v1/jurisdictions/{country}/{year}/ui` passes tax-engine's `GET /v1/{country}/{year}/ui` on
+unchanged (`services/packUi.ts`, `clients/packUi.ts`): the `ui` messages of the pack (tax authority, personal number, form
+numbers) by language, then key, asked with the caller's own token and not kept. A country or year that is not
+`^[A-Z]{2}$` / four digits is 404 `jurisdiction_not_found` before the engine is asked; the engine's refusals keep status and code.
+
 ## Token refresh
 
 identity-service revokes a session when a rotated refresh token is presented again, so the BFF

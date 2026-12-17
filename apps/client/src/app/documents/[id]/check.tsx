@@ -2,7 +2,8 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError, TAX_YEAR } from '../../../api/client';
+import { ApiError } from '../../../api/client';
+import { chosenCase } from '../../../features/questionnaire/model/stepMemory';
 import { ValueRow } from '../../../components/ValueRow';
 import { AnswerTile } from '../../../components/AnswerTile';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
@@ -33,6 +34,7 @@ function codeOf(e: unknown): string {
 export default function CheckValuesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, state } = useAuth();
+  const userId = state.status === 'signedIn' ? state.me.id : undefined;
   const { t, lang, errorText } = useI18n();
   const colors = useColors();
   const router = useRouter();
@@ -54,7 +56,8 @@ export default function CheckValuesScreen() {
   const open = useCallback(async () => {
     if (!id) return;
     try {
-      const c = await api.createCase(TAX_YEAR);
+      const known = chosenCase(userId);
+      const c = known ? await api.getCase(known) : await api.createCase();
       caseRef.current = { id: c.id, version: c.version };
       setCurrency(c.currency);
       const p = await api.proposal(c.id, id);
@@ -72,7 +75,7 @@ export default function CheckValuesScreen() {
       setLoad({ status: 'error', code: codeOf(e) });
     }
     // the language only decides how amounts are written at the start
-  }, [api, id]);
+  }, [api, id, userId]);
 
   useEffect(() => {
     if (state.status === 'signedIn') void open();

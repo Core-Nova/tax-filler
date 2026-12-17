@@ -30,6 +30,7 @@ export function permissionForScope(scope: string): Permission | undefined {
 }
 
 export * from './model.js';
+export { JURISDICTION_PERMISSIONS } from './workspace.js';
 export { decide, WRITE_PERMISSIONS } from './decide.js';
 export {
   DEFAULT_SAMPLING,

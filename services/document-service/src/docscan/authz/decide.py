@@ -1,10 +1,10 @@
 """The permission decision over the generated catalogue; same order of checks as the Kotlin decider.
 
 Pure: no I/O, time from the context. Order: (1) the relationships the subject has to the
-resource (service, owner, delegate, staff roles; on a firm record member and contact), the first
-whose bundle holds the permission wins; none at all is not_found or staff_role_required. (2) No
-bundle holds it: in-person, staff-role, partner-only or plain missing permission. (3) The
-conditions of the winner. (4) Allow.
+resource (service, owner, delegate or custodian, workspace, staff roles, everyone; on a firm record
+member and contact), the first whose bundle holds the permission wins; none at all is not_found,
+staff_role_required or tier_required. (2) No bundle holds it: in-person, staff-role, tier,
+partner-only or plain missing permission. (3) The conditions of the winner. (4) Allow.
 """
 
 from docscan.authz.catalogue import (
@@ -26,6 +26,15 @@ from docscan.authz.model import (
     Resource,
     Service,
     Subject,
+)
+from docscan.authz.workspace import (
+    condition_reason,
+    custodian_candidate,
+    everyone_candidate,
+    jurisdiction_reason,
+    mismatch_reason,
+    tier_required,
+    workspace_candidate,
 )
 
 # Permissions that change a case; refused once the case is locked (being filed or filed; PV11).
@@ -52,9 +61,16 @@ def _owner_candidate() -> Candidate:
 
 
 def _delegate_candidate(grant: Grant) -> Candidate:
+    """Scoped permissions plus conditional entries; one for a scope target needs that scope."""
     delegate = RELATIONSHIPS["delegate"]
     scoped = {DELEGATE_SCOPES[scope] for scope in grant.scopes if scope in DELEGATE_SCOPES}
-    return Candidate("delegate", "delegate", delegate.permissions | scoped, delegate.conditional)
+    targets = set(DELEGATE_SCOPES.values())
+    conditional = {
+        permission: condition
+        for permission, condition in delegate.conditional.items()
+        if permission not in targets or permission in scoped
+    }
+    return Candidate("delegate", "delegate", delegate.permissions | scoped, conditional)
 
 
 def _staff_candidates(subject: Person) -> list[Candidate]:
@@ -68,12 +84,16 @@ def _staff_candidates(subject: Person) -> list[Candidate]:
 
 def _person_candidates(subject: Person, resource: Resource) -> list[Candidate]:
     owns_record = resource.owner is not None and subject.sub == resource.owner
+    everyone = [c for c in [everyone_candidate(resource)] if c is not None]
     if subject.actor is not None:
-        if not owns_record or subject.grant is None:
-            return []
-        return [_delegate_candidate(subject.grant)]
+        if owns_record and subject.grant is not None:
+            acting: Candidate | None = _delegate_candidate(subject.grant)
+        else:
+            acting = custodian_candidate(subject, resource)
+        return ([] if acting is None else [acting]) + everyone
     owner = [_owner_candidate()] if owns_record else []
-    return owner + _staff_candidates(subject)
+    workspace = [c for c in [workspace_candidate(subject, resource)] if c is not None]
+    return owner + workspace + _staff_candidates(subject) + everyone
 
 
 def _relationships_of(
@@ -90,7 +110,7 @@ def _relationships_of(
 def _no_relationship_reason(subject: Subject, permission: str) -> str:
     if isinstance(subject, Person) and PERMISSIONS[permission].audience == "staff":
         return "staff_role_required"
-    return "not_found"
+    return "tier_required" if tier_required(subject, permission) else "not_found"
 
 
 def _missing_permission_reason(subject: Subject, permission: str, first: Candidate) -> str:
@@ -102,6 +122,8 @@ def _missing_permission_reason(subject: Subject, permission: str, first: Candida
         return "owner_in_person_required"
     if info.audience == "staff":
         return "staff_role_required"
+    if first.kind != "staff" and tier_required(subject, permission):
+        return "tier_required"
     if first.kind == "member" and partner_only(permission):
         return "partner_only"
     return "permission_missing"
@@ -116,6 +138,8 @@ def _grant_reason(
     ended = grant.expires_at is not None and context.now() >= grant.expires_at
     if ended or grant.id in context.revoked_grant_ids:
         return "grant_expired"
+    if resource.country is not None and resource.country not in grant.countries:
+        return "grant_country_mismatch"
     if resource.tax_year is not None and resource.tax_year not in grant.tax_years:
         return "grant_year_mismatch"
     return None
@@ -144,7 +168,11 @@ def _break_glass_reason(subject: Person, resource: Resource) -> str | None:
 
 
 def _conditional_reason(
-    subject: Person, permission: str, resource: Resource, match: Candidate
+    subject: Person,
+    permission: str,
+    resource: Resource,
+    context: DecisionContext,
+    match: Candidate,
 ) -> str | None:
     condition = match.conditional.get(permission)
     if condition == "breakGlass":
@@ -152,7 +180,7 @@ def _conditional_reason(
     if condition == "ownGrant":
         own = subject.grant is not None and resource.id == subject.grant.id
         return None if own else "permission_missing"
-    return None
+    return condition_reason(condition, subject, context)
 
 
 def _condition_reason(
@@ -166,12 +194,17 @@ def _condition_reason(
         person_reason = (
             _grant_reason(subject, resource, context, match)
             or inactive_reason(subject, context, match)
+            or mismatch_reason(subject, resource, match)
             or _second_factor_reason(subject, match)
             or _staff_client_reason(subject, match)
-            or _conditional_reason(subject, permission, resource, match)
+            or jurisdiction_reason(permission, resource, match)
+            or _conditional_reason(subject, permission, resource, context, match)
         )
         if person_reason is not None:
             return person_reason
+    jurisdiction = jurisdiction_reason(permission, resource, match)
+    if jurisdiction is not None:
+        return jurisdiction
     if permission in WRITE_PERMISSIONS and resource.locked:
         return "case_locked"
     return None

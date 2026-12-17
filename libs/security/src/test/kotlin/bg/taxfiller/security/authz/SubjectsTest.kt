@@ -4,6 +4,7 @@ import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenClaims
+import bg.taxfiller.security.WorkspaceMembership
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -148,5 +149,42 @@ class SubjectsTest {
         val blank = TokenClaims.principal(mapOf("sub" to "m-1", "ws" to " ", "ws_roles" to listOf("partner")))
         blank.ws shouldBe null
         blank.wsRoles shouldBe emptySet()
+    }
+
+    @Test
+    fun `the tier is the acting person's, act tier on an exchanged token (AC04)`() {
+        val own = TokenClaims.principal(mapOf("sub" to "a-1", "tier" to "accountant"))
+        own.tier shouldBe "accountant"
+        Subjects.of(own).shouldBeInstanceOf<Subject.Person>().isAccountantTier shouldBe true
+        val exchanged =
+            TokenClaims.principal(
+                mapOf("sub" to "client-1", "tier" to "accountant", "act" to mapOf("sub" to "a-1", "tier" to "personal")),
+            )
+        exchanged.tier shouldBe "personal"
+        Subjects.of(exchanged).shouldBeInstanceOf<Subject.Person>().isAccountantTier shouldBe false
+        TokenClaims.principal(mapOf("sub" to "a-1", "tier" to " ")).tier shouldBe null
+        Subject.Person("a-1", tier = "ACCOUNTANT").isAccountantTier shouldBe false
+    }
+
+    @Test
+    fun `an own or custodian ws is kept only when membership confirms the acting person (AC04)`() {
+        val ws = "6b0f7a52-3c1d-4e8a-9f20-1d2c3b4a5e6f"
+        val members = WorkspaceMembership { id, person -> id.toString() == ws && person == "a-1" }
+        val own = principal("a-1").copy(ws = ws)
+        Subjects.ofVerified(own, members).shouldBeInstanceOf<Subject.Person>().ws shouldBe ws
+        Subjects.ofVerified(principal("a-2").copy(ws = ws), members).shouldBeInstanceOf<Subject.Person>().ws shouldBe null
+        val custodian = principal("client-1", actor = "a-1").copy(ws = ws)
+        Subjects.ofVerified(custodian, members).shouldBeInstanceOf<Subject.Person>().ws shouldBe ws
+        val firm = principal("m-1").copy(ws = "f-1", wsRoles = setOf("partner"))
+        Subjects.ofVerified(firm, members).shouldBeInstanceOf<Subject.Person>().ws shouldBe "f-1"
+    }
+
+    @Test
+    fun `an unverified workspace gives no workspace relationship`() {
+        val ws = "6b0f7a52-3c1d-4e8a-9f20-1d2c3b4a5e6f"
+        val nobody = WorkspaceMembership { _, _ -> false }
+        val subject = Subjects.ofVerified(principal("a-1").copy(ws = ws, tier = "accountant"), nobody)
+        val record = Resource("workspace", ws, owner = null, workspace = ws)
+        decider.decide(subject, Permission.WORKSPACE_READ, record, context) shouldBe Decision.Deny(DenyReason.NOT_FOUND)
     }
 }

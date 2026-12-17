@@ -1,0 +1,23 @@
+# What XT/2027 changes in the questions of XT/2026 (CY08 test fixture). Entries are matched by `key` and replaced
+# whole; `$remove` drops one, `$after` places a new one.
+taxYear: 2027
+version: '2027.0.1'
+
+questions:
+  # reworded for the new year (same key: answers stay valid)
+  - key: W1
+    block: income
+    type: SINGLE
+    text: { bg: 'Did you earn wages in 2027?', en: 'Did you earn wages in 2027?' }
+    options:
+      - { value: 'yes', label: { bg: 'Yes', en: 'Yes' } }
+      - { value: 'no', label: { bg: 'No', en: 'No' } }
+  # the tax withheld is asked under a new key from 2027 (carryover.yaml maps W3 to it)
+  - { key: W3, $remove: true }
+  - key: W4
+    $after: W2
+    block: income
+    type: MONEY
+    text: { bg: 'Tax withheld by all your employers', en: 'Tax withheld by all your employers' }
+    when: { eq: [W1, 'yes'] }
+    min: 0

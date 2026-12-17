@@ -5,7 +5,10 @@
 //                                                   also the test packs (CY21, TEST_PACKS_REL: the fictional country XT),
 //                                                   and no fictional country among the real packs
 //   node scripts/rulepacks.mjs golden               a changed golden case needs a changelog entry (see below)
-// pnpm: rulepacks:release, rulepacks:check, rulepacks:golden (both checks run in `pnpm lint`).
+//   node scripts/rulepacks.mjs flatten [XT/2027 ...] CY08: writes the flat bundle of every pack with an overlay/ (its
+//                                                   `extends:` resolved; real and test packs; none named: all); `check`
+//                                                   fails while one is out of date, `release` refuses it
+// pnpm: rulepacks:release, rulepacks:check, rulepacks:golden, rulepacks:flatten (both checks run in `pnpm lint`).
 // Base of the comparisons: `git merge-base HEAD main` (then origin/main), else HEAD. Details: services/tax-engine/README.md.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +16,7 @@ import { dirname, resolve } from 'node:path';
 import {
   GOLDEN_REL,
   PACKS_REL,
-  TEST_PACKS_REL,
+  TEST_PACK_RELS,
   fictionalPackProblems,
   goldenChangelogProblems,
   isFictionalCountry,
@@ -25,6 +28,7 @@ import {
   parseManifest,
   release,
   verify,
+  writeFlat,
 } from './lib/rulepacks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -81,7 +85,7 @@ function changesSince(ref) {
     '--',
     GOLDEN_REL,
     PACKS_REL,
-    TEST_PACKS_REL,
+    ...TEST_PACK_RELS,
   ]);
   return out
     .split('\n')
@@ -119,6 +123,26 @@ function runRelease(args) {
   return 0;
 }
 
+/** Every pack, real and test, or the named ones (a named key is looked for among the real packs, then the test packs). */
+function allOrNamed(args) {
+  const all = [...packKeys(ROOT), ...TEST_PACK_RELS.flatMap((rel) => packKeys(ROOT, rel))];
+  if (args.length === 0) return all;
+  return args.map((arg) => {
+    const wanted = keyLabel(parseKey(arg));
+    const found = all.find((key) => keyLabel(key) === wanted);
+    if (!found) throw new Error(`no pack ${wanted}`);
+    return found;
+  });
+}
+
+function runFlatten(args) {
+  for (const key of allOrNamed(args)) {
+    const written = writeFlat(ROOT, key);
+    if (written) console.log(`${keyLabel(key)}: flat bundle written (${written.length} files)`);
+  }
+  return 0;
+}
+
 const [command, ...args] = process.argv.slice(2);
 let code;
 if (command === 'release') {
@@ -129,13 +153,17 @@ if (command === 'release') {
     [...verify(ROOT, (key) => baseManifestOf(ref, key)), ...fictionalPackProblems(ROOT)],
     'rulepacks: released versions are unchanged',
   );
+} else if (command === 'flatten') {
+  code = runFlatten(args);
 } else if (command === 'golden') {
   code = report(
     goldenChangelogProblems(changesSince(baseRef())),
     'rulepacks: golden cases and changelogs agree',
   );
 } else {
-  console.error('usage: node scripts/rulepacks.mjs release [BG/2026 ...] | check | golden');
+  console.error(
+    'usage: node scripts/rulepacks.mjs release [BG/2026 ...] | check | golden | flatten [XT/2027 ...]',
+  );
   code = 2;
 }
 process.exit(code);

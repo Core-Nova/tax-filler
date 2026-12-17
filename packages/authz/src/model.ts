@@ -1,12 +1,22 @@
 import type { DenyReason, Permission, RoleName } from './catalogue.generated.js';
 
-/** The delegation a delegated token was exchanged under: its id, scopes, tax years and end (null: open). */
+/**
+ * The delegation a delegated token was exchanged under: its id, scopes, tax years and end (null: open). `countries`
+ * are the jurisdictions it covers (ISO 3166-1 alpha-2); absent means DEFAULT_GRANT_COUNTRIES (Bulgaria).
+ */
 export interface Grant {
   readonly id: string;
   readonly scopes: readonly string[];
   readonly taxYears: readonly number[];
   readonly expiresAt: Date | null;
+  readonly countries?: readonly string[] | undefined;
 }
+
+/** What a grant covers when its token names no country: Bulgaria, the first jurisdiction. */
+export const DEFAULT_GRANT_COUNTRIES: readonly string[] = ['BG'];
+
+/** The `tier` claim value of an accountant-tier account (AC02). */
+export const ACCOUNTANT_TIER = 'accountant';
 
 /**
  * A person's token. `sub` is whose data the token is for; `actor` (`act.sub`) is set when someone else acts under
@@ -27,6 +37,11 @@ export interface PersonSubject {
   readonly ws?: string | undefined;
   /** The roles held in the active firm (`ws_roles`: firm role keys, or `contact` for a portal contact). */
   readonly wsRoles?: readonly string[] | undefined;
+  /**
+   * The acting person's tier (`tier`, or `act.tier` on an exchanged token; AC02); missing reads as personal. A `ws`
+   * without `wsRoles` is an own workspace or a custodian's: pass it only after the service verified membership.
+   */
+  readonly tier?: string | undefined;
 }
 
 /** A service calling with its own client token; `name` is the key of its set in SERVICE_SETS. */
@@ -48,6 +63,19 @@ export interface Resource {
   readonly firm?: string | undefined;
   /** The client group a firm record belongs to, if any. */
   readonly client?: string | undefined;
+  /** The record's jurisdiction (ISO 3166-1 alpha-2), if it has one (AC04). */
+  readonly country?: string | undefined;
+  /** The workspace that holds the record: a managed taxpayer's custodian workspace, or the workspace itself (AC04). */
+  readonly workspace?: string | undefined;
+  /** Whether the country and year are open; read only for case.create and jurisdiction.pack.read (missing: closed). */
+  readonly jurisdictionOpen?: boolean | undefined;
+}
+
+/** A workspace's client slots for one season: `used` of `limit`; `held` when the taxpayer already has one. */
+export interface SlotFacts {
+  readonly used: number;
+  readonly limit: number;
+  readonly held?: boolean | undefined;
 }
 
 /**
@@ -63,9 +91,20 @@ export interface DecisionContext {
   readonly restrictedClients?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   readonly portalAccess?:
     ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<Permission>>> | undefined;
+  /** For case.create by a custodian or delegate: the workspace's slots for the season (missing: refused). */
+  readonly slots?: SlotFacts | undefined;
 }
 
-export type RelationshipKind = 'owner' | 'delegate' | 'staff' | 'service' | 'member' | 'contact';
+export type RelationshipKind =
+  | 'owner'
+  | 'delegate'
+  | 'staff'
+  | 'service'
+  | 'member'
+  | 'contact'
+  | 'custodian'
+  | 'workspace'
+  | 'everyone';
 
 export interface Allow {
   readonly decision: 'allow';

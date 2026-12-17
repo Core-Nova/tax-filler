@@ -39,7 +39,8 @@ object Roles {
  * exchanged under (claim `grant_exp`, issued by identity-service's token exchange since PV10); a token without it is
  * treated as an open grant (the token's own 5-minute life still limits it). [countries] is the grant's `countries`
  * claim (empty when the token has none). [ws] is the active firm (claim `ws`) and [wsRoles] the roles held in it
- * (claim `ws_roles`), both set by identity-service for firm members (AX04).
+ * (claim `ws_roles`), both set by identity-service for firm members (AX04). [tier] is the acting person's account tier
+ * (claim `tier`; on an exchanged token `act.tier`, AC02); null when the token has none, which reads as personal.
  *
  * Access decisions are not made here: turn the principal into a decision subject (`authz.Subjects.of`) and ask the
  * shared `PolicyDecider` (PV06 removed the old `mayAct` and `isOwnerInPerson`).
@@ -59,6 +60,7 @@ data class Principal(
     val breakGlass: BreakGlassClaim? = null,
     val ws: String? = null,
     val wsRoles: Set<String> = emptySet(),
+    val tier: String? = null,
 ) {
     /** The person to record in the audit trail. */
     val auditActor: String get() = actor ?: subject
@@ -82,6 +84,12 @@ object Scopes {
     const val CONTACT_POINTS_READ = "contact-points:read"
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)
+
+    /**
+     * Opening a case for the client (permission `case.create`, AC04). In the catalogue and the decision already, but not
+     * yet in [ALL_DELEGABLE]: invitations may name it once slots exist (AC08) and grants carry countries (AC05).
+     */
+    const val CASE_CREATE = "case:create"
 }
 
 /** Claim `bg` of a break-glass token (PV13): the session [id], its support [ticket] and the user ([subject]) it covers. */

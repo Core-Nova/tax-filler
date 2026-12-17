@@ -5,22 +5,46 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-RelationshipKind = Literal["owner", "delegate", "staff", "service", "member", "contact"]
+RelationshipKind = Literal[
+    "owner",
+    "delegate",
+    "staff",
+    "service",
+    "member",
+    "contact",
+    "custodian",
+    "workspace",
+    "everyone",
+]
+
+# What a grant covers when its token names no country: Bulgaria, the first jurisdiction.
+DEFAULT_GRANT_COUNTRIES: frozenset[str] = frozenset({"BG"})
+
+# The tier claim value of an accountant-tier account (AC02).
+ACCOUNTANT_TIER = "accountant"
 
 
 @dataclass(frozen=True)
 class Grant:
-    """The delegation a delegated token was exchanged under; expires_at None means no end."""
+    """The delegation a delegated token was exchanged under; expires_at None means no end.
+
+    countries: the jurisdictions it covers (ISO 3166-1 alpha-2), Bulgaria when the token names none.
+    """
 
     id: str
     scopes: frozenset[str]
     tax_years: frozenset[int]
     expires_at: datetime | None = None
+    countries: frozenset[str] = DEFAULT_GRANT_COUNTRIES
 
 
 @dataclass(frozen=True)
 class Person:
-    """A person token: sub is whose data it is for; actor (act.sub) acts under grant."""
+    """A person token: sub is whose data it is for; actor (act.sub) acts under grant.
+
+    tier: the acting person's tier (tier, or act.tier when exchanged; AC02), None reads as personal.
+    A ws without ws_roles is an own or custodian one: pass it only once membership is checked.
+    """
 
     sub: str
     actor: str | None = None
@@ -32,6 +56,7 @@ class Person:
     break_glass_subject: str | None = None
     ws: str | None = None  # active firm (token claim ws)
     ws_roles: frozenset[str] = frozenset()  # roles in it (ws_roles; firm role keys or contact)
+    tier: str | None = None
 
 
 @dataclass(frozen=True)
@@ -46,7 +71,12 @@ Subject = Person | Service
 
 @dataclass(frozen=True)
 class Resource:
-    """What is asked about; owner None is a platform record, locked once being filed or filed."""
+    """What is asked about; owner None is a platform record, locked once being filed or filed.
+
+    AC04: country is the record's jurisdiction; workspace the workspace that holds it (a managed
+    taxpayer's custodian workspace, or the workspace itself); jurisdiction_open whether its country
+    and year are open, read only for case.create and jurisdiction.pack.read.
+    """
 
     type: str
     id: str
@@ -55,6 +85,22 @@ class Resource:
     locked: bool = False
     firm: str | None = None  # the firm that owns a firm record
     client: str | None = None  # the client group a firm record belongs to
+    country: str | None = None
+    workspace: str | None = None
+    jurisdiction_open: bool = False
+
+
+@dataclass(frozen=True)
+class SlotFacts:
+    """A workspace's client slots for a season: used of limit; held if the taxpayer has one."""
+
+    used: int
+    limit: int
+    held: bool = False
+
+    @property
+    def available(self) -> bool:
+        return self.held or self.used < self.limit
 
 
 @dataclass(frozen=True)
@@ -71,6 +117,7 @@ class DecisionContext:
     inactive_members: frozenset[str] = field(default_factory=frozenset)
     restricted_clients: Mapping[str, frozenset[str]] = field(default_factory=dict)
     portal_access: Mapping[str, Mapping[str, frozenset[str]]] = field(default_factory=dict)
+    slots: SlotFacts | None = None  # for case.create by a custodian or delegate; None is refused
 
 
 @dataclass(frozen=True)

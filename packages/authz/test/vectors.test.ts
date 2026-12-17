@@ -43,10 +43,23 @@ const SUBJECT_KEYS = [
   'service',
   'ws',
   'wsRoles',
+  'tier',
 ];
-const RESOURCE_KEYS = ['type', 'id', 'owner', 'taxYear', 'locked', 'firm', 'client'];
+const RESOURCE_KEYS = [
+  'type',
+  'id',
+  'owner',
+  'taxYear',
+  'locked',
+  'firm',
+  'client',
+  'country',
+  'workspace',
+  'jurisdictionOpen',
+];
 const CASE_KEYS = ['name', 'subject', 'permission', 'resource', 'context', 'expect'];
-const GRANT_KEYS = ['id', 'scopes', 'taxYears', 'expiresAt'];
+const GRANT_KEYS = ['id', 'scopes', 'taxYears', 'expiresAt', 'countries'];
+const SLOT_KEYS = ['used', 'limit', 'held'];
 
 function checkKeys(raw: Raw, allowed: string[], what: string): void {
   const unknown = Object.keys(raw).filter((key) => !allowed.includes(key));
@@ -66,6 +79,7 @@ function toGrant(raw: Raw | undefined): Grant | undefined {
     scopes: strings(raw.scopes),
     taxYears: (raw.taxYears as number[] | undefined) ?? [],
     expiresAt: expiresAt === undefined ? null : new Date(expiresAt),
+    countries: raw.countries === undefined ? undefined : strings(raw.countries),
   };
 }
 
@@ -87,6 +101,7 @@ function toSubject(raw: Raw): Subject {
     breakGlassSubject: raw.breakGlassSubject as string | undefined,
     ws: raw.ws as string | undefined,
     wsRoles: strings(raw.wsRoles),
+    tier: raw.tier as string | undefined,
   };
 }
 
@@ -100,21 +115,34 @@ function toResource(raw: Raw): Resource {
     locked: (raw.locked as boolean | undefined) ?? false,
     firm: raw.firm as string | undefined,
     client: raw.client as string | undefined,
+    country: raw.country as string | undefined,
+    workspace: raw.workspace as string | undefined,
+    jurisdictionOpen: (raw.jurisdictionOpen as boolean | undefined) ?? false,
   };
 }
 
 function toContext(raw: Raw): DecisionContext {
   checkKeys(
     raw,
-    ['now', 'revokedGrants', 'inactiveMembers', 'restrictedClients', 'portalAccess'],
+    ['now', 'revokedGrants', 'inactiveMembers', 'restrictedClients', 'portalAccess', 'slots'],
     'context',
   );
   const now = new Date(raw.now as string);
+  const slots = raw.slots as Raw | undefined;
+  if (slots !== undefined) checkKeys(slots, SLOT_KEYS, 'slots');
   const restricted = (raw.restrictedClients as Record<string, string[]> | undefined) ?? {};
   const portal = (raw.portalAccess as Record<string, Record<string, string[]>> | undefined) ?? {};
   return {
     now: () => now,
     revokedGrantIds: new Set(strings(raw.revokedGrants)),
+    slots:
+      slots === undefined
+        ? undefined
+        : {
+            used: slots.used as number,
+            limit: slots.limit as number,
+            held: (slots.held as boolean | undefined) ?? false,
+          },
     inactiveMembers: new Set(strings(raw.inactiveMembers)),
     restrictedClients: new Map(
       Object.entries(restricted).map(([client, subs]) => [client, new Set(subs)]),
@@ -203,11 +231,14 @@ describe('decision vectors', () => {
     expect([...reasons].sort()).toEqual(decidable.sort());
     expect([...relationships].sort()).toEqual([
       'contact',
+      'custodian',
       'delegate',
+      'everyone',
       'member',
       'owner',
       'service',
       'staff',
+      'workspace',
     ]);
   });
 

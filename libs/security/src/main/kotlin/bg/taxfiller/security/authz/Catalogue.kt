@@ -4,13 +4,14 @@ package bg.taxfiller.security.authz
 
 /**
  * Who a permission is for: people acting on their own or a client's data, platform staff, members of a firm (on the
- * firm's records) or a client's portal contacts.
+ * firm's records), a client's portal contacts or accountants in a workspace (AC04).
  */
 enum class Audience {
     USER,
     STAFF,
     FIRM,
     PORTAL,
+    WORKSPACE,
 }
 
 /** Every permission of the catalogue. [inPerson]: only the owner in person (services are exempt). */
@@ -30,6 +31,9 @@ enum class Permission(
 
     /** Open a new tax case or abandon one */
     CASE_MANAGE("case.manage", Audience.USER, true),
+
+    /** Open a new tax case for a taxpayer in an open country and year */
+    CASE_CREATE("case.create", Audience.USER, false),
 
     /** Read uploaded documents, their pages and scan results */
     DOCUMENT_READ("document.read", Audience.USER, false),
@@ -105,6 +109,27 @@ enum class Permission(
 
     /** Read the audit trail of every user */
     AUDIT_READ_ALL("audit.read.all", Audience.STAFF, false),
+
+    /** Read a country's rule pack for a tax year (open packs; drafts for admins) */
+    JURISDICTION_PACK_READ("jurisdiction.pack.read", Audience.USER, false),
+
+    /** See the workspace, its clients and its settings */
+    WORKSPACE_READ("workspace.read", Audience.WORKSPACE, false),
+
+    /** Change the workspace's name and settings */
+    WORKSPACE_MANAGE("workspace.manage", Audience.WORKSPACE, false),
+
+    /** Add a managed taxpayer (a client without an account) to the workspace */
+    CLIENT_CREATE("client.create", Audience.WORKSPACE, false),
+
+    /** Archive a client of the workspace or take an archived one back */
+    CLIENT_ARCHIVE("client.archive", Audience.WORKSPACE, false),
+
+    /** Invite a client to give the workspace a grant to their own account */
+    CLIENT_INVITE("client.invite", Audience.WORKSPACE, false),
+
+    /** See the workspace's client slots for a season and how many are used */
+    SLOTS_READ("slots.read", Audience.WORKSPACE, false),
 
     /** See the firm's profile, members, teams and absences */
     FIRM_READ("firm.read", Audience.FIRM, false),
@@ -238,6 +263,15 @@ enum class Condition(
 
     /** Only on the grant the caller's delegated token was exchanged under */
     OWN_GRANT("ownGrant"),
+
+    /** A free client slot for the season, or the client already holds one */
+    SLOT_AVAILABLE("slotAvailable"),
+
+    /** The acting person has the accountant tier (`tier`, `act.tier` if exchanged) */
+    TIER_ACCOUNTANT("tierAccountant"),
+
+    /** The country and year are open (case.create, pack reads; staff exempt) */
+    JURISDICTION_OPEN("jurisdictionOpen"),
 }
 
 /** User roles are held by people filing; staff roles need a second factor. */
@@ -494,6 +528,8 @@ object RoleBundles {
                     Permission.USAGE_READ,
                     Permission.AUDIT_READ_ALL,
                     Permission.BREAKGLASS_APPROVE,
+                    Permission.JURISDICTION_PACK_READ,
+                    Permission.SLOTS_READ,
                 ),
             conditional =
                 mapOf(
@@ -522,7 +558,10 @@ object RoleBundles {
         )
 }
 
-/** Bundles that follow from whose data it is (owner), a grant (delegate), firm membership or portal access. */
+/**
+ * Bundles that follow from whose data it is (owner), a grant (delegate), firm membership, portal access, custody of a
+ * managed taxpayer, one's own workspace or nothing at all (everyone, platform reference data).
+ */
 object Relationships {
     /** The caller is the subject whose data it is and acts without a delegate */
     val OWNER: Bundle =
@@ -534,6 +573,7 @@ object Relationships {
                     Permission.CASE_WRITE,
                     Permission.CASE_PERSONAL_REVEAL,
                     Permission.CASE_MANAGE,
+                    Permission.CASE_CREATE,
                     Permission.DOCUMENT_READ,
                     Permission.DOCUMENT_UPLOAD,
                     Permission.FILING_PREPARE,
@@ -550,6 +590,7 @@ object Relationships {
                     Permission.AUDIT_READ_OWN,
                     Permission.FIRM_CREATE,
                     Permission.FIRM_JOIN,
+                    Permission.JURISDICTION_PACK_READ,
                 ),
             conditional = emptyMap(),
         )
@@ -563,6 +604,7 @@ object Relationships {
                 mapOf(
                     Permission.GRANT_REVOKE to Condition.OWN_GRANT,
                     Permission.GRANT_USE to Condition.OWN_GRANT,
+                    Permission.CASE_CREATE to Condition.SLOT_AVAILABLE,
                 ),
         )
 
@@ -591,10 +633,59 @@ object Relationships {
             conditional = emptyMap(),
         )
 
+    /** A workspace member acting for a managed taxpayer of the workspace (`ws`) */
+    val CUSTODIAN: Bundle =
+        Bundle(
+            name = "custodian",
+            permissions =
+                setOf(
+                    Permission.CASE_READ,
+                    Permission.CASE_WRITE,
+                    Permission.DOCUMENT_READ,
+                    Permission.DOCUMENT_UPLOAD,
+                    Permission.FILING_PREPARE,
+                ),
+            conditional =
+                mapOf(
+                    Permission.CASE_CREATE to Condition.SLOT_AVAILABLE,
+                    Permission.CLIENT_ARCHIVE to Condition.TIER_ACCOUNTANT,
+                    Permission.WORKSPACE_READ to Condition.TIER_ACCOUNTANT,
+                    Permission.SLOTS_READ to Condition.TIER_ACCOUNTANT,
+                ),
+        )
+
+    /** An accountant in person in their own workspace (`ws` without `ws_roles`) */
+    val WORKSPACE: Bundle =
+        Bundle(
+            name = "workspace",
+            permissions = emptySet(),
+            conditional =
+                mapOf(
+                    Permission.WORKSPACE_READ to Condition.TIER_ACCOUNTANT,
+                    Permission.WORKSPACE_MANAGE to Condition.TIER_ACCOUNTANT,
+                    Permission.CLIENT_CREATE to Condition.TIER_ACCOUNTANT,
+                    Permission.CLIENT_ARCHIVE to Condition.TIER_ACCOUNTANT,
+                    Permission.CLIENT_INVITE to Condition.TIER_ACCOUNTANT,
+                    Permission.SLOTS_READ to Condition.TIER_ACCOUNTANT,
+                ),
+        )
+
+    /** Any signed-in person, for platform reference data (open jurisdiction packs) */
+    val EVERYONE: Bundle =
+        Bundle(
+            name = "everyone",
+            permissions =
+                setOf(
+                    Permission.JURISDICTION_PACK_READ,
+                ),
+            conditional = emptyMap(),
+        )
+
     /** Grant scope to the permission a delegate gets from it. */
     val DELEGATE_SCOPES: Map<String, Permission> =
         mapOf(
             "case:read" to Permission.CASE_READ,
+            "case:create" to Permission.CASE_CREATE,
             "case:write" to Permission.CASE_WRITE,
             "documents:read" to Permission.DOCUMENT_READ,
             "documents:write" to Permission.DOCUMENT_UPLOAD,
@@ -715,4 +806,19 @@ enum class DenyReason(
 
     /** The caller has no verified accountant profile (checked by identity-service) */
     ACCOUNTANT_NOT_VERIFIED("accountant_not_verified", true),
+
+    /** The grant does not cover the country of the record */
+    GRANT_COUNTRY_MISMATCH("grant_country_mismatch", false),
+
+    /** Every client slot of the workspace for the season is in use */
+    SLOT_LIMIT_REACHED("slot_limit_reached", false),
+
+    /** The country and year are not open (draft, retired, closed or switched off) */
+    JURISDICTION_NOT_OPEN("jurisdiction_not_open", false),
+
+    /** The action needs the accountant tier and the account is personal */
+    TIER_REQUIRED("tier_required", false),
+
+    /** The token's workspace is not the workspace in custody of the taxpayer */
+    WORKSPACE_MISMATCH("workspace_mismatch", false),
 }

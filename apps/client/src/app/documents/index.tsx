@@ -1,7 +1,7 @@
 import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions } from 'react-native';
-import { TAX_YEAR } from '../../api/client';
+import { chosenCase } from '../../features/questionnaire/model/stepMemory';
 import { nextAfter } from '../../features/finish/api/loaders';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
 import { CaptureSheet } from '../../documents/CaptureSheet';
@@ -46,6 +46,7 @@ interface Target {
 
 export default function DocumentsScreen() {
   const { api, state } = useAuth();
+  const userId = state.status === 'signedIn' ? state.me.id : undefined;
   const { t, errorText } = useI18n();
   const colors = useColors();
   const router = useRouter();
@@ -75,7 +76,7 @@ export default function DocumentsScreen() {
   const refresh = useCallback(
     async (silent = false) => {
       try {
-        if (!caseId.current) caseId.current = (await api.createCase(TAX_YEAR)).id;
+        if (!caseId.current) caseId.current = chosenCase(userId) ?? (await api.createCase()).id;
         const fresh = await api.documents(caseId.current);
         trackFirstSeen(sessionMemory.firstSeen, fresh.documents, Date.now());
         setData(fresh);
@@ -86,7 +87,7 @@ export default function DocumentsScreen() {
         if (!silent) setLoad({ status: 'error', code: codeOf(e) });
       }
     },
-    [api],
+    [api, userId],
   );
 
   useEffect(() => {

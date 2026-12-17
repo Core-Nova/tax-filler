@@ -4,7 +4,6 @@ import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
-import { TAX_YEAR } from '../../../api/client';
 import {
   type InviteErrors,
   type InviteForm,
@@ -16,6 +15,8 @@ import {
 
 export interface InviteFormViewProps {
   form: InviteForm;
+  /** The newest tax year offered (the registry's default); the choices end with it. */
+  taxYear: number;
   errors: InviteErrors;
   busy: boolean;
   /** Text of a refusal by the server (already translated). */
@@ -63,12 +64,13 @@ function ScopePicker({
 
 function YearPicker({
   form,
+  taxYear,
   errors,
   onChange,
-}: Pick<InviteFormViewProps, 'form' | 'errors' | 'onChange'>) {
+}: Pick<InviteFormViewProps, 'form' | 'taxYear' | 'errors' | 'onChange'>) {
   const { t } = useI18n();
   const colors = useColors();
-  const choices = yearChoices(TAX_YEAR);
+  const choices = yearChoices(taxYear);
   return (
     <View style={{ gap: space.xs }}>
       <Text variant="label" color={colors.textSecondary}>
@@ -90,7 +92,7 @@ function YearPicker({
 
 /** Inviting an accountant (N09): who, what they may do, for which years and until when. */
 export function InviteFormView(props: InviteFormViewProps) {
-  const { form, errors, busy, error, onChange } = props;
+  const { form, taxYear, errors, busy, error, onChange } = props;
   const { t } = useI18n();
   const colors = useColors();
   return (
@@ -110,7 +112,7 @@ export function InviteFormView(props: InviteFormViewProps) {
         autoComplete="email"
       />
       <ScopePicker form={form} errors={errors} onChange={onChange} />
-      <YearPicker form={form} errors={errors} onChange={onChange} />
+      <YearPicker form={form} taxYear={taxYear} errors={errors} onChange={onChange} />
       <Field
         testID="invite-last-day"
         label={t('delegation.invite.lastDay')}

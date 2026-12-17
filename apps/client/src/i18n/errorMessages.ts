@@ -12,6 +12,11 @@ type ForbiddenKey = `error.${ForbiddenCode}`;
 const bg = {
   'error.not_found': 'Не намерихме това.',
   'error.permission_missing': 'Нямаш права за това действие.',
+  'error.grant_country_mismatch': 'Достъпът ти не важи за тази държава.',
+  'error.slot_limit_reached': 'Използва всички места за клиенти този сезон.',
+  'error.jurisdiction_not_open': 'Тази година още не е отворена за декларации.',
+  'error.tier_required': 'Това е достъпно само за счетоводни профили.',
+  'error.workspace_mismatch': 'Това не е в избраното работно пространство.',
   'error.owner_in_person_required': 'Това може да го направи само собственикът на профила.',
   'error.second_factor_required': 'Влез отново с код от приложението за удостоверяване.',
   'error.grant_expired': 'Достъпът ти до тази декларация е изтекъл или е отнет.',
@@ -34,6 +39,11 @@ const bg = {
 const en = {
   'error.not_found': 'We could not find this.',
   'error.permission_missing': 'You do not have permission to do this.',
+  'error.grant_country_mismatch': 'Your access does not cover this country.',
+  'error.slot_limit_reached': 'You have used all your client places this season.',
+  'error.jurisdiction_not_open': 'This year is not open for returns yet.',
+  'error.tier_required': 'This is only available to accountant accounts.',
+  'error.workspace_mismatch': 'This is not in the chosen workspace.',
   'error.owner_in_person_required': 'Only the owner of the account can do this.',
   'error.second_factor_required': 'Sign in again with a code from your authenticator app.',
   'error.grant_expired': 'Your access to this return has ended or was withdrawn.',

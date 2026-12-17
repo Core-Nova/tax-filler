@@ -15,6 +15,7 @@ import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
 import { clientInfo } from './features/update/model/clientInfo';
 import { loadFlags } from './features/flags/api/loadFlags';
+import { type PackUiMessages, packUiText } from './i18n/countryUi';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
 import { type Colors, palette } from './theme/tokens';
 import { applyFocusRing } from './web/focusRing';
@@ -31,6 +32,8 @@ interface I18n {
   t: (key: MessageKey) => string;
   errorText: (code: string | undefined) => string;
   toggle: () => void;
+  /** Shows the country wording of this jurisdiction's pack (CY18); the app starts with the default one's. */
+  selectCountry: (country: string, taxYear: number) => void;
 }
 const I18nContext = createContext<I18n | null>(null);
 export function useI18n(): I18n {
@@ -75,15 +78,10 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => applyFocusRing(colors.brand), [colors.brand]);
 
   const [lang, setLang] = useState<Language>('bg');
-  const i18n = useMemo<I18n>(
-    () => ({
-      lang,
-      t: (key) => translate(lang, key),
-      errorText: (code) => errorText(lang, code),
-      toggle: () => setLang((l) => (l === 'bg' ? 'en' : 'bg')),
-    }),
-    [lang],
-  );
+  // the country wording of the pack the person works in; empty until it is read, then the bundled words stand
+  const [packUi, setPackUi] = useState<PackUiMessages | undefined>(undefined);
+  const wording = useRef('');
+  const [state, setState] = useState<AuthState>({ status: 'loading' });
 
   // Set when the BFF says this version is too old (426); the layout then shows the update screen.
   const [updateRequired, setUpdateRequired] = useState(false);
@@ -97,7 +95,31 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
     [],
   );
-  const [state, setState] = useState<AuthState>({ status: 'loading' });
+
+  const selectCountry = useCallback(
+    (country: string, taxYear: number) => {
+      const id = `${country}/${taxYear}`;
+      if (wording.current === id) return;
+      wording.current = id;
+      api
+        .packUi(country, taxYear)
+        .then((ui) => setPackUi(ui.messages))
+        .catch(() => {
+          wording.current = '';
+        });
+    },
+    [api],
+  );
+  const i18n = useMemo<I18n>(
+    () => ({
+      lang,
+      t: (key) => packUiText(packUi, lang, key) ?? translate(lang, key),
+      errorText: (code) => errorText(lang, code),
+      toggle: () => setLang((l) => (l === 'bg' ? 'en' : 'bg')),
+      selectCountry,
+    }),
+    [lang, packUi, selectCountry],
+  );
 
   // False once the provider unmounts: answers that arrive later are dropped, not applied.
   const active = useRef(false);
@@ -126,6 +148,17 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (flagUser !== 'loading') void loadFlags(api);
   }, [api, flagUser]);
+
+  // The wording of the default jurisdiction, once the person is known; a failure keeps the bundled words.
+  useEffect(() => {
+    if (flagUser === 'loading' || flagUser === 'signedOut' || flagUser === 'error') return;
+    api
+      .jurisdictions()
+      .then((j) => {
+        if (j.default) selectCountry(j.default.country, j.default.taxYear);
+      })
+      .catch(() => undefined);
+  }, [api, flagUser, selectCountry]);
 
   const auth = useMemo<Auth>(
     () => ({

@@ -1,0 +1,12 @@
+# Header of the test pack XT/2027 (CY08): a FICTIONAL country for tests only, and the fixture that proves year
+# inheritance. It extends XT/2026 (jurisdictions/xt): this overlay/ folder holds only what changes, and the files beside
+# it are the flat bundle `pnpm rulepacks:flatten` generates from the two (merge rules: scripts/lib/packflatten.mjs).
+# tax-engine reads only the flat bundle; overlay/ is not part of the pack. Field meanings: rulepacks/BG/2026/pack.yaml.
+country: XT
+year: 2027
+version: '2027.0.1'
+currency: XTS
+languages: [en]
+deadline: '2028-03-31'
+adapter: { id: xt, range: '^1' }
+extends: XT/2026

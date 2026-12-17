@@ -274,10 +274,10 @@ Code: `AccountTierController` -> `AccountTierService` -> `AccountTierRepository`
   accountant's make the client look like one); it carries the acting person's tier as `act.tier`. Missing or unknown
   values read as `personal` everywhere. ID token and userinfo are not customised and carry no tier.
 - **Enforcement**: identity checks the tier where it checked verification (`FirmGrantPolicy.accountantDenial`: accepting
-  an invitation for oneself and the exchange under an accountant grant need tier `accountant`, else `permission_missing`).
-  No other service decides on accountant verification today (they see only exchanged tokens). AC04 adds the catalogue
-  condition `tierAccountant` (deny reason `tier_required`) for workspace permissions and reads `tier` from the token in
-  each service's decide(); this check then uses that reason.
+  an invitation for oneself and the exchange under an accountant grant need tier `accountant`, else 403 / `invalid_grant`
+  `tier_required`, the catalogue condition `tierAccountant`, AC04). The decision function reads the tier from the token
+  (`Principal.tier`: `tier`, or `act.tier` on an exchanged token) for the workspace permissions (contracts/permissions,
+  "Workspaces and custody"); no other service decides on it yet.
 
 ## Workspaces (AC03)
 
@@ -306,7 +306,12 @@ model `Workspaces.kt` (`WorkspaceKind`, `WorkspaceRole`, `MyWorkspace`); `Worksp
   Otherwise, with flag `identity.own_workspace_claim` on (default off) and on the accountant tier, the own workspace as
   `ws` **without** `ws_roles`. The flag stays off until AC04, because notification-service (preferences per firm), the
   flag targeting of the firm services and their record mappers still read `ws` as a firm id. `active` in the list is
-  the workspace the next token names. Exchanged tokens (PV11) carry no `ws`; AC05's custodian exchange adds `ws` = the
+  the workspace the next token names. AC04 (2026-12-17) gave the decision library the workspace and custodian rules but left the flag
+  **off**: before it goes on, every service that reads `ws` as a firm id must ignore a `ws` without `ws_roles`
+  (notification-service `PrincipalIds.firmOrNull`/`firmOf`; the `FlagConfig` firm targeting of billing, compliance,
+  conversation, insights, practice and work; document-service `firm/access.py` flag check) and confirm that its
+  `ACTIVE_FIRM` decisions answer `not_found` for it (audit-service `AuditController`, insights `FirmPermissions`, the
+  record controllers); a service deciding workspace records uses `Subjects.ofVerified` with a membership source. Exchanged tokens (PV11) carry no `ws`; AC05's custodian exchange adds `ws` = the
   managed taxpayer's workspace (seam noted in `TokenExchange.kt`).
 - **`ws` is a claim, not proof.** Every service authorizes on `sub` (audits on `act`); until AC04 `ws` is informational
   outside the firm rules, which already check membership (`FirmFacts.inactiveMembers`). A service that decides on `ws`

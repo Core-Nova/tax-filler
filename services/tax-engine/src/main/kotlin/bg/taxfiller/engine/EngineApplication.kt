@@ -1,6 +1,7 @@
 package bg.taxfiller.engine
 
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.CarryOverMap
 import bg.taxfiller.engine.rules.DeadlinePack
 import bg.taxfiller.jurisdiction.CountryCode
 import bg.taxfiller.jurisdiction.JurisdictionErrorCodes
@@ -47,6 +48,7 @@ class RulePacks {
     private val documentRules = ConcurrentHashMap<JurisdictionKey, DocumentRules>()
     private val checksums = ConcurrentHashMap<JurisdictionKey, String>()
     private val deadlinePacks = ConcurrentHashMap<JurisdictionKey, DeadlinePack>()
+    private val carryOverMaps = ConcurrentHashMap<JurisdictionKey, CarryOverMap>()
 
     /** The countries that have at least one pack on the classpath, read once. */
     private val countries: Set<CountryCode> by lazy { keys().map { it.country }.toSet() }
@@ -132,6 +134,16 @@ class RulePacks {
         }
     }
 
+    /**
+     * The carry-over map of a year (`carryover.yaml`, CY08): which answers of the year before may prefill this year's.
+     * A year without a pack is 404 `tax_year_not_supported`; a pack without the file is 404 `carryover_not_defined`.
+     */
+    fun carryOver(key: JurisdictionKey): CarryOverMap {
+        val questions = pack(key)
+        if (!CarryOverMap.exists(key)) throw NotFoundException("carryover_not_defined")
+        return carryOverMaps.computeIfAbsent(key) { CarryOverMap.load(it, questions) }
+    }
+
     fun interview(year: Int): Interview = interview(PackPaths.of(year))
 
     fun interview(key: JurisdictionKey): Interview = cache.computeIfAbsent(key) { Interview(pack(it), checksum(it)) }
@@ -163,6 +175,7 @@ class RulePacks {
         interview(key)
         documents(key)
         if (DeadlinePack.exists(key)) deadlines(key)
+        if (CarryOverMap.exists(key)) carryOver(key)
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }

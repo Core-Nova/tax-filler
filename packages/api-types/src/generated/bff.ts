@@ -310,6 +310,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jurisdictions/{country}/{year}/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The country wording of the screens of a jurisdiction (CY18)
+         * @description tax-engine `GET /v1/{country}/{year}/ui`, called with the caller's own token and passed on unchanged: the `ui`
+         *     messages of the pack (the tax authority's name, the personal number's name, the form numbers), per language, then
+         *     key. The client shows them instead of words of its own; an empty `messages` leaves the client's words. 404
+         *     `jurisdiction_not_found` for a country or year that is not one, or the engine's `jurisdiction_not_supported`.
+         */
+        get: operations["getJurisdictionUi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases": {
         parameters: {
             query?: never;
@@ -2492,7 +2515,7 @@ export interface components {
          *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified" | "grant_country_mismatch" | "slot_limit_reached" | "jurisdiction_not_open" | "tier_required" | "workspace_mismatch";
         /** @description A 403 from the permission check, or the BFF's own CSRF refusal */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["ForbiddenCode"];
@@ -2802,6 +2825,18 @@ export interface components {
             opensAt?: string | null;
             /** Format: date-time */
             closesAt?: string | null;
+        };
+        PackUi: {
+            /** @example BG */
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** @description language, then key (`details.pid`) to text */
+            messages: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         Jurisdictions: {
             jurisdictions: components["schemas"]["PackJurisdiction"][];
@@ -3978,6 +4013,33 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getJurisdictionUi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                country: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wording */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackUi"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     listCases: {

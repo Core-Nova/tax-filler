@@ -19,6 +19,8 @@ class Messages2026 private constructor(
         val templates: Map<String, Text>,
         /** The texts of the printed return (CY15); read by the form printer, not by the calculator. */
         val pdf: Map<String, Text> = emptyMap(),
+        /** The country wording of the app's screens (CY18); served by the engine as it is, not read here. */
+        val ui: Map<String, Any> = emptyMap(),
     )
 
     /** Reads messages files. */

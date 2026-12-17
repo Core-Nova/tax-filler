@@ -41,7 +41,7 @@
     },
     "relationships": {
       "type": "object",
-      "required": ["owner", "delegate", "member", "contact"],
+      "required": ["owner", "delegate", "member", "contact", "custodian", "workspace", "everyone"],
       "additionalProperties": false,
       "properties": {
         "owner": { "$ref": "#/$defs/bundle" },
@@ -50,7 +50,10 @@
           "required": ["scopes"]
         },
         "member": { "$ref": "#/$defs/bundle" },
-        "contact": { "$ref": "#/$defs/bundle" }
+        "contact": { "$ref": "#/$defs/bundle" },
+        "custodian": { "$ref": "#/$defs/bundle" },
+        "workspace": { "$ref": "#/$defs/bundle" },
+        "everyone": { "$ref": "#/$defs/bundle" }
       }
     },
     "serviceSets": {
@@ -97,7 +100,7 @@
       "required": ["description", "audience"],
       "properties": {
         "description": { "type": "string", "minLength": 1 },
-        "audience": { "enum": ["user", "staff", "firm", "portal"] },
+        "audience": { "enum": ["user", "staff", "firm", "portal", "workspace"] },
         "inPerson": { "type": "boolean", "default": false }
       }
     },

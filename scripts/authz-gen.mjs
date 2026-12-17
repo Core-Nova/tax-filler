@@ -117,8 +117,11 @@ export function validateCatalogue(cat) {
     problems.push('staffClients must be a non-empty list of client ids');
   }
   const rels = cat.relationships;
-  if (!rels.owner || !rels.delegate?.scopes || !rels.member || !rels.contact) {
-    problems.push('relationships need owner, delegate (with scopes), member and contact');
+  const needed = ['owner', 'member', 'contact', 'custodian', 'workspace', 'everyone'];
+  if (!rels.delegate?.scopes || needed.some((name) => !rels[name])) {
+    problems.push(
+      'relationships need owner, delegate (with scopes), member, contact, custodian, workspace and everyone',
+    );
   }
   return problems.concat(descriptionProblems(cat));
 }
@@ -174,13 +177,14 @@ function ktPermissions(cat) {
     .join('\n');
   return `/**
  * Who a permission is for: people acting on their own or a client's data, platform staff, members of a firm (on the
- * firm's records) or a client's portal contacts.
+ * firm's records), a client's portal contacts or accountants in a workspace (AC04).
  */
 enum class Audience {
     USER,
     STAFF,
     FIRM,
     PORTAL,
+    WORKSPACE,
 }
 
 /** Every permission of the catalogue. [inPerson]: only the owner in person (services are exempt). */
@@ -317,7 +321,10 @@ ${roleVals.join('\n')}
 ${byRole}        )
 }
 
-/** Bundles that follow from whose data it is (owner), a grant (delegate), firm membership or portal access. */
+/**
+ * Bundles that follow from whose data it is (owner), a grant (delegate), firm membership, portal access, custody of a
+ * managed taxpayer, one's own workspace or nothing at all (everyone, platform reference data).
+ */
 object Relationships {
 ${relVals.join('\n')}
     /** Grant scope to the permission a delegate gets from it. */
@@ -420,11 +427,12 @@ ${tsUnion('Condition', Object.keys(cat.conditions))}
 ${tsUnion('RoleName', Object.keys(cat.roles))}
 ${tsUnion('FirmRoleName', Object.keys(cat.firmRoles))}
 ${tsUnion('ServiceName', Object.keys(cat.serviceSets))}
+${tsUnion('RelationshipName', Object.keys(cat.relationships))}
 ${tsUnion('DenyReason', Object.keys(cat.denyReasons))}
 
 export interface PermissionInfo {
   readonly description: string;
-  readonly audience: 'user' | 'staff' | 'firm' | 'portal';
+  readonly audience: 'user' | 'staff' | 'firm' | 'portal' | 'workspace';
   /** Only the owner in person, never a delegate or staff (services are exempt). */
   readonly inPerson: boolean;
 }
@@ -477,7 +485,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = ${roles};
 /** Firm roles (token \`ws_roles\`) and their bundles, in the order a member's roles are tried. */
 export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = ${firmRoles};
 
-export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate' | 'member' | 'contact', Bundle>> = ${rels};
+export const RELATIONSHIPS: Readonly<Record<RelationshipName, Bundle>> = ${rels};
 
 /** Grant scope to the permission a delegate gets from it. */
 export const DELEGATE_SCOPES: Readonly<Record<string, Permission>> = ${JSON.stringify(cat.relationships.delegate.scopes)};

@@ -76,3 +76,15 @@ The others need a change of a service or a contract before a real second country
    code. `DOCSCAN_PACKS` is a single root.
 9. **filing-service, the BFF and the client were not exercised** with XT (outside CY21; filing's details are still the
    BG columns until CY10).
+
+## Year inheritance (CY08)
+
+A later year of a country can be authored as an overlay on an earlier one (`extends: <CC>/<year>` in
+`rulepacks/<CC>/<year>/overlay/pack.yaml`; `pnpm rulepacks:flatten` writes the flat bundle the services read; rules in
+[tax-engine's README](../services/tax-engine/README.md#year-inheritance-and-carry-over-cy08)). The test pack XT/2027
+(tax-engine's test resources) extends XT/2026 and carries a `carryover.yaml`. Left as they are:
+
+- The XT adapter still serves 2026 only, so XT/2027 is loaded and checked at start but not registered or served over
+  HTTP; the engine tests read it directly. A real new year needs its adapter's `taxYears` widened as well.
+- Scanner templates are inherited as they are; nothing checks their `validYears` against the pack's year (XT/2027 repeats
+  its one template to add 2027). A check in `rulepacks:check` or document-service would catch a forgotten one.

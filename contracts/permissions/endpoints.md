@@ -103,6 +103,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/auth/password-reset/confirm` | none (anonymous: the reset link token is the proof) | not compared |
 | GET | `/api/v1/me` | none (the caller's own session (who is signed in, CSRF token); no stored user data) | not compared |
 | GET | `/api/v1/jurisdictions` | none (rule pack data (countries, years, currency); no user data. A session is needed, no permission) | not compared |
+| GET | `/api/v1/jurisdictions/{country}/{year}/ui` | none (rule pack data (texts); no user data. A session is needed, no permission) | not compared |
 | GET | `/api/v1/cases` | `case.read` | not compared |
 | POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}` | `case.read` | not compared |
@@ -636,6 +637,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{country}/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/pack` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/ui` | none (rule pack data (texts); no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/carryover` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/interview/next` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/interview/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{year}/questions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |

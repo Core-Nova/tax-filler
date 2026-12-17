@@ -13,11 +13,11 @@ agree; the BFF and document-service do not use the decision function yet.
 
 | Section | Meaning |
 | --- | --- |
-| `permissions` | `<resource>.<action>` keys with a one-line description, an `audience` (`user`, `staff`, `firm` for members of the firm that owns the record, `portal` for a client's portal contacts) and `inPerson`. An in-person permission is held only by the owner acting without a delegate (approve, submit, delete or export the account, create a grant, reveal personal identifiers). Services in `serviceSets` are not people and are exempt. |
-| `conditions` | Closed list of extra checks a bundle may attach to one permission: `secondApprover`, `breakGlass` (support reads user data only in a recorded break-glass session, read only), `ownGrant`. |
+| `permissions` | `<resource>.<action>` keys with a one-line description, an `audience` (`user`, `staff`, `firm` for members of the firm that owns the record, `portal` for a client's portal contacts, `workspace` for accountants in their own workspace or as custodian, AC04) and `inPerson`. An in-person permission is held only by the owner acting without a delegate (approve, submit, delete or export the account, create a grant, reveal personal identifiers). Services in `serviceSets` are not people and are exempt. |
+| `conditions` | Closed list of extra checks a bundle may attach to one permission: `secondApprover`, `breakGlass` (support reads user data only in a recorded break-glass session, read only), `ownGrant`, `slotAvailable` and `tierAccountant` (AC04). `jurisdictionOpen` is attached to no bundle: like `case_locked` it holds for `case.create` and `jurisdiction.pack.read` on every relationship but staff. |
 | `roles` | Exactly the role names of `Role` in [libs/security](../../libs/security/README.md) `Principal.kt` (a Kotlin test fails when they differ). User roles grant nothing by themselves; their data access comes from the relationships. Staff roles list their permissions; a `conditional` permission is held only while its condition holds. |
 | `firmRoles` | Roles held in the active firm (token `ws_roles`): `partner`, `accountant`, `assistant`, `reception`, `read-only`, each with its bundle. Not the platform `roles`. See [Firms](#firms). |
-| `relationships` | `member`: an active member of the record's firm, with the bundle of each firm role. `contact`: a client's portal contact, with the rights the firm gave them. `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke and use (`grant.use`, the token exchange) only the grant it acts under (`ownGrant`). The grant's tax years still apply. |
+| `relationships` | `member`: an active member of the record's firm, with the bundle of each firm role. `contact`: a client's portal contact, with the rights the firm gave them. `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke and use (`grant.use`, the token exchange) only the grant it acts under (`ownGrant`). The grant's tax years and countries still apply. `custodian`, `workspace`, `everyone`: see [Workspaces and custody](#workspaces-and-custody). |
 | `serviceSets` | What a service may do with its own client token. No such client is registered in identity-service yet: `clientId` is the planned id (`taxfiller-<service>`) and `registered: false`. |
 | `denyReasons` | Closed list of reason codes for a refused request (`workflow: true`: returned by a record's state machine guard, such as `reviewer_must_differ`, or by a service's own check, such as identity's `accountant_not_verified`; never by the decision function) (`audit_unavailable`, a 503, is not one). A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
 
@@ -44,22 +44,59 @@ answered 404 (with the record's own code, such as `case_not_found`), every other
 
 1. **Relationships** the subject has to the resource, in this order: `service` (a service token whose name is a
    `serviceSets` key; nothing else counts for it), `owner` (person, no actor, `sub` = resource owner), `delegate` (actor
-   present, `sub` = resource owner, a grant present; with an actor nothing else counts), `staff` (person, no actor, one
-   candidate per staff role held, in catalogue order). The first candidate whose bundle holds the permission (plainly or
-   conditionally) is used, so a staff member who owns the record acts as owner for user permissions. No candidate at all:
-   `staff_role_required` for a staff permission asked by a person, `not_found` otherwise.
+   present, `sub` = resource owner, a grant present), or `custodian` (actor present, no grant, see
+   [Workspaces and custody](#workspaces-and-custody)); with an actor only these and `everyone` count), `workspace`
+   (person in person in their own workspace), `staff` (person, no actor, one candidate per staff role held, in catalogue
+   order), `everyone` (any person, platform records only). The first candidate whose bundle holds the permission
+   (plainly or conditionally) is used, so a staff member who owns the record acts as owner for user permissions. No
+   candidate at all: `staff_role_required` for a staff permission asked by a person, `tier_required` for a workspace
+   permission asked on the personal tier, `not_found` otherwise.
 2. **No candidate holds the permission**: an in-person permission asked with an actor or by staff →
-   `owner_in_person_required`; a staff permission asked by a person → `staff_role_required`; otherwise (and always for
-   services) `permission_missing`. A delegate holds the permissions its grant scopes map to (`relationships.delegate.scopes`).
+   `owner_in_person_required`; a staff permission asked by a person → `staff_role_required`; a workspace permission
+   asked on the personal tier (first candidate not staff) → `tier_required`; otherwise (and always for services)
+   `permission_missing`. A delegate holds the permissions its grant scopes map to (`relationships.delegate.scopes`).
 3. **Conditions** of the chosen candidate: delegate grant revoked (id in the context's revoked set) or ended
    (`now` ≥ `expiresAt`; no end means open) → `grant_expired`; resource tax year set and not in the grant years →
    `grant_year_mismatch`; staff session without `otp` or `mfa` in `amr` → `second_factor_required`; staff session whose token was not
    issued to a `staffClients` client (`azp`, today only `taxfiller-admin`) → `staff_client_required`; `breakGlass` without
    a ticket, or with a session opened for another user than the record's owner → `break_glass_required`; `ownGrant` (delegate `grant.revoke`, `grant.use`) on a grant other than its own (resource id ≠
    grant id) → `permission_missing`; `case.write`, `document.upload` or `filing.prepare` on a locked resource →
-   `case_locked` (for every relationship, services included).
+   `case_locked` (for every relationship, services included). AC04 adds, in this order: a grant whose `countries` do
+   not hold the record's `country` → `grant_country_mismatch` (after `grant_expired`, before the year); a custodian
+   whose `ws` is not the record's workspace → `workspace_mismatch` (after `member_inactive`); `case.create` or
+   `jurisdiction.pack.read` on a record whose jurisdiction is not open → `jurisdiction_not_open` (any relationship but
+   staff; after the staff client check, before the conditional entries); `tierAccountant` → `tier_required`;
+   `slotAvailable` → `slot_limit_reached`.
 4. **Allow** with the relationship and bundle name (`owner`, `delegate`, the role name or the service name).
    `secondApprover` allows with `needsSecondApprover: true`; the caller runs the approval workflow.
+
+## Workspaces and custody
+
+Phase AC (design doc tab "Countries, years & accounts", section Auth). The resource may carry `country` (its
+jurisdiction), `workspace` (the workspace that holds it: a managed taxpayer's records name the custodian workspace,
+the workspace's own records, such as its clients and slots, name the workspace itself) and `jurisdictionOpen` (the pack
+registry's answer for its country and year; missing is closed). The subject carries `tier`, the acting person's
+account tier (`tier`, or `act.tier` on an exchanged token; missing reads as personal). The context may carry `slots`
+(`used`, `limit`, `held`: the workspace's client slots for the season and whether the taxpayer already holds one;
+missing refuses `slotAvailable`). Services supply all of these; none is read from another service per request.
+
+1. **custodian**: an exchanged token (actor present) **without** a grant, with `ws`, whose `sub` is the record's
+   owner (the managed taxpayer) on a record held by a workspace. Bundle: the delegate's case and document permissions,
+   `case.create` (`slotAvailable`) and `client.archive`, `workspace.read`, `slots.read` (`tierAccountant`); never the
+   in-person ones (the client approves by a one-time link, AC07). Its `ws` must be the record's workspace, else
+   `workspace_mismatch`. Another taxpayer's record (another `sub`) has no relationship: `not_found`.
+2. **workspace**: a person in person whose `ws` has **no** `ws_roles` (their own workspace, AC03; a firm's `ws` always
+   has roles, so it is never taken for one) and equals the record's workspace. Bundle: `workspace.read`,
+   `workspace.manage`, `client.create`, `client.archive`, `client.invite`, `slots.read`, all `tierAccountant`. It
+   holds no case permission: a client's case is worked on only through the custodian token, one taxpayer at a time.
+3. **everyone**: any person, only on platform records (no owner, firm or workspace), tried last. Bundle:
+   `jurisdiction.pack.read` (open packs; `ADMIN` reads drafts through the staff relationship).
+4. A person without any relationship asking a `workspace` permission on the personal tier → `tier_required` (not
+   `not_found`: nothing about the record is revealed). Another workspace's records → `not_found`.
+5. A delegate holds `case.create` only with the grant scope `case:create` (planned with AC05; not yet in
+   `Scopes.ALL_DELEGABLE`, so no invitation can name it) and then needs `slotAvailable`.
+6. `ws` is a claim, not proof. A service deciding workspace or custodian records passes a `ws` without roles only after
+   `WorkspaceClaims.verified` (Kotlin `Subjects.ofVerified(principal, membership)`).
 
 ## Firms
 
@@ -89,14 +126,16 @@ ISO-8601 strings, grant scopes quoted), so any YAML 1.1 or 1.2 loader reads it t
 | Key | Shape |
 | --- | --- |
 | `version` | `1` |
-| `context` | Defaults for every case: `now` (ISO-8601 instant), `revokedGrants` (grant ids), `inactiveMembers` (subs), `restrictedClients` (client id → subs), `portalAccess` (contact sub → client id → permission keys). |
-| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `ws` and `wsRoles` (optional: active firm and firm roles), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional), `amr`, `azp` (optional), `breakGlassTicket` and `breakGlassSubject` (optional: the support ticket of an open break-glass session and the user it was opened for). |
-| `resources` | Map of name → `type`, `id`, `owner` (absent: platform record), `taxYear` (optional), `locked` (default false), `firm` and `client` (optional: a firm record). |
+| `context` | Defaults for every case: `now` (ISO-8601 instant), `revokedGrants` (grant ids), `inactiveMembers` (subs), `restrictedClients` (client id → subs), `portalAccess` (contact sub → client id → permission keys), `slots` (optional: `used`, `limit`, `held`). |
+| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `ws` and `wsRoles` (optional: active firm and firm roles, or without roles an own or custodian workspace), `tier` (optional: the acting person's tier), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional, `countries` optional, default `[BG]`), `amr`, `azp` (optional), `breakGlassTicket` and `breakGlassSubject` (optional: the support ticket of an open break-glass session and the user it was opened for). |
+| `resources` | Map of name → `type`, `id`, `owner` (absent: platform record), `taxYear` (optional), `locked` (default false), `firm` and `client` (optional: a firm record), `country`, `workspace` (optional) and `jurisdictionOpen` (default false). |
 | `cases` | List of `name` (unique), `subject` and `resource` (names from the maps above), `permission` (catalogue key), `context` (optional; each field it names replaces the default), `expect`: `{decision: allow, relationship: owner\|delegate\|staff\|service, bundle, needsSecondApprover (default false)}` or `{decision: deny, reason: <denyReasons key>}`. |
 
 Unknown keys are an error. The Kotlin runner (`PolicyVectorsTest`) also fails when the file stops covering every deny
 reason except the workflow ones, every relationship, every firm role, every in-person permission asked with an actor, a locked case, a second-approver allow and
-every service set; add a case when the catalogue grows.
+every service set; add a case when the catalogue grows. The AC04 cases include the cross-client attempts (a custodian
+token of workspace A on a client of workspace B, a custodian of client A on client A2 and on another workspace's
+client, a BG grant on a DE case, an accountant reading another workspace).
 
 ## Decision records
 

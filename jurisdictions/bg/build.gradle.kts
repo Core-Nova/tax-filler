@@ -19,7 +19,11 @@ dependencies {
 // The tests read the real BG packs. They live in tax-engine's resources until the pack registry (CY07) publishes them as
 // bundles; they are copied in as test resources only, so this module never depends on the service.
 tasks.processTestResources {
-    from(rootProject.file("services/tax-engine/src/main/resources")) { include("rulepacks/BG/**") }
+    // CY08: only flat bundles, never the overlay/ a later year is authored in
+    from(rootProject.file("services/tax-engine/src/main/resources")) {
+        include("rulepacks/BG/**")
+        exclude("rulepacks/*/*/overlay/**")
+    }
 }
 
 // The printed form's visual baseline (CY15, moved from submission-service). Regenerate it after an intended layout change:

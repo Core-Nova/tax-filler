@@ -1,0 +1,6 @@
+# XT/2027 raises the flat rate (fictional). Parameters are merged by name; estimate.band_percent is inherited.
+parameters:
+  tax.rate:
+    value: '0.12'
+    legalRef: 'XT Income Tax Act, s. 1 as amended for 2027 (fictional)'
+    provisional: false

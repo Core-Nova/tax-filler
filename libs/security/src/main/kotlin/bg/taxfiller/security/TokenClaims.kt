@@ -20,11 +20,24 @@ object TokenClaims {
     /** The roles held in the active firm: firm role keys, or `contact` for a portal contact (AX04). */
     const val WS_ROLES = "ws_roles"
 
+    /** The account tier of the person (AC02): `personal` or `accountant`; on an exchanged token it is in `act`. */
+    const val TIER = "tier"
+
     /** Break-glass session (PV13): `{id, ticket, sub}`. */
     const val BREAK_GLASS = "bg"
 
     /** `act.sub`: the person acting for the subject, or null for an ordinary token. */
     fun actor(act: Any?): String? = (act as? Map<*, *>)?.get("sub") as? String
+
+    /**
+     * The acting person's tier: `act.tier` on an exchanged token (its own `tier` would be the client's), else `tier`.
+     * Blank or missing is null (read as personal).
+     */
+    fun tier(claims: Map<String, Any?>): String? {
+        val act = claims["act"] as? Map<*, *>
+        val raw = if (act != null) act[TIER] else claims[TIER]
+        return (raw as? String)?.takeIf(String::isNotBlank)
+    }
 
     /** `roles`: a list of names; names the catalogue does not know are dropped. */
     fun roles(raw: Any?): Set<Role> =
@@ -94,6 +107,7 @@ object TokenClaims {
             breakGlass = breakGlass(claims[BREAK_GLASS]),
             ws = (claims[WS] as? String)?.takeIf(String::isNotBlank),
             wsRoles = if ((claims[WS] as? String).isNullOrBlank()) emptySet() else wsRoles(claims[WS_ROLES]),
+            tier = tier(claims),
         )
 
     /** The `bg` claim, or null when it is missing or any of its parts is not a non-blank string. */

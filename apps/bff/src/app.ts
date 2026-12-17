@@ -41,6 +41,7 @@ import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
+import type { PackUiService } from './services/packUi.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
 import { tierOf } from './services/tierClaims.js';
@@ -84,6 +85,8 @@ export interface Deps {
   corrections?: CorrectionService;
   /** The jurisdictions a person may start a return in (CY17); when absent `/api/v1/jurisdictions` does not exist. */
   jurisdictions?: JurisdictionsService;
+  /** The country wording of a pack's screens (CY18); when absent `/api/v1/jurisdictions/:country/:year/ui` does not exist. */
+  packUi?: PackUiService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
@@ -316,7 +319,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);
   if (deps.caseHistory) registerCaseHistoryRoutes(app, deps.caseHistory);
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
-  if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions);
+  if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
   if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);
   if (deps.account) {

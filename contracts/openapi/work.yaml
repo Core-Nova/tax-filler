@@ -3236,6 +3236,11 @@ components:
         - partner_only
         - reviewer_must_differ
         - accountant_not_verified
+        - grant_country_mismatch
+        - slot_limit_reached
+        - jurisdiction_not_open
+        - tier_required
+        - workspace_mismatch
     DenyProblem:
       description: A 403 from the permission check or a guard
       allOf:

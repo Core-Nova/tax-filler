@@ -480,6 +480,31 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/jurisdictions/{country}/{year}/ui:
+    get:
+      tags: [cases]
+      operationId: getJurisdictionUi
+      summary: The country wording of the screens of a jurisdiction (CY18)
+      description: |-
+        tax-engine `GET /v1/{country}/{year}/ui`, called with the caller's own token and passed on unchanged: the `ui`
+        messages of the pack (the tax authority's name, the personal number's name, the form numbers), per language, then
+        key. The client shows them instead of words of its own; an empty `messages` leaves the client's words. 404
+        `jurisdiction_not_found` for a country or year that is not one, or the engine's `jurisdiction_not_supported`.
+      x-permission: none
+      x-permission-reason: 'rule pack data (texts); no user data. A session is needed, no permission'
+      parameters:
+        - { name: country, in: path, required: true, schema: { type: string, pattern: '^[A-Z]{2}$' } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The wording
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackUi' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/cases:
     post:
       tags: [cases]
@@ -3674,7 +3699,7 @@ components:
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
         record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified, grant_country_mismatch, slot_limit_reached, jurisdiction_not_open, tier_required, workspace_mismatch]
     DenyProblem:
       description: A 403 from the permission check, or the BFF's own CSRF refusal
       allOf:
@@ -4007,6 +4032,19 @@ components:
         filingDeadline: { type: [string, 'null'], format: date }
         opensAt: { type: [string, 'null'], format: date-time }
         closesAt: { type: [string, 'null'], format: date-time }
+    PackUi:
+      type: object
+      required: [country, taxYear, packVersion, messages]
+      properties:
+        country: { type: string, examples: [BG] }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        messages:
+          type: object
+          description: language, then key (`details.pid`) to text
+          additionalProperties:
+            type: object
+            additionalProperties: { type: string }
     Jurisdictions:
       type: object
       required: [jurisdictions, default]

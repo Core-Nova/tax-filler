@@ -137,6 +137,9 @@ class DecisionAuditTest {
                 "mail.read",
                 "report.read",
                 "portal.read",
+                "jurisdiction.pack.read",
+                "workspace.read",
+                "slots.read",
             )
     }
 

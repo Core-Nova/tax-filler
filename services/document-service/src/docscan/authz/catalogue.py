@@ -61,6 +61,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="user",
         in_person=True,
     ),
+    "case.create": Permission(
+        key="case.create",
+        description="Open a new tax case for a taxpayer in an open country and year",
+        audience="user",
+        in_person=False,
+    ),
     "document.read": Permission(
         key="document.read",
         description="Read uploaded documents, their pages and scan results",
@@ -209,6 +215,48 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         key="audit.read.all",
         description="Read the audit trail of every user",
         audience="staff",
+        in_person=False,
+    ),
+    "jurisdiction.pack.read": Permission(
+        key="jurisdiction.pack.read",
+        description="Read a country's rule pack for a tax year (open packs; drafts for admins)",
+        audience="user",
+        in_person=False,
+    ),
+    "workspace.read": Permission(
+        key="workspace.read",
+        description="See the workspace, its clients and its settings",
+        audience="workspace",
+        in_person=False,
+    ),
+    "workspace.manage": Permission(
+        key="workspace.manage",
+        description="Change the workspace's name and settings",
+        audience="workspace",
+        in_person=False,
+    ),
+    "client.create": Permission(
+        key="client.create",
+        description="Add a managed taxpayer (a client without an account) to the workspace",
+        audience="workspace",
+        in_person=False,
+    ),
+    "client.archive": Permission(
+        key="client.archive",
+        description="Archive a client of the workspace or take an archived one back",
+        audience="workspace",
+        in_person=False,
+    ),
+    "client.invite": Permission(
+        key="client.invite",
+        description="Invite a client to give the workspace a grant to their own account",
+        audience="workspace",
+        in_person=False,
+    ),
+    "slots.read": Permission(
+        key="slots.read",
+        description="See the workspace's client slots for a season and how many are used",
+        audience="workspace",
         in_person=False,
     ),
     "firm.read": Permission(
@@ -439,6 +487,9 @@ CONDITIONS: Final[dict[str, str]] = {
     "secondApprover": "A second staff member approves before the action takes effect",
     "breakGlass": "Only in a recorded break-glass session for the record's owner, read only",
     "ownGrant": "Only on the grant the caller's delegated token was exchanged under",
+    "slotAvailable": "A free client slot for the season, or the client already holds one",
+    "tierAccountant": "The acting person has the accountant tier (`tier`, `act.tier` if exchanged)",
+    "jurisdictionOpen": "The country and year are open (case.create, pack reads; staff exempt)",
 }
 
 ROLES: Final[dict[str, Bundle]] = {
@@ -459,7 +510,7 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "usage.read", "audit.read.all", "breakglass.approve"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "usage.read", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(
@@ -503,13 +554,13 @@ FIRM_ROLES: Final[dict[str, Bundle]] = {
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
-        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own", "firm.create", "firm.join"}),
+        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "case.create", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own", "firm.create", "firm.join", "jurisdiction.pack.read"}),
         conditional={},
     ),
     "delegate": Bundle(
         description="The caller acts for the subject under a grant, within its scopes and tax years",
         permissions=frozenset({}),
-        conditional={"grant.revoke": "ownGrant", "grant.use": "ownGrant"},
+        conditional={"grant.revoke": "ownGrant", "grant.use": "ownGrant", "case.create": "slotAvailable"},
     ),
     "member": Bundle(
         description="An active member of the firm that owns the record, with their firm roles",
@@ -521,10 +572,26 @@ RELATIONSHIPS: Final[dict[str, Bundle]] = {
         permissions=frozenset({"portal.read", "portal.upload", "portal.approve", "portal.sign", "portal.pay", "portal.message", "portal.colleagues"}),
         conditional={},
     ),
+    "custodian": Bundle(
+        description="A workspace member acting for a managed taxpayer of the workspace (`ws`)",
+        permissions=frozenset({"case.read", "case.write", "document.read", "document.upload", "filing.prepare"}),
+        conditional={"case.create": "slotAvailable", "client.archive": "tierAccountant", "workspace.read": "tierAccountant", "slots.read": "tierAccountant"},
+    ),
+    "workspace": Bundle(
+        description="An accountant in person in their own workspace (`ws` without `ws_roles`)",
+        permissions=frozenset({}),
+        conditional={"workspace.read": "tierAccountant", "workspace.manage": "tierAccountant", "client.create": "tierAccountant", "client.archive": "tierAccountant", "client.invite": "tierAccountant", "slots.read": "tierAccountant"},
+    ),
+    "everyone": Bundle(
+        description="Any signed-in person, for platform reference data (open jurisdiction packs)",
+        permissions=frozenset({"jurisdiction.pack.read"}),
+        conditional={},
+    ),
 }
 
 DELEGATE_SCOPES: Final[dict[str, str]] = {
     "case:read": "case.read",
+    "case:create": "case.create",
     "case:write": "case.write",
     "documents:read": "document.read",
     "documents:write": "document.upload",
@@ -572,6 +639,11 @@ DENY_REASONS: Final[dict[str, str]] = {
     "partner_only": "Only a partner of the firm holds the permission",
     "reviewer_must_differ": "The reviewer of a job must be someone other than its preparer",
     "accountant_not_verified": "The caller has no verified accountant profile (checked by identity-service)",
+    "grant_country_mismatch": "The grant does not cover the country of the record",
+    "slot_limit_reached": "Every client slot of the workspace for the season is in use",
+    "jurisdiction_not_open": "The country and year are not open (draft, retired, closed or switched off)",
+    "tier_required": "The action needs the accountant tier and the account is personal",
+    "workspace_mismatch": "The token's workspace is not the workspace in custody of the taxpayer",
 }
 
 # Deny reasons returned by a record's state machine guard, never by the decision function.

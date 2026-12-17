@@ -28,8 +28,12 @@ object PackChecksum {
         return of(files)
     }
 
-    /** Files that belong to the pack itself: the pack folder's own files, not `history/` and not `CHANGELOG.md` (PV17). */
-    internal fun isPackFile(name: String): Boolean = !name.startsWith("history/") && name != "CHANGELOG.md"
+    /**
+     * Files that belong to the pack itself: the pack folder's own files, not `history/` and not `CHANGELOG.md` (PV17), and
+     * not `overlay/` (CY08: what a pack that extends another changes, authored there; the files beside it are the flat
+     * bundle generated from it, the only thing the runtime and the checksum see).
+     */
+    internal fun isPackFile(name: String): Boolean = !name.startsWith("history/") && !name.startsWith("overlay/") && name != "CHANGELOG.md"
 
     /** Checksum of named files; the order of [files] does not matter. */
     fun of(files: List<Pair<String, ByteArray>>): String {

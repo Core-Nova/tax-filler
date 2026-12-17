@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { TAX_YEAR } from '../../../api/client';
 import type { MessageKey } from '../../../i18n/messages';
 import { attempt } from '../api/attempt';
 import {
@@ -23,6 +22,15 @@ export function useDelegationManager(now: () => Date = () => new Date()) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [defaultYear, setDefaultYear] = useState<number | undefined>(undefined);
+  // the newest tax year the registry offers; the calendar year while it cannot be read
+  const taxYear = defaultYear ?? now().getFullYear();
+  useEffect(() => {
+    api
+      .jurisdictions()
+      .then((j) => setDefaultYear(j.default?.taxYear))
+      .catch(() => undefined);
+  }, [api]);
 
   const finish = useCallback(
     (done: MessageKey) => {
@@ -37,8 +45,8 @@ export function useDelegationManager(now: () => Date = () => new Date()) {
     setNotice(null);
     setErrorCode(null);
     setErrors({});
-    setForm(emptyInviteForm(dayOf(now()), TAX_YEAR));
-  }, [now]);
+    setForm(emptyInviteForm(dayOf(now()), taxYear));
+  }, [now, taxYear]);
 
   const submit = useCallback(async () => {
     if (!form) return;
@@ -82,6 +90,7 @@ export function useDelegationManager(now: () => Date = () => new Date()) {
     state,
     reload,
     form,
+    taxYear,
     errors,
     confirming,
     busy,

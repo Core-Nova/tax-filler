@@ -326,6 +326,69 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
         '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/ui:
+    get:
+      tags: [interview]
+      operationId: getPackUi
+      summary: The country wording of the app's screens (the pack's ui messages)
+      description: |
+        The `ui` section of the jurisdiction's `messages.yaml` (CY18): the tax authority's name, the personal number's
+        name, the form numbers and the like, which the client shows instead of words of its own, per language, then key
+        (`details.pid`). A pack without the section answers an empty `messages` and the client keeps its own words.
+      x-permission: none
+      x-permission-reason: 'rule pack data (texts); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The wording
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackUi' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/carryover:
+    post:
+      tags: [interview]
+      operationId: suggestCarryOver
+      summary: Prefill suggestions for this year from the answers of the year before (CY08)
+      description: |
+        The pack's `carryover.yaml` maps last year's question keys to this year's (copy under the same key, a rename,
+        or not carried). The caller sends the answers of the person's return for `fromYear` (the pack's `from`, the year
+        before) keyed by last year's keys; each listed answer that this year's question accepts (the check of
+        `interview/validate`) comes back as a suggestion under this year's key. The others are listed in `skipped` with
+        the reason only, never the value: `not_carried`, `not_answered` (null) or `invalid` (with the validation
+        `code`). Suggestions are not answers: the person confirms them in the interview. Stateless: nothing is stored
+        or logged. Not called by filing-service, the BFF or the client yet (a later item).
+        404 `carryover_not_defined` for a pack without a map; 422 `carryover_year_mismatch` when `fromYear` is not the
+        map's year.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CarryOverRequest' }
+      responses:
+        '200':
+          description: The suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarryOverResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`jurisdiction_not_supported`, `tax_year_not_supported` or `carryover_not_defined`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '422':
+          description: "`carryover_year_mismatch`: the answers are of another year than the map carries"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/{year}/interview/next:
     post:
       tags: [interview]
@@ -915,6 +978,19 @@ components:
           description: ISO 639-1 codes; the first is the pack's own language
           items: { type: string }
         filingDeadline: { type: [string, 'null'], format: date }
+    PackUi:
+      type: object
+      required: [country, taxYear, packVersion, messages]
+      properties:
+        country: { type: string, examples: [BG] }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        messages:
+          type: object
+          description: language, then key (`details.pid`) to text
+          additionalProperties:
+            type: object
+            additionalProperties: { type: string }
     Jurisdiction:
       type: object
       required: [country, taxYear, packVersion, packChecksum, status, currency, languages, filingDeadline, opensAt, closesAt]
@@ -1034,7 +1110,7 @@ components:
       description: |
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). Only the admin endpoints are checked here.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified, grant_country_mismatch, slot_limit_reached, jurisdiction_not_open, tier_required, workspace_mismatch]
     DenyProblem:
       description: A 403 from the permission check
       allOf:
@@ -1506,6 +1582,38 @@ components:
         view:
           type: [string, 'null']
           description: '`block` adds `page` to the step; any other value is ignored'
+    CarryOverRequest:
+      type: object
+      required: [fromYear]
+      properties:
+        fromYear: { type: integer, description: The tax year the answers are of; must be the map's `from` year }
+        answers:
+          type: object
+          additionalProperties: true
+          description: Last year's answers by last year's question key; JSON types as in `interview/next`
+    CarryOverSuggestion:
+      type: object
+      required: [key, fromKey]
+      properties:
+        key: { type: string, description: This year's question key }
+        value: { description: The suggested answer (last year's value; only `copy` exists) }
+        fromKey: { type: string, description: Last year's question key it comes from }
+    CarryOverSkip:
+      type: object
+      required: [fromKey, reason]
+      properties:
+        fromKey: { type: string }
+        reason: { type: string, enum: [not_carried, not_answered, invalid] }
+        code: { type: [string, 'null'], description: 'For `invalid`: the validation code of `interview/validate`' }
+    CarryOverResponse:
+      type: object
+      required: [from, packVersion, packChecksum, suggestions, skipped]
+      properties:
+        from: { type: string, description: 'The pack the answers come from, `<country>/<year>`', examples: [BG/2026] }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        suggestions: { type: array, items: { $ref: '#/components/schemas/CarryOverSuggestion' } }
+        skipped: { type: array, items: { $ref: '#/components/schemas/CarryOverSkip' } }
     ValidateRequest:
       type: object
       required: [key]

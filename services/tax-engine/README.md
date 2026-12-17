@@ -42,6 +42,42 @@ A pack version is reproducible: once released it is frozen and can be opened aga
 
 Code: `scripts/lib/rulepacks.mjs`, `scripts/rulepacks.mjs`, tests `scripts/rulepacks.test.mjs`.
 
+## Year inheritance and carry-over (CY08)
+
+A new year usually starts as last year's pack with a few changes. Such a pack says `extends: <country>/<year>` (same
+country, an earlier year) and is authored in `rulepacks/<country>/<year>/overlay/`: its own complete `pack.yaml` and only
+the files and entries that change. The files beside `overlay/` are its **flat bundle**, generated and committed:
+
+- `pnpm rulepacks:flatten [XT/2027 ...]` resolves the chain (the parent's own flat bundle, up to a pack without
+  `extends`) and writes the flat bundle; a cycle, another country, a later year or a missing parent is an error.
+  `pnpm rulepacks:check` fails when a flat bundle is not what its overlay and parent give (edit `overlay/`, never the
+  generated files, which say so in their first line), and `pnpm rulepacks:release` refuses one.
+- The runtime, the checksum (`packChecksum`), the released snapshots, the published bundles and the image see only flat
+  bundles: `overlay/` is not part of a pack (as `history/` and `CHANGELOG.md`), and `processResources` leaves it out.
+  A pack without `extends` is its own flat bundle, byte for byte, so its checksum does not change (BG/2026).
+- Merge rules (`scripts/lib/packflatten.mjs`): `pack.yaml` and `carryover.yaml` are never inherited. A file only the
+  parent has is kept as it is; a file only the overlay has is added; a file in both is merged key by key when it is one of
+  `questions.yaml` (`blocks`, `questions`, `outcomes` by `key`), `documents.yaml` (`documents` by `docType`, `fields` by
+  document type), `parameters.yaml` (`parameters` by `key`, or by name when written as a map), `messages.yaml` (each
+  section by key), `form.yaml` (`parts`, `appendices`, `attachments` by `id`) and `deadlines.yaml` (`deadlines` and
+  `penalties` by `key`, `obligations` by `serviceKey`, `corrections` by `returnRule`), and replaced whole otherwise
+  (`templates/...`). Any other top-level key is replaced whole. An entry is always replaced whole, never field by field
+  (a question's `when`, a text's languages); a new list entry is appended or placed with `$after: <id>` / `$before:
+  <id>`; `{ <id>: X, $remove: true }` in a list, `X: { $remove: true }` in a map and an overlay file holding only
+  `$remove: true` remove an entry or a file. YAML anchors do not cross files (an overlay cannot use its parent's
+  `*yesNo`); aliases come out expanded.
+- The test pack XT/2027 (`src/test/resources/rulepacks/XT/2027`, tests only) extends XT/2026 and proves it:
+  `FlatBundleTest`, `scripts/packflatten.test.mjs`.
+
+**Carry-over (`carryover.yaml`).** Which answers of the year before may prefill this year's: `from: <country>/<year - 1>`
+and `answers: { <last year's key>: <this year's key> | null | { to: <key>, transform: copy } }` (copy under the same key,
+a rename, or written down as not carried; a key not listed is not carried; `copy` is the only transform). Checked at
+start: every target is a question of the pack and the target of one answer only. `POST /v1/{country}/{year}/carryover`
+with `{ fromYear, answers }` answers `suggestions` (this year's key, value, last year's key) for the answers this year's
+question accepts, and `skipped` with the reason only (`not_carried`, `not_answered`, `invalid` with the validation
+code); 404 `carryover_not_defined`, 422 `carryover_year_mismatch`. Nothing is stored or logged. filing-service, the BFF
+and the client do not use it yet (a later item: prefill a new year's case from the last one).
+
 ## Run on macOS, Linux or Windows
 
 Port **8083**. Needs JDK 21 and PostgreSQL (`pnpm infra:up`; database `engine`, role `engine_svc`, created by the

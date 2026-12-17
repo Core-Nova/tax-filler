@@ -4,6 +4,14 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.0.18
+
+- `messages.yaml` gains the section `ui` (CY18): the words of the app's screens that name the country (the tax authority's
+  name, the name of the personal number, the numbers of the declaration forms 2005 and 2006), in both languages, which
+  tax-engine serves at `GET /v1/{country}/{year}/ui` and the client shows instead of words of its own. The wording is the
+  one the client already had. No question, number, form row or golden result changed; the version moves because the pack
+  checksum changes.
+
 ## 2026.0.17
 
 - `messages.yaml` gains the section `pdf` (CY15): the title, footer, page label, PDF document title and subject and the

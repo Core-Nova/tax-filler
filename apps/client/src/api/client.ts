@@ -9,6 +9,7 @@ import type {
   Consents,
   CreateDocument,
   Jurisdictions,
+  PackUi,
   LinkStart,
   Me as ApiMe,
   Problem,
@@ -45,9 +46,6 @@ import type { HomeData } from '../features/home/model/home';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
 import { SAVE_TIMEOUT_MS } from '../features/questionnaire/model/saveStatus';
 import { backoffDelay, newIdempotencyKey, parseRetryAfter, shouldRetry } from './retryPolicy';
-
-/** The tax year the app works on for now; the case is created for it on first use. */
-export const TAX_YEAR = 2026;
 
 export type Me = ApiMe;
 
@@ -239,6 +237,14 @@ export class Api {
   /** The countries and tax years the person may start a return in, and the registry's default (CY17). */
   jurisdictions(): Promise<Jurisdictions> {
     return this.request('GET', '/api/v1/jurisdictions');
+  }
+
+  /** The country wording of a jurisdiction's screens: the pack's `ui` messages by language, then key (CY18). */
+  packUi(country: string, taxYear: number): Promise<PackUi> {
+    return this.request(
+      'GET',
+      `/api/v1/jurisdictions/${encodeURIComponent(country)}/${taxYear}/ui`,
+    );
   }
 
   /**

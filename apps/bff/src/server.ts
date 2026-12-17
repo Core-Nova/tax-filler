@@ -18,6 +18,7 @@ import { HttpVersionClient } from './clients/version.js';
 import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpJurisdictionsClient } from './clients/jurisdictions.js';
+import { HttpPackUiClient } from './clients/packUi.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
 import { HttpCorrectionsClient } from './clients/corrections.js';
 import { HttpDocumentRequestClient } from './clients/documentRequests.js';
@@ -44,6 +45,7 @@ import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
 import { JurisdictionsService } from './services/jurisdictions.js';
+import { PackUiService } from './services/packUi.js';
 import { ApprovalService } from './services/approval.js';
 import { CaseHistoryService } from './services/caseHistory.js';
 import { CorrectionService } from './services/corrections.js';
@@ -200,6 +202,7 @@ const app = await buildApp({
     new HttpJurisdictionsClient(config.TAX_ENGINE_URL),
     config.JURISDICTIONS_TTL_SECONDS * 1000,
   ),
+  packUi: new PackUiService(new HttpPackUiClient(config.TAX_ENGINE_URL)),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,
     windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,

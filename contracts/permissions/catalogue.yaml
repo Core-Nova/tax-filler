@@ -5,12 +5,16 @@
 #
 #   permissions     `<resource>.<action>` (lower case, dots); description in one line;
 #                   audience user | staff | firm | portal; inPerson true: only the owner in person, never a
-#                   delegate or a staff member (services in serviceSets are not people and are exempt)
+#                   delegate or a staff member (services in serviceSets are not people and are exempt);
+#                   audience workspace: held in a workspace (an accountant's own, AC03) or for one of its managed
+#                   taxpayers (custodian), never by a personal account
 #   conditions      closed list of extra checks a bundle may attach to one permission
 #   roles           exactly the role names of `Role` in libs/security Principal.kt
 #   firmRoles       roles a person holds in the active firm (token `ws_roles`), each with its bundle (AX01)
 #   relationships   bundles that follow from whose data it is (owner), a grant (delegate), firm membership
-#                   (member: the bundle of the firm role) or portal access to a client (contact)
+#                   (member: the bundle of the firm role), portal access to a client (contact), custody of a
+#                   managed taxpayer (custodian), one's own workspace (workspace) or nothing at all (everyone:
+#                   platform reference data such as open jurisdiction packs) (AC04)
 #   serviceSets     what a service may do when it calls with its own client token
 #   staffClients    OAuth clients (`azp`) through which staff permissions may be used
 #   denyReasons     closed list of reason codes for a refused request (audit, logs and the 403 `code`);
@@ -32,6 +36,9 @@ permissions:
     description: Open a new tax case or abandon one
     audience: user
     inPerson: true
+  case.create:
+    description: Open a new tax case for a taxpayer in an open country and year
+    audience: user
   document.read:
     description: Read uploaded documents, their pages and scan results
     audience: user
@@ -116,6 +123,30 @@ permissions:
   audit.read.all:
     description: Read the audit trail of every user
     audience: staff
+  jurisdiction.pack.read:
+    description: Read a country's rule pack for a tax year (open packs; drafts for admins)
+    audience: user
+
+  # Accountant workspaces (phase AC). Held in one's own workspace (`ws`, accountant tier) or, for a managed
+  # taxpayer, as its custodian (an exchanged token with `ws` = the taxpayer's workspace).
+  workspace.read:
+    description: See the workspace, its clients and its settings
+    audience: workspace
+  workspace.manage:
+    description: Change the workspace's name and settings
+    audience: workspace
+  client.create:
+    description: Add a managed taxpayer (a client without an account) to the workspace
+    audience: workspace
+  client.archive:
+    description: Archive a client of the workspace or take an archived one back
+    audience: workspace
+  client.invite:
+    description: Invite a client to give the workspace a grant to their own account
+    audience: workspace
+  slots.read:
+    description: See the workspace's client slots for a season and how many are used
+    audience: workspace
 
   # Firm workspace (phase AX). Held through membership of the firm that owns the record (`ws` = record firm).
   firm.read:
@@ -239,6 +270,14 @@ conditions:
     description: Only in a recorded break-glass session for the record's owner, read only
   ownGrant:
     description: Only on the grant the caller's delegated token was exchanged under
+  slotAvailable:
+    description: A free client slot for the season, or the client already holds one
+  tierAccountant:
+    description: The acting person has the accountant tier (`tier`, `act.tier` if exchanged)
+  # Not attached to a bundle: holds for case.create and jurisdiction.pack.read on every relationship but staff
+  # (admins read draft packs), as case_locked does for writes.
+  jurisdictionOpen:
+    description: The country and year are open (case.create, pack reads; staff exempt)
 
 roles:
   TAX_USER:
@@ -259,7 +298,7 @@ roles:
   ADMIN:
     kind: staff
     description: Runs the platform (accounts, flags, rule packs)
-    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, usage.read, audit.read.all, breakglass.approve]
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, usage.read, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read]
     conditional:
       admin.rulepacks.publish: secondApprover
   ANALYST:
@@ -370,6 +409,7 @@ relationships:
       - case.write
       - case.personal.reveal
       - case.manage
+      - case.create
       - document.read
       - document.upload
       - filing.prepare
@@ -386,14 +426,17 @@ relationships:
       - audit.read.own
       - firm.create
       - firm.join
+      - jurisdiction.pack.read
   delegate:
     description: The caller acts for the subject under a grant, within its scopes and tax years
     permissions: []
     conditional:
       grant.revoke: ownGrant
       grant.use: ownGrant
+      case.create: slotAvailable
     scopes:
       case:read: case.read
+      case:create: case.create
       case:write: case.write
       documents:read: document.read
       documents:write: document.upload
@@ -411,6 +454,32 @@ relationships:
       - portal.pay
       - portal.message
       - portal.colleagues
+  custodian:
+    description: A workspace member acting for a managed taxpayer of the workspace (`ws`)
+    permissions:
+      - case.read
+      - case.write
+      - document.read
+      - document.upload
+      - filing.prepare
+    conditional:
+      case.create: slotAvailable
+      client.archive: tierAccountant
+      workspace.read: tierAccountant
+      slots.read: tierAccountant
+  workspace:
+    description: An accountant in person in their own workspace (`ws` without `ws_roles`)
+    permissions: []
+    conditional:
+      workspace.read: tierAccountant
+      workspace.manage: tierAccountant
+      client.create: tierAccountant
+      client.archive: tierAccountant
+      client.invite: tierAccountant
+      slots.read: tierAccountant
+  everyone:
+    description: Any signed-in person, for platform reference data (open jurisdiction packs)
+    permissions: [jurisdiction.pack.read]
 
 # No service client of these services is registered in identity-service yet (ClientsConfig.kt has
 # taxfiller-bff, taxfiller-admin, taxfiller-mobile, taxfiller-bff-service). The keys are the service
@@ -469,3 +538,13 @@ denyReasons:
   accountant_not_verified:
     description: The caller has no verified accountant profile (checked by identity-service)
     workflow: true
+  grant_country_mismatch:
+    description: The grant does not cover the country of the record
+  slot_limit_reached:
+    description: Every client slot of the workspace for the season is in use
+  jurisdiction_not_open:
+    description: The country and year are not open (draft, retired, closed or switched off)
+  tier_required:
+    description: The action needs the accountant tier and the account is personal
+  workspace_mismatch:
+    description: The token's workspace is not the workspace in custody of the taxpayer

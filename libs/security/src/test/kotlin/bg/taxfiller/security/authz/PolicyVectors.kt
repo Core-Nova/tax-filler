@@ -22,8 +22,25 @@ data class PolicyVector(
 @Suppress("UNCHECKED_CAST")
 object PolicyVectors {
     private val SUBJECT_KEYS =
-        setOf("sub", "actor", "roles", "grant", "amr", "azp", "breakGlassTicket", "breakGlassSubject", "service", "ws", "wsRoles")
-    private val RESOURCE_KEYS = setOf("type", "id", "owner", "taxYear", "locked", "firm", "client")
+        setOf(
+            "sub",
+            "actor",
+            "roles",
+            "grant",
+            "amr",
+            "azp",
+            "breakGlassTicket",
+            "breakGlassSubject",
+            "service",
+            "ws",
+            "wsRoles",
+            "tier",
+        )
+    private val RESOURCE_KEYS =
+        setOf("type", "id", "owner", "taxYear", "locked", "firm", "client", "country", "workspace", "jurisdictionOpen")
+    private val CONTEXT_KEYS = setOf("now", "revokedGrants", "inactiveMembers", "restrictedClients", "portalAccess", "slots")
+    private val GRANT_KEYS = setOf("id", "scopes", "taxYears", "expiresAt", "countries")
+    private val SLOT_KEYS = setOf("used", "limit", "held")
     private val CASE_KEYS = setOf("name", "subject", "permission", "resource", "context", "expect")
 
     /** The vectors file of the repository (the test task passes its folder as `permissions.dir`). */
@@ -63,16 +80,20 @@ object PolicyVectors {
             breakGlassSubject = raw["breakGlassSubject"] as String?,
             ws = raw["ws"] as String?,
             wsRoles = strings(raw["wsRoles"]),
+            tier = raw["tier"] as String?,
         )
     }
 
-    private fun grant(raw: Map<String, Any?>): Grant =
-        Grant(
+    private fun grant(raw: Map<String, Any?>): Grant {
+        require(raw.keys.all { it in GRANT_KEYS }) { "unknown grant key in $raw" }
+        return Grant(
             id = raw["id"] as String,
             scopes = strings(raw["scopes"]),
             taxYears = ((raw["taxYears"] as List<Int>?) ?: emptyList()).toSet(),
             expiresAt = (raw["expiresAt"] as String?)?.let { Instant.parse(it) },
+            countries = strings(raw["countries"]).ifEmpty { Grant.DEFAULT_COUNTRIES },
         )
+    }
 
     private fun resource(raw: Map<String, Any?>): Resource {
         require(raw.keys.all { it in RESOURCE_KEYS }) { "unknown resource key in $raw" }
@@ -84,11 +105,15 @@ object PolicyVectors {
             locked = raw["locked"] as Boolean? ?: false,
             firm = raw["firm"] as String?,
             client = raw["client"] as String?,
+            country = raw["country"] as String?,
+            workspace = raw["workspace"] as String?,
+            jurisdictionOpen = raw["jurisdictionOpen"] as Boolean? ?: false,
         )
     }
 
-    private fun context(raw: Map<String, Any?>): DecisionContext =
-        DecisionContext(
+    private fun context(raw: Map<String, Any?>): DecisionContext {
+        require(raw.keys.all { it in CONTEXT_KEYS }) { "unknown context key in $raw" }
+        return DecisionContext(
             clock = Clock.fixed(Instant.parse(raw["now"] as String), ZoneOffset.UTC),
             revokedGrantIds = strings(raw["revokedGrants"]),
             inactiveMembers = strings(raw["inactiveMembers"]),
@@ -99,7 +124,14 @@ object PolicyVectors {
                         strings(rights.value).map { requireNotNull(Permission.fromKey(it)) { it } }.toSet()
                     }
                 },
+            slots = (raw["slots"] as Map<String, Any?>?)?.let { slots(it) },
         )
+    }
+
+    private fun slots(raw: Map<String, Any?>): SlotFacts {
+        require(raw.keys.all { it in SLOT_KEYS }) { "unknown slots key in $raw" }
+        return SlotFacts(used = raw["used"] as Int, limit = raw["limit"] as Int, held = raw["held"] as Boolean? ?: false)
+    }
 
     private fun expected(raw: Map<String, Any?>): Decision =
         when (raw["decision"]) {

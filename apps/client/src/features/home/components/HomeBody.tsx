@@ -47,6 +47,8 @@ export function HomeBody({
     choices: PackJurisdiction[];
     failed?: boolean;
     onStart: (j: PackJurisdiction) => void;
+    /** Opens a return: the interview, documents and review then work on it. */
+    onOpen?: (caseId: string) => void;
   };
 }) {
   const { t } = useI18n();
@@ -95,7 +97,12 @@ export function HomeBody({
       </Text>
       {home ? <HomeStages stages={home.stages} /> : null}
       {returns ? (
-        <HomeReturns cases={returns.cases} choices={returns.choices} onStart={returns.onStart} />
+        <HomeReturns
+          cases={returns.cases}
+          choices={returns.choices}
+          onStart={returns.onStart}
+          {...(returns.onOpen ? { onOpen: returns.onOpen } : {})}
+        />
       ) : null}
       {returns?.failed ? (
         <Text

@@ -7,6 +7,8 @@ import type { InterviewResponse } from '../../../interview/types';
 import { displayedKey } from './routing';
 
 let known: { userId: string; caseId: string } | undefined;
+/** The return the person picked on Home (CY18); the other screens work on it instead of the default one. */
+let chosen: { userId: string; caseId: string } | undefined;
 let handoff: InterviewResponse | undefined;
 /** Questions whose section-done screen the person has already seen in this session. */
 const sectionsSeen = new Set<string>();
@@ -22,8 +24,28 @@ export function rememberCase(userId: string, caseId: string): void {
   known = { userId, caseId };
 }
 
+/** Makes a return the one the interview, documents and review work on, until sign-out or another choice. */
+export function chooseCase(userId: string, caseId: string): void {
+  chosen = { userId, caseId };
+  known = { userId, caseId };
+  handoff = undefined;
+}
+
+/** The return the person picked on Home, when they picked one. */
+export function chosenCase(userId: string | undefined): string | undefined {
+  return userId && chosen?.userId === userId ? chosen.caseId : undefined;
+}
+
+/** Goes back to the default return: what "Continue" on Home means when no row was picked. */
+export function unchooseCase(): void {
+  chosen = undefined;
+  known = undefined;
+  handoff = undefined;
+}
+
 export function forgetCase(): void {
   known = undefined;
+  chosen = undefined;
   handoff = undefined;
   sectionsSeen.clear();
   blockEntries.clear();

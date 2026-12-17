@@ -197,7 +197,7 @@ class AccountTierTest : IdentityTestBase() {
         invite(bffTokens(clientEmail), email)
         accept(bffTokens(email), invitesSent.codeFor(email)).andExpect {
             status { isForbidden() }
-            jsonPath("$.code") { value("permission_missing") }
+            jsonPath("$.code") { value("tier_required") }
         }
     }
 

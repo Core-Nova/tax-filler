@@ -1,0 +1,8 @@
+# The return of the fictional test country XT, 2026 (CY21): one form, four rows. `from` names a value of the
+# computation tree (XtCalculator).
+formId: XT-1
+rows:
+  - { code: '1', label: { en: 'Wages' }, from: wages }
+  - { code: '2', label: { en: 'Tax due' }, from: taxDue }
+  - { code: '3', label: { en: 'Tax withheld' }, from: withheld }
+  - { code: '4', label: { en: 'To pay (negative: refund)' }, from: balance }

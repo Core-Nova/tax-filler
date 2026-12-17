@@ -208,6 +208,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{country}/{year}/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The country wording of the app's screens (the pack's ui messages)
+         * @description The `ui` section of the jurisdiction's `messages.yaml` (CY18): the tax authority's name, the personal number's
+         *     name, the form numbers and the like, which the client shows instead of words of its own, per language, then key
+         *     (`details.pid`). A pack without the section answers an empty `messages` and the client keeps its own words.
+         */
+        get: operations["getPackUi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/carryover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prefill suggestions for this year from the answers of the year before (CY08)
+         * @description The pack's `carryover.yaml` maps last year's question keys to this year's (copy under the same key, a rename,
+         *     or not carried). The caller sends the answers of the person's return for `fromYear` (the pack's `from`, the year
+         *     before) keyed by last year's keys; each listed answer that this year's question accepts (the check of
+         *     `interview/validate`) comes back as a suggestion under this year's key. The others are listed in `skipped` with
+         *     the reason only, never the value: `not_carried`, `not_answered` (null) or `invalid` (with the validation
+         *     `code`). Suggestions are not answers: the person confirms them in the interview. Stateless: nothing is stored
+         *     or logged. Not called by filing-service, the BFF or the client yet (a later item).
+         *     404 `carryover_not_defined` for a pack without a map; 422 `carryover_year_mismatch` when `fromYear` is not the
+         *     map's year.
+         */
+        post: operations["suggestCarryOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{year}/interview/next": {
         parameters: {
             query?: never;
@@ -634,6 +684,18 @@ export interface components {
             /** Format: date */
             filingDeadline: string | null;
         };
+        PackUi: {
+            /** @example BG */
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            /** @description language, then key (`details.pid`) to text */
+            messages: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
         Jurisdiction: {
             /** @example BG */
             country: string;
@@ -765,7 +827,7 @@ export interface components {
          *     (`pnpm contracts:check` keeps this enum equal to it). Only the admin endpoints are checked here.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified" | "grant_country_mismatch" | "slot_limit_reached" | "jurisdiction_not_open" | "tier_required" | "workspace_mismatch";
         /** @description A 403 from the permission check */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DenyReason"];
@@ -1178,6 +1240,40 @@ export interface components {
             at?: string | null;
             /** @description `block` adds `page` to the step; any other value is ignored */
             view?: string | null;
+        };
+        CarryOverRequest: {
+            /** @description The tax year the answers are of; must be the map's `from` year */
+            fromYear: number;
+            /** @description Last year's answers by last year's question key; JSON types as in `interview/next` */
+            answers?: {
+                [key: string]: unknown;
+            };
+        };
+        CarryOverSuggestion: {
+            /** @description This year's question key */
+            key: string;
+            /** @description The suggested answer (last year's value; only `copy` exists) */
+            value?: unknown;
+            /** @description Last year's question key it comes from */
+            fromKey: string;
+        };
+        CarryOverSkip: {
+            fromKey: string;
+            /** @enum {string} */
+            reason: "not_carried" | "not_answered" | "invalid";
+            /** @description For `invalid`: the validation code of `interview/validate` */
+            code?: string | null;
+        };
+        CarryOverResponse: {
+            /**
+             * @description The pack the answers come from, `<country>/<year>`
+             * @example BG/2026
+             */
+            from: string;
+            packVersion: string;
+            packChecksum: string;
+            suggestions: components["schemas"]["CarryOverSuggestion"][];
+            skipped: components["schemas"]["CarryOverSkip"][];
         };
         ValidateRequest: {
             key: string;
@@ -1755,6 +1851,84 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["JurisdictionNotFound"];
             409: components["responses"]["NotOpen"];
+        };
+    };
+    getPackUi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wording */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackUi"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    suggestCarryOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarryOverRequest"];
+            };
+        };
+        responses: {
+            /** @description The suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarryOverResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_supported`, `tax_year_not_supported` or `carryover_not_defined` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["NotOpen"];
+            /** @description `carryover_year_mismatch`: the answers are of another year than the map carries */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     legacyNextStep: {

@@ -14,6 +14,8 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
 - `WorkspaceClaims` (AC03): `claimed(principal)` reads `ws` as a workspace id; `verified(principal, membership)` keeps it only
   when the service's own `WorkspaceMembership` confirms the acting person (`act.sub`, else `sub`). `ws` is a claim, never
   proof: no service widens access on it without that check (or the decision function's firm rules).
+  `authz/Subjects.ofVerified(principal, membership)` (AC04) builds the decision subject with a `ws` without `ws_roles`
+  (own or custodian workspace) kept only when `verified` confirms it; a firm `ws` is left to the firm rules.
 - `TokenClaims` is the one parser of the `act`, `roles`, `scope` and `tax_years` claims; `TokenVerifier` and
   identity-service (Spring `Jwt`) both use it. Unknown role names are dropped.
 - `authz/PolicyDecider` decides one request: `decide(subject, permission, resource, context)` gives
@@ -26,7 +28,8 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
 - `authz/Subjects.of(principal)` (PV06) turns a verified token into the decision subject. `Principal` carries `amr`, `azp`,
   `grantExpiresAt` (claim `grant_exp`) and `countries` (claim `countries`, upper-cased), both issued by identity-service's
   token exchange since PV10. Missing `amr` is no second factor; missing `grant_exp` is an open grant; missing `countries`
-  is the default `Grant.DEFAULT_COUNTRIES` (`BG`; carried, no rule reads it yet); an actor without `delegation_id` has no
+  is the default `Grant.DEFAULT_COUNTRIES` (`BG`; a record of another `country` is `grant_country_mismatch`, AC04);
+  `tier` is the acting person's tier (claim `tier`, `act.tier` on an exchanged token; AC04 condition `tierAccountant`); an actor without `delegation_id` has no
   grant (decision: `not_found`). A client token (`sub` = `azp`, no roles, no actor) whose client id is a catalogue service
   set's `clientId` is a `Subject.Service`; none is registered yet. `RevokedGrants` (PV11, `authz/RevokedGrants.kt`, moved
   here from libs/web) is the source of `DecisionContext.revokedGrantIds`: identity-service reads its own table, filing- and

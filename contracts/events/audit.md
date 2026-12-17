@@ -16,7 +16,7 @@ Shared examples, run by the Kotlin, TypeScript and Python builders:
 | `service` | The deciding service (`spring.application.name`, or `taxfiller.audit.decisions.service`) |
 | `subject` | Token `sub`: whose data the token is for. A service token is named by its client id (`taxfiller-filing-service`) |
 | `actor` | Token `act.sub`: who acts for the subject under a grant; null without a delegate |
-| `relationship`, `bundle` | Why it was allowed (`owner`, `delegate`, `staff`, `service`) and by which bundle (`owner`, `delegate`, a staff role, a service name); null on a deny |
+| `relationship`, `bundle` | Why it was allowed (`owner`, `delegate`, `staff`, `service`, `member`, `contact`, `custodian`, `workspace`, `everyone`) and by which bundle (`owner`, `delegate`, a staff role, a service name); null on a deny |
 | `permission` | The catalogue key decided (`case.read`). An endpoint that needs two permissions produces two records |
 | `resourceType`, `resourceId` | What was asked about. The id only when it is a UUID; anything else (a value a caller typed in a path) is null |
 | `owner` | Whose data it is: the resource's owner (a token `sub`); null for platform records and records not found. **Minor, additive change to schemaVersion 1** (2026-11-30, PV09): every builder sends it, readers accept records without it |

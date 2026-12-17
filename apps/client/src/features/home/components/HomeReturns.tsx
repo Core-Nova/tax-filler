@@ -16,10 +16,12 @@ export function HomeReturns({
   cases,
   choices,
   onStart,
+  onOpen,
 }: {
   cases: CaseInfo[];
   choices: PackJurisdiction[];
   onStart: (j: PackJurisdiction) => void;
+  onOpen?: (caseId: string) => void;
 }) {
   const groups = groupReturns(cases);
   const named = showCountry(groups, choices);
@@ -29,7 +31,7 @@ export function HomeReturns({
       <ReturnsTitle />
       <View accessibilityRole="list" style={{ gap: space.sm }}>
         {groups.map((g) => (
-          <ReturnsGroup key={g.country} group={g} named={named} />
+          <ReturnsGroup key={g.country} group={g} named={named} onOpen={onOpen} />
         ))}
       </View>
       {choices.length > 0 ? (
@@ -54,7 +56,15 @@ function useCountryName() {
   return (code: string) => (t(`country.${code}` as MessageKey) as string | undefined) ?? code;
 }
 
-function ReturnsGroup({ group, named }: { group: ReturnGroup; named: boolean }) {
+function ReturnsGroup({
+  group,
+  named,
+  onOpen,
+}: {
+  group: ReturnGroup;
+  named: boolean;
+  onOpen: ((caseId: string) => void) | undefined;
+}) {
   const colors = useColors();
   const { t } = useI18n();
   const countryName = useCountryName();
@@ -72,7 +82,16 @@ function ReturnsGroup({ group, named }: { group: ReturnGroup; named: boolean }) 
           accessibilityRole="listitem"
           style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}
         >
-          <Text variant="answer">{c.taxYear}</Text>
+          {onOpen ? (
+            <LinkButton
+              testID={`open-return-${group.country}-${c.taxYear}`}
+              label={String(c.taxYear)}
+              align="flex-start"
+              onPress={() => onOpen(c.id)}
+            />
+          ) : (
+            <Text variant="answer">{c.taxYear}</Text>
+          )}
           <Text variant="caption" color={colors.textSecondary}>
             {(t(`history.status.${c.status}` as MessageKey) as string | undefined) ?? c.status}
           </Text>

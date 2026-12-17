@@ -39,8 +39,8 @@ class CatalogueTest {
     }
 
     @Test
-    fun `delegate scopes are exactly the delegable scopes`() {
-        Relationships.DELEGATE_SCOPES.keys shouldBe Scopes.ALL_DELEGABLE
+    fun `delegate scopes are the delegable scopes and the planned case create scope`() {
+        Relationships.DELEGATE_SCOPES.keys shouldBe Scopes.ALL_DELEGABLE + Scopes.CASE_CREATE
     }
 
     @Test

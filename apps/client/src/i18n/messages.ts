@@ -4,6 +4,7 @@
  * from the server with each question.
  */
 import { accountMessages } from './accountMessages';
+import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
 import { consentMessages } from './consentMessages';
 import { delegationMessages } from './delegationMessages';
@@ -99,8 +100,6 @@ export const messages = {
     'interview.doneBody': 'Отговори на всички въпроси. Можеш да се върнеш, когато поискаш.',
     'interview.updateTitle': 'Обнови приложението',
     'interview.updateBody': 'Въпросите са в по-нова версия, която това приложение още не познава.',
-    'interview.outcomeNotAdvice':
-      'Това не е правна консултация. Провери с НАП или със счетоводител.',
     'interview.outcomeChange': 'Промени отговора си',
     'interview.outcomeChangeHint': 'Връща те към въпроса, който доведе дотук.',
     'interview.stop.noReturnKeepTitle': 'Какво да запазиш',
@@ -254,6 +253,7 @@ export const messages = {
     'error.document_not_found': 'Не намерихме документа.',
     'lang.switch': 'English',
     ...finishMessages.bg,
+    ...countryUi.bg,
     ...frameMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
@@ -348,8 +348,6 @@ export const messages = {
     'interview.doneBody': 'You answered all the questions. You can come back whenever you like.',
     'interview.updateTitle': 'Please update the app',
     'interview.updateBody': 'The questions are in a newer version that this app does not know yet.',
-    'interview.outcomeNotAdvice':
-      'This is not legal advice. Check with the tax authority (NRA) or an accountant.',
     'interview.outcomeChange': 'Change my answer',
     'interview.outcomeChangeHint': 'Takes you back to the question that led here.',
     'interview.stop.noReturnKeepTitle': 'What to keep',
@@ -502,6 +500,7 @@ export const messages = {
     'error.document_not_found': 'We could not find the document.',
     'lang.switch': 'Български',
     ...finishMessages.en,
+    ...countryUi.en,
     ...frameMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,

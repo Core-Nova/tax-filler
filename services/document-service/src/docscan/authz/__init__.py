@@ -14,6 +14,7 @@ from docscan.authz.model import (
     RelationshipKind,
     Resource,
     Service,
+    SlotFacts,
     Subject,
 )
 from docscan.authz.record import (
@@ -38,6 +39,7 @@ __all__ = [
     "RelationshipKind",
     "Resource",
     "Service",
+    "SlotFacts",
     "Subject",
     "decide",
     "fails_closed",
