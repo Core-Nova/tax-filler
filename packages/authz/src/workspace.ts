@@ -56,10 +56,17 @@ export function workspaceCandidate(
     : undefined;
 }
 
-/** Anyone, on a platform record (no owner, firm or workspace), for reference data. */
+/** Resource types that are platform reference data, the only records the everyone relationship applies to. */
+export const EVERYONE_TYPES: readonly string[] = ['jurisdiction_pack'];
+
+/**
+ * Anyone, only on a reference-data record (a jurisdiction pack: no owner, firm or workspace). Never on a case,
+ * document or account record, even one whose owner is missing (that stays not_found).
+ */
 export function everyoneCandidate(resource: Resource): Candidate | undefined {
-  const platform =
+  const unowned =
     resource.owner === undefined && resource.firm === undefined && resource.workspace === undefined;
+  const platform = unowned && EVERYONE_TYPES.includes(resource.type);
   return platform ? candidate('everyone', RELATIONSHIPS.everyone) : undefined;
 }
 

@@ -157,6 +157,8 @@ resources:
   case-de-2025: { type: case, id: case-9, owner: p-owner-1, taxYear: 2025, country: DE }
   pack-open: { type: jurisdiction_pack, id: BG-2026, country: BG, taxYear: 2026, jurisdictionOpen: true }
   pack-draft: { type: jurisdiction_pack, id: XT-2026, country: XT, taxYear: 2026 }
+  # a case whose owner the service could not tell (data error): never reference data, so nobody learns it exists
+  case-no-owner: { type: case, id: case-10, taxYear: 2025, country: BG }
 
 cases:
   # owner
@@ -346,4 +348,9 @@ cases:
   - { name: a user cannot read a draft pack, subject: owner, permission: jurisdiction.pack.read, resource: pack-draft, expect: { decision: deny, reason: jurisdiction_not_open } }
   - { name: admin reads a draft pack, subject: admin, permission: jurisdiction.pack.read, resource: pack-draft, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
   - { name: admin reads a workspace's slots, subject: admin, permission: slots.read, resource: slots-1, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
+  - { name: a case without an owner is not found for a person, subject: owner, permission: case.read, resource: case-no-owner, expect: { decision: deny, reason: not_found } }
+  - { name: a case without an owner is not found for a delegate, subject: delegate-full, permission: case.read, resource: case-no-owner, expect: { decision: deny, reason: not_found } }
+  - { name: a case without an owner is not found for a custodian, subject: custodian-a, permission: document.read, resource: case-no-owner, expect: { decision: deny, reason: not_found } }
+  - { name: a case without an owner cannot be opened by anyone, subject: owner, permission: case.create, resource: case-no-owner, expect: { decision: deny, reason: not_found } }
+  - { name: an accountant cannot read a pack-like record of another type, subject: acct-ws, permission: jurisdiction.pack.read, resource: platform, expect: { decision: deny, reason: not_found } }
   - { name: analyst cannot read a workspace's slots, subject: analyst, permission: slots.read, resource: slots-1, expect: { decision: deny, reason: permission_missing } }

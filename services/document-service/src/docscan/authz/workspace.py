@@ -3,7 +3,8 @@
 custodian: an exchanged token without a grant whose sub is the record's taxpayer, on a record held
 by a workspace; a token naming another workspace in ws is refused with workspace_mismatch.
 workspace: a person in person whose ws (without ws_roles: their own, never a firm) holds the record.
-everyone: any person, on platform records only (no owner, firm or workspace), for reference data.
+everyone: any person, only on reference-data records (EVERYONE_TYPES: jurisdiction packs) with no
+owner, firm or workspace; never on a case, document or account, even one without an owner.
 """
 
 from docscan.authz.catalogue import PERMISSIONS, RELATIONSHIPS
@@ -19,6 +20,9 @@ from docscan.authz.model import (
 
 # Refused on a closed jurisdiction for every relationship but staff (admins read draft packs).
 JURISDICTION_PERMISSIONS: frozenset[str] = frozenset({"case.create", "jurisdiction.pack.read"})
+
+# Resource types that are platform reference data, the only records everyone applies to.
+EVERYONE_TYPES: frozenset[str] = frozenset({"jurisdiction_pack"})
 
 
 def _candidate(kind: RelationshipKind) -> Candidate:
@@ -44,7 +48,8 @@ def workspace_candidate(subject: Person, resource: Resource) -> Candidate | None
 
 
 def everyone_candidate(resource: Resource) -> Candidate | None:
-    platform = resource.owner is None and resource.firm is None and resource.workspace is None
+    unowned = resource.owner is None and resource.firm is None and resource.workspace is None
+    platform = unowned and resource.type in EVERYONE_TYPES
     return _candidate("everyone") if platform else None
 
 

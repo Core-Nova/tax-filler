@@ -47,10 +47,10 @@ answered 404 (with the record's own code, such as `case_not_found`), every other
    present, `sub` = resource owner, a grant present), or `custodian` (actor present, no grant, see
    [Workspaces and custody](#workspaces-and-custody)); with an actor only these and `everyone` count), `workspace`
    (person in person in their own workspace), `staff` (person, no actor, one candidate per staff role held, in catalogue
-   order), `everyone` (any person, platform records only). The first candidate whose bundle holds the permission
-   (plainly or conditionally) is used, so a staff member who owns the record acts as owner for user permissions. No
-   candidate at all: `staff_role_required` for a staff permission asked by a person, `tier_required` for a workspace
-   permission asked on the personal tier, `not_found` otherwise.
+   order), `everyone` (any person, reference-data records only: jurisdiction packs). The first candidate whose bundle
+   holds the permission (plainly or conditionally) is used, so a staff member who owns the record acts as owner for
+   user permissions. No candidate at all: `staff_role_required` for a staff permission asked by a person,
+   `tier_required` for a workspace permission asked on the personal tier, `not_found` otherwise.
 2. **No candidate holds the permission**: an in-person permission asked with an actor or by staff →
    `owner_in_person_required`; a staff permission asked by a person → `staff_role_required`; a workspace permission
    asked on the personal tier (first candidate not staff) → `tier_required`; otherwise (and always for services)
@@ -89,7 +89,9 @@ missing refuses `slotAvailable`). Services supply all of these; none is read fro
    has roles, so it is never taken for one) and equals the record's workspace. Bundle: `workspace.read`,
    `workspace.manage`, `client.create`, `client.archive`, `client.invite`, `slots.read`, all `tierAccountant`. It
    holds no case permission: a client's case is worked on only through the custodian token, one taxpayer at a time.
-3. **everyone**: any person, only on platform records (no owner, firm or workspace), tried last. Bundle:
+3. **everyone**: any person, only on reference-data records (resource type `jurisdiction_pack`; no owner, firm or
+   workspace), tried last. A case, document or account record whose owner is missing is never reference data: it
+   stays `not_found` for everyone, so a 403 never reveals that it exists. Bundle:
    `jurisdiction.pack.read` (open packs; `ADMIN` reads drafts through the staff relationship).
 4. A person without any relationship asking a `workspace` permission on the personal tier → `tier_required` (not
    `not_found`: nothing about the record is revealed). Another workspace's records → `not_found`.

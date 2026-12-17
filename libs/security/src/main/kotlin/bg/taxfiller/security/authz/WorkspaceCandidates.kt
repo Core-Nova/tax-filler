@@ -8,13 +8,17 @@ package bg.taxfiller.security.authz
  *   refused with `workspace_mismatch`.
  * - **workspace**: a person in person whose `ws` (without `ws_roles`, so their own workspace, never a firm) is the
  *   workspace that holds the record.
- * - **everyone**: any person, on platform records only (no owner, firm or workspace), for reference data.
+ * - **everyone**: any person, only on reference-data records ([EVERYONE_TYPES]: jurisdiction packs) with no owner, firm
+ *   or workspace. Never on a case, document or account record, even one whose owner is missing (that is `not_found`).
  *
  * The facts come from the caller: the tier from the token, slot counts and the jurisdiction's status from the service.
  */
 internal object WorkspaceCandidates {
     /** Permissions refused on a closed jurisdiction for every relationship but staff (admins read draft packs). */
     val JURISDICTION_PERMISSIONS: Set<Permission> = setOf(Permission.CASE_CREATE, Permission.JURISDICTION_PACK_READ)
+
+    /** Resource types that are platform reference data, the only records the everyone relationship applies to. */
+    val EVERYONE_TYPES: Set<String> = setOf("jurisdiction_pack")
 
     /** The custodian candidate of an exchanged token without a grant, or null. */
     fun custodian(
@@ -36,9 +40,10 @@ internal object WorkspaceCandidates {
         return if (subject.actor == null && own) candidate(RelationshipKind.WORKSPACE, Relationships.WORKSPACE) else null
     }
 
-    /** The everyone candidate on a platform record (no owner, firm or workspace), or null. */
+    /** The everyone candidate on a reference-data record (a jurisdiction pack: no owner, firm or workspace), or null. */
     fun everyone(resource: Resource): Candidate? {
-        val platform = resource.owner == null && resource.firm == null && resource.workspace == null
+        val unowned = resource.owner == null && resource.firm == null && resource.workspace == null
+        val platform = unowned && resource.type in EVERYONE_TYPES
         return if (platform) candidate(RelationshipKind.EVERYONE, Relationships.EVERYONE) else null
     }
 
