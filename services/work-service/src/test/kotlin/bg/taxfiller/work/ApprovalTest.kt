@@ -1,7 +1,9 @@
 package bg.taxfiller.work
 
 import bg.taxfiller.messaging.WorkEvents
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -37,7 +39,7 @@ class ApprovalTest : WorkTestBase() {
         val client = someone()
         val entity = someone()
         var job = jobInReview(preparer, reviewer, client, entity)
-        job = move("jobs/${job.id}", preparer, job.ifMatch(), "client_approval").also { it.status shouldBe 200 }
+        job = move("jobs/${job.id}", reviewer, job.ifMatch(), "client_approval").also { it.status shouldBe 200 }
         val approval = approvalOf(job, preparer)
         approval.body!!["status"]["key"].asText() shouldBe "sent"
         approval.body!!["data"]["entityId"].asText() shouldBe entity
@@ -72,13 +74,42 @@ class ApprovalTest : WorkTestBase() {
     }
 
     @Test
+    fun `only the reviewer asks the client to approve, by the move or by hand`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        val client = someone()
+        val job = jobInReview(preparer, reviewer, client)
+        val byHand = mapOf("jobId" to job.id, "clientId" to client, "title" to "Example approval")
+
+        job.body!!["actions"].map { it["key"].asText() } shouldNotContain "request-approval"
+        move("jobs/${job.id}", preparer, job.ifMatch(), "client_approval").run {
+            status shouldBe 403
+            code shouldBe "reviewer_must_differ"
+        }
+        create("approvals", preparer, byHand).run {
+            status shouldBe 403
+            code shouldBe "reviewer_must_differ"
+        }
+        val assistant = member(firm, "assistant")
+        move("jobs/${job.id}", assistant, job.ifMatch(), "client_approval").code shouldBe "permission_missing"
+        create("approvals", assistant, byHand).code shouldBe "permission_missing"
+        get("approvals?job=${job.id}", preparer).body!!["items"].size() shouldBe 0
+        val untouched = get("jobs/${job.id}", reviewer)
+        untouched.body!!["status"]["key"].asText() shouldBe "review"
+
+        untouched.body!!["actions"].map { it["key"].asText() } shouldContain "request-approval"
+        move("jobs/${job.id}", reviewer, untouched.ifMatch(), "client_approval").status shouldBe 200
+    }
+
+    @Test
     fun `a question keeps the job waiting, and the firm asks again`() {
         val firm = newFirm()
         val preparer = accountant(firm)
         val reviewer = accountant(firm)
         val client = someone()
         var job = jobInReview(preparer, reviewer, client)
-        job = move("jobs/${job.id}", preparer, job.ifMatch(), "client_approval")
+        job = move("jobs/${job.id}", reviewer, job.ifMatch(), "client_approval")
         var approval = approvalOf(job, preparer)
         val signer = contact(firm, client, listOf("approve"))
         postAt("approvals/${approval.id}/answer", signer, approval.ifMatch(), mapOf("answer" to "question")).run {
@@ -125,9 +156,9 @@ class ApprovalTest : WorkTestBase() {
             "not_job_client"
         create("approvals", member(firm, "reception"), body + ("jobId" to job.id)).status shouldBe 403
         val key = someone()
-        val approval = create("approvals", preparer, body + ("jobId" to job.id), key)
+        val approval = create("approvals", reviewer, body + ("jobId" to job.id), key)
         approval.status shouldBe 201
-        create("approvals", preparer, body + ("jobId" to job.id), key).id shouldBe approval.id
+        create("approvals", reviewer, body + ("jobId" to job.id), key).id shouldBe approval.id
         get("jobs/${job.id}", preparer).body!!["status"]["key"].asText() shouldBe "client_approval"
         get("approvals?job=${job.id}", preparer).body!!["items"].size() shouldBe 1
         create("approvals", preparer, body + ("jobId" to job.id)).code shouldBe "duplicate"
@@ -144,7 +175,7 @@ class ApprovalTest : WorkTestBase() {
         val restricted = someone()
         val assigned = accountant(firm)
         val hiddenJob = jobInReview(assigned, reviewer, restricted)
-        val hidden = create("approvals", assigned, body + ("jobId" to hiddenJob.id) + ("clientId" to restricted))
+        val hidden = create("approvals", reviewer, body + ("jobId" to hiddenJob.id) + ("clientId" to restricted))
         restrict(firm, restricted, assigned.sub, reviewer.sub)
         get("approvals/${hidden.id}", accountant(firm)).status shouldBe 404
         get("approvals/${hidden.id}", assigned).status shouldBe 200

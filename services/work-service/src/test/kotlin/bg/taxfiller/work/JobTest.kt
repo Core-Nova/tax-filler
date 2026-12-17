@@ -101,7 +101,7 @@ class JobTest : WorkTestBase() {
         }
         job = move("jobs/${job.id}", preparer, job.ifMatch(), "review", mapOf("reviewerId" to reviewer.sub)).also { it.status shouldBe 200 }
         job.body!!["data"]["reviewerId"].asText() shouldBe reviewer.sub
-        job.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("request-approval", "edit", "delete")
+        job.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("edit", "delete")
         move("jobs/${job.id}", preparer, job.ifMatch(), "ready_to_file").code shouldBe "reviewer_must_differ"
         move("jobs/${job.id}", assistant, job.ifMatch(), "ready_to_file").code shouldBe "permission_missing"
         job =
@@ -110,7 +110,7 @@ class JobTest : WorkTestBase() {
                     200
             }
         job = move("jobs/${job.id}", preparer, job.ifMatch(), "review").also { it.status shouldBe 200 }
-        job = move("jobs/${job.id}", preparer, job.ifMatch(), "client_approval").also { it.status shouldBe 200 }
+        job = move("jobs/${job.id}", reviewer, job.ifMatch(), "client_approval").also { it.status shouldBe 200 }
         job = move("jobs/${job.id}", reviewer, job.ifMatch(), "ready_to_file").also { it.status shouldBe 200 }
         move("jobs/${job.id}", reviewer, job.ifMatch(), "filed", mapOf("filedAt" to "2026-12-10T09:30:00Z")).run {
             status shouldBe 400

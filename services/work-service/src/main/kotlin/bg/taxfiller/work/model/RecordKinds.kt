@@ -98,8 +98,9 @@ object WorkDenyReasons {
 /**
  * Job (demo `LIFE.job`): waiting → in_progress → review → (client_approval) → ready_to_file → filed → invoiced. The
  * reviewer is never the preparer (`reviewer_must_differ`): `toreview` refuses a named reviewer who prepared it,
- * `approve` and `sendback` refuse the preparer. `request-approval` opens a client approval record (slice B), and the
- * client's approval moves the job on to ready_to_file. `file` asks for the NRA entry number and time and locks the job
+ * `approve`, `sendback` and `request-approval` refuse the preparer. Asking the client is the reviewer's decision, so
+ * the client never sees unreviewed work: `request-approval` opens a client approval record (slice B), and the client's
+ * approval moves the job on to ready_to_file. `file` asks for the NRA entry number and time and locks the job
  * (`job_filed`): a filed or invoiced job never changes or moves again here; billing-service's
  * `billing.firm_invoice.issued.v1` moves a filed job its invoice bills to `invoiced` (`invoice`, the system only, AX10).
  * `reopen` takes a job ready to file back to review.
@@ -158,7 +159,13 @@ object JobKind : RecordKind {
                     listOf(COMMENT),
                     ::callerIsNotPreparer,
                 ),
-                Transition("request-approval", setOf(REVIEW), CLIENT_APPROVAL, WorkPermissions.JOB_WRITE),
+                Transition(
+                    "request-approval",
+                    setOf(REVIEW),
+                    CLIENT_APPROVAL,
+                    WorkPermissions.JOB_REVIEW,
+                    guard = ::callerIsNotPreparer,
+                ),
                 Transition("file", setOf(READY), FILED, WorkPermissions.JOB_FILE, listOf(NRA_NUMBER, FILED_AT)),
                 Transition("reopen", setOf(READY), REVIEW, WorkPermissions.JOB_FILE),
                 Transition(INVOICE, setOf(FILED), INVOICED, WorkPermissions.JOB_FILE, guard = ::systemOnly),
@@ -185,7 +192,7 @@ object JobKind : RecordKind {
         return if (preparer.isNotEmpty() && reviewer == preparer) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
     }
 
-    /** Whoever approves or sends back is not the job's preparer. */
+    /** Whoever approves, sends back or asks the client is not the job's preparer. */
     private fun callerIsNotPreparer(context: TransitionContext): String? {
         val preparer =
             context.record.data

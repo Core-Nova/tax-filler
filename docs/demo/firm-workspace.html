@@ -1012,6 +1012,7 @@ function actBtn(t, r, label, target, flow, pri) {
   return `<button class="${cls}" data-act="adv" data-arg="${t}|${r.id}|${target}">${esc(label)}</button>`;
 }
 function acts(t, r, max) {
+  if (t === 'job' && ownReview(r)) return `<span class="small muted">Waiting for ${MEM[actual(r.rev)].s} to review</span>`;
   const s = stInfo(t, r.st); const nx = nextOf(t, r.st); const out = [];
   if (s[3] && nx) out.push(actBtn(t, r, simLabel(t, nx, s[3]), nx, s[5], true));
   ((LIFE[t].alt || {})[r.st] || []).forEach(a => out.push(actBtn(t, r, a[0], a[1], a[2], false)));
@@ -1793,9 +1794,17 @@ function afterUpload(j) {
   if (j.docs[0] >= j.docs[1] && AUTO[0].on && j.st === 'waiting') { j.st = 'progress'; toast(`All documents in. Firm side: the Зелен Път VAT job moved to In progress and ${MEM[actual(j.who)].s} was notified.`); }
   else toast(`Received. ${j.docs[1] - j.docs[0]} still to go.`);
 }
+/* reviewer first: a job gets ready to file only from Review, and its preparer never approves it or asks the client */
+const ownReview = j => j.st === 'review' && j.who === ME;
+function reviewGate(j, to) {
+  if (!['ready', 'filed', 'invoiced'].includes(to)) return '';
+  if (['waiting', 'progress'].includes(j.st)) return 'Send it for review first: the reviewer approves before filing.';
+  return ownReview(j) ? `You prepared this job, so ${MEM[actual(j.rev)].s} reviews it.` : '';
+}
 function moveJob(id, d) {
   const j = J.find(x => x.id === id); const i = ST.findIndex(s => s[0] === j.st) + +d;
   if (i < 0 || i >= ST.length) return;
+  const gate = reviewGate(j, ST[i][0]); if (gate) { toast(gate); return; }
   j.st = ST[i][0]; logRec(j, stName(j.st) + ' · Георги');
   const msgs = [`${E[j.e].n}: ${stName(j.st)}`];
   if (j.st === 'filed' && AUTO[2].on) msgs.push('NRA receipt sent to the client');
@@ -1894,7 +1903,7 @@ const hrsOf = ts => ts.e.reduce((a, e) => a + e[3], 0);
   J.forEach(j => { j.g = E[j.e].g; j.rev = j.who === 'gp' ? 'dn' : 'gp'; });
   J.find(j => j.id === 'j1').chk = [true, true, true, true, true, true];
   J.find(j => j.id === 'j3').chk = [true, true];
-  RX.appr.push({ id: 'ap1', g: 'g1', job: 'j1', t: 'VAT return November · Стоянов Дизайн ЕООД', msg: 'Моля, прегледайте декларацията и дневниците и одобрете преди подаване.', att: ['Return (PDF)', 'Ledgers'], due: '2026-12-10', st: 'sent', h: [['3 Dec 09:30', 'Sent to Мария Стоянова · Даниела']] });
+  RX.appr.push({ id: 'ap1', g: 'g1', job: 'j1', t: 'VAT return November · Стоянов Дизайн ЕООД', msg: 'Моля, прегледайте декларацията и дневниците и одобрете преди подаване.', att: ['Return (PDF)', 'Ledgers'], due: '2026-12-10', st: 'sent', h: [['3 Dec 09:30', 'Reviewed, then sent to Мария Стоянова · Георги']] });
   RX.time.push({ id: 'ts1', who: 'gp', wk: WK, st: 'open', e: [['3 Dec', 'task|k1', 'Check Арт Кафе Z-reports against the bank', 1.5, 'fee'], ['2 Dec', 'job|j5', 'VAT return · Вега Транс ЕАД', 1, 'fee'], ['1 Dec', 'job|j13', 'Monthly close · Вега Транс ЕАД', 3.5, 'fee']], h: [['1 Dec 08:00', 'Week started']] });
   RX.time.push({ id: 'ts2', who: 'dn', wk: '23 – 27 Nov', st: 'submitted', e: [['27 Nov', 'job|j9', 'Declarations 1 and 6 · Брайт Лабс ООД', 6, 'fee'], ['26 Nov', 'job|j4', 'VAT return · Брайт Лабс ООД', 7.5, 'fee'], ['25 Nov', 'admin|', 'Firm admin', 4, 'none']], h: [['27 Nov 17:40', 'Submitted · Даниела']] });
   RX.time.push({ id: 'ts3', who: 'mk', wk: '23 – 27 Nov', st: 'approved', e: [['27 Nov', 'job|j6', 'VAT return · Северна Пекарна ООД', 1.8, 'fee']], h: [['28 Nov 09:10', 'Approved · Георги'], ['27 Nov 16:00', 'Submitted · Мила']] });
@@ -1913,7 +1922,7 @@ Object.assign(LIFE, {
   member: { n: 'Team member', flow: 'invite', btn: 'Invite a colleague', where: 'Settings → Team and cover', s: [['active', 'Active', 'ok', 'Deactivate', 'off', 'offmember'], ['off', 'Deactivated', '', 'Reactivate', 'active']] },
   svc: { n: 'Service', flow: 'svc', btn: 'Add a service', where: 'Proposals → Service catalogue', s: [['live', 'Offered', 'ok', 'Retire', 'retired'], ['retired', 'Retired', '', 'Offer again', 'live']] },
   rule: { n: 'Automation', flow: 'rule', btn: 'New rule', where: 'Settings → Automations, Pipelines', s: [['on', 'On', 'ok', 'Turn off', 'off'], ['off', 'Off', '', 'Turn on', 'on']] },
-  appr: { n: 'Client approval', flow: 'approval', btn: 'Ask a client to approve', arg: 'job|j1', where: 'A job in Review → Ask the client to approve; the client answers in the portal', s: [
+  appr: { n: 'Client approval', flow: 'approval', btn: 'Ask a client to approve', arg: 'job|j1', where: 'A job in Review → its reviewer checks it and asks the client to approve; the client answers in the portal', s: [
     ['sent', 'Waiting for the client', 'warn', 'Client approved', 'approved'], ['approved', 'Approved by the client', 'ok', null, null, null, 'client']],
     side: [['query', 'Client asked a question', 'bad', 'Answered, ask again', 'sent', null, 'client']], alt: { sent: [['Send a reminder', '', 'remind'], ['Simulate: client asks a question', 'query']] } },
   time: { n: 'Timesheet', flow: 'logtime', btn: 'Log time', where: 'Today → My time, any job or task (Log time)', s: [['open', 'Open week', 'info', 'Submit the week'], ['submitted', 'Submitted', 'warn', 'Approve'], ['approved', 'Approved', 'ok']],
@@ -2217,8 +2226,8 @@ FLOW.approval = {
   t: 'Ask the client to approve', fin: 'Send for approval',
   init: a => { const j = rec('job', a.split('|')[1]); return { job: j.id, t: SVC_FILING[j.s] + ' ' + j.per + ' · ' + E[j.e].n, msg: 'Моля, прегледайте и одобрете преди подаване.', due: j.due < '2026-12-10' ? j.due : '2026-12-10', att: ['Return (PDF)'] }; },
   steps: [{ t: 'Approval', f: [{ k: 't', l: 'What they approve', req: 1 }, { k: 'msg', l: 'Message', t: 'area' }, { k: 'due', l: 'Needed by', t: 'date', req: 1 }, { k: 'att', l: 'Attach', t: 'checks', o: ['Return (PDF)', 'Ledgers', 'Financial statements', 'Payslips'] }] }, { t: 'Review', review: 1 }],
-  after: () => 'The client sees it on the portal home with Approve and Ask a question. An approval moves the job to Ready to file.',
-  done: v => { const j = rec('job', v.job); const r = { id: uid('ap'), g: j.g, job: j.id, t: v.t, msg: v.msg, att: v.att, due: v.due, st: 'sent', h: [] }; logRec(r, 'Sent to ' + G[j.g].contacts[0][0] + ' · Георги'); RX.appr.unshift(r); logRec(j, 'Sent to the client for approval'); return 'Sent to ' + G[j.g].contacts[0][0] + ' for approval'; },
+  after: () => 'Sending this is your approval as the reviewer. The client sees it on the portal home with Approve and Ask a question, and their approval moves the job to Ready to file.',
+  done: v => { const j = rec('job', v.job); const r = { id: uid('ap'), g: j.g, job: j.id, t: v.t, msg: v.msg, att: v.att, due: v.due, st: 'sent', h: [] }; logRec(r, 'Sent to ' + G[j.g].contacts[0][0] + ' · Георги'); RX.appr.unshift(r); logRec(j, 'Reviewed by Георги and sent to the client for approval'); return 'Sent to ' + G[j.g].contacts[0][0] + ' for approval'; },
 };
 FLOW.filejob = {
   t: a => 'File with КЕП · ' + recTitle('job', rec('job', a.split('|')[1])), fin: 'Mark as filed',
