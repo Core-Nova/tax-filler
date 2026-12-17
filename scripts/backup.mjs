@@ -93,39 +93,46 @@ async function must(r, what) {
 
 // ---- the source: a compose container or the local-vm pod (read-only use) --------------------------------------
 
+// kubectl reads ~/.kube/config itself
+function kubectlArgv(args) {
+  return linuxArgv(['kubectl', ...args]);
+}
+
+function k3sExec(argv, o) {
+  return run(
+    kubectlArgv(['-n', NS, 'exec', '-i', 'postgres-0', '-c', 'postgres', '--', ...argv]),
+    o,
+  );
+}
+
+async function composePostgresName() {
+  if (process.env.BACKUP_PG_CONTAINER) return process.env.BACKUP_PG_CONTAINER;
+  const r = await must(
+    docker([
+      'ps',
+      '--filter',
+      'label=com.docker.compose.service=postgres',
+      '--format',
+      '{{.Names}}',
+    ]),
+    'finding the compose postgres container',
+  );
+  const first = r.out.split(/\r?\n/).find(Boolean);
+  if (!first)
+    throw new Error('no running compose postgres container; start it with: pnpm infra:up');
+  return first.trim();
+}
+
+async function composeExec(argv, o) {
+  return docker(['exec', '-i', await composePostgresName(), ...argv], o);
+}
+
 function sourceFor(kind) {
   if (kind === 'k3s') {
     assertAllowedNamespace(NS);
-    const kc = (args) => linuxArgv(['kubectl', ...args]); // kubectl reads ~/.kube/config itself
-    const exec = (argv, o) =>
-      run(kc(['-n', NS, 'exec', '-i', 'postgres-0', '-c', 'postgres', '--', ...argv]), o);
-    return { kind, exec, label: `k3s ${NS}/postgres-0`, kubectl: kc };
+    return { kind, exec: k3sExec, label: `k3s ${NS}/postgres-0`, kubectl: kubectlArgv };
   }
-  const name = process.env.BACKUP_PG_CONTAINER;
-  const resolveName = async () => {
-    if (name) return name;
-    const r = await must(
-      docker([
-        'ps',
-        '--filter',
-        'label=com.docker.compose.service=postgres',
-        '--format',
-        '{{.Names}}',
-      ]),
-      'finding the compose postgres container',
-    );
-    const first = r.out.split(/\r?\n/).find(Boolean);
-    if (!first)
-      throw new Error('no running compose postgres container; start it with: pnpm infra:up');
-    return first.trim();
-  };
-  return {
-    kind: 'compose',
-    label: 'docker compose stack',
-    async exec(argv, o) {
-      return docker(['exec', '-i', await resolveName(), ...argv], o);
-    },
-  };
+  return { kind: 'compose', label: 'docker compose stack', exec: composeExec };
 }
 
 const psql = (src, db, sql) =>
@@ -180,6 +187,24 @@ async function listDatabases(src) {
 
 // ---- object store ---------------------------------------------------------------------------------------------
 
+async function k3sSecretValue(src, key) {
+  const r = await must(
+    run(
+      src.kubectl([
+        '-n',
+        NS,
+        'get',
+        'secret',
+        'data-credentials',
+        '-o',
+        'jsonpath={.data.' + key + '}',
+      ]),
+    ),
+    'reading the S3 key',
+  );
+  return Buffer.from(r.out.trim(), 'base64').toString('utf8');
+}
+
 async function s3Credentials(kind) {
   const env = {
     endpoint: process.env.S3_ENDPOINT,
@@ -190,30 +215,10 @@ async function s3Credentials(kind) {
     return { endpoint: env.endpoint ?? 'http://localhost:8333', ...env };
   if (kind === 'k3s') {
     const src = sourceFor('k3s');
-    const secret = async (k) =>
-      Buffer.from(
-        (
-          await must(
-            run(
-              src.kubectl([
-                '-n',
-                NS,
-                'get',
-                'secret',
-                'data-credentials',
-                '-o',
-                'jsonpath={.data.' + k + '}',
-              ]),
-            ),
-            'reading the S3 key',
-          )
-        ).out.trim(),
-        'base64',
-      ).toString('utf8');
     return {
       endpoint: 'http://127.0.0.1:18333',
-      accessKey: await secret('S3_ACCESS_KEY'),
-      secretKey: await secret('S3_SECRET_KEY'),
+      accessKey: await k3sSecretValue(src, 'S3_ACCESS_KEY'),
+      secretKey: await k3sSecretValue(src, 'S3_SECRET_KEY'),
     };
   }
   const dev = JSON.parse(readFileSync(path.join(root, 'infra/seaweedfs/s3.json'), 'utf8'))
@@ -322,6 +327,10 @@ export async function backup(kind) {
 
 // ---- optional encryption of the archive -----------------------------------------------------------------------
 
+function q(s) {
+  return `'${String(s).replaceAll("'", "'\\''")}'`;
+}
+
 /** tar + gpg (symmetric, passphrase file) or age (recipient) of a backup folder; removes nothing. Returns the archive path or null. */
 export async function encryptArchive(stamp) {
   const age = process.env.BACKUP_AGE_RECIPIENT;
@@ -333,7 +342,6 @@ export async function encryptArchive(stamp) {
     return null;
   }
   const dirH = hostPath(backupRoot);
-  const q = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
   const enc = age
     ? `age -r ${q(age)}`
     : `gpg --batch --yes --pinentry-mode loopback --passphrase-file ${q(hostPath(path.resolve(pass)))} --symmetric --cipher-algo AES256`;
@@ -355,7 +363,6 @@ function decryptArchive(file) {
   const age = file.endsWith('.age');
   const identity = process.env.BACKUP_AGE_IDENTITY;
   const pass = process.env.BACKUP_GPG_PASSPHRASE_FILE;
-  const q = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
   const dec = age
     ? `age -d -i ${q(hostPath(path.resolve(identity ?? '')))}`
     : `gpg --batch --pinentry-mode loopback --passphrase-file ${q(hostPath(path.resolve(pass ?? '')))} -d`;
@@ -378,6 +385,10 @@ async function waitFor(fn, what, tries = 90) {
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new Error(`timed out waiting for ${what}`);
+}
+
+function dockerExecIn(container, argv, o) {
+  return docker(['exec', '-i', container, ...argv], o);
 }
 
 async function startTarget(stamp, dir) {
@@ -421,7 +432,7 @@ async function startTarget(stamp, dir) {
     ]),
     'starting the throwaway object store',
   );
-  const pgExec = (argv, o) => docker(['exec', '-i', pgName, ...argv], o);
+  const pgExec = dockerExecIn.bind(null, pgName);
   // the image starts a temporary server first for its init, so wait until a TCP connection works and stays up
   await waitFor(
     async () => (await pgExec(['pg_isready', '-h', 'localhost', '-U', 'postgres'])).code === 0,
@@ -602,10 +613,35 @@ async function restoreAndVerify({ dir, manifest }, { keep }) {
   }
 }
 
+function hasFlag(rest, n) {
+  return rest.includes(`--${n}`);
+}
+
+function optionValue(rest, n) {
+  return rest.includes(`--${n}`) ? rest[rest.indexOf(`--${n}`) + 1] : null;
+}
+
+async function pruneBackups() {
+  const keep = Number(process.env.BACKUP_KEEP ?? 7);
+  const names = await readdir(backupRoot).catch(() => []);
+  const doomed = pruneList(
+    names.filter((n) => STAMP_RE.test(n)),
+    keep,
+  );
+  for (const n of doomed) {
+    await rm(path.join(backupRoot, n), { recursive: true, force: true });
+    for (const ext of ['tar.gz.gpg', 'tar.gz.age'])
+      await rm(path.join(backupRoot, `${n}.${ext}`), { force: true });
+  }
+  log(
+    `kept ${Math.min(keep, names.filter((n) => STAMP_RE.test(n)).length)}, removed ${doomed.length}`,
+  );
+}
+
 async function main(argv) {
   const [cmd, ...rest] = argv;
-  const flag = (n) => rest.includes(`--${n}`);
-  const opt = (n) => (rest.includes(`--${n}`) ? rest[rest.indexOf(`--${n}`) + 1] : null);
+  const flag = hasFlag.bind(null, rest);
+  const opt = optionValue.bind(null, rest);
   const positional = rest.filter(
     (a, i) => !a.startsWith('--') && !(i > 0 && rest[i - 1] === '--source'),
   )[0];
@@ -625,23 +661,9 @@ async function main(argv) {
         if (flag('encrypt')) await encryptArchive(b.stamp);
         return (await restoreAndVerify(b, { keep: flag('keep') })) ? 0 : 1;
       }
-      case 'prune': {
-        const keep = Number(process.env.BACKUP_KEEP ?? 7);
-        const names = await readdir(backupRoot).catch(() => []);
-        const doomed = pruneList(
-          names.filter((n) => STAMP_RE.test(n)),
-          keep,
-        );
-        for (const n of doomed) {
-          await rm(path.join(backupRoot, n), { recursive: true, force: true });
-          for (const ext of ['tar.gz.gpg', 'tar.gz.age'])
-            await rm(path.join(backupRoot, `${n}.${ext}`), { force: true });
-        }
-        log(
-          `kept ${Math.min(keep, names.filter((n) => STAMP_RE.test(n)).length)}, removed ${doomed.length}`,
-        );
+      case 'prune':
+        await pruneBackups();
         return 0;
-      }
       case 'cleanup':
         await cleanup(positional ?? null);
         return 0;

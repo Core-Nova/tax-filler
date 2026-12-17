@@ -80,6 +80,17 @@ export function parseObjects(xml) {
   return { keys, next: truncated ? (tags(xml, 'NextContinuationToken')[0] ?? null) : null };
 }
 
+/** A pipeline stage that passes chunks through while feeding a hash and a byte count. */
+function hashingPass(hash, tally) {
+  return async function* (src) {
+    for await (const chunk of src) {
+      hash.update(chunk);
+      tally.size += chunk.length;
+      yield chunk;
+    }
+  };
+}
+
 export class S3Lite {
   constructor({ endpoint, accessKey, secretKey }) {
     this.url = new URL(endpoint);
@@ -138,16 +149,10 @@ export class S3Lite {
     const res = await this.request('GET', `/${bucket}/${key}`);
     await mkdir(path.dirname(file), { recursive: true });
     const hash = createHash('sha256');
-    let size = 0;
-    const counter = async function* (src) {
-      for await (const chunk of src) {
-        hash.update(chunk);
-        size += chunk.length;
-        yield chunk;
-      }
-    };
+    const tally = { size: 0 };
+    const counter = hashingPass(hash, tally);
     await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(file));
-    return { size, sha256: hash.digest('hex') };
+    return { size: tally.size, sha256: hash.digest('hex') };
   }
 
   /** The sha256 of an object read from the store (no file written). */
