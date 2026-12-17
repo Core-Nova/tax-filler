@@ -16,6 +16,7 @@ import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import java.time.Instant
@@ -59,11 +60,13 @@ class ComputationService(
     ): StoredComputation {
         var current = case
         repeat(ATTEMPTS) {
-            computations.find(current.id, current.version)?.let { return it }
+            computations.find(current.id, current.version)?.let { return it.copy(pinnedPackVersion = current.packVersion) }
             val input = builder.build(current)
             val fresh = cases.find(current.id) ?: throw NotFoundException("case_not_found")
             // data read while the version stayed the same belongs to that version; otherwise read again
-            if (fresh.version == current.version) return compute(current, input, bearerToken, actor, store)
+            if (fresh.version == current.version) {
+                return compute(current, input, bearerToken, actor, store).copy(pinnedPackVersion = current.packVersion)
+            }
             current = fresh
         }
         throw ConflictException("case_changed", "Someone else changed this return")
@@ -83,10 +86,23 @@ class ComputationService(
                 throw engineUnavailable()
             }
         val pack = result["packVersion"]?.takeIf { !it.isNull }?.asText() ?: case.rulePackVersion ?: "unknown"
+        if (case.packVersion != null && pack != case.packVersion) {
+            // the result is kept with the version that produced it (rule 4); the response carries packNotice. Pack data only
+            log.warn(
+                "{}: {}/{} pinned {} computed with {}",
+                StoredComputation.PACK_VERSION_NOT_SERVED,
+                case.country,
+                case.taxYear,
+                case.packVersion,
+                pack,
+            )
+        }
         val checksum = result["packChecksum"]?.takeIf { !it.isNull }?.asText()
         if (!store) return StoredComputation(case.id, case.version, pack, checksum, Instant.now(), result)
         return computations.save(case.id, case.version, PackStamp(pack, checksum), result, actor)
     }
+
+    private val log = LoggerFactory.getLogger(ComputationService::class.java)
 
     private companion object {
         const val ATTEMPTS = 3

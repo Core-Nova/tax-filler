@@ -25,6 +25,8 @@ class ExportMapper {
             status = export.case.status,
             version = export.case.version,
             rulePackVersion = export.case.rulePackVersion,
+            country = export.case.country,
+            packVersion = export.case.packVersion,
             createdAt = export.case.createdAt,
             updatedAt = export.case.updatedAt,
             outcome = export.case.outcome?.let { ExportOutcomeDto(it.key, it.reason, it.questionKey) },

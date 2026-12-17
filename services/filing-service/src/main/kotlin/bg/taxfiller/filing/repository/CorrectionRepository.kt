@@ -15,7 +15,8 @@ class CorrectionRepository(
     private val jdbc: JdbcClient,
 ) {
     /**
-     * Inserts an empty correction of [original] (status `in_progress`, version 0, the original's pack version) and returns
+     * Inserts an empty correction of [original] (status `in_progress`, version 0; the original's country, pinned and served
+     * pack versions, currency and workspace, CY09) and returns
      * its id; null when a correction of it is already open (the partial unique index `tax_case_one_open_correction`).
      */
     fun insert(original: TaxCase): UUID? {
@@ -24,16 +25,19 @@ class CorrectionRepository(
             jdbc
                 .sql(
                     """
-                    insert into tax_case (id, taxpayer_id, tax_year, currency, rule_pack_version, kind, original_case_id,
-                                          original_version)
-                    values (?, ?, ?, ?, ?, 'corrective', ?, ?)
+                    insert into tax_case (id, taxpayer_id, country, tax_year, currency, rule_pack_version, pack_version,
+                                          workspace_id, kind, original_case_id, original_version)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, 'corrective', ?, ?)
                     """.trimIndent(),
                 ).params(
                     id,
                     original.taxpayerId,
+                    original.country,
                     original.taxYear,
                     original.currency,
                     original.rulePackVersion,
+                    original.packVersion,
+                    original.workspaceId,
                     original.id,
                     original.version,
                 ).update()

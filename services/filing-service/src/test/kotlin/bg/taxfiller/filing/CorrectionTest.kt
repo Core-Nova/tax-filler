@@ -4,6 +4,7 @@ import bg.taxfiller.filing.client.TaxEngineCorrectionWindows
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CorrectionPhase
 import bg.taxfiller.filing.model.CorrectionWindow
+import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.security.Scopes
 import com.sun.net.httpserver.HttpServer
 import io.kotest.matchers.collections.shouldContainExactly
@@ -274,7 +275,7 @@ class CorrectionTest : StatusTestBase() {
 
         // abandoned: a new one may start, and the year falls back to the original
         transition(first, auth, "abandoned").andExpect { status { isOk() } }
-        cases.currentOf(UUID.fromString(owner), 2026)!!.id shouldBe original.id
+        cases.currentOf(UUID.fromString(owner), "BG", 2026)!!.id shouldBe original.id
         val second = idOf(startCorrection(original.id, auth).andExpect { status { isCreated() } })
 
         // the second is filed: the original is no longer the latest return, the filed correction is corrected next
@@ -306,7 +307,7 @@ class CorrectionTest : StatusTestBase() {
             status { isForbidden() }
             jsonPath("$.code") { value("grant_year_mismatch") }
         }
-        cases.currentOf(UUID.fromString(owner), 2026)!!.id shouldBe original.id
+        cases.currentOf(UUID.fromString(owner), "BG", 2026)!!.id shouldBe original.id
 
         val preparer = delegated(owner, accountant, Scopes.CASE_READ, Scopes.FILING_PREPARE)
         val created = startCorrection(original.id, preparer).andExpect { status { isCreated() } }
@@ -432,7 +433,6 @@ class TaxEngineCorrectionWindowsTest {
         TaxEngineCorrectionWindows(
             RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build(),
             "annual_personal_return",
-            "BG",
         )
 
     @Test
@@ -441,7 +441,7 @@ class TaxEngineCorrectionWindowsTest {
             """{"deadlines":[],"corrections":[{"returnRule":"other","period":"2026","filingDeadline":"2027-01-01","correctionLimit":"2027-02-01"},
                {"returnRule":"annual_personal_return","period":"2026","filingDeadline":"2027-04-30","correctionLimit":"2027-09-30",
                 "legalRef":"ЗДДФЛ чл. 53, ал. 2","verify":true}]}"""
-        source().windowOf(2026, "user-token") shouldBe
+        source().windowOf(EngineJurisdiction("BG", 2026), "user-token") shouldBe
             CorrectionWindow(LocalDate.parse("2027-04-30"), LocalDate.parse("2027-09-30"), "ЗДДФЛ чл. 53, ал. 2", true)
         seenAuth.single() shouldBe "Bearer user-token"
     }
@@ -449,12 +449,12 @@ class TaxEngineCorrectionWindowsTest {
     @Test
     fun `no section, an unreadable date or a failing engine is no window`() {
         body = """{"deadlines":[]}"""
-        source().windowOf(2026, "t") shouldBe null
+        source().windowOf(EngineJurisdiction("BG", 2026), "t") shouldBe null
         body = """{"corrections":[{"returnRule":"annual_personal_return","period":"2026","filingDeadline":"soon","correctionLimit":"x"}]}"""
-        source().windowOf(2026, "t") shouldBe null
+        source().windowOf(EngineJurisdiction("BG", 2026), "t") shouldBe null
         status = 500
         body = "{}"
-        source().windowOf(2026, "t") shouldBe null
-        source().windowOf(2025, "t") shouldBe null
+        source().windowOf(EngineJurisdiction("BG", 2026), "t") shouldBe null
+        source().windowOf(EngineJurisdiction("BG", 2025), "t") shouldBe null
     }
 }

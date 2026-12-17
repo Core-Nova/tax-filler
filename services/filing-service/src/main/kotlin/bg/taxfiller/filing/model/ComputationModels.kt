@@ -15,7 +15,8 @@ data class EngineItem(
 
 /**
  * The body of tax-engine's compute and missing calls (contracts/computation/README.md `CaseInput`). No names or
- * identifiers. [packVersion] is the version the case is pinned to (CY05); null before the interview stamped one.
+ * identifiers. [packVersion] is the version the case is pinned to (CY09: set when the case was opened; for an older case
+ * the version the engine last served it, null before the interview stamped one).
  */
 data class EngineCaseInput(
     val answers: Map<String, Any?>,
@@ -24,10 +25,7 @@ data class EngineCaseInput(
     val packVersion: String? = null,
 )
 
-/**
- * The jurisdiction tax-engine computes a case in (CY05): its paths are `/v1/{country}/{year}/...`. The country is the
- * deployment's (`taxfiller.filing.country`) until tax_case carries one (CY09).
- */
+/** The jurisdiction tax-engine computes a case in (CY05): its paths are `/v1/{country}/{year}/...`; the case's country (CY09). */
 data class EngineJurisdiction(
     val country: String,
     val taxYear: Int,
@@ -42,7 +40,16 @@ data class StoredComputation(
     val rulePackChecksum: String?,
     val computedAt: Instant,
     val result: JsonNode,
+    /** The version the case is pinned to (CY09), filled by the service for the response; not stored with the result. */
+    val pinnedPackVersion: String? = null,
 ) {
+    /**
+     * `pack_version_not_served` when the result was produced by another pack version than the case's pin: tax-engine
+     * serves only its image's version of a year until pinned versions can be loaded (CY08). Null otherwise.
+     */
+    val packNotice: String?
+        get() = if (pinnedPackVersion != null && pinnedPackVersion != rulePackVersion) PACK_VERSION_NOT_SERVED else null
+
     /** True when the result is a refund (`tax.result` below zero). */
     val isRefund: Boolean
         get() =
@@ -51,6 +58,10 @@ data class StoredComputation(
                 ?.asText()
                 ?.toBigDecimalOrNull()
                 ?.signum() == -1
+
+    companion object {
+        const val PACK_VERSION_NOT_SERVED = "pack_version_not_served"
+    }
 }
 
 /** One thing still needed: a question, a document or a detail. */

@@ -31,8 +31,9 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 ## Model
 
 ```
-tax_case(id, taxpayer_id, tax_year, currency, status, rule_pack_version,
-         prepared_by, created_at, updated_at, version)
+tax_case(id, taxpayer_id, country, tax_year, currency, status, pack_version, rule_pack_version, kind,
+         original_case_id, original_version, workspace_id, prepared_by, created_at, updated_at, version)
+   -- one original per (taxpayer_id, country, tax_year); corrections beside it (PV20, CY09)
 taxpayer_details(case_id, names, egn_enc/egn_kid, iban_enc/iban_kid, address_enc/address_kid, phone, email, details_jsonb)
    -- replaces the planned taxpayer_identity; sealed columns, see "Field encryption"
 answer(case_id, question_key, value_jsonb, source, answered_by, answered_at, obsolete_at)   -- obsolete_at: PV17, kept but not used
@@ -97,14 +98,55 @@ ids and counts, never values); the table name `case_event` was left alone to avo
 - Tests: `CaseVersionTest`, `VersionDiffsTest`.
 - Not recorded: the interview's outcome and rule-pack version (derived, no version bump), usage markers, reads.
 
-`currency` is the rule pack's (CY06): a new case reads it from tax-engine's `GET /v1/{country}/{year}/pack` (503
-`engine_unavailable` when the engine cannot answer; an existing case is returned without asking), and it is never
-editable. The table's `BGN`/`EUR`-by-year check stays until CY09 moves it to the application.
+### Jurisdiction of a case (CY09)
 
-**Engine calls (CY05).** `HttpEngineClient` calls tax-engine on `/v1/{country}/{year}/...` (`TaxCase.jurisdiction`); the
-country is `taxfiller.filing.country` (`FILING_COUNTRY`, default BG) until tax_case has the column (CY09). The compute and
-missing bodies carry the case's pinned `packVersion` (`CaseInput.packVersion`). The deadline and correction-window
-clients use the same country.
+A case is pinned to a **country, tax year and pack version** (V22). `country` (ISO 3166-1 alpha-2; every older case is
+BG), `pack_version` (the pin), `kind` (original / corrective, PV20) and `workspace_id` (null for a personal case; the seam
+for accountant workspaces, AC03, which will set it when a workspace opens a case for a managed taxpayer; nothing writes it
+yet) are columns of `tax_case`.
+
+- **Opening** (`POST /v1/cases`, `service/CaseOpeningService`): `country` and `taxYear` are optional. The list of
+  jurisdictions is tax-engine's pack registry, `GET /v1/jurisdictions` with the caller's token (`client/TaxEngineJurisdictions`,
+  `model/JurisdictionSource`), kept per caller (`sub`, because country flags are per caller) for
+  `taxfiller.filing.jurisdictions-ttl` (default 30 s, `client/CachedJurisdictions`, at most 10 000 callers). A missing
+  country is the registry's default, a missing year the default's year (or the newest open year of the named country).
+  Not listed: 400 `jurisdiction_not_supported` (unknown or malformed country, or one whose flag is off for the caller) or
+  400 `tax_year_not_supported` (listed country, unlisted year). An existing case of the taxpayer there is returned, also
+  in a `closed` year (existing cases, late and corrective returns, reprints); a **new** case needs an `open` year, else
+  409 `jurisdiction_not_open`. With both fields named an existing case is returned without asking the registry. When
+  the registry cannot be read: 503 `engine_unavailable`, nothing stored, no built-in fallback list and no stale entry
+  (a year an admin closed must stop taking cases). The old `supported-years` setting is gone.
+- **Closed years** `[verify]`: Bulgarian law allows a late annual return (with a fine, ЗДДФЛ чл. 80; skill
+  bg-deadlines-and-penalties) and corrections within the limitation period (ДОПК, 5 years `[verify]`), so a year stays
+  `open` in the registry while late returns are allowed; `closed` is the admins' decision that the period is over. A
+  correction of a filed case is not gated by the registry here (it belongs to an existing case; the correction window
+  is informational, PV20); gating it on a closed year is left open.
+- **Pin.** A new case stores the registry entry's `packVersion` and `currency`. The compute and missing bodies carry the
+  pin (`CaseInput.packVersion`; an older case without one sends `rule_pack_version`). `rule_pack_version` keeps its
+  QX04 meaning: the version the engine last answered with, moved by every interview step; that step also pins a case
+  that has no pin yet (backfill: V22 copied `rule_pack_version` into `pack_version`; a case without either is pinned to
+  the version in force at its next interview step). A pinned case keeps its pin.
+- **Pin versus the engine.** tax-engine serves only its image's version of a year (loading pinned versions is CY08).
+  When a computation comes back with another `packVersion` than the pin, it is stored with the version that produced
+  it (rule 4), a warning `pack_version_not_served: <country>/<year> pinned <v> computed with <v>` is logged (pack data
+  only, no case or person), and the computation response carries `pinnedPackVersion` and `packNotice:
+  pack_version_not_served` (`StoredComputation.packNotice`). The case is not refused: refusing would stop every running
+  case at each pack release until CY08.
+- **Currency** is the pack's (CY06), set from the registry entry and never editable. The database keeps only the ISO
+  4217 shape (`tax_case_currency_iso`); the BGN/EUR-by-year rule left the table (it was Bulgarian law).
+- **Uniqueness.** `tax_case_one_original_per_jurisdiction` (taxpayer, country, year) where `kind = 'original'`.
+  Corrections cannot be unique per (taxpayer, country, year, kind): PV20 allows several in a row, one open at a time
+  (`tax_case_one_open_correction`). Expand-then-contract: the PV20 index `tax_case_one_original` (taxpayer, year) and the
+  `country` default `'BG'` stay for one release because the previous release inserts without a country and names that
+  index in `on conflict`; dropping both is the next release's contract step. Until then one original per taxpayer and
+  year holds across countries.
+- **Corrections** copy the original's country, pin, served version, currency and workspace (`CorrectionRepository`).
+
+**Engine calls (CY05).** `HttpEngineClient` calls tax-engine on `/v1/{country}/{year}/...` with the case's country and
+year (`TaxCase.jurisdiction`); so does the correction-window client (`CorrectionWindowSource.windowOf(jurisdiction)`).
+The deadline reminders work per tax year, not per case, and use `taxfiller.filing.country` (`FILING_COUNTRY`, default
+BG), which no longer decides anything about cases. Events (`case.*`) and the scan subject do not carry the country yet
+(document-service publishes on its own `SCAN_COUNTRY`).
 
 ## Status machine
 
@@ -333,7 +375,7 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   screen position.
 - Opening a past year's case uses that year's rule pack and currency, always.
 - Stop screen (J20, migration V9): when an interview step ends in a rule pack outcome, `CaseController.step` saves `{key, reason, questionKey, packVersion}` on `tax_case` (`outcome_*` columns, keys only, no version bump) and returns it as `Case.outcome` in every case response; it is cleared when an answer change leaves a question unanswered, and a `?at=` revisit leaves it as it is.
-- Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump). Answers are never dropped for a version change. **Obsolete answers (PV17, V14):** an answer the engine lists in `obsolete` (an earlier answer made its question not apply) is no longer deleted: `answer.obsolete_at` is set, `CaseRepository.answers` leaves it out (so interview, documents, computation, export never see it) and `obsoleteAnswerKeys` lists it. Answering the question again replaces the value and clears the mark; a kept answer is never revived by itself. Answers to keys the pack no longer declares stay stored and are ignored, as before.
+- Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump); the pin `pack_version` is not moved (CY09, see "Jurisdiction of a case"). Answers are never dropped for a version change. **Obsolete answers (PV17, V14):** an answer the engine lists in `obsolete` (an earlier answer made its question not apply) is no longer deleted: `answer.obsolete_at` is set, `CaseRepository.answers` leaves it out (so interview, documents, computation, export never see it) and `obsoleteAnswerKeys` lists it. Answering the question again replaces the value and clears the mark; a kept answer is never revived by itself. Answers to keys the pack no longer declares stay stored and are ignored, as before.
 - Deleting a user erases identity and answers but keeps a minimal filing record
   where the law requires retention (see `skills/design/design-considerations`).
 

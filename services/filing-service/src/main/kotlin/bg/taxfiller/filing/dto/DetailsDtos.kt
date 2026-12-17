@@ -139,6 +139,10 @@ data class ComputationResponse(
     val computedAt: Instant,
     /** tax-engine's `Computation` unchanged (contracts/computation/README.md). */
     val computation: JsonNode,
+    /** The version the case is pinned to (CY09); null for an older case not pinned yet. */
+    val pinnedPackVersion: String? = null,
+    /** `pack_version_not_served` when [rulePackVersion] is not the pinned version (CY09); null otherwise. */
+    val packNotice: String? = null,
 )
 
 data class MissingEntryDto(

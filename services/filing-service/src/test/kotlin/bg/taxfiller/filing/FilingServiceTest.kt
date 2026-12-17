@@ -2,6 +2,10 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineJurisdiction
+import bg.taxfiller.filing.model.JurisdictionList
+import bg.taxfiller.filing.model.JurisdictionSource
+import bg.taxfiller.filing.model.NewCase
+import bg.taxfiller.filing.model.RegisteredJurisdiction
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
@@ -273,16 +277,47 @@ class FakeEngine : EngineClient {
             }
         return json.valueToTree(mapOf("docType" to docType, "scanned" to (docType == "sb_45_1"), "fields" to fields))
     }
+}
 
-    /** The jurisdictions the stand-in was asked about, in order (CY05). */
-    val jurisdictionsSeen = mutableListOf<EngineJurisdiction>()
+/** A new BG 2026 case as the test registry opens it (pack "test", EUR). */
+val BG_2026 = NewCase("BG", 2026, "test", "EUR")
 
-    override fun currency(
-        jurisdiction: EngineJurisdiction,
+/**
+ * Stands in for tax-engine's pack registry (CY09): BG 2026 open (pack "test", EUR), BG 2025 closed (BGN), default BG 2026.
+ * A test may replace [list] or set [down]; [reset] puts both back.
+ */
+class FakeJurisdictions : JurisdictionSource {
+    @Volatile var list: JurisdictionList = STANDARD
+
+    @Volatile var down = false
+
+    val calls =
+        java.util.concurrent.atomic
+            .AtomicInteger()
+
+    fun reset() {
+        list = STANDARD
+        down = false
+    }
+
+    override fun list(
+        subject: String,
         bearerToken: String,
-    ): String {
-        jurisdictionsSeen += jurisdiction
-        return "EUR"
+    ): JurisdictionList {
+        calls.incrementAndGet()
+        if (down) throw EngineUnavailableException()
+        return list
+    }
+
+    companion object {
+        val STANDARD =
+            JurisdictionList(
+                listOf(
+                    RegisteredJurisdiction("BG", 2025, "2025.1.0", "closed", "BGN"),
+                    RegisteredJurisdiction("BG", 2026, "test", "open", "EUR"),
+                ),
+                EngineJurisdiction("BG", 2026),
+            )
     }
 }
 
@@ -339,6 +374,10 @@ class FilingTestBeans {
     @Bean
     @Primary
     fun fakeCorrectionWindows(): FakeCorrectionWindows = FakeCorrectionWindows()
+
+    @Bean
+    @Primary
+    fun fakeJurisdictions(): FakeJurisdictions = FakeJurisdictions()
 }
 
 /** Stands in for tax-engine's correction window (PV20); null = the pack could not be read. */
@@ -346,7 +385,7 @@ class FakeCorrectionWindows : bg.taxfiller.filing.model.CorrectionWindowSource {
     @Volatile var window: bg.taxfiller.filing.model.CorrectionWindow? = null
 
     override fun windowOf(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         bearerToken: String,
     ): bg.taxfiller.filing.model.CorrectionWindow? = window
 }
@@ -420,13 +459,13 @@ class FilingServiceTest {
     @Test
     fun `creating a case is idempotent and the currency is the pack's`() {
         val auth = bearer(user())
-        val asked = engine.jurisdictionsSeen.size
         val first = createCase(auth)
         val second = createCase(auth)
         second["id"].asText() shouldBe first["id"].asText()
+        // currency and pack version come from the registry entry (CY06, CY09)
         first["currency"].asText() shouldBe "EUR"
-        // the pack is asked once, for the new case, in the deployment's country (CY05, CY06)
-        engine.jurisdictionsSeen.drop(asked) shouldBe listOf(EngineJurisdiction("BG", 2026))
+        first["country"].asText() shouldBe "BG"
+        first["jurisdiction"]["packVersion"].asText() shouldBe "test"
         first["taxYear"].asInt() shouldBe 2026
         mvc.get("/v1/cases") { header("Authorization", auth) }.andExpect {
             jsonPath("$.length()") { value(1) }
@@ -492,15 +531,17 @@ class FilingServiceTest {
     }
 
     @Test
-    fun `the database refuses a currency that does not match the year`() {
-        val result =
+    fun `the database keeps only the shape of the currency, the pack decides which one (CY09)`() {
+        val insert = { currency: String ->
             runCatching {
                 jdbc
-                    .sql("insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, 2026, 'BGN')")
-                    .params(UUID.randomUUID(), UUID.randomUUID())
+                    .sql("insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, 2026, ?)")
+                    .params(UUID.randomUUID(), UUID.randomUUID(), currency)
                     .update()
             }
-        result.isFailure shouldBe true
+        }
+        insert("euro").isFailure shouldBe true
+        insert("BGN").isSuccess shouldBe true
     }
 
     @Test

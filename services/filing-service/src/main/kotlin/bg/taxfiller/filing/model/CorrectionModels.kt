@@ -15,10 +15,10 @@ data class CorrectionWindow(
     val verify: Boolean,
 )
 
-/** Reads the correction window of a tax year; null when the pack has none or tax-engine cannot answer. */
+/** Reads the correction window of a jurisdiction (the case's country and year, CY09); null when the pack has none or tax-engine cannot answer. */
 fun interface CorrectionWindowSource {
     fun windowOf(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         bearerToken: String,
     ): CorrectionWindow?
 }

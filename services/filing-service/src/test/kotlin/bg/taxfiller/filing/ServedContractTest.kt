@@ -29,22 +29,12 @@ class ServedContractTest {
     /** `PUT .../answers/{key}` reads `view` from the request (the parameter list is at detekt's limit), so springdoc misses it. */
     private val ignore = setOf("PUT /v1/cases/{}/answers/{} query: `view`")
 
-    /**
-     * CY01: `country` and `jurisdiction` are in the contract first (optional, absent means BG); the service serves them
-     * once cases are pinned (CY09). Only "in the contract but not served" is tolerated, for these two names.
-     */
-    private val contractFirst =
-        listOf("`country` is in the contract but not served", "`jurisdiction` is in the contract but not served")
-
     @Autowired lateinit var openApi: OpenApiWebMvcResource
 
     @Test
     fun `the served API matches the contract file`() {
         val served = String(openApi.openapiJson(MockHttpServletRequest(), "/v3/api-docs", Locale.ENGLISH))
-        val problems =
-            ServedContract
-                .problems(served, ServedContract.contractFile("filing"), ignore)
-                .filterNot { problem -> contractFirst.any { problem.endsWith(it) } }
+        val problems = ServedContract.problems(served, ServedContract.contractFile("filing"), ignore)
         withClue(problems.joinToString(System.lineSeparator())) { problems.shouldBeEmpty() }
     }
 }

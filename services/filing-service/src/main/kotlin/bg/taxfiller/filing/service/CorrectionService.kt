@@ -70,7 +70,7 @@ class CorrectionService(
         bearerToken: String,
     ): CorrectionState {
         val case = access.authorize(id, principal, Permission.CASE_READ)
-        val window = windows.windowOf(case.taxYear, bearerToken)
+        val window = windows.windowOf(case.jurisdiction, bearerToken)
         return CorrectionState(
             case = case,
             openCorrectionId = corrections.openCorrectionOf(case.id),
@@ -85,7 +85,7 @@ class CorrectionService(
         when {
             CaseStatus.fromWire(case.status) != CaseStatus.FILED -> CorrectionBlock.NOT_FILED
             corrections.openCorrectionOf(case.id) != null -> CorrectionBlock.OPEN
-            cases.currentOf(case.taxpayerId, case.taxYear)?.id != case.id -> CorrectionBlock.NOT_LATEST
+            cases.currentOf(case.taxpayerId, case.country, case.taxYear)?.id != case.id -> CorrectionBlock.NOT_LATEST
             else -> null
         }
 

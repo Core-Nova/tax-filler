@@ -18,14 +18,22 @@ export interface paths {
         get: operations["listCases"];
         put?: never;
         /**
-         * Start (or get) the taxpayer's case for a tax year
-         * @description Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
+         * Start (or get) the taxpayer's case for a country and tax year
+         * @description Answers 200 with the existing case when one exists for this taxpayer, country and year, else creates it
          *     (also 200, not 201). Records `case.created` in the outbox once. When the year has corrective returns
          *     (PV20), the answer is the one the person works on: the newest correction that was not abandoned, else the
-         *     original. `country` is optional (CY01) and means BG when absent; until cases are pinned (CY09) the service
-         *     reads only `taxYear`. A closed or switched-off jurisdiction will answer `jurisdiction_not_open` (CY07).
-         *     A new case takes its `currency` from tax-engine's pack header (`GET /v1/{country}/{year}/pack`, CY06), so
-         *     creating one needs tax-engine: 503 `engine_unavailable` when it cannot answer (nothing is stored; repeat the call).
+         *     original.
+         *
+         *     **Jurisdiction (CY09).** `country` and `taxYear` are both optional: a missing country is the default of
+         *     tax-engine's registry (`GET /v1/jurisdictions`, as the caller sees it), a missing year the default's year (or
+         *     the newest open year of the named country). The pair must be listed by the registry: a country it does not list
+         *     (or a malformed one) is 400 `jurisdiction_not_supported`, a listed country without that year 400
+         *     `tax_year_not_supported`. An existing case is returned also in a `closed` year; a new one starts only in an
+         *     `open` year, else 409 `jurisdiction_not_open` (also when nothing is open and no year is named). A new case is
+         *     pinned to the registry's `packVersion` and takes its `currency` (`Case.jurisdiction`). The registry is read
+         *     with the caller's token and cached for a short time; when tax-engine cannot answer, 503 `engine_unavailable`
+         *     (nothing is stored; repeat the call) - there is no built-in list. With both `country` and `taxYear` named, an
+         *     existing case is returned without asking the registry.
          */
         post: operations["createCase"];
         delete?: never;
@@ -777,11 +785,13 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 taxYear: number;
-                /** @enum {string} */
-                currency: "BGN" | "EUR";
+                currency: string;
                 status: string;
                 version: number;
                 rulePackVersion?: string | null;
+                country?: components["schemas"]["Country"];
+                /** @description The pack version the case is pinned to (CY09) */
+                packVersion?: string | null;
                 /** Format: date-time */
                 createdAt: string;
                 /** Format: date-time */
@@ -840,7 +850,7 @@ export interface components {
             status: number;
             /**
              * @description Stable. Seen here: unauthenticated, invalid_token, case_not_found, tax_year_not_supported,
-             *     jurisdiction_not_supported (CY01: no rule pack for that country and year; answered like tax_year_not_supported), jurisdiction_not_open (CY01: the pack exists but is closed or switched off; reserved, not returned before the pack registry, CY07, and then a deny reason with the `jurisdictionOpen` condition),
+             *     jurisdiction_not_supported (a country the pack registry does not list for the caller, CY09), jurisdiction_not_open (CY09: a new case in a year the registry lists as closed, or nothing open),
              *     unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
              *     proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
              *     unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, case_locked, owner_in_person_required, permission_missing,
@@ -860,21 +870,22 @@ export interface components {
                 code?: string;
             }[];
         };
+        /** @description Both optional (CY09); a missing one comes from the pack registry's default jurisdiction */
         CreateCaseRequest: {
-            taxYear: number;
+            taxYear?: number;
             country?: components["schemas"]["Country"];
         };
         /**
-         * @description ISO 3166-1 alpha-2 country of the tax return (CY01). Optional while Bulgaria is the only country: absent means BG, and every service treats it so.
+         * @description ISO 3166-1 alpha-2 country of the tax return (CY01). Served on every case since CY09; absent from an older service means BG. In a request a lower-case code is accepted.
          * @default BG
          * @example BG
          */
         Country: string;
-        /** @description The jurisdiction a return is pinned to (CY01): country, tax year and rule pack version, with the pack's currency and languages from its header (rulepacks/<country>/<year>/pack.yaml). Optional while only BG is served: absent means country BG with the record's own taxYear, currency and rulePackVersion. Filled once cases are pinned (CY09). */
+        /** @description The jurisdiction a return is pinned to (CY01, served by filing-service since CY09): country, tax year and rule pack version, with the pack's currency (from the registry when the case was opened). `languages` is reserved for the pack's languages and not served yet (CY17). Absent from an older service means country BG with the record's own taxYear and currency. */
         Jurisdiction: {
             country: components["schemas"]["Country"];
             taxYear: number;
-            /** @description The rule pack version (such as 2026.0.15); null before the first computation */
+            /** @description The rule pack version the case is pinned to (such as 2026.0.17): the registry's version when the case was opened, sent to tax-engine on compute. Null only for a case from before CY09 that no interview step has pinned yet */
             packVersion?: string | null;
             /** @description ISO 4217 code from the pack header */
             currency?: string;
@@ -892,11 +903,8 @@ export interface components {
             taxYear: number;
             country?: components["schemas"]["Country"];
             jurisdiction?: components["schemas"]["Jurisdiction"];
-            /**
-             * @description The rule pack's currency when the case was opened (pack.yaml, CY06; BG 2026: EUR)
-             * @enum {string}
-             */
-            currency: "BGN" | "EUR";
+            /** @description ISO 4217: the rule pack's currency when the case was opened (pack.yaml, CY06; BG 2026: EUR) */
+            currency: string;
             /**
              * @description Reachable today in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filed (PV20, marked by the taxpayer) and abandoned; filing, correcting and closed are not reached (SKILL.md "Status machine").
              * @enum {string}
@@ -1396,6 +1404,13 @@ export interface components {
             computation: {
                 [key: string]: unknown;
             };
+            /** @description The pack version the case is pinned to (CY09); null for an older case not pinned yet */
+            pinnedPackVersion?: string | null;
+            /**
+             * @description `pack_version_not_served` when `rulePackVersion` (what produced the result) is not the pinned version: tax-engine serves only its current version of a year until pinned versions can be loaded (CY08). The result is kept with the version that produced it; the client may say the rules were updated since the return was started. Null otherwise
+             * @enum {string|null}
+             */
+            packNotice?: "pack_version_not_served" | null;
         };
         MissingEntry: {
             /** @enum {string} */
@@ -1410,8 +1425,7 @@ export interface components {
         };
         MissingResponse: {
             case: components["schemas"]["Case"];
-            /** @enum {string} */
-            currency: "BGN" | "EUR";
+            currency: string;
             missing: components["schemas"]["MissingEntry"][];
         };
         StoredValue: {
@@ -1542,7 +1556,7 @@ export interface operations {
                     "application/json": components["schemas"]["Case"];
                 };
             };
-            /** @description `tax_year_not_supported`, `jurisdiction_not_supported` (CY01, a country without a pack), `validation_failed` or `malformed_request` */
+            /** @description `tax_year_not_supported`, `jurisdiction_not_supported` (a country the registry does not list, CY09), `validation_failed` or `malformed_request` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1554,7 +1568,16 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
-            /** @description `engine_unavailable` (CY06: the pack's currency of a new case could not be read) or `audit_unavailable` */
+            /** @description `jurisdiction_not_open`: the year is closed for new cases, or nothing is open (CY09) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `engine_unavailable` (the registry could not be read, CY09) or `audit_unavailable` */
             503: {
                 headers: {
                     [name: string]: unknown;

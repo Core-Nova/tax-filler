@@ -52,6 +52,8 @@ class DetailsDtoMapper {
             computation.rulePackChecksum,
             computation.computedAt,
             computation.result,
+            computation.pinnedPackVersion,
+            computation.packNotice,
         )
 
     fun toResponse(result: MissingResult) =

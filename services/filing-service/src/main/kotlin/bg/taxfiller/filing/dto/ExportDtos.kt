@@ -16,6 +16,9 @@ data class CaseExportDto(
     val status: String,
     val version: Int,
     val rulePackVersion: String?,
+    /** The return's country and its pinned pack version (CY09). */
+    val country: String,
+    val packVersion: String?,
     val createdAt: Instant,
     val updatedAt: Instant,
     /** Where the interview ended in a stop screen, if it did. */

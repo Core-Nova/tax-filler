@@ -18,5 +18,5 @@ class CorrectionConfig {
     fun correctionWindowSource(
         filing: FilingProperties,
         @Value("\${taxfiller.filing.correction-rule-key:annual_personal_return}") ruleKey: String,
-    ): CorrectionWindowSource = TaxEngineCorrectionWindows(RestClient.builder().baseUrl(filing.engineUrl).build(), ruleKey, filing.country)
+    ): CorrectionWindowSource = TaxEngineCorrectionWindows(RestClient.builder().baseUrl(filing.engineUrl).build(), ruleKey)
 }

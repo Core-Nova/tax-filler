@@ -22,8 +22,9 @@ taxfiller:
     audience: taxfiller-api
   filing:
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
-    supported-years: [2026]
-    # The country of this deployment's cases, in every tax-engine path (/v1/{country}/{year}/..., CY05) until CY09
+    # New cases start in the jurisdictions of tax-engine's registry (GET /v1/jurisdictions, CY09), kept this long per caller
+    jurisdictions-ttl: ${FILING_JURISDICTIONS_TTL:30s}
+    # The country of the deadline reminders (per tax year, not per case); cases carry their own country (CY09)
     country: ${FILING_COUNTRY:BG}
     crypto:
       # FILING_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https

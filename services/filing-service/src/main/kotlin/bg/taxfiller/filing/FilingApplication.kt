@@ -10,6 +10,7 @@ import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.HistoryChange
 import bg.taxfiller.filing.model.HistoryKind
+import bg.taxfiller.filing.model.NewCase
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.web.ConflictException
 import com.fasterxml.jackson.databind.JsonNode
@@ -32,9 +33,11 @@ import java.util.UUID
 @ConfigurationProperties("taxfiller.filing")
 data class FilingProperties(
     val engineUrl: String,
-    val supportedYears: List<Int>,
-    /** The country of this deployment's cases (ISO 3166-1 alpha-2), sent to tax-engine in every path (CY05) until CY09. */
-    val country: String,
+    /**
+     * ISO 3166-1 alpha-2 country of the deadline reminders, which work per tax year rather than per case. Cases carry
+     * their own country (CY09); new ones take it from the request or the registry's default, never from here.
+     */
+    val country: String = "BG",
     val natsUrl: String = "nats://localhost:4222",
     /** Off in tests that do not need the document event consumer. */
     val consumerEnabled: Boolean = true,
@@ -54,11 +57,12 @@ data class TaxCase(
     val id: UUID,
     val taxpayerId: UUID,
     val taxYear: Int,
-    /** ISO 3166-1 alpha-2: the deployment's country (`taxfiller.filing.country`) until tax_case has the column (CY09). */
+    /** ISO 3166-1 alpha-2 country of the return (CY09; every case before it is BG). */
     val country: String,
     /** ISO 4217 code of the case's money: the pack's currency when the case was opened (CY06). */
     val currency: String,
     val status: String,
+    /** The pack version the engine last answered the case with (QX04): information, moved by every interview step. */
     val rulePackVersion: String?,
     val version: Int,
     val createdAt: Instant,
@@ -78,6 +82,13 @@ data class TaxCase(
     val originalVersion: Int? = null,
     /** Who marked the return filed (the taxpayer in person) and when (PV20); null until then. */
     val filed: ApprovalMark? = null,
+    /**
+     * The pack version the case is pinned to (CY09): the registry's version when the case was opened, sent to the engine
+     * on compute. Null only for a case from before CY09 without a stored version, until its next interview step pins it.
+     */
+    val packVersion: String? = null,
+    /** The accountant workspace the case belongs to (AC03); null for a personal case. Nothing sets it yet. */
+    val workspaceId: UUID? = null,
 ) {
     val isCorrective: Boolean get() = kind == KIND_CORRECTIVE
 
@@ -111,57 +122,55 @@ class CaseRepository(
     private val events: CaseEventRecorder,
     private val cipher: FieldCipher,
     private val history: CaseHistoryRecorder,
-    private val props: FilingProperties,
 ) {
     /**
-     * Creates the case for this taxpayer and year, or returns the one that already exists. [currency] is the pack's
-     * (tax-engine `GET /v1/{country}/{year}/pack`, CY06); an existing case keeps its own.
+     * Creates the original case of this taxpayer in [new]'s country and year, pinned to its pack version and currency
+     * (from the registry, CY09), or returns the one that already exists (which keeps its own).
      */
     @Transactional
     fun findOrCreate(
         taxpayerId: UUID,
-        taxYear: Int,
-        currency: String,
-    ): TaxCase = findOrCreateTracked(taxpayerId, taxYear, currency).first
+        new: NewCase,
+    ): TaxCase = findOrCreateTracked(taxpayerId, new).first
 
     /** Like [findOrCreate]; the flag is true only for the call that created the case (which also records `case.created`). */
     @Transactional
     fun findOrCreateTracked(
         taxpayerId: UUID,
-        taxYear: Int,
-        currency: String,
+        new: NewCase,
     ): Pair<TaxCase, Boolean> {
         val inserted =
             jdbc
                 .sql(
                     """
-                    insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, ?, ?)
-                    on conflict (taxpayer_id, tax_year) where kind = 'original' do nothing
+                    insert into tax_case (id, taxpayer_id, country, tax_year, currency, pack_version) values (?, ?, ?, ?, ?, ?)
+                    on conflict (taxpayer_id, country, tax_year) where kind = 'original' do nothing
                     """.trimIndent(),
-                ).params(UUID.randomUUID(), taxpayerId, taxYear, currency)
+                ).params(UUID.randomUUID(), taxpayerId, new.country, new.taxYear, new.currency, new.packVersion)
                 .update() == 1
-        val case = currentOf(taxpayerId, taxYear)!!
+        val case = currentOf(taxpayerId, new.country, new.taxYear)!!
         if (inserted) events.created(case)
         return case to inserted
     }
 
     /**
-     * The return of this taxpayer and year the person works on (PV20): the newest correction that was not abandoned,
-     * else the original. Null when the year has no case.
+     * The return of this taxpayer, country and year the person works on (PV20): the newest correction that was not
+     * abandoned, else the original. Null when the jurisdiction has no case.
      */
     fun currentOf(
         taxpayerId: UUID,
+        country: String,
         taxYear: Int,
     ): TaxCase? =
         jdbc
             .sql(
                 """
                 select * from tax_case
-                 where taxpayer_id = ? and tax_year = ? and (kind = 'original' or status <> 'abandoned')
+                 where taxpayer_id = ? and country = ? and tax_year = ? and (kind = 'original' or status <> 'abandoned')
                  order by case when kind = 'corrective' then 0 else 1 end, created_at desc, id
                  limit 1
                 """.trimIndent(),
-            ).params(taxpayerId, taxYear)
+            ).params(taxpayerId, country, taxYear)
             .query(::map)
             .optional()
             .orElse(null)
@@ -186,7 +195,7 @@ class CaseRepository(
 
     fun listFor(taxpayerId: UUID): List<TaxCase> =
         jdbc
-            .sql("select * from tax_case where taxpayer_id = ? order by tax_year desc, created_at desc, id")
+            .sql("select * from tax_case where taxpayer_id = ? order by tax_year desc, country, created_at desc, id")
             .param(taxpayerId)
             .query(::map)
             .list()
@@ -288,11 +297,12 @@ class CaseRepository(
                 .sql(
                     """
                     update tax_case set version = version + 1, updated_at = now(), status = ?,
-                           rule_pack_version = coalesce(?, rule_pack_version)
+                           rule_pack_version = coalesce(?, rule_pack_version),
+                           pack_version = coalesce(pack_version, ?)
                      where id = ? and (?::integer is null or version = ?)
                     returning version
                     """.trimIndent(),
-                ).params(status, rulePackVersion, caseId, expectedVersion, expectedVersion)
+                ).params(status, rulePackVersion, rulePackVersion, caseId, expectedVersion, expectedVersion)
                 .query(Int::class.java)
                 .optional()
                 .orElse(null) ?: return null
@@ -379,14 +389,18 @@ class CaseRepository(
             .update()
     }
 
-    /** Remembers the pack version the case now runs on; the case version is not bumped (nobody's data changed). */
+    /**
+     * Remembers the pack version the engine now answers the case with (QX04); the case version is not bumped (nobody's
+     * data changed). A case without a pin (opened before CY09 and never stamped) is pinned to it here; a pinned case
+     * keeps its pin.
+     */
     fun setRulePackVersion(
         caseId: UUID,
         rulePackVersion: String,
     ) {
         jdbc
-            .sql("update tax_case set rule_pack_version = ? where id = ?")
-            .params(rulePackVersion, caseId)
+            .sql("update tax_case set rule_pack_version = ?, pack_version = coalesce(pack_version, ?) where id = ?")
+            .params(rulePackVersion, rulePackVersion, caseId)
             .update()
     }
 
@@ -465,7 +479,7 @@ class CaseRepository(
         id = rs.getObject("id", UUID::class.java),
         taxpayerId = rs.getObject("taxpayer_id", UUID::class.java),
         taxYear = rs.getInt("tax_year"),
-        country = props.country,
+        country = rs.getString("country"),
         currency = rs.getString("currency"),
         status = rs.getString("status"),
         rulePackVersion = rs.getString("rule_pack_version"),
@@ -483,6 +497,8 @@ class CaseRepository(
         originalCaseId = rs.getObject("original_case_id", UUID::class.java),
         originalVersion = rs.getObject("original_version") as Int?,
         filed = markOf(rs, "filed"),
+        packVersion = rs.getString("pack_version"),
+        workspaceId = rs.getObject("workspace_id", UUID::class.java),
     )
 
     private fun markOf(
@@ -555,15 +571,6 @@ interface EngineClient {
         input: EngineCaseInput,
         bearerToken: String,
     ): JsonNode
-
-    /**
-     * The currency of the jurisdiction's pack (`GET /v1/{country}/{year}/pack`, CY06): what a new case's money is in.
-     * Throws [EngineUnavailableException] when the engine cannot answer.
-     */
-    fun currency(
-        jurisdiction: EngineJurisdiction,
-        bearerToken: String,
-    ): String
 }
 
 /** tax-engine could not be reached or failed. Carries no request data. */
@@ -653,24 +660,6 @@ class HttpEngineClient(
         bearerToken: String,
     ): JsonNode = post("/v1/{country}/{year}/missing", jurisdiction, input, bearerToken)
 
-    override fun currency(
-        jurisdiction: EngineJurisdiction,
-        bearerToken: String,
-    ): String {
-        val header =
-            try {
-                http
-                    .get()
-                    .uri("/v1/{country}/{year}/pack", jurisdiction.country, jurisdiction.taxYear)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
-                    .retrieve()
-                    .body(JsonNode::class.java)
-            } catch (e: org.springframework.web.client.RestClientException) {
-                throw EngineUnavailableException(e)
-            }
-        return header?.path("currency")?.textValue()?.takeIf { CURRENCY.matches(it) } ?: throw EngineUnavailableException()
-    }
-
     private fun post(
         uri: String,
         jurisdiction: EngineJurisdiction,
@@ -689,9 +678,4 @@ class HttpEngineClient(
         } catch (e: org.springframework.web.client.RestClientException) {
             throw EngineUnavailableException(e)
         }
-
-    private companion object {
-        /** ISO 4217 shape of a pack's currency. */
-        val CURRENCY = Regex("[A-Z]{3}")
-    }
 }

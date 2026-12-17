@@ -3,7 +3,6 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
-import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
@@ -11,7 +10,6 @@ import bg.taxfiller.security.authz.AuthorizedRecord
 import bg.taxfiller.security.authz.DecidedInService
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.security.authz.Requires
-import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ProblemException
 import bg.taxfiller.web.authz.PermissionGuard
@@ -20,19 +18,29 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
-import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
+/** Both optional (CY09): a missing country or year is the registry's default jurisdiction. */
 data class CreateCaseRequest(
+    val taxYear: Int? = null,
+    /** ISO 3166-1 alpha-2. */
+    val country: String? = null,
+)
+
+/** The jurisdiction a case is pinned to (CY09): country, tax year, pack version and the pack's currency. */
+data class CaseJurisdiction(
+    val country: String,
     val taxYear: Int,
+    /** Null only for a case from before CY09 that no interview step has pinned yet. */
+    val packVersion: String?,
+    val currency: String,
 )
 
 data class CaseResponse(
@@ -61,6 +69,10 @@ data class CaseResponse(
     /** Who marked the return filed (the taxpayer's `sub`) and when (PV20); null until then. */
     val filedBy: UUID? = null,
     val filedAt: java.time.Instant? = null,
+    /** ISO 3166-1 alpha-2 country of the return (CY09). */
+    val country: String = "BG",
+    /** Country, year, pinned pack version and currency (CY09). */
+    val jurisdiction: CaseJurisdiction? = null,
 ) {
     companion object {
         fun of(case: TaxCase) =
@@ -82,6 +94,8 @@ data class CaseResponse(
                 case.originalVersion,
                 case.filed?.by,
                 case.filed?.at,
+                case.country,
+                CaseJurisdiction(case.country, case.taxYear, case.packVersion, case.currency),
             )
     }
 }
@@ -109,39 +123,10 @@ data class StoredAnswersResponse(
 class CaseController(
     private val cases: CaseRepository,
     private val engine: EngineClient,
-    private val props: FilingProperties,
     private val usage: CaseUsageEvents,
     private val events: CaseEventRecorder,
     private val guard: PermissionGuard,
 ) {
-    /** Opening a case is the taxpayer's own act (`case.manage` is in-person): a delegate is refused. */
-    @PostMapping("/cases")
-    @Requires("case.manage", resource = ResourceTypes.SELF)
-    fun create(
-        @RequestBody body: CreateCaseRequest,
-        principal: Principal,
-        request: HttpServletRequest,
-    ): ResponseEntity<CaseResponse> {
-        if (body.taxYear !in props.supportedYears) {
-            throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_not_supported", "This tax year is not supported")
-        }
-        val owner = UUID.fromString(principal.subject)
-        val case = cases.currentOf(owner, body.taxYear) ?: cases.findOrCreate(owner, body.taxYear, packCurrency(body.taxYear, request))
-        return ResponseEntity.ok(case.toResponse())
-    }
-
-    /** The currency of a new case is its pack's (CY06): asked of tax-engine only when the case does not exist yet. */
-    private fun packCurrency(
-        taxYear: Int,
-        request: HttpServletRequest,
-    ): String =
-        try {
-            engine.currency(EngineJurisdiction(props.country, taxYear), request.bearer())
-        } catch (_: EngineUnavailableException) {
-            // the same answer as service.engineUnavailable(): the call can be repeated, nothing was stored
-            throw ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "engine_unavailable", "The calculation is not available right now")
-        }
-
     /**
      * The caller's cases; a delegate sees the years granted. A break-glass token (PV13b) lists the cases of the user it
      * was opened for (`bg.sub`), each still decided by the shared decision function (`breakGlass` condition), so staff
@@ -262,7 +247,8 @@ class CaseController(
         val packVersion = step["packVersion"]?.takeIf { !it.isNull }?.asText()
         if (tidy && packVersion != null && packVersion != case.rulePackVersion) {
             cases.setRulePackVersion(case.id, packVersion)
-            case = case.copy(rulePackVersion = packVersion)
+            // a case without a pin (from before CY09) is pinned to this version (CaseRepository.setRulePackVersion)
+            case = case.copy(rulePackVersion = packVersion, packVersion = case.packVersion ?: packVersion)
         }
         if (tidy) case = withSavedOutcome(case, step)
         withPageValues(step, answers)

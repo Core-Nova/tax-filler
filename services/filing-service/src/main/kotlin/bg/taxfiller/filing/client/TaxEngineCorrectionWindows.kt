@@ -2,6 +2,7 @@ package bg.taxfiller.filing.client
 
 import bg.taxfiller.filing.model.CorrectionWindow
 import bg.taxfiller.filing.model.CorrectionWindowSource
+import bg.taxfiller.filing.model.EngineJurisdiction
 import com.fasterxml.jackson.databind.JsonNode
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
@@ -18,20 +19,19 @@ import java.time.format.DateTimeParseException
 class TaxEngineCorrectionWindows(
     private val http: RestClient,
     private val returnRule: String,
-    /** The jurisdiction's country in the engine path (CY05, `taxfiller.filing.country`). */
-    private val country: String,
 ) : CorrectionWindowSource {
     private val log = LoggerFactory.getLogger(TaxEngineCorrectionWindows::class.java)
 
     override fun windowOf(
-        taxYear: Int,
+        jurisdiction: EngineJurisdiction,
         bearerToken: String,
     ): CorrectionWindow? {
+        val taxYear = jurisdiction.taxYear
         val body =
             try {
                 http
                     .get()
-                    .uri("/v1/{country}/{year}/deadlines", country, taxYear)
+                    .uri("/v1/{country}/{year}/deadlines", jurisdiction.country, taxYear)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
                     .retrieve()
                     .body(JsonNode::class.java)

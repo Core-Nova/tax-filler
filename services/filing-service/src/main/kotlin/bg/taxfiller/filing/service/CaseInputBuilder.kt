@@ -21,7 +21,7 @@ class CaseInputBuilder(
             answers = cases.answers(case.id),
             items = engineItems(items.forCase(case.id)),
             details = details.detailValues(case.id),
-            packVersion = case.rulePackVersion,
+            packVersion = case.packVersion ?: case.rulePackVersion,
         )
 
     /** One engine item per document. Names, personal numbers and IBANs are left out: the computation never needs them. */
