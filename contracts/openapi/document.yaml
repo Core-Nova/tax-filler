@@ -939,6 +939,10 @@ components:
           minItems: 4
           maxItems: 4
         checks: { type: array, items: { type: object } }
+        source:
+          type: string
+          enum: [barcode]
+          description: Present only on a field read from a barcode or QR code (flag `document.barcodes`, K09); absent on text-layer and OCR fields. Key `barcode.<kind>.<field>`.
 x-events:
   description: |
     Published on JetStream stream `DOCUMENT` (subjects `document.>`). Payloads never contain page

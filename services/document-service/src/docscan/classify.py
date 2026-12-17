@@ -2,7 +2,8 @@
 
 score = (w_title * title_phrases + w_anchor * anchor_layout + w_form * form_number)
         / sum(active weights)  -  PENALTY * negative_phrases
-Barcode evidence (w4 in SKILL.md) is not implemented yet; the weight is simply absent.
+Barcode evidence (w4 in SKILL.md) is not used yet (K09 turns barcodes into fields, see
+docscan.barcodes); the weight is simply absent.
 An answer is accepted only if the best score reaches the template threshold and leads the best
 template of a *different* doc_type by the margin; otherwise the result is ``unknown``.
 """

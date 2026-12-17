@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 
-from . import imaging, ocr, textlayer
+from . import barcodes, imaging, ocr, textlayer
 from .adapters import current_adapter
 from .checks import CheckOutcome, corroborated_fields, run_checks
 from .classify import UNKNOWN, Classification, classify
@@ -49,10 +49,12 @@ class ScanResult:
     prepared_pages: list[np.ndarray] = field(default_factory=list, repr=False, compare=False)
     # the same pages as PNG: filled by the scan child (docscan.sandbox) in place of prepared_pages
     page_pngs: list[bytes] = field(default_factory=list, repr=False, compare=False)
+    # barcodes read before OCR (K09, flag document.barcodes); empty when the step is off
+    barcodes: list[barcodes.BarcodeResult] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         cls = self.classification
-        return {
+        out: dict[str, Any] = {
             "doc_type": self.doc_type,
             "layout": self.layout,
             "template_version": self.template_version,
@@ -71,6 +73,9 @@ class ScanResult:
             "missing_required": self.missing_required,
             "checks": [c.to_dict() for c in self.checks],
         }
+        if self.barcodes:
+            out["barcodes"] = [b.to_dict() for b in self.barcodes]
+        return out
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=2)
@@ -127,6 +132,36 @@ def _fix_orientation(
     return pages, prepared, changed
 
 
+def _barcode_step(
+    enabled: bool, file_bytes: bytes, images: list[np.ndarray] | None
+) -> tuple[list[barcodes.BarcodeResult], dict[str, FieldResult]]:
+    """K09: decode the barcodes of the raw pages (before OCR) and turn the ones the country's
+    adapter knows into fields. Off, or on a file without barcodes, it returns nothing."""
+    if not enabled:
+        return [], {}
+    try:
+        pages = images if images is not None else render_pdf_pages(file_bytes)
+    except Exception:  # a page that cannot be drawn is the OCR path's problem, not this step's
+        return [], {}
+    hits = barcodes.decode_pages(pages)
+    results, parsed = barcodes.interpret(hits, current_adapter())
+    fields = {
+        key: FieldResult(
+            key,
+            f.type,
+            f.value,
+            f.raw,
+            barcodes.BARCODE_CONFIDENCE,
+            page,
+            None,
+            [],
+            barcodes.SOURCE,
+        )
+        for key, (f, page) in parsed.items()
+    }
+    return results, fields
+
+
 def _quality(res: ExtractResult, outcomes: list[CheckOutcome]) -> int:
     return len(res.missing_required) * 2 + sum(1 for o in outcomes if o.status == "failed")
 
@@ -136,6 +171,7 @@ def scan(
     filename: str = "",
     templates: list[Template] | tuple[Template, ...] | None = None,
     tax_year: int | None = None,
+    barcodes_enabled: bool = False,
 ) -> ScanResult:
     if len(file_bytes) > MAX_BYTES:
         raise ScanError("file larger than 20 MB")
@@ -147,6 +183,8 @@ def scan(
     tpls = list(templates if templates is not None else default_templates(tax_year))
 
     prepared: list[np.ndarray] = []
+    found: list[barcodes.BarcodeResult] = []
+    barcode_fields: dict[str, FieldResult] = {}
     if kind == "pdf":
         try:
             if textlayer.page_count(file_bytes) > MAX_PAGES:
@@ -154,8 +192,11 @@ def scan(
             pages = textlayer.extract_pages(file_bytes, MAX_PAGES)
             if textlayer.has_usable_text_layer(pages):
                 source = "text_layer"
+                found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, None)
             else:
-                pages, prepared = _ocr_images(render_pdf_pages(file_bytes))
+                images = render_pdf_pages(file_bytes)
+                found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, images)
+                pages, prepared = _ocr_images(images)
                 source = "ocr"
         except ScanError:
             raise
@@ -170,6 +211,7 @@ def scan(
             raise ScanError("could not decode image") from exc
         if arr is None:
             raise ScanError("could not decode image")
+        found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, [arr])
         pages, prepared = _ocr_images([arr])
         source = "ocr"
 
@@ -180,7 +222,16 @@ def scan(
             cls = classify(tpls, pages)
     if cls.doc_type == UNKNOWN:
         return ScanResult(
-            UNKNOWN, None, None, "unknown", source, len(pages), cls, prepared_pages=prepared
+            UNKNOWN,
+            None,
+            None,
+            "unknown",
+            source,
+            len(pages),
+            cls,
+            fields=barcode_fields,
+            prepared_pages=prepared,
+            barcodes=found,
         )
 
     by_key = {(t.doc_type, t.layout): t for t in tpls}
@@ -215,10 +266,11 @@ def scan(
         source=source,
         page_count=len(pages),
         classification=cls,
-        fields=res.fields,
+        fields={**res.fields, **barcode_fields},
         missing_required=res.missing_required,
         checks=outcomes,
         prepared_pages=prepared,
+        barcodes=found,
     )
 
 

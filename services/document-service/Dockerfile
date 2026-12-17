@@ -13,6 +13,8 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv
 
 # 1. Dependencies from the lock file: change rarely, so this layer stays cached.
+#    zxing-cpp (barcodes, K09) is a manylinux_2_27 wheel (x86-64 and arm64): it links nothing outside glibc and
+#    libstdc++, so the runtime stages need no extra apt package.
 COPY services/document-service/pyproject.toml services/document-service/uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project

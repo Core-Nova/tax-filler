@@ -47,9 +47,10 @@ class FieldResult:
     page: int | None
     bbox: tuple[float, float, float, float] | None
     checks: list[dict[str, Any]] = field(default_factory=list)
+    source: str | None = None  # "barcode" (K09); None for text-layer and OCR fields
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "key": self.key,
             "type": self.type,
             "value": self.value,
@@ -59,6 +60,9 @@ class FieldResult:
             "bbox": list(self.bbox) if self.bbox else None,
             "checks": self.checks,
         }
+        if self.source is not None:
+            out["source"] = self.source
+        return out
 
 
 @dataclass

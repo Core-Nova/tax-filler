@@ -210,6 +210,15 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Documents (K09): document-service reads barcodes and QR codes of uploaded pages before OCR. Off, the step does not
+  # run and no result has a barcode field. Targeting key is the document id.
+  document.barcodes:
+    description: document-service decodes 1D barcodes, QR and DataMatrix codes in uploaded images and PDF pages (before OCR) and offers known payloads, such as the fiscal receipt QR code, as candidate fields
+    owner: documents
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
 
   # Firm workspace (AX12): insights-service's read models (Today counts; reports, planner and search in slice B); off,
   # every /v1 route of the service answers 404. Targeting key is the firm (token `ws`).

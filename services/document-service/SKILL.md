@@ -117,6 +117,18 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 4. **OCR:** Tesseract `-l` with the adapter's languages (BG `bul+eng`), page segmentation mode chosen by template
    hint after classification (first pass PSM 3; field re-reads PSM 7 with a
    character whitelist, e.g. digits and comma for amounts).
+   **Barcodes (K09, flag `document.barcodes`, default off, targeting key = document id; `docscan/barcodes.py`):** before
+   OCR, on the raw page images (a photo as uploaded; a PDF page drawn at 200 DPI, text-layer PDFs too), zxing-cpp reads
+   1D barcodes, QR, DataMatrix, PDF417 and Aztec, locally, any rotation, inverted too, and on a doubled copy when the
+   first try finds nothing (low resolution). The worker reads the flag through the flag client and passes
+   `barcodes_enabled=True` to `scan` (also through the scan child); off, the step does not run and the result is
+   byte-for-byte what it was. A payload the country adapter knows (optional `parse_barcode` of the adapter, protocol
+   `BarcodeParser`; BG: the fiscal receipt QR, `docscan_bg/fiscal.py`) becomes fields `barcode.<kind>.<field>` with
+   confidence 0.99, `source: "barcode"`, `bbox` null, kept after the template fields (a second code of a kind is
+   `<kind>_2`); a known payload is not kept raw. Any other payload is kept as raw text only in the result's `barcodes`
+   list (`{kind: "unknown", symbology, page, text}`), never in `document.extracted` and never logged (the log carries the
+   exception type of a decoder failure and nothing else). The step never fails a scan, never changes `doc_type`,
+   `status` or the checks, and does not feed classification yet (`w4` stays absent).
 5. **Classify:** for each template compute
    `score = w1·form_number_match + w2·title_phrases + w3·anchor_layout + w4·barcode`.
    Fuzzy match with a small edit distance to survive OCR noise. Accept if

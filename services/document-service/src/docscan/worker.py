@@ -41,6 +41,7 @@ from docscan import ocr
 from docscan.events import decode
 from docscan.firm.config import build_access_follower
 from docscan.firm.consumer import AccessConsumer
+from docscan.flags import BARCODES, FlagClient, FlagStore
 from docscan.pipeline import ScanError, ScanResult, scan
 
 from .api.bus import Bus
@@ -82,8 +83,14 @@ class Worker:
         scan_fn: Callable[..., ScanResult] = scan,
         backoff_base: float = 2.0,
         sandbox: ScanSandbox | None = None,
+        flags: FlagClient | None = None,
     ):
         self.s, self.db, self.storage, self.bus = settings, db, storage, bus
+        if flags is None:
+            store = FlagStore()
+            store.enable(settings.flags_enabled_keys)
+            flags = store
+        self.flags = flags
         self.sandbox = sandbox
         self.scan_fn = sandbox.scan if sandbox is not None else scan_fn
         self.backoff_base = backoff_base
@@ -281,7 +288,10 @@ class Worker:
         t0 = asyncio.get_running_loop().time()
         try:
             # the templates are those of the case's tax year (CY13: validYears in the packs)
-            job = functools.partial(self.scan_fn, data, "", tax_year=doc["tax_year"])
+            options: dict[str, Any] = {"tax_year": doc["tax_year"]}
+            if self.flags.enabled(BARCODES, str(doc["id"])):  # K09: off, the step never runs
+                options["barcodes_enabled"] = True
+            job = functools.partial(self.scan_fn, data, "", **options)
             result: ScanResult = await to_thread.run_sync(job)
         except ScanError:
             await self._fail(doc, "unreadable", tsv)

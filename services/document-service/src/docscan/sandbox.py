@@ -118,9 +118,14 @@ def _load_target(target: str) -> Any:
     return getattr(module, attr)
 
 
-def _answer(fn: Any, data: bytes, filename: str, tax_year: int | None) -> tuple[Any, ...]:
+def _answer(
+    fn: Any, data: bytes, filename: str, tax_year: int | None, barcodes: bool = False
+) -> tuple[Any, ...]:
     try:
-        result = fn(data, filename) if tax_year is None else fn(data, filename, tax_year=tax_year)
+        options: dict[str, Any] = {} if tax_year is None else {"tax_year": tax_year}
+        if barcodes:  # K09, flag document.barcodes: the worker decides, the child only obeys
+            options["barcodes_enabled"] = True
+        result = fn(data, filename, **options)
         return ("ok", _slim(result))
     except ScanError as exc:
         return ("scan_error", str(exc))
@@ -157,7 +162,7 @@ def _child_main(conn: Connection, target: str, memory_limit_bytes: int) -> None:
             return
         if msg is None:
             return
-        reply = _answer(fn, msg[0], msg[1], msg[2])
+        reply = _answer(fn, msg[0], msg[1], msg[2], msg[3] if len(msg) > 3 else False)
         try:
             conn.send(reply)
         except MemoryError:
@@ -221,11 +226,17 @@ class ScanSandbox:
     def pid(self) -> int | None:
         return self._proc.pid if self._proc is not None else None
 
-    def scan(self, data: bytes, filename: str = "", tax_year: int | None = None) -> ScanResult:
+    def scan(
+        self,
+        data: bytes,
+        filename: str = "",
+        tax_year: int | None = None,
+        barcodes_enabled: bool = False,
+    ) -> ScanResult:
         with self._lock:
             conn = self._ensure_child()
             try:
-                reply = self._exchange(conn, (data, filename, tax_year))
+                reply = self._exchange(conn, (data, filename, tax_year, barcodes_enabled))
             except ScanKilled:
                 self._discard()
                 raise

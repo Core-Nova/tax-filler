@@ -668,6 +668,11 @@ export interface components {
             /** @description x0, y0, x1, y1 relative to the page image (0..1) */
             bbox?: number[] | null;
             checks?: Record<string, unknown>[];
+            /**
+             * @description Present only on a field read from a barcode or QR code (flag `document.barcodes`, K09); absent on text-layer and OCR fields. Key `barcode.<kind>.<field>`.
+             * @enum {string}
+             */
+            source?: "barcode";
         };
     };
     responses: {

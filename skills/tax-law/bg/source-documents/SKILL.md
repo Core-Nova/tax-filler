@@ -119,6 +119,13 @@ of them when the relief was used in full at the main employer; the other reliefs
   `СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ`, `ГОДИШНА ДАНЪЧНА ДЕКЛАРАЦИЯ`, `Образец 2001`.
 - NRA official forms print an `Образец NNNN` number in a corner and, on barcoded
   variants, a 2D barcode that encodes the form identity and data.
+- Fiscal receipt (фискален бон, Наредба № Н-18): a QR code carrying five `*`-separated parts, fiscal device number,
+  receipt number (or the unique sale number, УНП), date, time and total `[verify]` exact layout and notations against the
+  current text of Н-18 (its appendix on the receipt's content). document-service reads it when the flag `document.barcodes`
+  is on (`docscan_bg/fiscal.py`; K09) and offers the parts as candidate fields; the currency is not in the code. A
+  receipt is evidence of a payment (for example a home-repair or cashless-payment relief document), not an income document.
+  Other Bulgarian documents with codes (invoices with a printed QR, NRA barcoded form variants) have no known layout
+  `[verify]`: their payload is kept raw in the extraction result and not interpreted.
 - Payroll software (Omeks, Microinvest, Ajur, Plus Minus and others) prints the
   employer certificate with stable layouts; a template per vendor layout pays off.
 - Broker statements are English-language born-digital PDFs or CSV; prefer CSV.

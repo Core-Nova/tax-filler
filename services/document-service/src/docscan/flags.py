@@ -19,7 +19,8 @@ BUCKETS = 100
 
 # The flags document-service reads, with their registry defaults.
 FIRM_FILES = "firm.files"
-CODE_DEFAULTS: dict[str, bool] = {FIRM_FILES: False}
+BARCODES = "document.barcodes"  # K09; targeting key is the document id
+CODE_DEFAULTS: dict[str, bool] = {FIRM_FILES: False, BARCODES: False}
 
 
 @dataclass(frozen=True)

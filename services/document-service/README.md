@@ -194,6 +194,9 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `SCAN_COUNTRY` (`BG`), the country whose scanner adapter this process loads (and whose scan subject the API publishes
 to and the worker consumes). Worker only: `SCAN_LEGACY_SUBJECT` (`true`, BG only, see "Per-country workers"),
 `METRICS_PORT` (`0`, off).
+Barcode decoding (K09) is off unless the flag `document.barcodes` is on (`DOCUMENT_FLAGS_ENABLED=document.barcodes` in the worker's
+environment; SKILL.md, Pipeline). zxing-cpp is a wheel for Windows, macOS and manylinux (x86-64 and arm64), so the image needs no
+extra package; segno and python-barcode (dev only) draw the synthetic codes of `tests/test_barcodes.py`.
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)

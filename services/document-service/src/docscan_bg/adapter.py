@@ -10,10 +10,12 @@ from types import MappingProxyType
 from typing import Any
 
 from docscan.adapters import IdentifierRule, Repair
+from docscan.barcodes import ParsedBarcode
 from docscan.numbers import parse_amount
 
 from . import identifiers as ids
 from . import text
+from .fiscal import parse_fiscal_receipt
 
 _TEN_DIGITS = re.compile(r"\b\d{10}\b")
 
@@ -55,6 +57,12 @@ class BulgarianScannerAdapter:
 
     def repair_iban(self, value: str) -> str | None:
         return text.iban_digit_repair(value)
+
+    def parse_barcode(self, payload: str, symbology: str) -> ParsedBarcode | None:
+        """K09: the fiscal receipt QR code (Н-18); every other payload stays raw."""
+        if symbology in {"QRCode", "MicroQRCode", "RMQRCode"}:
+            return parse_fiscal_receipt(payload)
+        return None
 
     def generate_samples(self, out: Path, count: int, seed: int) -> Any:
         from .samples import generate_set  # noqa: PLC0415  (reportlab and fonts only when asked)
