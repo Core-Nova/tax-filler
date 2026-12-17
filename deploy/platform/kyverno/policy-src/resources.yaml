@@ -1,0 +1,35 @@
+# Y11: every container (init containers too) states what it needs and what it may use. The namespaces' LimitRange
+# gives a default memory limit, but a default is nobody's decision; the manifest must say it. CPU: a request is
+# required, a CPU limit is not (a CPU limit throttles a pod that has idle cores to use; a memory limit is a hard stop
+# that protects the neighbours, so it is required).
+# Source file: the generator (scripts/k8s-gen-overlays.mjs) writes ../policies/ from it: one copy in Audit for the namespaces
+# that only report (dev, local-vm, gitea, headlamp) and one copy named <name>-enforce in Deny for the namespaces of
+# staging and prod. The marker lines are replaced; everything else is copied.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: tf-require-resources
+  annotations:
+    policies.kyverno.io/title: Resource requests and limits
+    policies.kyverno.io/category: Reliability
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Every container sets cpu and memory requests and a memory limit.
+spec:
+  # @@ACTIONS@@
+  failurePolicy: Ignore # fail open when Kyverno is down (see values.yaml)
+  matchConstraints:
+    # @@NAMESPACES@@
+    resourceRules:
+      - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  variables:
+    - name: containers
+      expression: 'object.spec.containers + object.spec.?initContainers.orValue([])'
+    - name: missing
+      expression: >-
+        variables.containers.filter(c, !(c.?resources.?requests.?cpu.hasValue() &&
+        c.?resources.?requests.?memory.hasValue() && c.?resources.?limits.?memory.hasValue()))
+  validations:
+    - expression: size(variables.missing) == 0
+      messageExpression: >-
+        'Set resources.requests.cpu, requests.memory and limits.memory on: ' + variables.missing.map(c, c.name).join(', ')

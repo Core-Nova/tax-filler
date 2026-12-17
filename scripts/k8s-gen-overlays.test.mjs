@@ -9,6 +9,8 @@ import {
   checkScanWorkers,
   imagesBlock,
   loadReleaseDigests,
+  namespacesByMode,
+  policyCopies,
 } from './k8s-gen-overlays.mjs';
 
 const DIGEST = `sha256:${'a'.repeat(64)}`;
@@ -70,4 +72,53 @@ test('a country without its pieces is reported', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const POLICY = [
+  'apiVersion: policies.kyverno.io/v1',
+  'kind: ValidatingPolicy',
+  'metadata:',
+  '  name: tf-example',
+  'spec:',
+  '  # @@ACTIONS@@',
+  '  matchConstraints:',
+  '    # @@NAMESPACES@@',
+  '    resourceRules: []',
+  '',
+].join('\n');
+
+test('policy mode follows the environment table: prod and staging deny, dev reports (Y11)', () => {
+  assert.deepEqual(namespacesByMode('Enforce'), [
+    'taxfiller-staging',
+    'taxfiller-staging-data',
+    'taxfiller-prod',
+    'taxfiller-prod-data',
+  ]);
+  assert.deepEqual(namespacesByMode('Audit'), ['taxfiller-dev', 'taxfiller-dev-data']);
+});
+
+test('a policy source becomes an Audit copy and a Deny copy for the enforced namespaces (Y11)', () => {
+  const [audit, enforce, ...more] = policyCopies(POLICY);
+  assert.equal(more.length, 0);
+  assert.match(audit, /name: tf-example\n/);
+  assert.match(audit, /validationActions: \[Audit\]/);
+  assert.match(
+    audit,
+    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp\]/,
+  );
+  assert.match(enforce, /name: tf-example-enforce\n/);
+  assert.match(enforce, /validationActions: \[Deny\]/);
+  assert.match(
+    enforce,
+    /values: \[taxfiller-staging, taxfiller-staging-data, taxfiller-prod, taxfiller-prod-data\]/,
+  );
+  assert.doesNotMatch(audit + enforce, /@@/);
+});
+
+test('an audit-only policy stays Audit in every namespace, enforced ones included (Y11)', () => {
+  const copies = policyCopies('# @@AUDIT_ONLY@@\n' + POLICY);
+  assert.equal(copies.length, 1);
+  assert.match(copies[0], /validationActions: \[Audit\]/);
+  assert.match(copies[0], /taxfiller-prod-data/);
+  assert.doesNotMatch(copies[0], /Deny|-enforce|@@/);
 });

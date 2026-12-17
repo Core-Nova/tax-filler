@@ -1,0 +1,149 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: image-tags
+policies:
+  - ../../policies/image-tags.yaml
+resources:
+  - resources.yaml
+results:
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-tag],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-tag],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-registry-port-and-tag],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-registry-port-and-tag],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-digest],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-digest],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-tag-and-digest],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-tag-and-digest],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-latest],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-latest],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-untagged],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-untagged],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-untagged-with-registry-port],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-untagged-with-registry-port],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-latest-in-second-container],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-latest-in-second-container],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-latest-init],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-latest-init],
+      result: fail,
+    }
+  - {
+      policy: tf-disallow-latest-tag,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }

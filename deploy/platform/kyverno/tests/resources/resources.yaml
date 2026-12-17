@@ -1,0 +1,320 @@
+# Pods for kyverno-test.yaml (generated once, edit freely).
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: ok-requests-and-memory-limit
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-ok-requests-and-memory-limit
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: ok-with-cpu-limit
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: '1'
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-ok-with-cpu-limit
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: '1'
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: bad-no-resources
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-bad-no-resources
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: bad-no-limits
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-bad-no-limits
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: bad-no-memory-limit
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: '1'
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-bad-no-memory-limit
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: '1'
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: bad-no-cpu-request
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-bad-no-cpu-request
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: bad-init-container-without-resources
+  namespace: taxfiller-prod
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+  initContainers:
+    - name: init
+      image: localhost:5000/taxfiller/bff:dev
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: dev-bad-init-container-without-resources
+  namespace: taxfiller-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/taxfiller/bff:dev
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+  initContainers:
+    - name: init
+      image: localhost:5000/taxfiller/bff:dev
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ['ALL']
+---
+apiVersion: v1
+kind: 'Pod'
+metadata:
+  name: out-of-scope
+  namespace: kube-system
+spec:
+  containers:
+    - name: app
+      image: busybox:latest

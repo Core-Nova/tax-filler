@@ -1,0 +1,25 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: exceptions
+policies:
+  - ../../policies/pod-security.yaml
+resources:
+  - resources.yaml
+exceptions:
+  - exception.yaml
+results:
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [excepted-writable],
+      result: skip,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [not-excepted-writable],
+      result: fail,
+    }

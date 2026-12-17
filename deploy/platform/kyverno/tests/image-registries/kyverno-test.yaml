@@ -1,0 +1,121 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: image-registries
+policies:
+  - ../../policies/image-registries.yaml
+resources:
+  - resources.yaml
+results:
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-local-registry],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-local-registry],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-upstream-named],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-upstream-named],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-upstream-ghcr],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-upstream-ghcr],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-docker-hub-image],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-docker-hub-image],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-other-registry],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-other-registry],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-lookalike-local-registry],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-lookalike-local-registry],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-init-container],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-init-container],
+      result: fail,
+    }
+  - {
+      policy: tf-restrict-image-registries,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }

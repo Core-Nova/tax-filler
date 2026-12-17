@@ -16,6 +16,7 @@ deploy/platform/gitea         local Git server        https://git.taxfiller.loca
 deploy/platform/headlamp      cluster web UI          https://headlamp.taxfiller.localhost
 deploy/platform/priorityclasses   cluster-wide priorities (applied by script, not by Argo CD)
 deploy/platform/monitoring    values for Prometheus/Grafana and Loki: written, NOT installed (disk)
+deploy/platform/kyverno       admission policies (signed images, no latest, limits, non-root, read-only root): written and tested, NOT installed
 deploy/argocd/install         Argo CD v3.6.1, non-HA, no dex, no notifications   https://argocd.taxfiller.localhost
 deploy/argocd/apps            AppProject "taxfiller" and the ApplicationSet that creates the six Applications
 ```
@@ -169,7 +170,25 @@ Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source
 
 The VM disk file lives on drive C:. Check free space (`(Get-PSDrive C).Free/1GB`) before pulling images;
 the platform scripts stop under 3 GB. Not installed (values or manifests only, Y02): kube-prometheus-stack,
-Loki, CloudNativePG, Kyverno, Tempo. `deploy/platform/monitoring/` holds values for the first two.
+Loki, CloudNativePG, Tempo (Kyverno: policies and install script written, see below). `deploy/platform/monitoring/` holds values for the first two.
+
+## Kyverno policies (Y11)
+
+Policies for what may run: images with a tag other than `latest` (or a digest), from `localhost:5000/taxfiller/` or a short list of
+named upstream images, cpu and memory requests and a memory limit, non-root, no privilege escalation, read-only root
+file system, all capabilities dropped, and (Audit only until images are signed) a cosign signature. Kyverno 1.20.0 removed
+the legacy `ClusterPolicy`, so they are CEL `ValidatingPolicy` objects. The mode is chosen by namespace by the generator: Audit in dev,
+local-vm, gitea and headlamp; Deny in staging and prod (`policyMode` in `scripts/k8s-gen-overlays.mjs`, output
+`deploy/platform/kyverno/policies/`, do not edit).
+
+```bash
+pnpm k8s:policy:test      # kyverno test: good and bad pods per policy, an exception, out-of-scope namespaces (VM, container CLI)
+pnpm k8s:policy:check     # the CLI against the rendered manifests of every environment; exit 1 on a violation
+pnpm vm vm-k8s-kyverno.sh # OWNER: installs Kyverno (pinned chart) and applies the policies; not run by anything else
+```
+
+Not installed in the running cluster. Exceptions, image signing, install and what was and was not tried:
+[deploy/platform/kyverno/README.md](platform/kyverno/README.md).
 
 ## metrics-server (Y03)
 

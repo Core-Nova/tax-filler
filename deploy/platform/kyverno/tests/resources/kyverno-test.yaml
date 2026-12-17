@@ -1,0 +1,121 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: resources
+policies:
+  - ../../policies/resources.yaml
+resources:
+  - resources.yaml
+results:
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-requests-and-memory-limit],
+      result: pass,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-requests-and-memory-limit],
+      result: pass,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-with-cpu-limit],
+      result: pass,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-with-cpu-limit],
+      result: pass,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-no-resources],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-no-resources],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-no-limits],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-no-limits],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-no-memory-limit],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-no-memory-limit],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-no-cpu-request],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-no-cpu-request],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-init-container-without-resources],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-init-container-without-resources],
+      result: fail,
+    }
+  - {
+      policy: tf-require-resources,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }

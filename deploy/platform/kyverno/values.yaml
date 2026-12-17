@@ -1,0 +1,28 @@
+# Kyverno 1.20.0 (chart 3.10.0), values for scripts/vm-k8s-kyverno.sh (Y11). Chart and version are pinned in that
+# script; nothing here is applied by Argo CD (platform pieces are installed by a script the owner runs, like Gitea).
+#   helm upgrade --install kyverno <chart 3.10.0> -n kyverno --create-namespace -f deploy/platform/kyverno/values.yaml
+# One node, 15 GB for everything: one replica per controller, the cleanup controller off (no cleanup policies), the
+# chart's own small resource requests kept.
+admissionController:
+  replicas: 1
+backgroundController:
+  replicas: 1
+reportsController:
+  replicas: 1
+cleanupController:
+  enabled: false
+
+features:
+  # Fail open: if Kyverno is down, pods in the scoped namespaces can still start. On one node a Kyverno outage is far
+  # likelier than an attack that waits for it; the policies report again once it is back.
+  forceFailurePolicyIgnore:
+    enabled: true
+  # PolicyExceptions are honoured only from this namespace, so only someone who may write to `kyverno` can excuse a workload.
+  policyExceptions:
+    enabled: true
+    namespace: kyverno
+  # localhost:5000 is the plain-HTTP registry in the VM (needed once images are signed: policy tf-verify-image-signatures).
+  registryClient:
+    allowInsecure: true
+  backgroundScan:
+    backgroundScanInterval: 1h

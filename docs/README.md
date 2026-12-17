@@ -107,6 +107,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 
 - [Kubernetes apps](../deploy/k8s/base/apps/README.md)
 - [Release digest pins (prod)](../deploy/k8s/releases/README.md)
+- [Kyverno admission policies (Y11)](../deploy/platform/kyverno/README.md)
 
 ## Skills
 

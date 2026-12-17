@@ -25,6 +25,7 @@ are release-blocking. Everything else is ordinary software quality.
 | Load | k6 | `perf/` | season-peak capacity | weekly pre-season, pre-release |
 | Accessibility | axe-core via Playwright | `e2e/` | WCAG 2.2 AA on web | PR |
 | Visual | Playwright screenshots | client, rendered forms | UI and form PDFs unchanged | PR |
+| Cluster policy | Kyverno CLI (`kyverno test`, `kyverno apply`) | `deploy/platform/kyverno/tests` | each admission policy refuses its bad pods, passes its good ones; every rendered environment complies | `pnpm k8s:policy:test`, `k8s:policy:check` |
 
 ## Playwright end-to-end
 

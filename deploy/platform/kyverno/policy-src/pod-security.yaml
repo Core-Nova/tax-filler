@@ -1,0 +1,48 @@
+# Y11: container hardening beyond what Pod Security Admission checks: PSA "restricted" already refuses root,
+# privilege escalation and capabilities other than NET_BIND_SERVICE, but not a writable root file system, and in dev
+# it only warns. These rules make the whole set the same everywhere, in the environment's mode.
+# Source file: the generator (scripts/k8s-gen-overlays.mjs) writes ../policies/ from it: one copy in Audit for the namespaces
+# that only report (dev, local-vm, gitea, headlamp) and one copy named <name>-enforce in Deny for the namespaces of
+# staging and prod. The marker lines are replaced; everything else is copied.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: tf-pod-security
+  annotations:
+    policies.kyverno.io/title: Hardened containers
+    policies.kyverno.io/category: Pod security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Containers run as non-root, cannot gain privileges, keep a read-only root file system and drop every capability.
+spec:
+  # @@ACTIONS@@
+  failurePolicy: Ignore # fail open when Kyverno is down (see values.yaml)
+  matchConstraints:
+    # @@NAMESPACES@@
+    resourceRules:
+      - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  variables:
+    - name: containers
+      expression: 'object.spec.containers + object.spec.?initContainers.orValue([])'
+  validations:
+    - expression: >-
+        variables.containers.all(c, c.?securityContext.?runAsNonRoot.orValue(
+        object.spec.?securityContext.?runAsNonRoot.orValue(false)))
+      messageExpression: >-
+        'Set runAsNonRoot: true on the pod or the container: ' +
+        variables.containers.filter(c, !c.?securityContext.?runAsNonRoot.orValue(
+        object.spec.?securityContext.?runAsNonRoot.orValue(false))).map(c, c.name).join(', ')
+    - expression: 'variables.containers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)'
+      messageExpression: >-
+        'Set securityContext.allowPrivilegeEscalation: false on: ' +
+        variables.containers.filter(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) != false).map(c, c.name).join(', ')
+    - expression: 'variables.containers.all(c, c.?securityContext.?privileged.orValue(false) == false)'
+      message: Privileged containers are not allowed.
+    - expression: 'variables.containers.all(c, c.?securityContext.?readOnlyRootFilesystem.orValue(false))'
+      messageExpression: >-
+        'Set securityContext.readOnlyRootFilesystem: true (mount an emptyDir where the container must write) on: ' +
+        variables.containers.filter(c, !c.?securityContext.?readOnlyRootFilesystem.orValue(false)).map(c, c.name).join(', ')
+    - expression: "variables.containers.all(c, c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == 'ALL'))"
+      messageExpression: >-
+        'Set securityContext.capabilities.drop: [ALL] on: ' +
+        variables.containers.filter(c, !c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == 'ALL')).map(c, c.name).join(', ')

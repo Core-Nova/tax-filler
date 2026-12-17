@@ -1,0 +1,177 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: pod-security
+policies:
+  - ../../policies/pod-security.yaml
+resources:
+  - resources.yaml
+results:
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-hardened],
+      result: pass,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-hardened],
+      result: pass,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-non-root-on-the-pod],
+      result: pass,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-ok-non-root-on-the-pod],
+      result: pass,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-no-security-context],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-no-security-context],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-may-run-as-root],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-may-run-as-root],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-container-overrides-pod-non-root],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-container-overrides-pod-non-root],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-privilege-escalation-unset],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-privilege-escalation-unset],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-privileged],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-privileged],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-writable-root-filesystem],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-writable-root-filesystem],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-capabilities-not-dropped],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-capabilities-not-dropped],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-drops-only-one-capability],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-drops-only-one-capability],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-init-container-not-hardened],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [dev-bad-init-container-not-hardened],
+      result: fail,
+    }
+  - {
+      policy: tf-pod-security,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [out-of-scope],
+      result: skip,
+    }

@@ -18,6 +18,7 @@ const TARGETS = [
   'deploy/platform/gitea',
   'deploy/platform/headlamp',
   'deploy/platform/priorityclasses',
+  'deploy/platform/kyverno',
   'deploy/platform/monitoring/rendered',
   'deploy/argocd/install',
   'deploy/argocd/apps',

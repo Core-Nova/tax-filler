@@ -31,6 +31,8 @@
     "k8s:park": "node scripts/k8s-park.mjs park",
     "k8s:unpark": "node scripts/k8s-park.mjs unpark",
     "k8s:mem": "node scripts/k8s-mem.mjs",
+    "k8s:policy:test": "node scripts/lib/linux-host.mjs vm-kyverno-test.sh",
+    "k8s:policy:check": "node scripts/lib/linux-host.mjs vm-kyverno-check.sh",
     "git:sync": "node scripts/git-sync.mjs",
     "migrations:check": "node --test scripts/check-migrations.test.mjs && node scripts/check-migrations.mjs",
     "lint": "pnpm gateway:check && pnpm legal:check && pnpm migrations:check && pnpm contracts:check && pnpm rulepacks:check && pnpm rulepacks:golden && pnpm authz:check && pnpm --filter @taxfiller/api-types check && pnpm lint:ts && pnpm lint:format",
