@@ -96,8 +96,8 @@ Each block: what the firm does · what the client gives · what goes out · lega
   subject to audit are exempt from publication (ал. 9, т. 1). Source: consolidated text at kik-info.com (version
   ДВ бр. 113 of 16.12.2026), not read in the State Gazette `[verify on dv.parliament.bg]`. Fine for not publishing:
   ЗСч чл. 74 `[verify amount]`.
-- **Note for the product:** the BG/2026 pack's `financial_statements_publication` rule says 30 June (`deadlines.yaml`);
-  the law as read says 30 September. Only `no_activity_declaration` is 30 June.
+- **Note for the product:** fixed in BG/2026 2026.0.22 and BG/2025 2025.1.3: `financial_statements_publication` is
+  30 September; only `no_activity_declaration` is 30 June.
 
 ### 6. Corporate tax return (ЗКПО)
 
@@ -210,7 +210,7 @@ accountant are job titles, not separate product roles.
 | Bookkeeping | No | — | Ledger, posting, bank import |
 | VAT and VIES | Deadline record only (`vat_return_monthly`) | tax-engine pack, work-service | Ledgers, return file, VIES file |
 | Payroll, Declarations 1 and 6 | Deadline records only | tax-engine pack, work-service | Payroll calculation, declaration files |
-| ГФО and publication | Deadline record (`financial_statements_publication`, date to fix), no-activity declaration | tax-engine pack | Statements, Registry Agency filing |
+| ГФО and publication | Deadline record (`financial_statements_publication`, 30 September), no-activity declaration | tax-engine pack | Statements, Registry Agency filing |
 | Corporate return | Deadline record (`annual_corporate_return`) | tax-engine pack | Return, advance instalments, withholding tax |
 | NSI, Intrastat | No | — | Everything |
 | NRA letters and audits | Letter record with drafting and approval | work-service `nra_letter` (`/firm/nra`) | Reading the NRA inbox |

@@ -58,9 +58,9 @@ first group is stated in these skills, the second is only the article we believe
 | `declaration_1_monthly` | month, 25th of the next month | КСО чл. 5, ал. 4; Наредба Н-13 `[verify]` | bg-social-security-self-insured |
 | `annual_return_sole_trader` | year, 30 June of Y+1 | ЗДДФЛ чл. 53, ал. 2 `[verify]` | this skill (window ending 30 June) |
 | `vat_return_monthly` | month, 14th of the next month | ЗДДС чл. 125, ал. 5 | not in the skills |
-| `declaration_6_monthly` | month, 25th of the next month | КСО чл. 7; Наредба Н-8 | not in the skills |
+| `declaration_6_monthly` | month, 25th of the next month | КСО чл. 7; Наредба Н-13 (Н-8 repealed, ДВ бр. 1/2020) `[verify]` | not in the skills |
 | `annual_corporate_return` | year, 30 June of Y+1 | ЗКПО чл. 92, ал. 1 | not in the skills |
-| `financial_statements_publication` | year, 30 June of Y+1 | Закон за счетоводството чл. 38, ал. 1 | not in the skills |
+| `financial_statements_publication` | year, 30 September of Y+1 (pack 2026.0.22, 2025.1.3; was wrongly 30 June) | Закон за счетоводството чл. 38, ал. 1 | not in the skills |
 | `no_activity_declaration` | year, 30 June of Y+1 | Закон за счетоводството чл. 38, ал. 9, т. 2 | not in the skills |
 
 Fines: only the late annual return (ЗДДФЛ чл. 80, the BGN amounts above converted at 1.95583 to €255.65 and €511.29

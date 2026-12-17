@@ -51,7 +51,7 @@ deadlines:
     title: { bg: 'Декларация образец 6', en: 'Declaration 6 (contributions and tax due)' }
     period: month
     due: { monthsAfterPeriod: 1, day: 25 }
-    legalRef: 'КСО чл. 7; Наредба № Н-8 от 29.12.2005 г.'
+    legalRef: 'КСО чл. 7; Наредба № Н-13 от 17.12.2019 г.'
     penalty: insurance_declaration_late
     verify: true
   - key: advance_tax_quarterly
@@ -72,7 +72,7 @@ deadlines:
     title: { bg: 'Декларация образец 6 на самоосигуряващ се за годината', en: 'Declaration 6 of the self-insured for the year' }
     period: year
     due: { monthsAfterPeriod: 4, day: 30 }
-    legalRef: 'КСО чл. 6, ал. 8; Наредба № Н-8 от 29.12.2005 г.'
+    legalRef: 'КСО чл. 6, ал. 8; Наредба № Н-13 от 17.12.2019 г.'
     penalty: insurance_declaration_late
     verify: true
   - key: annual_return_sole_trader
@@ -92,7 +92,7 @@ deadlines:
   - key: financial_statements_publication
     title: { bg: 'Публикуване на годишния финансов отчет', en: 'Publication of the annual financial statements' }
     period: year
-    due: { monthsAfterPeriod: 6, day: 30 }
+    due: { monthsAfterPeriod: 9, day: 30 }
     legalRef: 'Закон за счетоводството чл. 38, ал. 1'
     penalty: accounts_publication_late
     verify: true

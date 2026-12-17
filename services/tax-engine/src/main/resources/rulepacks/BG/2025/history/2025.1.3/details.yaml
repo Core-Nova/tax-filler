@@ -1,0 +1,100 @@
+# The person's details of a Bulgarian return for 2025 (CY11): "Your details" and the personal data of forms 2005, 2006
+# and Appendix 10. The same fields as BG/2026 (CY10, 2026.0.19): the 2025 editions of the forms ask for the same data.
+# Read by the Bulgarian adapter's details checks (BgDetailsRules, jurisdictions/bg) and served by
+# tax-engine at GET /v1/{country}/{year}/details. Keys are the field names of filing-service's details API.
+#
+# schemaVersion  recorded with every sealed details document filing-service writes; raise it when a key or a type
+#                changes, and teach the reader to upgrade the older documents
+# type           a neutral type: text, name, identifier, date, email, phone, choice, boolean, count, money, group, list
+# identifier     for type identifier: personal_id, company_id or iban (the adapter's IdentifierValidators check it)
+# validator      a country check beyond the type: domestic_iban (a refund is paid only to a Bulgarian account)
+# required       top level: needed before the return is finished (a missing detail, a partial save is allowed);
+#                inside a group or a list item: needed whenever the group or item is given
+# requiredWhen   a condition the adapter knows: refund (only when the return ends in a refund), personal_id_not_egn
+#                (only when the personal number next to it is not an ЕГН)
+# pattern        a regular expression the whole value must match (the code is invalid_<key>)
+# sealed         stored only encrypted, in filing-service's sealed details document
+# Names and contact data stay plain for display and reminders; `details` holds the computation inputs, plain, because
+# the engine reads them (keys in contracts/computation/README.md).
+schemaVersion: 1
+fields:
+  firstName: { type: name, required: true, maxLength: 100 }
+  middleName: { type: name, maxLength: 100 }
+  lastName: { type: name, required: true, maxLength: 100 }
+  egn: { type: identifier, identifier: personal_id, required: true, sealed: true }
+  iban:
+    { type: identifier, identifier: iban, validator: domestic_iban, requiredWhen: refund, sealed: true }
+  address: { type: text, required: true, maxLength: 300, sealed: true }
+  phone: { type: phone, pattern: '\+?[0-9][0-9 ()\-]{4,19}' }
+  email: { type: email, maxLength: 254 }
+  # form 2005/2006 т. 4 and Appendix 10 Parts V and VIII т. 1
+  taxResidence: { type: choice, options: [BG, EU_EEA], sealed: true }
+  details:
+    type: group
+    fields:
+      children.count: { type: count }
+      children.disabled_count: { type: count }
+      relief.voluntary_pension: { type: money }
+      relief.voluntary_insurance: { type: money }
+      relief.donations.low: { type: money }
+      relief.donations.mid: { type: money }
+      relief.donations.high: { type: money }
+      relief.mortgage.interest: { type: money }
+      relief.mortgage.principal: { type: money }
+      relief.pension_service: { type: money }
+      relief.home_repair: { type: money }
+      advance.freelance: { type: money }
+  # the children of the declarations of forms 2005 and 2006, Part II т. 1 to 7
+  children:
+    type: list
+    maxItems: 20
+    sealed: true
+    fields:
+      firstName: { type: name, required: true, maxLength: 100 }
+      middleName: { type: name, maxLength: 100 }
+      lastName: { type: name, required: true, maxLength: 100 }
+      personalId: { type: identifier, identifier: personal_id, required: true }
+      birthDate: { type: date, requiredWhen: personal_id_not_egn }
+      residence: { type: choice, options: [BG, EU_EEA], required: true }
+      role:
+        type: choice
+        required: true
+        options: [parent, foster_parent, guardian, relative_family, parent_after_divorce, parent_unmarried]
+      # the statement of т. 6.8; filing-service refuses false (child_in_state_care)
+      notInStateCare: { type: boolean, required: true }
+      disabled: { type: boolean }
+      # form 2006: the ТЕЛК/НЕЛК decision
+      disabilityDecision:
+        type: group
+        fields:
+          number: { type: text, maxLength: 100 }
+          date: { type: date }
+          validUntil: { type: date }
+      # т. 7: the other parent
+      otherParent:
+        type: group
+        fields:
+          firstName: { type: name, required: true, maxLength: 100 }
+          middleName: { type: name, maxLength: 100 }
+          lastName: { type: name, required: true, maxLength: 100 }
+          personalId: { type: identifier, identifier: personal_id }
+  # Appendix 10 Part V т. 3 and т. 6: the spouse of the young-family relief
+  spouse:
+    type: group
+    sealed: true
+    fields:
+      firstName: { type: name, required: true, maxLength: 100 }
+      middleName: { type: name, maxLength: 100 }
+      lastName: { type: name, required: true, maxLength: 100 }
+      personalId: { type: identifier, identifier: personal_id, required: true }
+      loanSignedBy: { type: choice, options: [self, spouse, both] }
+  # Appendix 10 Part VIII т. 3.1 to 3.5: the repaired home, one per return
+  repairedHome:
+    type: group
+    sealed: true
+    fields:
+      region: { type: text, maxLength: 100 }
+      municipality: { type: text, maxLength: 100 }
+      settlement: { type: text, required: true, maxLength: 100 }
+      postcode: { type: text, pattern: '[0-9]{4}' }
+      street: { type: text, required: true, maxLength: 200 }

@@ -4,6 +4,10 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2025.1.3
+
+- `deadlines.yaml`: `financial_statements_publication` is due 30 September of the following year (`monthsAfterPeriod: 9`), not 30 June. Source: Закон за счетоводството чл. 38, ал. 1 (publication of the annual financial statements "в срок до 30 септември на следващата година"); 30 June applies only to the declaration of no activity (чл. 38, ал. 9, т. 2), which the pack already has as `no_activity_declaration`. Text read on pravko.bg and confirmed by several practice sources; the rule stays `verify: true` until read in the State Gazette text. The `legalRef` of `declaration_6_monthly` and `declaration_6_self_insured_annual` names Наредба № Н-13 от 17.12.2019 г. (Наредба Н-8 от 29.12.2005 г. was repealed, ДВ бр. 1/2020), as `declaration_1_monthly` already did. No question, number, form row or golden result changed.
+
 ## 2025.1.2
 
 - `messages.yaml`, section `steps`: a label for every relief line the calculator can emit (`relief.working_capacity`,

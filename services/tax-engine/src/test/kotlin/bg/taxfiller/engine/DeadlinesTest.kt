@@ -57,6 +57,13 @@ class DeadlinePackTest {
     }
 
     @Test
+    fun `annual statements are published by 30 September, only the no-activity declaration by 30 June`() {
+        // Закон за счетоводството чл. 38, ал. 1 (statements) and ал. 9, т. 2 (no activity)
+        due("financial_statements_publication", "2026") shouldBe LocalDate.parse("2027-09-30")
+        due("no_activity_declaration", "2026") shouldBe LocalDate.parse("2027-06-30")
+    }
+
+    @Test
     fun `last day of the month follows the month length`() {
         val rule = pack.deadlines.first { it.key == "advance_tax_quarterly" }
         DeadlineCalendar.dueFor(rule.copy(due = rule.due.copy(monthsAfterPeriod = 2)), YearMonth.of(2027, 12)) shouldBe
