@@ -306,7 +306,8 @@ paths:
       summary: Create an account
       description: |
         Passes identity-service's `POST /v1/users`. The answer is the same whether or not the address existed.
-        Public: no session, no CSRF token.
+        Public: no session, no CSRF token. `acceptTerms` (D15) is passed on with the channel the BFF derives from
+        `X-Client-Platform` (`ios`/`android`: `app`, otherwise `web`); `false` is 400 `terms_not_accepted`.
       security: []
       x-permission: none
       x-permission-reason: 'anonymous: relays registration to identity-service'
@@ -326,7 +327,7 @@ paths:
                 properties:
                   status: { type: string, const: verification_sent }
         '400':
-          description: "`validation_failed` or `weak_password`"
+          description: "`validation_failed`, `weak_password` or `terms_not_accepted`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2409,6 +2410,59 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/consents:
+    get:
+      tags: [account]
+      operationId: listAccountConsents
+      summary: My consents (D15)
+      description: |
+        Passed on from identity-service `GET /v1/users/me/consents`: every purpose (terms, privacy notice) with the
+        version in force, the newest decision and the history. `requiresAcceptance` true: the app asks for the new
+        version before anything else (flag `account.consent_gate`). `no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The consents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consents' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [account]
+      operationId: decideAccountConsent
+      summary: Give or withdraw one consent (D15)
+      description: |
+        Passed on to identity-service `POST /v1/users/me/consents` with the channel the BFF derives from
+        `X-Client-Platform` (`ios`/`android`: `app`, otherwise `web`); the body cannot set it. Errors keep identity's
+        code: 400 `unknown_purpose`, 409 `outdated_version` or `withdrawal_not_allowed`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsentDecisionRequest' }
+      responses:
+        '200':
+          description: The consents after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consents' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/sign-in-methods:
     get:
       tags: [account]
@@ -3483,6 +3537,50 @@ components:
       properties:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 1, maxLength: 128 }
+        acceptTerms:
+          type: boolean
+          description: "D15: the terms and the privacy notice were accepted; false is refused, left out means an older client"
+    ConsentDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose, version, decision]
+      properties:
+        purpose: { type: string, pattern: '^[a-z][a-z_]{0,39}$' }
+        version: { type: string, minLength: 1, maxLength: 40 }
+        decision: { type: string, enum: [given, withdrawn] }
+    ConsentPurpose:
+      type: object
+      required: [purpose, currentVersion, required, withdrawable, status, version, decidedAt, channel, requiresAcceptance]
+      properties:
+        purpose: { type: string }
+        currentVersion: { type: string }
+        required: { type: boolean }
+        withdrawable: { type: boolean }
+        status: { type: string, enum: [given, withdrawn, none] }
+        version: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        channel: { type: [string, 'null'], enum: [web, app, null] }
+        requiresAcceptance: { type: boolean }
+    ConsentHistoryEntry:
+      type: object
+      required: [purpose, version, decision, channel, decidedAt]
+      properties:
+        purpose: { type: string }
+        version: { type: string }
+        decision: { type: string, enum: [given, withdrawn] }
+        channel: { type: [string, 'null'], enum: [web, app, null] }
+        decidedAt: { type: string, format: date-time }
+    Consents:
+      type: object
+      required: [requiresAcceptance, purposes, history]
+      properties:
+        requiresAcceptance: { type: boolean }
+        purposes:
+          type: array
+          items: { $ref: '#/components/schemas/ConsentPurpose' }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/ConsentHistoryEntry' }
     Acting:
       type: object
       required: [grantId, clientUserId, expiresAt, grantExpiresAt, scopes, taxYears]

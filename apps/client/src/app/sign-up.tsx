@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ApiError } from '../api/client';
 import { Field, LinkButton, PrimaryButton, Screen, Text } from '../components/ui';
+import { AckCheckbox } from '../features/finish/components/AckCheckbox';
 import { useAuth, useI18n } from '../providers';
 
 export default function SignUp() {
@@ -10,6 +11,8 @@ export default function SignUp() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // D15: the terms and the privacy notice are accepted with the account; identity records the versions in force
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
@@ -18,7 +21,7 @@ export default function SignUp() {
     setBusy(true);
     setError(undefined);
     try {
-      await api.register(email.trim(), password);
+      await api.register(email.trim(), password, accepted);
       setSent(true);
     } catch (e) {
       setError(errorText(e instanceof ApiError ? e.code : undefined));
@@ -48,7 +51,7 @@ export default function SignUp() {
             label={t('signUp.submit')}
             onPress={() => void submit()}
             loading={busy}
-            disabled={!email || !password}
+            disabled={!email || !password || !accepted}
           />
           <LinkButton label={t('signUp.haveAccount')} onPress={() => router.replace('/')} />
         </>
@@ -76,7 +79,15 @@ export default function SignUp() {
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="new-password"
-        onSubmitEditing={() => void submit()}
+        onSubmitEditing={() => {
+          if (accepted) void submit();
+        }}
+      />
+      <AckCheckbox
+        testID="accept-terms"
+        label={t('signUp.acceptTerms')}
+        checked={accepted}
+        onToggle={() => setAccepted((v) => !v)}
       />
     </Screen>
   );

@@ -17,3 +17,12 @@ export const SessionParams = z.object({ id: z.string().min(1).max(200) });
 export const DeleteAccountBody = z
   .object({ password: z.string().min(1).max(128).optional() })
   .strict();
+
+/** `POST /api/v1/account/consents` (D15): a decision on one purpose; identity checks the purpose and the version. */
+export const ConsentBody = z
+  .object({
+    purpose: z.string().regex(/^[a-z][a-z_]{0,39}$/),
+    version: z.string().min(1).max(40),
+    decision: z.enum(['given', 'withdrawn']),
+  })
+  .strict();

@@ -21,10 +21,13 @@ data class ExportAccountDto(
     val lastSignInAt: Instant?,
 )
 
+/** One consent decision (D15); [givenAt] is the time of the decision, also for a withdrawal. */
 data class ExportConsentDto(
     val kind: String,
     val version: String,
     val givenAt: Instant,
+    val decision: String,
+    val channel: String?,
 )
 
 /** A signed-in device: coarse label and times; no session id and no address. */

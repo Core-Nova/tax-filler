@@ -100,8 +100,18 @@ taxfiller:
       interval-ms: 2000
     dev-seed:
       file: ${DEV_ADMINS_FILE:dev-admins.env}
-    # Version of the terms recorded with a Google sign-up's acceptance (consent kind `terms`)
-    terms-version: ${TERMS_VERSION:draft}
+    # D15: consent purposes with the version of the document in force (docs/legal). A sign-up (password or Google) records
+    # the required ones; a newer version here makes GET /v1/users/me/consents answer requiresAcceptance for older ones.
+    consents:
+      purposes:
+        terms:
+          version: ${TERMS_VERSION:draft}
+          required: true
+          withdrawable: false
+        privacy:
+          version: ${PRIVACY_VERSION:draft}
+          required: true
+          withdrawable: false
     # GS04, ADR 0002: sign in with Google (behind the flag identity.google_sign_in). Without GOOGLE_CLIENT_ID the Google
     # paths answer 404; with the flag on behind an https issuer a blank GOOGLE_CLIENT_SECRET stops the start.
     # GOOGLE_ISSUER is Google's issuer; the dev stack can point it at the mock OIDC container instead (README).

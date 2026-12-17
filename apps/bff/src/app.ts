@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
 import type { BuildInfo } from './models/version.js';
+import { consentChannel } from './models/account.js';
 import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, endSessionsOf, randomId } from './session.js';
 import {
@@ -390,6 +391,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   const Register = z.object({
     email: z.string().email().max(254),
     password: z.string().min(1).max(128),
+    acceptTerms: z.boolean().optional(),
   });
 
   app.post('/api/v1/auth/register', async (req, reply) => {
@@ -397,11 +399,26 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     if (!parsed.success) {
       return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
     }
-    const res = await oidc.register(parsed.data.email, parsed.data.password);
+    const { email, password, acceptTerms } = parsed.data;
+    const channel = consentChannel(req.headers['x-client-platform']);
+    const res = await oidc.register(
+      email,
+      password,
+      acceptTerms === undefined ? undefined : { acceptTerms, channel },
+    );
     if (res.status === 202) return reply.code(202).send({ status: 'verification_sent' });
     const code = (res.body as { code?: string } | undefined)?.code;
     if (res.status === 400 && code === 'weak_password') {
       return problem(req, reply, 400, 'weak_password', 'Choose a longer or less common password');
+    }
+    if (res.status === 400 && code === 'terms_not_accepted') {
+      return problem(
+        req,
+        reply,
+        400,
+        'terms_not_accepted',
+        'Accept the terms to create an account',
+      );
     }
     if (res.status === 400) {
       return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');

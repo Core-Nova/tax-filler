@@ -98,13 +98,13 @@ describe('API client', () => {
     expect((meCall!.init.headers as Record<string, string>)['x-csrf-token']).toBeUndefined();
     expect((logoutCall!.init.headers as Record<string, string>)['x-csrf-token']).toBe('csrf-1');
     // and it is forgotten after sign-out
-    await api.register('a@example.test', 'long enough password');
+    await api.register('a@example.test', 'long enough password', true);
     expect((calls[2]!.init.headers as Record<string, string>)['x-csrf-token']).toBeUndefined();
   });
 
   it('turns problem bodies into ApiError with the stable code', async () => {
     const { api } = fake(() => jsonRes(400, { code: 'weak_password', requestId: 'r-1' }));
-    const err = await api.register('a@example.test', 'x').catch((e: unknown) => e);
+    const err = await api.register('a@example.test', 'x', true).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('weak_password');
     expect((err as ApiError).requestId).toBe('r-1');

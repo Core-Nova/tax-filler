@@ -5,6 +5,7 @@ import { Screen } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
+import { useConsents } from '../hooks/useConsents';
 import { useDataExport } from '../hooks/useDataExport';
 import { useSessions } from '../hooks/useSessions';
 import { useSignInMethods } from '../hooks/useSignInMethods';
@@ -77,6 +78,7 @@ function SignedInAccount() {
   const signIn = useSignInMethods(Platform.OS === 'web'); // the link flow is a browser round trip
   const { notice, dismiss } = useGoogleNotice();
   const data = useDataExport();
+  const consents = useConsents();
   const deletion = useAccountDeletion(afterDeletion);
   const network = useFlag('accountant.network');
   useDeletionReturn(deletion.returned);
@@ -106,6 +108,13 @@ function SignedInAccount() {
       }}
       notice={{ value: notice, onDismiss: dismiss }}
       data={{ state: data.state, onStart: () => void data.start() }}
+      consents={{
+        state: consents.state,
+        busy: consents.busy,
+        error: consents.error,
+        onDecide: (purpose, decision) => void consents.decide(purpose, decision),
+        onRetry: consents.reload,
+      }}
       deletion={{
         step: deletion.step,
         password: deletion.password,

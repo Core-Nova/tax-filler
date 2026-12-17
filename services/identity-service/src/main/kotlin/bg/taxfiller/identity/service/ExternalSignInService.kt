@@ -4,6 +4,7 @@ import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.UserRecord
 import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.event.UserEventRecorder
+import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.identity.model.ExternalIdentity
 import bg.taxfiller.identity.model.ExternalLinkOutcome
 import bg.taxfiller.identity.model.ExternalProvider
@@ -12,7 +13,6 @@ import bg.taxfiller.identity.model.ExternalSignInOutcome
 import bg.taxfiller.identity.model.FeatureFlags
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.model.StaffRoles
-import bg.taxfiller.identity.repository.ConsentRepository
 import bg.taxfiller.identity.repository.ExternalIdentityRepository
 import bg.taxfiller.messaging.LoginFailureReason
 import org.slf4j.LoggerFactory
@@ -42,7 +42,7 @@ class ExternalLinkConflictException : RuntimeException("outside identity already
 class ExternalSignInService(
     private val users: UserRepository,
     private val links: ExternalIdentityRepository,
-    private val consents: ConsentRepository,
+    private val consents: ConsentService,
     private val events: UserEventRecorder,
     private val notices: SecurityNotifier,
     private val props: IdentityProperties,
@@ -93,7 +93,7 @@ class ExternalSignInService(
 
     /**
      * Makes the account of a Google sign-up after the terms were accepted: verified address, no password, the terms
-     * consent, the link. Null when the address got an account in the meantime; [ExternalLinkConflictException] (rolled
+     * consents (terms and privacy notice, D15), the link. Null when the address got an account in the meantime; [ExternalLinkConflictException] (rolled
      * back) when the subject got linked in the meantime.
      */
     @Transactional
@@ -102,7 +102,7 @@ class ExternalSignInService(
         if (!users.insertWithoutPassword(id, pending.email)) return null
         val now = clock.instant()
         if (!links.link(id, pending.provider, pending.subject, now)) throw ExternalLinkConflictException()
-        consents.record(id, TERMS, props.termsVersion, now)
+        consents.acceptAtSignUp(id, ConsentChannel.WEB)
         events.userRegistered(id, UserEventRecorder.GOOGLE)
         events.userVerified(id, UserEventRecorder.GOOGLE)
         log.info("account created {} method=google", id)
@@ -195,9 +195,5 @@ class ExternalSignInService(
         } catch (e: Exception) {
             log.warn("login.failed not recorded reason={} error={}", reason, e.javaClass.simpleName)
         }
-    }
-
-    companion object {
-        const val TERMS = "terms"
     }
 }

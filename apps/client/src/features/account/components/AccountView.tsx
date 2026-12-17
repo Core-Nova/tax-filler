@@ -4,6 +4,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { ExportState } from '../hooks/useDataExport';
 import type { SessionsState } from '../hooks/useSessions';
+import { ConsentsSection, type ConsentsSectionProps } from './ConsentsSection';
 import { DeleteSection, type DeleteSectionProps } from './DeleteSection';
 import { ExportSection } from './ExportSection';
 import type { GoogleNotice } from '../model/signIn';
@@ -24,6 +25,8 @@ export interface AccountViewProps {
   /** The one-time result of linking Google, from the return address. */
   notice: { value: GoogleNotice | undefined; onDismiss: () => void };
   data: { state: ExportState; onStart: () => void };
+  /** What was accepted and when (D15). */
+  consents: ConsentsSectionProps;
   deletion: DeleteSectionProps;
   onHome: () => void;
   /** Opens "Who saw my data". */
@@ -57,6 +60,7 @@ export function AccountView({
   signIn,
   notice,
   data,
+  consents,
   deletion,
   onHome,
   onDataAccess,
@@ -74,6 +78,7 @@ export function AccountView({
         <GoogleNoticeBanner {...notice} />
         <SignInMethodsSection {...signIn} />
         <SessionsSection {...sessions} />
+        <ConsentsSection {...consents} />
         <ExportSection {...data} />
         <DataAccessSection onOpen={onDataAccess} />
         {onAccountant ? (

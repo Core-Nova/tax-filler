@@ -88,6 +88,11 @@ class AccountDeletionTest : IdentityTestBase() {
         val (id, email) = createUser()
         val (other, otherEmail) = createUser()
         jdbc.sql("insert into consent (user_id, kind, version) values (?, 'terms', '1')").param(id).update()
+        jdbc
+            .sql(
+                "insert into consent_record (user_id, purpose, version, decision, channel, decided_at) values (?, 'terms', '1', 'given', 'web', now())",
+            ).param(id)
+            .update()
 
         deleteMe(id).andExpect {
             status { isAccepted() }
@@ -105,7 +110,10 @@ class AccountDeletionTest : IdentityTestBase() {
         row["status"] shouldBe "deleted"
         row["password_hash"] shouldBe "!"
         row["deleted_at"] shouldNotBe null
-        listOf("one_time_token", "consent", "role_assignment", "user_totp", "recovery_code").forEach { count(it, id) shouldBe 0 }
+        listOf("one_time_token", "consent", "consent_record", "role_assignment", "user_totp", "recovery_code").forEach {
+            count(it, id) shouldBe
+                0
+        }
         // the address is free again and appears nowhere
         jdbc
             .sql("select count(*) from app_user where lower(email) = lower(?)")

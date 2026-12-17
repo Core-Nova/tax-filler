@@ -22,7 +22,12 @@ export interface OidcClient {
   exchangeCode(code: string, verifier: string): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   verifyAccessToken(token: string): Promise<Identity>;
-  register(email: string, password: string): Promise<{ status: number; body: unknown }>;
+  /** `acceptance`: the terms and the privacy notice were accepted, and where (D15); left out by an older client. */
+  register(
+    email: string,
+    password: string,
+    acceptance?: RegisterAcceptance,
+  ): Promise<{ status: number; body: unknown }>;
   verifyEmail(token: string): Promise<{ status: number; body: unknown }>;
   /** `clientIp` is the browser's address; identity uses it for its per-address limit only. */
   requestPasswordReset(email: string, clientIp: string): Promise<{ status: number; body: unknown }>;
@@ -30,6 +35,12 @@ export interface OidcClient {
     token: string,
     newPassword: string,
   ): Promise<{ status: number; body: unknown }>;
+}
+
+/** What a sign-up passes on about the terms (D15): ticked or not, and the channel it happened on. */
+export interface RegisterAcceptance {
+  acceptTerms: boolean;
+  channel: 'web' | 'app';
 }
 
 export function newPkce(): { verifier: string; challenge: string } {
@@ -136,8 +147,8 @@ export class HttpOidcClient implements OidcClient {
     return { userId: payload.sub, roles, ...(sid ? { sid } : {}) };
   }
 
-  register(email: string, password: string) {
-    return this.json('/v1/users', { email, password });
+  register(email: string, password: string, acceptance?: RegisterAcceptance) {
+    return this.json('/v1/users', { email, password, ...acceptance });
   }
 
   verifyEmail(token: string) {

@@ -28,7 +28,7 @@ class AccountExportService(
                 roles = users.roles(userId).map { it.name }.sorted(),
                 createdAt = user.createdAt,
                 lastSignInAt = user.lastSignInAt,
-                consents = consents.consentsOf(userId),
+                consents = consents.history(userId),
                 sessions = sessions.list(userId),
                 mfaEnrolled = user.mfaEnabled,
             )

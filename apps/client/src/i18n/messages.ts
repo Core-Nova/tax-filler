@@ -5,6 +5,7 @@
  */
 import { accountMessages } from './accountMessages';
 import { accountantProfileMessages } from './accountantProfileMessages';
+import { consentMessages } from './consentMessages';
 import { delegationMessages } from './delegationMessages';
 import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
@@ -256,6 +257,7 @@ export const messages = {
     ...frameMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
+    ...consentMessages.bg,
     ...accountantProfileMessages.bg,
     ...delegationMessages.bg,
     ...documentRequestMessages.bg,
@@ -503,6 +505,7 @@ export const messages = {
     ...frameMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,
+    ...consentMessages.en,
     ...accountantProfileMessages.en,
     ...delegationMessages.en,
     ...documentRequestMessages.en,

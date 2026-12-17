@@ -423,6 +423,15 @@ password reset. Identity returns the browser to `/account/security?google=...`: 
 redirects to `/account` with the query, and the account screen shows a one-time notice (`GoogleNoticeBanner`;
 `linked` or one of seven reasons, anything else is ignored) and clears the query. Test `test/signInMethods.test.tsx`.
 
+Consents (D15): sign-up has a required tick box ("Приемам общите условия и прочетох уведомлението за поверителност.");
+the request carries `acceptTerms`. The account screen has a "Съгласия" section (`ConsentsSection`, `useConsents`): each
+purpose with status, version and time, "there is a new version" when one is out, and withdraw or give buttons only where
+identity says the purpose allows it (terms and privacy notice do not). Behind the flag `account.consent_gate` (off by
+default), `ConsentGate` in the root layout asks after sign-in whether `requiresAcceptance` is true and keeps the person
+on `/updated-terms` (`UpdatedTermsScreen`: the new versions, a tick box, "Продължи" accepts each, or sign out) until
+they accept. A failed check lets the person through. Copy in `i18n/consentMessages.ts`; test `test/consents.test.tsx`.
+The web app has no pages for the legal texts yet, so neither screen links to them.
+
 "Стани счетоводител" / "Become an accountant" (N01, flag `accountant.network`): route `/account/accountant`
 (`features/accountantProfile`), opened from a button on the account screen that exists only with the flag on (off, the
 route goes back to `/account`). Shows where the request stands (waiting, verified, rejected, suspended) and, with no

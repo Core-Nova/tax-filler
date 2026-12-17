@@ -1,0 +1,90 @@
+package bg.taxfiller.identity.service
+
+import bg.taxfiller.identity.entity.ConsentRecordEntity
+import bg.taxfiller.identity.model.ConsentCatalogue
+import bg.taxfiller.identity.model.ConsentChannel
+import bg.taxfiller.identity.model.ConsentDecision
+import bg.taxfiller.identity.model.ConsentOverview
+import bg.taxfiller.identity.model.ConsentRefusal
+import bg.taxfiller.identity.model.ConsentRefusedException
+import bg.taxfiller.identity.model.ConsentStatus
+import bg.taxfiller.identity.model.SignUpConsentRecorder
+import bg.taxfiller.identity.repository.AdminUserRepository
+import bg.taxfiller.identity.repository.ConsentRepository
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.util.UUID
+
+/** What one consent request asks for: a decision on [purpose] at [version], made on [channel]. */
+data class ConsentRequest(
+    val purpose: String,
+    val version: String,
+    val decision: ConsentDecision,
+    val channel: ConsentChannel,
+)
+
+/**
+ * Records and reads the consents of an account (D15): an append-only history per purpose, the newest decision wins. Only
+ * the configured purposes exist; a consent is given only to the version in force; a required purpose cannot be withdrawn
+ * (the way out is deleting the account). Logs carry the account id and the purpose, never an address.
+ */
+@Service
+class ConsentService(
+    private val consents: ConsentRepository,
+    private val users: AdminUserRepository,
+    private val catalogue: ConsentCatalogue,
+    private val clock: Clock,
+) : SignUpConsentRecorder {
+    private val log = LoggerFactory.getLogger(ConsentService::class.java)
+
+    fun overview(userId: UUID): ConsentOverview {
+        if (users.findById(userId) == null) throw ConsentRefusedException(ConsentRefusal.USER_NOT_FOUND)
+        return overviewOf(userId)
+    }
+
+    /** Records [request] unless the newest decision on the purpose already says the same; answers the new overview. */
+    @Transactional
+    fun decide(
+        userId: UUID,
+        request: ConsentRequest,
+    ): ConsentOverview {
+        val purpose =
+            catalogue.purposes().firstOrNull { it.key == request.purpose }
+                ?: throw ConsentRefusedException(ConsentRefusal.UNKNOWN_PURPOSE)
+        if (users.findById(userId) == null) throw ConsentRefusedException(ConsentRefusal.USER_NOT_FOUND)
+        if (request.decision == ConsentDecision.GIVEN && request.version != purpose.currentVersion) {
+            throw ConsentRefusedException(ConsentRefusal.OUTDATED_VERSION)
+        }
+        if (request.decision == ConsentDecision.WITHDRAWN && !purpose.withdrawable) {
+            throw ConsentRefusedException(ConsentRefusal.WITHDRAWAL_NOT_ALLOWED)
+        }
+        val latest = consents.history(userId).firstOrNull { it.purpose == purpose.key }
+        if (latest == null || latest.decision != request.decision.wire || latest.version != request.version) {
+            consents.append(userId, record(request))
+            log.info("consent recorded user={} purpose={} decision={}", userId, purpose.key, request.decision.wire)
+        }
+        return overviewOf(userId)
+    }
+
+    /** At sign-up (password or Google): the person accepted every required purpose at the version in force. */
+    @Transactional
+    override fun acceptAtSignUp(
+        userId: UUID,
+        channel: ConsentChannel,
+    ) {
+        catalogue.purposes().filter { it.required }.forEach { purpose ->
+            consents.append(userId, record(ConsentRequest(purpose.key, purpose.currentVersion, ConsentDecision.GIVEN, channel)))
+        }
+    }
+
+    private fun overviewOf(userId: UUID): ConsentOverview {
+        val history = consents.history(userId)
+        val purposes = catalogue.purposes().map { p -> ConsentStatus(p, history.firstOrNull { it.purpose == p.key }) }
+        return ConsentOverview(purposes, history)
+    }
+
+    private fun record(request: ConsentRequest) =
+        ConsentRecordEntity(request.purpose, request.version, request.decision.wire, request.channel.wire, clock.instant())
+}

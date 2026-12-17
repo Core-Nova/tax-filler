@@ -23,7 +23,7 @@ class ExportMapper {
                     export.createdAt,
                     export.lastSignInAt,
                 ),
-            consents = export.consents.map { ExportConsentDto(it.kind, it.version, it.givenAt) },
+            consents = export.consents.map { ExportConsentDto(it.purpose, it.version, it.decidedAt, it.decision, it.channel) },
             sessions = export.sessions.map { ExportSessionDto(it.device, it.createdAt, it.lastSeenAt) },
             mfa = ExportMfaDto(export.mfaEnrolled),
         )

@@ -23,7 +23,7 @@ description: Contract and rules for the user service — accounts, authenticatio
   tokens are JWTs (10 min); refresh tokens rotate and are revocable.
 - Roles and accountant verification.
 - The accountant network: invitations, grants, revocation.
-- Consents (terms, privacy, marketing) with version and timestamp.
+- Consents (terms, privacy notice) with version, decision, channel and time; append-only history (D15, "Consents" below).
 - GDPR: export and erasure requests fan out from here as events (erasure: M14, below).
 
 ## Model
@@ -50,7 +50,8 @@ contact_invitation(id, firm_id, portal_access_id, email_hash, code_hash, status 
 portal_contact(firm_id, portal_access_id, account_id, active, changed_at) -- V12, practice-service's portal accesses
 absence(id, firm_id, membership_id, starts_on, ends_on, cover_membership_id, version, created_by, created_at) -- V10
 app_user.active_firm_id                                                                        -- V10: the token's `ws`
-consent(user_id, kind, version, given_at)
+consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
+consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
 ```
 
 A user can hold both roles: an accountant also files their own return.
@@ -517,7 +518,31 @@ the grace window covers the replay.
   event handler anywhere (tested). Source Serif 4 Bold (SIL OFL, licence beside it) is self-hosted in `assets/fonts/` for headings; body text uses
   the system sans stack (Inter if installed). `/assets` is open to the MFA gate so the code pages get their styles. Light and dark follow
   prefers-color-scheme with the client tokens; no JavaScript is needed.
-- **Consent page**: not built. Every client is first party and `requireAuthorizationConsent(false)`; the consent record is item D15.
+- **Consent page**: not built. Every client is first party and `requireAuthorizationConsent(false)`; the consent record is D15 ("Consents").
+
+## Consents (D15)
+
+- **Purposes** come from configuration only (`taxfiller.identity.consents.purposes.<key>`: `version`, `required`,
+  `withdrawable`; env `TERMS_VERSION`, `PRIVACY_VERSION`): `terms` and `privacy` (the privacy notice acknowledgement), both
+  required and not withdrawable. Only purposes the legal documents in `docs/legal` define belong there; the privacy notice
+  also names health data (Art. 9 consent), reminders beyond the service and marketing as voluntary, but none of them is
+  built, so none is configured yet [verify before adding one: wording and the code path that honours a withdrawal].
+- **Model**: `consent_record` is append-only; the newest row of a purpose wins (`id` order). V18 copied the legacy rows
+  as `given` with channel null. A given consent is also written to the legacy `consent` table (expand then contract).
+- **API**: `GET /v1/users/me/consents` (each purpose with `currentVersion`, newest decision, `requiresAcceptance`, and the
+  history newest first) and `POST /v1/users/me/consents {purpose, version, decision, channel}`; owner in person
+  (`account.manage`, a delegate gets 403). A consent is given only to the version in force (409 `outdated_version`), a
+  required purpose cannot be withdrawn (409 `withdrawal_not_allowed`: deleting the account is the way out), an unknown
+  purpose is 400 `unknown_purpose`; the same decision on the same version again adds nothing.
+- **Sign-up**: `POST /v1/users` with `acceptTerms: true` records every required purpose at its version with `channel`
+  (`false`: 400 `terms_not_accepted`; left out by an older client: no record, and `requiresAcceptance` asks after sign-in).
+  The Google sign-up page records the same with channel `web`. Both go through `ConsentService` (`SignUpConsentRecorder`).
+- **Erasure**: consents are removed with the account (`consent`, `consent_record` in `DEPENDENT_TABLES`), as the privacy
+  notice says ("while the account exists"). No consent evidence outlives the account [verify: whether proof of
+  acceptance must be kept for a limitation period].
+- **Export**: the identity part lists the history (`kind`, `version`, `givenAt` = time of the decision, `decision`, `channel`).
+- Code: `ConsentController`, `ConsentService`, `ConsentRepository`, `ConsentMapper`, `ConsentConfig`, model `Consents.kt`;
+  test `ConsentTest`.
 
 ## Signing keys (D08)
 

@@ -1,4 +1,5 @@
 import type { IdentityAccountClient } from '../clients/account.js';
+import type { ConsentDecision } from '../models/account.js';
 import type { Outcome } from '../models/finish.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { asObject, attempt, passThrough } from './upstreamOutcome.js';
@@ -53,6 +54,13 @@ export class AccountService {
   }
   unlinkGoogle(token: string) {
     return run(() => this.identity.unlinkGoogle(token));
+  }
+
+  consents(token: string) {
+    return run(() => this.identity.consents(token));
+  }
+  decideConsent(token: string, decision: ConsentDecision) {
+    return run(() => this.identity.decideConsent(token, decision));
   }
 
   /** Starts linking Google; the address identity answers is checked before it reaches the browser. */

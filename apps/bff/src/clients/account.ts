@@ -1,4 +1,4 @@
-import type { ExportPart, PartResult } from '../models/account.js';
+import type { ConsentDecision, ExportPart, PartResult } from '../models/account.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
@@ -17,6 +17,10 @@ export interface IdentityAccountClient {
   startGoogleLink(token: string): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me/sign-in-methods/google`. */
   unlinkGoogle(token: string): Promise<UpstreamResponse>;
+  /** `GET /v1/users/me/consents` (D15). */
+  consents(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/consents` (D15): one decision, with the channel the BFF derived. */
+  decideConsent(token: string, decision: ConsentDecision): Promise<UpstreamResponse>;
 }
 
 export class HttpIdentityAccountClient implements IdentityAccountClient {
@@ -48,6 +52,12 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
   unlinkGoogle(token: string) {
     return this.call(token, 'DELETE', '/v1/users/me/sign-in-methods/google');
+  }
+  consents(token: string) {
+    return this.call(token, 'GET', '/v1/users/me/consents');
+  }
+  decideConsent(token: string, decision: ConsentDecision) {
+    return this.call(token, 'POST', '/v1/users/me/consents', decision);
   }
 
   private call(token: string, method: string, path: string, body?: unknown) {

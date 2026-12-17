@@ -1,0 +1,187 @@
+package bg.taxfiller.identity
+
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.TestPropertySource
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import java.util.UUID
+
+/**
+ * D15: consents per purpose with version, decision, channel and time; append-only, the newest decision wins. The terms
+ * are at version 2026-12 here, and one optional, withdrawable purpose exists for the test only.
+ */
+@TestPropertySource(
+    properties = [
+        "taxfiller.identity.consents.purposes.terms.version=2026-12",
+        "taxfiller.identity.consents.purposes.optional_test.version=1",
+        "taxfiller.identity.consents.purposes.optional_test.required=false",
+        "taxfiller.identity.consents.purposes.optional_test.withdrawable=true",
+    ],
+)
+class ConsentTest : IdentityTestBase() {
+    private fun owner(id: UUID) = jwt().jwt { it.subject(id.toString()).claim("roles", listOf("TAX_USER")) }
+
+    private fun consents(id: UUID) = mvc.get("/v1/users/me/consents") { with(owner(id)) }
+
+    private fun decide(
+        id: UUID,
+        body: Map<String, String>,
+    ) = mvc.post("/v1/users/me/consents") {
+        with(owner(id))
+        contentType = MediaType.APPLICATION_JSON
+        content = json.writeValueAsString(body)
+    }
+
+    private fun records(id: UUID): List<String> =
+        jdbc
+            .sql(
+                "select purpose || ':' || version || ':' || decision || ':' || coalesce(channel, '-') " +
+                    "from consent_record where user_id = ? order by id",
+            ).param(id)
+            .query(String::class.java)
+            .list()
+
+    private fun registerAccepting(channel: String?): UUID {
+        val email = newEmail()
+        val body = mutableMapOf<String, Any>("email" to email, "password" to PASSWORD, "acceptTerms" to true)
+        if (channel != null) body["channel"] = channel
+        mvc
+            .post("/v1/users") {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(body)
+            }.andExpect { status { isAccepted() } }
+        return userId(email)
+    }
+
+    @Test
+    fun `a sign-up that accepts the terms records terms and privacy notice at the versions in force, with the channel`() {
+        val id = registerAccepting("app")
+        records(id) shouldBe listOf("privacy:draft:given:app", "terms:2026-12:given:app")
+        consents(id).andExpect {
+            status { isOk() }
+            jsonPath("$.requiresAcceptance") { value(false) }
+            jsonPath("$.purposes.length()") { value(3) }
+            jsonPath("$.purposes[0].purpose") { value("privacy") }
+            jsonPath("$.purposes[1].purpose") { value("terms") }
+            jsonPath("$.purposes[1].status") { value("given") }
+            jsonPath("$.purposes[1].version") { value("2026-12") }
+            jsonPath("$.purposes[1].channel") { value("app") }
+            jsonPath("$.purposes[1].withdrawable") { value(false) }
+            jsonPath("$.purposes[2].purpose") { value("optional_test") }
+            jsonPath("$.purposes[2].status") { value("none") }
+            jsonPath("$.purposes[2].requiresAcceptance") { value(false) }
+            jsonPath("$.history.length()") { value(2) }
+        }
+    }
+
+    @Test
+    fun `a sign-up without a channel counts as the web, and one that refuses the terms makes no account`() {
+        records(registerAccepting(null)) shouldBe listOf("privacy:draft:given:web", "terms:2026-12:given:web")
+        val email = newEmail()
+        mvc
+            .post("/v1/users") {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("email" to email, "password" to PASSWORD, "acceptTerms" to false))
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("terms_not_accepted") }
+            }
+        jdbc
+            .sql("select count(*) from app_user where email = ?")
+            .param(email)
+            .query(Int::class.java)
+            .single() shouldBe 0
+    }
+
+    @Test
+    fun `an account without consents, or with an older terms version, must accept the version in force`() {
+        val (id, _) = createUser()
+        consents(id).andExpect {
+            jsonPath("$.requiresAcceptance") { value(true) }
+            jsonPath("$.purposes[1].status") { value("none") }
+        }
+        jdbc
+            .sql(
+                "insert into consent_record (user_id, purpose, version, decision, channel, decided_at) " +
+                    "values (?, 'terms', '2026-01', 'given', 'web', now()), (?, 'privacy', 'draft', 'given', 'web', now())",
+            ).params(id, id)
+            .update()
+        consents(id).andExpect {
+            jsonPath("$.requiresAcceptance") { value(true) }
+            jsonPath("$.purposes[0].requiresAcceptance") { value(false) }
+            jsonPath("$.purposes[1].requiresAcceptance") { value(true) }
+            jsonPath("$.purposes[1].version") { value("2026-01") }
+            jsonPath("$.purposes[1].currentVersion") { value("2026-12") }
+        }
+
+        decide(id, mapOf("purpose" to "terms", "version" to "2026-12", "decision" to "given", "channel" to "web")).andExpect {
+            status { isOk() }
+            jsonPath("$.requiresAcceptance") { value(false) }
+            jsonPath("$.history[0].version") { value("2026-12") }
+        }
+        // the same decision again adds nothing
+        decide(id, mapOf("purpose" to "terms", "version" to "2026-12", "decision" to "given")).andExpect { status { isOk() } }
+        records(id).count { it.startsWith("terms:2026-12") } shouldBe 1
+    }
+
+    @Test
+    fun `only the version in force can be accepted, only known purposes exist, required ones cannot be withdrawn`() {
+        val (id, _) = createUser()
+        decide(id, mapOf("purpose" to "terms", "version" to "2026-01", "decision" to "given")).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("outdated_version") }
+        }
+        decide(id, mapOf("purpose" to "marketing", "version" to "1", "decision" to "given")).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("unknown_purpose") }
+        }
+        decide(id, mapOf("purpose" to "terms", "version" to "2026-12", "decision" to "withdrawn")).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("withdrawal_not_allowed") }
+        }
+        decide(id, mapOf("purpose" to "terms", "version" to "2026-12", "decision" to "maybe")).andExpect {
+            status { isBadRequest() }
+        }
+        records(id) shouldBe emptyList()
+    }
+
+    @Test
+    fun `an optional purpose is given and withdrawn, the history keeps both and the newest wins`() {
+        val (id, _) = createUser()
+        decide(id, mapOf("purpose" to "optional_test", "version" to "1", "decision" to "given", "channel" to "app"))
+            .andExpect { status { isOk() } }
+        clock.advance(java.time.Duration.ofMinutes(5))
+        decide(id, mapOf("purpose" to "optional_test", "version" to "1", "decision" to "withdrawn", "channel" to "web")).andExpect {
+            status { isOk() }
+            jsonPath("$.purposes[2].status") { value("withdrawn") }
+            jsonPath("$.purposes[2].channel") { value("web") }
+            jsonPath("$.history.length()") { value(2) }
+            jsonPath("$.history[0].decision") { value("withdrawn") }
+            jsonPath("$.history[1].decision") { value("given") }
+        }
+        records(id) shouldBe listOf("optional_test:1:given:app", "optional_test:1:withdrawn:web")
+    }
+
+    @Test
+    fun `a delegate cannot read or decide the owner's consents`() {
+        val (id, _) = createUser()
+        val delegated =
+            jwt().jwt {
+                it
+                    .subject(id.toString())
+                    .claim("act", mapOf("sub" to UUID.randomUUID().toString()))
+                    .claim("delegation_id", "grant-1")
+            }
+        mvc.get("/v1/users/me/consents") { with(delegated) }.andExpect { status { isForbidden() } }
+        mvc
+            .post("/v1/users/me/consents") {
+                with(delegated)
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("purpose" to "terms", "version" to "2026-12", "decision" to "given"))
+            }.andExpect { status { isForbidden() } }
+        records(id) shouldBe emptyList()
+    }
+}

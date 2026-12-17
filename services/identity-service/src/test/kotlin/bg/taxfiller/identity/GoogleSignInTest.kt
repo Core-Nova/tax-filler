@@ -90,11 +90,11 @@ class GoogleSignInTest : GoogleTestBase() {
         row["email_verified"] shouldBe true
         row["password_hash"] shouldBe NO_PASSWORD
         jdbc
-            .sql("select kind from consent where user_id = ?")
+            .sql("select purpose || ':' || decision || ':' || channel from consent_record where user_id = ? order by purpose")
             .param(id)
             .query(String::class.java)
             .list() shouldContainExactly
-            listOf("terms")
+            listOf("privacy:given:web", "terms:given:web")
         val registered = outbox("user.registered", id)
         json.readTree(registered.single())["method"].asText() shouldBe "google"
         registered.single() shouldNotContain "@"

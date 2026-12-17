@@ -5,6 +5,8 @@
  */
 import type {
   ClientFlags,
+  ConsentDecisionRequest,
+  Consents,
   CreateDocument,
   LinkStart,
   Me as ApiMe,
@@ -139,8 +141,9 @@ export class Api {
     return this.request('GET', '/api/v1/flags');
   }
 
-  register(email: string, password: string): Promise<void> {
-    return this.request('POST', '/api/v1/auth/register', { email, password });
+  /** [acceptTerms]: the person ticked the terms and privacy notice box (D15); the BFF adds the channel. */
+  register(email: string, password: string, acceptTerms: boolean): Promise<void> {
+    return this.request('POST', '/api/v1/auth/register', { email, password, acceptTerms });
   }
 
   verifyEmail(token: string): Promise<void> {
@@ -169,6 +172,16 @@ export class Api {
   /** A one-use address on identity's pages; the browser window must navigate there. */
   startGoogleLink(): Promise<LinkStart> {
     return this.request('POST', '/api/v1/account/sign-in-methods/google');
+  }
+
+  /** The consents of the account (D15): each purpose with the version in force, the newest decision and the history. */
+  consents(): Promise<Consents> {
+    return this.request('GET', '/api/v1/account/consents');
+  }
+
+  /** Gives or withdraws one consent; answers the new state. 409 `outdated_version` or `withdrawal_not_allowed`. */
+  decideConsent(body: ConsentDecisionRequest): Promise<Consents> {
+    return this.request('POST', '/api/v1/account/consents', body);
   }
 
   /** 409 `last_sign_in_method` while Google is the only way in. */

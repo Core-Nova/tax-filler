@@ -87,7 +87,9 @@ paths:
         Always answers 202 with the same body, whether or not the address was already registered,
         so the endpoint cannot be used to find out who has an account. A verification e-mail is
         requested through notification-service (`notify.email.requested`). Publishes `user.registered`.
-        Public: no token, exempt from CSRF.
+        Public: no token, exempt from CSRF. `acceptTerms: true` records the consents `terms` and `privacy` at the
+        versions in force with `channel` (D15); `false` is refused (400 `terms_not_accepted`); left out (an older
+        client) the account has no consents and is asked after sign-in (`requiresAcceptance`).
       security: []
       x-permission: none
       x-permission-reason: 'anonymous: registration creates an account and reads no stored data'
@@ -107,7 +109,7 @@ paths:
                 properties:
                   status: { type: string, const: verification_sent }
         '400':
-          description: "`validation_failed` (field list in `errors`) or `weak_password`"
+          description: "`validation_failed` (field list in `errors`), `weak_password` or `terms_not_accepted`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -368,6 +370,70 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`user_not_found`: the token names no account (deleted)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/consents:
+    get:
+      tags: [accounts]
+      operationId: listMyConsents
+      summary: My consents (D15)
+      description: |
+        Every configured purpose (`taxfiller.identity.consents.purposes`: today `terms` and `privacy`, both required and
+        not withdrawable) with the version of the document in force and the account's newest decision on it, and the
+        whole append-only history, newest first. `requiresAcceptance` is true when a required purpose has no consent to
+        the version in force (never decided, withdrawn, or an older version): the client then asks for the new version.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The consents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consents' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [accounts]
+      operationId: decideMyConsent
+      summary: Give or withdraw one consent (D15)
+      description: |
+        Appends one decision; the same decision on the same version as the newest one adds nothing. A consent is given
+        only to the version in force (409 `outdated_version`); a required purpose cannot be withdrawn (409
+        `withdrawal_not_allowed`: the way out is deleting the account). `channel` (`web` or `app`, default `web`) is
+        set by the BFF from the client platform. Answers the new state.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsentDecisionRequest' }
+      responses:
+        '200':
+          description: The consents after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consents' }
+        '400':
+          description: "`validation_failed` or `unknown_purpose`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`outdated_version` or `withdrawal_not_allowed`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2079,8 +2145,8 @@ paths:
       operationId: acceptGoogleTerms
       summary: Accept the terms and create the account (GS05)
       description: |
-        The account gets the Google address (counted verified), no password, the consent `terms` with the configured
-        version and the link; `user.registered` and `user.verified` carry `method: google`. Then the sign-in finishes as
+        The account gets the Google address (counted verified), no password, the consents `terms` and `privacy` with
+        the configured versions and channel `web` (D15) and the link; `user.registered` and `user.verified` carry `method: google`. Then the sign-in finishes as
         after a password.
       security: []
       x-permission: none
@@ -2622,6 +2688,52 @@ components:
       properties:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 1, maxLength: 128 }
+        acceptTerms:
+          type: boolean
+          description: "D15: the terms and the privacy notice were accepted; false is refused, left out means an older client"
+        channel: { type: string, enum: [web, app], description: 'Where the acceptance was given; default web' }
+    ConsentDecisionRequest:
+      type: object
+      required: [purpose, version, decision]
+      properties:
+        purpose: { type: string, maxLength: 40, examples: [terms] }
+        version: { type: string, maxLength: 40 }
+        decision: { type: string, enum: [given, withdrawn] }
+        channel: { type: string, enum: [web, app] }
+    ConsentPurpose:
+      type: object
+      required: [purpose, currentVersion, required, withdrawable, status, version, decidedAt, channel, requiresAcceptance]
+      properties:
+        purpose: { type: string }
+        currentVersion: { type: string, description: The version of the document in force (configuration) }
+        required: { type: boolean }
+        withdrawable: { type: boolean }
+        status: { type: string, enum: [given, withdrawn, none] }
+        version: { type: [string, 'null'], description: Version of the newest decision }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        channel: { type: [string, 'null'], enum: [web, app, null] }
+        requiresAcceptance: { type: boolean }
+    ConsentHistoryEntry:
+      type: object
+      required: [purpose, version, decision, channel, decidedAt]
+      properties:
+        purpose: { type: string }
+        version: { type: string }
+        decision: { type: string, enum: [given, withdrawn] }
+        channel: { type: [string, 'null'], enum: [web, app, null], description: Null for decisions recorded before D15 }
+        decidedAt: { type: string, format: date-time }
+    Consents:
+      type: object
+      required: [requiresAcceptance, purposes, history]
+      properties:
+        requiresAcceptance: { type: boolean }
+        purposes:
+          type: array
+          items: { $ref: '#/components/schemas/ConsentPurpose' }
+        history:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/ConsentHistoryEntry' }
     AccountExport:
       type: object
       required: [account, consents, sessions, mfa]
@@ -2641,11 +2753,13 @@ components:
           type: array
           items:
             type: object
-            required: [kind, version, givenAt]
+            required: [kind, version, givenAt, decision, channel]
             properties:
-              kind: { type: string }
+              kind: { type: string, description: The purpose }
               version: { type: string }
-              givenAt: { type: string, format: date-time }
+              givenAt: { type: string, format: date-time, description: Time of the decision (also of a withdrawal) }
+              decision: { type: string, enum: [given, withdrawn] }
+              channel: { type: [string, 'null'], enum: [web, app, null] }
         sessions:
           type: array
           items:

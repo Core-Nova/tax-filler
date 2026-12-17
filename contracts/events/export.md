@@ -58,7 +58,7 @@ Additive within `exportVersion` 1: new fields may appear; a removed or renamed f
 
 | Section | Service | Holds | Never holds |
 | --- | --- | --- | --- |
-| `identity` | identity-service | account (id, email, verified, status, roles, created, last sign-in), consents, signed-in devices (label and times only), `mfa.enrolled` yes or no | password hash, second-factor secret, recovery codes, tokens, session ids, addresses |
+| `identity` | identity-service | account (id, email, verified, status, roles, created, last sign-in), consent history (purpose as `kind`, version, decision, channel, time; D15), signed-in devices (label and times only), `mfa.enrolled` yes or no | password hash, second-factor secret, recovery codes, tokens, session ids, addresses |
 | `filing` | filing-service | every case: year, currency, status, outcome, **answers**, **details opened for the owner** (names, personal number, IBAN, address, phone, email, computation inputs), confirmed document values by document, the last stored computation | other people's cases; ciphertext or key ids |
 | `documents` | document-service | one entry per document: ids, case, year, status, type, pages, size, content type, times, and a **pre-signed GET link** to the original (valid 15 minutes, `downloadExpiresInSeconds`) | the file bytes inline; extracted values or OCR text (the confirmed values are in `filing`) |
 | `submission` | submission-service | every preparation: ids, year, currency, version, rule pack, status, time, channels, and `pdfLink` | the stored snapshot (the PDF holds the figures) |

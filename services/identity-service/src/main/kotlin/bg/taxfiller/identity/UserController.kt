@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -8,6 +9,7 @@ import bg.taxfiller.web.ProblemException
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -22,6 +24,10 @@ import java.util.UUID
 data class RegisterRequest(
     @field:NotBlank @field:Email @field:Size(max = 254) val email: String,
     @field:NotBlank @field:Size(max = 128) val password: String,
+    /** D15: the person ticked "I accept the terms and the privacy notice"; false is refused, absent is an older client. */
+    val acceptTerms: Boolean? = null,
+    /** D15: where the acceptance was given (`web` or `app`), set by the BFF from the client platform. */
+    @field:Pattern(regexp = "web|app") val channel: String? = null,
 )
 
 data class VerifyRequest(
@@ -46,8 +52,12 @@ class UserController(
     fun register(
         @Valid @RequestBody body: RegisterRequest,
     ): ResponseEntity<Map<String, String>> {
+        if (body.acceptTerms == false) {
+            throw ProblemException(HttpStatus.BAD_REQUEST, "terms_not_accepted", "Accept the terms to create an account")
+        }
+        val acceptedOn = if (body.acceptTerms == true) ConsentChannel.fromWire(body.channel) else null
         try {
-            service.register(body.email, body.password)
+            service.register(body.email, body.password, acceptedOn)
         } catch (_: WeakPasswordException) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "weak_password", "Choose a longer or less common password")
         }

@@ -144,6 +144,7 @@ describe('account screen link', () => {
     signIn: { state: { status: 'hidden' } },
     notice: { value: undefined, onDismiss: () => undefined },
     data: { state: { status: 'idle' }, onStart: () => undefined },
+    consents: { state: { status: 'hidden' } },
     deletion: { step: 'closed', password: '', onOpen: () => undefined },
     onHome: () => undefined,
     onDataAccess: () => undefined,

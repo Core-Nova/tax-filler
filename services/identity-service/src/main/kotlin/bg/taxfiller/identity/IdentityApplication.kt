@@ -31,9 +31,28 @@ data class IdentityProperties(
     val firms: Firms = Firms(),
     val google: Google = Google(),
     val flags: Flags = Flags(),
-    /** Version of the terms recorded as a consent when an account is made on identity's own page (Google sign-up, GS05). */
-    val termsVersion: String = "draft",
+    val consents: Consents = Consents(),
 ) {
+    /**
+     * Consent purposes (D15), keyed by purpose (`terms`, `privacy`): the version of the document in force, whether the
+     * service needs it and whether it can be withdrawn without deleting the account. A sign-up records every required
+     * purpose at its version; an account whose newest decision on a required purpose is not the current version is told
+     * so (`requiresAcceptance`). Only the purposes the legal documents define belong here (docs/legal).
+     */
+    data class Consents(
+        val purposes: Map<String, Purpose> =
+            mapOf(
+                "terms" to Purpose(),
+                "privacy" to Purpose(),
+            ),
+    )
+
+    data class Purpose(
+        val version: String = "draft",
+        val required: Boolean = true,
+        val withdrawable: Boolean = false,
+    )
+
     data class Clients(
         val bff: Client,
         val mobile: Client,

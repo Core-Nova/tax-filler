@@ -1,6 +1,6 @@
 package bg.taxfiller.identity.model
 
-import bg.taxfiller.identity.entity.ConsentEntity
+import bg.taxfiller.identity.entity.ConsentRecordEntity
 import java.time.Instant
 import java.util.UUID
 
@@ -13,7 +13,8 @@ data class AccountExport(
     val roles: List<String>,
     val createdAt: Instant,
     val lastSignInAt: Instant?,
-    val consents: List<ConsentEntity>,
+    /** The consent history (D15), newest first. */
+    val consents: List<ConsentRecordEntity>,
     val sessions: List<SessionInfo>,
     /** Whether a second factor is set up. Never the secret, the recovery codes or any hash. */
     val mfaEnrolled: Boolean,

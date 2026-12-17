@@ -19,7 +19,11 @@ class AccountExportTest : IdentityTestBase() {
     @Test
     fun `the export holds account, consents, session summary and the second factor as yes or no`() {
         val (id, email) = createUser()
-        jdbc.sql("insert into consent (user_id, kind, version) values (?, 'terms', '1')").param(id).update()
+        jdbc
+            .sql(
+                "insert into consent_record (user_id, purpose, version, decision, channel, decided_at) values (?, 'terms', '1', 'given', 'web', now())",
+            ).param(id)
+            .update()
         bffTokens(email, chrome)
 
         val raw =
@@ -34,6 +38,8 @@ class AccountExportTest : IdentityTestBase() {
                     jsonPath("$.consents.length()") { value(1) }
                     jsonPath("$.consents[0].kind") { value("terms") }
                     jsonPath("$.consents[0].version") { value("1") }
+                    jsonPath("$.consents[0].decision") { value("given") }
+                    jsonPath("$.consents[0].channel") { value("web") }
                     jsonPath("$.sessions.length()") { value(1) }
                     jsonPath("$.sessions[0].device") { value("Chrome on Windows") }
                     jsonPath("$.mfa.enrolled") { value(false) }

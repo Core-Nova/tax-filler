@@ -247,6 +247,11 @@ token (CSRF on the two changing ones); identity's codes (`not_allowed_for_staff`
 `url` must be on the origin of `IDENTITY_ISSUER` with the path `/login/google/link` (no credentials in it), else 502
 `upstream_error` (no open redirect); only `url` and `expiresAt` are returned. Tests in `test/account.test.ts`.
 
+**Consents (D15).** `GET` and `POST /api/v1/account/consents` are passed on to identity's `/v1/users/me/consents` with the
+user's token (CSRF on the `POST`, body `{purpose, version, decision}` strict). The BFF adds `channel` from
+`X-Client-Platform` (`ios`/`android`: `app`, anything else: `web`); the body cannot set it. `POST /api/v1/auth/register`
+passes `acceptTerms` with the same channel and maps 400 `terms_not_accepted`. Tests in `test/consents.test.ts`.
+
 `GET /api/v1/account/data-access?cursor=&limit=` (PV09, "who saw my data", dep `account.dataAccess`): relays
 audit-service `GET /v1/audit/me` (`AUDIT_URL`, default `http://localhost:8090`) with the user's own token
 (`services/dataAccess.ts`, `clients/dataAccess.ts`). Paging is validated here (`limit` 1 to 100, `cursor` up to 200

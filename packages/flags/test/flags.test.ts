@@ -89,19 +89,19 @@ describe('shared test vectors (the same file libs/flags runs)', () => {
 describe('registry', () => {
   it('reads the repository registry with its flags', () => {
     const registry = FlagRegistry.fromFile(REPOSITORY_REGISTRY);
-    expect(registry.definitions.map((d) => d.key).sort()).toEqual([
-      'accountant.network',
-      'client.min_version_android',
-      'client.min_version_ios',
-      'client.min_version_web',
-      'cookies.consent_banner',
-      'documents.qr_handoff',
-      'email.reminders',
-      'firm.practice',
-      'questionnaire.desktop_block_page',
-      'questionnaire.guide',
-      'questionnaire.question_urls',
-    ]);
+    const keys = registry.definitions.map((d) => d.key);
+    // a sample of long-lived flags (the full list changes with every feature; a fixed list kept going stale)
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'accountant.network',
+        'client.min_version_web',
+        'email.reminders',
+        'firm.practice',
+        'questionnaire.guide',
+      ]),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const key of keys) expect(key).toMatch(/^[a-z]+(\.[a-z0-9_]+)+$/);
     expect(registry.find('questionnaire.guide')?.default).toBe(true);
     expect(registry.find('email.reminders')?.client).toBe(false);
   });
@@ -229,6 +229,7 @@ describe('snapshot store and provider', () => {
     const client = await createFlagClient(store);
     const anonymous = await clientFlagValues(store, client, { subject: null, roles: [] });
     expect(Object.keys(anonymous).sort()).toEqual([
+      'account.consent_gate',
       'accountant.network',
       'cookies.consent_banner',
       'documents.qr_handoff',

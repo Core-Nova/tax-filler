@@ -73,6 +73,14 @@ flags:
     client: true
     removeBy: '2027-06-30'
 
+  account.consent_gate:
+    description: After sign-in, a blocking screen asks to accept a newer version of the terms or the privacy notice (D15)
+    owner: identity
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
   accountant.network:
     description: Accountant network, find an accountant and invite one to a return
     owner: accountant

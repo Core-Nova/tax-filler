@@ -34,3 +34,21 @@ export interface ExportFile {
 export function exportFileName(now: Date): string {
   return `taxfiller-export-${now.toISOString().slice(0, 10)}.json`;
 }
+
+/** Where a consent was given: the phone app (`X-Client-Platform` ios or android) or the web (anything else). */
+export type ConsentChannel = 'web' | 'app';
+
+/** One consent decision passed to identity-service (D15); the channel comes from the BFF, never from the body. */
+export interface ConsentDecision {
+  purpose: string;
+  version: string;
+  decision: 'given' | 'withdrawn';
+  channel: ConsentChannel;
+}
+
+const APP_PLATFORMS = new Set(['ios', 'android']);
+
+/** The channel of a request from its `X-Client-Platform` header; the web app sends none or `web`. */
+export function consentChannel(platformHeader: string | string[] | undefined): ConsentChannel {
+  return typeof platformHeader === 'string' && APP_PLATFORMS.has(platformHeader) ? 'app' : 'web';
+}

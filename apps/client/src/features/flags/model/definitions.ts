@@ -43,6 +43,13 @@ export const FLAG_DEFINITIONS = {
     description: 'Cookie consent banner in the web app',
     removeBy: '2027-06-30',
   },
+  'account.consent_gate': {
+    default: false,
+    owner: 'identity',
+    description:
+      'After sign-in, a blocking screen asks to accept a newer version of the terms or the privacy notice (D15)',
+    removeBy: '2027-06-30',
+  },
   'accountant.network': {
     default: false,
     owner: 'accountant',

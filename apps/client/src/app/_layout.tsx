@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ConsentGate } from '../features/account/components/ConsentGate';
 import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
@@ -57,6 +58,7 @@ export default function RootLayout() {
             </View>
           </View>
           <UpdateGate />
+          <ConsentGate />
           <LinkGate />
         </Providers>
       </PlatformProvider>

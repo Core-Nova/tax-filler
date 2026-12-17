@@ -104,6 +104,7 @@ class AccountErasureRepository(
             listOf(
                 "one_time_token",
                 "consent",
+                "consent_record",
                 "user_totp",
                 "recovery_code",
                 "role_assignment",

@@ -1,7 +1,9 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.event.UserEventRecorder
+import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.identity.model.OneTimeTokens
+import bg.taxfiller.identity.model.SignUpConsentRecorder
 import bg.taxfiller.security.Role
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DuplicateKeyException
@@ -229,18 +231,21 @@ class UserService(
     private val events: UserEventRecorder,
     private val props: IdentityProperties,
     private val clock: Clock,
+    private val consents: SignUpConsentRecorder,
 ) {
     private val log = LoggerFactory.getLogger(UserService::class.java)
 
     /**
      * Creates an account and sends the verification link. Returns nothing on purpose: the caller
      * answers the same way whether the address was new or already registered, so the endpoint
-     * cannot be used to find out who has an account.
+     * cannot be used to find out who has an account. [acceptedOn]: the channel the terms and the privacy notice were
+     * accepted on (D15); null from an older client that does not ask, whose account is then asked after sign-in.
      */
     @Transactional
     fun register(
         rawEmail: String,
         password: String,
+        acceptedOn: ConsentChannel? = null,
     ) {
         val email = rawEmail.trim().lowercase()
         if (!isAcceptablePassword(password, email)) throw WeakPasswordException()
@@ -256,6 +261,7 @@ class UserService(
         } catch (_: DuplicateKeyException) {
             return // lost a race with the same address: same silent outcome
         }
+        if (acceptedOn != null) consents.acceptAtSignUp(id, acceptedOn)
         sendVerification(id, email, REASON_REGISTERED)
         events.userRegistered(id)
         log.info("account created {}", id)

@@ -171,6 +171,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/account/consents` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/consents` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/account/sign-in-methods` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
@@ -376,6 +378,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/users/me` | `account.delete` (in person) | @Requires |
 | POST | `/v1/users/me/reauthentication` | `account.delete` (in person) | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/mfa` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/mfa/enrol` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/mfa/activate` | `account.manage` (in person) | @Requires |

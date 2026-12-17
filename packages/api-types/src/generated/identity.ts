@@ -18,7 +18,9 @@ export interface paths {
          * @description Always answers 202 with the same body, whether or not the address was already registered,
          *     so the endpoint cannot be used to find out who has an account. A verification e-mail is
          *     requested through notification-service (`notify.email.requested`). Publishes `user.registered`.
-         *     Public: no token, exempt from CSRF.
+         *     Public: no token, exempt from CSRF. `acceptTerms: true` records the consents `terms` and `privacy` at the
+         *     versions in force with `channel` (D15); `false` is refused (400 `terms_not_accepted`); left out (an older
+         *     client) the account has no consents and is asked after sign-in (`requiresAcceptance`).
          */
         post: operations["registerUser"];
         delete?: never;
@@ -183,6 +185,36 @@ export interface paths {
         get: operations["exportMyAccount"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My consents (D15)
+         * @description Every configured purpose (`taxfiller.identity.consents.purposes`: today `terms` and `privacy`, both required and
+         *     not withdrawable) with the version of the document in force and the account's newest decision on it, and the
+         *     whole append-only history, newest first. `requiresAcceptance` is true when a required purpose has no consent to
+         *     the version in force (never decided, withdrawn, or an older version): the client then asks for the new version.
+         */
+        get: operations["listMyConsents"];
+        put?: never;
+        /**
+         * Give or withdraw one consent (D15)
+         * @description Appends one decision; the same decision on the same version as the newest one adds nothing. A consent is given
+         *     only to the version in force (409 `outdated_version`); a required purpose cannot be withdrawn (409
+         *     `withdrawal_not_allowed`: the way out is deleting the account). `channel` (`web` or `app`, default `web`) is
+         *     set by the BFF from the client platform. Answers the new state.
+         */
+        post: operations["decideMyConsent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1413,8 +1445,8 @@ export interface paths {
         put?: never;
         /**
          * Accept the terms and create the account (GS05)
-         * @description The account gets the Google address (counted verified), no password, the consent `terms` with the configured
-         *     version and the link; `user.registered` and `user.verified` carry `method: google`. Then the sign-in finishes as
+         * @description The account gets the Google address (counted verified), no password, the consents `terms` and `privacy` with
+         *     the configured versions and channel `web` (D15) and the link; `user.registered` and `user.verified` carry `method: google`. Then the sign-in finishes as
          *     after a password.
          */
         post: operations["acceptGoogleTerms"];
@@ -1884,6 +1916,57 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            /** @description D15: the terms and the privacy notice were accepted; false is refused, left out means an older client */
+            acceptTerms?: boolean;
+            /**
+             * @description Where the acceptance was given; default web
+             * @enum {string}
+             */
+            channel?: "web" | "app";
+        };
+        ConsentDecisionRequest: {
+            /** @example terms */
+            purpose: string;
+            version: string;
+            /** @enum {string} */
+            decision: "given" | "withdrawn";
+            /** @enum {string} */
+            channel?: "web" | "app";
+        };
+        ConsentPurpose: {
+            purpose: string;
+            /** @description The version of the document in force (configuration) */
+            currentVersion: string;
+            required: boolean;
+            withdrawable: boolean;
+            /** @enum {string} */
+            status: "given" | "withdrawn" | "none";
+            /** @description Version of the newest decision */
+            version: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @enum {string|null} */
+            channel: "web" | "app" | null;
+            requiresAcceptance: boolean;
+        };
+        ConsentHistoryEntry: {
+            purpose: string;
+            version: string;
+            /** @enum {string} */
+            decision: "given" | "withdrawn";
+            /**
+             * @description Null for decisions recorded before D15
+             * @enum {string|null}
+             */
+            channel: "web" | "app" | null;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        Consents: {
+            requiresAcceptance: boolean;
+            purposes: components["schemas"]["ConsentPurpose"][];
+            /** @description Newest first */
+            history: components["schemas"]["ConsentHistoryEntry"][];
         };
         AccountExport: {
             account: {
@@ -1899,10 +1982,18 @@ export interface components {
                 lastSignInAt: string | null;
             };
             consents: {
+                /** @description The purpose */
                 kind: string;
                 version: string;
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description Time of the decision (also of a withdrawal)
+                 */
                 givenAt: string;
+                /** @enum {string} */
+                decision: "given" | "withdrawn";
+                /** @enum {string|null} */
+                channel: "web" | "app" | null;
             }[];
             sessions: {
                 device: string | null;
@@ -2365,7 +2456,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `validation_failed` (field list in `errors`) or `weak_password` */
+            /** @description `validation_failed` (field list in `errors`), `weak_password` or `terms_not_accepted` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2651,6 +2742,92 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description `user_not_found`: the token names no account (deleted) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMyConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The consents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consents"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `user_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    decideMyConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The consents after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consents"];
+                };
+            };
+            /** @description `validation_failed` or `unknown_purpose` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `user_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outdated_version` or `withdrawal_not_allowed` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

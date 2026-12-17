@@ -1,6 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
-import { DataAccessQuery, DeleteAccountBody, SessionParams } from '../schemas/account.js';
+import { consentChannel } from '../models/account.js';
+import {
+  ConsentBody,
+  DataAccessQuery,
+  DeleteAccountBody,
+  SessionParams,
+} from '../schemas/account.js';
 import type { AccountService } from '../services/account.js';
 import type { AccountExportService } from '../services/accountExport.js';
 import type { DataAccessService } from '../services/dataAccess.js';
@@ -69,6 +75,22 @@ function registerSignInMethodRoutes(app: FastifyInstance, { account }: AccountDe
   });
 }
 
+/** The consents of the account (D15): read them, give or withdraw one; the channel comes from the client platform. */
+function registerConsentRoutes(app: FastifyInstance, { account }: AccountDeps): void {
+  app.get('/api/v1/account/consents', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.consents(req.auth.token));
+  });
+
+  app.post('/api/v1/account/consents', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = ConsentBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const channel = consentChannel(req.headers['x-client-platform']);
+    return send(req, reply, await account.decideConsent(req.auth.token, { ...body.data, channel }));
+  });
+}
+
 function registerDeletionRoute(
   app: FastifyInstance,
   { account, endAllSessions }: AccountDeps,
@@ -131,6 +153,7 @@ function registerDataAccessRoute(app: FastifyInstance, dataAccess: DataAccessSer
 export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): void {
   registerSessionRoutes(app, deps);
   registerSignInMethodRoutes(app, deps);
+  registerConsentRoutes(app, deps);
   registerDeletionRoute(app, deps);
   registerExportRoute(app, deps);
   if (deps.dataAccess) registerDataAccessRoute(app, deps.dataAccess);

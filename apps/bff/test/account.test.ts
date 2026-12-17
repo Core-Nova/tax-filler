@@ -84,6 +84,12 @@ class FakeIdentity implements IdentityAccountClient {
   unlinkGoogle() {
     return this.pick('unlinkGoogle');
   }
+  consents() {
+    return this.pick('consents');
+  }
+  decideConsent(_t: string, decision: unknown) {
+    return this.pick('decideConsent', decision);
+  }
 }
 
 let app: FastifyInstance;

@@ -185,7 +185,8 @@ export interface paths {
         /**
          * Create an account
          * @description Passes identity-service's `POST /v1/users`. The answer is the same whether or not the address existed.
-         *     Public: no session, no CSRF token.
+         *     Public: no session, no CSRF token. `acceptTerms` (D15) is passed on with the channel the BFF derives from
+         *     `X-Client-Platform` (`ios`/`android`: `app`, otherwise `web`); `false` is 400 `terms_not_accepted`.
          */
         post: operations["register"];
         delete?: never;
@@ -1625,6 +1626,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My consents (D15)
+         * @description Passed on from identity-service `GET /v1/users/me/consents`: every purpose (terms, privacy notice) with the
+         *     version in force, the newest decision and the history. `requiresAcceptance` true: the app asks for the new
+         *     version before anything else (flag `account.consent_gate`). `no-store`.
+         */
+        get: operations["listAccountConsents"];
+        put?: never;
+        /**
+         * Give or withdraw one consent (D15)
+         * @description Passed on to identity-service `POST /v1/users/me/consents` with the channel the BFF derives from
+         *     `X-Client-Platform` (`ios`/`android`: `app`, otherwise `web`); the body cannot set it. Errors keep identity's
+         *     code: 400 `unknown_purpose`, 409 `outdated_version` or `withdrawal_not_allowed`.
+         */
+        post: operations["decideAccountConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/sign-in-methods": {
         parameters: {
             query?: never;
@@ -2380,6 +2409,43 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            /** @description D15: the terms and the privacy notice were accepted; false is refused, left out means an older client */
+            acceptTerms?: boolean;
+        };
+        ConsentDecisionRequest: {
+            purpose: string;
+            version: string;
+            /** @enum {string} */
+            decision: "given" | "withdrawn";
+        };
+        ConsentPurpose: {
+            purpose: string;
+            currentVersion: string;
+            required: boolean;
+            withdrawable: boolean;
+            /** @enum {string} */
+            status: "given" | "withdrawn" | "none";
+            version: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @enum {string|null} */
+            channel: "web" | "app" | null;
+            requiresAcceptance: boolean;
+        };
+        ConsentHistoryEntry: {
+            purpose: string;
+            version: string;
+            /** @enum {string} */
+            decision: "given" | "withdrawn";
+            /** @enum {string|null} */
+            channel: "web" | "app" | null;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        Consents: {
+            requiresAcceptance: boolean;
+            purposes: components["schemas"]["ConsentPurpose"][];
+            history: components["schemas"]["ConsentHistoryEntry"][];
         };
         Acting: {
             /** Format: uuid */
@@ -3389,7 +3455,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `validation_failed` or `weak_password` */
+            /** @description `validation_failed`, `weak_password` or `terms_not_accepted` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6015,6 +6081,66 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listAccountConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The consents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consents"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    decideAccountConsent: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The consents after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consents"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
