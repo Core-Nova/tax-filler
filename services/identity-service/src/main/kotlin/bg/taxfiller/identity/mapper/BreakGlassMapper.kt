@@ -39,6 +39,7 @@ class BreakGlassMapper {
             decidedAt = session.decidedAt?.toString(),
             openedAt = session.openedAt?.toString(),
             expiresAt = session.expiresAt?.toString(),
+            endedAt = session.endedAt?.toString(),
         )
 
     fun toDto(token: BreakGlassToken): BreakGlassTokenDto = BreakGlassTokenDto(token.accessToken, "Bearer", token.expiresAt.toString())

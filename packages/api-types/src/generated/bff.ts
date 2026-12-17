@@ -764,6 +764,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The timeline of the case (PV19; no names, no values)
+         * @description filing `GET /v1/cases/{id}/history`, passed through. Each entry: number, kind, time, case version, a stable
+         *     subject and the actor's role (`owner`, `delegate`, `staff`, `system`); the statuses of a status change.
+         *     `complete` false: the case was answered before its history was kept, restore is refused. Works in the client's
+         *     own session and in an accountant's acting session. Never cached.
+         */
+        get: operations["getCaseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/versions/{from}/compare/{to}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two versions of the case side by side (PV19)
+         * @description filing `GET /v1/cases/{id}/versions/{from}/compare/{to}`, passed through. Answer differences by question key;
+         *     form-row differences when both versions have a stored computation (else `formRows` is absent and
+         *     `versionsWithoutComputation` names the versions). A version that is not a whole number from 0 is 404
+         *     `version_not_found` without a call. Never cached.
+         */
+        get: operations["compareCaseVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the answers of an earlier version again, as a new version (PV19)
+         * @description filing `POST /v1/cases/{id}/restore`. The body is `{ "version": n }` (a whole number from 0, else 400
+         *     `validation_failed` and nothing is called); `If-Match` is passed on. Like any change it drops a ready,
+         *     prepared or approved return to `in_progress`. Refusals from filing-service are relayed: 409 `case_changed`,
+         *     `nothing_to_restore`, `history_incomplete`, `case_not_editable`; 403 `case_locked`; 404 `version_not_found`.
+         */
+        post: operations["restoreCaseVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/send-to-client": {
         parameters: {
             query?: never;
@@ -1124,6 +1193,226 @@ export interface paths {
          *     ACCOUNTANT role. Identity answers 409 `transition_not_allowed` or `cannot_decide_own_profile`.
          */
         post: operations["adminDecideAccountant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for emergency read access to one user's data (PV13b)
+         * @description identity `POST /v1/admin/break-glass` with the staff member's own token; SUPPORT only. The user's account id, a reason code and the support ticket reference, never free text. Identity answers 400 `self_target_not_allowed`, 403 `staff_target_not_allowed` or `second_factor_required`, 404 `user_not_found`.
+         */
+        post: operations["adminRequestBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My emergency access requests, newest first (PV13b)
+         * @description identity `GET /v1/admin/break-glass/mine`; SUPPORT only.
+         */
+        get: operations["adminMyBreakGlass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval queue (PV13b)
+         * @description identity `GET /v1/admin/break-glass`; ADMIN only. Requests filed within the last 24 hours, oldest first.
+         */
+        get: operations["adminPendingBreakGlass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The emergency access open in this admin session (PV13b)
+         * @description What the banner shows: who, why and until when. Never the token. 404 `break_glass_not_open` when none, 410 `break_glass_expired` once it ran out (the BFF then drops it).
+         */
+        get: operations["adminActiveBreakGlass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open an approved request and start the read-only session (PV13b)
+         * @description identity `POST /v1/admin/break-glass/{id}/token` with the requester's own token. The 30-minute read-only token stays in the BFF under this admin session and is never sent to the browser. One open session per admin session (409 `break_glass_already_open`); 404 `break_glass_not_found` when it is not one of the caller's requests; identity answers 409 `break_glass_not_approved` or `break_glass_lapsed`.
+         */
+        post: operations["adminOpenBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the emergency access now (PV13b)
+         * @description Drops the token held in the BFF, then identity `POST /v1/admin/break-glass/{id}/end` records the end. 204 when identity says it had already run out (`break_glass_not_open`).
+         */
+        post: operations["adminEndBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/{decision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject another staff member's request (PV13b)
+         * @description identity `POST /v1/admin/break-glass/{id}/approve|reject`; ADMIN only. Never on one's own request (403 `second_admin_required`); 409 `break_glass_not_pending` or `break_glass_lapsed`.
+         */
+        post: operations["adminDecideBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The user's cases, read only (PV13b)
+         * @description filing `GET /v1/cases` with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+         */
+        get: operations["adminBreakGlassCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One case of the user, read only (PV13b)
+         * @description filing `GET /v1/cases/{id}` with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+         */
+        get: operations["adminBreakGlassCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/cases/{caseId}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The case's stored answers, read only (PV13b)
+         * @description filing `GET /v1/cases/{id}/answers` (a pure read: nothing is marked obsolete or changed) with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+         */
+        get: operations["adminBreakGlassAnswers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/break-glass/{id}/cases/{caseId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The case's documents list, read only (PV13b)
+         * @description filing `GET /v1/cases/{id}/documents` with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+         */
+        get: operations["adminBreakGlassDocuments"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1781,6 +2070,64 @@ export interface components {
             /** @description A closed reason code (identity `AccountantDecisionReason`) */
             decisionReason: string | null;
         };
+        BreakGlassRequestBody: {
+            /**
+             * Format: uuid
+             * @description Account id of the user whose data is needed
+             */
+            userId: string;
+            /** @enum {string} */
+            reason: "user_request" | "incident" | "data_correction" | "legal_request";
+            /** @description Support ticket reference (opaque */
+            ticket: string;
+        };
+        /** @description identity `BreakGlassSession` (PV13, PV13b) */
+        BreakGlassSession: {
+            /** Format: uuid */
+            id: string;
+            ticket: string;
+            /** @enum {string} */
+            reason: "user_request" | "incident" | "data_correction" | "legal_request";
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "opened" | "ended";
+            decidedBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            /** Format: date-time */
+            openedAt?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: date-time */
+            endedAt?: string | null;
+        };
+        /** @description The emergency access open in this admin session (never the token) */
+        BreakGlassOpen: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            ticket: string;
+            /** @enum {string} */
+            reason: "user_request" | "incident" | "data_correction" | "legal_request";
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        BreakGlassAnswers: {
+            /** @description filing `Case` */
+            case: {
+                [key: string]: unknown;
+            } | null;
+            /** @description All stored answers by question key */
+            answers: {
+                [key: string]: unknown;
+            };
+        };
         /** @description identity `AdminAccountant` (N01) */
         AdminAccountant: {
             /** Format: uuid */
@@ -2140,6 +2487,75 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             items: components["schemas"]["DocumentRequestItem"][];
+        };
+        CaseTimeline: {
+            /** @description The case version now */
+            caseVersion: number;
+            /** @description False when the answers stored now cannot be rebuilt from the history */
+            complete: boolean;
+            entries: components["schemas"]["TimelineEntry"][];
+        };
+        TimelineEntry: {
+            /** @description Gap-free number per case, from 1 */
+            seq: number;
+            /** @enum {string} */
+            kind: "answer_set" | "answer_cleared" | "answer_obsoleted" | "details_changed" | "document_confirmed" | "document_removed" | "status_changed" | "computation_stored" | "document_requested" | "document_request_cancelled" | "document_request_item_dismissed" | "version_restored";
+            /** Format: date-time */
+            at: string;
+            /** @description The case version after the change */
+            caseVersion?: number;
+            /** @description A stable key: question key, `docType:documentId`, `status`, a request id, the restored version; never a personal value */
+            subject?: string;
+            /** @enum {string} */
+            actorRole: "owner" | "delegate" | "staff" | "system";
+            /** @description Only on `status_changed` */
+            statusFrom?: string;
+            /** @description Only on `status_changed` */
+            statusTo?: string;
+        };
+        AnswerDiff: {
+            /** @description The question key */
+            key: string;
+            /** @enum {string} */
+            change: "added" | "removed" | "changed";
+            /** @description The answer at the earlier version (absent when there was none) */
+            before?: unknown;
+            /** @description The answer at the later version (absent when there is none) */
+            after?: unknown;
+        };
+        FormRowDiff: {
+            /** @description The row code of the year's form model */
+            code: string;
+            /** @description The row's label as the engine gave it */
+            label?: {
+                bg: string;
+                en: string;
+            };
+            /** @enum {string} */
+            change: "added" | "removed" | "changed";
+            /** @description Decimal string */
+            before?: string;
+            /** @description Decimal string */
+            after?: string;
+        };
+        VersionComparison: {
+            from: number;
+            to: number;
+            complete: boolean;
+            answers: components["schemas"]["AnswerDiff"][];
+            /** @description Absent when either version has no stored computation */
+            formRows?: components["schemas"]["FormRowDiff"][];
+            versionsWithoutComputation: number[];
+        };
+        RestoreRequest: {
+            /** @description The earlier case version whose answers apply again */
+            version: number;
+        };
+        RestoreResponse: {
+            case: components["schemas"]["Case"];
+            fromVersion: number;
+            /** @description How many answers were set or marked obsolete */
+            changed: number;
         };
         DocumentRequestList: {
             requests: components["schemas"]["DocumentRequest"][];
@@ -4037,6 +4453,103 @@ export interface operations {
             502: components["responses"]["Problem"];
         };
     };
+    getCaseHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timeline, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTimeline"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    compareCaseVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                from: number;
+                to: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The differences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionComparison"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    restoreCaseVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The case after the restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
     sendToClient: {
         parameters: {
             query?: never;
@@ -4692,6 +5205,350 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminRequestBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakGlassRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Filed, status `pending` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassSession"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminMyBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, at most 50 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BreakGlassSession"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminPendingBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BreakGlassSession"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminActiveBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassOpen"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminOpenBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassOpen"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminEndBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassSession"];
+                };
+            };
+            /** @description Already over at identity; the BFF dropped the token */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminDecideBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+                decision: "approve" | "reject";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request after the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassSession"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminBreakGlassCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description filing `listCases`, as filing answers it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminBreakGlassCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description filing `Case` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminBreakGlassAnswers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassAnswers"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminBreakGlassDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description filing `listCaseDocuments` (`documents`), never field values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };

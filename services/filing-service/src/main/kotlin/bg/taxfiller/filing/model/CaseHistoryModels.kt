@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.model
 
+import bg.taxfiller.security.Principal
 import com.fasterxml.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.UUID
@@ -25,10 +26,47 @@ enum class HistoryKind(
 
     /** N12: the client said they will not send one item (subject `requestId:itemId`; new = kind and reason code). */
     DOCUMENT_REQUEST_ITEM_DISMISSED("document_request_item_dismissed"),
+
+    /** PV19: the answers of an earlier version were applied again (subject = that version; new = `{fromVersion, changed}`). */
+    VERSION_RESTORED("version_restored"),
     ;
 
     companion object {
         fun fromWire(wire: String): HistoryKind = entries.first { it.wire == wire }
+    }
+}
+
+/**
+ * In what capacity the actor made a change (PV19), from the token of the request: never a name. The wire value is what
+ * `case_history.actor_role` stores.
+ */
+enum class ActorRole(
+    val wire: String,
+) {
+    /** The taxpayer in person (no `act` claim). */
+    OWNER("owner"),
+
+    /** Someone acting for the taxpayer under a grant (token with `act.sub`). */
+    DELEGATE("delegate"),
+
+    /** Platform staff (a break-glass token). */
+    STAFF("staff"),
+
+    /** No request: a consumer or a scheduled job. */
+    SYSTEM("system"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): ActorRole? = entries.firstOrNull { it.wire == wire }
+
+        /** The role of the caller of the current request; null principal means no request. */
+        fun of(principal: Principal?): ActorRole =
+            when {
+                principal == null -> SYSTEM
+                principal.breakGlass != null -> STAFF
+                principal.isDelegated -> DELEGATE
+                else -> OWNER
+            }
     }
 }
 
@@ -59,4 +97,6 @@ data class CaseHistoryEvent(
     val occurredAt: Instant,
     val old: JsonNode?,
     val new: JsonNode?,
+    /** PV19; null for entries written before the role was recorded. */
+    val actorRole: ActorRole? = null,
 )

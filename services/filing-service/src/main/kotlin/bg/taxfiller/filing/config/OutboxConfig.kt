@@ -7,6 +7,7 @@ import bg.taxfiller.filing.event.OutboxCaseEventRecorder
 import bg.taxfiller.filing.event.OutboxRelay
 import bg.taxfiller.filing.event.OutboxScheduler
 import bg.taxfiller.filing.event.OutboxSettings
+import bg.taxfiller.filing.event.RequestActorRoleSource
 import bg.taxfiller.filing.event.SealingCaseHistoryRecorder
 import bg.taxfiller.filing.repository.CaseHistoryRepository
 import bg.taxfiller.filing.repository.OutboxRepository
@@ -69,7 +70,7 @@ class OutboxConfig {
         cipher: FieldCipher,
         json: ObjectMapper,
         clock: Clock,
-    ): CaseHistoryRecorder = SealingCaseHistoryRecorder(history, cipher, json, clock)
+    ): CaseHistoryRecorder = SealingCaseHistoryRecorder(history, cipher, json, clock, RequestActorRoleSource())
 
     /** Every access decision as `audit.decision.v1`, through the same outbox and relay as the case events. */
     @Bean

@@ -1238,6 +1238,86 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/history:
+    get:
+      tags: [cases]
+      operationId: getCaseHistory
+      summary: The timeline of the case (PV19; no names, no values)
+      description: |
+        filing `GET /v1/cases/{id}/history`, passed through. Each entry: number, kind, time, case version, a stable
+        subject and the actor's role (`owner`, `delegate`, `staff`, `system`); the statuses of a status change.
+        `complete` false: the case was answered before its history was kept, restore is refused. Works in the client's
+        own session and in an accountant's acting session. Never cached.
+      x-permission: case.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+      responses:
+        '200':
+          description: The timeline, oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaseTimeline' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/versions/{from}/compare/{to}:
+    get:
+      tags: [cases]
+      operationId: compareCaseVersions
+      summary: Two versions of the case side by side (PV19)
+      description: |
+        filing `GET /v1/cases/{id}/versions/{from}/compare/{to}`, passed through. Answer differences by question key;
+        form-row differences when both versions have a stored computation (else `formRows` is absent and
+        `versionsWithoutComputation` names the versions). A version that is not a whole number from 0 is 404
+        `version_not_found` without a call. Never cached.
+      x-permission: case.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { name: from, in: path, required: true, schema: { type: integer, minimum: 0 } }
+        - { name: to, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: The differences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionComparison' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/restore:
+    post:
+      tags: [cases]
+      operationId: restoreCaseVersion
+      summary: Apply the answers of an earlier version again, as a new version (PV19)
+      description: |
+        filing `POST /v1/cases/{id}/restore`. The body is `{ "version": n }` (a whole number from 0, else 400
+        `validation_failed` and nothing is called); `If-Match` is passed on. Like any change it drops a ready,
+        prepared or approved return to `in_progress`. Refusals from filing-service are relayed: 409 `case_changed`,
+        `nothing_to_restore`, `history_incomplete`, `case_not_editable`; 403 `case_locked`; 404 `version_not_found`.
+      x-permission: case.write
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestoreRequest' }
+      responses:
+        '200':
+          description: The case after the restore
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/send-to-client:
     post:
       tags: [finish]
@@ -1791,6 +1871,284 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass:
+    post:
+      tags: [admin-users]
+      operationId: adminRequestBreakGlass
+      summary: "Ask for emergency read access to one user's data (PV13b)"
+      description: >-
+        identity `POST /v1/admin/break-glass` with the staff member's own token; SUPPORT only. The user's account id, a reason code and the support ticket reference, never free text. Identity answers 400 `self_target_not_allowed`, 403 `staff_target_not_allowed` or `second_factor_required`, 404 `user_not_found`.
+      x-permission: breakglass.request
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BreakGlassRequestBody' }
+      responses:
+        '201':
+          description: Filed, status `pending`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/mine:
+    get:
+      tags: [admin-users]
+      operationId: adminMyBreakGlass
+      summary: "My emergency access requests, newest first (PV13b)"
+      description: >-
+        identity `GET /v1/admin/break-glass/mine`; SUPPORT only.
+      x-permission: breakglass.request
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Newest first, at most 50
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/pending:
+    get:
+      tags: [admin-users]
+      operationId: adminPendingBreakGlass
+      summary: "The approval queue (PV13b)"
+      description: >-
+        identity `GET /v1/admin/break-glass`; ADMIN only. Requests filed within the last 24 hours, oldest first.
+      x-permission: breakglass.approve
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/active:
+    get:
+      tags: [admin-users]
+      operationId: adminActiveBreakGlass
+      summary: "The emergency access open in this admin session (PV13b)"
+      description: >-
+        What the banner shows: who, why and until when. Never the token. 404 `break_glass_not_open` when none, 410 `break_glass_expired` once it ran out (the BFF then drops it).
+      x-permission: breakglass.request
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: The open session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassOpen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/open:
+    post:
+      tags: [admin-users]
+      operationId: adminOpenBreakGlass
+      summary: "Open an approved request and start the read-only session (PV13b)"
+      description: >-
+        identity `POST /v1/admin/break-glass/{id}/token` with the requester's own token. The 30-minute read-only token stays in the BFF under this admin session and is never sent to the browser. One open session per admin session (409 `break_glass_already_open`); 404 `break_glass_not_found` when it is not one of the caller's requests; identity answers 409 `break_glass_not_approved` or `break_glass_lapsed`.
+      x-permission: breakglass.request
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The open session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassOpen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/end:
+    post:
+      tags: [admin-users]
+      operationId: adminEndBreakGlass
+      summary: "End the emergency access now (PV13b)"
+      description: >-
+        Drops the token held in the BFF, then identity `POST /v1/admin/break-glass/{id}/end` records the end. 204 when identity says it had already run out (`break_glass_not_open`).
+      x-permission: breakglass.request
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: Ended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '204': { description: Already over at identity; the BFF dropped the token }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/{decision}:
+    post:
+      tags: [admin-users]
+      operationId: adminDecideBreakGlass
+      summary: "Approve or reject another staff member's request (PV13b)"
+      description: >-
+        identity `POST /v1/admin/break-glass/{id}/approve|reject`; ADMIN only. Never on one's own request (403 `second_admin_required`); 409 `break_glass_not_pending` or `break_glass_lapsed`.
+      x-permission: breakglass.approve
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: decision, in: path, required: true, schema: { type: string, enum: [approve, reject] } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The request after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/cases:
+    get:
+      tags: [admin-users]
+      operationId: adminBreakGlassCases
+      summary: "The user's cases, read only (PV13b)"
+      description: >-
+        filing `GET /v1/cases` with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+      x-permission: case.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: filing `listCases`, as filing answers it
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/cases/{caseId}:
+    get:
+      tags: [admin-users]
+      operationId: adminBreakGlassCase
+      summary: "One case of the user, read only (PV13b)"
+      description: >-
+        filing `GET /v1/cases/{id}` with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+      x-permission: case.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: filing `Case`
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/cases/{caseId}/answers:
+    get:
+      tags: [admin-users]
+      operationId: adminBreakGlassAnswers
+      summary: "The case's stored answers, read only (PV13b)"
+      description: >-
+        filing `GET /v1/cases/{id}/answers` (a pure read: nothing is marked obsolete or changed) with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+      x-permission: case.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Case and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassAnswers' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/break-glass/{id}/cases/{caseId}/documents:
+    get:
+      tags: [admin-users]
+      operationId: adminBreakGlassDocuments
+      summary: "The case's documents list, read only (PV13b)"
+      description: >-
+        filing `GET /v1/cases/{id}/documents` with the break-glass token held in the BFF (SUPPORT role, claim `bg`): filing decides `case.read` or `document.read` under the `breakGlass` condition (only the user the session was opened for) and records the read. 404 `break_glass_not_open` when this admin session has no open session with that id, 410 `break_glass_expired` once it ran out.
+      x-permission: document.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: filing `listCaseDocuments` (`documents`), never field values
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/usage/summary:
     get:
@@ -2818,6 +3176,47 @@ components:
         submittedAt: { type: string, format: date-time }
         decidedAt: { type: [string, 'null'], format: date-time }
         decisionReason: { type: [string, 'null'], description: A closed reason code (identity `AccountantDecisionReason`) }
+    BreakGlassRequestBody:
+      type: object
+      additionalProperties: false
+      required: [userId, reason, ticket]
+      properties:
+        userId: { type: string, format: uuid, description: Account id of the user whose data is needed }
+        reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
+        ticket: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._#-]+$', description: Support ticket reference (opaque, no personal data) }
+    BreakGlassSession:
+      type: object
+      description: identity `BreakGlassSession` (PV13, PV13b)
+      required: [id, ticket, reason, requestedBy, userId, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        ticket: { type: string }
+        reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
+        requestedBy: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        status: { type: string, enum: [pending, approved, rejected, opened, ended] }
+        decidedBy: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        openedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+    BreakGlassOpen:
+      type: object
+      description: The emergency access open in this admin session (never the token)
+      required: [id, userId, ticket, reason, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        ticket: { type: string }
+        reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
+        expiresAt: { type: string, format: date-time }
+    BreakGlassAnswers:
+      type: object
+      required: [case, answers]
+      properties:
+        case: { type: [object, 'null'], additionalProperties: true, description: filing `Case` }
+        answers: { type: object, additionalProperties: true, description: All stored answers by question key }
     AdminAccountant:
       type: object
       description: identity `AdminAccountant` (N01)
@@ -3172,6 +3571,75 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         items: { type: array, items: { $ref: '#/components/schemas/DocumentRequestItem' } }
+    CaseTimeline:
+      type: object
+      required: [caseVersion, complete, entries]
+      properties:
+        caseVersion: { type: integer, description: The case version now }
+        complete: { type: boolean, description: False when the answers stored now cannot be rebuilt from the history }
+        entries: { type: array, items: { $ref: '#/components/schemas/TimelineEntry' } }
+    TimelineEntry:
+      type: object
+      required: [seq, kind, at, actorRole]
+      properties:
+        seq: { type: integer, minimum: 1, description: 'Gap-free number per case, from 1' }
+        kind:
+          type: string
+          enum: [answer_set, answer_cleared, answer_obsoleted, details_changed, document_confirmed, document_removed,
+                 status_changed, computation_stored, document_requested, document_request_cancelled,
+                 document_request_item_dismissed, version_restored]
+        at: { type: string, format: date-time }
+        caseVersion: { type: integer, description: The case version after the change }
+        subject: { type: string, description: 'A stable key: question key, `docType:documentId`, `status`, a request id, the restored version; never a personal value' }
+        actorRole: { type: string, enum: [owner, delegate, staff, system] }
+        statusFrom: { type: string, description: Only on `status_changed` }
+        statusTo: { type: string, description: Only on `status_changed` }
+    AnswerDiff:
+      type: object
+      required: [key, change]
+      properties:
+        key: { type: string, description: The question key }
+        change: { type: string, enum: [added, removed, changed] }
+        before: { description: The answer at the earlier version (absent when there was none) }
+        after: { description: The answer at the later version (absent when there is none) }
+    FormRowDiff:
+      type: object
+      required: [code, change]
+      properties:
+        code: { type: string, description: The row code of the year's form model }
+        label:
+          type: object
+          description: The row's label as the engine gave it
+          required: [bg, en]
+          properties: { bg: { type: string }, en: { type: string } }
+        change: { type: string, enum: [added, removed, changed] }
+        before: { type: string, description: Decimal string }
+        after: { type: string, description: Decimal string }
+    VersionComparison:
+      type: object
+      required: [from, to, complete, answers, versionsWithoutComputation]
+      properties:
+        from: { type: integer }
+        to: { type: integer }
+        complete: { type: boolean }
+        answers: { type: array, items: { $ref: '#/components/schemas/AnswerDiff' } }
+        formRows:
+          type: array
+          description: Absent when either version has no stored computation
+          items: { $ref: '#/components/schemas/FormRowDiff' }
+        versionsWithoutComputation: { type: array, items: { type: integer } }
+    RestoreRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 0, description: The earlier case version whose answers apply again }
+    RestoreResponse:
+      type: object
+      required: [case, fromVersion, changed]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        fromVersion: { type: integer }
+        changed: { type: integer, minimum: 1, description: How many answers were set or marked obsolete }
     DocumentRequestList:
       type: object
       required: [requests]

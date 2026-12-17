@@ -71,6 +71,27 @@ class BreakGlassRepository(
             .params(pgTime(at), pgTime(expiresAt), id)
             .update() == 1
 
+    /** The requests one staff member filed, newest first, at most [limit]. */
+    fun listByRequester(
+        requester: UUID,
+        limit: Int,
+    ): List<BreakGlassSession> =
+        jdbc
+            .sql("select * from break_glass_session where requested_by = ? order by created_at desc limit ?")
+            .params(requester, limit)
+            .query { rs: ResultSet, _: Int -> map(rs) }
+            .list()
+
+    /** opened → ended at [at], while the token still runs; false when it was not open or had already expired. */
+    fun markEnded(
+        id: UUID,
+        at: Instant,
+    ): Boolean =
+        jdbc
+            .sql("update break_glass_session set status = 'ended', ended_at = ? where id = ? and status = 'opened' and expires_at > ?")
+            .params(pgTime(at), id, pgTime(at))
+            .update() == 1
+
     private fun map(rs: ResultSet): BreakGlassSession =
         BreakGlassSession(
             id = rs.getObject("id", UUID::class.java),
@@ -84,5 +105,6 @@ class BreakGlassRepository(
             decidedAt = rs.getTimestamp("decided_at")?.toInstant(),
             openedAt = rs.getTimestamp("opened_at")?.toInstant(),
             expiresAt = rs.getTimestamp("expires_at")?.toInstant(),
+            endedAt = rs.getTimestamp("ended_at")?.toInstant(),
         )
 }

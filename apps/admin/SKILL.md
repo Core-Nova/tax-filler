@@ -30,7 +30,7 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 
 ## Rules
 
-- Roles: `ADMIN` (all), `SUPPORT` (Users and Accountants, read only for accountant decisions), `ANALYST` (Usage and Reports only). One table,
+- Roles: `ADMIN` (all), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests), `ANALYST` (Usage and Reports only). One table,
   `src/features/session/model/access.ts`; a new section is a new entry there plus a page in `src/app/App.tsx`.
   The BFF (`src/services/adminAccess.ts`) and the upstream services enforce the same roles; the UI only hides.
 - Calls go to the BFF's `/api/admin/**` through `src/api/http.ts`: same origin, cookie `tf_admin`, header
@@ -58,6 +58,16 @@ verified, rejected, suspended), one row per request with the name, email and reg
 the sending date and the last decision in words. SUPPORT and ADMIN see it; only ADMIN gets the buttons: approve
 (waiting or suspended), reject (waiting), suspend (verified), each through `ConfirmDialog`; reject and suspend need a
 reason from the closed list (`model/accountant.ts`, `REASONS`), never free text. Test `test/accountants.test.tsx`.
+
+## Emergency access (PV13b)
+
+`src/features/breakglass`, page `/emergency-access` (SUPPORT and ADMIN). Support: request form (account id from the
+Users page, reason from the closed list, ticket reference only: no names or tax details), "My requests" with the status
+in words (windows applied: lapsed, expired), Open on an approved one. While open: a sticky banner (who, whose account,
+ticket and reason, minutes left, "End access") above the read-only case view (cases list or a case id from the ticket,
+stored answers, documents list; nothing changes data). The token stays in the BFF; on return the page reads
+`/active`. Admin: the approval queue with approve/reject through `ConfirmDialog`; one's own request shows no buttons
+(identity refuses too). Test `test/breakGlass.test.tsx`.
 
 ## Overview, Usage and Reports (X15, X17)
 

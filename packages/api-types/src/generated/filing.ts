@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The caller's cases
-         * @description A delegate sees only the tax years the client granted. The answer is a bare array.
+         * @description A delegate sees only the tax years the client granted. A break-glass token (claim `bg`, PV13b) lists the cases of the user it was opened for (`bg.sub`), each decided under the `breakGlass` condition; a staff token without one gets an empty list. The answer is a bare array.
          */
         get: operations["listCases"];
         put?: never;
@@ -101,11 +101,34 @@ export interface paths {
         };
         /**
          * The current interview step
-         * @description Asks tax-engine what comes next. Stored answers that no longer apply (`step.obsolete`) are
+         * @description Asks tax-engine what comes next. Only for the owner in person or a delegate holding `case:write` (never a
+         *     break-glass or other read-only token, PV13b) does the read also tidy: stored answers that no longer apply (`step.obsolete`) are
          *     deleted. When the engine's `packVersion` differs from the one stored on the case, the stored
          *     version moves up; answers stay and the case `version` is not bumped.
          */
         get: operations["getInterview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The case and its stored answers, a pure read (PV13b)
+         * @description No engine call and nothing written: answers are not marked obsolete, the pack version, saved outcome and case
+         *     `version` stay as they are. Answers already marked obsolete are not listed. A delegate's read is recorded as for
+         *     the interview.
+         */
+        get: operations["getStoredAnswers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -524,6 +547,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The timeline of the case (no names, no values)
+         * @description PV19. Every recorded change of the case, oldest first (`case_history`, PV18): its gap-free number, kind, time,
+         *     the case version after the change, a stable subject (question key, `docType:documentId`, `status`, request id,
+         *     the restored version) and in what capacity the actor acted (`owner` in person, `delegate` under a grant,
+         *     `staff` under break-glass, `system` without a request); never a name, never a value, except the two statuses
+         *     of a `status_changed` entry. `complete` is false when the answers stored now cannot be rebuilt from the
+         *     history (answered before the history was kept): comparisons then show only what the history holds and a
+         *     restore is refused. For anyone who may read the case. Never cached.
+         */
+        get: operations["getCaseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/versions/{from}/compare/{to}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two versions of the case side by side (answers and form rows)
+         * @description PV19. The answers in force at each version are rebuilt from the history (an obsolete answer is not in force)
+         *     and compared by question key; the form rows are compared when both versions have a stored computation (a
+         *     result is stored only for a version someone computed), else `formRows` is absent and
+         *     `versionsWithoutComputation` names the versions without one. Amounts compare as decimals. Versions run from 0
+         *     (the empty case) to the current one, else 404 `version_not_found`; `from` may be later than `to`. Values are
+         *     shown to whoever may read the case, as the interview and the computation do; a delegate's comparison is
+         *     announced as `case.data_accessed` (`answers`, and `computation` when form rows are compared). Never cached.
+         */
+        get: operations["compareCaseVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the answers of an earlier version again, as a new version
+         * @description PV19. The answers in force at `version` (earlier than the current one, else 404 `version_not_found`) are
+         *     written again in one change: answers that differ are set (`answer_set`), answers not in force then are marked
+         *     obsolete (`answer_obsoleted`, kept, PV17), preceded by one `version_restored` entry (subject = the version).
+         *     The history stays append-only. The version moves by one like any change, so a ready, prepared, awaiting or
+         *     approved return drops to `in_progress` and loses its prepared and approved marks. Documents and the
+         *     taxpayer's details are not restored. 409 `nothing_to_restore` when that version's answers equal today's;
+         *     409 `history_incomplete` when the history cannot rebuild the answers; without `If-Match` the version read is
+         *     expected, so a change in between is 409 `case_changed`. A delegate within the grant (`case:write`) may restore;
+         *     a locked case is 403 `case_locked`. The answers are not re-validated: the next interview step marks what no
+         *     longer applies.
+         */
+        post: operations["restoreCaseVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/export": {
         parameters: {
             query?: never;
@@ -784,6 +888,75 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             items: components["schemas"]["DocumentRequestItem"][];
+        };
+        CaseTimeline: {
+            /** @description The case version now */
+            caseVersion: number;
+            /** @description False when the answers stored now cannot be rebuilt from the history */
+            complete: boolean;
+            entries: components["schemas"]["TimelineEntry"][];
+        };
+        TimelineEntry: {
+            /** @description Gap-free number per case, from 1 */
+            seq: number;
+            /** @enum {string} */
+            kind: "answer_set" | "answer_cleared" | "answer_obsoleted" | "details_changed" | "document_confirmed" | "document_removed" | "status_changed" | "computation_stored" | "document_requested" | "document_request_cancelled" | "document_request_item_dismissed" | "version_restored";
+            /** Format: date-time */
+            at: string;
+            /** @description The case version after the change */
+            caseVersion?: number;
+            /** @description A stable key: question key, `docType:documentId`, `status`, a request id, the restored version; never a personal value */
+            subject?: string;
+            /** @enum {string} */
+            actorRole: "owner" | "delegate" | "staff" | "system";
+            /** @description Only on `status_changed` */
+            statusFrom?: string;
+            /** @description Only on `status_changed` */
+            statusTo?: string;
+        };
+        AnswerDiff: {
+            /** @description The question key */
+            key: string;
+            /** @enum {string} */
+            change: "added" | "removed" | "changed";
+            /** @description The answer at the earlier version (absent when there was none) */
+            before?: unknown;
+            /** @description The answer at the later version (absent when there is none) */
+            after?: unknown;
+        };
+        FormRowDiff: {
+            /** @description The row code of the year's form model */
+            code: string;
+            /** @description The row's label as the engine gave it */
+            label?: {
+                bg: string;
+                en: string;
+            };
+            /** @enum {string} */
+            change: "added" | "removed" | "changed";
+            /** @description Decimal string */
+            before?: string;
+            /** @description Decimal string */
+            after?: string;
+        };
+        VersionComparison: {
+            from: number;
+            to: number;
+            complete: boolean;
+            answers: components["schemas"]["AnswerDiff"][];
+            /** @description Absent when either version has no stored computation */
+            formRows?: components["schemas"]["FormRowDiff"][];
+            versionsWithoutComputation: number[];
+        };
+        RestoreRequest: {
+            /** @description The earlier case version whose answers apply again */
+            version: number;
+        };
+        RestoreResponse: {
+            case: components["schemas"]["Case"];
+            fromVersion: number;
+            /** @description How many answers were set or marked obsolete */
+            changed: number;
         };
         DocumentRequestList: {
             requests: components["schemas"]["DocumentRequest"][];
@@ -1347,6 +1520,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterviewResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getStoredAnswers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        case: components["schemas"]["Case"];
+                        /** @description All stored answers by question key */
+                        answers: {
+                            [key: string]: unknown;
+                        };
+                    };
                 };
             };
             401: components["responses"]["Problem"];
@@ -2077,6 +2282,127 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getCaseHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timeline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTimeline"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    compareCaseVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                from: number;
+                to: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The differences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionComparison"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found` or `version_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    restoreCaseVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The case after the restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreResponse"];
+                };
+            };
+            /** @description `validation_failed`: no version */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found` or `version_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `case_changed`, `case_not_editable`, `nothing_to_restore` or `history_incomplete` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
         };
     };
     exportMyCases: {

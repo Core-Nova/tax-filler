@@ -321,6 +321,16 @@ Upload (opens the capture sheet for that kind) and "I don't have this" (`dismiss
 again after every documents refresh, so a received item disappears. Text in `i18n/documentRequestMessages.ts`. Test:
 `test/documentRequests.test.tsx`.
 
+**History of changes (PV19).** Route `/history`, `features/history`, opened from the review ("История на промените ›",
+`ReviewView` `onHistory`). The timeline grouped by case version, newest first, with the start (version 0): each change's
+kind, status, time and role (taxpayer, accountant, support, automatic; never a name). Tapping versions picks two (a
+third replaces the first); the earlier is compared with the later (`GET .../versions/{from}/compare/{to}`): answers by
+question key (before → after) and form rows by label, or a line saying a version was never calculated. "Restore version
+n" (the earlier one; hidden when the history is incomplete) asks first, then `POST .../restore` with the version on
+screen as `If-Match`, shows how many answers changed and loads the timeline again; refusals show their error text.
+Values are shown to whoever the BFF serves them to (the owner, or a delegate within the grant). Text in
+`i18n/historyMessages.ts`. Tests: `test/history.test.tsx`, `test/finishViews.test.tsx` (the review link).
+
 The spouse (Appendix 10 Part V т. 3 and т. 6) and the address of the repaired home (Part VIII т. 3) are edited here too
 (DX20): `ReliefPartiesSection` with `useReliefForms` and `model/reliefParties.ts`. The spouse section shows when the
 answers say L7 yes and L7A yes (whatever L7B says: Part V т. 6 is asked for anyway), the address section when L9 is

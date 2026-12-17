@@ -23,6 +23,7 @@ data class BreakGlassSessionDto(
     val decidedAt: String?,
     val openedAt: String?,
     val expiresAt: String?,
+    val endedAt: String?,
 )
 
 data class BreakGlassListDto(

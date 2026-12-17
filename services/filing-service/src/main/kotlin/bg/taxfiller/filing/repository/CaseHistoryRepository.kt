@@ -37,8 +37,8 @@ class CaseHistoryRepository(
             .sql(
                 """
                 insert into case_history (id, case_id, seq, kind, subject, actor_id, case_version, occurred_at,
-                                          old_enc, old_kid, new_enc, new_kid)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          old_enc, old_kid, new_enc, new_kid, actor_role)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).params(
                 listOf(
@@ -54,6 +54,7 @@ class CaseHistoryRepository(
                     row.old?.keyId,
                     row.new?.payload,
                     row.new?.keyId,
+                    row.actorRole,
                 ),
             ).update()
         return seq
@@ -64,7 +65,8 @@ class CaseHistoryRepository(
         jdbc
             .sql(
                 """
-                select id, case_id, seq, kind, subject, actor_id, case_version, occurred_at, old_enc, old_kid, new_enc, new_kid
+                select id, case_id, seq, kind, subject, actor_id, case_version, occurred_at, old_enc, old_kid, new_enc, new_kid,
+                       actor_role
                   from case_history where case_id = ? order by seq
                 """.trimIndent(),
             ).param(caseId)
@@ -85,6 +87,7 @@ class CaseHistoryRepository(
         occurredAt = rs.getTimestamp("occurred_at").toInstant(),
         old = sealed(rs, "old"),
         new = sealed(rs, "new"),
+        actorRole = rs.getString("actor_role"),
     )
 
     private fun sealed(

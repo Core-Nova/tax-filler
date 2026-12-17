@@ -42,6 +42,14 @@ export type DocumentRequest = Schemas['DocumentRequest'];
 export type DocumentRequestItem = Schemas['DocumentRequestItem'];
 export type DocumentRequestList = Schemas['DocumentRequestList'];
 export type DocumentRequestCreate = Schemas['DocumentRequestCreate'];
+/** History, compare and restore of a case (PV19). */
+export type CaseTimeline = Schemas['CaseTimeline'];
+export type TimelineEntry = Schemas['TimelineEntry'];
+export type VersionComparison = Schemas['VersionComparison'];
+export type AnswerDiff = Schemas['AnswerDiff'];
+export type FormRowDiff = Schemas['FormRowDiff'];
+export type RestoreRequest = Schemas['RestoreRequest'];
+export type RestoreResponse = Schemas['RestoreResponse'];
 export type AccountSessions = Schemas['AccountSessions'];
 export type SignInMethods = Schemas['SignInMethods'];
 export type LinkStart = Schemas['LinkStart'];

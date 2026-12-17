@@ -128,6 +128,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/cases/{id}/document-requests` | `filing.prepare` | not compared |
 | POST | `/api/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss` | `document.upload` | not compared |
 | POST | `/api/v1/cases/{id}/document-requests/{requestId}/cancel` | `filing.prepare` | not compared |
+| GET | `/api/v1/cases/{id}/history` | `case.read` | not compared |
+| GET | `/api/v1/cases/{id}/versions/{from}/compare/{to}` | `case.read` | not compared |
+| POST | `/api/v1/cases/{id}/restore` | `case.write` | not compared |
 | POST | `/api/v1/cases/{id}/send-to-client` | `case.write` + `filing.prepare` | not compared |
 | POST | `/api/v1/cases/{id}/approve` | `case.write` + `filing.approve` (in person) | not compared |
 | POST | `/api/v1/cases/{id}/send-back` | `case.write` + `filing.approve` (in person) | not compared |
@@ -146,6 +149,17 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/admin/users/{id}/{action}` | `admin.users.read` | not compared |
 | GET | `/api/admin/accountants` | `admin.users.read` | not compared |
 | POST | `/api/admin/accountants/{userId}/{decision}` | `admin.users.roles` | not compared |
+| POST | `/api/admin/break-glass` | `breakglass.request` | not compared |
+| GET | `/api/admin/break-glass/mine` | `breakglass.request` | not compared |
+| GET | `/api/admin/break-glass/pending` | `breakglass.approve` | not compared |
+| GET | `/api/admin/break-glass/active` | `breakglass.request` | not compared |
+| POST | `/api/admin/break-glass/{id}/open` | `breakglass.request` | not compared |
+| POST | `/api/admin/break-glass/{id}/end` | `breakglass.request` | not compared |
+| POST | `/api/admin/break-glass/{id}/{decision}` | `breakglass.approve` | not compared |
+| GET | `/api/admin/break-glass/{id}/cases` | `case.read` | not compared |
+| GET | `/api/admin/break-glass/{id}/cases/{caseId}` | `case.read` | not compared |
+| GET | `/api/admin/break-glass/{id}/cases/{caseId}/answers` | `case.read` | not compared |
+| GET | `/api/admin/break-glass/{id}/cases/{caseId}/documents` | `document.read` | not compared |
 | GET | `/api/admin/usage/summary` | `usage.read` | not compared |
 | GET | `/api/admin/usage/daily` | `usage.read` | not compared |
 | GET | `/api/admin/usage/funnel` | `usage.read` | not compared |
@@ -319,6 +333,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}` | `case.read` | @Requires |
 | POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
 | GET | `/v1/cases/{id}/interview` | `case.read` | @Requires |
+| GET | `/v1/cases/{id}/answers` | `case.read` | @Requires |
 | PUT | `/v1/cases/{id}/answers/{key}` | `case.write` | @Requires |
 | GET | `/v1/cases/{id}/documents/required` | `document.read` | @Requires |
 | GET | `/v1/cases/{id}/documents` | `document.read` | @Requires |
@@ -338,6 +353,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}/computation` | `case.read` | @Requires |
 | GET | `/v1/cases/{id}/missing` | `case.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/v1/cases/{id}/history` | `case.read` | @Requires |
+| GET | `/v1/cases/{id}/versions/{from}/compare/{to}` | `case.read` | @Requires |
+| POST | `/v1/cases/{id}/restore` | `case.write` | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
@@ -372,6 +390,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/admin/users/{id}/sign-out-everywhere` | `admin.users.read` | @Requires |
 | GET | `/v1/admin/break-glass` | `breakglass.approve` | @Requires |
 | POST | `/v1/admin/break-glass` | `breakglass.request` | @Requires |
+| GET | `/v1/admin/break-glass/mine` | `breakglass.request` | @Requires |
+| POST | `/v1/admin/break-glass/{id}/end` | `breakglass.request` | @Requires |
 | POST | `/v1/admin/break-glass/{id}/approve` | `breakglass.approve` | @Requires |
 | POST | `/v1/admin/break-glass/{id}/reject` | `breakglass.approve` | @Requires |
 | POST | `/v1/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |

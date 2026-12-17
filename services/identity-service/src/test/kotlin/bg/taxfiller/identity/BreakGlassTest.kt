@@ -213,4 +213,52 @@ class BreakGlassTest : IdentityTestBase() {
                 jsonPath("$.code") { value("second_factor_required") }
             }
     }
+
+    @Test
+    fun `the requester lists their own requests and ends an opened session early, once, before it expires`() {
+        val (target, _) = createUser()
+        val (support, _) = createUser(Role.SUPPORT)
+        val (colleague, _) = createUser(Role.SUPPORT)
+        val (admin, _) = createUser(Role.ADMIN)
+        val id = requestId(support, target)
+        val theirs = requestId(colleague, target)
+        mvc.get("/v1/admin/break-glass/mine") { with(staff(support, Role.SUPPORT)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[?(@.id == '$id')].status") { value("pending") }
+            jsonPath("$.items[?(@.id == '$theirs')]") { isEmpty() }
+        }
+        mvc.get("/v1/admin/break-glass/mine") { with(staff(admin, Role.ADMIN)) }.andExpect { status { isForbidden() } }
+        post("/v1/admin/break-glass/$id/end", support, Role.SUPPORT).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("break_glass_not_open") }
+        }
+        post("/v1/admin/break-glass/$id/approve", admin, Role.ADMIN).andExpect { status { isOk() } }
+        post("/v1/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect { status { isOk() } }
+        post("/v1/admin/break-glass/$id/end", colleague, Role.SUPPORT).andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("break_glass_not_found") }
+        }
+        post("/v1/admin/break-glass/$id/end", support, Role.SUPPORT).andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("ended") }
+            jsonPath("$.endedAt") { exists() }
+        }
+        post("/v1/admin/break-glass/$id/end", support, Role.SUPPORT).andExpect { status { isConflict() } }
+        post("/v1/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect { status { isConflict() } }
+    }
+
+    @Test
+    fun `an expired session can no longer be ended`() {
+        val (target, _) = createUser()
+        val (support, _) = createUser(Role.SUPPORT)
+        val (admin, _) = createUser(Role.ADMIN)
+        val id = requestId(support, target)
+        post("/v1/admin/break-glass/$id/approve", admin, Role.ADMIN).andExpect { status { isOk() } }
+        post("/v1/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect { status { isOk() } }
+        clock.advance(Duration.ofMinutes(31))
+        post("/v1/admin/break-glass/$id/end", support, Role.SUPPORT).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("break_glass_not_open") }
+        }
+    }
 }

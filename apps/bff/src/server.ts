@@ -17,6 +17,7 @@ import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
 import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
+import { HttpCaseHistoryClient } from './clients/caseHistory.js';
 import { HttpDocumentRequestClient } from './clients/documentRequests.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpRecordUpstream } from './clients/records.js';
@@ -25,6 +26,9 @@ import { RedisPortalAccessStore } from './clients/portalAccessStore.js';
 import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpAccountantClient } from './clients/accountants.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
+import { HttpBreakGlassClient, HttpBreakGlassReader } from './clients/breakGlass.js';
+import { RedisBreakGlassStore } from './clients/breakGlassStore.js';
+import { BreakGlassService } from './services/breakGlass.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AccountService } from './services/account.js';
 import { AccountantProfileService, AdminAccountantService } from './services/accountants.js';
@@ -36,6 +40,7 @@ import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
 import { ApprovalService } from './services/approval.js';
+import { CaseHistoryService } from './services/caseHistory.js';
 import { DocumentRequestService } from './services/documentRequests.js';
 import { FinishService } from './services/finish.js';
 import { FirmAccountService } from './services/firmAccount.js';
@@ -116,6 +121,7 @@ const app = await buildApp({
     approval: new ApprovalService(finishFiling),
   },
   documentRequests: new DocumentRequestService(new HttpDocumentRequestClient(config.FILING_URL)),
+  caseHistory: new CaseHistoryService(new HttpCaseHistoryClient(config.FILING_URL)),
   accountantProfile: new AccountantProfileService(
     new HttpAccountantClient(config.IDENTITY_INTERNAL_URL),
   ),
@@ -222,6 +228,11 @@ const app = await buildApp({
     ),
     accountants: new AdminAccountantService(
       new HttpAccountantClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),
+    ),
+    breakGlass: new BreakGlassService(
+      new HttpBreakGlassClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),
+      new HttpBreakGlassReader(config.FILING_URL),
+      new RedisBreakGlassStore(redis),
     ),
   },
 });

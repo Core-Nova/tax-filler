@@ -206,6 +206,15 @@ class FakeEngine : EngineClient {
                 "packChecksum" to packChecksum,
                 "answerCount" to input.answers.size,
                 "tax" to mapOf("result" to taxResult),
+                "formRows" to
+                    listOf(
+                        mapOf("code" to "main.IV.result", "label" to mapOf("bg" to "Резултат", "en" to "Result"), "value" to taxResult),
+                        mapOf(
+                            "code" to "main.answers",
+                            "label" to mapOf("bg" to "Отговори", "en" to "Answers"),
+                            "value" to "${input.answers.size}",
+                        ),
+                    ),
             ),
         )
     }

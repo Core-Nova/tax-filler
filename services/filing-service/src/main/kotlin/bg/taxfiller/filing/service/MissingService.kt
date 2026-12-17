@@ -5,6 +5,7 @@ import bg.taxfiller.filing.EngineUnavailableException
 import bg.taxfiller.filing.entity.TaxpayerDetailsRow
 import bg.taxfiller.filing.model.MissingEntry
 import bg.taxfiller.filing.model.MissingResult
+import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
@@ -30,7 +31,8 @@ class MissingService(
     ): MissingResult {
         val case = access.authorize(id, principal, Permission.CASE_READ)
         // the IBAN is needed only when the result is a refund, so the computation of this version comes first
-        val refund = computations.forCase(case, bearerToken, UUID.fromString(principal.auditActor)).isRefund
+        val actor = UUID.fromString(principal.auditActor)
+        val refund = computations.forCase(case, bearerToken, actor, !ReadOnlyCallers.isBreakGlass(principal)).isRefund
         val fromEngine =
             try {
                 engine.missing(case.taxYear, builder.build(case), bearerToken)

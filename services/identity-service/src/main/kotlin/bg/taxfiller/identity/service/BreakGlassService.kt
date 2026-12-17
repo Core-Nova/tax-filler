@@ -133,6 +133,25 @@ class BreakGlassService(
         return token
     }
 
+    /** The caller's own requests, newest first (the support member's "my requests"). */
+    fun mine(caller: Caller): List<BreakGlassSession> = sessions.listByRequester(caller.id, MINE_LIMIT)
+
+    /**
+     * Ends the caller's opened session before its token runs out. The token is held by the BFF, which drops it; this
+     * records when access ended. Only the requester (another caller gets 404), only while open and unexpired.
+     */
+    @Transactional
+    fun end(
+        caller: Caller,
+        id: UUID,
+    ): BreakGlassSession {
+        val session = load(id)
+        if (session.requestedBy != caller.id) throw NotFoundException(NOT_FOUND)
+        if (!sessions.markEnded(id, clock.instant())) throw ConflictException(NOT_OPEN, "The session is not open")
+        log.info("break-glass ended session={} by={}", id, caller.id)
+        return load(id)
+    }
+
     private fun load(id: UUID): BreakGlassSession = sessions.findById(id) ?: throw NotFoundException(NOT_FOUND)
 
     private fun approvalWindow(): Duration = Duration.ofHours(props.breakGlass.approvalHours)
@@ -146,5 +165,7 @@ class BreakGlassService(
         const val NOT_PENDING = "break_glass_not_pending"
         const val NOT_APPROVED = "break_glass_not_approved"
         const val LAPSED = "break_glass_lapsed"
+        const val NOT_OPEN = "break_glass_not_open"
+        const val MINE_LIMIT = 50
     }
 }

@@ -82,3 +82,11 @@ test('a folder of service logs is scanned file by file', () => {
   assert.deepEqual(scanned.sort(), ['bff', 'filing']);
   assert.deepEqual(findings, [{ service: 'filing', line: 2, kind: 'card' }]);
 });
+
+test('record ids are not mistaken for an IBAN, and an IBAN next to one is still found', () => {
+  // the tail of this id and the next word pass the IBAN checksum by chance (seen in a dev-stack log)
+  const ids = 'portal access followed access=ae24f8b4-c452-403f-8365-cf86a184f65f active=false';
+  assert.equal(isIbanLike('cf86a184f65factive'), true);
+  assert.deepEqual(genericKinds(ids), []);
+  assert.deepEqual(genericKinds(`${ids} iban=${IBAN}`), ['iban']);
+});

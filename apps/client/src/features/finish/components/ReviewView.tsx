@@ -31,6 +31,8 @@ export interface ReviewViewProps {
   onApprove?: (() => void) | undefined;
   onFinish: () => void;
   onOpenPrepared: () => void;
+  /** Opens the history of changes (PV19); no link when absent. */
+  onHistory?: (() => void) | undefined;
   onHome: () => void;
   /** Window width; read from the device when not given (tests give it). */
   width?: number;
@@ -208,6 +210,14 @@ function Notices({ props }: { props: ReviewViewProps }) {
           align="flex-start"
           label={`${t('review.alreadyPrepared')} ${t('review.openPrepared')} ›`}
           onPress={props.onOpenPrepared}
+        />
+      ) : null}
+      {props.onHistory ? (
+        <LinkButton
+          testID="review-history"
+          align="flex-start"
+          label={`${t('review.history')} ›`}
+          onPress={props.onHistory}
         />
       ) : null}
     </>

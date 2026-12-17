@@ -801,6 +801,42 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/break-glass/mine:
+    get:
+      tags: [admin]
+      operationId: listMyBreakGlass
+      summary: The caller's own break-glass requests, newest first, at most 50 (PV13b)
+      x-permission: breakglass.request
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/break-glass/{id}/end:
+    post:
+      tags: [admin]
+      operationId: endBreakGlass
+      summary: End an opened break-glass session before its token runs out (PV13b)
+      x-permission: breakglass.request
+      description: >-
+        Only the requester (another caller gets 404). Records `ended` and `endedAt`; the BFF, which holds the token,
+        drops it. 409 `break_glass_not_open` when the session is not open or its token already expired.
+      parameters: [{ $ref: '#/components/parameters/BreakGlassId' }]
+      responses:
+        '200':
+          description: Ended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/admin/break-glass/{id}/approve:
     post:
       tags: [admin]
@@ -2435,12 +2471,13 @@ components:
         reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
         requestedBy: { type: string }
         userId: { type: string }
-        status: { type: string, enum: [pending, approved, rejected, opened] }
+        status: { type: string, enum: [pending, approved, rejected, opened, ended] }
         decidedBy: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
         decidedAt: { type: [string, 'null'], format: date-time }
         openedAt: { type: [string, 'null'], format: date-time }
         expiresAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time, description: When the requester ended it early (PV13b) }
     BreakGlassList:
       type: object
       required: [items]

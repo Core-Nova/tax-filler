@@ -162,6 +162,7 @@ export function ReviewScreen() {
       onPrepare={() => void onPrepare()}
       onApprove={() => void onApprove()}
       onFinish={() => open('/finish')}
+      onHistory={() => open('/history')}
       onOpenPrepared={() =>
         review.preparation &&
         open(`/prepared?case=${review.case.id}&preparation=${review.preparation.id}`)

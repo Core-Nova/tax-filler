@@ -3,6 +3,7 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.AuthorizedRecord
@@ -84,6 +85,12 @@ data class InterviewResponse(
     val answers: Map<String, Any?>,
 )
 
+/** `GET /cases/{id}/answers`: the case and its stored answers by question key. */
+data class StoredAnswersResponse(
+    val case: CaseResponse,
+    val answers: Map<String, Any?>,
+)
+
 @RestController
 class CaseController(
     private val cases: CaseRepository,
@@ -107,10 +114,17 @@ class CaseController(
         return ResponseEntity.ok(case.toResponse())
     }
 
+    /**
+     * The caller's cases; a delegate sees the years granted. A break-glass token (PV13b) lists the cases of the user it
+     * was opened for (`bg.sub`), each still decided by the shared decision function (`breakGlass` condition), so staff
+     * without one get nothing.
+     */
     @GetMapping("/cases")
     @DecidedInService("case.read", reason = "a list: each case is decided on its own, a delegate sees its granted years")
     fun list(principal: Principal): List<CaseResponse> {
-        val all = cases.listFor(UUID.fromString(principal.subject))
+        val owner = principal.breakGlass?.subject ?: principal.subject
+        val ownerId = runCatching { UUID.fromString(owner) }.getOrNull() ?: return emptyList()
+        val all = cases.listFor(ownerId)
         // a delegate sees only the years the client granted
         return all.filter { guard.allows(principal, Permission.CASE_READ, CaseResources.of(it)) }.map { it.toResponse() }
     }
@@ -136,13 +150,27 @@ class CaseController(
         return step(
             case,
             request.bearer(),
-            UUID.fromString(principal.auditActor),
+            UUID.fromString(principal.auditActor).takeIf { ReadOnlyCallers.mayTidy(principal, case) },
             at?.takeIf { KEY.matches(it) },
             view.takeIf {
                 it ==
                     VIEW_BLOCK
             },
         )
+    }
+
+    /**
+     * The stored answers, a pure read (PV13b): no engine call, nothing marked obsolete, no version or outcome change.
+     * Answers marked obsolete are not listed, as in the interview.
+     */
+    @GetMapping("/cases/{id}/answers")
+    @Requires("case.read", resource = CaseResources.CASE)
+    fun answers(
+        @AuthorizedRecord case: TaxCase,
+        principal: Principal,
+    ): StoredAnswersResponse {
+        events.delegateRead(case, principal, DataCategory.ANSWERS)
+        return StoredAnswersResponse(case.toResponse(), cases.answers(case.id))
     }
 
     @PutMapping("/cases/{id}/answers/{key}")
@@ -179,33 +207,36 @@ class CaseController(
     }
 
     /**
-     * Asks the engine what comes next and marks stored answers that no longer apply as obsolete (PV17: kept, not sent to the engine). The engine
-     * always evaluates with the latest pack of the year (QX04): when its version differs from the one
-     * stored on the case, the stored version moves up and the answers stay. Answers to questions the
-     * pack no longer has are kept in storage and ignored by the engine.
+     * Asks the engine what comes next. When [tidyAs] names the actor (the owner in person or a writer, never a
+     * break-glass or read-only token, PV13b) the read also tidies: stored answers that no longer apply are marked
+     * obsolete (PV17: kept, not sent to the engine), the saved outcome follows the step, and the stored pack version
+     * moves up to the engine's (QX04; the answers stay). Without it the step is computed the same way, nothing is
+     * written. Answers to questions the pack no longer has are kept in storage and ignored by the engine.
      */
     private fun step(
         initial: TaxCase,
         token: String,
-        actor: UUID,
+        tidyAs: UUID?,
         at: String? = null,
         view: String? = null,
     ): InterviewResponse {
+        val tidy = tidyAs != null
         var case = initial
         var answers = cases.answers(case.id)
         var step = engine.next(case.taxYear, answers, token, at, view)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
         if (obsolete.isNotEmpty()) {
-            cases.markAnswersObsolete(case.id, obsolete, actor)
+            // a read-only caller sees the step without them; only the owner or a writer stores the change
+            if (tidyAs != null) cases.markAnswersObsolete(case.id, obsolete, tidyAs)
             answers = answers - obsolete.toSet()
             step = engine.next(case.taxYear, answers, token, at, view)
         }
         val packVersion = step["packVersion"]?.takeIf { !it.isNull }?.asText()
-        if (packVersion != null && packVersion != case.rulePackVersion) {
+        if (tidy && packVersion != null && packVersion != case.rulePackVersion) {
             cases.setRulePackVersion(case.id, packVersion)
             case = case.copy(rulePackVersion = packVersion)
         }
-        case = withSavedOutcome(case, step)
+        if (tidy) case = withSavedOutcome(case, step)
         withPageValues(step, answers)
         val currentKey = step["question"]?.takeIf { !it.isNull }?.get("key")?.asText()
         return InterviewResponse(case.toResponse(), step, currentKey?.let { answers[it] }, answers)

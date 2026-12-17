@@ -372,7 +372,11 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   read (`case.read`, `document.read`) only records whose owner is `bg.sub`; everything else is refused.
 - The user is mailed `break_glass_opened` (date and a link to `/data-access`) after the commit. Every call and every read
   with the token is a decision record (`audit.decision.v1`), so the user's access history lists the reads.
-- Table `break_glass_session` (V9); times from `taxfiller.identity.break-glass.*`; tests in `BreakGlassTest`.
+- `GET /admin/break-glass/mine` (`breakglass.request`, PV13b): the caller's own requests, newest first, at most 50.
+- `POST /admin/break-glass/{id}/end` (`breakglass.request`, PV13b): the requester ends an opened session early; status
+  `ended`, `endedAt` set (V17). 404 for anyone else, 409 `break_glass_not_open` when not open or already expired. The
+  JWT itself is not revocable: it lives only in the BFF, which drops it on end (apps/bff `services/breakGlass.ts`).
+- Table `break_glass_session` (V9, V17 adds `ended`); times from `taxfiller.identity.break-glass.*`; tests in `BreakGlassTest`.
 
 ## Account events: the outbox (D17)
 

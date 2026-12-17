@@ -159,6 +159,17 @@ describe('to finish view', () => {
   });
 });
 
+describe('review view: history link', () => {
+  it('links to the history of changes only when the screen offers it (PV19)', () => {
+    const withLink = html(<ReviewView {...reviewProps(reviewOf(), { onHistory: noop })} />);
+    expect(tagOf(withLink, 'review-history')).toBeTruthy();
+    expect(withLink).toContain('История на промените');
+    expect(html(<ReviewView {...reviewProps(reviewOf())} />)).not.toContain(
+      'data-testid="review-history"',
+    );
+  });
+});
+
 describe('review view', () => {
   it('shows the amount in euro with the words for a refund', () => {
     const out = html(<ReviewView {...reviewProps(reviewOf({ warnings: [] }))} />);

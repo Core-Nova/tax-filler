@@ -48,6 +48,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 /api/admin/flags* → admin-service (ADMIN) · /api/admin/users* → identity admin API (SUPPORT, ADMIN; roles PUT ADMIN)
 /api/admin/usage/* → admin-service (ADMIN, ANALYST)
 /api/admin/accountants[?status=] (SUPPORT, ADMIN) · POST /api/admin/accountants/{userId}/approve|reject|suspend (ADMIN) → identity (N01)
+/api/admin/break-glass: POST (SUPPORT), GET mine|active, POST {id}/open|end, GET {id}/cases[/{caseId}[/answers|/documents]] (SUPPORT) · GET pending, POST {id}/approve|reject (ADMIN) → identity, reads → filing with the break-glass token (PV13b)
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
@@ -113,6 +114,14 @@ Document requests (N12) live in `routes/documentRequests.ts`, `services/document
 case routes). The body is checked with zod first (1 to 20 kinds, note at most 200 characters, reason code only; else 400
 `validation_failed`, nothing called); refusals (`delegate_required`, `not_requester`, `owner_in_person_required`, ...)
 are relayed; answers are `no-store`; notes are never logged. Tests: `test/documentRequests.test.ts`.
+
+History, compare and restore (PV19) live in `routes/caseHistory.ts`, `services/caseHistory.ts`, `clients/caseHistory.ts`
+and `schemas/caseHistory.ts` (dep `caseHistory` in `buildApp`): `GET /api/v1/cases/{id}/history`, `GET
+.../versions/{from}/compare/{to}` (whole versions from 0, else 404 `version_not_found` without a call) and `POST
+.../restore` (`{version}` only, else 400; `If-Match` passed on), each one filing call with the caller's token (acting
+token while acting). Refusals (`nothing_to_restore`, `history_incomplete`, `case_changed`, `case_locked`, ...) are
+relayed; answers are `no-store`; comparisons carry answers and amounts and are never logged. Tests:
+`test/caseHistory.test.ts`.
 
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 
@@ -194,6 +203,17 @@ trimmed, an empty number sent as null; nothing logged); `routes/adminAccountants
 queue (`users` area: SUPPORT, ADMIN) and the decisions (`users.roles` area: ADMIN; `reject` and `suspend` need a reason
 from the closed list, else 400 `reason_required`). Client `clients/accountants.ts`, services `services/accountants.ts`,
 test `test/accountants.test.ts`.
+
+Break-glass (PV13b): `routes/adminBreakGlass.ts` (deps `admin.breakGlass`) over `services/breakGlass.ts`. Roles are
+checked from the catalogue bundles (`breakglass.request` SUPPORT, `breakglass.approve` ADMIN) before identity is called
+with the staff member's own token; identity enforces four eyes, the windows and the second factor and writes the
+decision records. Open exchanges the approved request for identity's 30-minute read-only token and keeps it in
+`BreakGlassStore` (`clients/breakGlassStore.ts`, Redis `bffadmin:breakglass:<admin session id>`, expiring a minute after
+the token) — never sent to the browser; the browser gets `{id, userId, ticket, reason, expiresAt}` for its banner. One
+open session per admin session (409 `break_glass_already_open`). Reads (`cases`, `case`, `answers` = filing's pure-read
+`GET /v1/cases/{id}/answers`, `documents`) go to filing with that token; no context is 404 `break_glass_not_open`, an expired one (or
+a 401 from filing) is 410 `break_glass_expired` and is dropped. End drops the token first, then records the end at
+identity (204 if identity says it had already run out). Test `test/breakGlass.test.ts` (stateful fake identity).
 
 `routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
 `DELETE /api/v1/account/sessions/:id` (also ends the BFF sessions of that identity session, matched on the `sid` the

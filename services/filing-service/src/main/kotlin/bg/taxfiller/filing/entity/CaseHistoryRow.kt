@@ -16,4 +16,6 @@ data class CaseHistoryRow(
     val occurredAt: Instant,
     val old: EncryptedValue?,
     val new: EncryptedValue?,
+    /** `owner`, `delegate`, `staff` or `system` (PV19); null for rows written before. */
+    val actorRole: String? = null,
 )

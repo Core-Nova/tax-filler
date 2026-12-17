@@ -23,6 +23,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.RestClient
 import java.time.Instant
@@ -169,6 +170,22 @@ class CaseRepository(
         rulePackVersion: String?,
     ): Int? {
         val bumped = bumpAndDrop(caseId, expectedVersion, rulePackVersion, answeredBy) ?: return null
+        writeAnswer(caseId, key, value, answeredBy, bumped)
+        return bumped
+    }
+
+    /**
+     * Stores one answer (clearing an obsolete mark) and writes its `answer_set` history entry at [version], without
+     * moving the version: the caller has already bumped it in the same transaction ([saveAnswer]; a restore, PV19).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun writeAnswer(
+        caseId: UUID,
+        key: String,
+        value: Any,
+        answeredBy: UUID,
+        version: Int,
+    ) {
         val before = storedAnswer(caseId, key)
         jdbc
             .sql(
@@ -180,8 +197,7 @@ class CaseRepository(
                 """.trimIndent(),
             ).params(caseId, key, json.writeValueAsString(value), answeredBy)
             .update()
-        history.record(HistoryChange(caseId, HistoryKind.ANSWER_SET, key, answeredBy, bumped, before, value))
-        return bumped
+        history.record(HistoryChange(caseId, HistoryKind.ANSWER_SET, key, answeredBy, version, before, value))
     }
 
     private fun storedAnswer(

@@ -23,6 +23,7 @@ class SealingCaseHistoryRecorder(
     private val cipher: FieldCipher,
     private val json: ObjectMapper,
     private val clock: Clock,
+    private val roles: ActorRoleSource,
 ) : CaseHistoryRecorder {
     override fun record(change: HistoryChange) {
         history.append(
@@ -37,6 +38,7 @@ class SealingCaseHistoryRecorder(
                 occurredAt = clock.instant(),
                 old = seal(change.old, change.caseId, OLD),
                 new = seal(change.new, change.caseId, NEW),
+                actorRole = roles.current().wire,
             ),
         )
     }

@@ -50,6 +50,14 @@ export const SECTIONS: readonly Section[] = [
       'Requests to work as an accountant: check them, then approve, reject or suspend (admins).',
   },
   {
+    id: 'emergency',
+    path: '/emergency-access',
+    label: 'Emergency access',
+    roles: ['ADMIN', 'SUPPORT'],
+    summary:
+      "Read one user's case for a support ticket after a second staff member approves (support asks, admins approve).",
+  },
+  {
     id: 'usage',
     path: '/usage',
     label: 'Usage',

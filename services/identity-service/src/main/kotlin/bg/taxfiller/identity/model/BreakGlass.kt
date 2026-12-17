@@ -11,6 +11,7 @@ enum class BreakGlassStatus(
     APPROVED("approved"),
     REJECTED("rejected"),
     OPENED("opened"),
+    ENDED("ended"),
     ;
 
     companion object {
@@ -33,7 +34,10 @@ enum class BreakGlassReason(
     }
 }
 
-/** One break-glass request and what became of it. [expiresAt] is set when the token is opened. */
+/**
+ * One break-glass request and what became of it. [expiresAt] is set when the token is opened, [endedAt] when the
+ * requester ended the session early.
+ */
 data class BreakGlassSession(
     val id: UUID,
     val ticket: String,
@@ -46,6 +50,7 @@ data class BreakGlassSession(
     val decidedAt: Instant?,
     val openedAt: Instant?,
     val expiresAt: Instant?,
+    val endedAt: Instant? = null,
 )
 
 /** A request as the support member files it. */

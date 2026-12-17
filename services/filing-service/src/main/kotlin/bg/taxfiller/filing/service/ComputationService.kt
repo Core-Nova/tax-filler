@@ -7,6 +7,7 @@ import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.EngineCaseInput
+import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.StoredComputation
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.filing.repository.PackStamp
@@ -17,6 +18,7 @@ import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -40,14 +42,18 @@ class ComputationService(
     ): StoredComputation {
         val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.COMPUTATION)
-        return forCase(case, bearerToken, UUID.fromString(principal.auditActor))
+        return forCase(case, bearerToken, UUID.fromString(principal.auditActor), !ReadOnlyCallers.isBreakGlass(principal))
     }
 
-    /** The result for the case's current version: the stored one, or a fresh one from the engine. */
+    /**
+     * The result for the case's current version: the stored one, or a fresh one from the engine. A fresh one is stored
+     * (with its history entry) only when [store]; a break-glass read gets it without anything written (PV13b).
+     */
     fun forCase(
         case: TaxCase,
         bearerToken: String,
         actor: UUID,
+        store: Boolean = true,
     ): StoredComputation {
         var current = case
         repeat(ATTEMPTS) {
@@ -55,7 +61,7 @@ class ComputationService(
             val input = builder.build(current)
             val fresh = cases.find(current.id) ?: throw NotFoundException("case_not_found")
             // data read while the version stayed the same belongs to that version; otherwise read again
-            if (fresh.version == current.version) return compute(current, input, bearerToken, actor)
+            if (fresh.version == current.version) return compute(current, input, bearerToken, actor, store)
             current = fresh
         }
         throw ConflictException("case_changed", "Someone else changed this return")
@@ -66,6 +72,7 @@ class ComputationService(
         input: EngineCaseInput,
         bearerToken: String,
         actor: UUID,
+        store: Boolean,
     ): StoredComputation {
         val result =
             try {
@@ -75,6 +82,7 @@ class ComputationService(
             }
         val pack = result["packVersion"]?.takeIf { !it.isNull }?.asText() ?: case.rulePackVersion ?: "unknown"
         val checksum = result["packChecksum"]?.takeIf { !it.isNull }?.asText()
+        if (!store) return StoredComputation(case.id, case.version, pack, checksum, Instant.now(), result)
         return computations.save(case.id, case.version, PackStamp(pack, checksum), result, actor)
     }
 

@@ -10,7 +10,8 @@ info:
     proposals scanned from uploads that a person confirms. Written from
     `services/filing-service/src/main/kotlin/bg/taxfiller/filing` (`CaseController`,
     `DocumentController`, `Proposals`, `FieldValues`, and `controller/TaxpayerDetailsController`,
-    `controller/ComputationController` for details, computation and missing).
+    `controller/ComputationController` for details, computation and missing, `controller/CaseVersionController` for
+    history, compare and restore).
 
     **Authorization.** Bearer access token from identity-service (RS256, audience `taxfiller-api`).
     Data is authorized on the token `sub` (the taxpayer who owns the case); a delegate (an accountant
@@ -87,7 +88,10 @@ paths:
       tags: [cases]
       operationId: listCases
       summary: The caller's cases
-      description: A delegate sees only the tax years the client granted. The answer is a bare array.
+      description: >-
+        A delegate sees only the tax years the client granted. A break-glass token (claim `bg`, PV13b) lists the cases
+        of the user it was opened for (`bg.sub`), each decided under the `breakGlass` condition; a staff token without
+        one gets an empty list. The answer is a bare array.
       x-permission: case.read
       x-permission-note: 'decided case by case; a delegate sees only the granted tax years'
       responses:
@@ -191,7 +195,8 @@ paths:
       operationId: getInterview
       summary: The current interview step
       description: |
-        Asks tax-engine what comes next. Stored answers that no longer apply (`step.obsolete`) are
+        Asks tax-engine what comes next. Only for the owner in person or a delegate holding `case:write` (never a
+        break-glass or other read-only token, PV13b) does the read also tidy: stored answers that no longer apply (`step.obsolete`) are
         deleted. When the engine's `packVersion` differs from the one stored on the case, the stored
         version moves up; answers stay and the case `version` is not bumped.
       x-permission: case.read
@@ -209,6 +214,35 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InterviewResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/answers:
+    get:
+      tags: [cases]
+      operationId: getStoredAnswers
+      summary: The case and its stored answers, a pure read (PV13b)
+      description: |
+        No engine call and nothing written: answers are not marked obsolete, the pack version, saved outcome and case
+        `version` stay as they are. Answers already marked obsolete are not listed. A delegate's read is recorded as for
+        the interview.
+      x-permission: case.read
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: Case and stored answers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [case, answers]
+                properties:
+                  case: { $ref: '#/components/schemas/Case' }
+                  answers:
+                    type: object
+                    description: All stored answers by question key
+                    additionalProperties: true
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -805,6 +839,113 @@ paths:
       responses:
         '200': { description: Up }
         '503': { description: Down }
+  /v1/cases/{id}/history:
+    get:
+      tags: [cases]
+      operationId: getCaseHistory
+      summary: The timeline of the case (no names, no values)
+      description: |
+        PV19. Every recorded change of the case, oldest first (`case_history`, PV18): its gap-free number, kind, time,
+        the case version after the change, a stable subject (question key, `docType:documentId`, `status`, request id,
+        the restored version) and in what capacity the actor acted (`owner` in person, `delegate` under a grant,
+        `staff` under break-glass, `system` without a request); never a name, never a value, except the two statuses
+        of a `status_changed` entry. `complete` is false when the answers stored now cannot be rebuilt from the
+        history (answered before the history was kept): comparisons then show only what the history holds and a
+        restore is refused. For anyone who may read the case. Never cached.
+      x-permission: case.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+      responses:
+        '200':
+          description: The timeline
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaseTimeline' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/versions/{from}/compare/{to}:
+    get:
+      tags: [cases]
+      operationId: compareCaseVersions
+      summary: Two versions of the case side by side (answers and form rows)
+      description: |
+        PV19. The answers in force at each version are rebuilt from the history (an obsolete answer is not in force)
+        and compared by question key; the form rows are compared when both versions have a stored computation (a
+        result is stored only for a version someone computed), else `formRows` is absent and
+        `versionsWithoutComputation` names the versions without one. Amounts compare as decimals. Versions run from 0
+        (the empty case) to the current one, else 404 `version_not_found`; `from` may be later than `to`. Values are
+        shown to whoever may read the case, as the interview and the computation do; a delegate's comparison is
+        announced as `case.data_accessed` (`answers`, and `computation` when form rows are compared). Never cached.
+      x-permission: case.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { name: from, in: path, required: true, schema: { type: integer, minimum: 0 } }
+        - { name: to, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: The differences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionComparison' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`case_not_found` or `version_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/restore:
+    post:
+      tags: [cases]
+      operationId: restoreCaseVersion
+      summary: Apply the answers of an earlier version again, as a new version
+      description: |
+        PV19. The answers in force at `version` (earlier than the current one, else 404 `version_not_found`) are
+        written again in one change: answers that differ are set (`answer_set`), answers not in force then are marked
+        obsolete (`answer_obsoleted`, kept, PV17), preceded by one `version_restored` entry (subject = the version).
+        The history stays append-only. The version moves by one like any change, so a ready, prepared, awaiting or
+        approved return drops to `in_progress` and loses its prepared and approved marks. Documents and the
+        taxpayer's details are not restored. 409 `nothing_to_restore` when that version's answers equal today's;
+        409 `history_incomplete` when the history cannot rebuild the answers; without `If-Match` the version read is
+        expected, so a change in between is 409 `case_changed`. A delegate within the grant (`case:write`) may restore;
+        a locked case is 403 `case_locked`. The answers are not re-validated: the next interview step marks what no
+        longer applies.
+      x-permission: case.write
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestoreRequest' }
+      responses:
+        '200':
+          description: The case after the restore
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreResponse' }
+        '400':
+          description: "`validation_failed`: no version"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`case_not_found` or `version_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`case_changed`, `case_not_editable`, `nothing_to_restore` or `history_incomplete`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/users/me/export:
     get:
       operationId: exportMyCases
@@ -1107,6 +1248,75 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         items: { type: array, items: { $ref: '#/components/schemas/DocumentRequestItem' } }
+    CaseTimeline:
+      type: object
+      required: [caseVersion, complete, entries]
+      properties:
+        caseVersion: { type: integer, description: The case version now }
+        complete: { type: boolean, description: False when the answers stored now cannot be rebuilt from the history }
+        entries: { type: array, items: { $ref: '#/components/schemas/TimelineEntry' } }
+    TimelineEntry:
+      type: object
+      required: [seq, kind, at, actorRole]
+      properties:
+        seq: { type: integer, minimum: 1, description: 'Gap-free number per case, from 1' }
+        kind:
+          type: string
+          enum: [answer_set, answer_cleared, answer_obsoleted, details_changed, document_confirmed, document_removed,
+                 status_changed, computation_stored, document_requested, document_request_cancelled,
+                 document_request_item_dismissed, version_restored]
+        at: { type: string, format: date-time }
+        caseVersion: { type: integer, description: The case version after the change }
+        subject: { type: string, description: 'A stable key: question key, `docType:documentId`, `status`, a request id, the restored version; never a personal value' }
+        actorRole: { type: string, enum: [owner, delegate, staff, system] }
+        statusFrom: { type: string, description: Only on `status_changed` }
+        statusTo: { type: string, description: Only on `status_changed` }
+    AnswerDiff:
+      type: object
+      required: [key, change]
+      properties:
+        key: { type: string, description: The question key }
+        change: { type: string, enum: [added, removed, changed] }
+        before: { description: The answer at the earlier version (absent when there was none) }
+        after: { description: The answer at the later version (absent when there is none) }
+    FormRowDiff:
+      type: object
+      required: [code, change]
+      properties:
+        code: { type: string, description: The row code of the year's form model }
+        label:
+          type: object
+          description: The row's label as the engine gave it
+          required: [bg, en]
+          properties: { bg: { type: string }, en: { type: string } }
+        change: { type: string, enum: [added, removed, changed] }
+        before: { type: string, description: Decimal string }
+        after: { type: string, description: Decimal string }
+    VersionComparison:
+      type: object
+      required: [from, to, complete, answers, versionsWithoutComputation]
+      properties:
+        from: { type: integer }
+        to: { type: integer }
+        complete: { type: boolean }
+        answers: { type: array, items: { $ref: '#/components/schemas/AnswerDiff' } }
+        formRows:
+          type: array
+          description: Absent when either version has no stored computation
+          items: { $ref: '#/components/schemas/FormRowDiff' }
+        versionsWithoutComputation: { type: array, items: { type: integer } }
+    RestoreRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 0, description: The earlier case version whose answers apply again }
+    RestoreResponse:
+      type: object
+      required: [case, fromVersion, changed]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        fromVersion: { type: integer }
+        changed: { type: integer, minimum: 1, description: How many answers were set or marked obsolete }
     DocumentRequestList:
       type: object
       required: [requests]

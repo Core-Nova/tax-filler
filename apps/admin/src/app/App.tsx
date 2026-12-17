@@ -6,6 +6,7 @@ import { SessionProvider, useMe } from '../features/session/hooks/useSession';
 import { SECTIONS, type Section, canUse } from '../features/session/model/access';
 import { AccountantsPage } from '../pages/AccountantsPage';
 import { ComingSoonPage } from '../pages/ComingSoonPage';
+import { EmergencyAccessPage } from '../pages/EmergencyAccessPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
 import { OverviewPage } from '../pages/OverviewPage';
@@ -20,6 +21,7 @@ const PAGES: Record<string, () => ReactElement> = {
   flags: () => <FlagsPage />,
   users: () => <UsersPage />,
   accountants: () => <AccountantsPage />,
+  emergency: () => <EmergencyAccessPage />,
   usage: () => <UsagePage />,
   reports: () => <ReportsPage />,
   system: () => <SystemPage />,

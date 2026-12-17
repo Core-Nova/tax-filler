@@ -56,7 +56,7 @@ ids and counts, never values); the table name `case_event` was left alone to avo
   reports obsolete is kept and marked, PV17; its value as old), `answer_cleared` (reserved for a real removal; none yet), `details_changed` (subject `details`; the whole details before and after),
   `document_confirmed` (confirm of a proposal or typed entry; subject `docType:documentId`; values before and after),
   `document_removed` (subject = document id; old values), `document_requested`, `document_request_cancelled`,
-  `document_request_item_dismissed` (N12, subject = request id or `requestId:itemId`; kinds and reason codes only), `status_changed` (subject `status`; old and new status, for a
+  `document_request_item_dismissed` (N12, subject = request id or `requestId:itemId`; kinds and reason codes only), `version_restored` (PV19, V20; subject = the restored version), `status_changed` (subject `status`; old and new status, for a
   transition and for the automatic drop to `in_progress`; never the client's note), `computation_stored` (the call that
   stored it; new = `{caseVersion, rulePackVersion}`, never the result).
 - `actor_id` is the token's `act.sub` else `sub`; `occurred_at` comes from the injected `Clock`; `case_version` is the
@@ -65,7 +65,36 @@ ids and counts, never values); the table name `case_event` was left alone to avo
   `old_enc` / `new_enc`; renaming a column makes stored values unreadable), whatever they are, because answers, details and
   document values can carry personal data. The `subject` is a stable key and never a personal value.
 - **Read model:** `CaseHistoryService.events(caseId, principal)` returns the opened events in order. It needs `case.read`
-  and `case.personal.reveal` (the taxpayer in person), as it shows personal values whole. No endpoint yet (PV19).
+  and `case.personal.reveal` (the taxpayer in person), as it shows personal values whole. It has no endpoint.
+- **Actor role (PV19, V20 `actor_role`):** every new entry records in what capacity the actor acted, from the request's
+  principal (`RequestActorRoleSource`): `owner` (in person), `delegate` (`act` claim), `staff` (break-glass claim),
+  `system` (no request: consumer, scheduler). Older rows have none; the timeline derives `owner` when the actor is the
+  taxpayer, else `delegate`.
+
+### History, compare and restore (PV19)
+
+`controller/CaseVersionController`, `service/CaseVersionService`, `service/VersionDiffs` (pure), `service/SealedHistoryValues`.
+
+- `GET /v1/cases/{id}/history` (`case.read`): the timeline, oldest first: `seq`, `kind`, `at`, `caseVersion`, `subject`,
+  `actorRole`, and `statusFrom`/`statusTo` for `status_changed`; never a name or another value. `complete` is false when
+  replaying the history does not give the answers stored now (answers older than the history): compare then shows only
+  what the history holds and restore is refused.
+- `GET /v1/cases/{id}/versions/{from}/compare/{to}` (`case.read`): the answers in force at a version are the history's
+  `answer_set` values up to it minus `answer_obsoleted`/`answer_cleared`; diffs by key (`added`, `removed`, `changed`).
+  Form rows (`formRows` of the stored computation) are compared when both versions have a stored result, by code, amounts
+  as decimals; else `formRows` is absent and `versionsWithoutComputation` names the versions. 0 to the current version,
+  else 404 `version_not_found`. A delegate's comparison writes `case.data_accessed` (`answers`, plus `computation` when
+  rows are compared), as the interview and the computation do.
+- `POST /v1/cases/{id}/restore` `{version}` (`case.write`; a delegate within the grant may; the data lock refuses a
+  locked case, 403 `case_locked`): one transaction: `CaseRepository.bumpVersion` (the ordinary `bumpAndDrop`, so a ready,
+  prepared, awaiting or approved case drops to `in_progress`, approval marks cleared, `case.status_changed`), a
+  `version_restored` entry (subject = the version, new = `{fromVersion, changed}`), `writeAnswer` for each answer that
+  differs (`answer_set`) and `markAnswersObsolete` for answers not in force then (`answer_obsoleted`, kept). Without
+  `If-Match` the version read is expected (409 `case_changed` when someone changed it in between). 409
+  `nothing_to_restore` (same answers), `history_incomplete`; 404 `version_not_found` (not earlier than the current).
+  Documents and details are not restored; answers are not re-validated (the next interview step marks what no longer
+  applies).
+- Tests: `CaseVersionTest`, `VersionDiffsTest`.
 - Not recorded: the interview's outcome and rule-pack version (derived, no version bump), usage markers, reads.
 
 `currency` is derived from `tax_year` (BGN ≤ 2025, EUR ≥ 2026) and never editable.
@@ -167,6 +196,11 @@ filed → correcting → filed
 - `POST /v1/cases`, `GET /v1/cases?taxpayer=`, `GET /v1/cases/{id}`
 - `GET /v1/cases/{id}/interview/next` → next question(s) from tax-engine
 - `PUT /v1/cases/{id}/answers/{key}`
+- `GET /v1/cases/{id}/answers` → case and stored answers, a pure read (PV13b): no engine call, nothing written
+- Break-glass (PV13b, `model/ReadOnlyCallers.kt`): a token with claim `bg` lists the cases of `bg.sub` in `GET /v1/cases`
+  (each still decided, `breakGlass` condition) and writes nothing on any read: the interview tidies (obsolete marks,
+  pack version, saved outcome) only for the owner in person or a delegate with `case:write`, and a computation computed
+  for a break-glass read is returned without being stored (no history entry). Test `BreakGlassReadTest`.
 - `GET/POST/PUT/DELETE /v1/cases/{id}/items`
 - `POST /v1/cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
 - `GET /v1/cases/{id}/documents` — documents with a proposal or stored values, by source

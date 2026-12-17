@@ -3,7 +3,9 @@ import type { Config } from '../config.js';
 import type { AdminAccountantService } from '../services/accountants.js';
 import type { AdminProxyService } from '../services/adminProxy.js';
 import type { AdminSessionService } from '../services/adminSession.js';
+import type { BreakGlassService } from '../services/breakGlass.js';
 import { registerAdminAccountantRoutes } from './adminAccountants.js';
+import { registerAdminBreakGlassRoutes } from './adminBreakGlass.js';
 import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
 import { registerAdminFlagRoutes } from './adminFlags.js';
 import { registerAdminGate } from './adminGate.js';
@@ -20,6 +22,8 @@ export interface AdminDeps {
   versions?: SystemVersionsService;
   /** Accountant verification (N01); when absent those routes do not exist. */
   accountants?: AdminAccountantService;
+  /** Break-glass (PV13b); when absent those routes do not exist. */
+  breakGlass?: BreakGlassService;
 }
 
 /** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
@@ -38,5 +42,6 @@ export async function registerAdminRoutes(
     registerAdminUsageRoutes(scope, admin.proxy);
     if (admin.versions) registerAdminSystemRoutes(scope, admin.versions);
     if (admin.accountants) registerAdminAccountantRoutes(scope, admin.accountants);
+    if (admin.breakGlass) registerAdminBreakGlassRoutes(scope, admin.breakGlass);
   });
 }

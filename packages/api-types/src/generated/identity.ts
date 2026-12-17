@@ -519,6 +519,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/break-glass/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own break-glass requests, newest first, at most 50 (PV13b) */
+        get: operations["listMyBreakGlass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/break-glass/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an opened break-glass session before its token runs out (PV13b)
+         * @description Only the requester (another caller gets 404). Records `ended` and `endedAt`; the BFF, which holds the token, drops it. 409 `break_glass_not_open` when the session is not open or its token already expired.
+         */
+        post: operations["endBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/break-glass/{id}/approve": {
         parameters: {
             query?: never;
@@ -1663,7 +1700,7 @@ export interface components {
             requestedBy: string;
             userId: string;
             /** @enum {string} */
-            status: "pending" | "approved" | "rejected" | "opened";
+            status: "pending" | "approved" | "rejected" | "opened" | "ended";
             decidedBy?: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -1673,6 +1710,11 @@ export interface components {
             openedAt?: string | null;
             /** Format: date-time */
             expiresAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the requester ended it early (PV13b)
+             */
+            endedAt?: string | null;
         };
         BreakGlassList: {
             items: components["schemas"]["BreakGlassSession"][];
@@ -3234,6 +3276,57 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMyBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    endBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Break-glass session id (UUID); anything else is 404 `break_glass_not_found`. */
+                id: components["parameters"]["BreakGlassId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
