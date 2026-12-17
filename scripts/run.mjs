@@ -30,7 +30,7 @@ switch (what) {
     run('uv', ['run', 'python', '../../scripts/check-code-shape.py', ...rest], docService);
     break;
   case 'python-lint':
-    run('uv', ['run', 'ruff', 'check', '.', ...rest], docService);
+    run('uv', ['run', 'ruff', 'check', '.', '../../tests/roundtrip', ...rest], docService);
     break;
   default:
     console.error(

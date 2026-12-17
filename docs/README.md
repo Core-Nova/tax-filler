@@ -42,6 +42,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 | Scripts              | [scripts/README.md](../scripts/README.md)     |
 | Skills               | [skills/README.md](../skills/README.md)       |
 | Build tooling        | [tools/README.md](../tools/README.md)         |
+| Cross-service tests  | [tests/roundtrip](../tests/roundtrip/README.md) |
 | Tool configuration   | [config/README.md](../config/README.md)       |
 | Feature flags        | [flags/README.md](../flags/README.md)         |
 
@@ -81,6 +82,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 ## Tools
 
 - [tools/detekt-rules](../tools/detekt-rules/README.md): custom detekt rule `NoLocalFunction`
+- [tests/roundtrip](../tests/roundtrip/README.md): golden cases printed to form 2001 and read back by document-service (M05, `pnpm test:roundtrip`)
 
 ## Contracts
 
