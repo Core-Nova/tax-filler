@@ -4,12 +4,18 @@ import { callJson } from './http.js';
 /** Staff decisions on accountant profiles (N01). */
 export type AccountantDecision = 'approve' | 'reject' | 'suspend';
 
-/** identity-service's accountant profile API (N01): the person's own profile and the staff queue. */
+/** identity-service's accountant profile API (N01): the person's own profile, the account tier (AC02) and the staff queue. */
 export interface AccountantClient {
   /** `GET /v1/users/me/accountant-profile` with the person's own token. */
   myProfile(token: string): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/accountant-profile`. */
   submitProfile(token: string, body: unknown): Promise<UpstreamResponse>;
+  /** `GET /v1/users/me/tier` (AC02): the account tier and the upgrade request. */
+  myTier(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/tier/upgrade`: the upgrade request (an accountant profile). */
+  upgradeTier(token: string, body: unknown): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/tier/downgrade`: back to a personal account. */
+  downgradeTier(token: string): Promise<UpstreamResponse>;
   /** `GET /v1/admin/accountants?status=` with the staff member's token. */
   queue(token: string, status: string | undefined): Promise<UpstreamResponse>;
   /** `POST /v1/admin/accountants/{userId}/{decision}` (`reason` for reject and suspend). */
@@ -32,6 +38,15 @@ export class HttpAccountantClient implements AccountantClient {
   }
   submitProfile(token: string, body: unknown) {
     return this.call(token, 'POST', '/v1/users/me/accountant-profile', body);
+  }
+  myTier(token: string) {
+    return this.call(token, 'GET', '/v1/users/me/tier');
+  }
+  upgradeTier(token: string, body: unknown) {
+    return this.call(token, 'POST', '/v1/users/me/tier/upgrade', body);
+  }
+  downgradeTier(token: string) {
+    return this.call(token, 'POST', '/v1/users/me/tier/downgrade', {});
   }
   queue(token: string, status: string | undefined) {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';

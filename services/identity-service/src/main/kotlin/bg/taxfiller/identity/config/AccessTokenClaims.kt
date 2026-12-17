@@ -2,7 +2,9 @@ package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.StaffRoles
+import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.service.FirmService
 import bg.taxfiller.security.TokenClaims
 import org.springframework.context.annotation.Bean
@@ -19,7 +21,7 @@ import java.util.UUID
 
 /**
  * Adds what the other services need to an access token: audience, `azp` (the client), and for
- * people the roles, session id and `amr`, and for a member of a firm (AX04) the active firm `ws` and the roles held in
+ * people the roles, the account `tier` (AC02), session id and `amr`, and for a member of a firm (AX04) the active firm `ws` and the roles held in
  * it `ws_roles`, while that membership is active; a portal contact gets the firm and only `contact`, while their portal
  * access is active (every refresh recomputes them, so a switch or a deactivation shows on the next refresh). Tokens of the admin client are refused for anyone who
  * is not staff or did not use a second factor, whatever happened earlier in the flow, and for a Google sign-in; `amr` starts with
@@ -29,6 +31,7 @@ class AccessTokenClaims(
     private val props: IdentityProperties,
     private val users: UserRepository,
     private val firms: FirmService,
+    private val tiers: AccountTierRepository,
 ) : OAuth2TokenCustomizer<JwtEncodingContext> {
     override fun customize(context: JwtEncodingContext) {
         if (context.tokenType != OAuth2TokenType.ACCESS_TOKEN) return
@@ -60,6 +63,7 @@ class AccessTokenClaims(
             throw OAuth2AuthenticationException(OAuth2Error(OAuth2ErrorCodes.ACCESS_DENIED, "Not allowed for this client", null))
         }
         context.claims.claim("roles", roles.map { it.name }.sorted())
+        context.claims.claim(AccountTier.CLAIM, tiers.tierOf(userId).code)
         // `fed`: signed in through an outside provider (Google) instead of a password
         val first = if (viaGoogle) "fed" else "pwd"
         context.claims.claim("amr", if (usedSecondFactor) listOf(first, "otp", "mfa") else listOf(first))
@@ -78,5 +82,6 @@ class TokenClaimsConfig {
         props: IdentityProperties,
         users: UserRepository,
         firms: FirmService,
-    ): OAuth2TokenCustomizer<JwtEncodingContext> = AccessTokenClaims(props, users, firms)
+        tiers: AccountTierRepository,
+    ): OAuth2TokenCustomizer<JwtEncodingContext> = AccessTokenClaims(props, users, firms, tiers)
 }

@@ -19,7 +19,7 @@ import {
   NAME_MAX,
   NUMBER_MAX,
   canEdit,
-  statusKey,
+  profileStatusKey,
 } from '../model/accountantProfile';
 
 export interface AccountantProfileViewProps {
@@ -43,7 +43,7 @@ function StatusCard({ profile }: { profile: AccountantProfile }) {
   return (
     <Card>
       <View style={{ gap: space.sm }} testID="accountant-status" accessibilityLiveRegion="polite">
-        <Text variant="answer">{t(statusKey(profile.status))}</Text>
+        <Text variant="answer">{t(profileStatusKey(profile))}</Text>
         <Text color={colors.textSecondary}>
           {fill(t('accountant.profile.sent'), { date: formatWhen(profile.submittedAt, lang) })}
         </Text>

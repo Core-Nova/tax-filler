@@ -7,20 +7,20 @@ export interface PublishReleased {
   country: string;
   taxYear: number;
   packVersion: string;
-  opensAt?: string | null;
-  closesAt?: string | null;
+  opensAt?: string | null | undefined;
+  closesAt?: string | null | undefined;
 }
 
 export interface PublishUpload {
   bundle: string;
-  opensAt?: string | null;
-  closesAt?: string | null;
+  opensAt?: string | null | undefined;
+  closesAt?: string | null | undefined;
 }
 
 export interface PackStatusChange {
   status: string;
-  opensAt?: string | null;
-  closesAt?: string | null;
+  opensAt?: string | null | undefined;
+  closesAt?: string | null | undefined;
 }
 
 /** tax-engine's pack registry for admins (CY07), called with the signed-in admin's own token. */

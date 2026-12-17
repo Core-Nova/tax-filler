@@ -32,6 +32,15 @@ class FakeAccountants implements AccountantClient {
   submitProfile(token: string, body: unknown) {
     return this.record('profile.submit', token, body);
   }
+  myTier(token: string) {
+    return this.record('tier.get', token);
+  }
+  upgradeTier(token: string, body: unknown) {
+    return this.record('tier.upgrade', token, body);
+  }
+  downgradeTier(token: string) {
+    return this.record('tier.downgrade', token);
+  }
   queue(token: string, status: string | undefined) {
     return this.record('queue', token, status);
   }
@@ -288,5 +297,111 @@ describe('accountant verification (admin)', () => {
     expect(refused.json().code).toBe('transition_not_allowed');
     identity.down = true;
     expect((await adminCall(admin, 'GET', '/api/admin/accountants')).statusCode).toBe(502);
+  });
+});
+
+function base64Json(value: object) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+/** An unsigned token with these claims: the BFF only decodes the tier of a token it already trusts. */
+function tokenWith(claims: Record<string, unknown>) {
+  return `${base64Json({ alg: 'none' })}.${base64Json({ sub: 'user-1', ...claims })}.`;
+}
+
+/** `GET /api/v1/me` with a bearer token. */
+function meWith(token: string) {
+  return app.inject({
+    method: 'GET',
+    url: '/api/v1/me',
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
+describe('account tier (AC02)', () => {
+  it('shows the tier of the token in /me, and personal for anything else', async () => {
+    expect((await meWith(tokenWith({ tier: 'accountant' }))).json().tier).toBe('accountant');
+    expect((await meWith(tokenWith({ tier: 'personal' }))).json().tier).toBe('personal');
+    // an exchanged token names the acting person's tier in act only
+    expect((await meWith(tokenWith({ act: { sub: 'a', tier: 'accountant' } }))).json().tier).toBe(
+      'personal',
+    );
+    expect((await meWith('access-not-a-jwt')).json().tier).toBe('personal');
+    const cookie = await app.inject({ method: 'GET', url: '/api/v1/me', headers: userHeaders });
+    expect(cookie.json().tier).toBe('personal');
+  });
+
+  it('reads the tier fresh from identity with the person own token', async () => {
+    identity.next = { status: 200, body: { tier: 'personal', request: null, canDowngrade: false } };
+    const res = await app.inject({ method: 'GET', url: '/api/v1/me/tier', headers: userHeaders });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().tier).toBe('personal');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(identity.calls).toEqual([{ op: 'tier.get', token: 'access-session', args: [] }]);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/me/tier' })).statusCode).toBe(401);
+  });
+
+  it('sends a trimmed upgrade request and logs none of it', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/tier/upgrade',
+      headers: userHeaders,
+      payload: { displayName: '  Tier-marker  ', registrationNumber: '' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(identity.calls).toEqual([
+      {
+        op: 'tier.upgrade',
+        token: 'access-session',
+        args: [{ displayName: 'Tier-marker', registrationNumber: null }],
+      },
+    ]);
+    expect(lines.join('')).not.toContain('Tier-marker');
+  });
+
+  it('needs the CSRF token and a valid body for the changing routes', async () => {
+    const noCsrf = { cookie: userHeaders.cookie };
+    const upgrade = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/tier/upgrade',
+      headers: noCsrf,
+      payload: { displayName: 'x' },
+    });
+    expect(upgrade.statusCode).toBe(403);
+    expect(upgrade.json().code).toBe('csrf_token_invalid');
+    const downgrade = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/tier/downgrade',
+      headers: noCsrf,
+    });
+    expect(downgrade.statusCode).toBe(403);
+    expect(downgrade.json().code).toBe('csrf_token_invalid');
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/tier/upgrade',
+      headers: userHeaders,
+      payload: { displayName: '', extra: 1 },
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(identity.calls).toEqual([]);
+  });
+
+  it('passes a refused downgrade on with its code, and an unreachable identity as 502', async () => {
+    identity.next = { status: 409, body: { code: 'downgrade_blocked_active_grants' } };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/tier/downgrade',
+      headers: userHeaders,
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().code).toBe('downgrade_blocked_active_grants');
+    expect(identity.calls).toEqual([{ op: 'tier.downgrade', token: 'access-session', args: [] }]);
+    identity.down = true;
+    const down = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/tier/downgrade',
+      headers: userHeaders,
+    });
+    expect(down.statusCode).toBe(502);
   });
 });

@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.mapper
 
+import bg.taxfiller.identity.dto.AccountTierDto
 import bg.taxfiller.identity.dto.AccountantApplicationDto
 import bg.taxfiller.identity.dto.AccountantProfileDto
 import bg.taxfiller.identity.dto.AdminAccountantDto
@@ -9,6 +10,8 @@ import bg.taxfiller.identity.model.AccountantDecisionReason
 import bg.taxfiller.identity.model.AccountantProfile
 import bg.taxfiller.identity.model.AccountantQueueEntry
 import bg.taxfiller.identity.model.AccountantStatus
+import bg.taxfiller.identity.model.DowngradeBlock
+import bg.taxfiller.identity.model.TierSummary
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
@@ -73,4 +76,13 @@ class AccountantMapper {
             decisionReason = profile.reason?.code,
         )
     }
+
+    /** A personal account shows no downgrade block: there is nothing to go back from. */
+    fun toDto(summary: TierSummary) =
+        AccountTierDto(
+            tier = summary.tier.code,
+            request = summary.request?.let { toDto(it) },
+            canDowngrade = summary.downgradeBlock == null,
+            downgradeBlockedBy = summary.downgradeBlock?.takeIf { it != DowngradeBlock.ALREADY_PERSONAL }?.code,
+        )
 }

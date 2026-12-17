@@ -40,7 +40,7 @@ class AdminUserRepository(
             .map { Role.valueOf(it) }
             .toSet()
 
-    /** Makes [roles] the complete set of roles of the account. */
+    /** Makes [roles] the complete set of roles of the account, and recomputes its tier from them (AC02). */
     fun replaceRoles(
         id: UUID,
         roles: Set<Role>,
@@ -50,6 +50,7 @@ class AdminUserRepository(
         roles.forEach {
             jdbc.sql("insert into role_assignment (user_id, role) values (?, ?) on conflict do nothing").params(id, it.name).update()
         }
+        jdbc.sql(AccountTierRepository.SYNC_SQL).param(id).update()
     }
 
     fun lock(id: UUID) {

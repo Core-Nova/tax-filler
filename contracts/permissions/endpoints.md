@@ -171,6 +171,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/me/tier` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/me/tier/upgrade` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/me/tier/downgrade` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/account/consents` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/consents` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/account/sign-in-methods` | `account.manage` (in person) | not compared |
@@ -397,6 +400,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/accountant-profile` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/accountant-profile` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/tier` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/tier/upgrade` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/tier/downgrade` | `account.manage` (in person) | @Requires |
 | GET | `/v1/admin/users` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/users/{id}/lock` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/users/{id}/unlock` | `admin.users.read` | @Requires |

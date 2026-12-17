@@ -2,6 +2,7 @@ package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.mapper.AccountantMapper
 import bg.taxfiller.identity.model.AccountantApplication
+import bg.taxfiller.identity.model.AccountantDecisionReason
 import bg.taxfiller.identity.model.AccountantProfile
 import bg.taxfiller.identity.model.AccountantStatus
 import bg.taxfiller.identity.repository.AccountantProfileRepository
@@ -21,7 +22,8 @@ interface AccountantVerification {
 /**
  * A person's own accountant profile (N01): they submit a display name and an optional registration number, and change
  * them while the profile waits or after a rejection; each submission puts it back in the staff queue as pending. A
- * verified or suspended profile is decided by staff only (409 `accountant_profile_locked`).
+ * verified or suspended profile is decided by staff only (409 `accountant_profile_locked`), except one the person
+ * suspended themselves by going back to a personal account (AC02): sending it again is a new upgrade request.
  */
 @Service
 class AccountantProfileService(
@@ -41,11 +43,16 @@ class AccountantProfileService(
         application: AccountantApplication,
     ): AccountantProfile {
         val current = profiles.findForUpdate(userId)?.let(mapper::toModel)
-        if (current != null && current.status !in EDITABLE) throw ConflictException("accountant_profile_locked")
+        if (current != null && !editable(current)) throw ConflictException("accountant_profile_locked")
         profiles.submit(userId, application.displayName, application.registrationNumber, clock.instant())
         log.info("accountant profile submitted user={} resubmission={}", userId, current != null)
         return get(userId)
     }
+
+    /** Pending or rejected; or suspended because the person went back to personal themselves (AC02: a new upgrade request). */
+    private fun editable(profile: AccountantProfile): Boolean =
+        profile.status in EDITABLE ||
+            (profile.status == AccountantStatus.SUSPENDED && profile.reason == AccountantDecisionReason.DOWNGRADED_BY_USER)
 
     companion object {
         const val PROFILE_NOT_FOUND = "accountant_profile_not_found"

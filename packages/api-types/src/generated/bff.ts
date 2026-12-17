@@ -1626,6 +1626,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/tier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My account tier and upgrade request (AC02)
+         * @description Passed on from identity-service `GET /v1/users/me/tier` (owner in person), read fresh (the `tier` in
+         *     `GET /api/v1/me` comes from the token and changes at the next refresh).
+         */
+        get: operations["getAccountTier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tier/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to become an accountant (AC02)
+         * @description Passed on to identity-service `POST /v1/users/me/tier/upgrade`: the accountant profile request, `pending` until
+         *     staff approve it (the tier stays `personal` until then). 409 `accountant_profile_locked` for a verified or a
+         *     staff-suspended profile. Values are trimmed; an empty registration number is sent as null. Nothing typed here is
+         *     logged.
+         */
+        post: operations["requestAccountantTier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tier/downgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to a personal account (AC02)
+         * @description Passed on to identity-service `POST /v1/users/me/tier/downgrade`. 409 `already_personal`,
+         *     `downgrade_blocked_active_grants` (clients' grants still run: end them first) or
+         *     `downgrade_blocked_firm_partner` (an active partner of a firm).
+         */
+        post: operations["downgradeToPersonal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/consents": {
         parameters: {
             query?: never;
@@ -2255,6 +2321,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountTier: {
+            /** @enum {string} */
+            tier: "personal" | "accountant";
+            /** @description The upgrade request (the accountant profile); null before the first one */
+            request: components["schemas"]["AccountantProfile"] | null;
+            canDowngrade: boolean;
+            /** @enum {string|null} */
+            downgradeBlockedBy: "downgrade_blocked_active_grants" | "downgrade_blocked_firm_partner" | null;
+        };
         /** @description identity `AccountantProfile` (N01) */
         AccountantProfile: {
             /** @enum {string} */
@@ -2631,6 +2706,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             roles: string[];
+            /**
+             * @description The account tier from the access token (AC02); personal when the token names none
+             * @enum {string}
+             */
+            tier: "personal" | "accountant";
             /** @enum {string} */
             via: "cookie" | "bearer";
             /** @description Cookie sessions only */
@@ -6271,6 +6351,97 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTier"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    requestAccountantTier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    displayName: string;
+                    registrationNumber?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The tier with the request as stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTier"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    downgradeToPersonal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tier after the downgrade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTier"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Problem"];

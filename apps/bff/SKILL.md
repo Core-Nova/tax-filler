@@ -50,6 +50,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 /api/admin/accountants[?status=] (SUPPORT, ADMIN) · POST /api/admin/accountants/{userId}/approve|reject|suspend (ADMIN) → identity (N01)
 /api/admin/break-glass: POST (SUPPORT), GET mine|active, POST {id}/open|end, GET {id}/cases[/{caseId}[/answers|/documents]] (SUPPORT) · GET pending, POST {id}/approve|reject (ADMIN) → identity, reads → filing with the break-glass token (PV13b)
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
+GET /api/v1/me/tier · POST /api/v1/me/tier/upgrade|downgrade → identity /v1/users/me/tier[/upgrade|/downgrade] (owner in person, AC02)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 /api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
@@ -214,6 +215,14 @@ trimmed, an empty number sent as null; nothing logged); `routes/adminAccountants
 queue (`users` area: SUPPORT, ADMIN) and the decisions (`users.roles` area: ADMIN; `reject` and `suspend` need a reason
 from the closed list, else 400 `reason_required`). Client `clients/accountants.ts`, services `services/accountants.ts`,
 test `test/accountants.test.ts`.
+
+Account tier (AC02): `GET /api/v1/me` has `tier` read from the access token (`services/tierClaims.ts`: `accountant` only
+when the token's own `tier` says so; an exchanged token, whose tier is in `act`, or a non-JWT reads `personal`), so it
+changes at the next token refresh. `GET /api/v1/me/tier` reads it fresh from identity (`{tier, request, canDowngrade,
+downgradeBlockedBy}`); `POST /api/v1/me/tier/upgrade` (the accountant profile body, as above) and `POST
+/api/v1/me/tier/downgrade` (no body; identity's 409 `already_personal`, `downgrade_blocked_active_grants`,
+`downgrade_blocked_firm_partner` passed on) need the CSRF header on a cookie session. Same route file, client and
+service as N01; tests in `test/accountants.test.ts`.
 
 Rule pack registry (CY07): `routes/adminPacks.ts` (deps `admin.packs`) over `services/adminPacks.ts` and
 `clients/adminPacks.ts` (tax-engine, `TAX_ENGINE_URL`). The BFF checks the role (area `packs`: ADMIN) and the bodies

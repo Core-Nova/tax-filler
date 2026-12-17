@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.security.authz.Requires
@@ -39,6 +40,8 @@ data class MeResponse(
     val email: String,
     val emailVerified: Boolean,
     val roles: List<String>,
+    /** The account tier (AC02): `personal` or `accountant`. */
+    val tier: String,
 )
 
 @RestController
@@ -82,6 +85,7 @@ class UserController(
     ): MeResponse {
         val id = UUID.fromString(jwt.subject)
         val user = users.findById(id) ?: throw NotFoundException("user_not_found")
-        return MeResponse(user.id, user.email, user.emailVerified, users.roles(id).map { it.name }.sorted())
+        val roles = users.roles(id).map { it.name }.sorted()
+        return MeResponse(user.id, user.email, user.emailVerified, roles, AccountTier.of(users.tier(id)).code)
     }
 }

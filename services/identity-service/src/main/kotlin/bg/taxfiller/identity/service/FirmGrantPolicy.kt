@@ -1,9 +1,11 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.FirmRoleRules
 import bg.taxfiller.identity.model.GranteeKind
+import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.repository.ActiveFirmRepository
 import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.security.Role
@@ -29,6 +31,7 @@ class FirmGrantPolicy(
     private val activeFirms: ActiveFirmRepository,
     private val users: UserRepository,
     private val accountants: AccountantVerification,
+    private val tiers: AccountTierRepository,
 ) {
     /**
      * For a grant to oneself a verified accountant profile (else 403 `accountant_not_verified`, N01) and the ACCOUNTANT
@@ -78,11 +81,16 @@ class FirmGrantPolicy(
         return if (member.roles.any { it in FirmRoleRules.GRANT_USERS }) null else DenyReason.PERMISSION_MISSING
     }
 
-    /** Why [userId] may not work as an accountant on their own account, or null. */
+    /**
+     * Why [userId] may not work as an accountant on their own account, or null. The account tier (AC02) is checked here
+     * too; AC04 turns it into the catalogue condition `tierAccountant` (deny reason `tier_required`) for workspace
+     * permissions, and this check then uses that reason.
+     */
     private fun accountantDenial(userId: UUID): DenyReason? =
         when {
             !accountants.isVerified(userId) -> DenyReason.ACCOUNTANT_NOT_VERIFIED
             Role.ACCOUNTANT !in users.roles(userId) -> DenyReason.PERMISSION_MISSING
+            tiers.tierOf(userId) != AccountTier.ACCOUNTANT -> DenyReason.PERMISSION_MISSING
             else -> null
         }
 

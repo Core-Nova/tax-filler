@@ -22,8 +22,8 @@ enum class AccountantStatus(
 
 /**
  * Why staff decided as they did: a closed list, so no free text (and no personal data) is stored. [staffChoice]: may be
- * named by staff on a reject or a suspend; the others are set by the system (`migrated`, `role_removed`) or by an
- * approval (`documents_ok`).
+ * named by staff on a reject or a suspend; the others are set by the system (`migrated`, `role_removed`), by an
+ * approval (`documents_ok`) or by the person's own downgrade (`downgraded_by_user`, AC02).
  */
 enum class AccountantDecisionReason(
     val code: String,
@@ -39,6 +39,9 @@ enum class AccountantDecisionReason(
     REQUESTED_BY_USER("requested_by_user", true),
     ROLE_REMOVED("role_removed", false),
     OTHER("other", true),
+
+    /** The person went back to a personal account themselves (AC02); they may send a new request later. */
+    DOWNGRADED_BY_USER("downgraded_by_user", false),
     ;
 
     companion object {

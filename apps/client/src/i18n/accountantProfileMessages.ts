@@ -26,6 +26,26 @@ export const accountantProfileMessages = {
     'accountant.profile.sent': 'Изпратено на {date}',
     'accountant.profile.back': 'Към профила',
     'error.accountant_profile_locked': 'Проверената заявка не може да се променя оттук.',
+    'accountant.profile.status.downgraded':
+      'Върна се към личен профил. Можеш да изпратиш нова заявка, когато пожелаеш.',
+    // AC02: the account tier on the account screen
+    'account.tier.title': 'Вид профил',
+    'account.tier.personal': 'Личен профил: подаваш своята декларация.',
+    'account.tier.accountant':
+      'Профил на счетоводител: подаваш своята декларация и работиш по декларации на клиенти.',
+    'account.tier.pending': 'Заявката ти да станеш счетоводител чака проверка.',
+    'account.tier.loadFailed': 'Не успяхме да заредим вида на профила ти.',
+    'account.tier.downgrade': 'Върни се към личен профил',
+    'account.tier.downgradeConfirm':
+      'След това няма да работиш по декларации на клиенти. Можеш да изпратиш нова заявка по-късно.',
+    'account.tier.downgradeYes': 'Да, върни ме към личен профил',
+    'account.tier.cancel': 'Откажи',
+    'account.tier.done': 'Профилът ти вече е личен.',
+    'error.already_personal': 'Профилът ти вече е личен.',
+    'error.downgrade_blocked_active_grants':
+      'Още имаш активни достъпи от клиенти. Прекрати ги, преди да се върнеш към личен профил.',
+    'error.downgrade_blocked_firm_partner':
+      'Ти си партньор във фирма. Предай ролята си, преди да се върнеш към личен профил.',
   },
   en: {
     'account.accountant.open': 'Become an accountant',
@@ -51,5 +71,25 @@ export const accountantProfileMessages = {
     'accountant.profile.sent': 'Sent on {date}',
     'accountant.profile.back': 'Back to the account',
     'error.accountant_profile_locked': 'A verified request cannot be changed here.',
+    'accountant.profile.status.downgraded':
+      'You went back to a personal account. You can send a new request whenever you like.',
+    // AC02: the account tier on the account screen
+    'account.tier.title': 'Account type',
+    'account.tier.personal': 'Personal account: you file your own return.',
+    'account.tier.accountant':
+      "Accountant account: you file your own return and work on your clients' returns.",
+    'account.tier.pending': 'Your request to become an accountant is waiting to be checked.',
+    'account.tier.loadFailed': 'We could not load your account type.',
+    'account.tier.downgrade': 'Go back to a personal account',
+    'account.tier.downgradeConfirm':
+      "You will no longer work on clients' returns. You can send a new request later.",
+    'account.tier.downgradeYes': 'Yes, go back to a personal account',
+    'account.tier.cancel': 'Cancel',
+    'account.tier.done': 'Your account is personal now.',
+    'error.already_personal': 'Your account is already personal.',
+    'error.downgrade_blocked_active_grants':
+      'Clients still give you access. End that access before going back to a personal account.',
+    'error.downgrade_blocked_firm_partner':
+      'You are a partner of a firm. Hand your role over before going back to a personal account.',
   },
 } as const;

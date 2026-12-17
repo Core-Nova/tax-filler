@@ -2,6 +2,7 @@ package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.event.GrantEventRecorder
 import bg.taxfiller.identity.event.OutboxGrantEventRecorder
+import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
 import bg.taxfiller.identity.service.DelegatedTokenService
@@ -74,7 +75,8 @@ class DelegationConfig {
         decoder: JwtDecoder,
         encoder: JwtEncoder,
         authorizations: OAuth2AuthorizationService,
-    ): TokenExchangeTools = TokenExchangeTools(service, decoder, encoder, authorizations, Clock.systemUTC())
+        tiers: AccountTierRepository,
+    ): TokenExchangeTools = TokenExchangeTools(service, decoder, encoder, authorizations, Clock.systemUTC(), tiers)
 }
 
 /** Loads an invitation by its id for the permission check; 404 `invitation_not_found` when there is none. */

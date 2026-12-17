@@ -52,4 +52,22 @@ export class AccountantProfileService {
   ) {
     return passThrough(await attempt(() => this.identity.submitProfile(token, application)));
   }
+
+  /** The account tier (AC02): `personal` or `accountant`, the upgrade request and whether a downgrade is possible. */
+  async tier(token: string) {
+    return passThrough(await attempt(() => this.identity.myTier(token)));
+  }
+
+  /** The upgrade request: an accountant profile, pending until staff approve it. */
+  async upgrade(
+    token: string,
+    application: { displayName: string; registrationNumber?: string | null },
+  ) {
+    return passThrough(await attempt(() => this.identity.upgradeTier(token, application)));
+  }
+
+  /** Back to a personal account; identity refuses while clients' grants run or the person is a firm partner (409). */
+  async downgrade(token: string) {
+    return passThrough(await attempt(() => this.identity.downgradeTier(token)));
+  }
 }

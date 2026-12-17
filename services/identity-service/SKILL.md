@@ -50,6 +50,7 @@ contact_invitation(id, firm_id, portal_access_id, email_hash, code_hash, status 
 portal_contact(firm_id, portal_access_id, account_id, active, changed_at) -- V12, practice-service's portal accesses
 absence(id, firm_id, membership_id, starts_on, ends_on, cover_membership_id, version, created_by, created_at) -- V10
 app_user.active_firm_id                                                                        -- V10: the token's `ws`
+app_user.tier personal|accountant                                                              -- V19, AC02: derived, see "Account tiers"
 consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
 consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
 ```
@@ -95,6 +96,7 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - `POST /v1/users`, `GET /v1/users/me`, `DELETE /v1/users/me`
 - `POST /v1/password-reset/requests`, `POST /v1/password-reset/confirm`: public, password reset (D12)
 - `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere` — own sessions (D11)
+- Account tier (AC02, section "Account tiers" below): `GET /v1/users/me/tier`, `POST /v1/users/me/tier/upgrade|downgrade`
 - Accountant verification (N01, section "Accountant profile and verification" below): `GET|POST /v1/users/me/accountant-profile`,
   `GET /v1/admin/accountants`, `POST /v1/admin/accountants/{userId}/approve|reject|suspend`
 - Delegation (PV10, section "Delegation" below): `POST /v1/delegations/invitations`, `DELETE /v1/delegations/invitations/{id}`,
@@ -239,6 +241,41 @@ V16); `AccountantMapper`, `AccountantDtos`, model `AccountantProfiles.kt`. Tests
   reason `migrated`, `decided_by` null.
 - Account deletion erases the row (`AccountErasureRepository.DEPENDENT_TABLES`).
 
+## Account tiers (AC02)
+
+Code: `AccountTierController` -> `AccountTierService` -> `AccountTierRepository` (column `app_user.tier`, V19); model
+`AccountTiers.kt` (`AccountTier`, `DowngradeBlock`, `TierSummary`); DTO `AccountTierDto`. Tests: `AccountTierTest`,
+`AccountTierBackfillTest` (migrations to V18, old rows, then V19).
+
+- **The tier is derived**: `accountant` exactly while the N01 profile is `verified` and the account holds ACCOUNTANT;
+  `personal` otherwise (every new account). `AdminUserRepository.replaceRoles` recomputes it (`AccountTierRepository.SYNC_SQL`)
+  after every role change, and every approve, reject, suspend, role change and downgrade goes through it, so tier, role and
+  profile never disagree. Backfill (V19): accounts (not deleted) with a verified profile and ACCOUNTANT.
+- **Upgrade** `POST /v1/users/me/tier/upgrade` (`account.manage`, in person; body as the accountant profile): the N01
+  submission, `pending` until staff approve it; the tier changes only at the approval. The same request through
+  `POST /v1/users/me/accountant-profile` is equivalent.
+- **Downgrade** `POST /v1/users/me/tier/downgrade` (`account.manage`, in person): 409 `already_personal` for a personal
+  account; 409 `downgrade_blocked_active_grants` while any client grant held as accountant (`grantee_kind` accountant) is
+  active and not past its end: the grants are **not** ended for the person (they are the clients'; the accountant may
+  revoke them first with `DELETE /v1/delegations/{id}`); 409 `downgrade_blocked_firm_partner` while an active partner of a
+  firm (the firm needs its partner to be an accountant; hand over first). Then, in one transaction under the profile row
+  lock: profile `suspended` with reason `downgraded_by_user` (`decided_by` = the person), ACCOUNTANT removed, tier
+  `personal`. Sessions are not ended: the next token refresh carries `tier: personal` (at most one access-token life).
+  A profile suspended this way may be sent again (a new upgrade request); a staff suspension stays locked.
+- **Staff downgrade** is the N01 `POST /v1/admin/accountants/{userId}/suspend` with a listed reason (audited in
+  `audit.admin`, sessions ended, grants kept); the tier follows.
+- **`GET /v1/users/me/tier`**: `{tier, request (the profile or null), canDowngrade, downgradeBlockedBy}`; `GET /v1/users/me`
+  also has `tier`.
+- **Tokens**: every person's access token carries `tier` (`AccessTokenClaims`, recomputed at each refresh). An exchanged
+  token (PV11) has no `tier` of its own (its `sub` is the client, whose tier must never open accountant features, nor the
+  accountant's make the client look like one); it carries the acting person's tier as `act.tier`. Missing or unknown
+  values read as `personal` everywhere. ID token and userinfo are not customised and carry no tier.
+- **Enforcement**: identity checks the tier where it checked verification (`FirmGrantPolicy.accountantDenial`: accepting
+  an invitation for oneself and the exchange under an accountant grant need tier `accountant`, else `permission_missing`).
+  No other service decides on accountant verification today (they see only exchanged tokens). AC04 adds the catalogue
+  condition `tierAccountant` (deny reason `tier_required`) for workspace permissions and reads `tier` from the token in
+  each service's decide(); this check then uses that reason.
+
 ## Delegation (PV10: N02 invitations, N03 grants, N04 token exchange, D18 authz check)
 
 Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantService` -> `DelegationInvitationRepository`,
@@ -275,7 +312,7 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   revoked or ended), plus: the grant is the caller's (else `not_found`), the caller's accountant profile is verified (else
   `accountant_not_verified`), the caller still holds ACCOUNTANT and the scopes are in the
   grant (else `permission_missing`); every answer is a decision record; a lost one refuses (`temporarily_unavailable`). The token:
-  `sub` client, `act.sub` accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp`, `azp`, the
+  `sub` client, `act.sub` accountant (and `act.tier`, AC02), `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp`, `azp`, the
   accountant's `amr`, `roles` []; 5 minutes and never past the grant's end; no refresh token, no stored authorization. Refusals are
   400 `invalid_grant` with the deny reason (or `subject_token_invalid`) as `error_description`. The provider is built inside
   `SecurityConfig` and is not a bean: a single `AuthenticationProvider` bean would replace the sign-in form's user-details

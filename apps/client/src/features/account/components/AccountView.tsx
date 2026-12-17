@@ -11,6 +11,7 @@ import type { GoogleNotice } from '../model/signIn';
 import { GoogleNoticeBanner } from './GoogleNoticeBanner';
 import { SessionsSection } from './SessionsSection';
 import { SignInMethodsSection, type SignInMethodsProps } from './SignInMethodsSection';
+import { TierSection, type TierSectionProps } from './TierSection';
 
 export interface AccountViewProps {
   sessions: {
@@ -33,6 +34,8 @@ export interface AccountViewProps {
   onDataAccess: () => void;
   /** Opens "Become an accountant" (N01); absent while the flag `accountant.network` is off. */
   onAccountant?: (() => void) | undefined;
+  /** "Account type" (AC02); it then holds the way to "Become an accountant" (its `onUpgrade`) instead of the plain button. */
+  tier?: TierSectionProps | undefined;
 }
 
 /** "Who saw my data": a short line and the way to the list. */
@@ -65,6 +68,7 @@ export function AccountView({
   onHome,
   onDataAccess,
   onAccountant,
+  tier,
 }: AccountViewProps) {
   const { t } = useI18n();
   return (
@@ -81,7 +85,8 @@ export function AccountView({
         <ConsentsSection {...consents} />
         <ExportSection {...data} />
         <DataAccessSection onOpen={onDataAccess} />
-        {onAccountant ? (
+        {tier ? <TierSection {...tier} /> : null}
+        {!tier && onAccountant ? (
           <SecondaryButton
             testID="open-accountant-profile"
             label={t('account.accountant.open')}

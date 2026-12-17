@@ -439,6 +439,15 @@ request yet, while it waits or after a rejection, the form: display name (requir
 (optional, up to 40), sent to `POST /api/v1/accountant/profile`. Copy in `i18n/accountantProfileMessages.ts`, the
 refusal `accountant_not_verified` in `errorMessages.ts`. Test `test/accountantProfile.test.tsx`.
 
+"Вид профил" / "Account type" (AC02): a section of the account screen (`features/account/components/TierSection.tsx`,
+hook `useAccountTier`, model `model/tier.ts`, `GET /api/v1/me/tier`). It says "Личен профил" (with "Заявката ти ... чака
+проверка" while a request waits) or "Профил на счетоводител". A personal account gets the "Стани счетоводител" button
+(flag `accountant.network`; hidden after a staff suspension, which only staff lift); it replaces the plain button the
+account screen had. An accountant gets "Върни се към личен профил" with a confirmation, sent to `POST
+/api/v1/me/tier/downgrade`; refusals (`downgrade_blocked_active_grants`, `downgrade_blocked_firm_partner`,
+`already_personal`) show their text. After a self downgrade (`downgraded_by_user`) the accountant screen says so and
+lets a new request be sent. Copy in `i18n/accountantProfileMessages.ts`. Test `test/accountTier.test.tsx`.
+
 "Кой е видял данните ми" / "Who saw my data" (PV09): route `/data-access`, opened from the account screen. Lists
 `GET /api/v1/account/data-access` newest first ("Твоят счетоводител отвори декларацията ти", the time, the actor's
 number, "Опитът беше отказан." on a refusal) with "Покажи още" for the next page; empty: "Никой освен теб не е

@@ -18,9 +18,10 @@ info:
     Tokens: RS256 access tokens, audience `taxfiller-api`, 10 minutes. Claims added by
     `AccessTokenClaims`: `aud`, `azp` (client), `roles` (people: from the account; machines: empty),
     `amr` (`["pwd"]` or `["pwd","otp","mfa"]`; after sign-in with Google `fed` takes the place of `pwd`, GS06), `sid`,
+    `tier` (people: `personal` or `accountant`, AC02),
     and for client-credentials tokens `scope`
-    (the client's registered scopes, e.g. `flags:read`). Delegation tokens (token exchange, PV10) carry `act.sub`,
-    `delegation_id`, `tax_years`, `countries` and `grant_exp`. A member of a firm (AX04) whose active firm membership is
+    (the client's registered scopes, e.g. `flags:read`). Delegation tokens (token exchange, PV10) carry `act.sub` and
+    `act.tier` (the acting person's tier; no `tier` of their own), `delegation_id`, `tax_years`, `countries` and `grant_exp`. A member of a firm (AX04) whose active firm membership is
     active also gets `ws` (the active firm's id) and `ws_roles` (the firm role keys held there); refreshing recomputes
     them, so switching the active firm or being deactivated shows at the next refresh. Every active firm member must
     pass the second factor at sign-in.
@@ -725,6 +726,83 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
           description: "`accountant_profile_locked`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/tier:
+    get:
+      tags: [accountants]
+      operationId: getMyAccountTier
+      summary: My account tier and the state of my upgrade request (AC02)
+      description: |
+        The owner in person only. `tier` is `personal` (every new account) or `accountant` (exactly while the
+        accountant profile is verified and the account holds ACCOUNTANT). `canDowngrade` says whether going back to
+        personal is possible now; `downgradeBlockedBy` names why not for an accountant.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The tier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTier' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/tier/upgrade:
+    post:
+      tags: [accountants]
+      operationId: requestAccountantTier
+      summary: Ask to become an accountant (AC02)
+      description: |
+        The upgrade request is the accountant profile submission (same rules as `POST /v1/users/me/accountant-profile`):
+        the profile becomes `pending` and the tier stays `personal` until staff approve it. A profile the person
+        suspended by going back to personal (`downgraded_by_user`) may be sent again; any other `verified` or
+        `suspended` profile is 409 `accountant_profile_locked`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountantApplication' }
+      responses:
+        '200':
+          description: The tier with the request as stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTier' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "`accountant_profile_locked`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/tier/downgrade:
+    post:
+      tags: [accountants]
+      operationId: downgradeToPersonal
+      summary: Go back to a personal account (AC02)
+      description: |
+        Allowed only when no client grant held as accountant is still running (409 `downgrade_blocked_active_grants`;
+        the grants are not ended here: the accountant or the client ends them first) and the person is no active
+        partner of a firm (409 `downgrade_blocked_firm_partner`); a personal account is 409 `already_personal`. The
+        profile becomes `suspended` with reason `downgraded_by_user`, the ACCOUNTANT role goes and the tier becomes
+        `personal`; tokens show it from the next refresh. Staff downgrade with a reason through
+        `POST /v1/admin/accountants/{userId}/suspend`.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The tier after the downgrade
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTier' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "`already_personal`, `downgrade_blocked_active_grants` or `downgrade_blocked_firm_partner`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2334,7 +2412,7 @@ paths:
         and not past its end, the caller's accountant profile is verified (else `accountant_not_verified`) and they still hold ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
         grant's delegate and recorded as a decision (`audit.decision.v1`). Answer: `access_token` (5 minutes, never past
         the grant's end), `issued_token_type`, `token_type`, `expires_in`; no refresh token. Claims: `sub` = client,
-        `act.sub` = accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
+        `act.sub` = accountant, `act.tier` = the accountant's tier (no top-level `tier`, AC02), `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
         `azp`, `amr` (the accountant's), `roles` = []. Refusal: 400 `invalid_grant` with the deny reason as
         `error_description` (`not_found`, `grant_expired`, `permission_missing`, `accountant_not_verified`) or `subject_token_invalid`; a lost
         decision record is 400 `temporarily_unavailable` with `audit_unavailable`.
@@ -2776,7 +2854,7 @@ components:
             enrolled: { type: boolean }
     Me:
       type: object
-      required: [id, email, emailVerified, roles]
+      required: [id, email, emailVerified, roles, tier]
       properties:
         id: { type: string, format: uuid }
         email: { type: string }
@@ -2784,17 +2862,37 @@ components:
         roles:
           type: array
           items: { $ref: '#/components/schemas/Role' }
+        tier: { $ref: '#/components/schemas/AccountTierName' }
+    AccountTierName:
+      type: string
+      enum: [personal, accountant]
+      description: "The account tier (AC02); access tokens carry it as `tier`, an exchanged token as `act.tier`"
+    AccountTier:
+      type: object
+      required: [tier, request, canDowngrade, downgradeBlockedBy]
+      properties:
+        tier: { $ref: '#/components/schemas/AccountTierName' }
+        request:
+          description: The accountant profile (the upgrade request); null before the first one
+          oneOf:
+            - { $ref: '#/components/schemas/AccountantProfile' }
+            - { type: 'null' }
+        canDowngrade: { type: boolean }
+        downgradeBlockedBy:
+          type: [string, 'null']
+          enum: [downgrade_blocked_active_grants, downgrade_blocked_firm_partner, null]
     AccountantStatus:
       type: string
       enum: [pending, verified, rejected, suspended]
       description: Only `verified` goes with the ACCOUNTANT role
     AccountantDecisionReason:
       type: string
-      enum: [migrated, documents_ok, registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user, role_removed, other]
+      enum: [migrated, documents_ok, registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user, role_removed, other, downgraded_by_user]
       description: >-
         Closed list (no free text). Staff may give registration_not_found, identity_mismatch, not_an_accountant,
         incomplete, misconduct, requested_by_user or other; migrated (V16 backfill), documents_ok (approval) and
-        role_removed (role change) are set by the service.
+        role_removed (role change) are set by the service; downgraded_by_user when the person went back to a personal
+        account (AC02).
     AccountantApplication:
       type: object
       required: [displayName]

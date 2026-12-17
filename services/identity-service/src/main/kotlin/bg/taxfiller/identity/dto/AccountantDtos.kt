@@ -40,3 +40,12 @@ data class AdminAccountantDto(
 data class AdminAccountantListDto(
     val items: List<AdminAccountantDto>,
 )
+
+/** `GET /users/me/tier` (AC02): the account tier, the upgrade request (null before the first) and whether a downgrade is possible. */
+data class AccountTierDto(
+    val tier: String,
+    val request: AccountantProfileDto?,
+    val canDowngrade: Boolean,
+    /** Why a downgrade is refused now (`downgrade_blocked_active_grants`, `downgrade_blocked_firm_partner`); null otherwise. */
+    val downgradeBlockedBy: String?,
+)

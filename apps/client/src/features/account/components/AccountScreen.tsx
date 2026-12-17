@@ -5,6 +5,7 @@ import { Screen } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
+import { useAccountTier } from '../hooks/useAccountTier';
 import { useConsents } from '../hooks/useConsents';
 import { useDataExport } from '../hooks/useDataExport';
 import { useSessions } from '../hooks/useSessions';
@@ -81,6 +82,7 @@ function SignedInAccount() {
   const consents = useConsents();
   const deletion = useAccountDeletion(afterDeletion);
   const network = useFlag('accountant.network');
+  const tier = useAccountTier();
   useDeletionReturn(deletion.returned);
   // an account without a password confirms the deletion with Google; known once the sign-in methods are loaded
   const withGoogle = signIn.state.status === 'ready' && !signIn.state.view.hasPassword;
@@ -131,7 +133,18 @@ function SignedInAccount() {
       }}
       onHome={goHome}
       onDataAccess={() => router.push('/data-access' as Href)}
-      onAccountant={network ? () => router.push('/account/accountant' as Href) : undefined}
+      tier={{
+        state: tier.state,
+        confirming: tier.confirming,
+        busy: tier.busy,
+        done: tier.done,
+        error: tier.error,
+        onUpgrade: network ? () => router.push('/account/accountant' as Href) : undefined,
+        onAskDowngrade: tier.ask,
+        onCancelDowngrade: tier.cancel,
+        onDowngrade: () => void tier.downgrade(),
+        onRetry: tier.reload,
+      }}
     />
   );
 }

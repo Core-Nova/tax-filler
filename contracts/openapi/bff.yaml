@@ -2412,6 +2412,90 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/me/tier:
+    get:
+      tags: [account]
+      operationId: getAccountTier
+      summary: My account tier and upgrade request (AC02)
+      description: |
+        Passed on from identity-service `GET /v1/users/me/tier` (owner in person), read fresh (the `tier` in
+        `GET /api/v1/me` comes from the token and changes at the next refresh).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The tier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTier' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/me/tier/upgrade:
+    post:
+      tags: [account]
+      operationId: requestAccountantTier
+      summary: Ask to become an accountant (AC02)
+      description: |
+        Passed on to identity-service `POST /v1/users/me/tier/upgrade`: the accountant profile request, `pending` until
+        staff approve it (the tier stays `personal` until then). 409 `accountant_profile_locked` for a verified or a
+        staff-suspended profile. Values are trimmed; an empty registration number is sent as null. Nothing typed here is
+        logged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 120 }
+                registrationNumber: { type: [string, 'null'], maxLength: 40 }
+      responses:
+        '200':
+          description: The tier with the request as stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTier' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/me/tier/downgrade:
+    post:
+      tags: [account]
+      operationId: downgradeToPersonal
+      summary: Go back to a personal account (AC02)
+      description: |
+        Passed on to identity-service `POST /v1/users/me/tier/downgrade`. 409 `already_personal`,
+        `downgrade_blocked_active_grants` (clients' grants still run: end them first) or
+        `downgrade_blocked_firm_partner` (an active partner of a firm).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The tier after the downgrade
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTier' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/consents:
     get:
       tags: [account]
@@ -3444,6 +3528,18 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    AccountTier:
+      type: object
+      required: [tier, request, canDowngrade, downgradeBlockedBy]
+      properties:
+        tier: { type: string, enum: [personal, accountant] }
+        request:
+          description: The upgrade request (the accountant profile); null before the first one
+          oneOf: [{ $ref: '#/components/schemas/AccountantProfile' }, { type: 'null' }]
+        canDowngrade: { type: boolean }
+        downgradeBlockedBy:
+          type: [string, 'null']
+          enum: [downgrade_blocked_active_grants, downgrade_blocked_firm_partner, null]
     AccountantProfile:
       type: object
       description: identity `AccountantProfile` (N01)
@@ -3797,12 +3893,16 @@ components:
         invitations: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
     Me:
       type: object
-      required: [id, roles, via]
+      required: [id, roles, tier, via]
       properties:
         id: { type: string, format: uuid }
         roles:
           type: array
           items: { type: string }
+        tier:
+          type: string
+          enum: [personal, accountant]
+          description: "The account tier from the access token (AC02); personal when the token names none"
         via: { type: string, enum: [cookie, bearer] }
         csrfToken: { type: string, description: Cookie sessions only }
         sessionExpiresAt: { type: string, format: date-time, description: Cookie sessions only (absolute maximum) }

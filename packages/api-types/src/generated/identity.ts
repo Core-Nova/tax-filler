@@ -437,6 +437,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/tier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My account tier and the state of my upgrade request (AC02)
+         * @description The owner in person only. `tier` is `personal` (every new account) or `accountant` (exactly while the
+         *     accountant profile is verified and the account holds ACCOUNTANT). `canDowngrade` says whether going back to
+         *     personal is possible now; `downgradeBlockedBy` names why not for an accountant.
+         */
+        get: operations["getMyAccountTier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/tier/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to become an accountant (AC02)
+         * @description The upgrade request is the accountant profile submission (same rules as `POST /v1/users/me/accountant-profile`):
+         *     the profile becomes `pending` and the tier stays `personal` until staff approve it. A profile the person
+         *     suspended by going back to personal (`downgraded_by_user`) may be sent again; any other `verified` or
+         *     `suspended` profile is 409 `accountant_profile_locked`.
+         */
+        post: operations["requestAccountantTier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/tier/downgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to a personal account (AC02)
+         * @description Allowed only when no client grant held as accountant is still running (409 `downgrade_blocked_active_grants`;
+         *     the grants are not ended here: the accountant or the client ends them first) and the person is no active
+         *     partner of a firm (409 `downgrade_blocked_firm_partner`); a personal account is 409 `already_personal`. The
+         *     profile becomes `suspended` with reason `downgraded_by_user`, the ACCOUNTANT role goes and the tier becomes
+         *     `personal`; tokens show it from the next refresh. Staff downgrade with a reason through
+         *     `POST /v1/admin/accountants/{userId}/suspend`.
+         */
+        post: operations["downgradeToPersonal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -1593,7 +1663,7 @@ export interface paths {
          *     and not past its end, the caller's accountant profile is verified (else `accountant_not_verified`) and they still hold ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
          *     grant's delegate and recorded as a decision (`audit.decision.v1`). Answer: `access_token` (5 minutes, never past
          *     the grant's end), `issued_token_type`, `token_type`, `expires_in`; no refresh token. Claims: `sub` = client,
-         *     `act.sub` = accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
+         *     `act.sub` = accountant, `act.tier` = the accountant's tier (no top-level `tier`, AC02), `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
          *     `azp`, `amr` (the accountant's), `roles` = []. Refusal: 400 `invalid_grant` with the deny reason as
          *     `error_description` (`not_found`, `grant_expired`, `permission_missing`, `accountant_not_verified`) or `subject_token_invalid`; a lost
          *     decision record is 400 `temporarily_unavailable` with `audit_unavailable`.
@@ -2012,6 +2082,20 @@ export interface components {
             email: string;
             emailVerified: boolean;
             roles: components["schemas"]["Role"][];
+            tier: components["schemas"]["AccountTierName"];
+        };
+        /**
+         * @description The account tier (AC02); access tokens carry it as `tier`, an exchanged token as `act.tier`
+         * @enum {string}
+         */
+        AccountTierName: "personal" | "accountant";
+        AccountTier: {
+            tier: components["schemas"]["AccountTierName"];
+            /** @description The accountant profile (the upgrade request); null before the first one */
+            request: components["schemas"]["AccountantProfile"] | null;
+            canDowngrade: boolean;
+            /** @enum {string|null} */
+            downgradeBlockedBy: "downgrade_blocked_active_grants" | "downgrade_blocked_firm_partner" | null;
         };
         /**
          * @description Only `verified` goes with the ACCOUNTANT role
@@ -2019,10 +2103,10 @@ export interface components {
          */
         AccountantStatus: "pending" | "verified" | "rejected" | "suspended";
         /**
-         * @description Closed list (no free text). Staff may give registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user or other; migrated (V16 backfill), documents_ok (approval) and role_removed (role change) are set by the service.
+         * @description Closed list (no free text). Staff may give registration_not_found, identity_mismatch, not_an_accountant, incomplete, misconduct, requested_by_user or other; migrated (V16 backfill), documents_ok (approval) and role_removed (role change) are set by the service; downgraded_by_user when the person went back to a personal account (AC02).
          * @enum {string}
          */
-        AccountantDecisionReason: "migrated" | "documents_ok" | "registration_not_found" | "identity_mismatch" | "not_an_accountant" | "incomplete" | "misconduct" | "requested_by_user" | "role_removed" | "other";
+        AccountantDecisionReason: "migrated" | "documents_ok" | "registration_not_found" | "identity_mismatch" | "not_an_accountant" | "incomplete" | "misconduct" | "requested_by_user" | "role_removed" | "other" | "downgraded_by_user";
         AccountantApplication: {
             /** @description The name clients see */
             displayName: string;
@@ -3239,6 +3323,98 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `accountant_profile_locked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMyAccountTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    requestAccountantTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountantApplication"];
+            };
+        };
+        responses: {
+            /** @description The tier with the request as stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTier"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `accountant_profile_locked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    downgradeToPersonal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tier after the downgrade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `already_personal`, `downgrade_blocked_active_grants` or `downgrade_blocked_firm_partner` */
             409: {
                 headers: {
                     [name: string]: unknown;

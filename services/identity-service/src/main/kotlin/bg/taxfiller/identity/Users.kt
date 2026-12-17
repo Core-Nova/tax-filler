@@ -102,6 +102,15 @@ class UserRepository(
             .map { Role.valueOf(it) }
             .toSet()
 
+    /** The account tier code (AC02, V19): `personal` or `accountant`; null for an unknown account. */
+    fun tier(id: UUID): String? =
+        jdbc
+            .sql("select tier from app_user where id = ?")
+            .param(id)
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
+
     fun grantRole(
         id: UUID,
         role: Role,

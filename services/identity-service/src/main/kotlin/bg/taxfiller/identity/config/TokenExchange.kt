@@ -1,6 +1,8 @@
 package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.model.AccountTier
+import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.service.DelegatedTokenService
 import bg.taxfiller.identity.service.ExchangeOutcome
 import bg.taxfiller.security.TokenClaims
@@ -93,13 +95,15 @@ class TokenExchangeTools(
     val encoder: JwtEncoder,
     val authorizations: OAuth2AuthorizationService,
     val clock: Clock,
+    /** The acting person's account tier for `act.tier` (AC02). */
+    val tiers: AccountTierRepository,
 )
 
 /**
  * The delegation token exchange (N04). Checks the calling client (it must be registered for token exchange), the
  * presented access token (signature, life, still in the authorization store, issued to this same client, a person's
  * own token without `act`), then asks [DelegatedTokenService]. On success it signs a short access token: `sub` = the
- * client, `act.sub` = the accountant, `scope` = the grant's scopes (or the asked subset), `delegation_id`, `tax_years`,
+ * client, `act.sub` = the accountant (and `act.tier`, their account tier, AC02), `scope` = the grant's scopes (or the asked subset), `delegation_id`, `tax_years`,
  * `countries`, `grant_exp`; no refresh token, no session. A refusal is `invalid_grant` with the deny reason as
  * `error_description`; a lost decision record is `temporarily_unavailable` (`audit_unavailable`).
  */
@@ -171,7 +175,7 @@ class DelegationExchangeProvider(
                 .expiresAt(expires)
                 .id(UUID.randomUUID().toString())
                 .claim("azp", clientId)
-                .claim("act", mapOf("sub" to accountant.sub))
+                .claim("act", mapOf("sub" to accountant.sub, AccountTier.CLAIM to actorTier(accountant)))
                 .claim("scope", issued.scopes.sorted())
                 .claim("roles", emptyList<String>())
                 .claim("amr", accountant.amr.sorted())
@@ -183,6 +187,14 @@ class DelegationExchangeProvider(
         val jwt = tools.encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
         return OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, jwt.tokenValue, now, expires, issued.scopes)
     }
+
+    /**
+     * The acting person's tier, in `act` (AC02). The exchanged token has no `tier` of its own: its `sub` is the client,
+     * and a client's tier must never make an accountant feature available under their token, nor the accountant's tier a
+     * client's account look like an accountant's.
+     */
+    private fun actorTier(accountant: Subject.Person): String =
+        runCatching { UUID.fromString(accountant.sub) }.getOrNull()?.let { tools.tiers.tierOf(it).code } ?: AccountTier.PERSONAL.code
 
     private fun error(
         code: String,

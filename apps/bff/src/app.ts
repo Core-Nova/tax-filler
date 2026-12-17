@@ -41,6 +41,7 @@ import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
+import { tierOf } from './services/tierClaims.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
 
 declare module 'fastify' {
@@ -443,10 +444,12 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
 
   app.get('/api/v1/me', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-    const { userId, roles, via, session } = req.auth;
+    const { userId, roles, via, session, token } = req.auth;
     return {
       id: userId,
       roles,
+      // the account tier from the token (AC02); GET /api/v1/me/tier reads it fresh from identity
+      tier: tierOf(token),
       via,
       // the browser sends this back in the x-csrf-token header on changing requests
       csrfToken: session?.csrfToken,
