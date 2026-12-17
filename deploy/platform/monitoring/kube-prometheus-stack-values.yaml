@@ -1,49 +1,220 @@
-# NOT INSTALLED (waits for more disk, item Y02). Small-footprint values for the kube-prometheus-stack chart:
-#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack -n monitoring \
-#     --create-namespace -f deploy/platform/monitoring/kube-prometheus-stack-values.yaml
-# Not rendered or validated yet: helm is not installed in the VM and the chart is large.
-# Grafana at https://grafana.taxfiller.localhost (TLS from the local CA through the ingress annotation).
+# Y12: slim kube-prometheus-stack for one k3s node with about 15 GB of memory shared with the application stack.
+# Chart 96.6.0 (pinned by SHA-256 in scripts/vm-k8s-monitoring.sh), installed by the owner:
+#   pnpm vm vm-k8s-monitoring.sh          (never by Argo CD; nothing installs it by itself)
+# Checked offline by `pnpm vm vm-monitoring-check.sh` (helm template, kubeconform, promtool, Kyverno CLI).
+# Grafana at https://grafana.taxfiller.localhost (TLS from the local CA through the ingress annotation); the admin
+# password is the Secret monitoring/grafana-admin, made by the install script from the git-ignored
+# deploy/platform/monitoring/grafana-admin.env.
+# Left out on purpose: Alertmanager (nobody to page; alerts are read in Grafana and Prometheus), node-exporter (needs
+# hostNetwork and hostPath, so a privileged namespace; node pressure comes from kube-state-metrics and cAdvisor),
+# the admission webhook (patch jobs and certificates for no gain on one node), the control-plane scrapes that k3s does not
+# expose, and Grafana's own test and chown jobs. Every container has requests and a memory limit, runs non-root with a
+# read-only root file system (the Kyverno policies of Y11 are checked against this render).
 fullnameOverride: monitoring
+
 defaultRules:
   create: true
-  rules: { etcd: false, kubeSchedulerAlerting: false, kubeControllerManager: false }
-alertmanager:
-  enabled: false
+  # only the groups that answer a question of ours: pods and deployments, volumes, resources, the stack itself
+  rules:
+    alertmanager: false
+    etcd: false
+    configReloaders: false
+    general: true
+    k8sContainerCpuUsageSecondsTotal: false
+    k8sContainerMemoryCache: false
+    k8sContainerMemoryRss: false
+    k8sContainerMemorySwap: false
+    k8sContainerResource: false
+    k8sContainerMemoryWorkingSetBytes: false
+    k8sPodOwner: true
+    kubeApiserverAvailability: false
+    kubeApiserverBurnrate: false
+    kubeApiserverHistogram: false
+    kubeApiserverSlos: false
+    kubeControllerManager: false
+    kubelet: true
+    kubeProxy: false
+    kubePrometheusGeneral: true
+    kubePrometheusNodeRecording: false
+    kubernetesApps: true
+    kubernetesResources: true
+    kubernetesStorage: true
+    kubernetesSystem: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeStateMetrics: true
+    network: false
+    node: false
+    nodeExporterAlerting: false
+    nodeExporterRecording: false
+    prometheus: true
+    prometheusOperator: true
+    windows: false
+
+alertmanager: { enabled: false }
+nodeExporter: { enabled: false }
+prometheus-node-exporter: { enabled: false }
+windowsMonitoring: { enabled: false }
+kubeApiServer: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }
+coreDns: { enabled: false }
+kubeDns: { enabled: false }
+# kubelet with its cAdvisor and volume stats: container memory, restarts and PVC usage come from here
+kubelet: { enabled: true }
+
+prometheusOperator:
+  admissionWebhooks: { enabled: false }
+  tls: { enabled: false }
+  priorityClassName: taxfiller-platform
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 160Mi }
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile: { type: RuntimeDefault }
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+  # watch only the namespaces whose monitors and rules we ship (lower memory than all namespaces)
+  denyNamespaces: []
+  prometheusConfigReloader:
+    resources:
+      requests: { cpu: 10m, memory: 16Mi }
+      limits: { memory: 48Mi }
+  serviceMonitor: { selfMonitor: false }
+
 prometheus:
+  serviceMonitor: { selfMonitor: false }
   prometheusSpec:
+    # pick up every ServiceMonitor, PodMonitor and PrometheusRule, not only the ones with the Helm release label
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeInterval: 30s
+    evaluationInterval: 30s
     retention: 3d
     retentionSize: 3GB
+    walCompression: true
     priorityClassName: taxfiller-platform
     resources:
       requests: { cpu: 100m, memory: 400Mi }
       limits: { memory: 800Mi }
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 2000
+      fsGroup: 2000
+      seccompProfile: { type: RuntimeDefault }
+    containers:
+      - name: prometheus
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+      - name: config-reloader
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
     storageSpec:
       volumeClaimTemplate:
         spec:
           storageClassName: local-path
           accessModes: [ReadWriteOnce]
           resources: { requests: { storage: 4Gi } }
+
 grafana:
+  enabled: true
+  fullnameOverride: grafana
   priorityClassName: taxfiller-platform
+  defaultDashboardsEnabled: false # ours (deploy/platform/monitoring/dashboards) replace the 30 stock ones
+  defaultDashboardsTimezone: Europe/Sofia
+  testFramework: { enabled: false }
+  assertNoLeakedSecrets: false
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 256Mi }
-  persistence: { enabled: true, storageClassName: local-path, size: 1Gi }
+  persistence: { enabled: true, type: pvc, storageClassName: local-path, size: 1Gi }
+  initChownData: { enabled: false } # runs as root; the pod's fsGroup does the job
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 472
+    runAsGroup: 472
+    fsGroup: 472
+    seccompProfile: { type: RuntimeDefault }
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+  grafana.ini:
+    server:
+      root_url: https://grafana.taxfiller.localhost
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+      check_for_plugin_updates: false
+    users: { allow_sign_up: false }
+    auth.anonymous: { enabled: false }
+    security: { cookie_secure: true, cookie_samesite: lax }
+    unified_alerting: { enabled: true }
+  sidecar:
+    resources:
+      requests: { cpu: 10m, memory: 48Mi }
+      limits: { memory: 128Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: { drop: [ALL] }
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: '1'
+      searchNamespace: monitoring
+      folderAnnotation: grafana_folder
+      provider: { foldersFromFilesStructure: true, allowUiUpdates: false }
+    datasources:
+      enabled: true
+      defaultDatasourceEnabled: true
   ingress:
     enabled: true
     ingressClassName: nginx
     hosts: [grafana.taxfiller.localhost]
-    annotations: { cert-manager.io/cluster-issuer: taxfiller-ca }
+    path: /
+    annotations:
+      cert-manager.io/cluster-issuer: taxfiller-ca
+      nginx.ingress.kubernetes.io/ssl-redirect: 'true'
     tls:
       - secretName: grafana-tls
         hosts: [grafana.taxfiller.localhost]
+
 kube-state-metrics:
-  resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
-prometheus-node-exporter:
-  resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
-# k3s runs these inside one process; their scrape endpoints do not exist
-kubeEtcd: { enabled: false }
-kubeScheduler: { enabled: false }
-kubeControllerManager: { enabled: false }
-kubeProxy: { enabled: false }
+  priorityClassName: taxfiller-platform
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  securityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    fsGroup: 65534
+    seccompProfile: { type: RuntimeDefault }
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+  # the labels the dashboards and alerts group by
+  metricLabelsAllowlist:
+    - pods=[app]
+    - deployments=[app]

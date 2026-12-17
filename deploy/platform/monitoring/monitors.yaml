@@ -1,0 +1,102 @@
+# What Prometheus scrapes of ours (Y12). Selectors cover the namespaces of every environment; a target that does not
+# exist (an environment that is parked, a service that does not expose metrics yet) is simply absent or `up == 0`.
+# The alerts do NOT depend on `up` for "service down" (they use kube-state-metrics), so a service without a metrics
+# endpoint is not reported as down by a failed scrape. Missing endpoints today: see README "Services without metrics".
+#
+# Spring Boot services (Kotlin): needs management.endpoints.web.exposure.include=health,info,prometheus and
+# io.micrometer:micrometer-registry-prometheus in the service (not there yet), the path open to the monitoring namespace
+# only (security filter and NetworkPolicy), see README.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: taxfiller-spring-services
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - admin-service
+          - audit-service
+          - billing-service
+          - compliance-service
+          - conversation-service
+          - filing-service
+          - identity-service
+          - insights-service
+          - notification-service
+          - practice-service
+          - submission-service
+          - tax-engine
+          - work-service
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - { sourceLabels: [__meta_kubernetes_service_label_app], targetLabel: service }
+        - { sourceLabels: [__meta_kubernetes_namespace], targetLabel: environment }
+---
+# The BFF (Node): no metrics endpoint yet; when it gets one on /metrics of its HTTP port this picks it up.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: taxfiller-bff
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+  selector:
+    matchLabels: { app: bff }
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - { sourceLabels: [__meta_kubernetes_service_label_app], targetLabel: service }
+        - { sourceLabels: [__meta_kubernetes_namespace], targetLabel: environment }
+---
+# Scan workers (document-service, CY14): /metrics on 9102 serves docscan_scan_pending{country}. No Service, so a PodMonitor.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: taxfiller-document-workers
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+  selector:
+    matchExpressions:
+      - { key: taxfiller.io/scan-country, operator: Exists }
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      relabelings:
+        - { sourceLabels: [__meta_kubernetes_pod_label_app], targetLabel: service }
+        - { sourceLabels: [__meta_kubernetes_namespace], targetLabel: environment }
+---
+# cert-manager: certmanager_certificate_expiration_timestamp_seconds, for the certificate alerts.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cert-manager
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [cert-manager]
+  selector:
+    matchLabels: { app.kubernetes.io/name: cert-manager, app.kubernetes.io/component: controller }
+  podMetricsEndpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 60s

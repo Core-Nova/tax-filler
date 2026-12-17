@@ -399,14 +399,36 @@ No alerting is running: Prometheus, Alertmanager (disabled in the values), Grafa
 - Security scanning: `pnpm scan:deps`, `pnpm scan:images`, `pnpm scan:secrets` (CI also nightly at 03:17 UTC, in
   `.github/workflows/security-nightly.yml`; **unverified** that it runs anywhere while nothing is pushed).
 - Application signals other than logs: audit events (`audit.decision.v1`, [contracts/events/audit.md](../../contracts/events/audit.md))
-  and flags (admin panel `admin.<env host>`). A dashboard or alert on them does not exist.
+  and flags (admin panel `admin.<env host>`). A dashboard or alert on them does not exist (the Y12 stack watches infrastructure and service metrics, not these).
 
-### 6.2 What Y12 and Y13 will add
+### 6.2 Prometheus and Grafana (Y12; after the owner installs them)
 
-The design-document items Y09 to Y13 cover the monitoring install; this repository only records that the values exist. Their
-exact scope (Y12, Y13) is **unverified** here: take it from the "UI · To-do" tab. Expected from the values files: Prometheus
-(3-day retention, default Kubernetes rules, no Alertmanager), Grafana at https://grafana.taxfiller.localhost, Loki with 72 h
-retention. Until they are installed, "alert" means someone running the checks above.
+[deploy/platform/monitoring/README.md](../../deploy/platform/monitoring/README.md) has install, memory estimate, checks and the list of
+services that export no metrics yet. Grafana: https://grafana.taxfiller.localhost (credentials in the git-ignored
+`deploy/platform/monitoring/grafana-admin.env`); open "Platform overview" first, then "Service · <name>". There is no
+Alertmanager: firing alerts are read in Grafana (Alerting) or in Prometheus
+(`kubectl -n monitoring port-forward svc/monitoring-prometheus 9090`, Alerts). Retention is 3 days. The chart's own rules
+(`KubePodCrashLooping`, `KubePersistentVolumeFillingUp`, `Watchdog`, ...) fire as well; `Watchdog` always fires and proves the
+rule engine works.
+
+| Alert                                                                   | Fires when                                                                                       | First check                                                                                                               |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `TaxfillerServiceDown` (critical)                                       | a Deployment wants pods and has none available for 5 min                                         | `kubectl -n <ns> get pods`, `describe pod`, `logs --previous`; section 6.3                                                |
+| `TaxfillerStatefulSetDown` (critical)                                   | a StatefulSet in our namespaces has no ready pod for 5 min                                       | same; for data stores see section 4 before any restore                                                                    |
+| `TaxfillerPodRestartingOften` (warning)                                 | 3 or more container restarts in 30 min                                                           | OOMKilled in `describe pod`, a failing probe, logs `--previous`                                                           |
+| `TaxfillerContainerNearMemoryLimit` (warning)                           | memory working set above 90% of the limit for 10 min                                             | `pnpm k8s:mem`; raise the limit in `scripts/k8s-gen-overlays.mjs` or find the leak                                        |
+| `TaxfillerNodePressure` (critical)                                      | the node reports memory, disk or PID pressure for 5 min                                          | `pnpm k8s:mem`, `pnpm k8s:park <env>`, free space on drive C:                                                             |
+| `TaxfillerHigh5xxRate` (warning)                                        | more than 5% of a service's requests fail with 5xx for 10 min                                    | logs of the service and the ones it calls; **waits for** `/actuator/prometheus` on the service                            |
+| `TaxfillerHighLatencyP95` (warning)                                     | p95 above 1.5 s for 10 min (at least 0.1 request/s)                                              | slow endpoint panel of the service dashboard, its database; **waits for** metrics with histograms                         |
+| `TaxfillerPvcFillingUp` / `TaxfillerPvcAlmostFull`                      | a volume under 15% free for 15 min (warning) / under 5% for 5 min (critical)                     | which claim; back up (section 4); local-path cannot be resized in place                                                   |
+| `TaxfillerCertificateExpiringSoon` / `...ExpiresInDays` / `...NotReady` | a certificate expires in under 14 days (warning) / 3 days (critical), or is not ready for 15 min | `kubectl describe certificate`, issuer `taxfiller-ca`, cert-manager logs                                                  |
+| `TaxfillerBackupJobFailed` / `TaxfillerBackupStale`                     | a Job named `*backup*` failed / no successful `*backup*` CronJob run in 36 h                     | `kubectl logs job/<name>`; **waits for** the backup CronJob of P11 (today backups run by hand, section 4)                 |
+| `TaxfillerClamdDown` (critical)                                         | the `clamav` Deployment has no available pod for 3 min                                           | uploads answer 503 `malware_scan_unavailable`; `describe pod -l app=clamav` (a signature reload under a minute is normal) |
+| `TaxfillerDeadLetterDeliveries` (warning)                               | `notification_delivery_dead_total` grew in 15 min                                                | provider status, the dead rows (AF22); **waits for** that counter in notification-service                                 |
+| `TaxfillerScanQueueBacklog` (warning)                                   | more than 50 document scans pending for 15 min                                                   | `kubectl -n <ns> logs deploy/document-worker-bg`, NATS                                                                    |
+
+An alert marked "waits for" has no data until the service exports the metric, so it stays silent: silence there is not proof
+of health. The "service down", restart, memory, node, volume, certificate and clamd alerts do not depend on service metrics.
 
 ### 6.3 Symptoms and first checks
 

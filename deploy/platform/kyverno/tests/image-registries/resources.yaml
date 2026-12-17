@@ -183,7 +183,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: quay.io/prometheus/prometheus:v3.0.0
+      image: quay.io/example/other-image:v3.0.0
       resources:
         requests:
           cpu: 10m
@@ -205,7 +205,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: quay.io/prometheus/prometheus:v3.0.0
+      image: quay.io/example/other-image:v3.0.0
       resources:
         requests:
           cpu: 10m

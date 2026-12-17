@@ -1,0 +1,174 @@
+# Alert rules of ours (Y12). The Kubernetes basics (KubePodCrashLooping, KubePersistentVolumeFillingUp, Watchdog, ...)
+# come from the chart's default rules (values: defaultRules). No Alertmanager: firing alerts are read in Prometheus
+# (https://grafana.taxfiller.localhost, Alerting, or `kubectl -n monitoring port-forward svc/monitoring-prometheus 9090`);
+# docs/operations/runbook.md section 6 lists them with the first check for each.
+# `ours` below = namespaces taxfiller, taxfiller-{dev,staging,prod} and their -data namespaces.
+# Alerts marked "waits for" give no signal until the named metric exists; they do not fire falsely (no data = no alert).
+# Unit tests: tests/rules.test.yaml (`pnpm vm vm-monitoring-check.sh`).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: taxfiller-alerts
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  groups:
+    - name: taxfiller.availability
+      rules:
+        - alert: TaxfillerServiceDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} == 0
+            and on (namespace, deployment)
+            kube_deployment_spec_replicas{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} > 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ $labels.deployment }} has no available pod in {{ $labels.namespace }}'
+            description: 'Deployment {{ $labels.deployment }} wants replicas but none is ready for 5 minutes.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerStatefulSetDown
+          expr: |
+            kube_statefulset_status_replicas_ready{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} == 0
+            and on (namespace, statefulset)
+            kube_statefulset_replicas{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} > 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ $labels.statefulset }} has no ready pod in {{ $labels.namespace }}'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerPodRestartingOften
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"}[30m]) >= 3
+          for: 1m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.pod }} ({{ $labels.container }}) restarted {{ $value | humanize }} times in 30 minutes'
+            description: 'Look for OOMKilled (kubectl describe pod) or a failing probe; logs with --previous.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerContainerNearMemoryLimit
+          expr: |
+            max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?", container!="", container!="POD"})
+            / on (namespace, pod, container)
+            max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory", namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"})
+            > 0.9
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.pod }} ({{ $labels.container }}) uses over 90% of its memory limit'
+            description: 'An OOM kill is next. Raise the limit in scripts/k8s-gen-overlays.mjs or find the leak.'
+        - alert: TaxfillerNodePressure
+          expr: kube_node_status_condition{condition=~"MemoryPressure|DiskPressure|PIDPressure", status="true"} == 1
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: 'Node {{ $labels.node }} reports {{ $labels.condition }}'
+            description: 'pnpm k8s:mem, pnpm k8s:park <env> for an environment you do not need, check the free space of drive C:.'
+    - name: taxfiller.red
+      rules:
+        # Spring Boot services; waits for micrometer-registry-prometheus and /actuator/prometheus (README).
+        - alert: TaxfillerHigh5xxRate
+          expr: |
+            (
+              sum by (environment, service) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+              / sum by (environment, service) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m]))
+            ) > 0.05
+            and sum by (environment, service) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.environment }}): {{ $value | humanizePercentage }} of requests fail with 5xx'
+            description: 'Logs of the service, then the ones it calls. No personal data is in the logs by rule.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        # Needs management.metrics.distribution.percentiles-histogram.http.server.requests=true (buckets).
+        - alert: TaxfillerHighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, environment, service) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m]))
+            ) > 1.5
+            and sum by (environment, service) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.environment }}): p95 latency {{ $value | humanizeDuration }}'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+    - name: taxfiller.storage-and-certificates
+      rules:
+        - alert: TaxfillerPvcFillingUp
+          expr: |
+            kubelet_volume_stats_available_bytes{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?|monitoring|gitea"}
+            / kubelet_volume_stats_capacity_bytes{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?|monitoring|gitea"} < 0.15
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Volume {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} is {{ $value | humanizePercentage }} free'
+            description: 'Expand the claim (local-path does not resize: restore into a larger one) or clean up. Back up first (runbook section 4).'
+        - alert: TaxfillerPvcAlmostFull
+          expr: |
+            kubelet_volume_stats_available_bytes{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?|monitoring|gitea"}
+            / kubelet_volume_stats_capacity_bytes{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?|monitoring|gitea"} < 0.05
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: 'Volume {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} has under 5% free'
+        - alert: TaxfillerCertificateExpiringSoon
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 86400
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Certificate {{ $labels.name }} ({{ $labels.namespace }}) expires in {{ $value | humanizeDuration }}'
+            description: 'cert-manager renews at two thirds of the lifetime; if it did not, read kubectl describe certificate and the issuer taxfiller-ca.'
+        - alert: TaxfillerCertificateExpiresInDays
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 3 * 86400
+          for: 10m
+          labels: { severity: critical }
+          annotations:
+            summary: 'Certificate {{ $labels.name }} ({{ $labels.namespace }}) expires within 3 days'
+        - alert: TaxfillerCertificateNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Certificate {{ $labels.name }} ({{ $labels.namespace }}) is not ready'
+    - name: taxfiller.jobs-and-dependencies
+      rules:
+        # Waits for the backup CronJob of P11 (name containing "backup"); today backups are run by hand (runbook section 4).
+        - alert: TaxfillerBackupJobFailed
+          expr: kube_job_status_failed{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?", job_name=~".*backup.*"} > 0
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: 'Backup job {{ $labels.job_name }} failed in {{ $labels.namespace }}'
+            description: 'kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name }}; the last good backup is the one to restore from.'
+        - alert: TaxfillerBackupStale
+          expr: time() - kube_cronjob_status_last_successful_time{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?", cronjob=~".*backup.*"} > 36 * 3600
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'No successful run of {{ $labels.cronjob }} in {{ $labels.namespace }} for over 36 hours'
+        # ClamAV has no exporter: its Deployment is the signal (document-service answers 503 malware_scan_unavailable
+        # while clamd is down, so uploads stop).
+        - alert: TaxfillerClamdDown
+          expr: |
+            kube_deployment_status_replicas_available{deployment="clamav", namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} == 0
+            and on (namespace, deployment)
+            kube_deployment_spec_replicas{deployment="clamav", namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} > 0
+          for: 3m
+          labels: { severity: critical }
+          annotations:
+            summary: 'clamd is down in {{ $labels.namespace }}: uploads are refused (malware_scan_unavailable)'
+            description: 'kubectl -n {{ $labels.namespace }} describe pod -l app=clamav; the signatures reload pauses scans for under a minute, longer than that is a fault.'
+        # Waits for a counter in notification-service (micrometer name notification.delivery.dead) that does not exist yet.
+        - alert: TaxfillerDeadLetterDeliveries
+          expr: increase(notification_delivery_dead_total[15m]) > 0
+          for: 1m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $value | humanize }} notification(s) reached the dead letter in {{ $labels.environment }}'
+            description: 'Delivery retries are exhausted (AF22). Check the provider and the dead rows; fix, then replay.'
+        - alert: TaxfillerScanQueueBacklog
+          expr: sum by (environment, country) (docscan_scan_pending) > 50
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $value | humanize }} document scans wait in {{ $labels.environment }} ({{ $labels.country }})'
+            description: 'The scan worker is slow or down: kubectl -n {{ $labels.environment }} logs deploy/document-worker-bg.'

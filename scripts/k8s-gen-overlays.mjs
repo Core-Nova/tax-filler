@@ -631,10 +631,10 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
 // namespace: each source in deploy/platform/kyverno/policy-src becomes an Audit policy for the namespaces that only
 // report and a policy named <name>-enforce (Deny) for the namespaces of the environments with `policyMode: 'Enforce'`.
 // A source with the marker "# @@AUDIT_ONLY@@" (image signatures) stays Audit for all of them. local-vm (namespaces
-// taxfiller, taxfiller-data) is not in ENVS, and gitea and headlamp are platform pieces we own: both only report.
+// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp and monitoring (Y12) are platform pieces we own: they only report.
 // Output: deploy/platform/kyverno/policies (generated, do not edit).
 const KYVERNO_DIR = 'deploy/platform/kyverno';
-const KYVERNO_EXTRA_AUDIT = ['taxfiller', 'taxfiller-data', 'gitea', 'headlamp'];
+const KYVERNO_EXTRA_AUDIT = ['taxfiller', 'taxfiller-data', 'gitea', 'headlamp', 'monitoring'];
 
 const envNamespaces = (n) => [`taxfiller-${n}`, `taxfiller-${n}-data`];
 

@@ -21,7 +21,7 @@ spec:
   matchConstraints:
     namespaceSelector:
       matchExpressions:
-        - { key: kubernetes.io/metadata.name, operator: In, values: [taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp] }
+        - { key: kubernetes.io/metadata.name, operator: In, values: [taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring] }
     resourceRules:
       - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
   variables:
@@ -30,7 +30,9 @@ spec:
     - name: allowed
       expression: >-
         ['localhost:5000/taxfiller/', 'clamav/clamav:', 'chrislusf/seaweedfs:', 'redis:', 'postgres:', 'nats:',
-        'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:']
+        'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:', 'docker.io/grafana/grafana:',
+        'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
+        'registry.k8s.io/kube-state-metrics/kube-state-metrics:']
     - name: foreign
       expression: 'variables.containers.filter(c, !variables.allowed.exists(p, c.image.startsWith(p)))'
   validations:
@@ -71,7 +73,9 @@ spec:
     - name: allowed
       expression: >-
         ['localhost:5000/taxfiller/', 'clamav/clamav:', 'chrislusf/seaweedfs:', 'redis:', 'postgres:', 'nats:',
-        'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:']
+        'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:', 'docker.io/grafana/grafana:',
+        'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
+        'registry.k8s.io/kube-state-metrics/kube-state-metrics:']
     - name: foreign
       expression: 'variables.containers.filter(c, !variables.allowed.exists(p, c.image.startsWith(p)))'
   validations:

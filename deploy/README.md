@@ -15,7 +15,7 @@ deploy/k8s/releases/          optional prod.json: image digests pinned in prod o
 deploy/platform/gitea         local Git server        https://git.taxfiller.localhost
 deploy/platform/headlamp      cluster web UI          https://headlamp.taxfiller.localhost
 deploy/platform/priorityclasses   cluster-wide priorities (applied by script, not by Argo CD)
-deploy/platform/monitoring    values for Prometheus/Grafana and Loki: written, NOT installed (disk)
+deploy/platform/monitoring    Prometheus, Grafana (grafana.taxfiller.localhost), monitors, alerts, dashboards (Y12): written and checked offline, NOT installed; Loki values (Y13)
 deploy/platform/kyverno       admission policies (signed images, no latest, limits, non-root, read-only root): written and tested, NOT installed
 deploy/argocd/install         Argo CD v3.6.1, non-HA, no dex, no notifications   https://argocd.taxfiller.localhost
 deploy/argocd/apps            AppProject "taxfiller" and the ApplicationSet that creates the six Applications
@@ -170,7 +170,7 @@ Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source
 
 The VM disk file lives on drive C:. Check free space (`(Get-PSDrive C).Free/1GB`) before pulling images;
 the platform scripts stop under 3 GB. Not installed (values or manifests only, Y02): kube-prometheus-stack,
-Loki, CloudNativePG, Tempo (Kyverno: policies and install script written, see below). `deploy/platform/monitoring/` holds values for the first two.
+Loki, CloudNativePG, Tempo (Kyverno and monitoring: manifests and install scripts written, see below and `deploy/platform/monitoring/README.md`).
 
 ## Kyverno policies (Y11)
 
