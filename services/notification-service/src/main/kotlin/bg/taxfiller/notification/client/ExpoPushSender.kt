@@ -14,7 +14,7 @@ fun interface ExpoTransport {
     fun post(body: String): Pair<Int, String>
 }
 
-/** POST to `https://exp.host/--/api/v2/push/send`; the access token (`EXPO_ACCESS_TOKEN`) is optional, never logged. */
+/** POST to Expo's push API (`.../push/send`, and `.../push/getReceipts` for receipts); the access token (`EXPO_ACCESS_TOKEN`) is optional, never logged. */
 class HttpExpoTransport(
     private val url: String,
     private val accessToken: String,
@@ -39,51 +39,88 @@ class HttpExpoTransport(
     }
 }
 
+/** What Expo's receipts endpoint is derived from: the same host and path as the send URL, `send` replaced by `getReceipts`. */
+fun expoReceiptsUrl(sendUrl: String): String = sendUrl.removeSuffix("/send") + "/getReceipts"
+
 /** A push the provider did not take (HTTP error or no device reached). Carries no token and no provider text. */
 class PushProviderException(
     code: String,
 ) : RuntimeException(code)
 
 /**
- * Expo push for the React Native app: one message per device token, title and body from the catalogue and data with
- * the key and the app path. Devices Expo reports as `DeviceNotRegistered` come back as rejected so they are removed.
+ * Expo push for the React Native app: one message per device token (at most 100 per request, Expo's limit), title and
+ * body from the catalogue and data with the key and the app path. Devices Expo reports as `DeviceNotRegistered` come
+ * back as rejected so they are removed; the ticket of each accepted message is returned for the receipts check. An HTTP
+ * error (429 included) throws, so the delivery is retried with the usual backoff.
  */
 class ExpoPushSender(
     private val transport: ExpoTransport,
     private val json: ObjectMapper,
 ) : PushSender {
     override fun send(message: PushMessage): PushResult {
-        val body =
-            json.writeValueAsString(
-                message.tokens.map {
-                    mapOf("to" to it, "title" to message.title, "body" to message.body, "data" to message.data, "sound" to "default")
-                },
-            )
-        val (status, raw) = transport.post(body)
-        if (status !in HTTP_OK) throw PushProviderException("expo_http_$status")
-        val tickets = json.readTree(raw).path("data")
-        return result(message.tokens, tickets)
+        val rejected = mutableSetOf<String>()
+        val tickets = linkedMapOf<String, String>()
+        message.tokens.chunked(MAX_PER_REQUEST).forEach { chunk ->
+            val body = json.writeValueAsString(chunk.map { payload(it, message) })
+            val (status, raw) = transport.post(body)
+            if (status !in HTTP_OK) throw PushProviderException("expo_http_$status")
+            collect(chunk, json.readTree(raw).path("data"), tickets, rejected)
+        }
+        return PushResult(tickets.isNotEmpty(), tickets.values.firstOrNull(), rejected, tickets)
     }
 
-    private fun result(
-        tokens: List<String>,
-        tickets: JsonNode,
-    ): PushResult {
-        val rejected = mutableSetOf<String>()
-        var firstId: String? = null
-        tokens.forEachIndexed { index, token ->
-            val ticket = tickets.path(index)
-            if (ticket.path("status").asText() == "ok") {
-                firstId = firstId ?: ticket.path("id").asText(null)
+    private fun payload(
+        token: String,
+        message: PushMessage,
+    ) = mapOf("to" to token, "title" to message.title, "body" to message.body, "data" to message.data, "sound" to "default")
+
+    private fun collect(
+        chunk: List<String>,
+        answers: JsonNode,
+        tickets: MutableMap<String, String>,
+        rejected: MutableSet<String>,
+    ) {
+        chunk.forEachIndexed { index, token ->
+            val ticket = answers.path(index)
+            val id = ticket.path("id").asText(null)
+            if (ticket.path("status").asText() == "ok" && id != null) {
+                tickets[token] = id
             } else if (ticket.path("details").path("error").asText() == DEVICE_GONE) {
                 rejected += token
             }
         }
-        return PushResult(firstId != null, firstId, rejected)
     }
 
     private companion object {
         val HTTP_OK = 200..299
         const val DEVICE_GONE = "DeviceNotRegistered"
+        const val MAX_PER_REQUEST = 100
+    }
+}
+
+/**
+ * Expo's receipts: `POST getReceipts {ids}` answers `{data: {<ticketId>: {status, details: {error}}}}`. A ticket that is
+ * not in the answer (not ready yet) is simply absent from the result. Codes only; no token, no provider text.
+ */
+class ExpoPushReceipts(
+    private val transport: ExpoTransport,
+    private val json: ObjectMapper,
+) : PushReceipts {
+    override fun fetch(ticketIds: List<String>): Map<String, PushReceipt> {
+        val out = mutableMapOf<String, PushReceipt>()
+        ticketIds.chunked(MAX_PER_REQUEST).forEach { chunk ->
+            val (status, raw) = transport.post(json.writeValueAsString(mapOf("ids" to chunk)))
+            if (status !in HTTP_OK) throw PushProviderException("expo_http_$status")
+            json.readTree(raw).path("data").properties().forEach { (id, receipt) ->
+                val ok = receipt.path("status").asText() == "ok"
+                out[id] = PushReceipt(ok, if (ok) null else receipt.path("details").path("error").asText("unknown"))
+            }
+        }
+        return out
+    }
+
+    private companion object {
+        val HTTP_OK = 200..299
+        const val MAX_PER_REQUEST = 1000
     }
 }

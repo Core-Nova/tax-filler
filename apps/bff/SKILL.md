@@ -25,7 +25,7 @@ for each downstream service, Redis for web sessions. Shares a workspace with
 - Aggregate downstream calls in parallel; map errors to a small, stable set.
 - Web: run the OIDC code flow, keep tokens server-side, issue an HTTP-only,
   Secure, SameSite=Lax session cookie; CSRF token on state-changing requests.
-- Mobile: accept bearer tokens issued directly to the app.
+- Mobile: accept bearer tokens issued directly to the app (G10, section "Phone app: bearer tokens").
 - Accountant context: exchange the accountant's token for an acting token for
   the selected client and use it downstream (see identity-service skill).
 - Upload orchestration: obtain pre-signed URLs; never proxy file bytes.
@@ -178,6 +178,28 @@ renews an access token (within 60 s of expiry) exactly once per session, through
 - Only the lock holder decides a session is dead (it deletes the entry); waiters then read nothing and
   answer 401. Callers must continue with the session the refresher returns, not the one they read.
 - Without Redis (tests, dev) only the in-process part runs. No token is logged.
+
+## Phone app: bearer tokens (G10)
+
+Decision (2026-12-17): the phone app signs in **directly at identity** as the public client `taxfiller-mobile`
+(authorization code with PKCE S256 in the system browser, `taxfiller://auth/callback`), keeps the refresh token in the
+platform keystore and calls this BFF with `Authorization: Bearer <access token>`. The BFF does not broker the phone's
+sign-in: it has no session for it, so nothing in Redis, no cookie and no CSRF token; renewing and revoking are the app's
+(identity rotates the refresh token and ends the session on reuse, D10). Brokering was rejected because the BFF would
+then have to hand the phone a long-lived secret of its own (a session id in the keystore), which is the same exposure as
+the refresh token with one more component to steal it from and no standard revocation.
+
+- `bearerPolicy.ts`, used by the authentication hook in `app.ts`: a verified token is taken only when its `azp` is in
+  `BEARER_CLIENT_IDS` (config, comma-separated, default `taxfiller-mobile`) and it has no `act`. The web app's tokens
+  (`taxfiller-bff`) never leave the session store, the admin panel's belong to the admin API, an acting token is the
+  BFF's own per session; all of them, and a token without `azp`, are 401 `invalid_token` as a bearer.
+  `HttpOidcClient.verifyAccessToken` reports `clientId` (`azp`, `''` when absent) and `delegated` (`act` present).
+- Everything else is the same as for a cookie session (issuer, audience, signature, expiry; downstream services decide
+  on the same token), except CSRF, which does not apply without a cookie, and the routes marked "cookie sessions only"
+  (acting for a client, the custodian switch: 409 `session_required`); the phone cannot act for a client yet.
+- `POST /api/v1/auth/logout` is not the phone's sign-out: the app revokes its refresh token at identity
+  (`/oauth2/revoke`), which removes the session.
+- Tests: `test/bearerPolicy.test.ts` (policy, hook, `azp`/`act` read from a real signed token).
 
 ## Conventions
 
@@ -465,3 +487,13 @@ shared `ActingService`; dep `accountantWorkspaces` in `buildApp`; test `test/acc
   and passes the answer on. document-service publishes `document.received`; work-service files it against the item.
 - **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.
+
+## A person's own notifications (O06)
+
+`/api/v1/notifications/preferences` (GET, PUT), `/devices` (GET, POST), `/devices/{id}` (DELETE), `/inbox` (GET) and
+`/inbox/{id}/read` (POST): the same pass-through as the firm's `/api/firm/v1/notifications/...` (`routes/notificationRoutes.ts`,
+shared), but open to any signed-in person with no firm gate: the caller's own token goes to notification-service, which answers for
+the caller only (`account.manage` on SELF). 401 without a session; writes need the CSRF token like every cookie-session write;
+the body is checked here (`schemas/firm.ts`: `PreferencesBody`, `DeviceBody`; no digest, no mutes through the BFF yet); a refusal
+of the service (locked key, wrong channel, `invalid_device_token`) is relayed unchanged; no answer is 502. Wired as `deps.notifications`
+(a `RecordProxy`). The token of a device is sent through and never stored or logged here. Tests: `notificationsAccount.test.ts`.

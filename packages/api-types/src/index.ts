@@ -25,6 +25,11 @@ export type * from './firm.js';
 type Schemas = components['schemas'];
 
 export type Me = Schemas['Me'];
+/** A person's own notification settings, push devices and in-app notices (`/api/v1/notifications`, O06). */
+export type AccountNotificationPreferences = Schemas['AccountNotificationPreferences'];
+export type AccountNotificationPreferencesUpdate = Schemas['AccountNotificationPreferencesUpdate'];
+export type AccountNotificationDevice = Schemas['AccountNotificationDevice'];
+export type AccountNotificationDevices = Schemas['AccountNotificationDevices'];
 export type ClientFlags = Schemas['ClientFlags'];
 /** A firm or client portal the person can open: one entry of the workspace switcher. */
 export type Workspace = Schemas['Workspace'];

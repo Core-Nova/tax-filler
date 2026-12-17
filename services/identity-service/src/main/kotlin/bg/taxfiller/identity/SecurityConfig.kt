@@ -10,6 +10,8 @@ import bg.taxfiller.identity.config.LoginFailureRedirect
 import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
 import bg.taxfiller.identity.config.MfaLoginSession
+import bg.taxfiller.identity.config.PublicClientRequestConverter
+import bg.taxfiller.identity.config.PublicClientRequestProvider
 import bg.taxfiller.identity.config.SecurityHeaders
 import bg.taxfiller.identity.config.TokenExchangeTools
 import bg.taxfiller.identity.event.UserEventRecorder
@@ -18,6 +20,7 @@ import bg.taxfiller.web.VERSION_PATH
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.SecurityContext
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.event.EventListener
@@ -44,6 +47,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
@@ -87,6 +91,12 @@ class SecurityConfig(
             // single sign-on: identity's browser session lives on; the response records which session (sid) it handed a code
             // for, so that ending that session ("Sign out") ends this browser session too (BrowserSessionGuardFilter)
             .authorizationEndpoint { it.authorizationResponseHandler(browserSessions.responseHandler()) }
+            // the phone app (public client, G10) names itself by client_id on a refresh and at revocation; ours go first
+            .clientAuthentication {
+                it
+                    .authenticationConverter(PublicClientRequestConverter(authorizationServerSettings().tokenRevocationEndpoint))
+                    .authenticationProvider(PublicClientRequestProvider(registeredClients(http)))
+            }
         http
             .exceptionHandling {
                 it.defaultAuthenticationEntryPointFor(
@@ -105,6 +115,10 @@ class SecurityConfig(
             .addFilterBefore(AdminClientGuardFilter(props.clients.admin, users), AbstractPreAuthenticatedProcessingFilter::class.java)
         return http.build()
     }
+
+    // read from the context, not a parameter: the client list needs this configuration's password encoder
+    private fun registeredClients(http: HttpSecurity): RegisteredClientRepository =
+        http.getSharedObject(ApplicationContext::class.java).getBean(RegisteredClientRepository::class.java)
 
     /** Sign-in form, sign-in with Google and the account API. */
     @Bean

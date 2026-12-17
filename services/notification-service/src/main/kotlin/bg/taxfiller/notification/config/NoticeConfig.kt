@@ -5,15 +5,19 @@ import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.TransactionRunner
 import bg.taxfiller.notification.client.EmailSender
+import bg.taxfiller.notification.client.ExpoPushReceipts
 import bg.taxfiller.notification.client.ExpoPushSender
 import bg.taxfiller.notification.client.HttpExpoTransport
+import bg.taxfiller.notification.client.LogOnlyPushReceipts
 import bg.taxfiller.notification.client.LogOnlyPushSender
 import bg.taxfiller.notification.client.LogOnlySmsSender
 import bg.taxfiller.notification.client.LogOnlyViberSender
+import bg.taxfiller.notification.client.PushReceipts
 import bg.taxfiller.notification.client.PushSender
 import bg.taxfiller.notification.client.RecipientDirectory
 import bg.taxfiller.notification.client.SmsSender
 import bg.taxfiller.notification.client.ViberSender
+import bg.taxfiller.notification.client.expoReceiptsUrl
 import bg.taxfiller.notification.crypto.AesGcmTokenCipher
 import bg.taxfiller.notification.crypto.TokenKeys
 import bg.taxfiller.notification.crypto.UnavailableTokenCipher
@@ -21,6 +25,7 @@ import bg.taxfiller.notification.event.DeliveryScheduler
 import bg.taxfiller.notification.event.DigestScheduler
 import bg.taxfiller.notification.event.NotifyRequestedConsumer
 import bg.taxfiller.notification.event.NotifyRequestedListener
+import bg.taxfiller.notification.event.PushReceiptScheduler
 import bg.taxfiller.notification.mapper.CatalogueYamlMapper
 import bg.taxfiller.notification.mapper.ControlsDtoMapper
 import bg.taxfiller.notification.mapper.NoticeMapper
@@ -42,8 +47,10 @@ import bg.taxfiller.notification.repository.JdbcDigestRepository
 import bg.taxfiller.notification.repository.JdbcFirmSettingsRepository
 import bg.taxfiller.notification.repository.JdbcMuteRepository
 import bg.taxfiller.notification.repository.JdbcPreferenceRepository
+import bg.taxfiller.notification.repository.JdbcPushTicketRepository
 import bg.taxfiller.notification.repository.MuteRepository
 import bg.taxfiller.notification.repository.PreferenceRepository
+import bg.taxfiller.notification.repository.PushTicketRepository
 import bg.taxfiller.notification.repository.TemplateRepository
 import bg.taxfiller.notification.service.ControlsService
 import bg.taxfiller.notification.service.DeliveryPolicy
@@ -64,6 +71,7 @@ import bg.taxfiller.notification.service.ParamValidator
 import bg.taxfiller.notification.service.PreferenceExtras
 import bg.taxfiller.notification.service.PreferenceReader
 import bg.taxfiller.notification.service.PreferenceService
+import bg.taxfiller.notification.service.PushReceiptService
 import bg.taxfiller.notification.service.RetryPolicy
 import bg.taxfiller.notification.service.TemplateRenderer
 import bg.taxfiller.notification.service.channel.ChannelAdapter
@@ -107,6 +115,9 @@ class NoticeConfig {
     fun deviceTokenRepository(jdbc: JdbcClient): DeviceTokenRepository = JdbcDeviceTokenRepository(jdbc)
 
     @Bean
+    fun pushTicketRepository(jdbc: JdbcClient): PushTicketRepository = JdbcPushTicketRepository(jdbc)
+
+    @Bean
     fun deliveryRepository(jdbc: JdbcClient): DeliveryRepository = JdbcDeliveryRepository(jdbc)
 
     @Bean
@@ -141,6 +152,29 @@ class NoticeConfig {
         }
 
     @Bean
+    fun pushReceipts(
+        props: NotificationProperties,
+        json: ObjectMapper,
+    ): PushReceipts =
+        when (props.notices.push) {
+            "expo" ->
+                ExpoPushReceipts(
+                    HttpExpoTransport(expoReceiptsUrl(props.notices.expoUrl), props.notices.expoAccessToken),
+                    json,
+                )
+            else -> LogOnlyPushReceipts()
+        }
+
+    @Bean
+    fun pushReceiptService(
+        tickets: PushTicketRepository,
+        devices: DeviceTokenRepository,
+        receipts: PushReceipts,
+        flags: FeatureFlags,
+        clock: Clock,
+    ): PushReceiptService = PushReceiptService(tickets, devices, receipts, flags, clock)
+
+    @Bean
     fun smsSender(): SmsSender = LogOnlySmsSender()
 
     @Bean
@@ -152,18 +186,26 @@ class NoticeConfig {
     @Bean
     fun channelAdapters(
         providers: ChannelProviders,
-        devices: DeviceTokenRepository,
-        cipher: TokenCipher,
         renderer: TemplateRenderer,
         links: LinkBuilder,
+        pushing: PushingSupport,
     ): List<ChannelAdapter> =
         listOf(
             InAppChannel(),
             EmailChannel(providers.directory, providers.email, renderer, links, providers.suppression),
-            PushChannel(devices, cipher, providers.push, links),
+            PushChannel(pushing.devices, pushing.cipher, providers.push, links, pushing.tickets, pushing.flags, pushing.clock),
             SmsChannel(providers.directory, providers.sms, links),
             ViberChannel(providers.directory, providers.viber, links),
         )
+
+    @Bean
+    fun pushingSupport(
+        devices: DeviceTokenRepository,
+        cipher: TokenCipher,
+        tickets: PushTicketRepository,
+        flags: FeatureFlags,
+        clock: Clock,
+    ): PushingSupport = PushingSupport(devices, cipher, tickets, flags, clock)
 
     @Bean
     fun textSenders(
@@ -349,6 +391,15 @@ data class TextSenders(
     val viber: ViberSender,
 )
 
+/** What the push channel needs besides the devices: the ticket store, the flag and the clock. */
+class PushingSupport(
+    val devices: DeviceTokenRepository,
+    val cipher: TokenCipher,
+    val tickets: PushTicketRepository,
+    val flags: FeatureFlags,
+    val clock: Clock,
+)
+
 /** Counters and time for the notice context. */
 data class NoticeSupport(
     val metrics: NoticeMetrics,
@@ -362,6 +413,9 @@ data class NoticeSupport(
 class NoticeRuntimeConfig {
     @Bean
     fun deliveryScheduler(deliveries: DeliveryService): DeliveryScheduler = DeliveryScheduler(deliveries)
+
+    @Bean
+    fun pushReceiptScheduler(receipts: PushReceiptService): PushReceiptScheduler = PushReceiptScheduler(receipts)
 
     @Bean
     fun digestScheduler(digests: DigestService): DigestScheduler = DigestScheduler(digests)

@@ -14,6 +14,10 @@ export interface Identity {
   roles: string[];
   /** identity's session id (`sid`): which signed-in session of the person the token belongs to. */
   sid?: string;
+  /** The client the token was issued to (`azp`; '' when the token names none). Read by the bearer check (G10). */
+  clientId?: string;
+  /** True for a token that acts for someone else (`act`: delegation or custodian exchange). */
+  delegated?: boolean;
 }
 
 /** What the BFF needs from the identity provider. An interface so tests can substitute it. */
@@ -144,7 +148,9 @@ export class HttpOidcClient implements OidcClient {
       ? payload['roles'].filter((r): r is string => typeof r === 'string')
       : [];
     const sid = typeof payload['sid'] === 'string' ? payload['sid'] : undefined;
-    return { userId: payload.sub, roles, ...(sid ? { sid } : {}) };
+    const clientId = typeof payload['azp'] === 'string' ? payload['azp'] : '';
+    const delegated = payload['act'] !== undefined && payload['act'] !== null;
+    return { userId: payload.sub, roles, clientId, delegated, ...(sid ? { sid } : {}) };
   }
 
   register(email: string, password: string, acceptance?: RegisterAcceptance) {

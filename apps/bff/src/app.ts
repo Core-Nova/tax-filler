@@ -28,6 +28,8 @@ import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { registerAccountantProfileRoutes } from './routes/accountantProfile.js';
 import type { AccountantProfileService } from './services/accountants.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
+import { registerAccountNotificationRoutes } from './routes/notificationRoutes.js';
+import type { RecordProxy } from './services/records.js';
 import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
 import { type FirmInviteDeps, registerFirmInviteRoutes } from './routes/firmInvite.js';
 import { type PortalInviteDeps, registerPortalInviteRoutes } from './routes/portalInvite.js';
@@ -49,6 +51,7 @@ import type { PackUiService } from './services/packUi.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
 import { tierOf } from './services/tierClaims.js';
+import { acceptsBearer, bearerClients } from './bearerPolicy.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
 
 declare module 'fastify' {
@@ -99,6 +102,8 @@ export interface Deps {
   accountantProfile?: AccountantProfileService;
   /** Invitations, grants and "acting as" a client (PV10); when absent those routes do not exist. */
   delegation?: DelegationDeps;
+  /** The person's own notification settings, push devices and in-app notices (O06); when absent those routes do not exist. */
+  notifications?: RecordProxy;
   /** The firm workspace `/api/firm/v1` (AX13): screens, me, firm and records; when absent those routes do not exist. */
   firm?: FirmDeps;
   /** Joining a firm with an invitation code (AX04); when absent that route does not exist. */
@@ -253,6 +258,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // one refresh per session at a time (here and across replicas), see sessionRefresh.ts
   const refresher = deps.refresher ?? new SingleFlightSessionRefresher(store, { idleSeconds, now });
   const renewTokens = oidcRenewer(oidc, now);
+  const bearerAllowed = bearerClients(config.BEARER_CLIENT_IDS);
 
   // Authenticate: a bearer token (mobile app) or the session cookie (browser).
   app.addHook('preHandler', async (req, reply) => {
@@ -263,6 +269,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       try {
         const token = header.slice(7).trim();
         const identity = await oidc.verifyAccessToken(token);
+        // only the phone app's own tokens (G10, bearerPolicy.ts)
+        if (!acceptsBearer(identity, bearerAllowed)) throw new Error('bearer client not accepted');
         req.auth = { ...identity, via: 'bearer', token };
       } catch {
         return problem(req, reply, 401, 'invalid_token', 'Sign in required');
@@ -313,6 +321,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.firm) registerFirmRoutes(app, deps.firm);
+  if (deps.notifications) registerAccountNotificationRoutes(app, deps.notifications);
   const renewSession = sessionRenewer(refresher, store, renewTokens, idleSeconds);
   if (deps.firmInvite) registerFirmInviteRoutes(app, deps.firmInvite, renewSession);
   if (deps.portalInvite) registerPortalInviteRoutes(app, deps.portalInvite, renewSession);

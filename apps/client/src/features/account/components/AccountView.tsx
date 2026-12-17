@@ -32,6 +32,8 @@ export interface AccountViewProps {
   onHome: () => void;
   /** Opens "Who saw my data". */
   onDataAccess: () => void;
+  /** Opens the notification settings (O06); absent while the flag `notifications.account_events` is off. */
+  onNotifications?: (() => void) | undefined;
   /** Opens "Become an accountant" (N01); absent while the flag `accountant.network` is off. */
   onAccountant?: (() => void) | undefined;
   /** "Account type" (AC02); it then holds the way to "Become an accountant" (its `onUpgrade`) instead of the plain button. */
@@ -59,6 +61,25 @@ function DataAccessSection({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** "Notifications": a short line and the way to the settings. */
+function NotificationsSection({ onOpen }: { onOpen: () => void }) {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <View style={{ gap: space.md }} testID="notifications-section">
+      <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+        {t('account.notifications.title')}
+      </Text>
+      <Text>{t('account.notifications.intro')}</Text>
+      <SecondaryButton
+        testID="open-notifications"
+        label={t('account.notifications.open')}
+        onPress={onOpen}
+      />
+    </View>
+  );
+}
+
 /** The account and privacy screen: devices, "Download my data", "Who saw my data", "Delete my account". Separate from the route so a test can render it. */
 export function AccountView({
   sessions,
@@ -69,6 +90,7 @@ export function AccountView({
   deletion,
   onHome,
   onDataAccess,
+  onNotifications,
   onAccountant,
   tier,
   onWorkspace,
@@ -87,6 +109,7 @@ export function AccountView({
         <SessionsSection {...sessions} />
         <ConsentsSection {...consents} />
         <ExportSection {...data} />
+        {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         <DataAccessSection onOpen={onDataAccess} />
         {tier ? <TierSection {...tier} /> : null}
         {onWorkspace ? (

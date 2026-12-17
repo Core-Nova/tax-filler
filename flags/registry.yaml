@@ -220,6 +220,7 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+
   # Firm workspace (AX12): insights-service's read models (Today counts; reports, planner and search in slice B); off,
   # every /v1 route of the service answers 404. Targeting key is the firm (token `ws`).
   firm.insights:
@@ -266,13 +267,25 @@ flags:
   # O05: notification-service tells a person about their own account: address verified (user.verified), a document read
   # (document.extracted), the return waiting for approval (case.awaiting_approval), access granted or ended
   # (identity.grant.created/revoked.v1). Off, the events are consumed and nothing is made (counted `flag_off`). Not
-  # firm-targeted: these notices have no firm. Settings per channel are the account's own (`/v1/notifications/preferences`).
+  # firm-targeted: these notices have no firm. Settings per channel are the account's own (`/v1/notifications/preferences`). Also read by the client: the account screen shows its notification settings only while it is on.
   notifications.account_events:
     description: In-app, push and e-mail notices to a person's own account from verification, document, approval and delegation events
     owner: notifications
     type: boolean
     default: false
-    client: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # O06: push through the Expo push API. Off, a push delivery is skipped (`push_off`), no ticket is made and the receipts
+  # are not read; the app does not offer to turn push on. Registered devices stay. With NOTIFICATION_PUSH_PROVIDER=log
+  # (the default) nothing leaves the service even when the flag is on. Not firm-targeted. Also read by the client
+  # (account notification settings): the app shows the "turn on push" button only while it is on.
+  notifications.push:
+    description: Push notifications through Expo to the phone app (sending, receipts, the turn-on button in the app)
+    owner: notifications
+    type: boolean
+    default: false
+    client: true
     removeBy: '2027-12-31'
 
   # Sign in with Google (phase GS, ADR 0002): identity-service runs the OpenID Connect flow with Google and issues our own

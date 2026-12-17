@@ -1,21 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { RecordCall } from '../clients/records.js';
 import type { FirmService } from '../models/records.js';
-import {
-  AccessLogQuery,
-  DeviceBody,
-  InboxQuery,
-  PenaltyQuery,
-  PreferencesBody,
-  RecordIdParams,
-} from '../schemas/firm.js';
+import { AccessLogQuery, PenaltyQuery } from '../schemas/firm.js';
 import { penaltyView } from '../services/penalties.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
+import { registerNotificationRoutes } from './notificationRoutes.js';
 import { passThrough, problem, invalid } from './problem.js';
-
-const notFound = (req: FastifyRequest, reply: FastifyReply) =>
-  problem(req, reply, 404, 'not_found', 'Not found');
 
 function send(
   req: FastifyRequest,
@@ -36,82 +27,6 @@ function pagedPath(
   if (query.limit) params.set('limit', String(query.limit));
   const text = params.toString();
   return text ? `${base}?${text}` : base;
-}
-
-/**
- * The signed-in person's own notification settings, devices and in-app notices (AF19, AF20): passed to
- * notification-service with the member's token. The service answers for the caller only; nothing here names another
- * person.
- */
-function registerNotificationRoutes(app: FastifyInstance, records: RecordProxy) {
-  const base = '/api/firm/v1/notifications';
-
-  app.get(`${base}/preferences`, async (req, reply) =>
-    send(req, reply, records, 'notification', {
-      method: 'GET',
-      path: '/v1/notifications/preferences',
-      headers: {},
-    }),
-  );
-
-  app.put(`${base}/preferences`, async (req, reply) => {
-    const body = PreferencesBody.safeParse(req.body);
-    if (!body.success) return invalid(req, reply);
-    return send(req, reply, records, 'notification', {
-      method: 'PUT',
-      path: '/v1/notifications/preferences',
-      body: body.data,
-      headers: {},
-    });
-  });
-
-  app.get(`${base}/devices`, async (req, reply) =>
-    send(req, reply, records, 'notification', {
-      method: 'GET',
-      path: '/v1/notifications/devices',
-      headers: {},
-    }),
-  );
-
-  app.post(`${base}/devices`, async (req, reply) => {
-    const body = DeviceBody.safeParse(req.body);
-    if (!body.success) return invalid(req, reply);
-    return send(req, reply, records, 'notification', {
-      method: 'POST',
-      path: '/v1/notifications/devices',
-      body: body.data,
-      headers: {},
-    });
-  });
-
-  app.delete(`${base}/devices/:id`, async (req, reply) => {
-    const params = RecordIdParams.safeParse(req.params);
-    if (!params.success) return notFound(req, reply);
-    return send(req, reply, records, 'notification', {
-      method: 'DELETE',
-      path: `/v1/notifications/devices/${params.data.id}`,
-      headers: {},
-    });
-  });
-
-  app.get(`${base}/inbox`, async (req, reply) => {
-    const query = InboxQuery.safeParse(req.query);
-    if (!query.success) return invalid(req, reply);
-    const path = query.data.limit
-      ? `/v1/notifications/inbox?limit=${query.data.limit}`
-      : '/v1/notifications/inbox';
-    return send(req, reply, records, 'notification', { method: 'GET', path, headers: {} });
-  });
-
-  app.post(`${base}/inbox/:id/read`, async (req, reply) => {
-    const params = RecordIdParams.safeParse(req.params);
-    if (!params.success) return notFound(req, reply);
-    return send(req, reply, records, 'notification', {
-      method: 'POST',
-      path: `/v1/notifications/inbox/${params.data.id}/read`,
-      headers: {},
-    });
-  });
 }
 
 /**
@@ -159,7 +74,7 @@ export function registerFirmServiceRoutes(
   records: RecordProxy,
   today: () => string,
 ): void {
-  registerNotificationRoutes(app, records);
+  registerNotificationRoutes(app, records, '/api/firm/v1/notifications');
   registerAccessLogRoute(app, records);
   registerPenaltyRoute(app, records, today);
 }

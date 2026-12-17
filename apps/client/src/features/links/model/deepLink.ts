@@ -138,14 +138,30 @@ export function resolveLink(raw: string): string | null {
     case 'portal':
       return portalRoute(rest, query);
     case 'accountant': {
+      if (rest.join('/') === 'clients') return '/accountant/clients';
       // A delegation invitation: /accountant/invitations/accept?code=
       const code = query.get('code');
       return rest.join('/') === 'invitations/accept' && valid(code ?? undefined, CODE)
         ? `/accountant/invitations/accept?code=${encodeURIComponent(code as string)}`
         : null;
     }
+    case 'account':
+      // The links of the notices to a person's own account (O05): the account, and its notification settings.
+      return rest.length === 0
+        ? '/account'
+        : rest.join('/') === 'notifications'
+          ? '/account/notifications'
+          : null;
+    case 'approval':
+      return rest.length === 0 ? '/approval' : null;
+    case 'delegations':
+      return rest.length === 0 ? '/delegations' : null;
     case 'handoff':
     case 'documents': {
+      // A document the person is asked to confirm: /documents/{id}/check
+      if (first === 'documents' && rest.length === 2 && rest[1] === 'check') {
+        return valid(rest[0], ID) ? `/documents/${rest[0]}/check` : null;
+      }
       // The QR hand-off: the phone scans the code of an upload started on the web and continues it.
       if (first === 'documents' && rest.join('/') !== 'handoff') {
         return rest.length === 0 ? '/documents' : null;

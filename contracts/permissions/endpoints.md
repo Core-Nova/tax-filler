@@ -185,6 +185,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/deletion/reauthentication` | `account.delete` (in person) | not compared |
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
+| GET | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| PUT | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/notifications/devices` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/notifications/devices` | `account.manage` (in person) | not compared |
+| DELETE | `/api/v1/notifications/devices/{id}` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/notifications/inbox` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/notifications/inbox/{id}/read` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/delegations` | `grant.read.own` | not compared |
 | POST | `/api/v1/delegations/invitations` | `grant.create` (in person) | not compared |
 | DELETE | `/api/v1/delegations/invitations/{id}` | `grant.create` (in person) | not compared |

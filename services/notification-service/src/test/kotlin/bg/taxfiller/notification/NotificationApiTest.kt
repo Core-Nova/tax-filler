@@ -213,7 +213,7 @@ class NotificationApiTest {
     }
 
     @Test
-    fun `a delegate is refused, no token is 401 and with the flag off the routes are 404`() {
+    fun `a delegate is refused and no token is 401`() {
         val client = UUID.randomUUID()
         val delegated = tokens.delegated(client.toString(), UUID.randomUUID().toString(), setOf("case:read"), setOf(2026))
         mvc.get("/v1/notifications/preferences") { header("Authorization", "Bearer $delegated") }.andExpect {
@@ -221,7 +221,17 @@ class NotificationApiTest {
             jsonPath("$.code") { value("owner_in_person_required") }
         }
         mvc.get("/v1/notifications/preferences").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `with firm notifications off a person's own routes still answer and the firm routes are 404`() {
         flags.on = false
-        mvc.get("/v1/notifications/preferences") { header("Authorization", contact(client)) }.andExpect { status { isNotFound() } }
+        val me = UUID.randomUUID()
+        for (route in listOf("preferences", "devices", "inbox")) {
+            mvc.get("/v1/notifications/$route") { header("Authorization", contact(me)) }.andExpect { status { isOk() } }
+            mvc.get("/v1/notifications/$route") { header("Authorization", member(me)) }.andExpect { status { isOk() } }
+        }
+        mvc.get("/v1/notifications/firm-defaults") { header("Authorization", member(me)) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/notifications/controls") { header("Authorization", member(me)) }.andExpect { status { isNotFound() } }
     }
 }

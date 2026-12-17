@@ -169,7 +169,7 @@ deliver (see `scripts/smoke-identity.mjs`).
   `IDENTITY_MFA_KEY`; the service refuses to start with the development key when the issuer is https.
 - Clients: `taxfiller-bff` (users), `taxfiller-admin` (admin panel, staff only: refused at the
   authorize endpoint and again when the token is issued unless the account is staff and used the
-  second factor), `taxfiller-mobile` (public, PKCE), `taxfiller-bff-service` (client credentials,
+  second factor), `taxfiller-mobile` (the phone app, public, PKCE; section "The phone app: public client (G10)"), `taxfiller-bff-service` (client credentials,
   scope `flags:read` only), `taxfiller-notification-service` (client credentials, scope `contact-points:read` only). Secrets:
   `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`, `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match),
   `NOTIFICATION_SERVICE_CLIENT_SECRET` (notification-service reads the same variable; the development value is refused behind https).
@@ -573,6 +573,41 @@ the grace window covers the replay.
   list only, `current` (the token's `sid`). `device` is a coarse "Chrome on Windows" label computed from the User-Agent of the
   request that created the authorization (the authorize endpoint, so the browser's, not the BFF's); the raw header and the IP
   address are never stored or returned. The admin list shows the same `device`.
+
+## The phone app: public client (G10)
+
+The phone app signs in directly here (BFF `SKILL.md`, "Phone app: bearer tokens"): client `taxfiller-mobile`
+(`ClientsConfig.publicUserClient`), registered with client authentication `none` only, grant types authorization code
+and refresh token, scopes `openid profile`, 10-minute access tokens and 12-hour refresh tokens (the same `tokens()` as
+the BFF's), no consent screen.
+
+- **PKCE**: required (`requireProofKey`), and Spring Authorization Server accepts only `S256`: `plain`, another method
+  or no challenge is refused at the authorize endpoint (no code). The code is redeemed with `client_id` and
+  `code_verifier` in the body (Spring's `PublicClientAuthenticationProvider`).
+- **Redirect URIs**, compared exactly by Spring (another path, a query, another case or scheme: 400, never redirected to):
+  `taxfiller://auth/callback` (the scheme of `apps/client/app.json`) and, only while the issuer is plain http,
+  `http://localhost:8082/auth/callback` (the web build in development; e2e and `scripts/smoke-erasure.mjs` sign in through
+  it). `ClientsConfig.nativeRedirectUris` drops every `http://` URI of this client behind an https issuer. Universal links
+  (`https://` app links) can be added to `taxfiller.identity.clients.mobile.redirect-uris` once the domain serves
+  `apple-app-site-association` and `assetlinks.json`.
+- **Refresh tokens for a public client** (Spring issues none by default): `TokenGeneratorConfig` builds the generator
+  Spring would build (JWT with `AccessTokenClaims`, opaque access tokens, refresh tokens) with
+  `PublicClientRefreshTokenGenerator`, which issues 96 random bytes to a client whose only authentication method is
+  `none` and which holds the refresh grant; confidential clients go through Spring's generator unchanged. Rotation,
+  reuse detection and the grace window are the same as the BFF's ("Sessions and refresh tokens").
+- **Naming itself without a secret** (`PublicClientAuthentication.kt`): Spring authenticates a public client only when
+  it redeems a code. `PublicClientRequestConverter` (first in the client authentication filter) reads a request with
+  `client_id` and no Authorization header and no `client_secret`, when it is a `refresh_token` grant or the revocation
+  endpoint; `PublicClientRequestProvider` accepts it only for a client registered with `none` alone (and the refresh
+  grant on a refresh). A confidential client's id without its secret, or an unknown id, is 401 `invalid_client`.
+  Introspection, client credentials and token exchange stay closed to the public client.
+- **Sign-out**: the app revokes its refresh token at `/oauth2/revoke`. `PersistentAuthorizationService.save` removes an
+  authorization whose refresh token is invalidated (revocation, a code redeemed twice) instead of storing it, so the
+  session leaves the person's list at once and every token of it stops working (access tokens already issued live out
+  their 10 minutes at services that do not look it up). A client can revoke only its own tokens (Spring).
+- Tests: `NativeClientTest` (sign-in without a secret, PKCE required and S256 only, exact redirect URIs, verifier and
+  single use, rotation and reuse, another client cannot use or revoke the app's tokens, revocation ends the session,
+  confidential clients still need their secret, https drops http redirect URIs).
 
 ## Web hardening: headers, CORS, cookie (D19)
 

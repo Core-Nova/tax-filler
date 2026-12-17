@@ -25,6 +25,9 @@ fun interface FeatureFlags {
 
         /** O05: notices to a person's own account (verified, document read, approval requested, access granted or revoked). */
         const val ACCOUNT_EVENTS = "notifications.account_events"
+
+        /** O06: push through Expo (sending, and reading the receipts). Off, push deliveries are skipped `push_off`. Not firm-targeted. */
+        const val PUSH = "notifications.push"
     }
 }
 

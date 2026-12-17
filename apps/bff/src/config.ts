@@ -14,6 +14,8 @@ const Schema = z.object({
   IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:8081'),
   CLIENT_ID: z.string().default('taxfiller-bff'),
   CLIENT_SECRET: z.string().default('dev-bff-client-secret'),
+  /** Comma-separated OAuth clients whose access tokens are taken as a bearer (G10: the phone app; see bearerPolicy.ts). */
+  BEARER_CLIENT_IDS: z.string().default('taxfiller-mobile'),
   /** Public address of this BFF: used for the redirect back from sign-in. */
   PUBLIC_URL: z.string().url().default('http://localhost:8080'),
   /** Where the web app is served: users land here after signing in or out. */

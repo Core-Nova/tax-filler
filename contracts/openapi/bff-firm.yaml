@@ -1810,7 +1810,7 @@ components:
       required: [eventKey, audience, label, locked, channels]
       properties:
         eventKey: { type: string }
-        audience: { type: string, enum: [member, contact] }
+        audience: { type: string, enum: [member, contact, account] }
         label: { type: string, description: Name for the settings screen in the caller's language }
         locked: { type: boolean, description: 'true: the channels cannot be switched (security notices)' }
         channels:

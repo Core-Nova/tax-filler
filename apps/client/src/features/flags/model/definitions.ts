@@ -50,6 +50,20 @@ export const FLAG_DEFINITIONS = {
       'After sign-in, a blocking screen asks to accept a newer version of the terms or the privacy notice (D15)',
     removeBy: '2027-06-30',
   },
+  'notifications.account_events': {
+    default: false,
+    owner: 'notifications',
+    description:
+      "In-app, push and e-mail notices to a person's own account from verification, document, approval and delegation events",
+    removeBy: '2027-12-31',
+  },
+  'notifications.push': {
+    default: false,
+    owner: 'notifications',
+    description:
+      'Push notifications through Expo to the phone app (sending, receipts, the turn-on button in the app)',
+    removeBy: '2027-12-31',
+  },
   'accountant.network': {
     default: false,
     owner: 'accountant',

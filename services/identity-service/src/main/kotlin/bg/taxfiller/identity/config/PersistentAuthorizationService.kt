@@ -50,6 +50,8 @@ class PersistentAuthorizationService(
     private val log = LoggerFactory.getLogger(PersistentAuthorizationService::class.java)
 
     override fun save(authorization: OAuth2Authorization) {
+        // a revoked refresh token (sign-out of the phone app, G10; a code redeemed twice) ends the session: nothing is kept
+        if (authorization.refreshToken?.isInvalidated == true) return remove(authorization)
         transactions.inTransaction {
             retireRotatedToken(authorization)
             delegate.save(authorization)

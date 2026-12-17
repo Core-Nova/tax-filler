@@ -1,6 +1,6 @@
 import type { Api } from '../../api/client';
 import { createDefaultAdapters } from '../../platform/defaultAdapters';
-import { HttpFirmApi } from '../firm/api/firmApi';
+import { HttpNotificationsApi } from '../notifications/api/notificationsApi';
 import { disablePush } from './pushRegistration';
 
 /**
@@ -9,7 +9,10 @@ import { disablePush } from './pushRegistration';
  */
 export async function unregisterThisDevice(api: Api): Promise<void> {
   try {
-    await disablePush(createDefaultAdapters().secureStorage, new HttpFirmApi(api, () => 'en'));
+    await disablePush(
+      createDefaultAdapters().secureStorage,
+      new HttpNotificationsApi(api, () => 'en'),
+    );
   } catch {
     // signing out matters more than the registration; the id may remain and the service expires dead tokens
   }

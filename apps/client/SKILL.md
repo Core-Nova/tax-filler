@@ -31,8 +31,8 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
   tests inject `createFakePlatform()` from `platform/testing.ts` through `PlatformProvider`. On the web secure
   storage is in memory only (no localStorage; the session is the BFF cookie). The Expo packages the native side
   needs are added to `package.json` with the phone build (MB04).
-- Web signs in with the BFF cookie and a CSRF token; the phone will use OAuth PKCE (client `taxfiller-mobile`) with
-  the refresh token in the keystore (MB03). Native sign-in is not built yet.
+- Web signs in with the BFF cookie and a CSRF token; the phone signs in with OAuth PKCE (client `taxfiller-mobile`) with
+  the refresh token in the keystore (G10, section "Native sign-in").
 - Deep links use the `taxfiller://` scheme from `app.json`; no personal or tax data in a URL.
 - The admin panel never runs on the phone.
 - Test on a real phone over the LAN (Expo Go or a development build, MB04); Maestro later (Q07).
@@ -100,6 +100,34 @@ src/
 6. **Money display.** Currency is the case's (`currency`, the rule pack's, CY06:
    лв for BG 2025, € from 2026). Never mix in one screen; format with the Bulgarian locale.
 
+## Native sign-in (G10)
+
+The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF token). Decision and BFF side: BFF
+`SKILL.md`, "Phone app: bearer tokens"; identity side: identity `SKILL.md`, "The phone app: public client (G10)".
+
+- `platform/native/oauth.ts` (`OAuthClient`, chosen by `platform/defaultOAuth.ts` / `defaultOAuth.native.ts`; the web one
+  is unavailable and refuses): expo-auth-session `AuthRequest` with `usePKCE` and `S256` in the system browser
+  (ASWebAuthenticationSession, Custom Tabs; the library checks `state`), then the code, refresh and revocation requests
+  with `client_id` in the body and no secret. `expo-auth-session`, `expo-web-browser` and `expo-crypto` are imported only in
+  `src/platform` (eslint `no-restricted-imports`, as `expo-secure-store`). A refused grant becomes `OAuthRejected`.
+- `features/auth/model/tokenSession.ts` (`TokenSession`): the refresh token in the keystore only
+  (`SecureStorage.persistent`, expo-secure-store; never AsyncStorage), the access token in memory only; renewed when it
+  ends within 60 s, one renewal at a time (identity ends the session when a spent refresh token comes back). A refused
+  refresh empties the keystore (signed out); a network failure keeps it for a later try. `signOut` waits for a renewal
+  in flight, revokes the refresh token at identity (removes the session) and clears keystore and memory even offline.
+- `features/auth/nativeSignIn.ts`: client `taxfiller-mobile`, redirect `taxfiller://auth/callback` (the scheme of
+  `app.json`, registered exactly at identity), scopes `openid profile`, issuer `EXPO_PUBLIC_IDENTITY_URL` (default
+  `http://localhost:8081`; a phone on the LAN needs the machine's address there, and identity's issuer must be that same
+  address). `createNativeSignIn()` is null on the web and without a persistent keystore.
+- `providers.tsx`: with a token session the `Api` gets a `bearer` source (every request `Authorization: Bearer`, no cookie,
+  no CSRF token; a 401 renews once and repeats the call); `signIn` opens the browser and reloads `/me`; `signOut`
+  unregisters push, revokes and clears, then empties the answer queue. Biometrics are not part of sign-in.
+- `app/auth/callback.tsx`: if the router sees the redirect address (Android), it goes home; it reads nothing from it.
+- Needs a development build (Expo Go's `exp://` redirect is not registered). Acting for a client stays a web feature
+  (the BFF keeps the acting token per cookie session: 409 `session_required` for a bearer).
+- Tests: `test/nativeSignIn.test.ts` (token storage, renewal and its single flight, refusal and offline, sign-out, the
+  `Api` bearer path, the adapter with expo-auth-session replaced, redirect URI equal to app.json and identity's config).
+
 ## Security on device
 
 - Refresh token only in the platform keystore; access token in memory.
@@ -128,10 +156,14 @@ src/
 
 ## Push, deep links and the queue at rest (AX14)
 
-- Push: `platform/native/push.ts` loads `expo-notifications` lazily; it is **not installed** (needs the network), so on a
-  phone it reports unavailable until `pnpm add expo-notifications` is run. The permission prompt appears only from the
-  "Turn on notifications" tap on the notification settings screen (`features/push`), which registers the token through
-  the BFF devices route; sign-out removes the device first. A notification's `link` goes through the link parser.
+- Push: `platform/native/push.ts` loads `expo-notifications` (a dependency since O06, plugin in `app.json`) lazily, so a web bundle
+  or a test without the native module reports unavailable. The permission prompt appears only from the "Turn on notifications" tap on
+  the notification settings screens (never at start): `features/notifications` for any person (`/account/notifications`, linked from
+  the account screen while `notifications.account_events` is on) and the firm's own screen; the button is drawn only on a phone and
+  while the flag `notifications.push` is on. The token goes through the BFF (`/api/v1/notifications/devices`); sign-out removes the
+  device first. A tapped notification's `data.url` (the service's deep link; `link` is the old name) goes through the link parser,
+  which knows `/account`, `/account/notifications`, `/documents/{id}/check`, `/approval`, `/delegations` and `/accountant/clients`
+  for the notices to a person's own account.
 - Deep links: `features/links/model/deepLink.ts` (`resolveLink`) is the only parser: `taxfiller://`, web paths and bare
   paths for firm records, portal areas, delegation invitations (`/accountant/invitations/accept?code=`), firm
   invitations (`/firm/invitations/accept?code=`, goes to `/join-firm?code=`: the person is not a member yet, so it is
@@ -512,3 +544,12 @@ number, "Опитът беше отказан." on a refusal) with "Покажи
 отварял данните ти.". The label comes from `relationship`/`bundle` (`model/dataAccess.ts`: accountant, support, platform staff, service); names
 come later. Test
 `test/dataAccess.test.tsx`.
+
+## Notification settings (O06)
+
+`features/notifications`: `api/notificationsApi.ts` (`/api/v1/notifications`, any signed-in person), `model/grid.ts` (the grid of
+notice keys by channel in-app, push, e-mail; only the audiences the person has: `account` always, `member` with a firm workspace,
+`contact` with a portal workspace; locked keys cannot be switched; only changed cells are saved), `hooks/useNotificationSettings.ts`,
+`components/NotificationSettingsScreen.tsx` (route `app/account/notifications.tsx`) and `PushSection.tsx` (turn push on or off on
+this phone; nothing on the web). Texts `i18n/notificationMessages.ts`; the notice names come from the server in the person's
+language. Tests: `test/notificationSettings.test.tsx`, `test/pushAndLinks.test.tsx`, `test/account.test.tsx`.

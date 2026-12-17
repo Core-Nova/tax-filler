@@ -84,6 +84,7 @@ function SignedInAccount() {
   const consents = useConsents();
   const deletion = useAccountDeletion(afterDeletion);
   const network = useFlag('accountant.network');
+  const notices = useFlag('notifications.account_events');
   const tier = useAccountTier();
   useDeletionReturn(deletion.returned);
   // an account without a password confirms the deletion with Google; known once the sign-in methods are loaded
@@ -135,6 +136,7 @@ function SignedInAccount() {
       }}
       onHome={goHome}
       onDataAccess={() => router.push('/data-access' as Href)}
+      onNotifications={notices ? () => router.push('/account/notifications' as Href) : undefined}
       onWorkspace={
         isAccountantTier(me?.tier) ? () => router.push('/accountant/workspaces' as Href) : undefined
       }

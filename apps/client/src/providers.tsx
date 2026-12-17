@@ -14,6 +14,8 @@ import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance
 import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
 import { clientInfo } from './features/update/model/clientInfo';
+import { createNativeSignIn } from './features/auth/nativeSignIn';
+import type { TokenSession } from './features/auth/model/tokenSession';
 import { loadFlags } from './features/flags/api/loadFlags';
 import { type PackUiMessages, packUiText } from './i18n/countryUi';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
@@ -72,6 +74,34 @@ export const useUpdateRequired = () => useContext(UpdateContext);
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://localhost:8080';
 
+/**
+ * A phone opens identity's sign-in page in the system browser and keeps the tokens itself (G10); the browser goes to
+ * the BFF, which redirects to the sign-in page and back.
+ */
+function startSignIn(
+  native: TokenSession | null,
+  api: Api,
+  reload: () => Promise<void>,
+  onError: () => void,
+): void {
+  if (native) {
+    native
+      .signIn()
+      .then((signedIn) => (signedIn ? reload() : undefined))
+      .catch(onError);
+    return;
+  }
+  if (Platform.OS === 'web') window.location.assign(api.loginUrl);
+}
+
+/** Ends the session: a phone revokes its refresh token at identity and empties the keystore; the web ends the BFF session. */
+async function endSession(native: TokenSession | null, api: Api): Promise<void> {
+  await unregisterThisDevice(api); // before the session ends: the call needs it
+  if (native) await native.signOut();
+  else await api.signOut();
+  await getAnswerQueue().clear(); // tax data must not stay on a shared device
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? palette.dark : palette.light;
@@ -85,6 +115,8 @@ export function Providers({ children }: { children: ReactNode }) {
 
   // Set when the BFF says this version is too old (426); the layout then shows the update screen.
   const [updateRequired, setUpdateRequired] = useState(false);
+  // the phone's own sign-in (PKCE, refresh token in the keystore, G10); null on the web, which uses the BFF cookie
+  const native = useMemo(() => createNativeSignIn(), []);
   const api = useMemo(
     () =>
       new Api({
@@ -92,8 +124,9 @@ export function Providers({ children }: { children: ReactNode }) {
         clientInfo: clientInfo(),
         onUpdateRequired: () => setUpdateRequired(true),
         onConnection: setOnline,
+        ...(native ? { bearer: native } : {}),
       }),
-    [],
+    [native],
   );
 
   const selectCountry = useCallback(
@@ -165,19 +198,14 @@ export function Providers({ children }: { children: ReactNode }) {
       state,
       api,
       reload,
-      signIn: () => {
-        // The browser goes to the BFF, which redirects to the sign-in page and back.
-        // Native sign-in (PKCE with tokens in the keystore) is a later item.
-        if (Platform.OS === 'web') window.location.assign(api.loginUrl);
-      },
+      signIn: () =>
+        startSignIn(native, api, reload, () => active.current && setState({ status: 'error' })),
       signOut: async () => {
-        await unregisterThisDevice(api); // before the session ends: the call needs it
-        await api.signOut();
-        await getAnswerQueue().clear(); // tax data must not stay on a shared device
+        await endSession(native, api);
         if (active.current) setState({ status: 'signedOut' });
       },
     }),
-    [state, api, reload],
+    [state, api, reload, native],
   );
 
   return (

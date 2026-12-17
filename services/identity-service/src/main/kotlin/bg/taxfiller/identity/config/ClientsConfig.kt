@@ -67,7 +67,10 @@ class ClientsConfig(
             .clientSettings(pkceRequired())
             .build()
 
-    // the mobile app cannot keep a secret: a public client protected by PKCE
+    /**
+     * The phone app cannot keep a secret: a public client, authorization code with PKCE (S256 only, Spring refuses `plain`),
+     * refresh tokens that rotate with reuse detection (G10: `PublicClientAuthentication`, `TokenGeneratorConfig`).
+     */
     private fun publicUserClient(): RegisteredClient =
         RegisteredClient
             .withId("client-mobile")
@@ -75,7 +78,7 @@ class ClientsConfig(
             .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
             .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-            .redirectUris { it.addAll(props.clients.mobile.redirectUris) }
+            .redirectUris { it.addAll(nativeRedirectUris(props.clients.mobile.redirectUris, props.issuer.startsWith("https://"))) }
             .scope(OidcScopes.OPENID)
             .scope(OidcScopes.PROFILE)
             .tokenSettings(tokens())
@@ -114,8 +117,23 @@ class ClientsConfig(
             .build()
     }
 
-    private companion object {
+    companion object {
         /** Public development value of application.yml. */
-        const val DEV_NOTIFICATION_SECRET = "dev-notification-service-secret"
+        private const val DEV_NOTIFICATION_SECRET = "dev-notification-service-secret"
+
+        /**
+         * The redirect URIs of the public client: the app's own scheme (`taxfiller://auth/callback`) or https (an app link).
+         * Plain http (the web build of the app in development, the erasure smoke script) only while the issuer is plain
+         * http as well: behind https any program listening on that address could take the code.
+         */
+        fun nativeRedirectUris(
+            configured: List<String>,
+            httpsIssuer: Boolean,
+        ): List<String> =
+            configured.filter {
+                val scheme = it.substringBefore("://", "").lowercase()
+                require(scheme.isNotEmpty() && it.length > scheme.length + 3) { "public client redirect URI must be absolute" }
+                scheme != "http" || !httpsIssuer
+            }
     }
 }

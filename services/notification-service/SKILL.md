@@ -85,10 +85,10 @@ Behind the flag `email.accountant_network` (default off; `NOTIFICATION_FLAGS_ENA
 stream (`CaseMailKind`, `config/CaseMailRuntimeConfig`; off with `taxfiller.notification.case-mail.enabled=false`, as in tests),
 tolerant readers (unknown fields and a newer `schemaVersion` ignored), hand ids to `CaseMailService`:
 
-| Event (durable) | Template | Link | `messageId` |
-| --- | --- | --- | --- |
-| `case.documents_requested` (`notification-case-documents-requested`) | `documents_requested` | `<NOTIFICATION_WEB_BASE>/documents` | `documents_requested-<requestId>` |
-| `case.awaiting_approval` (`notification-case-awaiting-approval`) | `return_awaiting_approval` | `<NOTIFICATION_WEB_BASE>/approval` | `return_awaiting_approval-<eventId>` |
+| Event (durable)                                                      | Template                   | Link                                | `messageId`                          |
+| -------------------------------------------------------------------- | -------------------------- | ----------------------------------- | ------------------------------------ |
+| `case.documents_requested` (`notification-case-documents-requested`) | `documents_requested`      | `<NOTIFICATION_WEB_BASE>/documents` | `documents_requested-<requestId>`    |
+| `case.awaiting_approval` (`notification-case-awaiting-approval`)     | `return_awaiting_approval` | `<NOTIFICATION_WEB_BASE>/approval`  | `return_awaiting_approval-<eventId>` |
 
 - Nothing when the flag is off (nothing recorded, so a later redelivery may still send), or when `actorId` is the client
   (`taxpayerId`): only the accountant's moves are told. No other status change is consumed (`case.status_changed`,
@@ -112,13 +112,13 @@ with the nil firm id (`NoticeCommand.NO_FIRM`) through the same `NoticeRequestSe
 per-channel settings, quiet hours, the in-app list (`/v1/notifications/inbox`) and the delivery records (one per event, account and
 channel: a redelivered event sends nothing twice) apply unchanged. The firm's defaults, mutes and "urgent only" do not: there is no firm.
 
-| Event (durable) | Catalogue key (audience `account`) | Who | Channels (default) | Link |
-| --- | --- | --- | --- | --- |
-| `user.verified` (`notification-account-verified`) | `account.verified` | `userId` | in-app; push, e-mail allowed, off | `/account` |
-| `document.extracted` (`notification-account-document-read`) | `document.read` | `ownerId` | in-app, push; e-mail allowed, off | `/documents/{documentId}/check` |
-| `case.awaiting_approval` (`notification-case-awaiting-approval`, N13) | `case.approval_requested` | `taxpayerId`, not for their own move | in-app, push (the e-mail is the `return_awaiting_approval` template and is not optional) | `/approval` |
-| `identity.grant.created.v1` (`notification-account-grant-created`) | `delegation.granted` / `delegation.granted_delegate` | client / accountant | in-app, push, e-mail | `/delegations` / `/accountant/clients` |
-| `identity.grant.revoked.v1` (`notification-account-grant-revoked`) | `delegation.revoked` / `delegation.revoked_delegate` | the side that did not end it; both on expiry | in-app, push, e-mail | `/delegations` / `/accountant/clients` |
+| Event (durable)                                                       | Catalogue key (audience `account`)                   | Who                                          | Channels (default)                                                                       | Link                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `user.verified` (`notification-account-verified`)                     | `account.verified`                                   | `userId`                                     | in-app; push, e-mail allowed, off                                                        | `/account`                             |
+| `document.extracted` (`notification-account-document-read`)           | `document.read`                                      | `ownerId`                                    | in-app, push; e-mail allowed, off                                                        | `/documents/{documentId}/check`        |
+| `case.awaiting_approval` (`notification-case-awaiting-approval`, N13) | `case.approval_requested`                            | `taxpayerId`, not for their own move         | in-app, push (the e-mail is the `return_awaiting_approval` template and is not optional) | `/approval`                            |
+| `identity.grant.created.v1` (`notification-account-grant-created`)    | `delegation.granted` / `delegation.granted_delegate` | client / accountant                          | in-app, push, e-mail                                                                     | `/delegations` / `/accountant/clients` |
+| `identity.grant.revoked.v1` (`notification-account-grant-revoked`)    | `delegation.revoked` / `delegation.revoked_delegate` | the side that did not end it; both on expiry | in-app, push, e-mail                                                                     | `/delegations` / `/accountant/clients` |
 
 - The four delegation keys are `urgent` (never held for the digest, they pass "urgent only"), not `locked`: the person may switch a channel off.
 - `document.extracted` has no `eventId`: the id of the notice is derived from `documentId`, so a document gives one notice however often it is scanned again.
@@ -158,8 +158,8 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   never stored or logged (section "The recipient's address" below).
 - **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
   associated data) plus an HMAC index to find a re-registration; never returned, logged or put in an event.
-- **HTTP** (SELF, `account.manage`, owner in person; 404 while `firm.notifications` is off; the firm routes of AF20 below
-  differ): `GET|PUT /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
+- **HTTP** (SELF, `account.manage`, owner in person; a person's own routes below are open whatever `firm.notifications` says
+  (O06, "Push through Expo" below); the firm routes of AF20 differ): `GET|PUT /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
   (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`.
 - `firm_invitation` and the other `notify.email.requested` templates stay outside the catalogue: they go to an
   address the sender holds (often someone without an account yet), so preferences cannot apply.
@@ -168,6 +168,37 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 Tests: `NoticeRoutingTest` (routing through fakes: preference off, quiet hours, unknown key, flag off, retries,
 redelivery, gone devices, no address/phone/token in logs, outbox or events), `NotificationApiTest`, `CatalogueTest`,
 `PushProviderTest`, `ArchitectureTest`.
+
+## Push through Expo (O06)
+
+Behind the flag `notifications.push` (default off; `NOTIFICATION_FLAGS_ENABLED`, no targeting key). Off: a push delivery is
+skipped `push_off`, no ticket is made, the receipts are not read; devices can still be registered (so switching the flag on later
+reaches them). The provider is `NOTIFICATION_PUSH_PROVIDER`: `log` (default; `LogOnlyPushSender` accepts and forgets, so a local
+run or a test never calls Expo) or `expo` (HTTPS to `EXPO_PUSH_URL`, default `https://exp.host/--/api/v2/push/send`; receipts
+go to the same host's `getReceipts`, `expoReceiptsUrl`). Everything is behind the interfaces `PushSender`, `PushReceipts` and the
+`ExpoTransport` function, with fakes in `NoticeTestSupport` and a fake HTTP server in `ExpoHttpTest`.
+
+- **Message**: the catalogue's generic title and body and `data {key, url}` (the `taxfiller://` deep link of the catalogue path); nothing
+  else (`ExpoPushSender`: keys `to`, `title`, `body`, `data`, `sound`). The app reads `data.url`.
+- **Token**: `ExponentPushToken[...]` (or `ExpoPushToken[...]`), 8 to 200 characters of `A-Za-z0-9_-` inside the brackets, else 400
+  `invalid_device_token`; stored sealed (AES-256-GCM, device id as associated data) with an HMAC index; never returned or logged.
+  The app removes its device on sign-out (`DELETE /v1/notifications/devices/{id}`), erasure deletes all of the account's devices.
+- **Limits and retries**: at most 100 messages per Expo request (`ExpoPushSender`, chunks). An HTTP error from Expo (429 and 5xx
+  included) throws `PushProviderException("expo_http_<status>")` (code only), so the delivery record goes `retrying` with the usual
+  backoff (30 s doubling, 5 attempts) and ends `failed` after the last. A send where Expo accepted no device is `failed`
+  `push_not_accepted` (retried); where every device was gone it is `skipped` `no_device`.
+- **Tickets and receipts**: each accepted message has an Expo ticket, kept in `push_ticket` (V7: ticket id, device id, time; no token,
+  no text; deleted with the device). `PushReceiptService.runDue` (timer `PushReceiptScheduler`, every 5 minutes,
+  `taxfiller.notification.push-receipts.interval-ms`) asks Expo for the tickets at least 15 minutes old (up to 1000), settles each: ok
+  deletes the ticket; `DeviceNotRegistered` deletes the device (and with it its tickets); any other error code is logged (code only,
+  `push receipt error code=`) and the ticket dropped; a ticket with no receipt yet waits and is dropped after 24 hours (Expo keeps
+  receipts that long). A `DeviceNotRegistered` in the send answer itself removes the device at once, as before.
+- **Not built**: no per-device language or sound; no retry of a single failed device inside a request (the whole delivery retries, so a
+  device that already got the push may get it twice, at most once per retry; accepted).
+
+Tests: `ExpoHttpTest` (fake HTTP server: body, header, chunks of 100, 429 and 500, receipts), `PushReceiptTest` (tickets,
+receipts, `DeviceNotRegistered`, other errors, young and old tickets, flag off, erasure through the device), `PushProviderTest`,
+`NotificationApiTest`.
 
 ## The recipient's address
 
@@ -189,7 +220,11 @@ Tests: `RecipientDirectoryTest` (HTTP, token, wiring), `RecipientDeliveryTest` (
 
 ## Preferences per person (AF20)
 
-All of it behind `firm.notifications`; the digest also behind its own flag `notifications.digest` (default off).
+The firm routes (`firm-defaults`, `controls/...`) are behind `firm.notifications` (404 while it is off for the firm); a person's own
+routes `preferences`, `devices` and `inbox` are not (O06: they also serve the notices to a person's own account, O05, who has no
+firm; before O06 they answered 404 for everyone while the firm flag was off, which hid those notices). What each kind of notice
+needs is checked where it is made: `notifications.account_events` for the `account` keys, `firm.notifications` for firm keys
+(`flag_off`), `notifications.push` for the push channel. The digest also has its own flag `notifications.digest` (default off).
 One pure decision, `DeliveryPolicy.verdict` (`service/DeliveryPolicy.kt`), is used when a command is planned and again
 when a delivery is sent, so a change made while a delivery waits (quiet hours, retry) still applies.
 
@@ -285,20 +320,20 @@ enabled)`; an absent row is on. Security and transactional answer 400 `setting_l
 
 ## Triggers
 
-| Event                                                                                                    | Message                                               | Channel                 |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
-| `notify.email.requested` (`verify_email`, from identity-service)                                         | Verify address                                        | email                   |
-| `user.verified` (O05)                                                                                    | "Your account is verified"                            | in-app                  |
-| `user.registered`                                                                                        | Verify address (SMS variant, later)                   | SMS                     |
-| `document.extracted` (O05: `document.read`)                                                              | "We read your document, please confirm"               | in-app, push            |
+| Event                                                                                                                             | Message                                               | Channel                 |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
+| `notify.email.requested` (`verify_email`, from identity-service)                                                                  | Verify address                                        | email                   |
+| `user.verified` (O05)                                                                                                             | "Your account is verified"                            | in-app                  |
+| `user.registered`                                                                                                                 | Verify address (SMS variant, later)                   | SMS                     |
+| `document.extracted` (O05: `document.read`)                                                                                       | "We read your document, please confirm"               | in-app, push            |
 | `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; template `return_awaiting_approval`, N13) | "Your accountant finished your return"                | email (push later)      |
-| `case.documents_requested` (N12; ids and the item count; template `documents_requested`)                 | "Your accountant asked for documents"                 | email                   |
-| `case.approved` (PV11; planned)                                                                          | "Your client approved the return" (to the accountant) | email                   |
-| `identity.grant.created.v1` / `revoked.v1` (O05)                                                         | Access given or ended, to the side concerned          | in-app, push, email     |
-| `filing.recorded`                                                                                        | Filing saved; payment or refund next steps            | email                   |
-| Calendar: 1 March, 24 March, 30 March                                                                    | Discount countdown, only if case not filed            | push                    |
-| Calendar: 15 April, 27 April, 29 April                                                                   | Deadline countdown, only if not filed                 | push + email            |
-| Accountant digest                                                                                        | Clients waiting on them / on clients                  | email, weekly in season |
+| `case.documents_requested` (N12; ids and the item count; template `documents_requested`)                                          | "Your accountant asked for documents"                 | email                   |
+| `case.approved` (PV11; planned)                                                                                                   | "Your client approved the return" (to the accountant) | email                   |
+| `identity.grant.created.v1` / `revoked.v1` (O05)                                                                                  | Access given or ended, to the side concerned          | in-app, push, email     |
+| `filing.recorded`                                                                                                                 | Filing saved; payment or refund next steps            | email                   |
+| Calendar: 1 March, 24 March, 30 March                                                                                             | Discount countdown, only if case not filed            | push                    |
+| Calendar: 15 April, 27 April, 29 April                                                                                            | Deadline countdown, only if not filed                 | push + email            |
+| Accountant digest                                                                                                                 | Clients waiting on them / on clients                  | email, weekly in season |
 
 ## Rules
 

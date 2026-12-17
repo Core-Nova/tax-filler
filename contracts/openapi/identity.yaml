@@ -2444,9 +2444,12 @@ paths:
       operationId: oauthAuthorize
       summary: Authorization endpoint (standard; code flow with PKCE)
       description: |
-        Clients: `taxfiller-bff` (web app, via BFF), `taxfiller-mobile` (redirect `taxfiller://auth/callback`),
+        Clients: `taxfiller-bff` (web app, via BFF), `taxfiller-mobile` (the phone app, G10: public, no secret; redirect
+        `taxfiller://auth/callback`, plus `http://localhost:8082/auth/callback` only while the issuer is plain http),
         `taxfiller-admin` (admin panel; refused with `access_denied` unless the account has a staff role
-        and used a second factor). Redirect URIs are registered per client.
+        and used a second factor). Redirect URIs are registered per client and compared exactly (another path, a query
+        or another case is 400, never redirected to). PKCE is required for every client: `code_challenge` with
+        `code_challenge_method=S256`; `plain`, another method or no challenge gets no code.
       security: []
       x-permission: none
       x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
@@ -2486,7 +2489,12 @@ paths:
         = the taxpayer, `act.sub` = the caller, `act.tier`, `ws` = the workspace (no `ws_roles`), `scope` (list), `azp`,
         `amr` (the caller's), `roles` = []; no `delegation_id`, `tax_years`, `countries` or `grant_exp`. 5 minutes, no
         refresh token. Until managed taxpayers exist (AC06) no taxpayer is in custody, so every request is `not_found`.
-        Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
+        Client authentication: `client_secret_basic` or `client_secret_post`. The phone app (`taxfiller-mobile`, G10) is
+        public: it sends `client_id` in the body and no secret; the code redemption is proven by `code_verifier`, a
+        refresh by the refresh token itself. It gets a 10-minute access token and a refresh token (12 h) that rotates on
+        every use with reuse detection, as above. Its `client_id` without a secret is accepted for `refresh_token` and
+        at `/oauth2/revoke` only (no client credentials, no introspection, no token exchange); any other client's id
+        without its secret is 401 `invalid_client`.
       security: []
       x-permission: none
       x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
@@ -2547,6 +2555,11 @@ paths:
       tags: [oidc]
       operationId: oauthRevoke
       summary: Token revocation (standard)
+      description: |
+        Confidential clients authenticate as at the token endpoint. The phone app (`taxfiller-mobile`, public, G10)
+        sends `client_id`, `token` (its refresh token) and `token_type_hint=refresh_token` at sign-out: identity then
+        removes the whole session (it leaves the person's session list; every token of it stops working). A client can
+        revoke only its own tokens (another client's token: 4xx `invalid_client`, nothing revoked).
       security: []
       x-permission: none
       x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'

@@ -54,7 +54,12 @@ class OpenFeatureFlags(
     ): Boolean = provider.getBooleanEvaluation(key, false, ImmutableContext(firmId.orEmpty())).value
 }
 
-/** `firm.notifications` off: every `/v1/notifications` route answers 404, before the access check. */
+/**
+ * `firm.notifications` off: the firm routes (`firm-defaults`, `controls`) answer 404, before the access check. A person's
+ * own routes (`preferences`, `devices`, `inbox`) are not firm routes (O06): they serve the account's own notices (O05, a
+ * person with no firm) and are open whatever this flag says; what is sent is decided by the flags of each notice kind
+ * (`notifications.account_events`, `firm.notifications` for firm keys, `notifications.push` for the push channel).
+ */
 class NotificationsFlagGate(
     private val flags: FeatureFlags,
 ) : HandlerInterceptor {
@@ -63,10 +68,17 @@ class NotificationsFlagGate(
         response: HttpServletResponse,
         handler: Any,
     ): Boolean {
+        if (!isFirmRoute(request.requestURI)) return true
         val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
         val firm = principal?.let { FirmClaims.firmClaim(it) }
         if (!flags.enabled(FeatureFlags.NOTIFICATIONS, firm)) throw NotFoundException()
         return true
+    }
+
+    private fun isFirmRoute(path: String): Boolean = FIRM_ROUTES.any { path.contains(it) }
+
+    private companion object {
+        val FIRM_ROUTES = listOf("/notifications/firm-defaults", "/notifications/controls")
     }
 }
 

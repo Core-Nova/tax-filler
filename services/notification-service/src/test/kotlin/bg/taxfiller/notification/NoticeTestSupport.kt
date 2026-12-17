@@ -1,7 +1,9 @@
-package bg.taxfiller.notification
+﻿package bg.taxfiller.notification
 
 import bg.taxfiller.notification.client.ContactPoints
 import bg.taxfiller.notification.client.PushMessage
+import bg.taxfiller.notification.client.PushReceipt
+import bg.taxfiller.notification.client.PushReceipts
 import bg.taxfiller.notification.client.PushResult
 import bg.taxfiller.notification.client.PushSender
 import bg.taxfiller.notification.client.RecipientDirectory
@@ -60,15 +62,26 @@ class FakePushSender : PushSender {
         if (failuresLeft.getAndUpdate { if (it > 0) it - 1 else 0 } > 0) error("push provider down")
         val delivered = message.tokens.filterNot { it in gone }
         if (delivered.isNotEmpty()) sent.add(message.copy(tokens = delivered))
+        val tickets = delivered.associateWith { "ticket-${ticketCount.incrementAndGet()}" }
         return PushResult(
             delivered.isNotEmpty(),
-            if (delivered.isEmpty()) null else "ticket-${sent.size}",
-            message.tokens
-                .filter {
-                    it in
-                        gone
-                }.toSet(),
+            tickets.values.firstOrNull(),
+            message.tokens.filter { it in gone }.toSet(),
+            tickets,
         )
+    }
+
+    private val ticketCount = AtomicInteger(0)
+}
+
+/** Receipts the test sets by ticket id; a ticket not set has no receipt yet. */
+class FakePushReceipts : PushReceipts {
+    val answers = ConcurrentHashMap<String, PushReceipt>()
+    val asked = CopyOnWriteArrayList<List<String>>()
+
+    override fun fetch(ticketIds: List<String>): Map<String, PushReceipt> {
+        asked.add(ticketIds)
+        return ticketIds.filter { answers.containsKey(it) }.associateWith { answers.getValue(it) }
     }
 }
 
@@ -152,6 +165,10 @@ class NoticeTestBeans {
     @Bean
     @Primary
     fun fakePushSender(): FakePushSender = FakePushSender()
+
+    @Bean
+    @Primary
+    fun fakePushReceipts(): FakePushReceipts = FakePushReceipts()
 
     @Bean
     @Primary

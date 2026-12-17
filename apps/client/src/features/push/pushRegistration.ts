@@ -1,4 +1,5 @@
 import type { FirmApi } from '../firm/api/firmApi';
+import type { NotificationsApi } from '../notifications/api/notificationsApi';
 import type { Push, SecureStorage } from '../../platform';
 
 /** The device id the notification service gave this phone; kept in the keystore so sign-out can remove it. */
@@ -6,8 +7,8 @@ export const DEVICE_ID_KEY = 'push.deviceId';
 
 export type EnableResult = 'enabled' | 'denied' | 'unavailable' | 'failed';
 
-type Registrar = Pick<FirmApi, 'registerDevice'>;
-type Remover = Pick<FirmApi, 'removeDevice'>;
+type Registrar = Pick<FirmApi | NotificationsApi, 'registerDevice'>;
+type Remover = Pick<FirmApi | NotificationsApi, 'removeDevice'>;
 
 /**
  * Turns push on for this phone. Run it from a tap only: it is what shows the system permission

@@ -6,6 +6,7 @@ import bg.taxfiller.notification.model.NoticeCommand
 import bg.taxfiller.notification.service.DeliveryService
 import bg.taxfiller.notification.service.DigestService
 import bg.taxfiller.notification.service.NoticeRequestService
+import bg.taxfiller.notification.service.PushReceiptService
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
@@ -64,6 +65,22 @@ class DeliveryScheduler(
     @Scheduled(fixedDelayString = "\${taxfiller.notification.delivery.interval-ms:5000}")
     fun tick() {
         deliveries.runDue()
+    }
+}
+
+/** Reads the receipts of accepted pushes (O06) every few minutes; the service does nothing while `notifications.push` is off. */
+class PushReceiptScheduler(
+    private val receipts: PushReceiptService,
+) {
+    private val log = LoggerFactory.getLogger(PushReceiptScheduler::class.java)
+
+    @Scheduled(fixedDelayString = "\${taxfiller.notification.push-receipts.interval-ms:300000}")
+    fun tick() {
+        try {
+            receipts.runDue()
+        } catch (e: Exception) {
+            log.warn("push receipt sweep failed error={}", e.javaClass.simpleName)
+        }
     }
 }
 

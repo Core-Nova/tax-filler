@@ -19,6 +19,8 @@ data class PushResult(
     val accepted: Boolean,
     val ticketId: String?,
     val rejectedTokens: Set<String> = emptySet(),
+    /** Token to the provider's ticket for it, for the receipts check later (O06). Empty when the provider has none. */
+    val tickets: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -77,6 +79,22 @@ fun interface RecipientDirectory {
 /** For a run without identity-service (nothing configured): nobody has an address, so e-mail, SMS and Viber skip. */
 class NoRecipientDirectory : RecipientDirectory {
     override fun lookup(accountId: UUID): ContactPoints = ContactPoints(null, null)
+}
+
+/** One push receipt: the provider's later word on a ticket. [error] is the provider's code (`DeviceNotRegistered`), never a text. */
+data class PushReceipt(
+    val ok: Boolean,
+    val error: String? = null,
+)
+
+/** Asks the provider what became of earlier pushes. Throws on a provider failure; the sweep tries again later. */
+fun interface PushReceipts {
+    fun fetch(ticketIds: List<String>): Map<String, PushReceipt>
+}
+
+/** For local runs without a provider: every ticket was fine. */
+class LogOnlyPushReceipts : PushReceipts {
+    override fun fetch(ticketIds: List<String>): Map<String, PushReceipt> = ticketIds.associateWith { PushReceipt(true) }
 }
 
 /** Delivers nothing; for local runs without a provider. Logs that a push went by, nothing about it. */

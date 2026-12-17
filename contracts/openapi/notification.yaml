@@ -48,8 +48,17 @@ info:
     locked, security ones) and mentions (`mention`) come through a mute. "Urgent only" keeps non-urgent notices off
     push, SMS, Viber and e-mail; the in-app list is never filtered and shows every notice the grid allowed.
 
-    **Feature flag.** `firm.notifications` (targeting key the token's firm `ws`); off, every `/v1/notifications` route
-    answers 404 and `notify.requested` commands are acknowledged and counted, not sent.
+    **Feature flags.** `firm.notifications` (targeting key the token's firm `ws`) off: the firm routes (`/v1/notifications/firm-defaults`
+    and `/v1/notifications/controls/...`) answer 404 and `notify.requested` commands are acknowledged and counted, not sent. A person's
+    own routes (`preferences`, `devices`, `inbox`) do not need it (O06): they also serve the account's own notices (O05, no firm),
+    which `notifications.account_events` governs. `notifications.push` (default off) governs push: off, a push delivery is skipped
+    (`push_off`), no ticket is made and the receipts are not read; registering a device still works.
+
+    **Push (O06).** Push goes to the Expo push API (`NOTIFICATION_PUSH_PROVIDER=expo`; `log` accepts and forgets, the default, so a
+    local run never calls Expo). The message is the catalogue's generic title and body with `data {key, url}` (a `taxfiller://` deep
+    link) and nothing else. At most 100 devices per request; an HTTP error (429 included) fails the delivery, which retries with the
+    usual backoff. Each accepted push has a ticket; its receipt is read at least 15 minutes later and a `DeviceNotRegistered`
+    receipt (or answer) removes the device.
 
     **No personal data.** Responses and delivery records hold ids, keys, channels and codes; no address, phone number,
     token or message text. Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.

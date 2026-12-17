@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, waitFor } from '@testing-library/react';
 import * as dom from '@testing-library/dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFlagOverride } from '../src/features/flags/useFlag';
 import { NotificationsScreen } from '../src/features/firm/components/NotificationsScreen';
 import { NotificationLinkHandler } from '../src/features/links/components/NotificationLinkHandler';
 import { redirectSystemPath } from '../src/app/+native-intent';
@@ -18,7 +19,11 @@ vi.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
 }));
 
-beforeEach(() => router.push.mockReset());
+beforeEach(() => {
+  router.push.mockReset();
+  setFlagOverride('notifications.push', true);
+});
+afterEach(() => setFlagOverride('notifications.push', undefined));
 
 const device = { id: 'dev-1', platform: 'android', registeredAt: 'x', lastSeenAt: 'x' } as const;
 

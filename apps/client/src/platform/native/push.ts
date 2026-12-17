@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import type { Push, PushPermission } from '../types';
 
 interface Content {
-  data?: { link?: unknown };
+  /** notification-service sends `url` (a `taxfiller://` deep link); `link` is the older name. */
+  data?: { url?: unknown; link?: unknown };
 }
 interface Response {
   notification: { request: { content: Content } };
@@ -10,16 +11,26 @@ interface Response {
 interface NotificationsModule {
   getPermissionsAsync(): Promise<{ status: string }>;
   requestPermissionsAsync(): Promise<{ status: string }>;
-  getExpoPushTokenAsync(): Promise<{ data: string }>;
+  getExpoPushTokenAsync(options?: { projectId?: string }): Promise<{ data: string }>;
   getLastNotificationResponseAsync(): Promise<Response | null>;
   addNotificationResponseReceivedListener(listener: (r: Response) => void): { remove(): void };
 }
 
-// Loaded on first use. expo-notifications is not installed yet (it needs the network); until it is,
-// every call lands in `quietly` and the adapter reports "unavailable", so the app still starts.
+// Loaded on first use, so a build without the native module (a web bundle, a test) still starts: every call lands in
+// `quietly` and the adapter reports "unavailable".
 function notifications(): NotificationsModule {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('expo-notifications') as NotificationsModule;
+}
+
+/** The EAS project the Expo push token belongs to (`extra.eas.projectId` in the app config); none in a local run. */
+function easProjectId(): string | undefined {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const constants = require('expo-constants').default as {
+    expoConfig?: { extra?: { eas?: { projectId?: unknown } } };
+  };
+  const id = constants.expoConfig?.extra?.eas?.projectId;
+  return typeof id === 'string' && id.length > 0 ? id : undefined;
 }
 
 async function quietly<T>(run: () => Promise<T>, otherwise: T): Promise<T> {
@@ -31,7 +42,8 @@ async function quietly<T>(run: () => Promise<T>, otherwise: T): Promise<T> {
 }
 
 function linkOf(response: Response | null): string | null {
-  const link = response?.notification.request.content.data?.link;
+  const data = response?.notification.request.content.data;
+  const link = data?.url ?? data?.link;
   return typeof link === 'string' && link.length > 0 ? link : null;
 }
 
@@ -52,7 +64,8 @@ export function createNativePush(): Push {
       quietly(async () => {
         const mod = notifications();
         if ((await mod.getPermissionsAsync()).status !== 'granted') return null;
-        return (await mod.getExpoPushTokenAsync()).data;
+        const projectId = easProjectId();
+        return (await mod.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
       }, null),
     initialLink: () =>
       quietly(async () => linkOf(await notifications().getLastNotificationResponseAsync()), null),

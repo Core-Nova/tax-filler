@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { CSRF, JOB, cookie, firmApp, jwt, type FirmApp } from './firmHarness.js';
+
+let ctx: FirmApp;
+afterEach(async () => ctx?.app.close());
+
+/** A person with no firm: the token has no `ws`. */
+const personToken = jwt({});
+const base = '/api/v1/notifications';
+const write = { cookie, 'x-csrf-token': CSRF };
+const get = (url: string) => ctx.app.inject({ method: 'GET', url, headers: { cookie } });
+const send = (method: 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+  ctx.app.inject({ method, url, headers: write, ...(payload ? { payload } : {}) });
+
+const preferences = {
+  locale: 'bg',
+  timeZone: 'Europe/Sofia',
+  quietHours: { enabled: false },
+  notifications: [
+    {
+      eventKey: 'document.read',
+      audience: 'account',
+      label: 'Документ е прочетен',
+      locked: false,
+      channels: [{ channel: 'push', enabled: true, default: true }],
+    },
+  ],
+};
+
+describe("a person's own notification settings, devices and inbox (O06)", () => {
+  it("reads and changes the preferences with the caller's own token, no firm needed", async () => {
+    ctx = await firmApp(personToken);
+    ctx.upstream.answers['notification GET /v1/notifications/preferences'] = {
+      status: 200,
+      body: preferences,
+    };
+    expect((await get(`${base}/preferences`)).json()).toEqual(preferences);
+    expect(ctx.upstream.seen[0]).toMatchObject({ service: 'notification', token: personToken });
+    const change = { settings: [{ eventKey: 'document.read', channel: 'push', enabled: false }] };
+    expect((await send('PUT', `${base}/preferences`, change)).statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'PUT',
+      path: '/v1/notifications/preferences',
+      body: change,
+    });
+  });
+
+  it('refuses a malformed change before the service and relays a locked key unchanged', async () => {
+    ctx = await firmApp(personToken);
+    for (const body of [{ locale: 'de' }, { extra: 1 }, { settings: [{ eventKey: 'a' }] }]) {
+      expect((await send('PUT', `${base}/preferences`, body)).statusCode).toBe(400);
+    }
+    expect(ctx.upstream.seen).toHaveLength(0);
+    ctx.upstream.answers['notification PUT /v1/notifications/preferences'] = {
+      status: 400,
+      body: { type: 'x', title: 'Locked', status: 400, code: 'setting_locked' },
+    };
+    const res = await send('PUT', `${base}/preferences`, {
+      settings: [{ eventKey: 'account.verified', channel: 'in_app', enabled: false }],
+    });
+    expect(res.json().code).toBe('setting_locked');
+  });
+
+  it('registers, lists and removes a device; a bad platform or id is refused', async () => {
+    ctx = await firmApp(personToken);
+    ctx.upstream.answers['notification GET /v1/notifications/devices'] = {
+      status: 200,
+      body: { devices: [] },
+    };
+    expect((await get(`${base}/devices`)).json()).toEqual({ devices: [] });
+    const device = { token: 'ExponentPushToken[fakeToken1234]', platform: 'ios' };
+    expect((await send('POST', `${base}/devices`, device)).statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({ method: 'POST', body: device });
+    expect((await send('POST', `${base}/devices`, { ...device, platform: 'tv' })).statusCode).toBe(
+      400,
+    );
+    ctx.upstream.answers[`notification DELETE /v1/notifications/devices/${JOB}`] = {
+      status: 204,
+      body: undefined,
+    };
+    expect((await send('DELETE', `${base}/devices/${JOB}`)).statusCode).toBe(204);
+    expect((await send('DELETE', `${base}/devices/nope`)).statusCode).toBe(404);
+  });
+
+  it('reads the inbox with a limit and marks a notice read', async () => {
+    ctx = await firmApp(personToken);
+    expect((await get(`${base}/inbox?limit=20&evil=1`)).statusCode).toBe(200);
+    expect(ctx.upstream.seen[0]?.call.path).toBe('/v1/notifications/inbox?limit=20');
+    expect((await get(`${base}/inbox?limit=500`)).statusCode).toBe(400);
+    ctx.upstream.answers[`notification POST /v1/notifications/inbox/${JOB}/read`] = {
+      status: 204,
+      body: undefined,
+    };
+    expect((await send('POST', `${base}/inbox/${JOB}/read`)).statusCode).toBe(204);
+  });
+
+  it('needs a session, and a change needs the CSRF token', async () => {
+    ctx = await firmApp(personToken);
+    expect((await ctx.app.inject({ method: 'GET', url: `${base}/preferences` })).statusCode).toBe(
+      401,
+    );
+    const noCsrf = await ctx.app.inject({
+      method: 'PUT',
+      url: `${base}/preferences`,
+      headers: { cookie },
+      payload: {},
+    });
+    expect(noCsrf.statusCode).toBe(403);
+    expect(noCsrf.json().code).toBe('csrf_token_invalid');
+    expect(ctx.upstream.seen).toHaveLength(0);
+  });
+
+  it('answers 502 when the notification service does not answer', async () => {
+    ctx = await firmApp(personToken);
+    ctx.upstream.answers['notification GET /v1/notifications/preferences'] = 'throw';
+    expect((await get(`${base}/preferences`)).statusCode).toBe(502);
+  });
+});

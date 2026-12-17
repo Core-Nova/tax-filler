@@ -97,6 +97,9 @@ export default tseslint.config(
                 'expo-haptics',
                 'expo-file-system',
                 'expo-file-system/*',
+                'expo-auth-session',
+                'expo-web-browser',
+                'expo-crypto',
                 'react-native-vision-camera',
               ],
               message:

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountScreen } from '../src/features/account/components/AccountScreen';
 import { HomeBody } from '../src/features/home/components/HomeBody';
 import { messages } from '../src/i18n/messages';
 import { orderSessions } from '../src/features/account/model/format';
+import { setFlagOverride } from '../src/features/flags/useFlag';
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
@@ -266,6 +267,28 @@ describe('entry point and copy', () => {
   it('every account text exists in both languages', () => {
     const keys = Object.keys(messages.bg).filter((k) => k.startsWith('account.'));
     expect(keys.length).toBeGreaterThan(30);
+    for (const key of keys) expect(Object.keys(messages.en)).toContain(key);
+  });
+});
+
+describe('notification settings link (O06)', () => {
+  it('is on the account screen only while notifications.account_events is on', async () => {
+    await open();
+    expect(screen.queryByTestId('open-notifications')).toBeNull();
+    cleanup();
+    setFlagOverride('notifications.account_events', true);
+    try {
+      await open();
+      fireEvent.click(screen.getByTestId('open-notifications'));
+      expect(router.push).toHaveBeenCalledWith('/account/notifications');
+    } finally {
+      setFlagOverride('notifications.account_events', undefined);
+    }
+  });
+
+  it('every notification text exists in both languages', () => {
+    const keys = Object.keys(messages.bg).filter((k) => k.startsWith('notif.'));
+    expect(keys.length).toBeGreaterThan(15);
     for (const key of keys) expect(Object.keys(messages.en)).toContain(key);
   });
 });

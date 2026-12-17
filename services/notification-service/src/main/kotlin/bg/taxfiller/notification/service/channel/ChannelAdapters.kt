@@ -11,6 +11,7 @@ import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.DeliveryOutcome
 import bg.taxfiller.notification.model.EmailCategory
 import bg.taxfiller.notification.model.EmailTemplate
+import bg.taxfiller.notification.model.FeatureFlags
 import bg.taxfiller.notification.model.Notice
 import bg.taxfiller.notification.model.OutgoingEmail
 import bg.taxfiller.notification.model.ParamKind
@@ -20,8 +21,10 @@ import bg.taxfiller.notification.model.SuppressionGate
 import bg.taxfiller.notification.model.TemplateBody
 import bg.taxfiller.notification.model.TokenCipher
 import bg.taxfiller.notification.repository.DeviceTokenRepository
+import bg.taxfiller.notification.repository.PushTicketRepository
 import bg.taxfiller.notification.service.LinkBuilder
 import bg.taxfiller.notification.service.TemplateRenderer
+import java.time.Clock
 import java.util.UUID
 
 /**
@@ -99,6 +102,9 @@ class PushChannel(
     private val cipher: TokenCipher,
     private val sender: PushSender,
     private val links: LinkBuilder,
+    private val tickets: PushTicketRepository,
+    private val flags: FeatureFlags,
+    private val clock: Clock,
 ) : ChannelAdapter {
     override val channel = Channel.PUSH
 
@@ -106,12 +112,14 @@ class PushChannel(
         accountId: UUID,
         notice: Notice,
     ): DeliveryOutcome {
+        if (!flags.enabled(FeatureFlags.PUSH, null)) return DeliveryOutcome.Skipped("push_off")
         val rows = devices.forAccount(accountId)
         if (rows.isEmpty()) return DeliveryOutcome.Skipped("no_device")
         val byToken = rows.associateBy { cipher.open(SealedToken(it.keyId, it.tokenSealed), it.id.toString()) }
         val data = mapOf("key" to notice.eventKey, "url" to links.deepLink(notice.path))
         val result = sender.send(PushMessage(byToken.keys.toList(), notice.title, notice.body, data))
         devices.deleteAll(result.rejectedTokens.mapNotNull { byToken[it]?.id })
+        result.tickets.forEach { (token, ticket) -> byToken[token]?.let { tickets.add(ticket, it.id, clock.instant()) } }
         return when {
             result.accepted -> DeliveryOutcome.Sent(result.ticketId)
             result.rejectedTokens.size == byToken.size -> DeliveryOutcome.Skipped("no_device")

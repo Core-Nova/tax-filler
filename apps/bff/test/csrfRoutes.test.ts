@@ -87,6 +87,7 @@ beforeAll(async () => {
     accountantProfile: unused(),
     delegation: unused(),
     firm: unused(),
+    notifications: unused(),
     firmInvite: unused(),
     portalInvite: unused(),
     workspaces: unused(),

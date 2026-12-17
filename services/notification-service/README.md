@@ -54,7 +54,10 @@ Settings of this path (environment): `NOTIFICATION_NOTICES_ENABLED` (consumer an
 `EXPO_ACCESS_TOKEN` (optional), `NOTIFICATION_SMS_PROVIDER` and `NOTIFICATION_VIBER_PROVIDER` (`log` only for now),
 `NOTIFICATION_TOKEN_KEYS` and `NOTIFICATION_TOKEN_KEY_ACTIVE` (`kid:base64` of 32 bytes; empty = a public development
 key, refused behind an https issuer, where registering a device then answers 503 `push_unavailable`),
-`NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`). No provider credential is in the repository.
+`NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`, `notifications.push`). Push (O06): `NOTIFICATION_PUSH_PROVIDER=expo` and
+the flag `notifications.push` send through Expo; the default `log` never calls it; the receipts timer reads
+`taxfiller.notification.push-receipts.interval-ms` (see SKILL.md, "Push through Expo"; code `service/PushReceiptService`,
+`client/ExpoPushSender`, table `push_ticket`, migration `V7`). No provider credential is in the repository.
 
 Accountant-network e-mails to the client (N12, N13; [SKILL.md](SKILL.md), "Case events to the client"): consumers of
 `case.documents_requested` and `case.awaiting_approval` on the FILING stream (`NOTIFICATION_CASE_MAIL_ENABLED`, default on);

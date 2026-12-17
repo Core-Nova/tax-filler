@@ -1,6 +1,7 @@
 import type { NotificationPreferences } from '@taxfiller/api-types';
 import { useCallback, useState } from 'react';
 import { usePlatform } from '../../../platform';
+import { useFlag } from '../../flags/useFlag';
 import { type EnableResult, enablePush } from '../../push/pushRegistration';
 import { ScrollView, View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
@@ -191,6 +192,7 @@ function PushToggle({ onRegistered }: { onRegistered: () => void }) {
   const colors = useColors();
   const { api } = useFirm();
   const { push, secureStorage } = usePlatform();
+  const pushFlag = useFlag('notifications.push');
   const [result, setResult] = useState<EnableResult | null>(null);
   const [busy, setBusy] = useState(false);
   const turnOn = useCallback(async () => {
@@ -200,7 +202,7 @@ function PushToggle({ onRegistered }: { onRegistered: () => void }) {
     setBusy(false);
     if (outcome === 'enabled') onRegistered();
   }, [api, onRegistered, push, secureStorage]);
-  if (!push.available) return null;
+  if (!push.available || !pushFlag) return null;
   return (
     <View style={{ gap: space.xs }}>
       <ChipButton

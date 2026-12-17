@@ -127,3 +127,42 @@ export interface Push {
   /** Called with the link of each notification the person taps while the app runs; returns the stop function. */
   onOpen(listener: (link: string) => void): () => void;
 }
+
+/** The tokens of the phone app's own sign-in (G10). `expiresAt` is epoch milliseconds of the access token's end. */
+export interface OAuthTokens {
+  accessToken: string;
+  /** Rotates on every refresh; null only when identity sent none. */
+  refreshToken: string | null;
+  expiresAt: number;
+}
+
+/** Where and as whom the phone app signs in: identity's public client `taxfiller-mobile`. */
+export interface OAuthSettings {
+  issuer: string;
+  clientId: string;
+  /** The app's own scheme: `taxfiller://auth/callback` (registered exactly at identity). */
+  redirectUri: string;
+  scopes: readonly string[];
+}
+
+/** identity refused the grant (`invalid_grant`: the refresh token is spent, revoked or replayed). */
+export class OAuthRejected extends Error {
+  constructor(readonly code: string) {
+    super(`oauth ${code}`);
+  }
+}
+
+/**
+ * OAuth 2.0 authorization code with PKCE (S256) in the system browser, for the phone (G10). The web never signs in this
+ * way (its session is the BFF cookie): there `available` is false and every method refuses. Failures other than
+ * [OAuthRejected] (no network, identity down) are thrown as they come and mean "try again later".
+ */
+export interface OAuthClient {
+  readonly available: boolean;
+  /** Opens the sign-in page; the code and its verifier, or null when the person closed the browser. */
+  authorize(settings: OAuthSettings): Promise<{ code: string; codeVerifier: string } | null>;
+  exchange(settings: OAuthSettings, code: string, codeVerifier: string): Promise<OAuthTokens>;
+  refresh(settings: OAuthSettings, refreshToken: string): Promise<OAuthTokens>;
+  /** Ends the session the refresh token belongs to (identity removes it). */
+  revoke(settings: OAuthSettings, refreshToken: string): Promise<void>;
+}

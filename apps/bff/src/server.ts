@@ -211,6 +211,7 @@ const app = await buildApp({
     limit: config.HANDOFF_RATE_LIMIT,
     windowSeconds: config.HANDOFF_RATE_WINDOW_SECONDS,
   },
+  notifications: new RecordProxy(firmUpstream),
   firm: {
     records: new RecordProxy(firmUpstream),
     screens: new FirmScreenService(firmUpstream, {

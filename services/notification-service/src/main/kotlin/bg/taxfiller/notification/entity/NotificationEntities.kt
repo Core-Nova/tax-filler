@@ -31,6 +31,13 @@ data class DeviceTokenEntity(
     val lastSeenAt: Instant,
 )
 
+/** A `push_ticket` row: the provider's ticket for one push to one device, waiting for its receipt. */
+data class PushTicketEntity(
+    val ticketId: String,
+    val deviceId: UUID,
+    val createdAt: Instant,
+)
+
 /** A `notification_delivery` row: ids, key, channel and outcome; no text, no address. */
 data class DeliveryEntity(
     val id: UUID,

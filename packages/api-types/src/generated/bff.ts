@@ -1937,6 +1937,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My notification settings (event x channel, quiet hours), O06
+         * @description notification-service `GET /v1/notifications/preferences` with the caller's own token. Every catalogue key is listed with its
+         *     `audience`: `account` (a person's own account), `member` (a firm) or `contact` (a client portal); the app shows the
+         *     audiences the person has. Open to a person with no firm, whatever the flag `firm.notifications` says.
+         */
+        get: operations["getAccountNotificationPreferences"];
+        /**
+         * Change language, quiet hours or channel switches
+         * @description What is left out stays as it is. A locked key, a channel the key does not allow or an unknown key is 400 from notification-service, relayed unchanged.
+         */
+        put: operations["updateAccountNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My push devices
+         * @description notification-service answers for the caller only; the push token is never returned.
+         */
+        get: operations["listAccountNotificationDevices"];
+        put?: never;
+        /**
+         * Register this install for push (O06)
+         * @description `token` is the Expo push token `ExponentPushToken[...]` of the phone app; another shape is 400 `invalid_device_token`.
+         *     Stored sealed, never returned. The same token again refreshes the device (200) and moves it to the caller. Push is sent
+         *     only while the flag `notifications.push` is on.
+         */
+        post: operations["registerAccountNotificationDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a push device (sign-out, or turning push off)
+         * @description 404 when the id is not one of the caller's devices.
+         */
+        delete: operations["removeAccountNotificationDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My in-app notices, newest first
+         * @description The catalogue text in the caller's language; a fixed text with an app path, never a name or an amount.
+         */
+        get: operations["listAccountNotificationInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one in-app notice read
+         * @description Idempotent; 404 when the id is not the caller's.
+         */
+        post: operations["markAccountNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delegations": {
         parameters: {
             query?: never;
@@ -2839,6 +2951,89 @@ export interface components {
             codes?: string[];
             /** @description `export_incomplete`: the services that did not answer (see `GET /api/v1/account/export`) */
             parts?: string[];
+        };
+        AccountNotificationChannelState: {
+            /** @enum {string} */
+            channel: "email" | "push" | "sms" | "viber" | "in_app";
+            enabled: boolean;
+            /** @description What the cell would be without the account's own choice */
+            default: boolean;
+            /** @enum {string} */
+            source: "own" | "firm" | "catalogue";
+        };
+        AccountNotificationSetting: {
+            eventKey: string;
+            /** @enum {string} */
+            audience: "member" | "contact" | "account";
+            /** @description Name for the settings screen in the caller's language */
+            label: string;
+            /** @description true: the channels cannot be switched (security notices) */
+            locked: boolean;
+            channels: components["schemas"]["AccountNotificationChannelState"][];
+        };
+        AccountNotificationQuietHours: {
+            enabled: boolean;
+            /** @description Europe/Sofia */
+            start?: string;
+            end?: string;
+        };
+        AccountNotificationPreferences: {
+            /** @enum {string} */
+            locale: "bg" | "en";
+            timeZone: string;
+            quietHours: components["schemas"]["AccountNotificationQuietHours"];
+            /** @description The daily e-mail digest (AF20); passed through, not changed through the BFF yet */
+            digest?: {
+                available?: boolean;
+                enabled?: boolean;
+                hour?: number;
+            };
+            notifications: components["schemas"]["AccountNotificationSetting"][];
+        };
+        AccountNotificationPreferencesUpdate: {
+            /** @enum {string} */
+            locale?: "bg" | "en";
+            quietHours?: components["schemas"]["AccountNotificationQuietHours"];
+            settings?: {
+                eventKey: string;
+                channel: string;
+                enabled: boolean;
+            }[];
+        };
+        AccountNotificationDeviceInput: {
+            /** @description The Expo push token of this install; stored sealed, never returned */
+            token: string;
+            /** @enum {string} */
+            platform: "ios" | "android" | "web";
+        };
+        AccountNotificationDevice: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            platform: "ios" | "android" | "web";
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
+        AccountNotificationDevices: {
+            devices: components["schemas"]["AccountNotificationDevice"][];
+        };
+        AccountNotificationInboxItem: {
+            /** Format: uuid */
+            id: string;
+            eventKey: string;
+            title: string;
+            body: string;
+            /** @description App path to open */
+            path: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt?: string | null;
+        };
+        AccountNotificationInbox: {
+            items: components["schemas"]["AccountNotificationInboxItem"][];
         };
         ClientFlags: {
             flags: {
@@ -7171,6 +7366,215 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationPreferences"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    updateAccountNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountNotificationPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listAccountNotificationDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationDevices"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    registerAccountNotificationDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountNotificationDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description The device (seen before) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationDevice"];
+                };
+            };
+            /** @description The device */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationDevice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    removeAccountNotificationDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listAccountNotificationInbox: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationInbox"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    markAccountNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked read */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

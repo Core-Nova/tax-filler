@@ -151,6 +151,7 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
     filing: {} as never,
     documents: unusedDocs,
     now,
+    notifications: new RecordProxy(upstream),
     firm: {
       records: new RecordProxy(upstream),
       screens: new FirmScreenService(upstream, { timeoutMs }),

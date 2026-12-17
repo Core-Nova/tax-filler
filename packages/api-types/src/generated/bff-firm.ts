@@ -1050,7 +1050,7 @@ export interface components {
         NotificationSetting: {
             eventKey: string;
             /** @enum {string} */
-            audience: "member" | "contact";
+            audience: "member" | "contact" | "account";
             /** @description Name for the settings screen in the caller's language */
             label: string;
             /** @description true: the channels cannot be switched (security notices) */

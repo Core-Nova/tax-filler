@@ -4,6 +4,7 @@
  * from the server with each question.
  */
 import { accountMessages } from './accountMessages';
+import { notificationMessages } from './notificationMessages';
 import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
 import { consentMessages } from './consentMessages';
@@ -259,6 +260,7 @@ export const messages = {
     ...frameMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
+    ...notificationMessages.bg,
     ...consentMessages.bg,
     ...accountantProfileMessages.bg,
     ...delegationMessages.bg,
@@ -508,6 +510,7 @@ export const messages = {
     ...frameMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,
+    ...notificationMessages.en,
     ...consentMessages.en,
     ...accountantProfileMessages.en,
     ...delegationMessages.en,

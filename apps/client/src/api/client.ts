@@ -87,6 +87,17 @@ export interface ApiOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Jitter source in [0, 1); tests pass a fixed one. */
   random?: () => number;
+  /**
+   * The phone app's tokens (G10, `features/auth`): every request carries `Authorization: Bearer` and no cookie or CSRF
+   * token; a 401 renews the token once and repeats the call. Absent on the web, which uses the BFF cookie.
+   */
+  bearer?: BearerSource;
+}
+
+/** Where the phone app's access token comes from (`TokenSession`); null means signed out. */
+export interface BearerSource {
+  accessToken(): Promise<string | null>;
+  renew(): Promise<string | null>;
 }
 
 /** Per-call options of the request layer. */
@@ -587,19 +598,58 @@ export class Api {
     }
   }
 
-  /** One call with the session cookie and, for a changing method, the CSRF token; a network failure is `ApiError(0, 'network')`. */
+  /**
+   * One call; with a bearer source a 401 renews the token once and repeats it (the token may have ended between the
+   * check and the BFF, or the session was renewed elsewhere).
+   */
   private async sendOnce(
     method: string,
     path: string,
     body?: unknown,
     extra?: RequestExtra,
   ): Promise<Response> {
+    const bearer = this.options.bearer;
+    if (!bearer) return this.sendWith(undefined, method, path, body, extra);
+    const res = await this.sendWith(
+      await this.tokenOf(() => bearer.accessToken()),
+      method,
+      path,
+      body,
+      extra,
+    );
+    if (res.status !== 401) return res;
+    const renewed = await this.tokenOf(() => bearer.renew());
+    return renewed ? this.sendWith(renewed, method, path, body, extra) : res;
+  }
+
+  /** The bearer token, or none when signed out; failing to get one (offline) is `ApiError(0, 'network')`. */
+  private async tokenOf(get: () => Promise<string | null>): Promise<string | null> {
+    try {
+      return await get();
+    } catch {
+      throw new ApiError(0, 'network');
+    }
+  }
+
+  /**
+   * One call with the session cookie and, for a changing method, the CSRF token, or with [token] as a bearer (no cookie,
+   * no CSRF); a network failure is `ApiError(0, 'network')`.
+   */
+  private async sendWith(
+    token: string | null | undefined,
+    method: string,
+    path: string,
+    body?: unknown,
+    extra?: RequestExtra,
+  ): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
+    if (token) headers['authorization'] = `Bearer ${token}`;
     if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
     if (extra?.idempotencyKey) headers['idempotency-key'] = extra.idempotencyKey;
     if (body !== undefined) headers['content-type'] = extra?.contentType ?? 'application/json';
     if (extra?.language) headers['accept-language'] = extra.language;
-    if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
+    if (method !== 'GET' && this.csrfToken && !this.options.bearer)
+      headers['x-csrf-token'] = this.csrfToken;
     const info = this.options.clientInfo;
     if (info) {
       headers['x-client-version'] = info.version;
@@ -612,7 +662,8 @@ export class Api {
       const res = await this.fetchImpl(`${this.options.baseUrl}${path}`, {
         method,
         headers,
-        credentials: 'include',
+        // the phone app sends its token, never a cookie
+        credentials: this.options.bearer ? 'omit' : 'include',
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         ...(abort ? { signal: abort.signal } : {}),
       });

@@ -50,7 +50,11 @@ class SoloWorkspaceTest {
 
     private fun targetedFirm(principal: Principal): String? {
         var seen: String? = "unset"
-        val request = MockHttpServletRequest().apply { setAttribute(BearerAuthFilter.PRINCIPAL, principal) }
+        val request =
+            MockHttpServletRequest(
+                "GET",
+                "/v1/notifications/controls",
+            ).apply { setAttribute(BearerAuthFilter.PRINCIPAL, principal) }
         val flags =
             FeatureFlags { _, firmId ->
                 seen = firmId
