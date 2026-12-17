@@ -1,0 +1,117 @@
+# Backup and restore (P11)
+
+What is backed up, how to back it up and restore it on the local stack, how the rehearsal proves that a backup works,
+and what a real deployment changes. Tools: `scripts/backup.mjs`, `scripts/lib/backup-lib.mjs`, `scripts/lib/s3-lite.mjs`
+(tests: `pnpm backup:test`). Everything runs through Docker Engine in the Linux host (CLAUDE.md, Environment), never Docker Desktop.
+
+## What is backed up
+
+| Data                                                                                     | How                                                                                                                              | Where in the backup folder |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Every service database (the compose stack has 14: `identity`, `filing`, `document`, ...) | `pg_dump --format=custom --create`, one file per database                                                                        | `pg/<db>.dump`             |
+| Roles (with their password hashes, so the folder is a secret)                            | `pg_dumpall --globals-only`                                                                                                      | `pg/globals.sql`           |
+| Every bucket of the object store (`documents`, `returns`, ...)                           | full copy of each object through the S3 API                                                                                      | `s3/<bucket>/<key>`        |
+| What the backup should contain                                                           | per table row counts before and after each dump, Flyway history of every schema, sha256 of each dump and of each object, timings | `manifest.json`            |
+
+Redis, NATS and Mailpit are not backed up: they hold sessions, in-flight events and test mail, all rebuildable.
+
+**Encrypted fields stay encrypted.** The dumps hold the database content as stored, so fields encrypted at rest are
+ciphertext in the dump too; nothing in these scripts has a key or decrypts anything. Keep the data keys apart from the
+backups (a backup without its keys is useless to a thief and to you, so store the key backup separately, see below).
+
+Backups are written to `backups/<UTC stamp>/` (git-ignored, folder `BACKUP_DIR` overrides). The folder holds personal data
+once real data exists: keep it on an encrypted disk and never copy it into a ticket, chat or a fixture.
+
+## Commands
+
+```
+pnpm backup                         backup of the compose stack (needs pnpm infra:up)
+pnpm backup -- --source k3s         backup of the local-vm k3s data namespace (taxfiller-data), read only
+pnpm backup:rehearse                backup -> restore into a fresh target -> verify -> remove the target; prints the report
+pnpm backup:restore [stamp|archive] restore the newest (or the given) backup into a fresh target and verify; target stays up
+pnpm backup:cleanup [stamp]         remove the throwaway containers of one rehearsal (all of them without a stamp)
+pnpm backup:prune                   keep the newest BACKUP_KEEP (default 7) backups, remove the rest
+```
+
+`pnpm backup:rehearse` runs the unit tests first. Options for `backup`, `rehearse`: `--source compose|k3s`,
+`--encrypt` (below), `--keep` (rehearse only: leave the target containers up). Settings (environment): `BACKUP_DIR`,
+`BACKUP_KEEP`, `BACKUP_SAMPLE` (objects whose checksum is compared, default 20), `BACKUP_PG_CONTAINER`, `S3_ENDPOINT`,
+`S3_ACCESS_KEY`, `S3_SECRET_KEY` (default: the development identity in `infra/seaweedfs/s3.json`), `POSTGRES_SUPERUSER`.
+
+### Restore always goes into a fresh target
+
+`restore` and `rehearse` start two new containers named `tf-rehearsal-pg-<stamp>` (PostgreSQL 16, no published port, empty
+volume, the backup folder mounted read only) and `tf-rehearsal-s3-<stamp>` (SeaweedFS on a random localhost port), restore into
+them and, for a rehearsal, remove them with their volumes. They never write to the running databases or to the source
+buckets, and `cleanup` only removes containers carrying the label `taxfiller.rehearsal`. To use a restored target by hand:
+`pnpm backup:restore`, then `docker exec -it tf-rehearsal-pg-<stamp> psql -U postgres -d <db>` in the Linux host. For a
+real recovery of the local stack, stop the services, `pnpm infra:reset`, then restore the dumps with
+`pg_restore --create -d postgres` and re-upload the mirror (the rehearsal code in `restore()` is the reference).
+
+## What the verification checks
+
+1. The sha256 of every dump equals the one in the manifest (the file was not damaged after the backup).
+2. Row count of every table of every database, restored against the source. The source stays live while it is dumped, so
+   the counts are taken before and after each dump; if they differ, a restored count between the two is accepted and the
+   report says "source changed during dump". Any other difference fails the rehearsal.
+3. The Flyway history (rank, version, checksum, success) of every schema that has one is identical, schema by schema.
+4. The restored object store has the same objects and sizes in every bucket, and a deterministic sample (seeded by the
+   stamp) has the same sha256 as the source.
+
+Output is counts and timings only: no row, no key, no document content.
+
+## Reading the timings
+
+- **Backup time**: pg_dump and the object copy, measured per phase.
+- **RTO measured**: from "start the empty target" to "verified". On a real system add the time to notice, decide and
+  repoint the services.
+- **RPO**: for scheduled dumps, the data you can lose is the interval between backups plus the backup duration. The report
+  prints the age of the backup at verification and states the formula; the real RPO is whatever interval the schedule has.
+
+Measured on the development machine (2026-12-17, 14 databases, 12 MiB of dumps, 61 objects, 3.3 MiB): backup
+62 s, restore 26 s, verification 20 s, restore plus verification 46 s.
+
+## Encrypting the archive
+
+`--encrypt` also writes `backups/<stamp>.tar.gz.gpg` (or `.age`) next to the folder. With `gpg` (installed in the VM):
+`BACKUP_GPG_PASSPHRASE_FILE=<file with a random passphrase, outside the repository>`; with `age` (not installed in the VM
+at the time of writing): `BACKUP_AGE_RECIPIENT=<public key>`. Without either variable the backup is written unencrypted
+and the script says so. To restore from an archive, pass its file name (`pnpm backup:restore <stamp>.tar.gz.gpg`) with the
+same passphrase file (`BACKUP_GPG_PASSPHRASE_FILE`) or, for age, `BACKUP_AGE_IDENTITY=<private key file>`. The passphrase or the
+private key is the only secret; store it in the password manager, not next to the archive.
+
+## k3s (local-vm overlay)
+
+`pnpm backup -- --source k3s` and `pnpm backup:rehearse -- --source k3s` do the same against the pods of namespace
+`taxfiller-data`: `kubectl exec postgres-0 -c postgres -- pg_dump ...` per database (same steps as above, only
+the exec target differs), and the object store through `kubectl port-forward svc/seaweedfs 18333:8333` with the keys read
+from the `data-credentials` secret in memory. Manual equivalent:
+
+```
+kubectl -n taxfiller-data exec postgres-0 -c postgres -- pg_dump -U postgres --format=custom --create filing > filing.dump
+kubectl -n taxfiller-data exec -i postgres-0 -c postgres -- pg_restore -U postgres --create -d postgres < filing.dump   # into a NEW cluster or namespace
+```
+
+The scripts refuse every namespace except `taxfiller-data`. The data of `prod.taxfiller.localhost`
+(`taxfiller-prod-data`) and staging are never read or written by them. The restore target is the same throwaway
+container pair as for compose, so a k3s rehearsal never touches the cluster either.
+
+## Retention (development)
+
+Keep the newest 7 backups (`pnpm backup:prune`, `BACKUP_KEEP`). Run `pnpm backup` before risky local work (a migration
+that rewrites data, `pnpm infra:reset`) and `pnpm backup:rehearse` after changes to the schema tooling or to this folder.
+
+## What a real deployment changes (Y-items)
+
+- **Managed PostgreSQL with snapshots and point-in-time recovery** (continuous WAL archiving to object storage; a restore to
+  any second inside the retention window): RPO of seconds to minutes instead of the backup interval. Dumps remain as a second,
+  logical copy that is independent of the platform and of the PostgreSQL major version.
+- **Object storage with versioning, object lock and cross-region replication** instead of a mirror to disk; lifecycle rules
+  for retention (Bulgarian filing records: keep as long as the retention rules in `skills/tax-law` require; deletion after
+  erasure requests must also reach the backups, by expiry of the oldest backup within the promised period).
+- **Backups in a separate account and region**, written by a role that cannot delete (ransomware and mistaken-deletion
+  protection); encrypted with keys in a KMS that is backed up apart from the data; alerting when no backup arrived in time.
+- **Scheduled rehearsals** (monthly, from a job, results into the monitoring) with the same verification as here; a rehearsal
+  that nobody runs is the usual way a backup turns out unusable.
+- **Per environment targets and roles**: each environment's own bucket and credentials; the rehearsal runs in a throwaway
+  namespace, never in the environment that is backed up.
