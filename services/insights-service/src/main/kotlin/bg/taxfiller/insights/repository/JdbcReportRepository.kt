@@ -4,10 +4,13 @@ import bg.taxfiller.insights.model.AmlLine
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRow
 import bg.taxfiller.insights.model.FactCodes
+import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
+import bg.taxfiller.insights.model.OpenRequestGroup
 import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.ReportQuery
+import bg.taxfiller.insights.model.ResponseSeconds
 import bg.taxfiller.insights.model.RevenueInvoice
 import bg.taxfiller.insights.model.WipLine
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -236,6 +239,86 @@ class JdbcReportRepository(
             .query { rs, _ -> AmlLine(rs.getString("state"), rs.getInt("files")) }
             .list()
 
+    override fun jobsDue(
+        query: ReportQuery,
+        from: LocalDate?,
+        to: LocalDate?,
+    ): List<JobDueLine> =
+        jdbc
+            .sql(
+                """
+                select f.job_id, f.client_id, f.preparer_id, f.status, f.due, f.due - :today as days_left from job_fact f
+                where f.firm_id = :firm and f.due is not null and f.status not in (:done) and $VISIBLE and $CLIENT
+                    and (cast(:dueFrom as date) is null or f.due >= cast(:dueFrom as date))
+                    and (cast(:dueTo as date) is null or f.due <= cast(:dueTo as date))
+                    and (cast(:member as text) is null or f.preparer_id = cast(:member as text))
+                order by f.due, f.job_id
+                """.trimIndent(),
+            ).params(common(query))
+            .param("done", FactCodes.JOB_DONE.toList())
+            .param("dueFrom", from)
+            .param("dueTo", to)
+            .query { rs, _ ->
+                JobDueLine(
+                    uuid(rs, "job_id")!!,
+                    uuid(rs, "client_id"),
+                    rs.getString("preparer_id"),
+                    rs.getString("status"),
+                    rs.getObject("due", LocalDate::class.java),
+                    rs.getInt("days_left"),
+                )
+            }.list()
+
+    override fun openRequests(query: ReportQuery): List<OpenRequestGroup> =
+        jdbc
+            .sql(
+                """
+                select f.client_id, count(*) as open_requests, min(f.sent_at) as oldest from request_fact f
+                where f.firm_id = :firm and f.sent_at is not null and (f.completed_at is null or f.sent_at > f.completed_at)
+                    and $VISIBLE and $CLIENT
+                group by f.client_id order by min(f.sent_at), f.client_id
+                """.trimIndent(),
+            ).params(common(query))
+            .query { rs, _ ->
+                OpenRequestGroup(uuid(rs, "client_id")!!, rs.getInt("open_requests"), rs.getTimestamp("oldest").toInstant())
+            }.list()
+
+    override fun responseTimes(query: ReportQuery): List<ResponseSeconds> =
+        jdbc
+            .sql(
+                """
+                with handled as (
+                    select f.assignee_id, extract(epoch from (f.state_at - f.opened_at)) as seconds from triage_fact f
+                    where f.firm_id = :firm and f.state = :done and f.opened_at is not null and f.assignee_id is not null
+                        and cast(f.state_at at time zone cast(:zone as text) as date) between :from and :to and $VISIBLE
+                        and (cast(:member as text) is null or f.assignee_id = cast(:member as text))),
+                waiting as (
+                    select f.assignee_id, count(*) as items from triage_fact f
+                    where f.firm_id = :firm and f.state = :assigned and f.assignee_id is not null and $VISIBLE
+                        and (cast(:member as text) is null or f.assignee_id = cast(:member as text))
+                    group by f.assignee_id),
+                times as (
+                    select assignee_id, count(*) as handled, avg(seconds) as average,
+                           percentile_cont(0.5) within group (order by seconds) as median
+                    from handled group by assignee_id)
+                select coalesce(t.assignee_id, w.assignee_id) as member, coalesce(t.handled, 0) as handled,
+                       coalesce(t.average, 0) as average, coalesce(t.median, 0) as median, coalesce(w.items, 0) as waiting
+                from times t full join waiting w on w.assignee_id = t.assignee_id
+                order by 1
+                """.trimIndent(),
+            ).params(common(query))
+            .param("done", FactCodes.TRIAGE_DONE)
+            .param("assigned", FactCodes.TRIAGE_ASSIGNED)
+            .query { rs, _ ->
+                ResponseSeconds(
+                    rs.getString("member"),
+                    rs.getInt("handled"),
+                    rs.getDouble("average"),
+                    rs.getDouble("median"),
+                    rs.getInt("waiting"),
+                )
+            }.list()
+
     override fun lastEventAt(firmId: UUID): Instant? =
         jdbc
             .sql("select last_event_at from projection_state where firm_id = :firm")
@@ -255,6 +338,7 @@ class JdbcReportRepository(
             "today" to query.today,
             "client" to query.client,
             "member" to query.member,
+            "zone" to query.zone.id,
         )
 
     private fun uuid(

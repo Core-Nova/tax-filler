@@ -5,9 +5,11 @@ import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
+import bg.taxfiller.insights.model.TriageSnapshot
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.Timestamp
 import java.time.Instant
@@ -88,6 +90,30 @@ class JdbcFactRepository(
             .param("state", item.state)
             .param("due", item.due)
             .param("at", Timestamp.from(item.at))
+            .update()
+    }
+
+    override fun saveRequest(request: RequestSnapshot) {
+        jdbc
+            .sql(SAVE_REQUEST)
+            .param("firm", request.firmId)
+            .param("request", request.requestId)
+            .param("client", request.clientId)
+            .param("sentAt", request.sentAt?.let(Timestamp::from))
+            .param("completedAt", request.completedAt?.let(Timestamp::from))
+            .update()
+    }
+
+    override fun saveTriage(triage: TriageSnapshot) {
+        jdbc
+            .sql(SAVE_TRIAGE)
+            .param("firm", triage.firmId)
+            .param("item", triage.itemId)
+            .param("opened", if (triage.created) Timestamp.from(triage.at) else null)
+            .param("state", triage.state)
+            .param("assignee", triage.assigneeId)
+            .param("client", triage.clientId)
+            .param("at", Timestamp.from(triage.at))
             .update()
     }
 
@@ -276,6 +302,34 @@ class JdbcFactRepository(
                 search_text = excluded.search_text, search_vector = excluded.search_vector, removed = excluded.removed,
                 updated_at = excluded.updated_at
             where search_doc.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        val SAVE_REQUEST =
+            """
+            insert into request_fact (firm_id, request_id, client_id, sent_at, completed_at, updated_at)
+            values (:firm, :request, :client, cast(:sentAt as timestamptz), cast(:completedAt as timestamptz),
+                    coalesce(cast(:sentAt as timestamptz), cast(:completedAt as timestamptz)))
+            on conflict (firm_id, request_id) do update set
+                sent_at = greatest(request_fact.sent_at, excluded.sent_at),
+                completed_at = greatest(request_fact.completed_at, excluded.completed_at),
+                updated_at = greatest(request_fact.updated_at, excluded.updated_at)
+            """.trimIndent()
+
+        /** A creation only sets the arrival (the earliest wins); a change only counts when it is newer than the row's state. */
+        val SAVE_TRIAGE =
+            """
+            insert into triage_fact (firm_id, item_id, opened_at, state, assignee_id, client_id, state_at)
+            values (:firm, :item, cast(:opened as timestamptz), :state, cast(:assignee as text), cast(:client as uuid), :at)
+            on conflict (firm_id, item_id) do update set
+                opened_at = least(triage_fact.opened_at, excluded.opened_at),
+                state = case when excluded.opened_at is null and triage_fact.state_at <= excluded.state_at
+                             then excluded.state else triage_fact.state end,
+                assignee_id = case when excluded.opened_at is null and triage_fact.state_at <= excluded.state_at
+                                   then excluded.assignee_id else triage_fact.assignee_id end,
+                client_id = case when excluded.opened_at is null and triage_fact.state_at <= excluded.state_at
+                                 then coalesce(excluded.client_id, triage_fact.client_id) else triage_fact.client_id end,
+                state_at = case when excluded.opened_at is null then greatest(triage_fact.state_at, excluded.state_at)
+                                else triage_fact.state_at end
             """.trimIndent()
 
         val SAVE_ITEM =

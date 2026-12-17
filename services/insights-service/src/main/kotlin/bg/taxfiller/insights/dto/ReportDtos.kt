@@ -91,6 +91,32 @@ data class RevenueRowDto(
     val unpaid: MoneyDto,
 )
 
+/** Contract `JobDueRow` (`overdue-work`, `deadlines-upcoming`): `daysLeft` is negative for overdue work. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class JobDueRowDto(
+    val jobId: UUID,
+    val clientId: UUID?,
+    val assigneeId: String?,
+    val status: String,
+    val due: LocalDate,
+    val daysLeft: Int,
+)
+
+data class DocumentWaitRowDto(
+    val clientId: UUID,
+    val openRequests: Int,
+    val waitingSince: LocalDate,
+    val waitingDays: Int,
+)
+
+data class ResponseTimeRowDto(
+    val memberId: String,
+    val handled: Int,
+    val averageHours: String,
+    val medianHours: String,
+    val waiting: Int,
+)
+
 data class AmlRowDto(
     val state: String,
     val files: Int,

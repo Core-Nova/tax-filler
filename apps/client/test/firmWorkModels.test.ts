@@ -33,6 +33,9 @@ import {
   cellsOf,
   moneyText,
   totalLines,
+  rowsOfOthersHidden,
+  usesClient,
+  usesMember,
   usesPeriod,
   validDay,
 } from '../src/features/firm/model/reports';
@@ -240,6 +243,30 @@ describe('report model', () => {
     ]);
     expect(amountsMissing(partial)).toBe(true);
     expect(amountsMissing(screen([], ['amounts']))).toBe(true);
+  });
+
+  it('AF26 reports: no period, the filters each takes, and colleagues hidden from roles that cannot manage', () => {
+    for (const name of ['overdue-work', 'deadlines-upcoming', 'documents-waiting'] as const) {
+      expect(usesPeriod(name)).toBe(false);
+      expect(usesClient(name)).toBe(true);
+    }
+    expect(usesPeriod('response-times')).toBe(true);
+    expect(usesMember('response-times')).toBe(true);
+    expect(usesMember('documents-waiting')).toBe(false);
+    expect(rowsOfOthersHidden('response-times', false)).toBe(true);
+    expect(rowsOfOthersHidden('response-times', true)).toBe(false);
+    expect(rowsOfOthersHidden('deadlines-upcoming', false)).toBe(false);
+    const cells = cellsOf(
+      'documents-waiting',
+      { clientId: 'c1', openRequests: 2, waitingSince: '2026-12-01', waitingDays: 16 },
+      names,
+    );
+    expect(cells.map((c) => c.key)).toEqual([
+      'clientId',
+      'openRequests',
+      'waitingSince',
+      'waitingDays',
+    ]);
   });
 
   it('checks the period dates', () => {

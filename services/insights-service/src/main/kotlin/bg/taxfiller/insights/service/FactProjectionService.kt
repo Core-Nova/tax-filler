@@ -5,9 +5,11 @@ import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
+import bg.taxfiller.insights.model.TriageSnapshot
 import bg.taxfiller.insights.repository.FactRepository
 import java.time.Instant
 import java.util.UUID
@@ -30,6 +32,10 @@ class FactProjectionService(
     fun week(week: TimeSnapshot) = apply(week.firmId, week.at) { facts.saveWeek(week) }
 
     fun item(item: ItemSnapshot) = apply(item.firmId, item.at) { facts.saveItem(item) }
+
+    fun request(request: RequestSnapshot) = apply(request.firmId, request.sentAt ?: request.completedAt!!) { facts.saveRequest(request) }
+
+    fun triage(triage: TriageSnapshot) = apply(triage.firmId, triage.at) { facts.saveTriage(triage) }
 
     fun timeEntry(entry: TimeEntrySnapshot) = apply(entry.firmId, entry.at) { facts.saveTimeEntry(entry) }
 

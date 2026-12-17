@@ -58,9 +58,23 @@ class ReportService(
         val report = ReportName.of(name) ?: throw NotFoundException()
         val firm = firmOf(principal)
         SECOND_PERMISSION[report]?.let { if (!permissions.decide(principal, it)) throw ForbiddenException(PERMISSION_MISSING) }
-        val query = queryOf(principal, firm, params)
+        val query = ownRowsOnly(principal, report, queryOf(principal, firm, params))
         val built = if (report.hasAmounts) money.build(report, query) else transactions.inFirm(firm) { builder.build(report, query) }
         return built.copy(asOf = transactions.inFirm(firm) { reports.lastEventAt(firm) } ?: clock.instant())
+    }
+
+    /**
+     * AF26: reports that name members show a role holding `firm.manage` (a partner) everyone, anyone else only their own
+     * rows: the member filter is narrowed to the caller, and asking for another member is 403 `permission_missing`.
+     */
+    private fun ownRowsOnly(
+        principal: Principal,
+        report: ReportName,
+        query: ReportQuery,
+    ): ReportQuery {
+        if (!report.byMember || permissions.decide(principal, Permission.FIRM_MANAGE)) return query
+        if (query.member != null && query.member != principal.subject) throw ForbiddenException(PERMISSION_MISSING)
+        return query.copy(member = principal.subject)
     }
 
     private fun queryOf(
@@ -82,6 +96,7 @@ class ReportService(
             today,
             uuidOf(params.client, "invalid_client")?.let(UUID::fromString),
             uuidOf(params.member, "invalid_member"),
+            settings.zone,
         )
     }
 

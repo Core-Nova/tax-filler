@@ -3,10 +3,13 @@ package bg.taxfiller.insights.repository
 import bg.taxfiller.insights.model.AmlLine
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRow
+import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
+import bg.taxfiller.insights.model.OpenRequestGroup
 import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.ReportQuery
+import bg.taxfiller.insights.model.ResponseSeconds
 import bg.taxfiller.insights.model.RevenueInvoice
 import bg.taxfiller.insights.model.SearchQuery
 import bg.taxfiller.insights.model.SearchResult
@@ -58,6 +61,19 @@ interface ReportRepository {
     fun revenueInvoices(query: ReportQuery): List<RevenueInvoice>
 
     fun aml(query: ReportQuery): List<AmlLine>
+
+    /** Open jobs due from [from] (null: no lower bound) to [to] (null: no upper bound), the preparer's own when filtered. */
+    fun jobsDue(
+        query: ReportQuery,
+        from: LocalDate?,
+        to: LocalDate?,
+    ): List<JobDueLine>
+
+    /** Client groups with document requests still open (sent, not completed since), with the oldest sending. */
+    fun openRequests(query: ReportQuery): List<OpenRequestGroup>
+
+    /** Per assignee: triage items done in the query's period with their handling time, and the items still waiting. */
+    fun responseTimes(query: ReportQuery): List<ResponseSeconds>
 
     /** When the firm's read models last took in an event, or null. */
     fun lastEventAt(firmId: UUID): Instant?

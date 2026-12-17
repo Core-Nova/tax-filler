@@ -5,11 +5,14 @@ import bg.taxfiller.insights.dto.AgingRowDto
 import bg.taxfiller.insights.dto.AmlRowDto
 import bg.taxfiller.insights.dto.DeadlineOutcomeRowDto
 import bg.taxfiller.insights.dto.DeadlineRiskRowDto
+import bg.taxfiller.insights.dto.DocumentWaitRowDto
+import bg.taxfiller.insights.dto.JobDueRowDto
 import bg.taxfiller.insights.dto.MoneyDto
 import bg.taxfiller.insights.dto.PlannerCapacityDto
 import bg.taxfiller.insights.dto.PlannerDto
 import bg.taxfiller.insights.dto.PlannerItemDto
 import bg.taxfiller.insights.dto.ReportDto
+import bg.taxfiller.insights.dto.ResponseTimeRowDto
 import bg.taxfiller.insights.dto.RevenueRowDto
 import bg.taxfiller.insights.dto.SearchHitDto
 import bg.taxfiller.insights.dto.SearchResultsDto
@@ -20,8 +23,11 @@ import bg.taxfiller.insights.model.AgingLine
 import bg.taxfiller.insights.model.AmlLine
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRiskLine
+import bg.taxfiller.insights.model.DocumentWaitLine
+import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.Planner
 import bg.taxfiller.insights.model.Report
+import bg.taxfiller.insights.model.ResponseTimeLine
 import bg.taxfiller.insights.model.RevenueLine
 import bg.taxfiller.insights.model.SearchResult
 import bg.taxfiller.insights.model.UtilisationLine
@@ -90,6 +96,16 @@ class ReportDtoMapper {
                     money(line.unpaid),
                 )
             is AmlLine -> AmlRowDto(line.state, line.files)
+            is JobDueLine -> JobDueRowDto(line.jobId, line.clientId, line.preparerId, line.status, line.due, line.daysLeft)
+            is DocumentWaitLine -> DocumentWaitRowDto(line.clientId, line.openRequests, line.waitingSince, line.waitingDays)
+            is ResponseTimeLine ->
+                ResponseTimeRowDto(
+                    line.memberId,
+                    line.handled,
+                    line.averageHours.toPlainString(),
+                    line.medianHours.toPlainString(),
+                    line.waiting,
+                )
             else -> error("no row shape for ${line::class.simpleName}")
         }
 

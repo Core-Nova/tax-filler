@@ -259,6 +259,28 @@ describe('composed screens: triage, planner, reports, search, firm', () => {
     ]);
   });
 
+  it('reports (AF26): the new reports pass through as rows and totals; the own-rows-only refusal comes back as it is', async () => {
+    ctx = await firmApp();
+    const row = { clientId: CLIENT, openRequests: 2, waitingSince: '2026-12-01', waitingDays: 16 };
+    ctx.upstream.answers['insights GET /v1/reports/documents-waiting'] = {
+      status: 200,
+      body: { name: 'documents-waiting', asOf: today.asOf, rows: [row], totals: { clients: '1', requests: '2' } },
+    };
+    const ok = await get('/api/firm/v1/reports/documents-waiting?client=' + CLIENT);
+    expect(ok.json().sections).toEqual([
+      { key: 'rows', count: 1, items: [row] },
+      { key: 'totals', items: [{ clients: '1', requests: '2' }] },
+    ]);
+    expect(ctx.upstream.pathOf('insights', '/v1/reports')).toBe(
+      '/v1/reports/documents-waiting?client=' + CLIENT,
+    );
+    const denied = { type: 'x', title: 'Forbidden', status: 403, code: 'permission_missing' };
+    ctx.upstream.answers['insights GET /v1/reports/response-times'] = { status: 403, body: denied };
+    const res = await get('/api/firm/v1/reports/response-times?member=' + CLIENT);
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual(denied);
+  });
+
   it("reports: the report's own `partial: [amounts]` reaches the screen as a section of names", async () => {
     ctx = await firmApp();
     ctx.upstream.answers['insights GET /v1/reports/revenue'] = {

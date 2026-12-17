@@ -1195,7 +1195,7 @@ operations:
   insights-service_receiveWorkRequestSent:
     action: receive
     channel: { $ref: '#/channels/workRequestSent' }
-    title: insights-service consumes work.request.sent.v1 (design, AX01, not built; durable `insights-work-request-sent`)
+    title: insights-service consumes work.request.sent.v1 (AF26, documents-waiting report; durable `insights-work-request-sent`)
   conversation-service_receiveWorkRequestSent:
     action: receive
     channel: { $ref: '#/channels/workRequestSent' }
@@ -1211,7 +1211,7 @@ operations:
   insights-service_receiveWorkRequestCompleted:
     action: receive
     channel: { $ref: '#/channels/workRequestCompleted' }
-    title: insights-service consumes work.request.completed.v1 (design, AX01, not built; durable `insights-work-request-completed`)
+    title: insights-service consumes work.request.completed.v1 (AF26, documents-waiting report; durable `insights-work-request-completed`)
   conversation-service_receiveWorkRequestCompleted:
     action: receive
     channel: { $ref: '#/channels/workRequestCompleted' }

@@ -89,6 +89,14 @@ unknown name 404). Every report leaves out clients the caller may not see, like 
 | `deadlines`         | per preparer, jobs due in the period: met (filed by the due date), late, missed, open                      |
 | `deadlines-at-risk` | deadlines due soon or missed of open jobs, with the preparer and days left (no period)                     |
 | `aml`               | AML files per state (no period); also needs `aml.read`                                                     |
+| `overdue-work`      | AF26: open jobs past their due date, most overdue first (no period), with preparer and days late          |
+| `deadlines-upcoming`| AF26: open jobs due from today to 30 days ahead (no period)                                                |
+| `documents-waiting` | AF26: per client group, document requests sent and not completed since (`request_fact`, from `work.request.sent/completed.v1`), oldest sending and days waiting (no period) |
+| `response-times`    | AF26: per assignee, triage items done in the period (`triage_fact`): average and median hours from arrival to done, and items still assigned |
+
+**Own rows only (AF26).** `workload`, `utilisation`, `deadlines`, `overdue-work` and `response-times` name members: a role
+holding `firm.manage` (partner) reads everyone, any other role only its own rows (the member filter is narrowed to the
+caller; asking for another member is 403 `permission_missing`). Response time ends at "done": no reply event exists yet.
 
 `aging` and `revenue` also need `invoice.read`, `aml` `aml.read` (asked of the guard and recorded; else 403
 `permission_missing`). Money is libs/common `Money`, summed per currency only: rows carry `Money`, totals are keyed

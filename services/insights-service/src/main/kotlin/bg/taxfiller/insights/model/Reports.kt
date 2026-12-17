@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** 400 with a stable code (`invalid_period`, `period_too_long`, `invalid_week`, `query_too_short`, ...). */
@@ -25,13 +27,22 @@ enum class ReportName(
     DEADLINES("deadlines"),
     REVENUE("revenue"),
     AML("aml"),
+    OVERDUE_WORK("overdue-work"),
+    DEADLINES_UPCOMING("deadlines-upcoming"),
+    DOCUMENTS_WAITING("documents-waiting"),
+    RESPONSE_TIMES("response-times"),
     ;
+
+    /** The reports whose rows name members: a role without `firm.manage` reads only its own rows (AF26). */
+    val byMember: Boolean get() = this in MEMBER_REPORTS
 
     /** The reports with amounts, which read invoice totals from billing-service. */
     val hasAmounts: Boolean get() = this == AGING || this == REVENUE
 
     companion object {
         fun of(key: String): ReportName? = entries.firstOrNull { it.key == key }
+
+        private val MEMBER_REPORTS = setOf(WORKLOAD, UTILISATION, DEADLINES, OVERDUE_WORK, RESPONSE_TIMES)
     }
 }
 
@@ -48,6 +59,8 @@ data class ReportQuery(
     val today: LocalDate,
     val client: UUID?,
     val member: String?,
+    /** The firm's time zone: the days of "today", of the period and of when something happened. */
+    val zone: ZoneId = ZoneOffset.UTC,
 )
 
 /** One report: rows of the report's own shape (below) and sums over them (amounts keyed `amount.<currency>`). */
@@ -116,6 +129,49 @@ data class RevenueLine(
     val invoicesPaid: Int,
     val paid: Money,
     val unpaid: Money,
+)
+
+/** An open job with a due date: overdue (`daysLeft` below zero) or coming up in the next days. */
+data class JobDueLine(
+    val jobId: UUID,
+    val clientId: UUID?,
+    val preparerId: String?,
+    val status: String,
+    val due: LocalDate,
+    val daysLeft: Int,
+)
+
+/** A client group with document requests still open: how many, since when (the oldest one) and for how many days. */
+data class DocumentWaitLine(
+    val clientId: UUID,
+    val openRequests: Int,
+    val waitingSince: LocalDate,
+    val waitingDays: Int,
+)
+
+/** One client group's oldest open request as the repository reads it (the day is worked out in the firm's time zone). */
+data class OpenRequestGroup(
+    val clientId: UUID,
+    val openRequests: Int,
+    val oldestSentAt: Instant,
+)
+
+/** A member's triage inbox in the period: items handled (done) with how long they took, and items still waiting. */
+data class ResponseTimeLine(
+    val memberId: String,
+    val handled: Int,
+    val averageHours: BigDecimal,
+    val medianHours: BigDecimal,
+    val waiting: Int,
+)
+
+/** Handling times of a member's triage items in seconds, as the repository reads them. */
+data class ResponseSeconds(
+    val memberId: String,
+    val handled: Int,
+    val averageSeconds: Double,
+    val medianSeconds: Double,
+    val waiting: Int,
 )
 
 data class AmlLine(

@@ -113,6 +113,29 @@ data class ItemSnapshot(
     val at: Instant,
 )
 
+/** A document request of work-service sent (made or reopened: [sentAt]) or completed ([completedAt]); one of the two is set. */
+data class RequestSnapshot(
+    val firmId: UUID,
+    val requestId: UUID,
+    val clientId: UUID,
+    val sentAt: Instant?,
+    val completedAt: Instant?,
+)
+
+/**
+ * A triage item of conversation-service: [created] when the item arrived, else a change to [state], [assigneeId] and
+ * [clientId] at [at]. The row keeps the earliest arrival and the newest change.
+ */
+data class TriageSnapshot(
+    val firmId: UUID,
+    val itemId: UUID,
+    val created: Boolean,
+    val state: String,
+    val assigneeId: String?,
+    val clientId: UUID?,
+    val at: Instant,
+)
+
 /** The codes the read models keep. */
 object FactCodes {
     const val INVOICE_ISSUED = "issued"
@@ -135,6 +158,7 @@ object FactCodes {
     /** A triage item assigned and waiting (not snoozed or done). */
     const val TRIAGE_ASSIGNED = "assigned"
     const val TRIAGE_NEW = "new"
+    const val TRIAGE_DONE = "done"
 
     const val APPROVAL_REQUESTED = "requested"
     const val EXPIRING = "expiring"

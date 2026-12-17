@@ -4,7 +4,11 @@ import { type Row, isPartial, itemsOf, str } from './screens';
 /** The reports of insights-service the phone offers, in the order of the picker. */
 export const REPORTS = [
   'deadlines-at-risk',
+  'overdue-work',
   'workload',
+  'deadlines-upcoming',
+  'documents-waiting',
+  'response-times',
   'deadlines',
   'wip',
   'utilisation',
@@ -16,13 +20,49 @@ export const REPORTS = [
 export type ReportName = (typeof REPORTS)[number];
 
 /** Reports that have no period (the service ignores `from` and `to`). */
-const NO_PERIOD: ReportName[] = ['deadlines-at-risk', 'aml'];
+const NO_PERIOD: ReportName[] = [
+  'deadlines-at-risk',
+  'aml',
+  'overdue-work',
+  'deadlines-upcoming',
+  'documents-waiting',
+];
 
 export const usesPeriod = (name: ReportName): boolean => !NO_PERIOD.includes(name);
 
 /** Reports that can be filtered to one client or one member. */
-const BY_CLIENT: ReportName[] = ['wip', 'aging', 'revenue', 'deadlines-at-risk'];
-const BY_MEMBER: ReportName[] = ['workload', 'utilisation', 'deadlines'];
+const BY_CLIENT: ReportName[] = [
+  'wip',
+  'aging',
+  'revenue',
+  'deadlines-at-risk',
+  'overdue-work',
+  'deadlines-upcoming',
+  'documents-waiting',
+];
+const BY_MEMBER: ReportName[] = [
+  'workload',
+  'utilisation',
+  'deadlines',
+  'overdue-work',
+  'deadlines-upcoming',
+  'response-times',
+];
+
+/**
+ * Reports whose rows name members. A role without `firm.manage` gets only its own rows from the service (asking for
+ * a colleague is 403), so the screen does not offer the colleague filter to it.
+ */
+const MEMBER_ROWS: ReportName[] = [
+  'workload',
+  'utilisation',
+  'deadlines',
+  'overdue-work',
+  'response-times',
+];
+
+export const rowsOfOthersHidden = (name: ReportName, canManage: boolean): boolean =>
+  !canManage && MEMBER_ROWS.includes(name);
 
 export const usesClient = (name: ReportName): boolean => BY_CLIENT.includes(name);
 export const usesMember = (name: ReportName): boolean => BY_MEMBER.includes(name);
@@ -35,6 +75,14 @@ export interface Column {
   kind: ColumnKind;
 }
 
+const JOB_COLUMNS: Column[] = [
+  { key: 'due', kind: 'date' },
+  { key: 'daysLeft', kind: 'number' },
+  { key: 'status', kind: 'enum' },
+  { key: 'clientId', kind: 'client' },
+  { key: 'assigneeId', kind: 'member' },
+];
+
 /** The columns of each report row, by the keys insights-service sends. */
 export const COLUMNS: Record<ReportName, Column[]> = {
   'deadlines-at-risk': [
@@ -43,6 +91,21 @@ export const COLUMNS: Record<ReportName, Column[]> = {
     { key: 'daysLeft', kind: 'number' },
     { key: 'clientId', kind: 'client' },
     { key: 'assigneeId', kind: 'member' },
+  ],
+  'overdue-work': JOB_COLUMNS,
+  'deadlines-upcoming': JOB_COLUMNS,
+  'documents-waiting': [
+    { key: 'clientId', kind: 'client' },
+    { key: 'openRequests', kind: 'number' },
+    { key: 'waitingSince', kind: 'date' },
+    { key: 'waitingDays', kind: 'number' },
+  ],
+  'response-times': [
+    { key: 'memberId', kind: 'member' },
+    { key: 'handled', kind: 'number' },
+    { key: 'averageHours', kind: 'hours' },
+    { key: 'medianHours', kind: 'hours' },
+    { key: 'waiting', kind: 'number' },
   ],
   workload: [
     { key: 'memberId', kind: 'member' },

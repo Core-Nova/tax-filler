@@ -16,6 +16,7 @@ import {
   amountsMissing,
   cellsOf,
   reportRows,
+  rowsOfOthersHidden,
   totalLines,
   usesClient,
   usesMember,
@@ -30,6 +31,7 @@ export function ReportControls({
   params,
   people,
   clients,
+  canManage,
   onName,
   onParams,
 }: {
@@ -37,6 +39,8 @@ export function ReportControls({
   params: ReportParams;
   people: MemberName[];
   clients: ClientName[];
+  /** Whether the caller holds `firm.manage`: only then are the colleagues' rows offered (the service refuses them otherwise). */
+  canManage: boolean;
   onName: (name: ReportName) => void;
   onParams: (next: ReportParams) => void;
 }) {
@@ -97,7 +101,7 @@ export function ReportControls({
           </ScrollView>
         </View>
       ) : null}
-      {usesMember(name) ? (
+      {usesMember(name) && !rowsOfOthersHidden(name, canManage) ? (
         <View style={{ gap: space.xs }}>
           <Text variant="caption" color={colors.textSecondary}>
             {copyOf('firm.reports.member')}

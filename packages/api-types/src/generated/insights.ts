@@ -43,7 +43,14 @@ export interface paths {
          *     (billable hours logged in the period against the working hours of the period less absences, per member),
          *     `deadlines-at-risk` (deadlines due soon or missed of open jobs; no period), and (AX12, the brief's reports)
          *     `deadlines` (jobs due in the period per preparer: met, late, missed, open), `revenue` (per currency: issued,
-         *     paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period).
+         *     paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period), and
+         *     (AF26) `overdue-work` (open jobs past their due date, most overdue first; no period), `deadlines-upcoming` (open
+         *     jobs due from today to 30 days ahead; no period), `documents-waiting` (per client group: document requests sent
+         *     and not completed since, with the oldest sending; no period; from `work.request.sent.v1` and `.completed.v1`),
+         *     `response-times` (per assignee: triage items done in the period, average and median hours from arrival to done,
+         *     and items still assigned and waiting; from the triage events). `overdue-work`, `workload`, `utilisation`,
+         *     `deadlines` and `response-times` name members: a role holding `firm.manage` reads every member, any other role
+         *     only its own rows, and asking for another member's is 403 `permission_missing`.
          *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
          *     unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
          *     `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
@@ -254,7 +261,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml";
+        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times";
         /** @description One report. `columns` names the keys of every row; the shape of `rows` follows `name`. */
         Report: {
             name: components["schemas"]["ReportName"];
@@ -264,7 +271,7 @@ export interface components {
             from?: string;
             /** Format: date */
             to?: string;
-            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"])[];
+            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"])[];
             /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole. */
             partial?: string[];
             /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
@@ -350,6 +357,45 @@ export interface components {
             /** @enum {string} */
             state: "submitted" | "high_risk" | "approved" | "rereview_due";
             files: number;
+        };
+        /** @description AF26 (`overdue-work`, `deadlines-upcoming`): an open job with a due date; `daysLeft` is negative when overdue */
+        JobDueRow: {
+            /** Format: uuid */
+            jobId: string;
+            /** Format: uuid */
+            clientId?: string;
+            /**
+             * Format: uuid
+             * @description The preparer; left out when none
+             */
+            assigneeId?: string;
+            status: string;
+            /** Format: date */
+            due: string;
+            daysLeft: number;
+        };
+        /** @description AF26 (`documents-waiting`): a client group with open document requests */
+        DocumentWaitRow: {
+            /** Format: uuid */
+            clientId: string;
+            openRequests: number;
+            /**
+             * Format: date
+             * @description The day the oldest open request was sent
+             */
+            waitingSince: string;
+            waitingDays: number;
+        };
+        /** @description AF26 (`response-times`): one assignee's triage items. Hours run from the item's arrival to its being done (the reply itself is not an event yet) */
+        ResponseTimeRow: {
+            /** Format: uuid */
+            memberId: string;
+            handled: number;
+            /** @example 4.00 */
+            averageHours: string;
+            /** @example 3.50 */
+            medianHours: string;
+            waiting: number;
         };
         Planner: {
             /** Format: date */

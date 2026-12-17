@@ -3,11 +3,14 @@ package bg.taxfiller.insights.service
 import bg.taxfiller.common.AbsenceDays
 import bg.taxfiller.common.WeekCapacity
 import bg.taxfiller.insights.model.DeadlineRiskLine
+import bg.taxfiller.insights.model.DocumentWaitLine
+import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ReportName
 import bg.taxfiller.insights.model.ReportQuery
+import bg.taxfiller.insights.model.ResponseTimeLine
 import bg.taxfiller.insights.model.UtilisationLine
 import bg.taxfiller.insights.model.WorkloadLine
 import bg.taxfiller.insights.repository.ReportRepository
@@ -37,6 +40,10 @@ class ReportBuilder(
             ReportName.DEADLINES_AT_RISK -> deadlinesAtRisk(query)
             ReportName.DEADLINES -> deadlines(query)
             ReportName.AML -> aml(query)
+            ReportName.OVERDUE_WORK -> overdueWork(query)
+            ReportName.DEADLINES_UPCOMING -> deadlinesUpcoming(query)
+            ReportName.DOCUMENTS_WAITING -> documentsWaiting(query)
+            ReportName.RESPONSE_TIMES -> responseTimes(query)
             ReportName.AGING, ReportName.REVENUE -> throw IllegalArgumentException("${name.key} is built by MoneyReports")
         }
 
@@ -132,6 +139,58 @@ class ReportBuilder(
         return report(ReportName.AML, null, rows, mapOf("files" to rows.sumOf { it.files }.toString()))
     }
 
+    /** Open jobs past their due date, most overdue first (no period: as of today). */
+    private fun overdueWork(query: ReportQuery): Report {
+        val rows = reports.jobsDue(query, null, query.today.minusDays(1)).sortedBy { it.due }
+        return report(ReportName.OVERDUE_WORK, null, rows, mapOf("jobs" to rows.size.toString(), "oldestDaysOverdue" to oldest(rows)))
+    }
+
+    /** Open jobs due from today to [UPCOMING_DAYS] days ahead, soonest first. */
+    private fun deadlinesUpcoming(query: ReportQuery): Report {
+        val rows = reports.jobsDue(query, query.today, query.today.plusDays(UPCOMING_DAYS))
+        val totals = mapOf("jobs" to rows.size.toString(), "dueThisWeek" to rows.count { it.daysLeft < DAYS_IN_WEEK }.toString())
+        return report(ReportName.DEADLINES_UPCOMING, null, rows, totals)
+    }
+
+    private fun oldest(rows: List<JobDueLine>): String = (rows.minOfOrNull { it.daysLeft }?.let { -it } ?: 0).toString()
+
+    /** Client groups with open document requests, the longest waiting first. */
+    private fun documentsWaiting(query: ReportQuery): Report {
+        val rows =
+            reports.openRequests(query).map {
+                val since = it.oldestSentAt.atZone(query.zone).toLocalDate()
+                DocumentWaitLine(it.clientId, it.openRequests, since, daysBetween(since, query.today))
+            }
+        val totals = mapOf("clients" to rows.size.toString(), "requests" to rows.sumOf { it.openRequests }.toString())
+        return report(ReportName.DOCUMENTS_WAITING, null, rows, totals)
+    }
+
+    /** Per assignee: triage items handled in the period (average and median hours from arrival to done) and still waiting. */
+    private fun responseTimes(query: ReportQuery): Report {
+        val rows =
+            reports.responseTimes(query).map {
+                ResponseTimeLine(it.memberId, it.handled, hoursOf(it.averageSeconds), hoursOf(it.medianSeconds), it.waiting)
+            }
+        val handled = rows.sumOf { it.handled }
+        val average =
+            if (handled == 0) {
+                BigDecimal.ZERO
+            } else {
+                rows
+                    .fold(BigDecimal.ZERO) { sum, line -> sum + line.averageHours * BigDecimal(line.handled) }
+                    .divide(BigDecimal(handled), 2, RoundingMode.HALF_UP)
+            }
+        val totals =
+            mapOf(
+                "handled" to handled.toString(),
+                "waiting" to rows.sumOf { it.waiting }.toString(),
+                "averageHours" to average.toPlainString(),
+            )
+        return report(ReportName.RESPONSE_TIMES, query, rows, totals)
+    }
+
+    private fun hoursOf(seconds: Double): BigDecimal = BigDecimal.valueOf(seconds).divide(SECONDS_PER_HOUR, 2, RoundingMode.HALF_UP)
+
     /** The member asked for, else the firm's active members and everyone the rows name. */
     private fun membersOf(
         query: ReportQuery,
@@ -150,5 +209,10 @@ class ReportBuilder(
 
     private companion object {
         val MINUTES_PER_HOUR: BigDecimal = BigDecimal.valueOf(60)
+        val SECONDS_PER_HOUR: BigDecimal = BigDecimal.valueOf(3600)
+
+        /** "Deadlines in the next 30 days" (a product default, not a tax rule). */
+        const val UPCOMING_DAYS = 30L
+        const val DAYS_IN_WEEK = 7
     }
 }

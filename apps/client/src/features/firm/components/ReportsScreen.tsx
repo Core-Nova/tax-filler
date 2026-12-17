@@ -5,7 +5,9 @@ import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../hooks/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
+import { useFirm } from '../hooks/FirmProvider';
 import { type ReportParams, defaultParams, useReport } from '../hooks/useReport';
+import { canSeeSettings } from '../model/more';
 import { REPORTS, type ReportName } from '../model/reports';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { ReportBody, ReportControls } from './ReportsView';
@@ -50,6 +52,7 @@ function ReportData({ name, params }: { name: ReportName; params: ReportParams }
 export function ReportsScreen() {
   const copyOf = useCopy();
   const directory = useDirectory();
+  const { me } = useFirm();
   const [name, setName] = useState<ReportName>(REPORTS[0]);
   const [params, setParams] = useState<ReportParams>(() => defaultParams(new Date()));
   return (
@@ -60,6 +63,7 @@ export function ReportsScreen() {
           params={params}
           people={directory.people}
           clients={directory.clients}
+          canManage={canSeeSettings(me)}
           onName={setName}
           onParams={setParams}
         />

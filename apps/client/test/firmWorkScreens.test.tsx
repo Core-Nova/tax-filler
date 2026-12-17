@@ -493,6 +493,79 @@ describe('Reports', () => {
   });
 });
 
+describe('Reports (AF26)', () => {
+  it('AF26: documents waiting, overdue work and response times read with their columns and totals', async () => {
+    const report = vi.fn(async (name: string) =>
+      name === 'documents-waiting'
+        ? screen([
+            {
+              key: 'rows',
+              count: 1,
+              items: [
+                { clientId: 'c1', openRequests: 2, waitingSince: '2026-12-01', waitingDays: 16 },
+              ],
+            },
+            { key: 'totals', items: [{ clients: '1', requests: '2' }] },
+          ])
+        : name === 'overdue-work'
+          ? screen([
+              {
+                key: 'rows',
+                count: 1,
+                items: [{ due: '2026-12-10', daysLeft: -7, status: 'in_progress', clientId: 'c1' }],
+              },
+              { key: 'totals', items: [{ jobs: '1', oldestDaysOverdue: '7' }] },
+            ])
+          : screen([
+              {
+                key: 'rows',
+                count: 1,
+                items: [
+                  {
+                    memberId: 'm1',
+                    handled: 3,
+                    averageHours: '4.00',
+                    medianHours: '3.50',
+                    waiting: 1,
+                  },
+                ],
+              },
+              { key: 'totals', items: [{ handled: '3', waiting: '1', averageHours: '4.00' }] },
+            ]),
+    );
+    renderFirm(<ReportsScreen />, fakeApi({ report, list: ok(empty) }), reportMe);
+    await waitFor(() => dom.getByTestId('report-pick-documents-waiting'));
+    click('report-pick-documents-waiting');
+    await waitFor(() => dom.getByTestId('report-cell-0-waitingDays'));
+    expect(report).toHaveBeenLastCalledWith('documents-waiting', {});
+    expect(text('report-cell-0-openRequests')).toBe('2');
+    expect(text('report-total-requests')).toBe('2');
+    expect(dom.queryByTestId('report-from')).toBeNull();
+    click('report-pick-overdue-work');
+    await waitFor(() => dom.getByTestId('report-cell-0-daysLeft'));
+    expect(text('report-cell-0-status')).toBe('В работа');
+    expect(text('report-cell-0-daysLeft')).toBe('-7');
+    expect(text('report-total-oldestDaysOverdue')).toBe('7');
+    click('report-pick-response-times');
+    await waitFor(() => dom.getByTestId('report-cell-0-medianHours'));
+    expect(text('report-cell-0-averageHours')).toBe('4.00');
+    expect(text('report-total-handled')).toBe('3');
+    // a role without firm.manage reads only its own rows: no colleague filter for this report
+    expect(dom.queryByTestId('report-member-all')).toBeNull();
+    // the period still applies to response times
+    dom.getByTestId('report-from');
+  });
+
+  it('a partner (firm.manage) may filter the member reports by colleague', async () => {
+    const report = vi.fn(async () => screen([{ key: 'rows', count: 0, items: [] }]));
+    const partner = me({ permissions: ['firm.read', 'report.read', 'firm.manage'] });
+    renderFirm(<ReportsScreen />, fakeApi({ report, list: ok(empty) }), partner);
+    await waitFor(() => dom.getByTestId('report-pick-response-times'));
+    click('report-pick-response-times');
+    await waitFor(() => dom.getByTestId('report-member-all'));
+  });
+});
+
 const hits: FirmSearchResult = {
   items: [
     { type: 'jobs', id: 'j1', title: 'VAT return, November', stateLabel: 'In review' },

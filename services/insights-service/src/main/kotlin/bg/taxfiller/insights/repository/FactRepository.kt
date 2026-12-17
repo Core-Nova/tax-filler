@@ -5,9 +5,11 @@ import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
+import bg.taxfiller.insights.model.TriageSnapshot
 import java.time.Instant
 import java.util.UUID
 
@@ -26,6 +28,12 @@ interface FactRepository {
     fun saveWeek(week: TimeSnapshot)
 
     fun saveItem(item: ItemSnapshot)
+
+    /** Keeps the newest sent and completed instants of the request apart, so the two events may arrive in any order. */
+    fun saveRequest(request: RequestSnapshot)
+
+    /** Keeps the earliest arrival and the newest change of a triage item. */
+    fun saveTriage(triage: TriageSnapshot)
 
     fun saveTimeEntry(entry: TimeEntrySnapshot)
 

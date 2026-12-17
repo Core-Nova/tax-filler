@@ -6,9 +6,11 @@ import bg.taxfiller.insights.model.FactCodes
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
+import bg.taxfiller.insights.model.TriageSnapshot
 import bg.taxfiller.insights.service.AccessEventsService
 import bg.taxfiller.insights.service.FactProjectionService
 import bg.taxfiller.insights.service.MemberStatusService
@@ -31,6 +33,8 @@ import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PoaExpiring
 import bg.taxfiller.messaging.PortalAccessChanged
+import bg.taxfiller.messaging.RequestCompleted
+import bg.taxfiller.messaging.RequestSent
 import bg.taxfiller.messaging.SearchDocChanged
 import bg.taxfiller.messaging.TimeEntryChanged
 import bg.taxfiller.messaging.TimesheetApproved
@@ -244,6 +248,18 @@ class WorkEventsListener(
         )
     }
 
+    /** `work.request.sent.v1` (a document request made or reopened): the client group is waiting from then on. */
+    fun onRequestSent(event: Event) {
+        val sent = json.readValue(event.data, RequestSent::class.java)
+        facts.request(RequestSnapshot(sent.firmId, sent.requestId, sent.clientId, sent.occurredAt, null))
+    }
+
+    /** `work.request.completed.v1`: every item is in; a later reopening (a newer sent event) makes it wait again. */
+    fun onRequestCompleted(event: Event) {
+        val done = json.readValue(event.data, RequestCompleted::class.java)
+        facts.request(RequestSnapshot(done.firmId, done.requestId, done.clientId, null, done.occurredAt))
+    }
+
     private fun membersKnown(event: Event): Boolean {
         val tree = json.readTree(event.data)
         return MEMBER_FIELDS.any { tree.has(it) }
@@ -324,6 +340,7 @@ class ConversationEventsListener(
     fun onTriageCreated(event: Event) {
         val item = json.readValue(event.data, TriageItemCreated::class.java)
         facts.item(ItemSnapshot(item.firmId, FactCodes.KIND_TRIAGE, item.itemId, null, null, FactCodes.TRIAGE_NEW, null, item.occurredAt))
+        facts.triage(TriageSnapshot(item.firmId, item.itemId, true, FactCodes.TRIAGE_NEW, null, null, item.occurredAt))
     }
 
     fun onTriageChanged(event: Event) {
@@ -340,6 +357,7 @@ class ConversationEventsListener(
                 item.occurredAt,
             ),
         )
+        facts.triage(TriageSnapshot(item.firmId, item.itemId, false, item.status, item.assigneeId, item.clientId, item.occurredAt))
     }
 }
 

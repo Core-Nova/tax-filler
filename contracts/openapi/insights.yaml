@@ -15,7 +15,7 @@ info:
 
     - `GET /v1/today/{memberId}`: the counts behind the Today page (my work, waiting for my review, risk, my time this week).
     - `GET /v1/reports/{name}`: `wip`, `workload`, `aging`, `utilisation`, `deadlines-at-risk`, and (AX12) `deadlines`,
-      `revenue`, `aml`.
+      `revenue`, `aml`, and (AF26) `overdue-work`, `deadlines-upcoming`, `documents-waiting`, `response-times`.
     - `GET /v1/planner?week=`: what falls on each day of a week, per member, and each member's capacity.
     - `GET /v1/search?q=`: the global search (Ctrl+K), PostgreSQL full text with trigram and `unaccent`.
 
@@ -86,7 +86,14 @@ paths:
         (billable hours logged in the period against the working hours of the period less absences, per member),
         `deadlines-at-risk` (deadlines due soon or missed of open jobs; no period), and (AX12, the brief's reports)
         `deadlines` (jobs due in the period per preparer: met, late, missed, open), `revenue` (per currency: issued,
-        paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period).
+        paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period), and
+        (AF26) `overdue-work` (open jobs past their due date, most overdue first; no period), `deadlines-upcoming` (open
+        jobs due from today to 30 days ahead; no period), `documents-waiting` (per client group: document requests sent
+        and not completed since, with the oldest sending; no period; from `work.request.sent.v1` and `.completed.v1`),
+        `response-times` (per assignee: triage items done in the period, average and median hours from arrival to done,
+        and items still assigned and waiting; from the triage events). `overdue-work`, `workload`, `utilisation`,
+        `deadlines` and `response-times` name members: a role holding `firm.manage` reads every member, any other role
+        only its own rows, and asking for another member's is 403 `permission_missing`.
         Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
         unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
         `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
@@ -316,7 +323,7 @@ components:
             overdue: { type: integer, minimum: 0 }
     ReportName:
       type: string
-      enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml]
+      enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml, overdue-work, deadlines-upcoming, documents-waiting, response-times]
     Report:
       type: object
       description: One report. `columns` names the keys of every row; the shape of `rows` follows `name`.
@@ -338,6 +345,9 @@ components:
               - $ref: '#/components/schemas/DeadlineOutcomeRow'
               - $ref: '#/components/schemas/RevenueRow'
               - $ref: '#/components/schemas/AmlRow'
+              - $ref: '#/components/schemas/JobDueRow'
+              - $ref: '#/components/schemas/DocumentWaitRow'
+              - $ref: '#/components/schemas/ResponseTimeRow'
         partial:
           type: array
           description: Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole.
@@ -417,6 +427,36 @@ components:
       properties:
         state: { type: string, enum: [submitted, high_risk, approved, rereview_due] }
         files: { type: integer, minimum: 0 }
+    JobDueRow:
+      type: object
+      description: 'AF26 (`overdue-work`, `deadlines-upcoming`): an open job with a due date; `daysLeft` is negative when overdue'
+      required: [jobId, status, due, daysLeft]
+      properties:
+        jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        assigneeId: { type: string, format: uuid, description: The preparer; left out when none }
+        status: { type: string }
+        due: { type: string, format: date }
+        daysLeft: { type: integer }
+    DocumentWaitRow:
+      type: object
+      description: 'AF26 (`documents-waiting`): a client group with open document requests'
+      required: [clientId, openRequests, waitingSince, waitingDays]
+      properties:
+        clientId: { type: string, format: uuid }
+        openRequests: { type: integer, minimum: 1 }
+        waitingSince: { type: string, format: date, description: The day the oldest open request was sent }
+        waitingDays: { type: integer, minimum: 0 }
+    ResponseTimeRow:
+      type: object
+      description: 'AF26 (`response-times`): one assignee''s triage items. Hours run from the item''s arrival to its being done (the reply itself is not an event yet)'
+      required: [memberId, handled, averageHours, medianHours, waiting]
+      properties:
+        memberId: { type: string, format: uuid }
+        handled: { type: integer, minimum: 0 }
+        averageHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '4.00' }
+        medianHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '3.50' }
+        waiting: { type: integer, minimum: 0 }
     Planner:
       type: object
       required: [weekStart, weekEnd, items, capacity]
