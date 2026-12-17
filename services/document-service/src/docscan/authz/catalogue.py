@@ -259,6 +259,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="workspace",
         in_person=False,
     ),
+    "slots.manage": Permission(
+        key="slots.manage",
+        description="Set how many client slots a workspace has for a season",
+        audience="staff",
+        in_person=False,
+    ),
     "firm.read": Permission(
         key="firm.read",
         description="See the firm's profile, members, teams and absences",
@@ -510,7 +516,7 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "usage.read", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "usage.read", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(

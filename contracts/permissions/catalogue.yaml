@@ -147,6 +147,9 @@ permissions:
   slots.read:
     description: See the workspace's client slots for a season and how many are used
     audience: workspace
+  slots.manage:
+    description: Set how many client slots a workspace has for a season
+    audience: staff
 
   # Firm workspace (phase AX). Held through membership of the firm that owns the record (`ws` = record firm).
   firm.read:
@@ -298,7 +301,7 @@ roles:
   ADMIN:
     kind: staff
     description: Runs the platform (accounts, flags, rule packs)
-    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, usage.read, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read]
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, usage.read, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read, slots.manage]
     conditional:
       admin.rulepacks.publish: secondApprover
   ANALYST:

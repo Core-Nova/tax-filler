@@ -47,6 +47,38 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
 | `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                   | none (signature)                 |
 | `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only)                                                                                                                                                                     | `invoice.read` / `firm.manage`   |
 
+## Client slots (AC08, flag `accountant.slots`)
+
+An accountant workspace (a solo accountant's own workspace or a firm's; the id is the workspace id of identity-service)
+works on a limited number of clients per season. Tables `slot_entitlement(workspace_id, season, count)` (what staff set)
+and `slot_use(case_id, workspace_id, season, taxpayer_id, taken_at, prepared_at, freed_at)` (V3), both with forced
+row-level security on the workspace (the setting `app.firm_id` bound to the workspace id). Code: `SlotController` ->
+`SlotService` / `SlotCounter` -> `JdbcSlotRepository`; `CaseEventsListener`; `IdentityWorkspaceMembership`;
+`WorkspaceResourceLoader`. Tests: `SlotTest`, `SlotCounterTest`.
+
+- **Season** is the tax year of the case (`taxYear` of the event), whatever the country: a client's Bulgarian and German
+  returns of one year share one slot (the slot is the right to work on the client that season; the permissions contract
+  carries `used`, `limit` and `held` per season only). Entitlements are therefore per workspace and tax year, not per country.
+- **Use**: one row per case. A client holds a slot while at least one of their cases in the season has no `freed_at`
+  (`used` = distinct taxpayers), so a second case, a correction or another country takes none and deleting one of two
+  cases keeps the slot. `case.created` takes it, `case.prepared` keeps it for good, `case.deleted` before preparation
+  frees it. The three handlers write the same row (insert or conflict), so redeliveries and any arrival order give the
+  same count. Cases without `workspaceId` and `taxpayerId` (personal ones) are skipped.
+- **Events**: durables `billing-filing-case-created|prepared|deleted` on stream FILING. `workspaceId` and `taxpayerId`
+  are new optional fields of the case events and `case.deleted` is a new event (contracts/asyncapi/events.yaml): filing
+  does not publish them yet (nothing writes `tax_case.workspace_id` before AC06), so today nothing arrives.
+- **Routes**: `GET /v1/workspaces/{id}/slots?season=&taxpayerId=` (tables), `GET /v1/workspaces/{id}/slots/{season}/facts`
+  (the cached counter, 30 s, dropped on every change here; for the decision `slotAvailable`), both `slots.read`;
+  `PUT /v1/workspaces/{id}/slots/{season}` `{count}` is `slots.manage` (ADMIN, decision record in the outbox). A missing
+  entitlement row means 0 slots. Own flag: `accountant.slots` off answers 404 on `/v1/workspaces/**`; the events are
+  recorded either way.
+- **Who may read**: the person in person in their own workspace (`ws` without `ws_roles`, accountant tier) or staff.
+  The `ws` claim is kept only when identity-service confirms membership (`Subjects.ofVerified` in the service's
+  `SubjectResolver`; `IdentityWorkspaceMembership` calls `GET /v1/workspaces/{id}` with the caller's own token and
+  remembers a yes for 60 s; anything but 200 is "not a member"). Not yet possible: a custodian (exchanged) token, because
+  identity answers that endpoint only to the person in person, and a service token (no service holds `slots.read`); the
+  caller of the facts route forwards the accountant's own token.
+
 ## Rules
 
 - **Record pattern** (libs/records), as in compliance-service: envelope, `status{key,tone}`, `actions`, `ETag` /

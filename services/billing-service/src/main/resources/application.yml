@@ -34,6 +34,12 @@ taxfiller:
     consumers-enabled: ${BILLING_CONSUMERS_ENABLED:true}
     # practice-service, read with the caller's token for the fee of an engagement an invoice line names
     practice-url: ${BILLING_PRACTICE_URL:http://localhost:8091}
+    # identity-service: whether a person belongs to the workspace named in their token (client slots, AC08)
+    identity-url: ${BILLING_IDENTITY_URL:http://localhost:8081}
+    slots:
+      # the cached counter other services read for `slotAvailable`, and how long a confirmed membership is remembered
+      counter-ttl-seconds: 30
+      membership-ttl-seconds: 60
     # the currency of a period's or work date's money, first year of each: written from the country's packs (CY06)
     currency-since:
       '1999': BGN

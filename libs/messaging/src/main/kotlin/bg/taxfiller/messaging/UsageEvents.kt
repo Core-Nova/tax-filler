@@ -27,6 +27,9 @@ object CaseEvents {
     const val REVIEW_OPENED = "case.review_opened"
     const val PREPARED = "case.prepared"
 
+    /** AC08: filing-service, a case was deleted (planned: not published yet; billing frees the client's slot from it). */
+    const val DELETED = "case.deleted"
+
     /** PV11: filing-service, a return was sent to the client for approval (payload ids and version only). */
     const val AWAITING_APPROVAL = "case.awaiting_approval"
 

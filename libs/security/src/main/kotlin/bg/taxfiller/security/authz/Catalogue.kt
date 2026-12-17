@@ -131,6 +131,9 @@ enum class Permission(
     /** See the workspace's client slots for a season and how many are used */
     SLOTS_READ("slots.read", Audience.WORKSPACE, false),
 
+    /** Set how many client slots a workspace has for a season */
+    SLOTS_MANAGE("slots.manage", Audience.STAFF, false),
+
     /** See the firm's profile, members, teams and absences */
     FIRM_READ("firm.read", Audience.FIRM, false),
 
@@ -530,6 +533,7 @@ object RoleBundles {
                     Permission.BREAKGLASS_APPROVE,
                     Permission.JURISDICTION_PACK_READ,
                     Permission.SLOTS_READ,
+                    Permission.SLOTS_MANAGE,
                 ),
             conditional =
                 mapOf(

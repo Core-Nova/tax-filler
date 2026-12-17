@@ -77,7 +77,22 @@ class BillingFlagGate(
     }
 }
 
-/** The flag `firm.billing`: the configured snapshot, the OpenFeature client over it and the gate on every `/v1` route. */
+/** `accountant.slots` off: the slot routes (under `/v1/workspaces`) answer 404. Targeting key is the caller's workspace, if any. */
+class SlotsFlagGate(
+    private val flags: FeatureFlags,
+) : HandlerInterceptor {
+    override fun preHandle(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        handler: Any,
+    ): Boolean {
+        val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
+        if (!flags.enabled(FeatureFlags.SLOTS, principal?.ws, principal?.wsRoles.orEmpty())) throw NotFoundException()
+        return true
+    }
+}
+
+/** The flags `firm.billing` and `accountant.slots`: the configured snapshot, the OpenFeature client over it and the gate on every `/v1` route. */
 @Configuration
 class FlagConfig {
     @Bean
@@ -103,7 +118,11 @@ class FlagConfig {
                 registry
                     .addInterceptor(BillingFlagGate(flags))
                     .addPathPatterns("/v1/**")
-                    .excludePathPatterns(WEBHOOKS)
+                    .excludePathPatterns(WEBHOOKS, SLOT_ROUTES)
+                    .order(Ordered.HIGHEST_PRECEDENCE)
+                registry
+                    .addInterceptor(SlotsFlagGate(flags))
+                    .addPathPatterns(SLOT_ROUTES)
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }
@@ -111,5 +130,8 @@ class FlagConfig {
     private companion object {
         /** The provider webhook has no token: it checks the flag of the checkout's firm itself. */
         const val WEBHOOKS = "/v1/webhooks/**"
+
+        /** The client slots routes sit behind their own flag, not `firm.billing`. */
+        const val SLOT_ROUTES = "/v1/workspaces/**"
     }
 }

@@ -78,7 +78,7 @@ the workspace's own records, such as its clients and slots, name the workspace i
 registry's answer for its country and year; missing is closed). The subject carries `tier`, the acting person's
 account tier (`tier`, or `act.tier` on an exchanged token; missing reads as personal). The context may carry `slots`
 (`used`, `limit`, `held`: the workspace's client slots for the season and whether the taxpayer already holds one;
-missing refuses `slotAvailable`). Services supply all of these; none is read from another service per request.
+missing refuses `slotAvailable`; AC08: billing-service serves them, `GET /v1/workspaces/{id}/slots/{season}/facts`, and ADMIN sets the number bought with `slots.manage`). Services supply all of these; none is read from another service per request.
 
 1. **custodian**: an exchanged token (actor present) **without** a grant, with `ws`, whose `sub` is the record's
    owner (the managed taxpayer) on a record held by a workspace. Bundle: the delegate's case and document permissions,
@@ -99,6 +99,7 @@ missing refuses `slotAvailable`). Services supply all of these; none is read fro
    `Scopes.ALL_DELEGABLE`, so no invitation can name it) and then needs `slotAvailable`.
 6. `ws` is a claim, not proof. A service deciding workspace or custodian records passes a `ws` without roles only after
    `WorkspaceClaims.verified` (Kotlin `Subjects.ofVerified(principal, membership)`).
+
 
 ## Firms
 

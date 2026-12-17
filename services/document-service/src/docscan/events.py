@@ -39,6 +39,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "case.proposal_confirmed": 1,
     "case.review_opened": 1,
     "case.prepared": 1,
+    "case.deleted": 1,
     "notify.email.requested": 1,
     "notify.email.sent": 1,
     "notify.email.failed": 1,

@@ -228,6 +228,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/webhooks/payments/{provider}` | none (signed by the payment provider (HMAC over the body), checked by the service; no user token) | @NoPermission |
 | GET | `/v1/settings` | `invoice.read` | @Requires |
 | PUT | `/v1/settings` | `firm.manage` | @Requires |
+| GET | `/v1/workspaces/{id}/slots` | `slots.read` | @Requires |
+| GET | `/v1/workspaces/{id}/slots/{season}/facts` | `slots.read` | @Requires |
+| PUT | `/v1/workspaces/{id}/slots/{season}` | `slots.manage` | @Requires |
 | GET | `/v1/extra-work` | `invoice.read` | @Requires |
 | POST | `/v1/extra-work` | `invoice.issue` | @Requires |
 | GET | `/v1/extra-work/{id}` | `invoice.read` | @Requires |

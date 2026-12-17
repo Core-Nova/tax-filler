@@ -37,6 +37,9 @@ fun interface FeatureFlags {
     companion object {
         /** The flag the whole module sits behind; off, every `/v1` route answers 404. */
         const val BILLING = "firm.billing"
+
+        /** AC08: the client slots routes (under `/v1/workspaces`); off, they answer 404. The case events are always recorded. */
+        const val SLOTS = "accountant.slots"
     }
 }
 

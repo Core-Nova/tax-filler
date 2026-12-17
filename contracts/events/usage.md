@@ -28,6 +28,7 @@ and payloads are the same; admin-service de-duplicates on `eventId`).
 | `FILING` | `case.data_accessed` | filing-service | `caseId`, `taxYear`, `taxpayerId`, `actorId`, `category` | a delegate read details, computation, documents or answers (one per request, never a value); outbox, for audit; not counted by admin-service; deprecated since PV08 in favour of `audit.decision.v1` ([audit.md](audit.md)) |
 | `FILING` | `case.review_opened` | filing-service | `caseId`, `taxYear` | reserved: published once review exists (phase M) |
 | `FILING` | `case.prepared` | filing-service | `caseId`, `taxYear` | reserved: published once the return can be prepared |
+| `FILING` | `case.deleted` | filing-service | `caseId`, `taxYear`, `workspaceId`, `taxpayerId` | AC08, planned: a case was deleted; billing-service frees the client's slot when it had not been prepared; nothing publishes it yet |
 | `DOCUMENT` (existing) | `document.extracted` | document-service | as in `contracts/documents/README.md` | admin-service reads only `docType` and the field confidences |
 | `DOCUMENT` (existing) | `document.failed` | document-service | as in `contracts/documents/README.md` | |
 | `NOTIFY` (existing) | `notify.email.sent` | notification-service | `template` | the SMTP provider accepted the message |

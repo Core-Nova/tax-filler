@@ -275,6 +275,16 @@ flags:
     client: false
     removeBy: '2027-06-30'
 
+  # AC08 client slots. Off (default): billing-service's `/v1/workspaces/{id}/slots` routes answer 404 (the case events
+  # are still recorded, so the counts are right when it goes on). Read by billing-service from BILLING_FLAGS_ENABLED.
+  accountant.slots:
+    description: Client slots of an accountant workspace per season (entitlement, use, the counter for the decision)
+    owner: accountant
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-09-30'
+
   # Country flags of the pack registry (CY07), one per country: `jurisdiction.<cc>_enabled` (flag keys are lower case
   # `area.behaviour`). Off for a caller, tax-engine's GET /v1/jurisdictions leaves that country out (a new country is
   # tested behind its flag, default false); the pack itself is still served, so existing cases keep working. A country

@@ -217,6 +217,15 @@ channels:
     description: Reserved. Declared in `libs/messaging` but not published yet; planned for submission-service's prepare step (see `contracts/openapi/submission.yaml`).
     messages:
       prepared: { $ref: '#/components/messages/CaseEvent' }
+  caseDeleted:
+    address: case.deleted
+    description: |
+      AC08, **planned**: filing-service publishes it when a case is deleted (the owner's or a workspace's own deletion,
+      not erasure of the whole account), in the transaction of the deletion (outbox, stream FILING). Same payload as
+      `case.created`; `workspaceId` and `taxpayerId` are present on a case a workspace holds. billing-service gives the
+      client's slot back when the case had not been prepared (no `case.prepared` before it). Nothing publishes it yet.
+    messages:
+      deleted: { $ref: '#/components/messages/CaseEvent' }
   notifyEmailRequested:
     address: notify.email.requested
     description: The only way a service asks for an e-mail to be sent. Details in `contracts/events/notify.md`.
@@ -657,6 +666,18 @@ operations:
     action: send
     channel: { $ref: '#/channels/caseCreated' }
     title: filing-service, a case is created (through the outbox since I15; same payload as before)
+  billing-service_receiveCaseCreated:
+    action: receive
+    channel: { $ref: '#/channels/caseCreated' }
+    title: billing-service takes a client slot from case.created (AC08; durable `billing-filing-case-created`; only a case with `workspaceId` and `taxpayerId`)
+  billing-service_receiveCasePrepared:
+    action: receive
+    channel: { $ref: '#/channels/casePrepared' }
+    title: billing-service keeps the slot of a prepared case (AC08; durable `billing-filing-case-prepared`; the event is not published yet)
+  billing-service_receiveCaseDeleted:
+    action: receive
+    channel: { $ref: '#/channels/caseDeleted' }
+    title: billing-service frees the slot of a case deleted before preparation (AC08; durable `billing-filing-case-deleted`; planned, nothing publishes it yet)
   filingService_publishStatusChanged:
     action: send
     channel: { $ref: '#/channels/caseStatusChanged' }
@@ -1563,7 +1584,7 @@ components:
       payload: { $ref: '#/components/schemas/GrantRevoked' }
     CaseEvent:
       x-schema-version: 1
-      name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared
+      name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared / case.deleted
       payload: { $ref: '#/components/schemas/CaseEvent' }
     CaseStatusChanged:
       x-schema-version: 1
@@ -2000,6 +2021,14 @@ components:
         packVersion:
           type: string
           description: 'Rule pack version the case is pinned to (CY01, filled from CY09). Optional and additive: absent means not known'
+        workspaceId:
+          type: string
+          format: uuid
+          description: 'AC08: the workspace that holds the case for a managed taxpayer (`tax_case.workspace_id`). Optional and additive; absent on a personal case. billing-service counts client slots from it. Not published yet: nothing writes `workspace_id` before AC06'
+        taxpayerId:
+          type: string
+          format: uuid
+          description: 'AC08: the taxpayer the case belongs to, sent with `workspaceId` only (a workspace case); never a name or an identifier. Optional and additive'
     CaseStatusChanged:
       allOf:
         - $ref: '#/components/schemas/CaseEvent'

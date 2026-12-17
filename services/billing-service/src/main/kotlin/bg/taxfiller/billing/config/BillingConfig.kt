@@ -33,6 +33,7 @@ import bg.taxfiller.billing.service.RecordRulesRegistry
 import bg.taxfiller.billing.service.RecordStore
 import bg.taxfiller.billing.service.RecordTransitionService
 import bg.taxfiller.billing.service.RecordViews
+import bg.taxfiller.billing.service.WorkspaceResourceLoader
 import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.IdempotencyStore
@@ -174,14 +175,14 @@ class BillingConfig {
         views: RecordViews,
     ): RecordQueryService = RecordQueryService(store, transactions, views)
 
-    /** The one `ResourceOwnerLoader`: the `/{id}` record in the caller's active firm. */
+    /** The one `ResourceOwnerLoader`: the `/{id}` record in the caller's active firm, or a workspace of the slot routes. */
     @Bean
     fun recordAccess(
         kinds: RecordKinds,
         store: RecordStore,
         transactions: FirmTransactions,
         activeFirm: ActiveFirmSource,
-    ): ResourceOwnerLoader = RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm)
+    ): ResourceOwnerLoader = WorkspaceResourceLoader(RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm))
 
     @Bean
     fun recordDtoMapper(json: ObjectMapper): RecordDtoMapper = RecordDtoMapper(json)

@@ -42,6 +42,7 @@ the webhook is signed with a made-up key.
 | `BILLING_FAKE_CHECKOUT_URL`                                | `https://pay.taxfiller.localhost/checkout`                            | Where the fake provider's checkout pages live                                  |
 | `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                 | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call       |
 | `BILLING_SWEEP_ENABLED`                                    | `true`                                                                | The hourly overdue sweep                                                       |
+| `BILLING_IDENTITY_URL`                                     | `http://localhost:8081`                                               | identity-service, asked who belongs to a workspace (client slots, AC08)        |
 | `BILLING_FLAGS_ENABLED`                                    | empty                                                                 | Flags on for everyone here, e.g. `firm.billing` (default off: 404)             |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                     | `http://localhost:8081/...`                                           | Token verification                                                             |
 

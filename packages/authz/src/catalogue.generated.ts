@@ -39,6 +39,7 @@ export type Permission =
   | 'client.archive'
   | 'client.invite'
   | 'slots.read'
+  | 'slots.manage'
   | 'firm.read'
   | 'firm.manage'
   | 'firm.members.manage'
@@ -317,6 +318,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'workspace',
     inPerson: false,
   },
+  'slots.manage': {
+    description: 'Set how many client slots a workspace has for a season',
+    audience: 'staff',
+    inPerson: false,
+  },
   'firm.read': {
     description: "See the firm's profile, members, teams and absences",
     audience: 'firm',
@@ -545,6 +551,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
       'breakglass.approve',
       'jurisdiction.pack.read',
       'slots.read',
+      'slots.manage',
     ],
     conditional: { 'admin.rulepacks.publish': 'secondApprover' },
   },

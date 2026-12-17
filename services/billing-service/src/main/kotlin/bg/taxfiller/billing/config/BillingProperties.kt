@@ -18,6 +18,9 @@ data class BillingProperties(
     val invoices: Invoices = Invoices(),
     val payments: Payments = Payments(),
     val sweep: Sweep = Sweep(),
+    /** identity-service, asked who belongs to a workspace (`GET /v1/workspaces/{id}` with the caller's token). */
+    val identityUrl: String = "http://localhost:8081",
+    val slots: Slots = Slots(),
     val flags: Flags = Flags(),
     /** First year of each currency of invoices and extra work, from the country's packs' `pack.yaml` (CY06). */
     val currencySince: Map<Int, String> = emptyMap(),
@@ -36,6 +39,12 @@ data class BillingProperties(
         val maxSkewSeconds: Long = 300,
         /** How long an open checkout of the same invoice and amount is handed out again. */
         val checkoutReuseMinutes: Long = 30,
+    )
+
+    /** Client slots (AC08): how long the cached counter and a confirmed workspace membership are trusted. */
+    data class Slots(
+        val counterTtlSeconds: Long = 30,
+        val membershipTtlSeconds: Long = 60,
     )
 
     /** The overdue sweep; tests switch the timer off and call the service. */

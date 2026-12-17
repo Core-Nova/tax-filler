@@ -1,11 +1,14 @@
 package bg.taxfiller.billing.config
 
 import bg.taxfiller.billing.event.BillingEventConsumers
+import bg.taxfiller.billing.event.CaseEventsListener
 import bg.taxfiller.billing.event.MemberEventsListener
 import bg.taxfiller.billing.event.PracticeEventsListener
 import bg.taxfiller.billing.service.AccessEventsService
 import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.MemberStatusService
+import bg.taxfiller.billing.service.SlotService
+import bg.taxfiller.messaging.CaseEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.Event
@@ -36,7 +39,17 @@ class EventListenersConfig {
     ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), json)
 }
 
-/** The durable consumers (asyncapi: `billing-identity-member-joined`, `billing-practice-client-access-changed`, ...). */
+/** filing's case events into the client slots (AC08); like the other listeners it always exists. */
+@Configuration
+class SlotListenerConfig {
+    @Bean
+    fun caseEventsListener(
+        slots: SlotService,
+        json: ObjectMapper,
+    ): CaseEventsListener = CaseEventsListener(slots, json)
+}
+
+/** The durable consumers (asyncapi: `billing-identity-member-joined`, `billing-practice-client-access-changed`, `billing-filing-case-created`, ...). */
 @Configuration
 @ConditionalOnProperty(prefix = "taxfiller.billing", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
 class EventConsumerConfig {
@@ -45,6 +58,7 @@ class EventConsumerConfig {
         props: BillingProperties,
         members: MemberEventsListener,
         practice: PracticeEventsListener,
+        cases: CaseEventsListener,
     ): BillingEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -66,6 +80,9 @@ class EventConsumerConfig {
                     PracticeEvents.PORTAL_ACCESS_CHANGED,
                     practice::onPortalAccessChanged,
                 ),
+                runner(props, CaseEvents.streamSpec, "billing-filing-case-created", CaseEvents.CREATED, cases::onCreated),
+                runner(props, CaseEvents.streamSpec, "billing-filing-case-prepared", CaseEvents.PREPARED, cases::onPrepared),
+                runner(props, CaseEvents.streamSpec, "billing-filing-case-deleted", CaseEvents.DELETED, cases::onDeleted),
             ),
         )
     }

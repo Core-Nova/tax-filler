@@ -4,6 +4,7 @@ import bg.taxfiller.billing.model.EngagementFee
 import bg.taxfiller.billing.model.EngagementFees
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
+import bg.taxfiller.security.WorkspaceMembership
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -50,7 +51,7 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 /** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
 const val CONSUMERS_OFF = "taxfiller.billing.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.billing.outbox.relay-enabled=false"
-const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing"
+const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing,accountant.slots"
 const val SWEEP_OFF = "taxfiller.billing.sweep.enabled=false"
 
 /** The payment provider's webhook key in the tests (made up). */
@@ -65,10 +66,32 @@ class TestBeans {
     @Bean
     fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
 
+    /** identity-service stands in as a set of (workspace, person) pairs the tests add. */
+    @Bean
+    @Primary
+    fun fakeWorkspaceMembership(): FakeWorkspaceMembership = FakeWorkspaceMembership()
+
     /** practice-service stands in as a map of engagements the caller may read (no HTTP in these tests). */
     @Bean
     @Primary
     fun fakeEngagementFees(): FakeEngagementFees = FakeEngagementFees()
+}
+
+/** Who belongs to which workspace, as identity-service would confirm. */
+class FakeWorkspaceMembership : WorkspaceMembership {
+    private val members = ConcurrentHashMap.newKeySet<Pair<UUID, String>>()
+
+    fun add(
+        workspaceId: String,
+        person: String,
+    ) {
+        members += UUID.fromString(workspaceId) to person
+    }
+
+    override fun isMember(
+        workspaceId: UUID,
+        personId: String,
+    ): Boolean = (workspaceId to personId) in members
 }
 
 /** Engagement fees the tests put in; an engagement not listed is one the caller may not read. */
