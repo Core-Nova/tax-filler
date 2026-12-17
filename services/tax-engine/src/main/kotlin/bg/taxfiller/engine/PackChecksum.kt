@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import org.springframework.core.io.Resource
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import java.security.MessageDigest
@@ -16,7 +17,7 @@ object PackChecksum {
     private val SEPARATOR = byteArrayOf(0)
 
     /** Checksum of the pack files of [key] on the classpath (hex, lower case). */
-    fun of(key: PackKey): String {
+    fun of(key: JurisdictionKey): String {
         val prefix = "${key.dir}/"
         val files =
             PathMatchingResourcePatternResolver()

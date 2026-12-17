@@ -1,11 +1,13 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.util.Currency
 
 class PackHeaderTest {
     private val good =
@@ -25,32 +27,31 @@ class PackHeaderTest {
         replacement: String,
     ): String = good.lines().joinToString("\n") { if (it.startsWith(line)) replacement else it }
 
-    private fun reason(yaml: String): String = shouldThrow<IllegalArgumentException> { PackHeader.parse(yaml) }.message ?: ""
+    private fun reason(yaml: String): String = shouldThrow<IllegalArgumentException> { PackHeaders.parse(yaml) }.message ?: ""
 
     @Test
     fun `the shipped BG 2026 header is read and agrees with its questions`() {
-        val key = PackKey("BG", 2026)
-        val header = PackHeader.load(key)
-        header.country shouldBe "BG"
-        header.year shouldBe 2026
-        header.currency shouldBe "EUR"
+        val key = JurisdictionKey.of("BG", 2026)
+        val header = PackHeaders.load(key)
+        header.key shouldBe key
+        header.currency.currencyCode shouldBe "EUR"
         header.languages shouldContainExactly listOf("bg", "en")
-        header.deadlineDate shouldBe LocalDate.of(2027, 4, 30)
-        header.adapter.toString() shouldBe "bg@^1"
-        header.extends shouldBe null
-        header.requireMatches(key, RulePack.load(key))
+        header.filingDeadline shouldBe LocalDate.of(2027, 4, 30)
+        header.adapter.toString() shouldBe "bg@^1.0.0"
+        PackHeaders.requireMatches(header, key, RulePack.load(key))
     }
 
     @Test
     fun `a header that does not fit its folder or its questions is refused`() {
-        val pack = RulePack.load(PackKey.of(2026))
-        val header = PackHeader.parse(good).copy(version = pack.version)
-        shouldThrow<IllegalArgumentException> { header.requireMatches(PackKey("DE", 2026), pack) }
+        val pack = RulePack.load(PackPaths.of(2026))
+        val header = PackHeaders.parse(good).copy(version = pack.version)
+        shouldThrow<IllegalArgumentException> { PackHeaders.requireMatches(header, JurisdictionKey.of("DE", 2026), pack) }
             .message shouldContain "says BG/2026"
-        shouldThrow<IllegalArgumentException> { header.copy(version = "2026.9.9").requireMatches(PackKey.of(2026), pack) }
+        shouldThrow<IllegalArgumentException> { PackHeaders.requireMatches(header.copy(version = "2026.9.9"), PackPaths.of(2026), pack) }
             .message shouldContain "questions.yaml ${pack.version}"
-        shouldThrow<IllegalArgumentException> { header.copy(currency = "BGN").requireMatches(PackKey.of(2026), pack) }
-            .message shouldContain "currency BGN"
+        shouldThrow<IllegalArgumentException> {
+            PackHeaders.requireMatches(header.copy(currency = Currency.getInstance("BGN")), PackPaths.of(2026), pack)
+        }.message shouldContain "currency BGN"
     }
 
     @Test
@@ -68,7 +69,8 @@ class PackHeaderTest {
 
     @Test
     fun `extends names an earlier pack of the same country`() {
-        PackHeader.parse(with("extends:", "extends: BG/2025")).extends shouldBe "BG/2025"
+        // checked when read; the runtime header does not carry it (CY08 flattens packs at build time)
+        PackHeaders.parse(with("extends:", "extends: BG/2025")).key shouldBe JurisdictionKey.of("BG", 2026)
         reason(with("extends:", "extends: 2025")) shouldContain "<country>/<year>"
         reason(with("extends:", "extends: DE/2025")) shouldContain "own country"
         reason(with("extends:", "extends: BG/2026")) shouldContain "earlier year"
@@ -76,11 +78,10 @@ class PackHeaderTest {
 
     @Test
     fun `a pack key is an upper-case country and a year, and finds its folder in a resource url`() {
-        PackKey("BG", 2026).file("questions.yaml") shouldBe "/rulepacks/BG/2026/questions.yaml"
-        PackKey.of(2026) shouldBe PackKey("BG", 2026)
-        PackKey.fromUrl("jar:file:/app.jar!/BOOT-INF/classes!/rulepacks/BG/2026/questions.yaml") shouldBe PackKey("BG", 2026)
-        PackKey.fromUrl("file:/x/rulepacks/2026/questions.yaml") shouldBe null
-        shouldThrow<IllegalArgumentException> { PackKey("bg", 2026) }
-        shouldThrow<IllegalArgumentException> { PackKey("BGR", 2026) }
+        JurisdictionKey.of("BG", 2026).file("questions.yaml") shouldBe "/rulepacks/BG/2026/questions.yaml"
+        PackPaths.of(2026) shouldBe JurisdictionKey.of("BG", 2026)
+        PackPaths.fromUrl("jar:file:/app.jar!/BOOT-INF/classes!/rulepacks/BG/2026/questions.yaml") shouldBe JurisdictionKey.of("BG", 2026)
+        PackPaths.fromUrl("file:/x/rulepacks/2026/questions.yaml") shouldBe null
+        shouldThrow<IllegalArgumentException> { JurisdictionKey.of("BGR", 2026) }
     }
 }

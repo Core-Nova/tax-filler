@@ -56,8 +56,8 @@ class PackChecksumTest {
                     checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/$name")) { "missing $name" }
                         .use { it.readBytes() }
             }
-        PackChecksum.of(PackKey.of(2026)) shouldBe PackChecksum.of(expected)
-        PackChecksum.of(PackKey.of(2026)) shouldBe PackChecksum.of(PackKey.of(2026))
+        PackChecksum.of(PackPaths.of(2026)) shouldBe PackChecksum.of(expected)
+        PackChecksum.of(PackPaths.of(2026)) shouldBe PackChecksum.of(PackPaths.of(2026))
     }
 
     @Test
@@ -70,12 +70,12 @@ class PackChecksumTest {
 
     @Test
     fun `the released snapshot of the current version carries the checksum the engine reports (PV17)`() {
-        val current = RulePack.load(PackKey.of(2026))
+        val current = RulePack.load(PackPaths.of(2026))
         val manifest =
             checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/history/manifest.json")) { "missing history manifest" }
                 .use { ObjectMapper().readTree(it) }
         // a version is released before its season opens; until then it is absent from the manifest, never different
-        manifest["versions"][current.version]?.asText()?.let { PackChecksum.of(PackKey.of(2026)) shouldBe it }
+        manifest["versions"][current.version]?.asText()?.let { PackChecksum.of(PackPaths.of(2026)) shouldBe it }
     }
 
     @Test

@@ -284,6 +284,28 @@ test('the real repository: libs/messaging reaches every service that depends on 
   assert.ok(!names.includes('services/tax-engine'), 'tax-engine does not use messaging');
 });
 
+test('the real repository: the BG adapter reaches tax-engine, and the BG packs reach the adapter (CY04)', () => {
+  const adapter = kotlinNames(
+    computeAffected(repoRoot, [
+      'jurisdictions/bg/src/main/kotlin/bg/taxfiller/jurisdictions/bg/BgModule.kt',
+    ]),
+  );
+  assert.ok(adapter.includes('jurisdictions/bg'));
+  assert.ok(adapter.includes('services/tax-engine'), 'tax-engine loads the adapter (runtimeOnly)');
+  assert.ok(!adapter.includes('services/filing-service'));
+  const jurisdictionLib = kotlinNames(
+    computeAffected(repoRoot, ['libs/jurisdiction/build.gradle.kts']),
+  );
+  assert.ok(jurisdictionLib.includes('jurisdictions/bg'));
+  const pack = kotlinNames(
+    computeAffected(repoRoot, [
+      'services/tax-engine/src/main/resources/rulepacks/BG/2026/parameters.yaml',
+    ]),
+  );
+  assert.ok(pack.includes('jurisdictions/bg'), 'the adapter tests read the BG packs');
+  assert.ok(pack.includes('services/tax-engine'));
+});
+
 test('the real repository: every service with a Gradle build is covered by a buildSrc change', () => {
   const services = readdirSync(join(repoRoot, 'services')).filter((dir) => {
     try {

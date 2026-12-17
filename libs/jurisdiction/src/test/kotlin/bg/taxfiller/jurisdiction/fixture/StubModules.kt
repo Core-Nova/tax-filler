@@ -18,8 +18,8 @@ import bg.taxfiller.jurisdiction.IdentifierValidator
 import bg.taxfiller.jurisdiction.JurisdictionModule
 import bg.taxfiller.jurisdiction.JurisdictionPack
 import bg.taxfiller.jurisdiction.MissingItem
+import bg.taxfiller.jurisdiction.PackParameter
 import bg.taxfiller.jurisdiction.TaxCalculator
-import java.math.BigDecimal
 import java.time.LocalDate
 
 /** A calculator that computes nothing; the registry tests only need an object to hand out. */
@@ -43,7 +43,7 @@ object NoCalculator : TaxCalculator {
         pack: JurisdictionPack,
         key: String,
         on: LocalDate?,
-    ): BigDecimal? = null
+    ): PackParameter? = null
 }
 
 /** A form filler of an empty form. */

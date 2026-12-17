@@ -1,8 +1,10 @@
 package bg.taxfiller.engine
 
-import bg.taxfiller.engine.form.FormModel
 import bg.taxfiller.engine.model.EngineAccess
 import bg.taxfiller.engine.rules.DeadlinePack
+import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.jurisdiction.JurisdictionPack
+import bg.taxfiller.jurisdiction.PackHeader
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.NotFoundException
@@ -31,21 +33,21 @@ private val log = LoggerFactory.getLogger(RulePacks::class.java)
 
 /**
  * Rule packs are loaded once and never change while the service runs. Every pack is keyed by country and tax year
- * ([PackKey], CY02); the year-only methods are what the `/v1/{year}/...` API uses and mean the default country.
+ * ([JurisdictionKey], CY02); the year-only methods are what the `/v1/{year}/...` API uses and mean the default country.
  */
 @Component
 class RulePacks {
-    private val cache = ConcurrentHashMap<PackKey, Interview>()
-    private val packs = ConcurrentHashMap<PackKey, RulePack>()
-    private val headers = ConcurrentHashMap<PackKey, PackHeader>()
-    private val documentRules = ConcurrentHashMap<PackKey, DocumentRules>()
-    private val forms = ConcurrentHashMap<PackKey, FormModel>()
-    private val checksums = ConcurrentHashMap<PackKey, String>()
-    private val deadlinePacks = ConcurrentHashMap<PackKey, DeadlinePack>()
+    private val cache = ConcurrentHashMap<JurisdictionKey, Interview>()
+    private val packs = ConcurrentHashMap<JurisdictionKey, RulePack>()
+    private val headers = ConcurrentHashMap<JurisdictionKey, PackHeader>()
+    private val jurisdictionPacks = ConcurrentHashMap<JurisdictionKey, JurisdictionPack>()
+    private val documentRules = ConcurrentHashMap<JurisdictionKey, DocumentRules>()
+    private val checksums = ConcurrentHashMap<JurisdictionKey, String>()
+    private val deadlinePacks = ConcurrentHashMap<JurisdictionKey, DeadlinePack>()
 
-    fun pack(year: Int): RulePack = pack(PackKey.of(year))
+    fun pack(year: Int): RulePack = pack(PackPaths.of(year))
 
-    fun pack(key: PackKey): RulePack =
+    fun pack(key: JurisdictionKey): RulePack =
         packs.computeIfAbsent(key) {
             try {
                 RulePack.load(it)
@@ -55,22 +57,31 @@ class RulePacks {
         }
 
     /** The header of a pack (`pack.yaml`, CY02), checked against its `questions.yaml`; a pack without one fails like [pack]. */
-    fun header(key: PackKey): PackHeader =
+    fun header(key: JurisdictionKey): PackHeader =
         headers.computeIfAbsent(key) {
             val questions = pack(it)
-            if (!PackHeader.exists(it)) throw NotFoundException("tax_year_not_supported")
-            PackHeader.load(it).also { h -> h.requireMatches(it, questions) }
+            if (!PackHeaders.exists(it)) throw NotFoundException("tax_year_not_supported")
+            PackHeaders.load(it).also { h -> PackHeaders.requireMatches(h, it, questions) }
         }
 
-    /** The form model of a year; a missing or wrong `form.yaml` fails with the reason (checked at start). */
-    fun form(year: Int): FormModel = form(PackKey.of(year))
+    /**
+     * The pack of [key] as a country adapter reads it (CY04): its header, checksum and files. Adapters read
+     * `parameters.yaml`, `messages.yaml`, `form.yaml` and the like through it, never from the classpath themselves.
+     */
+    fun jurisdictionPack(key: JurisdictionKey): JurisdictionPack =
+        jurisdictionPacks.computeIfAbsent(key) { ClasspathPack(header(it), checksum(it)) }
 
-    fun form(key: PackKey): FormModel = forms.computeIfAbsent(key) { FormModel.load(it) }
+    /** Every pack key on the classpath (`rulepacks/<country>/<year>/questions.yaml`), in country and year order. */
+    fun keys(): List<JurisdictionKey> =
+        PathMatchingResourcePatternResolver()
+            .getResources("classpath:${PackPaths.ROOT}/*/*/questions.yaml")
+            .mapNotNull { PackPaths.fromUrl(it.url.toString()) }
+            .sortedWith(compareBy({ it.country.value }, { it.taxYear }))
 
     /** SHA-256 of the pack's files (H02); a pack that does not exist fails like [pack]. */
-    fun checksum(year: Int): String = checksum(PackKey.of(year))
+    fun checksum(year: Int): String = checksum(PackPaths.of(year))
 
-    fun checksum(key: PackKey): String {
+    fun checksum(key: JurisdictionKey): String {
         pack(key)
         return checksums.computeIfAbsent(key) { PackChecksum.of(it) }
     }
@@ -79,9 +90,9 @@ class RulePacks {
      * The deadlines, obligations and penalties of a year (`deadlines.yaml`, AX11). A year without a pack is 404
      * `tax_year_not_supported`; a pack without the file is 404 `deadlines_not_defined` (work-service: no deadlines).
      */
-    fun deadlines(year: Int): DeadlinePack = deadlines(PackKey.of(year))
+    fun deadlines(year: Int): DeadlinePack = deadlines(PackPaths.of(year))
 
-    fun deadlines(key: PackKey): DeadlinePack {
+    fun deadlines(key: JurisdictionKey): DeadlinePack {
         pack(key)
         if (!DeadlinePack.exists(key)) throw NotFoundException("deadlines_not_defined")
         return deadlinePacks.computeIfAbsent(key) {
@@ -91,13 +102,13 @@ class RulePacks {
         }
     }
 
-    fun interview(year: Int): Interview = interview(PackKey.of(year))
+    fun interview(year: Int): Interview = interview(PackPaths.of(year))
 
-    fun interview(key: PackKey): Interview = cache.computeIfAbsent(key) { Interview(pack(it), checksum(it)) }
+    fun interview(key: JurisdictionKey): Interview = cache.computeIfAbsent(key) { Interview(pack(it), checksum(it)) }
 
-    fun documents(year: Int): DocumentRules = documents(PackKey.of(year))
+    fun documents(year: Int): DocumentRules = documents(PackPaths.of(year))
 
-    fun documents(key: PackKey): DocumentRules =
+    fun documents(key: JurisdictionKey): DocumentRules =
         documentRules.computeIfAbsent(key) {
             val questions = pack(it)
             if (RulePacks::class.java.getResource(it.file("documents.yaml")) == null) {
@@ -108,22 +119,19 @@ class RulePacks {
 
     /**
      * Every rule pack on the classpath (`rulepacks/<country>/<year>/questions.yaml`) is loaded and checked at startup,
-     * header included, so a bad file stops the service. A pack folder without `pack.yaml` is an error.
+     * header included, so a bad file stops the service. A pack folder without `pack.yaml` is an error. The files only an
+     * adapter reads (parameters, messages, form) are checked by the adapter at start (config/JurisdictionConfig).
      */
     @PostConstruct
     fun validateAtStart() {
-        PathMatchingResourcePatternResolver()
-            .getResources("classpath:${PackKey.ROOT}/*/*/questions.yaml")
-            .mapNotNull { PackKey.fromUrl(it.url.toString()) }
-            .forEach { validate(it) }
+        keys().forEach { validate(it) }
     }
 
-    private fun validate(key: PackKey) {
-        require(PackHeader.exists(key)) { "rule pack $key has no ${PackHeader.FILE}" }
+    private fun validate(key: JurisdictionKey) {
+        require(PackHeaders.exists(key)) { "rule pack $key has no ${PackHeaders.FILE}" }
         header(key)
         interview(key)
         documents(key)
-        form(key)
         if (DeadlinePack.exists(key)) deadlines(key)
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))

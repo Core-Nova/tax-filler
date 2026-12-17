@@ -5,36 +5,24 @@ plugins {
 
 dependencies {
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
-    // CY03: the country-neutral adapter interfaces and JurisdictionRegistry. Adapters (jurisdictions/<cc>, CY04) join
-    // as runtimeOnly dependencies only; ArchitectureTest refuses any compile-time use of an adapter package.
+    // CY03: the country-neutral adapter interfaces and JurisdictionRegistry. Adapters join as runtimeOnly only
+    // (verifyModuleBoundaries refuses any other configuration; ArchitectureTest refuses any use of an adapter package).
     implementation(project(":libs:jurisdiction"))
+    // CY04: the Bulgarian adapter, found with ServiceLoader (taxfiller.engine.countries / ENGINE_COUNTRIES).
+    runtimeOnly(project(":jurisdictions:bg"))
 }
 
-// Mutation testing of the rule code (H27). Slow, so it is NOT part of `check`:
+// Mutation testing of the engine core (H27). Slow, so it is NOT part of `check`:
 //   .\gradlew.bat :services:tax-engine:pitest      (report in build/reports/pitest/index.html)
-// Targets the rule packages, the condition evaluator and the form mapping; controllers, config and the
-// Spring wiring are left out. Only the plain unit and golden tests run (no Spring context).
+// The rule code moved to jurisdictions/bg in CY04 and is mutation-tested there (:jurisdictions:bg:pitest); here the
+// condition evaluator of the interview remains. Threshold to be measured again on this smaller target.
 pitest {
     pitestVersion.set("1.17.0")
     junit5PluginVersion.set("1.2.1")
-    targetClasses.set(
-        listOf(
-            "bg.taxfiller.engine.rules.*",
-            "bg.taxfiller.engine.form.*",
-            "bg.taxfiller.engine.Conditions*",
-        ),
-    )
+    targetClasses.set(listOf("bg.taxfiller.engine.Conditions*"))
     excludedClasses.set(listOf("bg.taxfiller.engine.config.*", "bg.taxfiller.engine.controller.*", "*Test*"))
-    targetTests.set(
-        listOf(
-            "bg.taxfiller.engine.rules.*",
-            "bg.taxfiller.engine.form.*",
-            "bg.taxfiller.engine.InterviewTest",
-            "bg.taxfiller.engine.PackVersionsTest",
-        ),
-    )
+    targetTests.set(listOf("bg.taxfiller.engine.InterviewTest", "bg.taxfiller.engine.PackVersionsTest"))
     threads.set(4)
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports.set(false)
-    mutationThreshold.set(70) // measured 73% (700 of 961 mutations killed) on 2026-11-17, rounded down to 5
 }

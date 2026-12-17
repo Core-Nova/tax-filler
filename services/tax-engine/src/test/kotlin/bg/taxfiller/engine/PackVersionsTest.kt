@@ -85,9 +85,9 @@ class PackVersionsTest {
 
     @Test
     fun `the production history of every shipped year is valid`() {
-        val current = RulePack.load(PackKey.of(2026))
-        PackVersions.validate(PackVersions.loadHistory(PackKey.of(2026)) + current)
-        PackVersions.versions(PackKey.of(2026), current).last() shouldBe current.version
-        PackVersions.loadHistory(PackKey.of(2026)).map { it.version }.shouldContainExactly(emptyList())
+        val current = RulePack.load(PackPaths.of(2026))
+        PackVersions.validate(PackVersions.loadHistory(PackPaths.of(2026)) + current)
+        PackVersions.versions(PackPaths.of(2026), current).last() shouldBe current.version
+        PackVersions.loadHistory(PackPaths.of(2026)).map { it.version }.shouldContainExactly(emptyList())
     }
 }

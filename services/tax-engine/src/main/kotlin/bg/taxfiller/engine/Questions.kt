@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -157,7 +158,7 @@ data class RulePack(
         private val mapper = ObjectMapper().registerKotlinModule()
 
         /** The current (latest) pack of a country and tax year. */
-        fun load(key: PackKey): RulePack {
+        fun load(key: JurisdictionKey): RulePack {
             val stream =
                 RulePack::class.java.getResourceAsStream(key.file("questions.yaml"))
                     ?: throw IllegalArgumentException("no rule pack for $key")

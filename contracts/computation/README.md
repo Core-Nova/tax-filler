@@ -16,7 +16,7 @@ plus one calculator class for that year:
 | Documents | `documents.yaml` | which documents, field meaning (exists) |
 | Parameters | `parameters.yaml` | every number: rates, expense percentages, relief amounts and caps, insurable income by date range, thresholds. Each entry has `key`, `value`, `unit` (`EUR`, `percent`, `count`), `article`, `provisional` (true = `verify`), and optional `validFrom`/`validTo` |
 | Form model | `form.yaml` | main form parts I to V and the appendices as rows; each row = `code`, label `{bg,en}`, `from` (a path into the computation); see "Form model" below |
-| Calculator | `bg.taxfiller.engine.rules.y2026.Calculator2026` | the order of steps for that year; implements `TaxYearCalculator`; reads every number from `parameters.yaml` |
+| Calculator | `bg.taxfiller.jurisdictions.bg.y2026.Calculator2026` (module jurisdictions/bg, CY04) | the order of steps for that year; `Bg2026Calculator` implements libs/jurisdiction's `TaxCalculator`; reads every number from `parameters.yaml` |
 
 Service code (controllers, the interview, filing) never contains a rate, an amount or an article.
 A test fails the build when a calculator file contains a decimal literal other than 0, 1 or 100.
@@ -300,7 +300,7 @@ Every field except `taxYear` is optional; money is a string with at most 2 decim
 token: `/v1/estimate` is the only entry in `taxfiller.security.public-paths` besides the health paths, and a test checks
 that every other computation path still answers 401 without a token. A bad token on it is still 401.
 
-The year's calculator turns the numbers into a synthetic `CaseInput` (`TaxYearCalculator.estimateCase`, for 2026
+The year's calculator turns the numbers into a synthetic `CaseInput` (`TaxCalculator.estimate` of the country adapter, for 2026
 `EstimateCase2026`: a resident, no public debts, none of the other reliefs; employment as one typed certificate, freelance
 as F5 from private people with civil-contract expenses, rent from one person, alone) and the normal `compute` runs on it.
 The answer is `{ currency, result, low, high, verify }`: `result` as in `tax.result` (below 0 a refund), `low` and `high` =

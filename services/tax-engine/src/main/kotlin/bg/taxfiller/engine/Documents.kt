@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -174,7 +175,7 @@ data class DocumentRules(
         private fun <T> Set<T>.symmetricDifference(other: Set<T>): Set<T> = (this - other) + (other - this)
 
         fun load(
-            key: PackKey,
+            key: JurisdictionKey,
             questions: RulePack,
         ): DocumentRules {
             val stream =

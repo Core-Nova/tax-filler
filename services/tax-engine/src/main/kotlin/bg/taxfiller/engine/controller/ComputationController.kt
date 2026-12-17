@@ -3,7 +3,6 @@ package bg.taxfiller.engine.controller
 import bg.taxfiller.engine.dto.MissingResponse
 import bg.taxfiller.engine.dto.ValidationResponse
 import bg.taxfiller.engine.model.CaseInput
-import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.model.EngineAccess
 import bg.taxfiller.engine.service.ComputationService
 import bg.taxfiller.security.Principal
@@ -16,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * Stateless like the interview: every call carries the case it needs. A valid token is required,
  * but nothing here reads or stores anyone's data, so there is no ownership to check. `explain` is
- * the `steps` inside the computation.
+ * the `steps` inside the computation. The computation's shape is its country adapter's (CY04; for BG the form 2001
+ * computation of contracts/computation): the engine returns the adapter's document as it is.
  */
 @RestController
 class ComputationController(
@@ -28,7 +28,7 @@ class ComputationController(
         @PathVariable year: Int,
         @RequestBody body: CaseInput,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): Computation = service.compute(year, body)
+    ): Any = service.compute(year, body).document
 
     @PostMapping("/{year}/validate")
     @NoPermission(EngineAccess.STATELESS)

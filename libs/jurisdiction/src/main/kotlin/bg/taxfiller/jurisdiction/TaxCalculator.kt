@@ -27,10 +27,20 @@ interface TaxCalculator {
         input: CalculationInput,
     ): List<MissingItem>
 
-    /** The value of the pack parameter [key] on [on] (null: the value of the whole year); null when the pack has none. */
+    /** The pack parameter [key] on [on] (null: the value of the whole year); null when the pack has none. */
     fun parameter(
         pack: JurisdictionPack,
         key: String,
         on: LocalDate?,
-    ): BigDecimal?
+    ): PackParameter?
 }
+
+/**
+ * One number of a pack's parameters as a service reads it (CY04: the estimate band): its [value] (null while a
+ * provisional amount is still unknown) and whether it is [provisional], so the caller can list [key] in `verify`.
+ */
+data class PackParameter(
+    val key: String,
+    val value: BigDecimal?,
+    val provisional: Boolean,
+)

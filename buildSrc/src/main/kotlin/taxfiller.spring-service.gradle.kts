@@ -6,11 +6,13 @@ plugins {
     id("org.springframework.boot")
 }
 
-// Services may depend on shared libraries (:libs:*), never on each other.
+// Services may depend on shared libraries (:libs:*), never on each other; country adapters (:jurisdictions:*) only as
+// runtimeOnly (CY04: found through JurisdictionRegistry, never compiled against).
 registerModuleBoundaryCheck(
     forbiddenPrefix = ":services:",
-    rule = "Services may depend on shared libraries (:libs:*), never on each other. " +
-        "Move shared code into a :libs: module, or talk over HTTP/events.",
+    rule = "Services may depend on shared libraries (:libs:*), never on each other, and on country adapters " +
+        "(:jurisdictions:*) only as runtimeOnly. Move shared code into a :libs: module, or talk over HTTP/events.",
+    runtimeOnlyPrefix = ":jurisdictions:",
 )
 
 dependencies {

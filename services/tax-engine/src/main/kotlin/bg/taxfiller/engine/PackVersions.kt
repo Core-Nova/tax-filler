@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 
 /**
@@ -28,7 +29,7 @@ object PackVersions {
     }
 
     /** Older versions of a pack live in the folder `rulepacks/<country>/<year>/history`; the current one stays in `questions.yaml`. */
-    fun loadHistory(key: PackKey): List<RulePack> {
+    fun loadHistory(key: JurisdictionKey): List<RulePack> {
         val files =
             try {
                 PathMatchingResourcePatternResolver().getResources("classpath:${key.dir}/history/*.yaml").toList()
@@ -41,7 +42,7 @@ object PackVersions {
 
     /** The version ids of a pack, oldest first, ending with [latest]. */
     fun versions(
-        key: PackKey,
+        key: JurisdictionKey,
         latest: RulePack,
     ): List<String> = (loadHistory(key) + latest).map { it.version }
 

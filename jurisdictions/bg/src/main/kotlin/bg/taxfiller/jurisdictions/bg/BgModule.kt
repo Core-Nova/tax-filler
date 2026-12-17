@@ -1,0 +1,44 @@
+package bg.taxfiller.jurisdictions.bg
+
+import bg.taxfiller.jurisdiction.AdapterVersion
+import bg.taxfiller.jurisdiction.CountryCode
+import bg.taxfiller.jurisdiction.DetailsRules
+import bg.taxfiller.jurisdiction.FilingChannelRules
+import bg.taxfiller.jurisdiction.FormFiller
+import bg.taxfiller.jurisdiction.IdentifierValidator
+import bg.taxfiller.jurisdiction.JurisdictionModule
+import bg.taxfiller.jurisdiction.TaxCalculator
+import bg.taxfiller.jurisdictions.bg.y2026.Bg2026Calculator
+
+/**
+ * The Bulgarian adapter (CY04): the code of Bulgarian law that cannot be data, for the tax years whose packs exist
+ * (`rulepacks/BG/<year>`, today 2026). Found by `JurisdictionRegistry` through
+ * `META-INF/services/bg.taxfiller.jurisdiction.JurisdictionModule`; services never name this class. A pack asks for it as
+ * `adapter: { id: bg, range: '^1' }`. A new year adds a calculator package (`y2025`, CY20) and widens [taxYears].
+ */
+class BgModule : JurisdictionModule {
+    override val country: CountryCode = CountryCode.of("BG")
+    override val adapterId: String = "bg"
+    override val version: AdapterVersion = AdapterVersion(1, 0, 0)
+    override val taxYears: IntRange = FIRST_YEAR..LAST_YEAR
+
+    private val calculator2026 = Bg2026Calculator()
+    private val formFiller = BgFormFiller()
+    private val detailsRules = BgDetailsRules()
+    private val channels = BgFilingChannels()
+
+    override fun calculator(taxYear: Int): TaxCalculator = calculator2026
+
+    override fun formFiller(taxYear: Int): FormFiller = formFiller
+
+    override fun detailsRules(taxYear: Int): DetailsRules = detailsRules
+
+    override fun identifierValidators(): List<IdentifierValidator> = BgIdentifier.all()
+
+    override fun filingChannels(taxYear: Int): FilingChannelRules = channels
+
+    private companion object {
+        const val FIRST_YEAR = 2026
+        const val LAST_YEAR = 2026
+    }
+}

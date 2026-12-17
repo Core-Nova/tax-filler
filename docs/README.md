@@ -50,7 +50,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [identity-service](../services/identity-service/README.md) · [SKILL](../services/identity-service/SKILL.md)
 - [tax-engine](../services/tax-engine/README.md) · [SKILL](../services/tax-engine/SKILL.md)
 - [filing-service](../services/filing-service/README.md) · [SKILL](../services/filing-service/SKILL.md)
-- [document-service](../services/document-service/README.md) · [SKILL](../services/document-service/SKILL.md)
+- [document-service](../services/document-service/README.md) · [SKILL](../services/document-service/SKILL.md) · [scanner core and country adapters](../services/document-service/README.md#country-adapters)
 - [notification-service](../services/notification-service/README.md) · [SKILL](../services/notification-service/SKILL.md)
 - [submission-service](../services/submission-service/README.md) · [SKILL](../services/submission-service/SKILL.md)
 - [billing-service](../services/billing-service/README.md) · [SKILL](../services/billing-service/SKILL.md)
@@ -68,6 +68,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
   [libs/security](../libs/security/README.md) · [libs/validation](../libs/validation/README.md) ·
   [libs/web](../libs/web/README.md) · [libs/flags](../libs/flags/README.md) ·
   [libs/testing](../libs/testing/README.md) · [libs/jurisdiction](../libs/jurisdiction/README.md)
+- Country adapters (CY04): [jurisdictions](../jurisdictions/README.md) · [jurisdictions/bg](../jurisdictions/bg/README.md) · [SKILL](../jurisdictions/bg/SKILL.md)
 - [packages/api-types](../packages/api-types/README.md) · [packages/authz](../packages/authz/README.md) · [packages/e2e](../packages/e2e/README.md) · [packages/flags](../packages/flags/README.md) · [packages/test-data](../packages/test-data/README.md)
 
 ## Tools

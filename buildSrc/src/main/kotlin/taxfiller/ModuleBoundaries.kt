@@ -42,8 +42,10 @@ abstract class VerifyModuleBoundaries : DefaultTask() {
  *
  * @param forbiddenPrefix project path prefix this project must not depend on, e.g. ":services:".
  * @param rule the rule text appended to the failure message.
+ * @param runtimeOnlyPrefix project path prefix this project may depend on only in [RUNTIME_ONLY_CONFIGURATIONS]
+ *   (CY04: a service loads country adapters `:jurisdictions:*` through ServiceLoader and never compiles against them).
  */
-fun Project.registerModuleBoundaryCheck(forbiddenPrefix: String, rule: String) {
+fun Project.registerModuleBoundaryCheck(forbiddenPrefix: String, rule: String, runtimeOnlyPrefix: String? = null) {
     val projectPath = path
     val boundaryTask = tasks.register<VerifyModuleBoundaries>("verifyModuleBoundaries") {
         group = "verification"
@@ -61,9 +63,24 @@ fun Project.registerModuleBoundaryCheck(forbiddenPrefix: String, rule: String) {
                 .map { (depPath, _) ->
                     "$projectPath: configuration '${configuration.name}' depends on project '$depPath'"
                 }
-        }
+        } + runtimeOnlyViolations(projectPath, runtimeOnlyPrefix)
         boundaryTask.configure { violations.set(found) }
     }
 
     tasks.named("check") { dependsOn(boundaryTask) }
 }
+
+/** Configurations that put a project on the run-time class path only, never on a compile class path. */
+val RUNTIME_ONLY_CONFIGURATIONS = setOf("runtimeOnly", "testRuntimeOnly")
+
+private fun Project.runtimeOnlyViolations(projectPath: String, prefix: String?): List<String> {
+    if (prefix == null) return emptyList()
+    return configurations.filter { it.name !in RUNTIME_ONLY_CONFIGURATIONS }.flatMap { configuration ->
+        configuration.dependencies
+            .withType<ProjectDependency>()
+            .map { it.dependencyProject.path }
+            .filter { it.startsWith(prefix) }
+            .map { "$projectPath: configuration '${configuration.name}' compiles against adapter '$it' (use runtimeOnly)" }
+    }
+}
+

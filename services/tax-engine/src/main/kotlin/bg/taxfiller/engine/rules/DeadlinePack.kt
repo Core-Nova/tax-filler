@@ -1,7 +1,8 @@
 package bg.taxfiller.engine.rules
 
-import bg.taxfiller.engine.PackKey
 import bg.taxfiller.engine.Text
+import bg.taxfiller.engine.file
+import bg.taxfiller.jurisdiction.JurisdictionKey
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import java.math.BigDecimal
@@ -200,15 +201,15 @@ data class DeadlinePack(
         ) { "two ${what}s with one key: ${keys.groupBy { it }.filter { it.value.size > 1 }.keys}" }
 
         /** Whether the pack has a `deadlines.yaml` (a pack without one has no deadlines section: 404). */
-        fun exists(key: PackKey): Boolean = DeadlinePack::class.java.getResource(path(key)) != null
+        fun exists(key: JurisdictionKey): Boolean = DeadlinePack::class.java.getResource(path(key)) != null
 
         /** Reads and checks `rulepacks/<country>/<year>/deadlines.yaml`; fails with the reason when anything is wrong. */
-        fun load(key: PackKey): DeadlinePack {
+        fun load(key: JurisdictionKey): DeadlinePack {
             val stream =
                 DeadlinePack::class.java.getResourceAsStream(path(key))
                     ?: throw IllegalArgumentException("no deadlines for $key")
             return parse(stream.use { it.reader(Charsets.UTF_8).readText() }).also {
-                require(it.taxYear == key.year) { "deadlines.yaml of $key says tax year ${it.taxYear}" }
+                require(it.taxYear == key.taxYear) { "deadlines.yaml of $key says tax year ${it.taxYear}" }
             }
         }
 
@@ -228,7 +229,7 @@ data class DeadlinePack(
 
         private fun rootMessage(e: Throwable): String = generateSequence(e) { it.cause }.last().message ?: "bad deadlines.yaml"
 
-        private fun path(key: PackKey) = key.file("deadlines.yaml")
+        private fun path(key: JurisdictionKey) = key.file("deadlines.yaml")
 
         /** A date the rule makes that does not exist is a pack error, raised as such. */
         internal fun <T> dateOf(

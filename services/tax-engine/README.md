@@ -8,7 +8,9 @@ Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed
 `GET /v1/{year}/deadlines`; see [SKILL.md](SKILL.md#api)); formats are
 in the [questions contract](../../contracts/questions/README.md) and the
 [documents contract](../../contracts/documents/README.md); the computation (`/compute`, `/validate`, `/missing`) is in the
-[computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<country>/<year>/`.
+[computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<country>/<year>/`, run
+through the service (`GoldenCasesTest`). The tax-year law is in the country adapters (CY04: [jurisdictions/bg](../../jurisdictions/bg/README.md),
+loaded `runtimeOnly` through `JurisdictionRegistry`; `ENGINE_COUNTRIES`, default `BG`, picks the countries served).
 
 ## Released versions (PV17)
 

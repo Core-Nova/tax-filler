@@ -6,23 +6,25 @@ Design: "Countries, years and accounts" in the design document (sections "Archit
 
 ## What is in it (package `bg.taxfiller.jurisdiction`)
 
-| Type                             | Role                                                                                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CountryCode`, `JurisdictionKey` | ISO 3166-1 alpha-2 country and tax year (`BG/2026`)                                                                                              |
-| `PackHeader`, `JurisdictionPack` | A published pack as an adapter sees it: header (version, currency, languages, deadline, adapter requirement), checksum, read access to its files |
-| `TaxCalculator`                  | `calculate(pack, input)` → `CalculationResult` (neutral `Computation` + missing details); `estimate`; `missing`; `parameter`                     |
-| `FormFiller`                     | `fill(pack, computation, details)` → `FilledForm` (rows, sections, attachments, verify)                                                          |
-| `DetailsRules`                   | Details checks beyond the field types of `details.yaml` → `FieldProblem`s (path and code, never a value)                                         |
-| `IdentifierValidator`            | One identifier scheme of a country (kind `personal_id`, `company_id` or `iban`) → `IdentifierCheck`                                              |
-| `FilingChannelRules`             | Which filing channels a computed return is offered → `ChannelOffer`                                                                              |
-| `JurisdictionModule`             | One country's adapter: country, adapter id and version, supported tax years, and the five parts above per year                                   |
-| `JurisdictionRegistry`           | Discovers modules with `java.util.ServiceLoader`, keyed by country and tax year; immutable after load                                            |
+| Type                             | Role                                                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CountryCode`, `JurisdictionKey` | ISO 3166-1 alpha-2 country and tax year (`BG/2026`)                                                                                                                 |
+| `PackHeader`, `JurisdictionPack` | A published pack as an adapter sees it: header (version, currency, languages, deadline, adapter requirement), checksum, read access to its files                    |
+| `TaxCalculator`                  | `calculate(pack, input)` → `CalculationResult` (neutral `Computation` + missing details); `estimate`; `missing`; `parameter` → `PackParameter` (value, provisional) |
+| `FormFiller`                     | `fill(pack, computation, details)` → `FilledForm` (rows, sections, attachments, verify)                                                                             |
+| `DetailsRules`                   | Details checks beyond the field types of `details.yaml` → `FieldProblem`s (path and code, never a value)                                                            |
+| `IdentifierValidator`            | One identifier scheme of a country (kind `personal_id`, `company_id` or `iban`) → `IdentifierCheck`                                                                 |
+| `FilingChannelRules`             | Which filing channels a computed return is offered → `ChannelOffer`                                                                                                 |
+| `JurisdictionModule`             | One country's adapter: country, adapter id and version, supported tax years, and the five parts above per year                                                      |
+| `JurisdictionRegistry`           | Discovers modules with `java.util.ServiceLoader`, keyed by country and tax year; immutable after load                                                               |
 
 Rules of the interface layer: money is `BigDecimal`, its currency comes from the pack header (`PackHeader.currency`,
 `Computation.currency`), never from code; texts are `LocalText` (language → text, the pack lists its languages); no
 country-specific names or rules appear here.
 
 ## Adding an adapter
+
+The adapters are listed in [jurisdictions](../../jurisdictions/README.md) (BG since CY04).
 
 An adapter is a Gradle module `jurisdictions/<cc>` with the package `bg.taxfiller.jurisdictions.<cc>`. It implements
 `JurisdictionModule` (public no-argument constructor) and lists the class in

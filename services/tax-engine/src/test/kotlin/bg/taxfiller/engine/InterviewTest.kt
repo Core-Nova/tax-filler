@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 
 class InterviewTest {
-    private val pack = RulePack.load(PackKey.of(2026))
+    private val pack = RulePack.load(PackPaths.of(2026))
     private val interview = Interview(pack)
     private val json = ObjectMapper()
 

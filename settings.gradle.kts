@@ -17,6 +17,7 @@ include(
     "libs:records",
     "libs:jurisdiction",
     "tools:detekt-rules",
+    "jurisdictions:bg",
     "services:identity-service",
     "services:notification-service",
     "services:admin-service",

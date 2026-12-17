@@ -71,7 +71,7 @@ class ContractTest {
 
     @Test
     fun `the checksum of the pack files is in the questions, the interview and the computation`() {
-        val checksum = PackChecksum.of(PackKey.of(2026))
+        val checksum = PackChecksum.of(PackPaths.of(2026))
         getWithToken("/v1/2026/questions")
             .andExpect { jsonPath("$.packChecksum") { value(checksum) } }
         postJson("/v1/2026/interview/next", """{"answers":{}}""")

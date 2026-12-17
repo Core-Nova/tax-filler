@@ -18,3 +18,7 @@ taxfiller:
     audience: taxfiller-api
     # the anonymous quick estimate (H23) is public; the BFF rate-limits it. Everything else needs a token.
     public-paths: /actuator/health/**,/actuator/info,/v1/estimate
+  engine:
+    # CY04: the countries whose adapters (jurisdictions/<cc>, found with ServiceLoader) this engine serves; a listed
+    # country without an adapter stops the start. Empty: every adapter on the class path.
+    countries: ${ENGINE_COUNTRIES:BG}

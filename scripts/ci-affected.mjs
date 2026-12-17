@@ -119,6 +119,17 @@ export const CROSS_LINKS = [
     ],
   },
   {
+    // CY04: the BG adapter's tests read the BG packs, which stay in tax-engine's resources until CY07
+    re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/BG\//,
+    kotlin: ['jurisdictions/bg'],
+    guards: [
+      {
+        file: 'jurisdictions/bg/build.gradle.kts',
+        needle: 'services/tax-engine/src/main/resources',
+      },
+    ],
+  },
+  {
     re: /^contracts\/openapi\/[^/]+\.yaml$/,
     ts: ['@taxfiller/api-types'],
     guards: [{ file: 'packages/api-types/scripts/generate.mjs', needle: 'contracts/openapi' }],

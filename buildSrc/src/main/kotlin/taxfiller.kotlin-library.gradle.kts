@@ -8,11 +8,11 @@ plugins {
     id("io.gitlab.arturbosch.detekt")
 }
 
-// Libraries may depend on other libraries, never on services.
-if (project.path.startsWith(":libs:")) {
+// Libraries and country adapters may depend on libraries, never on services.
+if (project.path.startsWith(":libs:") || project.path.startsWith(":jurisdictions:")) {
     registerModuleBoundaryCheck(
         forbiddenPrefix = ":services:",
-        rule = "Shared libraries (:libs:*) must not depend on services (:services:*).",
+        rule = "Shared libraries (:libs:*) and country adapters (:jurisdictions:*) must not depend on services (:services:*).",
     )
 }
 
