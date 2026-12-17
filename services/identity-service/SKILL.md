@@ -307,11 +307,11 @@ model `Workspaces.kt` (`WorkspaceKind`, `WorkspaceRole`, `MyWorkspace`); `Worksp
   `ws` **without** `ws_roles`. The flag stays off until AC04, because notification-service (preferences per firm), the
   flag targeting of the firm services and their record mappers still read `ws` as a firm id. `active` in the list is
   the workspace the next token names. AC04 (2026-12-17) gave the decision library the workspace and custodian rules but left the flag
-  **off**: before it goes on, every service that reads `ws` as a firm id must ignore a `ws` without `ws_roles`
-  (notification-service `PrincipalIds.firmOrNull`/`firmOf`; the `FlagConfig` firm targeting of billing, compliance,
-  conversation, insights, practice and work; document-service `firm/access.py` flag check) and confirm that its
-  `ACTIVE_FIRM` decisions answer `not_found` for it (audit-service `AuditController`, insights `FirmPermissions`, the
-  record controllers); a service deciding workspace records uses `Subjects.ofVerified` with a membership source. Tokens exchanged
+  **off**. Every service that reads `ws` as a firm id now ignores a `ws` without `ws_roles` (`FirmClaims`,
+  libs/security; each with a `SoloWorkspaceTest`), billing-service included, so the flag may go on once the owner
+  decides; it stays off until then. The places: notification-service `PrincipalIds.firmOrNull`/`firmOf`; the `FlagConfig` firm targeting of billing, compliance,
+  conversation, insights, practice and work; document-service `firm/access.py` flag check; the `ACTIVE_FIRM` decisions answer
+  `not_found` for it (audit-service `AuditController`, insights `FirmPermissions`, the record controllers); a service deciding workspace records uses `Subjects.ofVerified` with a membership source. Tokens exchanged
   under a grant (PV11) carry no `ws`; the custodian exchange (AC05, "Custodian token exchange" below) puts `ws` = the managed
   taxpayer's workspace.
 - **`ws` is a claim, not proof.** Every service authorizes on `sub` (audits on `act`); until AC04 `ws` is informational

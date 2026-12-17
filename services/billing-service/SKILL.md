@@ -102,7 +102,7 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
   `jobIds` and (AX12, insights-service's aging report) `dueDate`; no amounts. **Credit** sets `creditedBy` and `creditReason`, issues the credit note (`kind` `credit_note`, `creditOf`,
   the lines and totals negated, numbered and dated), puts its extra work back to open and publishes
   `billing.firm_invoice.credited.v1` with `creditNoteId`. A new invoice is then made by hand.
-- **Tenancy.** The firm is the token's `ws`. Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
+- **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws` on the firm routes and for flag targeting, `FirmClaims`, `SoloWorkspaceTest`; the AC08 client slots are per workspace, solo ones included, by design). Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
   every table except `outbox_event` has forced RLS on `firm_id`. The `/{id}` loader reads in the caller's firm and the
   resource carries the client, so another firm's or a restricted client's record is 404; lists leave them out.
 - **Numbering from the settings.** The series starts at the firm's `firstInvoiceNumber` (1 by default), read in the

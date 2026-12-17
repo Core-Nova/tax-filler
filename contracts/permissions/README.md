@@ -105,9 +105,9 @@ missing refuses `slotAvailable`; AC08: billing-service serves them, `GET /v1/wor
    `firmOrNull` (libs/security, Kotlin) or `Principal.firm` (document-service); a `ws` without `ws_roles` then behaves
    like no `ws`: no firm data (404) and the flag is not targeted by it. Safe now, each with a `SoloWorkspaceTest` (or
    `test_firm_files.py`): notification-service, compliance, conversation, insights (flag gate, record mappers,
-   `FirmPermissions`), practice, work, document-service and audit-service (`audit.read.firm`). Left: billing-service
-   (`FlagConfig`, `RecordsConfig`, `RecordDtoMapper`, and the `ACTIVE_FIRM` routes of `ExtraWorkController`, which read
-   `ws` the same way) before the flag can go on.
+   `FirmPermissions`), practice, work, document-service, audit-service (`audit.read.firm`) and billing-service
+   (flag gate, `RequestActiveFirm`, `RecordDtoMapper`, the `ACTIVE_FIRM` routes). Nothing is left: every service ignores
+   a `ws` without `ws_roles`. The AC08 client slots of billing-service are per workspace (solo ones included) by design.
 
 ## Firms
 

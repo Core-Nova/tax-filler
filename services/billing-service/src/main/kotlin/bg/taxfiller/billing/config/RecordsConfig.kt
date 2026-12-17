@@ -8,6 +8,7 @@ import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.FirmScope
 import bg.taxfiller.records.FirmScopedFacts
+import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.CataloguePolicyDecider
 import bg.taxfiller.security.authz.PolicyDecider
@@ -30,11 +31,11 @@ import java.util.UUID
 
 private fun currentRequest(): HttpServletRequest? = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
 
-/** The active firm of the request on this thread (the verified token's `ws`), for the record loader. */
+/** The active firm of the request on this thread (the verified token's `ws`, only with `ws_roles`), for the record loader. */
 class RequestActiveFirm : ActiveFirmSource {
     override fun current(): UUID? {
         val principal = currentRequest()?.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal ?: return null
-        return principal.ws?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        return FirmClaims.firmOrNull(principal)
     }
 }
 
