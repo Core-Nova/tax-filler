@@ -39,6 +39,7 @@ rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
                        # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # bilingual texts of issues, missing details and steps
+  details.yaml         # the person's details: fields, neutral types, identifier kinds, sealed (CY10)
   history/             # older versions of questions.yaml (QX04: <version>.yaml); released packs (PV17: <version>/ with all
                        # five files, and manifest.json with one checksum per version)
   CHANGELOG.md         # one entry per released version and per change of a golden result (PV17)
@@ -165,7 +166,10 @@ without a pack stays 404 `tax_year_not_supported`. The year-only paths below (`/
 (since 2026-12-17) and `Sunset` (2027-03-17) headers from libs/web `@DeprecatedEndpoint`; nothing in the repository calls
 them any more, and the class goes after the sunset. `GET /v1/{country}/{year}/ui` returns the `ui` section of `messages.yaml` (CY18: the words of the screens that name the
 country, `{messages: {bg: {key: text}, en: {...}}}`, empty when the pack has none; `PackUi`, read country-neutrally, so the BG
-adapter's `Messages2026` only tolerates the section). `GET /v1/{country}/{year}/pack` returns the pack header (`country`,
+adapter's `Messages2026` only tolerates the section). `GET /v1/{country}/{year}/details` returns the pack's details schema (CY10, `details.yaml`:
+`schemaVersion` and the fields with neutral types, identifier kinds, choices, limits and `sealed`; `service/PackDetailsService`
+parses it with libs/jurisdiction `DetailsSchema`, once per pack checksum; 404 `details_not_defined` for a pack without the file;
+test `PackDetailsTest`). `GET /v1/{country}/{year}/pack` returns the pack header (`country`,
 `taxYear`, `packVersion`, `packChecksum`, `currency`, `languages`, `filingDeadline`); filing-service reads a new case's
 currency there (CY06). `POST /v1/estimate` takes an optional `country` (default BG).
 
@@ -254,13 +258,14 @@ adapter [jurisdictions/bg](../../jurisdictions/bg/SKILL.md) since CY04; this ser
 
 ## Tests (this service carries the product's correctness)
 
-- **Golden cases:** (50 engineering cases today, H25) at least 150 per tax year before launch — every income type,
+- **Golden cases:** (71 engineering cases of 2026 and 11 of 2025 today, H25, CY20; `GoldenCasesTest` runs every year's folder
+  against its own pack) at least 150 per tax year before launch — every income type,
   every relief, edge values at each cap, multi-employer, mid-year changes. Each
   reviewed and signed off by a licensed accountant. Sources: NRA worked examples
   from the form instructions, and accountant-written cases.
 - **Property tests:** jurisdictions/bg's `y2026/PropertyTest` covers the 2026 rules: tax is never negative; more deductible relief never
   raises tax; splitting one income item into two equal halves does not change the result. The BGN 2025 vs EUR
-  comparison is not built: there is no 2025 pack yet.
+  comparison is not built (the 2025 pack exists since CY20; `y2025/Year2025Test` compares the discount rule only).
 - **Differential tests:** not built. They need a previous year's pack and anonymised filed cases; the first pack
   year after 2026 brings them.
 - **A second country (CY21):** `XtCountryTest` serves XT, the fictional test country of

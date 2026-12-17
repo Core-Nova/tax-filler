@@ -1,0 +1,47 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the BG/2025 parameters (leva; rate 10%, rounding half up at the row), not copied
+# from the engine. Sources of every amount: docs/legal/bg-2025-pack-sources.md.
+# The NRA handbook on ЗДДФЛ 2025 (fiche II.II.7) gives this example: a parent of two children with a base of 10000 лв
+# cannot use the whole 12000 лв; the other parent may use the 2000 лв difference in their own return (чл. 22в, ал. 4).
+#   total base           10000.00
+#   children (2)         12000.00 declared
+#   allowed              min(12000.00, 10000.00)                  = 10000.00
+#   remainder            12000.00 - 10000.00                      = 2000.00 for the other parent (WARNING with the amount)
+#   taxable base         0.00; tax due 0.00; result 0.00 - 1000.00 withheld = -1000.00 (refund)
+name: '2025: Children relief larger than the base, the remainder for the other parent'
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    L1: 'no'
+    L2: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { main_employer: 'true', taxable_income: '10000.00', tax_total: '1000.00' },
+      }
+  details: { children.count: '2' }
+expected:
+  /totalBase: '10000.00'
+  /reliefs/0/key: 'children'
+  /reliefs/0/claimed: '12000.00'
+  /reliefs/0/allowed: '10000.00'
+  /reliefs/0/remainder: '2000.00'
+  /taxableBase: '0.00'
+  /tax/due: '0.00'
+  /tax/result: '-1000.00'
+issueCodes: [relief_remainder_children]

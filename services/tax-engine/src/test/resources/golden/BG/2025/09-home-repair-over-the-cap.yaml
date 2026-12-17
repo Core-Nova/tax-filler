@@ -1,0 +1,44 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the BG/2025 parameters (leva; rate 10%, rounding half up at the row), not copied
+# from the engine. Sources of every amount: docs/legal/bg-2025-pack-sources.md.
+# Home repair (чл. 22е): labour 2600.00 for a home owned alone; the cap is 2000 лв per home (handbook 2025, fiche II.II.10).
+#   home repair          min(2600.00, 2000.00, base 16000.00)     = 2000.00
+#   taxable base         16000.00 - 2000.00                       = 14000.00
+#   tax due              1400.00; result 1400.00 - 1600.00        = -200.00
+name: '2025: Home repair above the cap'
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L10: 'no'
+    L9A: 'no'
+    L9E: bg
+    L9F: 'yes'
+    L9G: 'yes'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '16000.00', tax_withheld: '1600.00' },
+      }
+  details: { relief.home_repair: '2600.00' }
+expected:
+  /reliefs/0/key: home_repair
+  /reliefs/0/claimed: '2600.00'
+  /reliefs/0/allowed: '2000.00'
+  /taxableBase: '14000.00'
+  /tax/due: '1400.00'
+  /tax/result: '-200.00'
+issueCodes: []

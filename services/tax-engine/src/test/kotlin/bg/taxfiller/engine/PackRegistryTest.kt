@@ -139,11 +139,13 @@ class PackRegistryTest {
         pack["checksum"].asText() shouldBe PackChecksum.of(PackPaths.of(2026))
         mvc.get("/v1/jurisdictions") { header("Authorization", user()) }.andExpect {
             status { isOk() }
-            jsonPath("$.jurisdictions[0].country") { value("BG") }
-            jsonPath("$.jurisdictions[0].taxYear") { value(2026) }
-            jsonPath("$.jurisdictions[0].status") { value("open") }
-            jsonPath("$.jurisdictions[0].currency") { value("EUR") }
-            jsonPath("$.jurisdictions[0].languages[0]") { value("bg") }
+            jsonPath("$.jurisdictions[?(@.taxYear == 2026)].country") { value("BG") }
+            jsonPath("$.jurisdictions[?(@.taxYear == 2026)].status") { value("open") }
+            jsonPath("$.jurisdictions[?(@.taxYear == 2026)].currency") { value("EUR") }
+            jsonPath("$.jurisdictions[?(@.taxYear == 2026)].languages[0]") { value("bg") }
+            // CY20: tax year 2025 is open too, for late returns, in leva
+            jsonPath("$.jurisdictions[?(@.taxYear == 2025)].status") { value("open") }
+            jsonPath("$.jurisdictions[?(@.taxYear == 2025)].currency") { value("BGN") }
             jsonPath("$.default.country") { value("BG") }
             jsonPath("$.default.taxYear") { value(2026) }
         }

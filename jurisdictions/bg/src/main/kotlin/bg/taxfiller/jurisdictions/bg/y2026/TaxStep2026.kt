@@ -71,10 +71,12 @@ class TaxStep2026(
      * The discount (чл. 53, ал. 6) is `discount.rate` of the whole tax to pay (form Part IV row 9, the result when
      * positive), capped. It is offered when there is something to pay and no public debt; filing
      * electronically and paying in time is the person's part. `toPayAfter` is row 11 before whole-unit rounding.
+     * A pack released after its discount deadline (BG/2025, CY20: only late returns) says so with the optional
+     * reference `discount.closed`, and no discount is offered.
      */
     private fun discount(result: BigDecimal): Discount {
         val none = Discount(false, Money.zero(), result.max(Money.zero()))
-        if (result.signum() <= 0 || !run.eq("S4", "no")) return none
+        if (result.signum() <= 0 || !run.eq("S4", "no") || run.params.has(DISCOUNT_CLOSED)) return none
         val share = Money.round(Money.percentOf(result, run.params.number("discount.rate")))
         val amount = Money.round(Money.min(share, run.params.number("discount.cap")))
         run.steps +=
@@ -87,5 +89,10 @@ class TaxStep2026(
                 listOf("answer:S4"),
             )
         return Discount(true, amount, result - amount)
+    }
+
+    private companion object {
+        /** Optional reference: the discount deadline of the pack's year has passed for every return the pack serves. */
+        const val DISCOUNT_CLOSED = "discount.closed"
     }
 }

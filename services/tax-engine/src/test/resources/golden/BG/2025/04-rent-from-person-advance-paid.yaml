@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the BG/2025 parameters (leva; rate 10%, rounding half up at the row), not copied
+# from the engine. Sources of every amount: docs/legal/bg-2025-pack-sources.md.
+# Rent from a private person, code 401 (10% statutory expenses, чл. 31); the person paid advance tax for three quarters.
+#   expenses             6000.00 x 10%                            = 600.00
+#   taxable              6000.00 - 600.00                         = 5400.00
+#   tax due              5400.00 x 10%                            = 540.00
+#   result               540.00 - 405.00 advance                  = 135.00 to pay; no discount (discount.closed)
+name: '2025: Rent from a private person, advance tax paid'
+status: engineering
+input:
+  answers:
+    S1: [rent]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
+    R2: 'individual'
+    R3: '6000.00'
+    R4: 'all'
+    R4A: '405.00'
+    R5: 'no'
+  items: []
+  details: {}
+expected:
+  /incomes/0/code: '401'
+  /incomes/0/statutoryExpenses: '600.00'
+  /incomes/0/taxable: '5400.00'
+  /tax/due: '540.00'
+  /tax/advancePaid: '405.00'
+  /tax/result: '135.00'
+  /tax/discount/eligible: 'false'
+issueCodes: []

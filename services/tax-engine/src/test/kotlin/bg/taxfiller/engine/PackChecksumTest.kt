@@ -45,6 +45,8 @@ class PackChecksumTest {
         val expected =
             listOf(
                 "deadlines.yaml",
+                // CY10: the details schema
+                "details.yaml",
                 "documents.yaml",
                 "form.yaml",
                 "messages.yaml",

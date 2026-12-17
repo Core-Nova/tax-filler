@@ -230,6 +230,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{country}/{year}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The details schema of the pack (which personal details a return asks for)
+         * @description The jurisdiction's `details.yaml` (CY10): the person's details of a return (names, identifiers, address, contact
+         *     data and country parts such as the children of the Bulgarian forms 2005 and 2006), each with a neutral `type`,
+         *     the country's hooks (`identifier` kind, `validator`, `requiredWhen`), the choices, limits and whether the field
+         *     is stored `sealed`. `required` at the top level means needed before the return is finished; inside a group or a
+         *     list item, needed whenever it is given. `schemaVersion` is the version filing-service records in every sealed
+         *     details document. Fields keep the order of the file; absent attributes are left out. 404 `details_not_defined`
+         *     for a pack without the file (BG packs before 2026.0.19).
+         */
+        get: operations["getPackDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{country}/{year}/carryover": {
         parameters: {
             query?: never;
@@ -695,6 +721,36 @@ export interface components {
                     [key: string]: string;
                 };
             };
+        };
+        PackDetails: {
+            /** @example BG */
+            country: string;
+            taxYear: number;
+            packVersion: string;
+            schemaVersion: number;
+            fields: components["schemas"]["DetailField"][];
+        };
+        DetailField: {
+            /** @description the field name of the details API (`egn`, `children`) */
+            key: string;
+            /** @enum {string} */
+            type: "text" | "name" | "identifier" | "date" | "email" | "phone" | "choice" | "boolean" | "count" | "money" | "group" | "list";
+            required: boolean;
+            /** @description a condition the country adapter knows (BG `refund`, `personal_id_not_egn`) */
+            requiredWhen?: string;
+            /** @enum {string} */
+            identifier?: "personal_id" | "company_id" | "iban";
+            /** @description a country check beyond the type (BG `domestic_iban`) */
+            validator?: string;
+            options?: string[];
+            /** @description a regular expression the whole value must match */
+            pattern?: string;
+            maxLength?: number;
+            maxItems?: number;
+            /** @description stored only encrypted */
+            sealed: boolean;
+            /** @description the fields of a group or of each list item */
+            fields?: components["schemas"]["DetailField"][];
         };
         Jurisdiction: {
             /** @example BG */
@@ -1874,6 +1930,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackUi"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["JurisdictionNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    getPackDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details schema */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackDetails"];
                 };
             };
             401: components["responses"]["Problem"];

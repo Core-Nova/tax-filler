@@ -9,7 +9,10 @@ import org.springframework.stereotype.Repository
 import java.sql.ResultSet
 import java.util.UUID
 
-/** Reads and writes the one `taxpayer_details` row of a case. Knows nothing about keys: the sealed columns pass through. */
+/**
+ * Reads and writes the one `taxpayer_details` row of a case. Knows nothing about keys: the sealed columns and the sealed
+ * details document (CY10) pass through.
+ */
 @Repository
 class TaxpayerDetailsRepository(
     private val jdbc: JdbcClient,
@@ -21,7 +24,8 @@ class TaxpayerDetailsRepository(
                 """
                 select case_id, first_name, middle_name, last_name, egn_enc, egn_kid, iban_enc, iban_kid, address_enc, address_kid,
                        phone, email, details::text as details, updated_by, tax_residence, children_enc, children_kid,
-                       spouse_enc, spouse_kid, repaired_home_enc, repaired_home_kid
+                       spouse_enc, spouse_kid, repaired_home_enc, repaired_home_kid, details_enc, details_kid,
+                       details_schema_version
                   from taxpayer_details where case_id = ?
                 """.trimIndent(),
             ).param(caseId)
@@ -46,8 +50,8 @@ class TaxpayerDetailsRepository(
                 insert into taxpayer_details (case_id, first_name, middle_name, last_name, egn_enc, egn_kid, iban_enc, iban_kid,
                                               address_enc, address_kid, phone, email, details, updated_by, tax_residence,
                                               children_enc, children_kid, spouse_enc, spouse_kid, repaired_home_enc,
-                                              repaired_home_kid)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?)
+                                              repaired_home_kid, details_enc, details_kid, details_schema_version)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (case_id) do update set
                     first_name = excluded.first_name, middle_name = excluded.middle_name, last_name = excluded.last_name,
                     egn_enc = excluded.egn_enc, egn_kid = excluded.egn_kid, iban_enc = excluded.iban_enc, iban_kid = excluded.iban_kid,
@@ -56,7 +60,8 @@ class TaxpayerDetailsRepository(
                     tax_residence = excluded.tax_residence, children_enc = excluded.children_enc,
                     children_kid = excluded.children_kid, spouse_enc = excluded.spouse_enc, spouse_kid = excluded.spouse_kid,
                     repaired_home_enc = excluded.repaired_home_enc, repaired_home_kid = excluded.repaired_home_kid,
-                    updated_at = now()
+                    details_enc = excluded.details_enc, details_kid = excluded.details_kid,
+                    details_schema_version = excluded.details_schema_version, updated_at = now()
                 """.trimIndent(),
             ).params(
                 listOf(
@@ -81,6 +86,9 @@ class TaxpayerDetailsRepository(
                     row.spouse?.keyId,
                     row.repairedHome?.payload,
                     row.repairedHome?.keyId,
+                    row.document?.payload,
+                    row.document?.keyId,
+                    row.documentSchema,
                 ),
             ).update()
     }
@@ -104,6 +112,8 @@ class TaxpayerDetailsRepository(
         children = sealed(rs, "children"),
         spouse = sealed(rs, "spouse"),
         repairedHome = sealed(rs, "repaired_home"),
+        document = sealed(rs, "details"),
+        documentSchema = rs.getObject("details_schema_version") as Int?,
     )
 
     private fun sealed(

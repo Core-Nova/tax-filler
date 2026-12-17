@@ -15,6 +15,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
 - [Documents check, November 2026](legal/documents-check-2026-11.md): the documents we ask for, their fields and where they land, against the official samples
+- [Rule pack BG/2025 sources, December 2026](legal/bg-2025-pack-sources.md): where each 2025 amount comes from and what stays `[verify]` (CY20)
 - [Session security review, December 2026](security/session-review-2026-12.md): cookie flags, CSRF on every changing route, fixation, sign-out everywhere, timeouts (P09)
 - Legal drafts (V01 to V03, each needs a lawyer's review, V12): [terms of service](legal/terms-of-service.en.md) ([bg](legal/terms-of-service.bg.md)), [privacy notice](legal/privacy-notice.en.md) ([bg](legal/privacy-notice.bg.md)), [cookie notice](legal/cookie-notice.en.md) ([bg](legal/cookie-notice.bg.md)); the cookie tables are generated from the [cookie registry](legal/cookies.yaml) by `scripts/legal-cookies.mjs` (`pnpm legal:check`)
 - [Clickable demo](demo/README.md): the client with no backend and switchable themes, for design feedback

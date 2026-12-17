@@ -122,6 +122,9 @@ class ParameterReader(
     /** The text of a reference parameter, such as the appendix number of an income category. */
     fun text(key: String): String = read(key).text ?: error("parameter $key has no text")
 
+    /** Whether the pack defines [key] at all: for an optional parameter whose presence is the fact (`discount.closed`). */
+    fun has(key: String): Boolean = set.find(key, date) != null
+
     /** The legal reference of [key]; reading it does not count as using the number. */
     fun article(key: String): String = set.get(key, date).article
 

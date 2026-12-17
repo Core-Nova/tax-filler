@@ -34,8 +34,9 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 tax_case(id, taxpayer_id, country, tax_year, currency, status, pack_version, rule_pack_version, kind,
          original_case_id, original_version, workspace_id, prepared_by, created_at, updated_at, version)
    -- one original per (taxpayer_id, country, tax_year); corrections beside it (PV20, CY09)
-taxpayer_details(case_id, names, egn_enc/egn_kid, iban_enc/iban_kid, address_enc/address_kid, phone, email, details_jsonb)
-   -- replaces the planned taxpayer_identity; sealed columns, see "Field encryption"
+taxpayer_details(case_id, names, details_enc/details_kid/details_schema_version, phone, email, details_jsonb,
+                 egn_enc/egn_kid, iban_enc/iban_kid, address_enc/address_kid, ... until the CY10 contract step)
+   -- replaces the planned taxpayer_identity; the sealed details document (CY10), see "Taxpayer details"
 answer(case_id, question_key, value_jsonb, source, answered_by, answered_at, obsolete_at)   -- obsolete_at: PV17, kept but not used
 item(id, case_id, kind, payload_jsonb, source_document_id, confirmed_by, confirmed_at)
    -- kind: employment | freelance | rent | sale | dividend | relief_children | ...
@@ -399,8 +400,8 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   rows are re-saved (there is no re-encryption job yet).
 - With no keys configured a fixed development key (`dev-insecure-key`, public) is used; the service **refuses to
   start** when that would happen behind an https issuer (same rule as identity-service's MFA key).
-- Column names in the associated data are part of the format (`egn_enc`, `iban_enc`, `address_enc`, `children_enc`,
-  `spouse_enc`, `repaired_home_enc`): never rename
+- Column names in the associated data are part of the format (`details_enc`, and until the CY10 contract step `egn_enc`,
+  `iban_enc`, `address_enc`, `children_enc`, `spouse_enc`, `repaired_home_enc`): never rename
   them without re-sealing. Never log a plaintext or a ciphertext.
 
 ## Taxpayer details (I10)
@@ -441,6 +442,36 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   client echoes them. Never sent to tax-engine (it reads the answer L7B for whether the spouse claims), never logged; the
   export carries both in clear for the owner. submission-service prints them in Appendix 10 (DX20): it reads `GET /v1/cases/{id}/details?reveal=egn`
   with the caller's token at download time (a 403 for a delegate falls back to the masked read), see its SKILL.
+
+### Sealed details document (CY10)
+
+- **What.** The personal data of the details (the fields BG/2026 `details.yaml` marks `sealed`: `egn`, `iban`, `address`,
+  `taxResidence`, `children`, `spouse`, `repairedHome`) are one JSON document (`model/DetailsDocument`, keys = API field
+  names, plus `schemaVersion`) sealed with `FieldCipher` in `details_enc`/`details_kid` (associated data case id +
+  `details_enc`), with `details_schema_version` plain next to it (V23). Names, phone and e-mail stay plain columns
+  (display, reminders); the computation inputs stay the plain `details` jsonb (the engine reads them). The API shapes
+  (`GET`/`PUT .../details`, `.../details/children`, the export, the history) did not change.
+- **Schema version.** `DetailsDocument.CURRENT_SCHEMA` (1) = `schemaVersion` of BG/2026 `details.yaml` (pack 2026.0.19).
+  `TaxpayerDetailsMapper.openDocument` upgrades a document of an older version step by step (`upgrade`, no step yet) and
+  refuses one of a newer version (`FieldCipherException`), so a rolled-back pod never misreads a newer document. A new
+  schema version raises the constant and adds its step.
+- **Expand (this release).** Reads come from the document. Writes go to the document **and** the old sealed columns, so a
+  pod of the previous release (which reads and writes the columns only) keeps working during a rolling update. Its
+  writes leave the document unchanged; the trigger `taxpayer_details_clear_stale_document` (V23) then clears it, and a
+  row without a document is read from its columns until the next save. V24 is a Kotlin migration
+  (`migration/DetailsDocumentMigration`, a `JavaMigration` bean Spring Boot hands to Flyway, because it needs the field
+  keys): it seals a document from the columns for every row without one, in Flyway's transaction (a row it cannot open
+  stops the start). It loads the rows of the table at once (fine for the sizes of the pilot; batch it before a large
+  table).
+- **Contract (next release, not applied).** `db/next-release/drop_bg_detail_columns.sql` drops the trigger and the
+  columns `egn_*`, `iban_*`, `address_*`, `tax_residence`, `children_*`, `spouse_*`, `repaired_home_*`; it fails while a
+  row without a document exists. Its header lists the code to remove with it (the column writes and `fromColumns`).
+- **Validation is still filing's own** (`DetailsValidator`, `ChildrenValidator`, `ReliefPartyValidator`, Bulgarian
+  codes). The same rules are in `details.yaml` and the Bulgarian adapter checks against it (`BgDetailsRules`); moving
+  filing onto the pack's schema and the adapter's checks is a later item (it needs the schema from tax-engine,
+  `GET /v1/{country}/{year}/details`, and the adapter in filing).
+- Tests: `DetailsDocumentTest` (sealed document and version, nothing in clear, a previous-release write clears the
+  document and the columns are read, the migration, a newer schema refused).
 
 ## Computation and missing (I11, I13)
 

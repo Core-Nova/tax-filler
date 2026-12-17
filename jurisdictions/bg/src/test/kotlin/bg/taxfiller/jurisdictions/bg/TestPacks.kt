@@ -43,8 +43,12 @@ object TestPacks {
     /** BG/2026. */
     val bg2026: JurisdictionPack by lazy { TestPack(YEAR) }
 
+    /** BG/2025 (CY20). */
+    val bg2025: JurisdictionPack by lazy { TestPack(YEAR_2025) }
+
     /** The bytes of a file of BG/2026. */
     fun file(name: String): ByteArray = requireNotNull(bg2026.read(name)) { "no $name in BG/2026" }
 
     private const val YEAR = 2026
+    private const val YEAR_2025 = 2025
 }

@@ -1,0 +1,49 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the BG/2025 parameters (leva; rate 10%, rounding half up at the row), not copied
+# from the engine. Sources of every amount: docs/legal/bg-2025-pack-sources.md.
+# Each employer withheld on its own; the second too little, so tax is to pay. The discount (чл. 53, ал. 6) needed filing
+# and paying by 31 March 2026: every 2025 return this pack serves is later (discount.closed), so none is offered.
+#   total base           12000.00 + 6000.00                       = 18000.00
+#   tax due              18000.00 x 10%                           = 1800.00
+#   withheld             1200.00 + 450.00                         = 1650.00
+#   result               1800.00 - 1650.00                        = 150.00 to pay; discount 0.00, row 11 = 150.00
+name: '2025: Two employers, tax to pay, no discount for a late return'
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '2'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '12000.00', tax_withheld: '1200.00' },
+      }
+    - {
+        id: item-2,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '6000.00', tax_withheld: '450.00' },
+      }
+  details: {}
+expected:
+  /totalBase: '18000.00'
+  /tax/due: '1800.00'
+  /tax/withheld: '1650.00'
+  /tax/result: '150.00'
+  /tax/discount/eligible: 'false'
+  /tax/discount/amount: '0.00'
+  /tax/discount/toPayAfter: '150.00'
+issueCodes: []

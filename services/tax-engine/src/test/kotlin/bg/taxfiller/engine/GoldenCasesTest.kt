@@ -22,12 +22,15 @@ data class GoldenCase(
     val input: CaseInput,
     val expected: Map<String, String>,
     val issueCodes: List<String>? = null,
+    /** The tax year of the folder the case is in (`golden/BG/<year>`); not written in the file. */
+    val taxYear: Int = 0,
 ) {
     override fun toString() = name
 }
 
 /**
- * The golden cases of 2026 (the yaml files in `src/test/resources/golden/BG/2026`) run through the service the way a
+ * The golden cases of every BG year (the yaml files in `src/test/resources/golden/BG/<year>`, 2025 and 2026) run through
+ * the service, each against the pack of its folder's year, the way a
  * request does (CY04): the interview keeps the answers that still apply, the BG adapter is found through the
  * JurisdictionRegistry (runtimeOnly), and the response body is compared. Status stays `engineering` until an
  * accountant signs a case off.
@@ -37,7 +40,7 @@ class GoldenCasesTest {
     @MethodSource("cases")
     fun `case matches its expected values`(case: GoldenCase) {
         assertEquals("engineering", case.status, "a case is signed off by an accountant, not by an engineer")
-        val computation = service.compute(PackPaths.of(YEAR), case.input)
+        val computation = service.compute(PackPaths.of(case.taxYear), case.input)
         val json = mapper.valueToTree<com.fasterxml.jackson.databind.JsonNode>(computation.document)
         case.expected.forEach { (pointer, value) ->
             val node = json.at(pointer)
@@ -69,6 +72,7 @@ class GoldenCasesTest {
 
     companion object {
         private const val YEAR = 2026
+        private val YEARS = listOf(2025, YEAR)
         private val mapper = ObjectMapper().registerKotlinModule()
         private val packs = RulePacks()
         private val registry = JurisdictionRegistry.load(countries = setOf(CountryCode.of("BG")))
@@ -79,21 +83,24 @@ class GoldenCasesTest {
             val resolver =
                 org.springframework.core.io.support
                     .PathMatchingResourcePatternResolver()
-            return resolver
-                .getResources("classpath:golden/BG/2026/*.yaml")
-                .sortedBy { it.filename }
-                .map { res ->
-                    val tree: Any = res.inputStream.use { Yaml().load(it.reader(Charsets.UTF_8)) }
-                    mapper.convertValue(tree, GoldenCase::class.java)
-                }
+            return YEARS.flatMap { year ->
+                resolver
+                    .getResources("classpath:golden/BG/$year/*.yaml")
+                    .sortedBy { it.filename }
+                    .map { res ->
+                        val tree: Any = res.inputStream.use { Yaml().load(it.reader(Charsets.UTF_8)) }
+                        mapper.convertValue(tree, GoldenCase::class.java).copy(taxYear = year)
+                    }
+            }
         }
     }
 
     @Test
-    fun `there are at least thirty cases and each is still an engineering case`() {
+    fun `there are at least thirty cases of 2026 and eight of 2025, each still an engineering case`() {
         val all = cases()
-        (all.size >= 30) shouldBe true
+        (all.count { it.taxYear == YEAR } >= 30) shouldBe true
+        (all.count { it.taxYear == 2025 } >= 8) shouldBe true
         all.all { it.status == "engineering" } shouldBe true
-        all.map { it.name }.toSet().size shouldBe all.size
+        all.groupBy { it.taxYear }.values.forEach { year -> year.map { it.name }.toSet().size shouldBe year.size }
     }
 }

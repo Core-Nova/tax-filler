@@ -694,7 +694,11 @@ paths:
         The IBAN and address are returned whole to the owner and to a delegate with `case:read`. While nothing is
         stored, `suggested` holds values read from confirmed documents (employee or recipient name, personal
         number, payout IBAN), not stored; it is null otherwise. For anyone but the owner in person the suggested personal number and IBAN are masked to their last four characters. The response is `Cache-Control: no-store`.
-        The personal number, IBAN and address are field-encrypted at rest (AES-256-GCM, key id per row).
+        The personal number, IBAN and address are field-encrypted at rest (AES-256-GCM, key id per row). Since CY10 the
+        personal data (the fields the pack's `details.yaml` marks `sealed`: personal number, IBAN, address, tax residence,
+        children, spouse, repaired home) are stored as one sealed document with its schema version; the shape of this
+        response did not change. The fields, their types and checks are described by tax-engine
+        `GET /v1/{country}/{year}/details`.
       x-permission: case.read
       x-permission-note: '`?reveal=egn` also needs `case.personal.reveal` (in person)'
       parameters:

@@ -347,6 +347,31 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/JurisdictionNotFound' }
         '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/details:
+    get:
+      tags: [interview]
+      operationId: getPackDetails
+      summary: The details schema of the pack (which personal details a return asks for)
+      description: |
+        The jurisdiction's `details.yaml` (CY10): the person's details of a return (names, identifiers, address, contact
+        data and country parts such as the children of the Bulgarian forms 2005 and 2006), each with a neutral `type`,
+        the country's hooks (`identifier` kind, `validator`, `requiredWhen`), the choices, limits and whether the field
+        is stored `sealed`. `required` at the top level means needed before the return is finished; inside a group or a
+        list item, needed whenever it is given. `schemaVersion` is the version filing-service records in every sealed
+        details document. Fields keep the order of the file; absent attributes are left out. 404 `details_not_defined`
+        for a pack without the file (BG packs before 2026.0.19).
+      x-permission: none
+      x-permission-reason: 'rule pack data (field descriptions); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The details schema
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/JurisdictionNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/carryover:
     post:
       tags: [interview]
@@ -991,6 +1016,40 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: string }
+    PackDetails:
+      type: object
+      required: [country, taxYear, packVersion, schemaVersion, fields]
+      properties:
+        country: { type: string, examples: [BG] }
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        schemaVersion: { type: integer, minimum: 1 }
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/DetailField' }
+    DetailField:
+      type: object
+      required: [key, type, required, sealed]
+      properties:
+        key: { type: string, description: 'the field name of the details API (`egn`, `children`)' }
+        type:
+          type: string
+          enum: [text, name, identifier, date, email, phone, choice, boolean, count, money, group, list]
+        required: { type: boolean }
+        requiredWhen:
+          type: string
+          description: a condition the country adapter knows (BG `refund`, `personal_id_not_egn`)
+        identifier: { type: string, enum: [personal_id, company_id, iban] }
+        validator: { type: string, description: a country check beyond the type (BG `domestic_iban`) }
+        options: { type: array, items: { type: string } }
+        pattern: { type: string, description: a regular expression the whole value must match }
+        maxLength: { type: integer }
+        maxItems: { type: integer }
+        sealed: { type: boolean, description: stored only encrypted }
+        fields:
+          type: array
+          description: the fields of a group or of each list item
+          items: { $ref: '#/components/schemas/DetailField' }
     Jurisdiction:
       type: object
       required: [country, taxYear, packVersion, packChecksum, status, currency, languages, filingDeadline, opensAt, closesAt]

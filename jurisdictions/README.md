@@ -5,10 +5,10 @@ Country adapters (CY04): one Gradle module per country, `jurisdictions/<cc>` wit
 for the tax years whose packs exist. Design: "Countries, years and accounts" in the design document, section
 "Architecture: core and adapters".
 
-| Module             | Country                       | Years | Adapter (`pack.yaml` `adapter:`) |
-| ------------------ | ----------------------------- | ----- | -------------------------------- |
-| [bg](bg/README.md) | Bulgaria                      | 2026  | `bg` 1.0.0 (packs ask for `^1`)  |
-| [xt](xt/README.md) | XT, fictional, **tests only** | 2026  | `xt` 1.0.0 (packs ask for `^1`)  |
+| Module             | Country                       | Years      | Adapter (`pack.yaml` `adapter:`) |
+| ------------------ | ----------------------------- | ---------- | -------------------------------- |
+| [bg](bg/README.md) | Bulgaria                      | 2025, 2026 | `bg` 1.0.0 (packs ask for `^1`)  |
+| [xt](xt/README.md) | XT, fictional, **tests only** | 2026       | `xt` 1.0.0 (packs ask for `^1`)  |
 
 Rules:
 
@@ -77,8 +77,10 @@ The others need a change of a service or a contract before a real second country
 8. **A country's worker image is build configuration.** document-service's Dockerfile has one `worker-<cc>` stage per
    country (OCR data, templates, `SCAN_COUNTRY`), and the cluster one Deployment per country (CY14): new stages, not new
    code. `DOCSCAN_PACKS` is a single root.
-9. **filing-service, the BFF and the client were not exercised** with XT (outside CY21; filing's details are still the
-   BG columns until CY10).
+9. **filing-service, the BFF and the client were not exercised** with XT (outside CY21). Since CY10 filing stores the
+   personal data as one sealed document described by the pack's `details.yaml`, but it still validates them with its
+   own Bulgarian code (`DetailsValidator`), and the client's details screen is still the Bulgarian one (not rendered
+   from `details.yaml`). XT has no `details.yaml` yet.
 
 ## Year inheritance (CY08)
 

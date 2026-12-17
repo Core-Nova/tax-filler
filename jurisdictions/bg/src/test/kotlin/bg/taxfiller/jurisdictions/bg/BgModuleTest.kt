@@ -29,12 +29,13 @@ class BgModuleTest {
     private val synthetic = Synthetic()
 
     @Test
-    fun `the registry finds the BG adapter through ServiceLoader and it serves the 2026 pack's requirement`() {
+    fun `the registry finds the BG adapter through ServiceLoader and it serves the 2025 and 2026 packs`() {
         val module = registry.moduleFor(pack.header)
         module.shouldBeInstanceOf<BgModule>()
         module.adapterId shouldBe "bg"
-        module.taxYears shouldBe 2026..2026
-        shouldThrow<JurisdictionNotSupportedException> { registry.module(JurisdictionKey.of("BG", 2025)) }
+        module.taxYears shouldBe 2025..2026
+        registry.moduleFor(TestPacks.bg2025.header) shouldBe module
+        shouldThrow<JurisdictionNotSupportedException> { registry.module(JurisdictionKey.of("BG", 2024)) }
     }
 
     @Test
@@ -130,13 +131,13 @@ class BgModuleTest {
             mapOf(
                 "egn" to synthetic.egn(),
                 "iban" to "BG00XXXX00000000000000",
-                "children" to listOf(mapOf("egn" to synthetic.egn()), mapOf("egn" to "123")),
-                "spouse_eik" to "",
+                "spouse" to mapOf("firstName" to "А", "lastName" to "Б", "personalId" to "123"),
+                "middleName" to "",
             )
         val problems = rules.validate(pack, details)
         problems.map { it.field to it.code } shouldContainExactly
-            listOf("iban" to "invalid_iban", "children[1].egn" to "invalid_personal_id")
-        rules.validate(pack, mapOf("name" to "x", "count" to 2)).shouldBeEmpty()
+            listOf("iban" to "invalid_iban", "spouse.personalId" to "invalid_personal_id")
+        rules.validate(pack, mapOf("firstName" to "x", "details" to mapOf("children.count" to 2))).shouldBeEmpty()
     }
 
     @Test

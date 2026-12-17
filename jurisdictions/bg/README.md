@@ -1,7 +1,7 @@
 # jurisdictions/bg
 
-The Bulgarian jurisdiction adapter (CY04): `BgModule` (adapter `bg` 1.0.0, tax year 2026) with the 2026 calculator
-(`y2026/Bg2026Calculator` around `Calculator2026`), the form 2001 rows (`form/`, `BgFormFiller`), the identifier schemes
+The Bulgarian jurisdiction adapter (CY04): `BgModule` (adapter `bg` 1.0.0, tax years 2025 and 2026) with the 2026 calculator
+(`y2026/Bg2026Calculator` around `Calculator2026`; 2025, CY20, runs the same steps on its BGN pack: `y2025/Bg2025Calculator`), the form 2001 rows (`form/`, `BgFormFiller`), the identifier schemes
 (`BgIdentifier`), the details checks (`BgDetailsRules`), the filing channels (`BgFilingChannels`) and the printed form 2001
 (`BgFormPrinter`, package `print`, moved from submission-service in CY15, on [libs/pdf](../../libs/pdf/README.md); texts from
 the pack's `messages.yaml` section `pdf`). Moved out of

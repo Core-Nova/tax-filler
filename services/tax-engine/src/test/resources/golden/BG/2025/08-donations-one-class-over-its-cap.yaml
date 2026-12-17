@@ -1,0 +1,48 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the BG/2025 parameters (leva; rate 10%, rounding half up at the row), not copied
+# from the engine. Sources of every amount: docs/legal/bg-2025-pack-sources.md.
+# Donations (чл. 22; 5% / 15% / 50% by recipient class, 65% together, handbook 2025 fiche II.II.5) on a base of 30000.00.
+#   low (5%)             min(1000.00, 1500.00)                    = 1000.00
+#   mid (15%)            min(5000.00, 4500.00)                    = 4500.00
+#   high (50%)           min(3000.00, 15000.00)                   = 3000.00
+#   together             8500.00; total cap 65% x 30000.00 = 19500.00 -> allowed 8500.00 (claimed 9000.00)
+#   taxable base         30000.00 - 8500.00                       = 21500.00
+#   tax due              2150.00; result 2150.00 - 3000.00        = -850.00
+name: '2025: Donations, one class over its cap'
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '30000.00', tax_withheld: '3000.00' },
+      }
+  details:
+    {
+      relief.donations.low: '1000.00',
+      relief.donations.mid: '5000.00',
+      relief.donations.high: '3000.00',
+    }
+expected:
+  /reliefs/0/key: donations
+  /reliefs/0/claimed: '9000.00'
+  /reliefs/0/allowed: '8500.00'
+  /taxableBase: '21500.00'
+  /tax/due: '2150.00'
+  /tax/result: '-850.00'
+issueCodes: []

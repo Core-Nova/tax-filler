@@ -1,0 +1,33 @@
+# Rule pack BG/2025: changelog
+
+One entry per released version and per change of a golden result (`src/test/resources/golden/BG/2025/*.yaml`).
+`pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
+change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
+
+## 2025.1.0
+
+First release of tax year 2025 (CY20), for late returns of 2025 income (the deadline was 30 April 2026).
+
+- A complete pack (`extends: null`), copied from BG/2026 at 2026.0.18. It cannot extend BG/2026, because a pack extends
+  only an earlier year (CY08); BG/2026 is left as it is.
+- Currency BGN: the NRA declares periods up to 31 December 2025 in leva, also when the return is filed in 2026; an amount
+  due is paid in euro, converted and rounded under чл. 12-13 ЗВЕРБ (the product does not compute that payment).
+- The questions, documents and form texts name 2025 and leva; question keys, answer types, document types, fields and form
+  rows are those of BG/2026 2026.0.18. The form rows are those of the 2025 (BGN) editions of form 2001 and its
+  appendices, which the 2026 pack already follows.
+- `parameters.yaml` holds the 2025 amounts in leva, each with its source: the reliefs (7 920; 6 000 / 12 000 / 18 000 for
+  children under § 3 ПЗР ЗДБРБ 2025; 12 000 per child with a disability; 2 000 home repair; 100 000 mortgage principal),
+  the cashless relief and the discount (1% and 5%, each at most 500 лв), and the self-insured minimum and maximum monthly
+  insurable income (933 and 3 750 лв to 31 March, 1 077 and 4 130 лв from 1 April 2025, ЗБДОО 2025 чл. 9). Every amount is
+  confirmed by an NRA, NSSI or State Gazette text (`provisional: false`); what stays provisional is what the 2026 pack
+  marks provisional for reasons other than the amount (the place of donations, mortgage interest and home repair in the
+  relief order, the reliefs a public debt blocks, Appendix 6 codes, the seafarer article, the estimate band, the
+  employment cap rule). Sources: docs/legal/bg-2025-pack-sources.md.
+- `discount.closed` (new, BG/2025 only): every 2025 return this pack serves is filed after 31 March 2026, so the 5%
+  discount is not offered.
+- `deadlines.yaml`: tax year 2025 in BGN; the late-return fine is 500 лв, 1 000 лв on repeat (ЗДДФЛ чл. 80, as the NRA
+  handbook 2025 quotes it; still `verify`).
+- No `templates/`: the scanner templates of BG/2026 list 2025 in `validYears` (CY13), so document-service reads 2025
+  documents with them.
+- Golden cases `golden/BG/2025` 01 to 08: employment, two employers, civil contract with the self-insured balance, rent,
+  children, donations, home repair, and the closed discount, each computed by hand in its comments.

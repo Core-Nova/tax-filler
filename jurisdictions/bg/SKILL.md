@@ -44,11 +44,14 @@ service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (Se
   issue; a vehicle held up to a year and "something else" sold still raise `sales_needs_accountant`).
 - `model/Neutral` turns the result into the neutral `Computation` (summary, `tree` = `ComputationTree`, steps, issues,
   verify) with the full Bulgarian computation as its `document`, which tax-engine returns as the response body unchanged.
-  `BgModule` (adapter `bg` 1.0.0, years 2026..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
+  `BgModule` (adapter `bg` 1.0.0, years 2025..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
   `BgFilingChannels` (electronic only for the self-insured; the only copy of the rule since CY16, submission-service asks for it
   through the registry; table in `BgFilingChannelsTest`),
-  `BgIdentifier` (ЕГН, ЛНЧ, ЕИК, IBAN through libs/validation until CY11) and `BgDetailsRules` (identifier fields
-  by the `egn`/`eik`/`iban` key names until details.yaml, CY10).
+  `BgIdentifier` (ЕГН, ЛНЧ, ЕИК, IBAN through libs/validation until CY11) and `BgDetailsRules` (CY10: checks the details against the pack's
+  `details.yaml` through `SchemaDetailsCheck`: types, identifier kinds, choices, lengths, patterns, fields required inside
+  a given group or list item, and the Bulgarian hooks `requiredWhen: personal_id_not_egn` and `validator: domestic_iban`;
+  a pack without the file, such as a release before BG/2026 2026.0.19, is checked by the old `egn`/`eik`/`iban` key
+  names; test `BgDetailsRulesTest`). Nothing calls it from a service yet: filing-service still validates with its own code.
 - `form/` (H21): `FormModel` reads and checks `form.yaml` (at tax-engine's start, when `Adapters.checkAtStart` hands every pack to its adapter),
   `FormPath` is the small path language (`field`, `list[]`, `list[field=VALUE]`; no scripting, no reflection),
   `ComputationTree` is the only thing a path can read, `FormBuilder` fills `formRows` (code, label, value rounded
@@ -78,6 +81,12 @@ service. tax-engine loads it as `runtimeOnly` through `JurisdictionRegistry` (Se
   each has `attachedWhen`, a path to amounts, and is listed in `Computation.attachments` when they add up to more than 0. Appendix 3 has
   rows 7, 8, 9 and the annual base (see the contract); `partI.selfInsured` is Part I item 9, item 10 is filled by filing. To add a row, add it to `form.yaml`; a wrong
   path stops the start. `Computation.totalReliefs` and `tax.afterDeductions` exist so rows 2 and 7 are plain paths.
+- **Tax year 2025 (CY20).** `y2025/Bg2025Calculator` delegates to `Bg2026Calculator`: the steps of the law are the same in
+  2025 and 2026, and everything that differs is data of `rulepacks/BG/2025` (currency BGN, the 2025 amounts, the self-insured
+  thresholds that change on 1 April 2025). One rule is a pack switch: the optional reference `discount.closed` (read with
+  `ParameterReader.has` in `TaxStep2026`) says the discount deadline has passed for every return the pack serves, so no
+  discount is offered (BG/2025, released after 31 March 2026). A 2025 rule that differs in kind gets its own step in `y2025`.
+  Tests: `y2025/Year2025Test`; golden cases `golden/BG/2025`. Sources of the figures: docs/legal/bg-2025-pack-sources.md.
 - `TaxCalculator.estimate` turns an `EstimateRequest` (amounts and counts by the names of tax-engine's `/v1/estimate` body)
   into the year's own synthetic case (`EstimateCase2026`); tax-engine's `EstimateService` computes it and adds the band
   (`estimate.band_percent`, read with `TaxCalculator.parameter`). Question keys of a year stay in that year's class.
@@ -105,7 +114,8 @@ PNG, regenerate with `-Dbaseline.update=true`).
 ### How to add a Bulgarian tax year
 
 1. Copy the previous year's pack folder `rulepacks/BG/<year>/` (see tax-engine's SKILL.md, "How to add a tax year").
-2. Add `y<year>/Calculator<year>` and `Bg<year>Calculator` (copy and change only what the law changed); widen
+2. Add `y<year>/Bg<year>Calculator`: when only numbers changed, delegate to an existing year's calculator (as `y2025` does)
+   and put the numbers in the pack; otherwise add `Calculator<year>` (change only what the law changed). Widen
    `BgModule.taxYears` and return the year's calculator from `BgModule.calculator`. Raise the adapter version and the
    packs' `adapter.range` when an existing year's result would change.
 3. Golden cases go to tax-engine's `src/test/resources/golden/BG/<year>/` (run through the service, `GoldenCasesTest`).

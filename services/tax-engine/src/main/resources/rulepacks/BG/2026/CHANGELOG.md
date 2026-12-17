@@ -4,6 +4,15 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.0.19
+
+- New pack file `details.yaml` (CY10): the person's details of a return (names, personal number, IBAN, address, contact
+  data, tax residence, the computation inputs, the children of forms 2005 and 2006, the spouse and the repaired home of
+  Appendix 10) with neutral types, the identifier kinds, the choices and which fields are stored sealed, `schemaVersion: 1`.
+  The Bulgarian adapter's details checks (`BgDetailsRules`) read the field types from it instead of key names, and
+  tax-engine serves it at `GET /v1/{country}/{year}/details`. It describes the details filing-service already accepts. No
+  question, number, form row or golden result changed; the version moves because the pack checksum changes.
+
 ## 2026.0.18
 
 - `messages.yaml` gains the section `ui` (CY18): the words of the app's screens that name the country (the tax authority's

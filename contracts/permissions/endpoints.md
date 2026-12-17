@@ -651,6 +651,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{country}/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/pack` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/ui` | none (rule pack data (texts); no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/details` | none (rule pack data (field descriptions); no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/carryover` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/interview/next` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/interview/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |

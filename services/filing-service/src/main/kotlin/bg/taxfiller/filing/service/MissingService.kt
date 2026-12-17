@@ -2,10 +2,11 @@ package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.EngineClient
 import bg.taxfiller.filing.EngineUnavailableException
-import bg.taxfiller.filing.entity.TaxpayerDetailsRow
+import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.MissingEntry
 import bg.taxfiller.filing.model.MissingResult
 import bg.taxfiller.filing.model.ReadOnlyCallers
+import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
@@ -22,6 +23,7 @@ class MissingService(
     private val engine: EngineClient,
     private val computations: ComputationService,
     private val details: TaxpayerDetailsRepository,
+    private val detailsMapper: TaxpayerDetailsMapper,
     private val json: ObjectMapper,
 ) {
     fun forCase(
@@ -40,7 +42,7 @@ class MissingService(
             } catch (_: EngineUnavailableException) {
                 throw engineUnavailable()
             }
-        val own = missingDetails(details.find(case.id), refund)
+        val own = missingDetails(details.find(case.id)?.let(detailsMapper::toModel), refund)
         val currency = fromEngine["currency"]?.asText() ?: case.currency
         return MissingResult(case, currency, entries(fromEngine) + own)
     }
@@ -59,14 +61,14 @@ class MissingService(
 
     /** Name, personal number and address always; the IBAN only when the return ends in a refund. */
     private fun missingDetails(
-        row: TaxpayerDetailsRow?,
+        stored: TaxpayerDetails?,
         refund: Boolean,
     ): List<MissingEntry> =
         listOfNotNull(
-            DETAIL_NAME.takeIf { row?.firstName == null || row.lastName == null },
-            DETAIL_EGN.takeIf { row?.egn == null },
-            DETAIL_ADDRESS.takeIf { row?.address == null },
-            DETAIL_IBAN.takeIf { refund && row?.iban == null },
+            DETAIL_NAME.takeIf { stored?.firstName == null || stored.lastName == null },
+            DETAIL_EGN.takeIf { stored?.egn == null },
+            DETAIL_ADDRESS.takeIf { stored?.address == null },
+            DETAIL_IBAN.takeIf { refund && stored?.iban == null },
         ).map { MissingEntry("DETAIL", it.key, json.valueToTree(mapOf("bg" to it.bg, "en" to it.en)), emptyList()) }
 
     private fun JsonNode?.orEmpty(): Iterable<JsonNode> = this?.toList() ?: emptyList()

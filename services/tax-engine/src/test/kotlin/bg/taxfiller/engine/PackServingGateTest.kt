@@ -89,8 +89,9 @@ class PackServingGateTest {
         changeStatus(imageId, "closed")
         interview().andExpect { status { isOk() } }
         mvc.get("/v1/jurisdictions") { header("Authorization", user()) }.andExpect {
-            jsonPath("$.jurisdictions[0].status") { value("closed") }
-            jsonPath("$.default") { doesNotExist() }
+            jsonPath("$.jurisdictions[?(@.taxYear == 2026)].status") { value("closed") }
+            // the default is the newest open year of the country: 2025 (CY20) once 2026 is closed
+            jsonPath("$.default.taxYear") { value(2025) }
         }
 
         changeStatus(imageId, "retired")
@@ -106,6 +107,8 @@ class PackServingGateTest {
             status { isNotFound() }
             jsonPath("$.code") { value("jurisdiction_not_supported") }
         }
-        body(mvc.get("/v1/jurisdictions") { header("Authorization", user()) })["jurisdictions"].size() shouldBe 0
+        // a retired year is no longer listed; BG/2025 (CY20) still is
+        body(mvc.get("/v1/jurisdictions") { header("Authorization", user()) })["jurisdictions"].map { it["taxYear"].asInt() } shouldBe
+            listOf(2025)
     }
 }
