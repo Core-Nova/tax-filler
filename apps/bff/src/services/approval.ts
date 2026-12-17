@@ -9,6 +9,7 @@ const TARGET = {
   sendToClient: 'awaiting_client_approval',
   approve: 'approved',
   sendBack: 'in_progress',
+  markFiled: 'filed',
 } as const;
 
 export type ApprovalStep = keyof typeof TARGET;
@@ -16,7 +17,8 @@ export type ApprovalStep = keyof typeof TARGET;
 /**
  * Client approval (PV11): the accountant, acting for the client, sends a complete return to the client; the client in
  * person approves it or sends it back with a note. filing-service decides who may (a delegate asking to approve gets
- * 403 `owner_in_person_required`); the BFF only checks the version and relays the answer.
+ * 403 `owner_in_person_required`); the BFF only checks the version and relays the answer. PV20: the taxpayer in person
+ * marks a prepared or approved return filed (`markFiled`) once they filed it with the NRA.
  */
 export class ApprovalService {
   constructor(private filing: FinishFilingClient) {}

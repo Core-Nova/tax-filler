@@ -13,14 +13,16 @@ export interface paths {
         };
         /**
          * The caller's cases
-         * @description A delegate sees only the tax years the client granted. A break-glass token (claim `bg`, PV13b) lists the cases of the user it was opened for (`bg.sub`), each decided under the `breakGlass` condition; a staff token without one gets an empty list. The answer is a bare array.
+         * @description A delegate sees only the tax years the client granted. A break-glass token (claim `bg`, PV13b) lists the cases of the user it was opened for (`bg.sub`), each decided under the `breakGlass` condition; a staff token without one gets an empty list. The answer is a bare array, newest tax year first and, within a year, newest case first (a correction before the return it corrects, PV20).
          */
         get: operations["listCases"];
         put?: never;
         /**
          * Start (or get) the taxpayer's case for a tax year
          * @description Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
-         *     (also 200, not 201). Records `case.created` in the outbox once.
+         *     (also 200, not 201). Records `case.created` in the outbox once. When the year has corrective returns
+         *     (PV20), the answer is the one the person works on: the newest correction that was not abandoned, else the
+         *     original.
          */
         post: operations["createCase"];
         delete?: never;
@@ -70,7 +72,12 @@ export interface paths {
          *       the next status change; a note with any other move is 400 `validation_failed`;
          *     - `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` or `approved` to `abandoned`
          *       (owner in person only, `case.manage`: a delegated token gets 403 `owner_in_person_required`).
-         *     The moves into `filing` and `filed` will need `filing.submit` in person; no endpoint reaches them yet.
+         *     - `prepared` or `approved` to `filed` ("I have filed it", PV20): the taxpayer **in person** (`filing.submit`;
+         *       a delegated token gets 403 `owner_in_person_required`) records that they filed the return with the NRA
+         *       themselves (there is no NRA API); needs the computation stored for the case version (the one reviewed),
+         *       else 409 `computation_missing`. Sets `filedBy` and `filedAt`. From then on the case data is frozen: every
+         *       write is 403 `case_locked`, reads tidy and store nothing, and a change is a corrective return
+         *       (`POST /v1/cases/{id}/corrections`). `filing` stays unreached.
          *     Every other pair, including the status the case already has, is 409 `illegal_transition` with `detail`
          *     `from=<status> to=<status>` (checked before the extra permission). An unknown status is 400 `unknown_status`.
          *     The drop of `ready_for_review`, `prepared`, `awaiting_client_approval` and `approved` back to `in_progress`
@@ -628,6 +635,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a corrective return of a filed return (PV20)
+         * @description Creates a new case of the same taxpayer and year, `kind: corrective`, linked to this filed case
+         *     (`originalCaseId`) at its frozen version (`originalVersion`), and prefills it from that version: the answers
+         *     in force, the details (sealed again for the new case) and the stored document values, as version 1, each with
+         *     its history entry after a first `correction_started`. Not copied: computations, pending scans, document
+         *     requests, approval marks. The correction then goes through the normal flow; the filed case stays `filed` and
+         *     frozen. `POST /v1/cases` for the year now answers the correction. Records `case.created`.
+         *
+         *     Only a filed case (409 `case_not_filed`), one open correction (not filed, closed or abandoned) per filed case
+         *     (409 `correction_already_open`), and only the latest return of the year (a filed correction is corrected
+         *     next; else 409 `not_latest_return`). Whether the law still allows a correction is **not** checked here
+         *     (`GET /v1/cases/{id}/correction` gives the phase of the rule pack's window, `[verify deadline]`): starting is
+         *     never refused for a date. Decided on `case.status` (the filed case is not written, so its data lock does not
+         *     apply): the owner, or a delegate with `filing:prepare` for the year.
+         */
+        post: operations["startCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The correction side of a case and the correction window of its year (PV20)
+         * @description What a corrective case corrects, the open correction of a filed case, whether a correction can be started now
+         *     (`canStart`; `blockedBy` says why not) and where today (Europe/Sofia) falls in the correction window of the
+         *     year's rule pack: `replaces_original` until the filing deadline (a new full return replaces the filed one),
+         *     `one_correction` until the correction limit, `nra_procedure` after it (ДОПК чл. 103-104), `unknown` when
+         *     tax-engine could not answer. `noticeRequired` is true for every phase but `replaces_original`: the client
+         *     says to check the deadline with the NRA. The dates are rule pack data, `[verify deadline]`. Never cached.
+         */
+        get: operations["getCorrectionState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/export": {
         parameters: {
             query?: never;
@@ -810,7 +874,7 @@ export interface components {
              */
             currency: "BGN" | "EUR";
             /**
-             * @description Reachable today in_progress, ready_for_review, prepared, awaiting_client_approval, approved and abandoned; the rest belong to the filing phase (SKILL.md "Status machine").
+             * @description Reachable today in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filed (PV20, marked by the taxpayer) and abandoned; filing, correcting and closed are not reached (SKILL.md "Status machine").
              * @enum {string}
              */
             status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "filing" | "filed" | "correcting" | "closed" | "abandoned";
@@ -839,11 +903,68 @@ export interface components {
              */
             approvedAt?: string | null;
             /**
+             * @description `corrective` for a correction of a filed return (PV20); absent from an older service means `original`
+             * @enum {string}
+             */
+            kind?: "original" | "corrective";
+            /**
+             * Format: uuid
+             * @description The filed case a correction corrects (PV20); null for an original
+             */
+            originalCaseId?: string | null;
+            /** @description The frozen version of that case the correction was prefilled from (PV20) */
+            originalVersion?: number | null;
+            /**
+             * Format: uuid
+             * @description The taxpayer (`sub`) who marked the return filed (PV20); an id only
+             */
+            filedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When the return was marked filed (PV20)
+             */
+            filedAt?: string | null;
+            /**
              * @description The stop screen the case's interview ended in (J20), else null. Saved when an interview step ends in a
              *     rule pack outcome, cleared when an answer change leaves a question open again; revisiting an earlier
              *     question with `?at=` leaves it as it is. Keys only; the title and text come from `step.outcome`.
              */
             outcome?: components["schemas"]["SavedOutcome"] | null;
+        };
+        CorrectionState: {
+            /** Format: uuid */
+            caseId: string;
+            /** @enum {string} */
+            kind: "original" | "corrective";
+            /**
+             * Format: uuid
+             * @description What this correction corrects
+             */
+            originalCaseId?: string | null;
+            originalVersion?: number | null;
+            /**
+             * Format: uuid
+             * @description The open correction of this case
+             */
+            openCorrectionId?: string | null;
+            /** @description True when a correction of this case can be started now */
+            canStart: boolean;
+            /** @enum {string|null} */
+            blockedBy?: "case_not_filed" | "correction_already_open" | "not_latest_return" | null;
+            /** @enum {string} */
+            phase: "replaces_original" | "one_correction" | "nra_procedure" | "unknown";
+            /** @description Show "check the deadline with the NRA" (every phase but `replaces_original`) */
+            noticeRequired: boolean;
+            window?: components["schemas"]["CorrectionWindow"] | null;
+        };
+        /** @description The rule pack's correction window of the case's tax year (tax-engine `corrections`, `[verify deadline]`) */
+        CorrectionWindow: {
+            /** Format: date */
+            filingDeadline: string;
+            /** Format: date */
+            correctionLimit: string;
+            legalRef: string;
+            verify: boolean;
         };
         DocumentRequestCreate: {
             items: {
@@ -900,12 +1021,12 @@ export interface components {
             /** @description Gap-free number per case, from 1 */
             seq: number;
             /** @enum {string} */
-            kind: "answer_set" | "answer_cleared" | "answer_obsoleted" | "details_changed" | "document_confirmed" | "document_removed" | "status_changed" | "computation_stored" | "document_requested" | "document_request_cancelled" | "document_request_item_dismissed" | "version_restored";
+            kind: "answer_set" | "answer_cleared" | "answer_obsoleted" | "details_changed" | "document_confirmed" | "document_removed" | "status_changed" | "computation_stored" | "document_requested" | "document_request_cancelled" | "document_request_item_dismissed" | "version_restored" | "correction_started";
             /** Format: date-time */
             at: string;
             /** @description The case version after the change */
             caseVersion?: number;
-            /** @description A stable key: question key, `docType:documentId`, `status`, a request id, the restored version; never a personal value */
+            /** @description A stable key: question key, `docType:documentId`, `status`, a request id, the restored version, the corrected case id; never a personal value */
             subject?: string;
             /** @enum {string} */
             actorRole: "owner" | "delegate" | "staff" | "system";
@@ -2402,6 +2523,67 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    startCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new corrective case */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_not_filed`, `correction_already_open` or `not_latest_return` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCorrectionState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The correction state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionState"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

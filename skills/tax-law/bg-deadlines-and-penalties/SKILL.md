@@ -66,6 +66,11 @@ first group is stated in these skills, the second is only the article we believe
 Fines: only the late annual return (ЗДДФЛ чл. 80, the BGN amounts above converted at 1.95583 to €255.65 and €511.29
 on repeat `[verify EUR]`) has amounts. The VAT (ЗДДС чл. 179), insurance declarations (КСО чл. 355), corporate return
 (ЗКПО чл. 261) and publication (Закон за счетоводството чл. 74) fines are listed with their article and no amount.
+Corrections (PV20): the pack's `corrections` section says the annual return may be replaced by a new full return
+until 30 April of Y+1 and corrected once until 30 September of Y+1 (ЗДДФЛ чл. 53, ал. 2), after which only ДОПК
+чл. 103-104 applies (bg-form-2001-and-appendices, "Corrective returns"). `[verify deadline]`: from the NRA handbook,
+not read in the act. The product only informs ("check the deadline with the NRA") and never refuses a correction.
+
 The engine gives the statutory date and does **not** move it off a weekend or holiday (no official holiday calendar
 in the pack yet): a reminder built on it is early, never late.
 

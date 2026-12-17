@@ -52,6 +52,14 @@ data class CaseResponse(
     /** Who approved it (the client's `sub`) and when (N07); cleared by any change to the case. */
     val approvedBy: UUID? = null,
     val approvedAt: java.time.Instant? = null,
+    /** `original`, or `corrective` for a correction of a filed return (PV20). */
+    val kind: String = TaxCase.KIND_ORIGINAL,
+    /** The filed case a correction corrects and its frozen version (PV20); null for an original. */
+    val originalCaseId: UUID? = null,
+    val originalVersion: Int? = null,
+    /** Who marked the return filed (the taxpayer's `sub`) and when (PV20); null until then. */
+    val filedBy: UUID? = null,
+    val filedAt: java.time.Instant? = null,
 ) {
     companion object {
         fun of(case: TaxCase) =
@@ -68,6 +76,11 @@ data class CaseResponse(
                 case.prepared?.at,
                 case.approval?.by,
                 case.approval?.at,
+                case.kind,
+                case.originalCaseId,
+                case.originalVersion,
+                case.filed?.by,
+                case.filed?.at,
             )
     }
 }

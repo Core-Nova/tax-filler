@@ -115,8 +115,18 @@ class PreparationApiTest {
         val stored = json.readTree(row.snapshot)
         stored["computation"] shouldBe filing.cases[caseId]!!.computation
         stored["caseVersion"].asInt() shouldBe 3
+        stored.has("corrective") shouldBe false
         row.snapshotSha256 shouldBe hasher.sha256(stored)
         filing.tokensSeen.all { it == bearer.removePrefix("Bearer ") } shouldBe true
+    }
+
+    @Test
+    fun `a corrective return is marked in its snapshot (PV20)`() {
+        val owner = user()
+        val caseId = filing.add(owner) { corrective = true }
+        val id = body(prepare(caseId, 3, bearer(owner)).andExpect { status { isCreated() } })["id"].asText()
+        val stored = json.readTree(repository.find(UUID.fromString(id))!!.snapshot)
+        stored["corrective"].asBoolean() shouldBe true
     }
 
     @Test

@@ -66,7 +66,21 @@ data class TaxCase(
     val prepared: ApprovalMark? = null,
     /** Who approved the return (the client's `sub`) and when (N07); voided by any change. */
     val approval: ApprovalMark? = null,
-)
+    /** `original`, or `corrective` for a correction of a filed return (PV20). */
+    val kind: String = KIND_ORIGINAL,
+    /** The filed case this correction corrects and that case's frozen version (PV20); null for an original. */
+    val originalCaseId: UUID? = null,
+    val originalVersion: Int? = null,
+    /** Who marked the return filed (the taxpayer in person) and when (PV20); null until then. */
+    val filed: ApprovalMark? = null,
+) {
+    val isCorrective: Boolean get() = kind == KIND_CORRECTIVE
+
+    companion object {
+        const val KIND_ORIGINAL = "original"
+        const val KIND_CORRECTIVE = "corrective"
+    }
+}
 
 /** One step of client approval (N07): the actor's id (`act.sub`, else `sub`) and the time. Never a name. */
 data class ApprovalMark(
@@ -108,19 +122,35 @@ class CaseRepository(
                 .sql(
                     """
                     insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, ?, ?)
-                    on conflict (taxpayer_id, tax_year) do nothing
+                    on conflict (taxpayer_id, tax_year) where kind = 'original' do nothing
                     """.trimIndent(),
                 ).params(UUID.randomUUID(), taxpayerId, taxYear, Currency.forTaxYear(taxYear).name)
                 .update() == 1
-        val case =
-            jdbc
-                .sql("select * from tax_case where taxpayer_id = ? and tax_year = ?")
-                .params(taxpayerId, taxYear)
-                .query(::map)
-                .single()
+        val case = currentOf(taxpayerId, taxYear)!!
         if (inserted) events.created(case)
         return case to inserted
     }
+
+    /**
+     * The return of this taxpayer and year the person works on (PV20): the newest correction that was not abandoned,
+     * else the original. Null when the year has no case.
+     */
+    fun currentOf(
+        taxpayerId: UUID,
+        taxYear: Int,
+    ): TaxCase? =
+        jdbc
+            .sql(
+                """
+                select * from tax_case
+                 where taxpayer_id = ? and tax_year = ? and (kind = 'original' or status <> 'abandoned')
+                 order by case when kind = 'corrective' then 0 else 1 end, created_at desc, id
+                 limit 1
+                """.trimIndent(),
+            ).params(taxpayerId, taxYear)
+            .query(::map)
+            .optional()
+            .orElse(null)
 
     /** True for exactly one caller per case and marker: the one that may publish the "first ..." usage event. */
     fun claimFirst(
@@ -142,7 +172,7 @@ class CaseRepository(
 
     fun listFor(taxpayerId: UUID): List<TaxCase> =
         jdbc
-            .sql("select * from tax_case where taxpayer_id = ? order by tax_year desc")
+            .sql("select * from tax_case where taxpayer_id = ? order by tax_year desc, created_at desc, id")
             .param(taxpayerId)
             .query(::map)
             .list()
@@ -303,7 +333,8 @@ class CaseRepository(
 
     /**
      * Records the approval step of a status move (N07): sending to the client sets `prepared_*` and clears an old
-     * approval, approving sets `approved_*`, a move back to `in_progress` (the client's send-back) clears both.
+     * approval, approving sets `approved_*`, a move back to `in_progress` (the client's send-back) clears both; marking
+     * the return filed sets `filed_*` (PV20).
      */
     fun markApproval(
         caseId: UUID,
@@ -320,6 +351,8 @@ class CaseRepository(
                     .update()
             CaseStatus.APPROVED ->
                 jdbc.sql("update tax_case set approved_by = ?, approved_at = ? where id = ?").params(actor, stamp, caseId).update()
+            CaseStatus.FILED ->
+                jdbc.sql("update tax_case set filed_by = ?, filed_at = ? where id = ?").params(actor, stamp, caseId).update()
             CaseStatus.IN_PROGRESS -> clearApprovalMarks(caseId)
             else -> Unit
         }
@@ -431,6 +464,10 @@ class CaseRepository(
         statusNote = openNote(rs),
         prepared = markOf(rs, "prepared"),
         approval = markOf(rs, "approved"),
+        kind = rs.getString("kind"),
+        originalCaseId = rs.getObject("original_case_id", UUID::class.java),
+        originalVersion = rs.getObject("original_version") as Int?,
+        filed = markOf(rs, "filed"),
     )
 
     private fun markOf(

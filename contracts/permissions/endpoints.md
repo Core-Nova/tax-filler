@@ -131,6 +131,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/cases/{id}/history` | `case.read` | not compared |
 | GET | `/api/v1/cases/{id}/versions/{from}/compare/{to}` | `case.read` | not compared |
 | POST | `/api/v1/cases/{id}/restore` | `case.write` | not compared |
+| POST | `/api/v1/cases/{id}/mark-filed` | `case.write` + `filing.submit` (in person); filing.submit is in person: an acting accountant gets 403 `owner_in_person_required` | not compared |
+| POST | `/api/v1/cases/{id}/corrections` | `filing.prepare` | not compared |
+| GET | `/api/v1/cases/{id}/correction` | `case.read` | not compared |
 | POST | `/api/v1/cases/{id}/send-to-client` | `case.write` + `filing.prepare` | not compared |
 | POST | `/api/v1/cases/{id}/approve` | `case.write` + `filing.approve` (in person) | not compared |
 | POST | `/api/v1/cases/{id}/send-back` | `case.write` + `filing.approve` (in person) | not compared |
@@ -331,7 +334,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
 | POST | `/v1/cases` | `case.manage` (in person); a delegated token gets 403 `owner_in_person_required` | @Requires |
 | GET | `/v1/cases/{id}` | `case.read` | @Requires |
-| POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
+| POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `filed` `filing.submit` (in person, PV20); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
 | GET | `/v1/cases/{id}/interview` | `case.read` | @Requires |
 | GET | `/v1/cases/{id}/answers` | `case.read` | @Requires |
 | PUT | `/v1/cases/{id}/answers/{key}` | `case.write` | @Requires |
@@ -356,6 +359,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}/history` | `case.read` | @Requires |
 | GET | `/v1/cases/{id}/versions/{from}/compare/{to}` | `case.read` | @Requires |
 | POST | `/v1/cases/{id}/restore` | `case.write` | @Requires |
+| POST | `/v1/cases/{id}/corrections` | `filing.prepare`; decided without the data lock of the filed case; a delegate needs `filing:prepare` for the year | @Requires |
+| GET | `/v1/cases/{id}/correction` | `case.read` | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 

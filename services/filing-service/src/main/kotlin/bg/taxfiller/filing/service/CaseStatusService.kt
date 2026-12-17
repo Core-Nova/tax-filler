@@ -6,6 +6,7 @@ import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.filing.model.StatusChange
+import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
@@ -23,6 +24,9 @@ import java.util.UUID
  * `prepared`, `awaiting_client_approval` and `approved`. The automatic drop back to `in_progress` lives in the data
  * writes ([CaseRepository.saveAnswer], [CaseRepository.bumpVersion]), which do bump the version.
  *
+ * Filed (PV20): the taxpayer in person (`filing.submit`) marks a prepared or approved return filed once they filed it
+ * with the NRA; from then on its data is frozen and a change is a corrective return ([CorrectionService]).
+ *
  * Client approval (PV11): a preparer (`filing.prepare`, an accountant's delegate token included) sends a complete case
  * to the client; only the client in person (`filing.approve`) approves it or sends it back with a note.
  */
@@ -33,6 +37,7 @@ class CaseStatusService(
     private val missing: MissingService,
     private val events: CaseEventRecorder,
     private val clock: Clock,
+    private val computations: ComputationRepository,
 ) {
     @Transactional
     fun transition(
@@ -56,6 +61,7 @@ class CaseStatusService(
         if (checkedVersion != null && locked.version != checkedVersion) throw caseChanged()
         val current = requireEndpointTransition(locked.status, to)
         if (current != from) throw caseChanged()
+        requireStoredComputationWhenFiled(locked, to)
         if (!cases.setStatus(change.caseId, from, to, note)) throw caseChanged()
         val actor = UUID.fromString(principal.auditActor)
         events.statusChanged(locked, from, to, locked.version, actor)
@@ -86,6 +92,18 @@ class CaseStatusService(
         val result = missing.forCase(case.id, principal, bearerToken)
         if (result.missing.isNotEmpty()) throw ConflictException("case_not_complete", "The return still has missing items")
         return result.case.version
+    }
+
+    /**
+     * PV20: a return is marked filed only with the result stored for its version (the one the person reviewed), so the
+     * frozen return always reads the same numbers; else 409 `computation_missing` (open the review first).
+     */
+    private fun requireStoredComputationWhenFiled(
+        case: TaxCase,
+        to: CaseStatus,
+    ) {
+        if (to != CaseStatus.FILED || computations.find(case.id, case.version) != null) return
+        throw ConflictException("computation_missing", "Review the calculation before marking the return filed")
     }
 
     private fun requireVersion(

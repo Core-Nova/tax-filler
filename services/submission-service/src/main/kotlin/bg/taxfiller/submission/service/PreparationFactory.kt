@@ -47,6 +47,8 @@ class PreparationFactory(
             put("caseVersion", verified.case.version)
             put("taxYear", verified.case.taxYear)
             put("currency", verified.case.currency)
+            // only on a correction, so the snapshots (and hashes) of every original stay as they were
+            if (verified.case.corrective) put("corrective", true)
             put("rulePackVersion", verified.computation.rulePackVersion)
             put("computedAt", verified.computation.computedAt)
             set<JsonNode>("computation", verified.computation.computation)

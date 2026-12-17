@@ -1040,3 +1040,21 @@ components:
         penalties:
           type: array
           items: { $ref: '#/components/schemas/Penalty' }
+        corrections:
+          type: array
+          description: 'PV20: how long a filed yearly return may be corrected; empty when the pack says nothing'
+          items: { $ref: '#/components/schemas/CorrectionWindow' }
+    CorrectionWindow:
+      type: object
+      description: |
+        PV20 `[verify deadline]`. Until `filingDeadline` a new full return replaces the filed one; until
+        `correctionLimit` one correction is allowed; after that only the NRA's correction procedure. Statutory dates,
+        not moved off weekends or holidays. filing-service reads it for the notice on a corrective return.
+      required: [returnRule, period, filingDeadline, correctionLimit, legalRef, verify]
+      properties:
+        returnRule: { type: string, example: annual_personal_return }
+        period: { type: string, example: '2026' }
+        filingDeadline: { type: string, format: date }
+        correctionLimit: { type: string, format: date }
+        legalRef: { type: string }
+        verify: { type: boolean }

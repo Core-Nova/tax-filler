@@ -17,8 +17,10 @@ import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { registerVersionRoute } from './routes/version.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
+import { registerCorrectionRoutes } from './routes/corrections.js';
 import { registerDocumentRequestRoutes } from './routes/documentRequests.js';
 import type { CaseHistoryService } from './services/caseHistory.js';
+import type { CorrectionService } from './services/corrections.js';
 import type { DocumentRequestService } from './services/documentRequests.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
@@ -74,6 +76,8 @@ export interface Deps {
   documentRequests?: DocumentRequestService;
   /** History, compare and restore of a case (PV19); when absent those routes do not exist. */
   caseHistory?: CaseHistoryService;
+  /** Corrective returns (PV20); when absent those routes do not exist. */
+  corrections?: CorrectionService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
@@ -292,6 +296,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);
   if (deps.caseHistory) registerCaseHistoryRoutes(app, deps.caseHistory);
+  if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
   if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);
   if (deps.account) {

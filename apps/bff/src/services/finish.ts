@@ -29,6 +29,7 @@ const CASE_STATUSES: readonly CaseSummary['status'][] = [
   'prepared',
   'awaiting_client_approval',
   'approved',
+  'filed',
   'abandoned',
 ];
 
@@ -96,6 +97,17 @@ export function toCase(raw: unknown): CaseSummary | null {
     ...(typeof c.preparedBy === 'string' ? { preparedBy: c.preparedBy } : {}),
     ...(typeof c.preparedAt === 'string' ? { preparedAt: c.preparedAt } : {}),
     ...(typeof c.approvedAt === 'string' ? { approvedAt: c.approvedAt } : {}),
+    ...correctionFieldsOf(c),
+  };
+}
+
+/** PV20: the kind of the case, what a correction corrects, and when the return was marked filed. */
+function correctionFieldsOf(c: Record<string, unknown>): Partial<CaseSummary> {
+  return {
+    ...(c.kind === 'corrective' ? { kind: 'corrective' as const } : {}),
+    ...(typeof c.originalCaseId === 'string' ? { originalCaseId: c.originalCaseId } : {}),
+    ...(typeof c.originalVersion === 'number' ? { originalVersion: c.originalVersion } : {}),
+    ...(typeof c.filedAt === 'string' ? { filedAt: c.filedAt } : {}),
   };
 }
 

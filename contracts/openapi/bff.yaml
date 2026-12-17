@@ -1318,6 +1318,81 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/mark-filed:
+    post:
+      tags: [finish]
+      operationId: markFiled
+      summary: Record that the taxpayer filed the return with the NRA (PV20)
+      description: |
+        filing `POST /v1/cases/{id}/transitions {to: filed}` with the version in `If-Match` (missing or malformed: 400
+        `validation_failed`, nothing called). Only the taxpayer in person, from `prepared` or `approved`, with the
+        reviewed computation stored; from then on the return is frozen and changed only by a corrective return.
+        Refusals are relayed: 403 `owner_in_person_required`, 409 `illegal_transition`, `computation_missing`,
+        `case_changed`.
+      x-permission: [case.write, filing.submit]
+      x-permission-note: 'filing.submit is in person: an acting accountant gets 403 `owner_in_person_required`'
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The case, now `filed` (same version)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/corrections:
+    post:
+      tags: [cases]
+      operationId: startCorrection
+      summary: Start a corrective return of a filed return (PV20)
+      description: |
+        filing `POST /v1/cases/{id}/corrections`: a new case of kind `corrective`, linked to the filed return and its
+        frozen version, prefilled from it; the person then goes through the normal flow (`POST /api/v1/cases` for the
+        year answers the correction from now on). Refusals are relayed: 409 `case_not_filed`,
+        `correction_already_open`, `not_latest_return`; 403 for a delegate without `filing:prepare`.
+      x-permission: filing.prepare
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '201':
+          description: The corrective case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/correction:
+    get:
+      tags: [cases]
+      operationId: getCorrectionState
+      summary: The correction side of a case and the phase of the correction window (PV20)
+      description: |
+        filing `GET /v1/cases/{id}/correction`, relayed, `no-store`: what a corrective case corrects, the open
+        correction of a filed one, `canStart`/`blockedBy`, the phase of the rule pack's window (`[verify deadline]`)
+        and `noticeRequired` (show "check the deadline with the NRA").
+      x-permission: case.read
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The correction state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrectionState' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/send-to-client:
     post:
       tags: [finish]
@@ -3510,8 +3585,15 @@ components:
         id: { type: string, format: uuid }
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR] }
-        status: { type: string, enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, abandoned] }
+        status: { type: string, enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filed, abandoned] }
         version: { type: integer }
+        kind:
+          type: string
+          enum: [original, corrective]
+          description: '`corrective` for a correction of a filed return (PV20); absent means `original`'
+        originalCaseId: { type: [string, 'null'], format: uuid, description: The filed return a correction corrects (PV20) }
+        originalVersion: { type: [integer, 'null'], description: The frozen version of that return the correction started from (PV20) }
+        filedAt: { type: [string, 'null'], format: date-time, description: When the taxpayer marked the return filed (PV20) }
         statusNote:
           type: string
           maxLength: 500
@@ -3527,6 +3609,34 @@ components:
             - { $ref: '#/components/schemas/SavedOutcome' }
             - { type: 'null' }
           description: Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null
+    CorrectionState:
+      type: object
+      required: [caseId, kind, canStart, phase, noticeRequired]
+      properties:
+        caseId: { type: string, format: uuid }
+        kind: { type: string, enum: [original, corrective] }
+        originalCaseId: { type: [string, 'null'], format: uuid }
+        originalVersion: { type: [integer, 'null'] }
+        openCorrectionId: { type: [string, 'null'], format: uuid }
+        canStart: { type: boolean }
+        blockedBy:
+          type: [string, 'null']
+          enum: [case_not_filed, correction_already_open, not_latest_return, null]
+        phase: { type: string, enum: [replaces_original, one_correction, nra_procedure, unknown] }
+        noticeRequired: { type: boolean }
+        window:
+          oneOf:
+            - $ref: '#/components/schemas/CorrectionWindow'
+            - { type: 'null' }
+    CorrectionWindow:
+      type: object
+      description: 'The rule pack correction window of the year: `[verify deadline]`'
+      required: [filingDeadline, correctionLimit, legalRef, verify]
+      properties:
+        filingDeadline: { type: string, format: date }
+        correctionLimit: { type: string, format: date }
+        legalRef: { type: string }
+        verify: { type: boolean }
     DocumentRequestCreate:
       type: object
       required: [items]
@@ -3587,7 +3697,7 @@ components:
           type: string
           enum: [answer_set, answer_cleared, answer_obsoleted, details_changed, document_confirmed, document_removed,
                  status_changed, computation_stored, document_requested, document_request_cancelled,
-                 document_request_item_dismissed, version_restored]
+                 document_request_item_dismissed, version_restored, correction_started]
         at: { type: string, format: date-time }
         caseVersion: { type: integer, description: The case version after the change }
         subject: { type: string, description: 'A stable key: question key, `docType:documentId`, `status`, a request id, the restored version; never a personal value' }

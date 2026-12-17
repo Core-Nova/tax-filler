@@ -13,10 +13,17 @@ import { asObject, attempt, failureOf, isSuccess } from './upstreamOutcome.js';
 
 const STAGE_IDS: StageId[] = ['questions', 'documents', 'details', 'review', 'prepared'];
 
-/** The return of the latest tax year; the person has one return per year. */
+/**
+ * The return of the latest tax year. A year may hold a filed return and its corrections (PV20): filing-service lists
+ * the newest case of a year first, so the first one of the year that is not an abandoned correction is the one the
+ * person works on.
+ */
 export function latestCase(raw: unknown): CaseSummary | null {
   if (!Array.isArray(raw)) return null;
-  const cases = raw.map(toCase).filter((c): c is CaseSummary => c !== null);
+  const cases = raw
+    .map(toCase)
+    .filter((c): c is CaseSummary => c !== null)
+    .filter((c) => !(c.kind === 'corrective' && c.status === 'abandoned'));
   return cases.reduce<CaseSummary | null>(
     (best, c) => (best === null || c.taxYear > best.taxYear ? c : best),
     null,

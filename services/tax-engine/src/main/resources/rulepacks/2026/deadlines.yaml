@@ -20,6 +20,11 @@
 #   verify      true = not checked against the primary source
 # obligations   which services (the firm's catalogue `serviceKey`) of which entity kinds (company, sole_trader,
 #               person, association) bring which deadlines. A service key appears once: work-service matches on it.
+# corrections   (PV20) how long a filed yearly return may be corrected, per return rule:
+#   returnRule  the deadline key of the return; until its date a new full return replaces the filed one
+#   correctionDue  as `due`: the last day of the one correction allowed after the return's deadline; later only the
+#               NRA's correction procedure (ДОПК чл. 103-104) is left. Not a deadline record: work-service ignores it.
+#   legalRef, verify  as for a deadline. [verify deadline]
 # penalties     fine ranges in the pack currency. min/max/repeatMax are decimal text or empty (not known: never
 #               invented); an amount the skills give in BGN is converted at 1 EUR = 1.95583 BGN, rounded to cents,
 #               and the original is kept in `convertedFrom`.
@@ -107,6 +112,16 @@ obligations:
   - { serviceKey: sole_trader_return, entityKinds: [sole_trader], deadlines: [annual_return_sole_trader] }
   - { serviceKey: annual_accounts, entityKinds: [company], deadlines: [annual_corporate_return, financial_statements_publication] }
   - { serviceKey: no_activity, entityKinds: [company, sole_trader], deadlines: [no_activity_declaration] }
+
+# PV20 [verify deadline]: skills/tax-law/bg-form-2001-and-appendices ("Corrective returns") and
+# docs/legal/form-2001-check-2026-11.md item 14 (NRA handbook, a secondary source): before 30 April a new full return
+# replaces the old one; after it one correction until 30 September of the following year, marked in the box at the
+# top of the first page; after that only via ДОПК чл. 103-104. Not read in the act itself: stays verify.
+corrections:
+  - returnRule: annual_personal_return
+    correctionDue: { monthsAfterPeriod: 9, day: 30 }
+    legalRef: 'ЗДДФЛ чл. 53, ал. 2; ДОПК чл. 103-104'
+    verify: true
 
 penalties:
   # skills/tax-law/bg-deadlines-and-penalties: "Fine up to 500 лв; up to 1 000 лв on repeat [verify EUR]", ЗДДФЛ чл. 80.

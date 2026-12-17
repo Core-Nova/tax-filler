@@ -107,6 +107,38 @@ class DeadlinePackTest {
         reason(orphan) shouldContain "orphan is in no obligation"
     }
 
+    @Test
+    fun `the annual return can be replaced until 30 April and corrected once until 30 September, all verify`() {
+        val window = DeadlineCalendar.correctionWindows(pack).single()
+        window.correction.returnRule shouldBe "annual_personal_return"
+        window.period shouldBe "2026"
+        window.filingDeadline shouldBe LocalDate.parse("2027-04-30")
+        window.correctionLimit shouldBe LocalDate.parse("2027-09-30")
+        window.correction.legalRef shouldContain "чл. 53, ал. 2"
+        // [verify deadline]: from the skill and the NRA handbook, not the act
+        window.correction.verify shouldBe true
+    }
+
+    @Test
+    fun `a bad correction window is refused with the reason`() {
+        val yearly =
+            GOOD
+                .replace(
+                    "obligations:",
+                    "  - { key: annual, title: { bg: 'г', en: 'y' }, period: year, due: { monthsAfterPeriod: 4, day: 30 }, " +
+                        "legalRef: 'Art. 4' }\nobligations:",
+                ).replace("deadlines: [vat] }", "deadlines: [vat, annual] }")
+        val withCorrection = { rule: String, months: Int ->
+            "$yearly\ncorrections:\n  - { returnRule: $rule, correctionDue: { monthsAfterPeriod: $months, day: 30 }, legalRef: 'Art. 5' }"
+        }
+        DeadlinePack.parse(withCorrection("annual", 9)).corrections shouldHaveSize 1
+        reason(withCorrection("missing", 9)) shouldContain "unknown deadline 'missing'"
+        reason(withCorrection("vat", 9)) shouldContain "only a yearly return"
+        reason(withCorrection("annual", 4)) shouldContain "must be after the return's deadline"
+        val twice = "\n  - { returnRule: annual, correctionDue: { monthsAfterPeriod: 10, day: 30 }, legalRef: 'A' }"
+        reason(withCorrection("annual", 9) + twice) shouldContain "two corrections with one key"
+    }
+
     private fun reason(yaml: String): String = shouldThrow<IllegalArgumentException> { DeadlinePack.parse(yaml) }.message!!
 
     private companion object {
@@ -158,6 +190,11 @@ class DeadlinesApiTest {
             jsonPath("$.penalties[?(@.key == 'annual_return_late')].max") { value("255.65") }
             jsonPath("$.penalties[1].key") { value("vat_return_late") }
             jsonPath("$.penalties[1].max") { isEmpty() }
+            jsonPath("$.corrections[0].returnRule") { value("annual_personal_return") }
+            jsonPath("$.corrections[0].period") { value("2026") }
+            jsonPath("$.corrections[0].filingDeadline") { value("2027-04-30") }
+            jsonPath("$.corrections[0].correctionLimit") { value("2027-09-30") }
+            jsonPath("$.corrections[0].verify") { value(true) }
         }
     }
 

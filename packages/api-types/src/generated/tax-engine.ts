@@ -818,6 +818,25 @@ export interface components {
             deadlines: components["schemas"]["Deadline"][];
             obligations: components["schemas"]["Obligation"][];
             penalties: components["schemas"]["Penalty"][];
+            /** @description PV20: how long a filed yearly return may be corrected; empty when the pack says nothing */
+            corrections?: components["schemas"]["CorrectionWindow"][];
+        };
+        /**
+         * @description PV20 `[verify deadline]`. Until `filingDeadline` a new full return replaces the filed one; until
+         *     `correctionLimit` one correction is allowed; after that only the NRA's correction procedure. Statutory dates,
+         *     not moved off weekends or holidays. filing-service reads it for the notice on a corrective return.
+         */
+        CorrectionWindow: {
+            /** @example annual_personal_return */
+            returnRule: string;
+            /** @example 2026 */
+            period: string;
+            /** Format: date */
+            filingDeadline: string;
+            /** Format: date */
+            correctionLimit: string;
+            legalRef: string;
+            verify: boolean;
         };
     };
     responses: {

@@ -5,6 +5,7 @@ import bg.taxfiller.submission.render.PdfBoxFormRenderer
 import bg.taxfiller.submission.render.PdfTexts
 import bg.taxfiller.submission.render.PersonalNumbers
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -60,6 +61,16 @@ class PdfRendererTest {
         text shouldContain "Данъчна година / Tax year: 2026"
         text shouldContain "2026.0.4"
         text shouldContain "2026-11-17 06:30 UTC"
+    }
+
+    @Test
+    fun `a corrective return is marked at the top of the first page, an original is not`() {
+        val original = SampleData.preparation()
+        pages(renderer.render(original)).first().contains("Коригираща декларация") shouldBe false
+        val snapshot = (original.snapshot as ObjectNode).deepCopy().put("corrective", true)
+        val first = pages(renderer.render(original.copy(snapshot = snapshot))).first()
+        first shouldContain "Коригираща декларация"
+        first shouldContain "Corrective return"
     }
 
     private val childrenRelief = """[{"key":"children","allowed":"6135.50"},{"key":"children_disabled","allowed":"3067.75"}]"""

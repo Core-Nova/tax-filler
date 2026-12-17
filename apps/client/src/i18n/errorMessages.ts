@@ -19,7 +19,8 @@ const bg = {
   'error.staff_role_required': 'Това е само за служители на платформата.',
   'error.staff_client_required': 'Служебните действия се правят само в административния панел.',
   'error.break_glass_required': 'Поддръжката вижда тези данни само при отворен случай.',
-  'error.case_locked': 'Декларацията е одобрена и вече не може да се променя.',
+  'error.case_locked':
+    'Декларацията е подадена и вече не може да се променя. За промяна започни коригираща декларация.',
   // Firm workspace (AX01); drafts from the design doc tab "UI 6 · Copy", pending native review.
   'error.member_inactive': 'Достъпът ти до тази фирма е спрян. Обърни се към партньор.',
   'error.partner_only': 'Само партньор може да направи това.',
@@ -40,7 +41,8 @@ const en = {
   'error.staff_role_required': 'This is for platform staff only.',
   'error.staff_client_required': 'Staff actions are only available in the admin panel.',
   'error.break_glass_required': 'Support can see this data only in an open support case.',
-  'error.case_locked': 'The return is approved and can no longer be changed.',
+  'error.case_locked':
+    'The return is filed and can no longer be changed. To change it, start a corrective return.',
   'error.member_inactive': 'Your access to this firm was turned off. Ask a partner.',
   'error.partner_only': 'Only a partner can do this.',
   'error.reviewer_must_differ': 'The reviewer must be someone other than the preparer.',

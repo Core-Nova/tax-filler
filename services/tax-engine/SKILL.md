@@ -121,6 +121,11 @@ neither. The decider bean is wired (`config/AuthzConfig`) for a future `admin.ru
   entity kinds of practice-service, every rule in an obligation, fines non-negative with 2 places, min <= max <=
   repeatMax, a fine without an amount or a converted one stays `verify`. Fine amounts that the skills do not give are
   null, never invented. A pack without the file answers 404 `deadlines_not_defined` (work-service: no deadlines).
+  **Corrections (PV20)**: the response also has `corrections`, one per `corrections` entry of `deadlines.yaml`:
+  `{ returnRule, period, filingDeadline, correctionLimit, legalRef, verify }` (`DeadlineCalendar.correctionWindows`).
+  2026: `annual_personal_return`, corrected once until 30 September of Y+1 (ЗДДФЛ чл. 53, ал. 2; after it ДОПК
+  чл. 103-104), `verify: true` `[verify deadline]`. `DeadlinePack` checks: a known yearly deadline, a legal reference,
+  a limit after the deadline. Read by filing-service for the correction phase (informational, never refuses).
 - `POST /v1/estimate` - anonymous quick estimate (H23): **the only call without a token** (listed in
   `taxfiller.security.public-paths` in `application.yml`; the BFF rate-limits it). Body `{ taxYear, employmentTaxable?,
 employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer

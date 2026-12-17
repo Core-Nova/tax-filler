@@ -46,6 +46,9 @@ export type DocumentRequestCreate = Schemas['DocumentRequestCreate'];
 export type CaseTimeline = Schemas['CaseTimeline'];
 export type TimelineEntry = Schemas['TimelineEntry'];
 export type VersionComparison = Schemas['VersionComparison'];
+/** Corrective returns (PV20): the correction side of a case and the rule pack's window of its year. */
+export type CorrectionState = Schemas['CorrectionState'];
+export type CorrectionWindow = Schemas['CorrectionWindow'];
 export type AnswerDiff = Schemas['AnswerDiff'];
 export type FormRowDiff = Schemas['FormRowDiff'];
 export type RestoreRequest = Schemas['RestoreRequest'];

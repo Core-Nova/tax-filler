@@ -146,6 +146,7 @@ describe('history model (PV19)', () => {
       'document_request_cancelled',
       'document_request_item_dismissed',
       'version_restored',
+      'correction_started',
     ];
     for (const lang of ['bg', 'en'] as const) {
       const keys = Object.keys(messages[lang]);

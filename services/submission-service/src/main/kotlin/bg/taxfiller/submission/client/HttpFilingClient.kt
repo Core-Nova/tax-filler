@@ -32,6 +32,7 @@ class HttpFilingClient(
             status = body.field("status").asText(),
             version = body.field("version").asInt(),
             taxpayerId = body.get("taxpayerId")?.takeIf { it.isTextual }?.let { runCatching { UUID.fromString(it.asText()) }.getOrNull() },
+            corrective = body.get("kind")?.asText() == "corrective",
         )
     }
 

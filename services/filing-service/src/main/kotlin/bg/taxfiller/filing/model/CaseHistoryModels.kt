@@ -29,6 +29,9 @@ enum class HistoryKind(
 
     /** PV19: the answers of an earlier version were applied again (subject = that version; new = `{fromVersion, changed}`). */
     VERSION_RESTORED("version_restored"),
+
+    /** PV20: the first entry of a corrective case (subject = the case it corrects; new = `{originalCaseId, originalVersion}`). */
+    CORRECTION_STARTED("correction_started"),
     ;
 
     companion object {

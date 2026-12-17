@@ -101,6 +101,14 @@ adapters: GuidedPortalChannel (launch) · AccountantPortalChannel (launch)
           PrintAndSignChannel (launch) · DirectApiChannel (not built; needs an NRA API)
 ```
 
+## Corrective returns (PV20)
+
+A case filing-service serves with `kind: corrective` gets `"corrective": true` in the preparation snapshot (only then,
+so the snapshots and hashes of originals are unchanged), and the PDF says "Коригираща декларация (полето в началото на
+първа страница) / Corrective return (the box at the top of the first page) [verify]" at the top of the first page: the
+form marks a correction in that box (skills/tax-law/bg-form-2001-and-appendices, "Corrective returns"); the box label's
+exact wording is `[verify]`. Tests: `PdfRendererTest`, `PreparationApiTest`, `HttpFilingClientTest`.
+
 ## Preconditions enforced before any pack is produced
 
 1. Case status is `approved` and the approval references this computation.

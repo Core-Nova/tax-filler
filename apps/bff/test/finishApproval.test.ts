@@ -77,6 +77,21 @@ describe('client approval (PV11)', () => {
     expect(refused.json().code).toBe('owner_in_person_required');
   });
 
+  it('marks the return filed in person and passes the filed mark (PV20)', async () => {
+    filing.by.transition = {
+      status: 200,
+      body: caseBody({ status: 'filed', filedAt: '2026-12-03T08:00:00Z' }),
+    };
+    const res = await post('mark-filed', '"7"');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'filed', filedAt: '2026-12-03T08:00:00Z' });
+    expect(transitions()).toEqual([[CASE, 'filed', '"7"']]);
+
+    filing.by.transition = { status: 409, body: { code: 'computation_missing' } };
+    expect((await post('mark-filed', '"7"')).json().code).toBe('computation_missing');
+    expect((await post('mark-filed', undefined)).statusCode).toBe(400);
+  });
+
   it('sends back with the note, and the note comes back on the case', async () => {
     filing.by.transition = {
       status: 200,

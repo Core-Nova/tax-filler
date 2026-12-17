@@ -833,6 +833,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/mark-filed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the taxpayer filed the return with the NRA (PV20)
+         * @description filing `POST /v1/cases/{id}/transitions {to: filed}` with the version in `If-Match` (missing or malformed: 400
+         *     `validation_failed`, nothing called). Only the taxpayer in person, from `prepared` or `approved`, with the
+         *     reviewed computation stored; from then on the return is frozen and changed only by a corrective return.
+         *     Refusals are relayed: 403 `owner_in_person_required`, 409 `illegal_transition`, `computation_missing`,
+         *     `case_changed`.
+         */
+        post: operations["markFiled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a corrective return of a filed return (PV20)
+         * @description filing `POST /v1/cases/{id}/corrections`: a new case of kind `corrective`, linked to the filed return and its
+         *     frozen version, prefilled from it; the person then goes through the normal flow (`POST /api/v1/cases` for the
+         *     year answers the correction from now on). Refusals are relayed: 409 `case_not_filed`,
+         *     `correction_already_open`, `not_latest_return`; 403 for a delegate without `filing:prepare`.
+         */
+        post: operations["startCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The correction side of a case and the phase of the correction window (PV20)
+         * @description filing `GET /v1/cases/{id}/correction`, relayed, `no-store`: what a corrective case corrects, the open
+         *     correction of a filed one, `canStart`/`blockedBy`, the phase of the rule pack's window (`[verify deadline]`)
+         *     and `noticeRequired` (show "check the deadline with the NRA").
+         */
+        get: operations["getCorrectionState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/send-to-client": {
         parameters: {
             query?: never;
@@ -2427,8 +2496,25 @@ export interface components {
             /** @enum {string} */
             currency: "BGN" | "EUR";
             /** @enum {string} */
-            status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "abandoned";
+            status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "filed" | "abandoned";
             version: number;
+            /**
+             * @description `corrective` for a correction of a filed return (PV20); absent means `original`
+             * @enum {string}
+             */
+            kind?: "original" | "corrective";
+            /**
+             * Format: uuid
+             * @description The filed return a correction corrects (PV20)
+             */
+            originalCaseId?: string | null;
+            /** @description The frozen version of that return the correction started from (PV20) */
+            originalVersion?: number | null;
+            /**
+             * Format: date-time
+             * @description When the taxpayer marked the return filed (PV20)
+             */
+            filedAt?: string | null;
             /** @description Why the client sent the return back (PV11), until the next status change; absent otherwise */
             statusNote?: string;
             /**
@@ -2448,6 +2534,33 @@ export interface components {
             approvedAt?: string | null;
             /** @description Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null */
             outcome?: components["schemas"]["SavedOutcome"] | null;
+        };
+        CorrectionState: {
+            /** Format: uuid */
+            caseId: string;
+            /** @enum {string} */
+            kind: "original" | "corrective";
+            /** Format: uuid */
+            originalCaseId?: string | null;
+            originalVersion?: number | null;
+            /** Format: uuid */
+            openCorrectionId?: string | null;
+            canStart: boolean;
+            /** @enum {string|null} */
+            blockedBy?: "case_not_filed" | "correction_already_open" | "not_latest_return" | null;
+            /** @enum {string} */
+            phase: "replaces_original" | "one_correction" | "nra_procedure" | "unknown";
+            noticeRequired: boolean;
+            window?: components["schemas"]["CorrectionWindow"] | null;
+        };
+        /** @description The rule pack correction window of the year: `[verify deadline]` */
+        CorrectionWindow: {
+            /** Format: date */
+            filingDeadline: string;
+            /** Format: date */
+            correctionLimit: string;
+            legalRef: string;
+            verify: boolean;
         };
         DocumentRequestCreate: {
             items: {
@@ -2499,7 +2612,7 @@ export interface components {
             /** @description Gap-free number per case, from 1 */
             seq: number;
             /** @enum {string} */
-            kind: "answer_set" | "answer_cleared" | "answer_obsoleted" | "details_changed" | "document_confirmed" | "document_removed" | "status_changed" | "computation_stored" | "document_requested" | "document_request_cancelled" | "document_request_item_dismissed" | "version_restored";
+            kind: "answer_set" | "answer_cleared" | "answer_obsoleted" | "details_changed" | "document_confirmed" | "document_removed" | "status_changed" | "computation_stored" | "document_requested" | "document_request_cancelled" | "document_request_item_dismissed" | "version_restored" | "correction_started";
             /** Format: date-time */
             at: string;
             /** @description The case version after the change */
@@ -4547,6 +4660,104 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    markFiled: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case, now `filed` (same version) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    startCorrection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The corrective case */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getCorrectionState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The correction state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionState"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

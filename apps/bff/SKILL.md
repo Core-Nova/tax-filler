@@ -123,6 +123,16 @@ token while acting). Refusals (`nothing_to_restore`, `history_incomplete`, `case
 relayed; answers are `no-store`; comparisons carry answers and amounts and are never logged. Tests:
 `test/caseHistory.test.ts`.
 
+Corrective returns (PV20) live in `routes/corrections.ts`, `services/corrections.ts`, `clients/corrections.ts` (dep
+`corrections` in `buildApp`): `POST /api/v1/cases/{id}/corrections` (201, the new corrective case through `toCase`)
+and `GET /api/v1/cases/{id}/correction` (the correction state with the rule pack's deadline phase, relayed), each one
+filing call with the caller's token (acting token while acting), `no-store`. Refusals (`case_not_filed`,
+`correction_already_open`, `not_latest_return`, 403 reasons) are relayed. `POST /api/v1/cases/{id}/mark-filed` ("I
+have filed it", `If-Match` required) is one more step of the approval routes (target `filed`; `computation_missing`
+and `owner_in_person_required` relayed). `Case` carries `kind`, `originalCaseId`, `originalVersion` (corrections only)
+and `filedAt`; the home's case of the latest year skips an abandoned correction. Tests: `test/corrections.test.ts`,
+`test/finishApproval.test.ts`.
+
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 
 ```

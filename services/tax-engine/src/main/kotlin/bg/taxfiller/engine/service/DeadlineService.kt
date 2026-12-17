@@ -2,10 +2,12 @@ package bg.taxfiller.engine.service
 
 import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.ConvertedAmounts
+import bg.taxfiller.engine.dto.CorrectionItem
 import bg.taxfiller.engine.dto.DeadlineItem
 import bg.taxfiller.engine.dto.DeadlinesResponse
 import bg.taxfiller.engine.dto.ObligationItem
 import bg.taxfiller.engine.dto.PenaltyItem
+import bg.taxfiller.engine.rules.CorrectionWindow
 import bg.taxfiller.engine.rules.DeadlineCalendar
 import bg.taxfiller.engine.rules.DeadlineOccurrence
 import bg.taxfiller.engine.rules.DeadlinePack
@@ -32,6 +34,7 @@ class DeadlineService(
             deadlines = DeadlineCalendar.occurrences(pack).map { itemOf(pack, it) },
             obligations = pack.obligations.map { ObligationItem(it.serviceKey, it.entityKinds, it.deadlines) },
             penalties = pack.penalties.map(::penaltyOf),
+            corrections = DeadlineCalendar.correctionWindows(pack).map(::correctionOf),
         )
     }
 
@@ -52,6 +55,16 @@ class DeadlineService(
             verify = rule.verify,
         )
     }
+
+    private fun correctionOf(w: CorrectionWindow): CorrectionItem =
+        CorrectionItem(
+            returnRule = w.correction.returnRule,
+            period = w.period,
+            filingDeadline = w.filingDeadline,
+            correctionLimit = w.correctionLimit,
+            legalRef = w.correction.legalRef,
+            verify = w.correction.verify,
+        )
 
     private fun penaltyOf(p: PenaltyRange): PenaltyItem =
         PenaltyItem(

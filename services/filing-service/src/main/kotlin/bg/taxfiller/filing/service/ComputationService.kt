@@ -42,7 +42,9 @@ class ComputationService(
     ): StoredComputation {
         val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.COMPUTATION)
-        return forCase(case, bearerToken, UUID.fromString(principal.auditActor), !ReadOnlyCallers.isBreakGlass(principal))
+        // a frozen (filed) case returns the result stored for its version; one computed now is shown, never stored (PV20)
+        val store = !ReadOnlyCallers.isBreakGlass(principal) && !ReadOnlyCallers.isFrozen(case)
+        return forCase(case, bearerToken, UUID.fromString(principal.auditActor), store)
     }
 
     /**

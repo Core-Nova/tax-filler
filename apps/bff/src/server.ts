@@ -18,6 +18,7 @@ import { HttpVersionClient } from './clients/version.js';
 import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
+import { HttpCorrectionsClient } from './clients/corrections.js';
 import { HttpDocumentRequestClient } from './clients/documentRequests.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpRecordUpstream } from './clients/records.js';
@@ -41,6 +42,7 @@ import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
 import { ApprovalService } from './services/approval.js';
 import { CaseHistoryService } from './services/caseHistory.js';
+import { CorrectionService } from './services/corrections.js';
 import { DocumentRequestService } from './services/documentRequests.js';
 import { FinishService } from './services/finish.js';
 import { FirmAccountService } from './services/firmAccount.js';
@@ -122,6 +124,7 @@ const app = await buildApp({
   },
   documentRequests: new DocumentRequestService(new HttpDocumentRequestClient(config.FILING_URL)),
   caseHistory: new CaseHistoryService(new HttpCaseHistoryClient(config.FILING_URL)),
+  corrections: new CorrectionService(new HttpCorrectionsClient(config.FILING_URL)),
   accountantProfile: new AccountantProfileService(
     new HttpAccountantClient(config.IDENTITY_INTERNAL_URL),
   ),

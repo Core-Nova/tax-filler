@@ -28,12 +28,19 @@ async function runStep(
   return reply.code(200).header('cache-control', 'no-store').send(outcome.value);
 }
 
-/** Client approval (PV11): send to the client (accountant), approve and send back (the client in person). */
+/**
+ * Client approval (PV11): send to the client (accountant), approve and send back (the client in person); PV20 adds
+ * marking the return filed (the client in person).
+ */
 export function registerApprovalRoutes(app: FastifyInstance, approval: ApprovalService): void {
   app.post('/api/v1/cases/:id/send-to-client', (req, reply) =>
     runStep(req, reply, approval, 'sendToClient'),
   );
   app.post('/api/v1/cases/:id/approve', (req, reply) => runStep(req, reply, approval, 'approve'));
+  // PV20: "I have filed it" (the taxpayer in person; filing-service refuses an acting accountant)
+  app.post('/api/v1/cases/:id/mark-filed', (req, reply) =>
+    runStep(req, reply, approval, 'markFiled'),
+  );
   app.post('/api/v1/cases/:id/send-back', (req, reply) => {
     const body = SendBackBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(req, reply);

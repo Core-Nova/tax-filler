@@ -15,6 +15,11 @@ enum class CaseStatus(
     APPROVED("approved"),
     FILING("filing", dataEditable = false),
     FILED("filed", dataEditable = false),
+
+    /**
+     * Not reached (PV20): a correction is a new case of kind `corrective` linked to the filed one, which stays `filed`
+     * and frozen; correcting in place would reopen frozen data. Kept so stored values and the check constraint agree.
+     */
     CORRECTING("correcting"),
     CLOSED("closed", dataEditable = false),
     ABANDONED("abandoned", dataEditable = false),
@@ -28,7 +33,8 @@ enum class CaseStatus(
 /**
  * The transition table, in four layers, all unit-tested:
  * - [ALLOWED]: the whole machine, including the target machine of phase N;
- * - [VIA_ENDPOINT]: what `POST /v1/cases/{id}/transitions` may do today (a subset of [ALLOWED]);
+ * - [VIA_ENDPOINT]: what `POST /v1/cases/{id}/transitions` may do today (a subset of [ALLOWED]; PV20 adds the
+ *   self-reported `prepared`/`approved` to `filed`);
  * - [DROPS_ON_CHANGE]: statuses a data write sends back to `in_progress` (each is an [ALLOWED] transition);
  * - [permissionFor]: the permission a move needs on top of `case.write` (PV11: who sends, approves, submits).
  */
@@ -46,9 +52,10 @@ object CaseTransitions {
             CaseStatus.IN_PROGRESS to setOf(CaseStatus.READY_FOR_REVIEW, CaseStatus.ABANDONED),
             CaseStatus.READY_FOR_REVIEW to
                 setOf(CaseStatus.PREPARED, CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
-            CaseStatus.PREPARED to setOf(CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
+            CaseStatus.PREPARED to
+                setOf(CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.FILED, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
             CaseStatus.AWAITING_CLIENT_APPROVAL to setOf(CaseStatus.APPROVED, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
-            CaseStatus.APPROVED to setOf(CaseStatus.FILING, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
+            CaseStatus.APPROVED to setOf(CaseStatus.FILING, CaseStatus.FILED, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
             CaseStatus.FILING to setOf(CaseStatus.FILED),
             CaseStatus.FILED to setOf(CaseStatus.CLOSED, CaseStatus.CORRECTING),
             CaseStatus.CORRECTING to setOf(CaseStatus.FILED),
@@ -60,16 +67,17 @@ object CaseTransitions {
         mapOf(
             CaseStatus.IN_PROGRESS to setOf(CaseStatus.READY_FOR_REVIEW, CaseStatus.ABANDONED),
             CaseStatus.READY_FOR_REVIEW to setOf(CaseStatus.PREPARED, CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.ABANDONED),
-            CaseStatus.PREPARED to setOf(CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.ABANDONED),
+            CaseStatus.PREPARED to setOf(CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.FILED, CaseStatus.ABANDONED),
             CaseStatus.AWAITING_CLIENT_APPROVAL to setOf(CaseStatus.APPROVED, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
-            CaseStatus.APPROVED to setOf(CaseStatus.ABANDONED),
+            CaseStatus.APPROVED to setOf(CaseStatus.FILED, CaseStatus.ABANDONED),
         )
 
     /**
      * Moves that need more than `case.write`, by target status (a send-back is the one move keyed by its source too):
      * sending to the client is preparing (`filing.prepare`, held by a delegate with `filing:prepare`); approving and
      * sending back are the client's answer (`filing.approve`, in person); abandoning is `case.manage` (in person); the
-     * moves into filing are submitting (`filing.submit`, in person; no endpoint reaches them yet).
+     * moves into filing are submitting (`filing.submit`, in person). PV20: the taxpayer marks a prepared or approved return
+     * filed after filing it with the NRA themselves (there is no NRA API); `filing` stays unreached.
      */
     private val NEEDS: Map<CaseStatus, Permission> =
         mapOf(

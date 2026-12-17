@@ -127,12 +127,14 @@ class CaseTransitionTableTest {
                 "ready_for_review" to "in_progress",
                 "ready_for_review" to "abandoned",
                 "prepared" to "awaiting_client_approval",
+                "prepared" to "filed",
                 "prepared" to "in_progress",
                 "prepared" to "abandoned",
                 "awaiting_client_approval" to "approved",
                 "awaiting_client_approval" to "in_progress",
                 "awaiting_client_approval" to "abandoned",
                 "approved" to "filing",
+                "approved" to "filed",
                 "approved" to "in_progress",
                 "approved" to "abandoned",
                 "filing" to "filed",
@@ -148,7 +150,7 @@ class CaseTransitionTableTest {
             CaseStatus.entries.flatMap { from -> CaseStatus.entries.map { to -> from to to } }.filterNot { (from, to) ->
                 to in CaseTransitions.ALLOWED.getValue(from)
             }
-        refused.size shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 19
+        refused.size shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 21
         refused.none { (from, to) -> CaseTransitions.isAllowed(from, to) } shouldBe true
         CaseStatus.entries.none { CaseTransitions.isAllowed(it, it) } shouldBe true
         CaseTransitions.ALLOWED.getValue(CaseStatus.CLOSED) shouldBe emptySet()
@@ -225,7 +227,7 @@ class StatusMachineTest : StatusTestBase() {
                 refused++
             }
         }
-        refused shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 11
+        refused shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 13
     }
 
     @Test

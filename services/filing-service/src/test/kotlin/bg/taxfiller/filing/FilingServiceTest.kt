@@ -323,6 +323,20 @@ class FilingTestBeans {
     @Bean
     @Primary
     fun fakeEngine(): FakeEngine = FakeEngine()
+
+    @Bean
+    @Primary
+    fun fakeCorrectionWindows(): FakeCorrectionWindows = FakeCorrectionWindows()
+}
+
+/** Stands in for tax-engine's correction window (PV20); null = the pack could not be read. */
+class FakeCorrectionWindows : bg.taxfiller.filing.model.CorrectionWindowSource {
+    @Volatile var window: bg.taxfiller.filing.model.CorrectionWindow? = null
+
+    override fun windowOf(
+        taxYear: Int,
+        bearerToken: String,
+    ): bg.taxfiller.filing.model.CorrectionWindow? = window
 }
 
 @SpringBootTest(properties = ["taxfiller.filing.consumer-enabled=false"])

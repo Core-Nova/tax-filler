@@ -60,6 +60,9 @@ class HttpFilingClientTest {
         case.version shouldBe 7
         case.taxYear shouldBe 2026
         case.currency shouldBe "EUR"
+        case.corrective shouldBe false
+        body = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":1,"kind":"corrective"}"""
+        client().case(caseId, "tok").corrective shouldBe true
 
         body = """{"case":{},"currency":"EUR","missing":[{"kind":"QUESTION","key":"Q1"},{"kind":"DETAIL","key":"iban"}]}"""
         client().missingCount(caseId, "tok") shouldBe 2

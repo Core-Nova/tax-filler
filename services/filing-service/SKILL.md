@@ -106,8 +106,9 @@ The diagram is the target machine; "Enforced today" below says what exists.
 ```
 draft → in_progress → ready_for_review → (awaiting_client_approval →) approved
       → filing → filed → closed
+prepared | approved → filed            (PV20: "I have filed it", the taxpayer in person)
 any pre-filed state → abandoned
-filed → correcting → filed
+filed → correcting → filed            (not used: a correction is a new case, see "Corrective returns")
 ```
 
 - `awaiting_client_approval` is meant for a return an accountant prepared ("send to the client"); since PV11 the
@@ -126,9 +127,9 @@ filed → correcting → filed
 ### Enforced today (I12)
 
 - Statuses (`CaseStatus`, migration V7 widened the check constraint; old rows keep their values):
-  `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval`, `approved` (PV11) and `abandoned` are
-  **reachable**; `filing`, `filed`, `correcting`, `closed` are defined with their transitions but **no endpoint reaches
-  them yet** (phase N).
+  `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval`, `approved` (PV11), `filed` (PV20) and
+  `abandoned` are **reachable**; `filing`, `correcting`, `closed` are defined with their transitions but **no endpoint
+  reaches them yet** (phase N).
 - `CaseTransitions` holds four tables, all unit-tested: `ALLOWED` (the whole machine), `VIA_ENDPOINT` (what the
   endpoint may do), `DROPS_ON_CHANGE` and `permissionFor` (what a move needs besides `case.write`). Everything outside
   the endpoint table is 409 `illegal_transition` with `detail` `from=<status> to=<status>`, a move to the status the
@@ -146,8 +147,10 @@ filed → correcting → filed
     or a log. The extra permissions are decided on resource type `case.status` (`CaseAccessService.requireStatusChange`);
   - `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` or `approved` to `abandoned`: the taxpayer
     in person only (`case.manage`, in-person; delegate: 403 `owner_in_person_required`). `abandoned` is terminal.
-  - The moves into `filing` and `filed` will need `filing.submit` in person (`permissionFor`); no endpoint reaches them
-    yet, and submission-service only prepares (see its SKILL.md), so nothing marks a case filed today.
+  - **`prepared` or `approved` to `filed` (PV20, "I have filed it"):** the taxpayer says they filed the return with the
+    NRA themselves (submission-service only prepares). `filing.submit` in person (delegate: 403
+    `owner_in_person_required`) and a stored computation for the case version (409 `computation_missing`); sets
+    `tax_case.filed_by`/`filed_at` (V21, served as `Case.filedBy`, `filedAt`). The move into `filing` is still unreached.
   - Authorization: `case.write` on resource type `case.status` (owner, or a delegate with `case:write` for that year; the
     data lock does not apply to a status change). An unknown status is 400 `unknown_status`.
 - **A transition does not bump the case `version`.** The version pins the case data (answers, items, details); the status is
@@ -166,6 +169,38 @@ filed → correcting → filed
   until approved again). Before PV11 `approved` was locked, which contradicted the drop rule.
 - The only explicit move back to `in_progress` is the client's send-back; otherwise the drop does that.
 - Note for the target machine (phase N): filing starts from `approved`.
+
+### Freeze of a filed return (PV20)
+
+A `filed` case is frozen: every data write is 403 `case_locked` (the lock above), every status move from it is 409
+`illegal_transition`, and reads change nothing: the interview read does not tidy (no obsolete marks, no pack version
+or outcome update; `ReadOnlyCallers.isFrozen`), and `GET .../computation` and `.../missing` compute but do not store.
+Its answers, details, document values, stored computation, history and preparations (with the PDF) stay readable.
+Test: `CorrectionTest`.
+
+### Corrective returns (PV20, V21)
+
+- A correction is a **new `tax_case` row**: `kind` `corrective` (else `original`), `original_case_id` and
+  `original_version` = the case it corrects and that case's version. The corrected case stays `filed`. The unique
+  `(taxpayer_id, tax_year)` constraint is replaced by the partial index `tax_case_one_original` (originals only);
+  `tax_case_one_open_correction` allows one correction per corrected case that is not `filed`, `closed` or `abandoned`.
+- `POST /v1/cases/{id}/corrections` (`filing.prepare` on resource type `case.status`, so the filed case's lock does not
+  apply; owner, or a delegate with `filing:prepare` for that year) → 201 the new case. Refused with 409
+  `case_not_filed`, `correction_already_open` or `not_latest_return` (only the newest return of the year can be
+  corrected, so a filed correction is corrected by the next one). In one transaction (`CorrectionPrefill`): version 1,
+  history `correction_started` (subject = the corrected case id), the answers in force, the details (opened and sealed
+  again for the new case id) and the stored document values; not copied: computations, pending scans or proposals,
+  document requests, approval marks. Event `case.created` as for any case; the log holds ids only.
+- **The case of the year** (`POST /v1/cases`, `CaseRepository.currentOf`): the newest correction that is not abandoned,
+  else the original, so the existing client flow continues on the correction. `GET /v1/cases` lists newest first per
+  year.
+- `GET /v1/cases/{id}/correction` (`case.read`, no-store) → `CorrectionState`: the link, `openCorrectionId`, `canStart`
+  and `blockedBy`, and the deadline `phase` from the rule pack (`client/TaxEngineCorrectionWindows` reads tax-engine's
+  `GET /v1/{year}/deadlines` `corrections` with the caller's token; `taxfiller.filing.correction-rule-key`):
+  `replaces_original` until the filing deadline, `one_correction` until the correction limit, `nra_procedure` after it,
+  `unknown` when the engine does not answer. **The phase never refuses**; `noticeRequired` (every phase but
+  `replaces_original`) makes the client show "check the deadline with the NRA". The dates are `[verify deadline]` in
+  the pack. No date is in this service.
 
 ### Outbox and events (I15)
 

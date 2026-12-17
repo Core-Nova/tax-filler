@@ -39,6 +39,19 @@ data class Obligation(
     val deadlines: List<String>,
 )
 
+/**
+ * How long a filed return may be corrected (PV20, `corrections` in `deadlines.yaml`): [returnRule] names the yearly
+ * deadline of the return (until then a new full return replaces the filed one); [correctionDue] is the last day of the
+ * one correction allowed after it; later only the NRA's own correction procedure is left. [verify]: not checked against
+ * the primary source.
+ */
+data class CorrectionRule(
+    val returnRule: String,
+    val correctionDue: DueRule,
+    val legalRef: String,
+    val verify: Boolean = true,
+)
+
 /** Amounts of a fine as the skills give them in another currency, before conversion. */
 data class ConvertedFrom(
     val currency: String,
@@ -68,6 +81,7 @@ data class DeadlinePack(
     val deadlines: List<DeadlineRule>,
     val obligations: List<Obligation>,
     val penalties: List<PenaltyRange> = emptyList(),
+    val corrections: List<CorrectionRule> = emptyList(),
 ) {
     init {
         require(deadlines.isNotEmpty()) { "deadlines.yaml lists no deadlines" }
@@ -82,6 +96,8 @@ data class DeadlinePack(
         deadlines.forEach { require(it.key in used) { "deadline ${it.key} is in no obligation, so nothing would make it" } }
         penalties.forEach { checkPenalty(it) }
         DeadlineCalendar.occurrences(this)
+        requireUnique("correction", corrections.map { it.returnRule })
+        corrections.forEach { checkCorrection(it) }
     }
 
     /** Service keys whose obligations bring [deadlineKey], in file order. */
@@ -127,6 +143,19 @@ data class DeadlinePack(
         }
         require(obligation.deadlines.isNotEmpty()) { "obligation $name lists no deadlines" }
         obligation.deadlines.forEach { require(it in deadlineKeys) { "obligation $name: unknown deadline '$it'" } }
+    }
+
+    /** A correction window belongs to a yearly return and ends after that return's own deadline. */
+    private fun checkCorrection(correction: CorrectionRule) {
+        val name = correction.returnRule
+        val rule = deadlines.firstOrNull { it.key == name } ?: throw IllegalArgumentException("correction: unknown deadline '$name'")
+        require(rule.period == YEAR) { "correction $name: only a yearly return can be corrected" }
+        require(correction.legalRef.isNotBlank()) { "correction $name needs a legalRef" }
+        require(correction.correctionDue.monthsAfterPeriod in 0..MAX_MONTHS_AFTER) {
+            "correction $name: monthsAfterPeriod must be 0 to $MAX_MONTHS_AFTER"
+        }
+        val window = DeadlineCalendar.correctionWindow(rule, correction, taxYear)
+        require(window.correctionLimit.isAfter(window.filingDeadline)) { "correction $name: the limit must be after the return's deadline" }
     }
 
     private fun checkPenalty(penalty: PenaltyRange) {

@@ -45,6 +45,8 @@ data class FilingCase(
     val status: String,
     val version: Int,
     val taxpayerId: UUID? = null,
+    /** A corrective return (filing-service `kind: corrective`, PV20): the PDF marks it in the box at the top. */
+    val corrective: Boolean = false,
 )
 
 /** filing-service's `GET /v1/cases/{id}/computation`: tax-engine's computation for one case version. */

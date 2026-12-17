@@ -321,6 +321,16 @@ Upload (opens the capture sheet for that kind) and "I don't have this" (`dismiss
 again after every documents refresh, so a received item disappears. Text in `i18n/documentRequestMessages.ts`. Test:
 `test/documentRequests.test.tsx`.
 
+**Corrective returns (PV20).** `features/corrections`, shown first on the review by `CorrectionSection`
+(`ReviewView` `correction`; `model/correction.ts` `panelOf` decides): on a `prepared` or `approved` return with a
+preparation, "I have filed this return" asks once more, then `POST .../mark-filed` with the version on screen and the
+review reloads; on a `filed` return (no prepare button: it is frozen) "Correct this return" (`POST .../corrections`,
+then the questions open on the new case, which is now the case of the year) or "Continue the correction" when one is
+open; on a corrective return a banner with "See the filed return" (`/review?case=<original>`; `useCaseData` takes the
+fixed id). When the server's `noticeRequired` is true the panel says "check with the NRA" and shows the rule pack's two
+dates (`[verify deadline]`, labelled "to be verified"); a correction is never refused for its date. Text in
+`i18n/correctionMessages.ts`. Test: `test/corrections.test.tsx`.
+
 **History of changes (PV19).** Route `/history`, `features/history`, opened from the review ("История на промените ›",
 `ReviewView` `onHistory`). The timeline grouped by case version, newest first, with the start (version 0): each change's
 kind, status, time and role (taxpayer, accountant, support, automatic; never a name). Tapping versions picks two (a

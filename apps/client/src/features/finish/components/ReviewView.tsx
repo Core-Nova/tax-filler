@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { SummaryCard } from '../../../components/SummaryCard';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
@@ -33,6 +33,8 @@ export interface ReviewViewProps {
   onOpenPrepared: () => void;
   /** Opens the history of changes (PV19); no link when absent. */
   onHistory?: (() => void) | undefined;
+  /** The correction panel (PV20): mark filed, correct a filed return, or a correction's banner; shown first. */
+  correction?: ReactNode;
   onHome: () => void;
   /** Window width; read from the device when not given (tests give it). */
   width?: number;
@@ -196,6 +198,7 @@ function Notices({ props }: { props: ReviewViewProps }) {
   const { review } = props;
   return (
     <>
+      {props.correction ?? null}
       {review.missingCount > 0 ? (
         <LinkButton
           testID="review-missing"
@@ -330,6 +333,8 @@ function ErrorLine({ error }: { error?: string | undefined }) {
 
 function PrepareButton({ props }: { props: ReviewViewProps }) {
   const { t } = useI18n();
+  // a filed return is frozen: nothing to prepare (PV20)
+  if (props.review.case.status === 'filed') return null;
   if (props.onApprove && props.review.case.status === 'awaiting_client_approval') {
     return (
       <PrimaryButton

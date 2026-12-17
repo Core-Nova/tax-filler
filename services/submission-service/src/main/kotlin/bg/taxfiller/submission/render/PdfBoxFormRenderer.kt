@@ -75,6 +75,13 @@ class PdfBoxFormRenderer(
             "Годишна данъчна декларация по чл. 50 ЗДДФЛ — ${p.taxYear}",
             "Annual tax return under Art. 50 of the Personal Income Tax Act — ${p.taxYear}",
         )
+        if (p.snapshot["corrective"]?.asBoolean() == true) {
+            // the form marks a correction in the box at the top of the first page; the label's exact wording is [verify]
+            writer.note(
+                "Коригираща декларация (полето в началото на първа страница) / " +
+                    "Corrective return (the box at the top of the first page) [verify]",
+            )
+        }
         writer.meta("Данъчна година / Tax year: ${p.taxYear}     Валута / Currency: ${p.currency}")
         writer.meta("Версия на правилата / Rule pack: ${p.rulePackVersion}     Версия на случая / Case version: ${p.caseVersion}")
         writer.meta("Подготвено на / Prepared at: ${STAMP.format(p.createdAt.atOffset(ZoneOffset.UTC))} UTC")

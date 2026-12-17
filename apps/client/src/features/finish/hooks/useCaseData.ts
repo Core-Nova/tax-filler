@@ -13,15 +13,17 @@ export function codeOf(e: unknown): string {
 /**
  * Loads one screen's data for the return of the tax year (creating the case on first use) and
  * loads it again when the person comes back from another screen. Signed-out visitors go home.
+ * [fixedCaseId] opens that case instead (PV20: the filed return a correction links to).
  */
 export function useCaseData<T>(
   fetcher: (api: Api, caseId: string) => Promise<T>,
   refetchOnFocus: boolean,
+  fixedCaseId?: string,
 ) {
   const { api, state } = useAuth();
   const router = useRouter();
   const [load, setLoad] = useState<Load<T>>({ status: 'loading' });
-  const caseId = useRef<string | undefined>(undefined);
+  const caseId = useRef<string | undefined>(fixedCaseId);
 
   const reload = useCallback(
     async (silent = false) => {

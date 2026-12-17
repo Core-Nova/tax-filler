@@ -4,6 +4,15 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.0.14
+
+- `deadlines.yaml` gains `corrections` (PV20): the correction window of the annual return under чл. 50 ЗДДФЛ. Until
+  the return's deadline (30 April of the next year) a new full return replaces the filed one; until 30 September of
+  the next year one correction is allowed (чл. 53, ал. 2); after that only the NRA's procedure (ДОПК чл. 103-104).
+  Served as `corrections` of `GET /v1/2026/deadlines`; read by filing-service for the notice on a corrective return.
+  **`verify: true` [verify deadline]**: from the tax-law skill and the NRA handbook, not from the act. No question,
+  number, form row or golden result changed; the version moves because the pack checksum changes.
+
 ## 2026.0.13
 
 - New pack file `deadlines.yaml` (AX11): the filing deadlines of a firm's clients (`deadlines`: monthly VAT return,

@@ -50,6 +50,19 @@ data class PenaltyItem(
 )
 
 /**
+ * How long a filed return of the year may be corrected (PV20): until [filingDeadline] a new full return replaces it;
+ * until [correctionLimit] one correction is allowed; after that only the NRA's correction procedure. Statutory dates.
+ */
+data class CorrectionItem(
+    val returnRule: String,
+    val period: String,
+    val filingDeadline: LocalDate,
+    val correctionLimit: LocalDate,
+    val legalRef: String,
+    val verify: Boolean,
+)
+
+/**
  * Answer of `GET /v1/{year}/deadlines`: the `deadlines.yaml` of the year's rule pack, its deadlines expanded into one
  * per period. [nonWorkingDaysApplied] is false: dates are not moved off weekends or holidays.
  */
@@ -62,4 +75,5 @@ data class DeadlinesResponse(
     val deadlines: List<DeadlineItem>,
     val obligations: List<ObligationItem>,
     val penalties: List<PenaltyItem>,
+    val corrections: List<CorrectionItem> = emptyList(),
 )

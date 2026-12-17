@@ -14,6 +14,18 @@ data class DeadlineOccurrence(
     val due: LocalDate,
 )
 
+/**
+ * The correction window of a yearly return for [taxYear] (PV20): until [filingDeadline] a new full return replaces the
+ * filed one; until [correctionLimit] one correction is allowed; after it only the NRA's procedure. Statutory dates, not
+ * moved off weekends or holidays.
+ */
+data class CorrectionWindow(
+    val correction: CorrectionRule,
+    val period: String,
+    val filingDeadline: LocalDate,
+    val correctionLimit: LocalDate,
+)
+
 /** Expands the rules of a [DeadlinePack] into the deadlines of its tax year. No clock: the year is the pack's. */
 object DeadlineCalendar {
     private const val MONTHS = 12
@@ -45,6 +57,21 @@ object DeadlineCalendar {
         val month = lastMonth.plusMonths(rule.due.monthsAfterPeriod.toLong())
         if (rule.due.day == DeadlinePack.LAST) return month.atEndOfMonth()
         return DeadlinePack.dateOf(rule) { month.atDay(rule.due.day.toInt()) }
+    }
+
+    /** The correction windows of the pack's year, in file order. */
+    fun correctionWindows(pack: DeadlinePack): List<CorrectionWindow> =
+        pack.corrections.map { c -> correctionWindow(pack.deadlines.first { it.key == c.returnRule }, c, pack.taxYear) }
+
+    /** The window of [correction] for the yearly return [rule] of [taxYear]. */
+    fun correctionWindow(
+        rule: DeadlineRule,
+        correction: CorrectionRule,
+        taxYear: Int,
+    ): CorrectionWindow {
+        val yearEnd = YearMonth.of(taxYear, MONTHS)
+        val limitRule = rule.copy(due = correction.correctionDue)
+        return CorrectionWindow(correction, taxYear.toString(), dueFor(rule, yearEnd), dueFor(limitRule, yearEnd))
     }
 
     private fun occurrence(

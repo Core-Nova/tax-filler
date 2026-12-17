@@ -212,6 +212,9 @@ class FakeFilingClient : FilingClient {
 
         /** True: answer the case without `taxpayerId`, as a filing-service from before PV06 did. */
         var anonymous: Boolean = false
+
+        /** True: the case is a corrective return (PV20). */
+        var corrective: Boolean = false
     }
 
     private val json = ObjectMapper()
@@ -245,7 +248,7 @@ class FakeFilingClient : FilingClient {
     ): FilingCase {
         val state = visible(caseId, bearerToken)
         val owner = if (state.anonymous) null else UUID.fromString(state.owner)
-        return FilingCase(caseId, state.taxYear, state.currency, "in_progress", state.version, owner)
+        return FilingCase(caseId, state.taxYear, state.currency, "in_progress", state.version, owner, state.corrective)
     }
 
     override fun missingCount(

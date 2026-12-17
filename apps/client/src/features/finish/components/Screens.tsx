@@ -1,7 +1,8 @@
-import { type Href, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { useAuth, useI18n } from '../../../providers';
+import { CorrectionSection } from '../../corrections/components/CorrectionSection';
 import { fetchDetails, fetchMissing, fetchReview, nextAfter } from '../api/loaders';
 import { runApprove, runPrepare } from '../api/prepare';
 import { useCaseData } from '../hooks/useCaseData';
@@ -114,7 +115,9 @@ export function ReviewScreen() {
   const { api } = useAuth();
   const { errorText } = useI18n();
   const { home, open } = useGo();
-  const { load, reload } = useCaseData(fetchReview, true);
+  // `case`: a given return instead of the year's current one (PV20, the filed return a correction links to)
+  const params = useLocalSearchParams<{ case?: string }>();
+  const { load, reload } = useCaseData(fetchReview, true, params.case);
   const [ticked, setTicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -163,6 +166,17 @@ export function ReviewScreen() {
       onApprove={() => void onApprove()}
       onFinish={() => open('/finish')}
       onHistory={() => open('/history')}
+      correction={
+        <CorrectionSection
+          api={api}
+          theCase={review.case}
+          hasPreparation={Boolean(review.preparation)}
+          onStarted={() => open('/interview')}
+          onChanged={() => void reload(true)}
+          onContinue={() => open('/interview')}
+          onOpenOriginal={(id) => open(`/review?case=${id}`)}
+        />
+      }
       onOpenPrepared={() =>
         review.preparation &&
         open(`/prepared?case=${review.case.id}&preparation=${review.preparation.id}`)
