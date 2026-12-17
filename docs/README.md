@@ -111,6 +111,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Release digest pins (prod)](../deploy/k8s/releases/README.md)
 - [Kyverno admission policies (Y11)](../deploy/platform/kyverno/README.md)
 - [Monitoring: Prometheus, Grafana, dashboards, alerts (Y12)](../deploy/platform/monitoring/README.md)
+- [CloudNativePG: prod database cluster, WAL archive, nightly backups (Y09)](../deploy/platform/cnpg/README.md)
 - [Milestone 2 check: employee journey on phone and desktop (J19)](testing/milestone-2-check.md)
 
 ## Skills
@@ -128,4 +129,5 @@ Tax law, one folder per country ([layout](../skills/tax-law/README.md); engineer
 [identifiers](../skills/tax-law/bg/identifiers-and-validation/SKILL.md) ·
 [deadlines and penalties](../skills/tax-law/bg/deadlines-and-penalties/SKILL.md) ·
 [NRA filing channels](../skills/tax-law/bg/nra-filing-channels/SKILL.md) ·
-[social security](../skills/tax-law/bg/social-security-self-insured/SKILL.md)
+[social security](../skills/tax-law/bg/social-security-self-insured/SKILL.md) ·
+[accountant workflows](../skills/tax-law/bg/accountant-workflows/SKILL.md)

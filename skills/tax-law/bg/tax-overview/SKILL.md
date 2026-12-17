@@ -50,6 +50,7 @@ the closest Bulgarian equivalent to the German refund case.
 | How a return reaches the NRA | `bg-nra-filing-channels` |
 | Contributions for the self-insured | `bg-social-security-self-insured` |
 | EGN, EIK, IBAN checksums | `bg-identifiers-and-validation` |
+| What an accounting practice does for clients (VAT, payroll, ГФО, corporate tax, NSI, Intrastat), its calendar and firm roles | `bg-accountant-workflows` ([SKILL](../accountant-workflows/SKILL.md)) |
 
 ## Rules for anyone encoding tax logic
 

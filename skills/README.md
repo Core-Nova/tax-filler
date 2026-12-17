@@ -24,5 +24,6 @@ Layout and the move to one folder per country: [tax-law/README.md](tax-law/READM
 - [bg-deadlines-and-penalties](tax-law/bg/deadlines-and-penalties/SKILL.md)
 - [bg-nra-filing-channels](tax-law/bg/nra-filing-channels/SKILL.md)
 - [bg-social-security-self-insured](tax-law/bg/social-security-self-insured/SKILL.md)
+- [bg-accountant-workflows](tax-law/bg/accountant-workflows/SKILL.md): a practice's services, compliance calendar, firm roles
 
 Index of every document: [docs/README.md](../docs/README.md).
