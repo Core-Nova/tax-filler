@@ -1,8 +1,11 @@
 package bg.taxfiller.identity
 
+import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
+import org.springframework.security.crypto.password.PasswordEncoder
 import java.sql.DriverManager
 import java.time.Clock
 import java.time.Duration
@@ -11,6 +14,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up`, each JVM in its own throwaway
@@ -273,7 +277,31 @@ class MutableClock(
     }
 }
 
+/** The application's password encoder, counting its password checks (each one an Argon2 run): sign-in timing tests read it. */
+class CountingPasswordEncoder(
+    private val delegate: PasswordEncoder,
+) : PasswordEncoder by delegate {
+    val checks = AtomicInteger()
+
+    override fun matches(
+        rawPassword: CharSequence?,
+        encodedPassword: String?,
+    ): Boolean {
+        checks.incrementAndGet()
+        return delegate.matches(rawPassword, encodedPassword)
+    }
+}
+
+/** Wraps the `passwordEncoder` bean in a [CountingPasswordEncoder]; imported, not a `@Bean` method, as post-processors should be. */
+class CountingPasswordEncoderInstaller : BeanPostProcessor {
+    override fun postProcessAfterInitialization(
+        bean: Any,
+        beanName: String,
+    ): Any = if (beanName == "passwordEncoder" && bean is PasswordEncoder) CountingPasswordEncoder(bean) else bean
+}
+
 @TestConfiguration
+@Import(CountingPasswordEncoderInstaller::class)
 class TestBeans {
     @Bean
     @Primary

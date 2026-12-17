@@ -12,6 +12,8 @@ test('sign up, confirm by mail, sign in, sign out, and the next sign in asks for
   await page.getByRole('link', { name: 'Създай профил' }).click();
   await page.getByRole('textbox', { name: 'Имейл' }).fill(email);
   await page.getByRole('textbox', { name: 'Парола' }).fill(PASSWORD);
+  // D15: the terms are accepted with the account; the button stays disabled until the box is ticked
+  await page.getByRole('checkbox', { name: /^Приемам общите условия/ }).click();
   await page.getByRole('button', { name: 'Създай профил' }).click();
   await expect(page.getByRole('heading', { name: 'Провери имейла си' })).toBeVisible();
 

@@ -509,9 +509,16 @@ the grace window covers the replay.
   handles `POST /login` and `POST /logout` (`formLogin().loginPage("/login")`). Field names `username` and `password` and the form submit
   button are used by `packages/e2e`: do not rename them.
 - **Language**: `?lang=bg|en` (kept in the session), else Accept-Language, else `taxfiller.identity.default-locale` (`bg`). Tone: "ти".
-- **Failures**: `LoginFailureRedirect` sends to `/login?error` (wrong credentials or unknown address), `?error=locked` or `?error=unverified`.
-  The lock and unverified checks run before the password check, so their messages are worded to fit an unknown address too ("the email or
-  the password is not right, or ..."): no page confirms that an address has an account.
+- **Failures**: `LoginFailureRedirect` sends a wrong password, an unknown address and a locked account alike to `/login?error`, one
+  sentence that also names a possible 15-minute lock ("the email or the password is not right, or the account is paused ..."): no page
+  confirms that an address has an account, and a right guess during a lock looks like a wrong one. The account state is checked only
+  after the password (`passwordSignIn`, `AccountStateAfterPassword`), so every attempt costs one Argon2 check (an unknown address one
+  against Spring's dummy hash, an account without a password one against a random hash) and `?error=unverified` ("not confirmed yet")
+  is shown only to someone who typed the right password. `?error=locked` (still sent by a Google sign-in of a locked account) shows
+  the same sentence.
+- **Lockout counter**: `LoginAttemptListener` counts wrong passwords of the form (not while locked) and wrong deletion confirmations
+  (`failed_logins`); five lock the account for 15 minutes. Only an accepted form password clears it (and a password reset): the
+  `AuthenticationSuccessEvent` of a bearer-token call, a client authentication or a Google sign-in leaves it alone.
 - **Links**: "Забравена парола?" and "Създай акаунт" go to `${PUBLIC_BASE_URL}/forgot-password` and `/sign-up` (the setting the mails use).
 - **Styles and font under the CSP**: one stylesheet `/assets/identity.css` (classpath `assets/`, `spring.mvc.static-path-pattern=/assets/**`,
   `Cache-Control: max-age=3600, public, must-revalidate` plus Last-Modified), allowed by `default-src self`; no inline style, script or

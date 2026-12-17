@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
@@ -22,6 +23,8 @@ class LoginPagesTest : IdentityTestBase() {
     @Autowired lateinit var enrolment: TotpEnrolmentService
 
     @Autowired lateinit var secondFactor: SecondFactorService
+
+    @Autowired lateinit var encoder: PasswordEncoder
 
     private fun page(
         path: String,
@@ -122,32 +125,70 @@ class LoginPagesTest : IdentityTestBase() {
         signIn(newEmail(), "not the password") shouldBe "/login?error"
         val html = page("/login?error")
         html shouldContain "role=\"alert\""
-        html shouldContain "Имейлът или паролата не са верни."
+        html shouldContain CREDENTIALS_BG
         html shouldContain "aria-invalid=\"true\""
-        html shouldNotContain "заключен"
-        page("/login?error", acceptLanguage = "en") shouldContain "The email or the password is not right."
-        // a hand-made value shows the plain message and nothing else
-        page("/login?error=whatever") shouldContain "Имейлът или паролата не са верни."
+        page("/login?error", acceptLanguage = "en") shouldContain "The email or the password is not right, or the account is paused"
+        // a hand-made value shows the same message and nothing else
+        page("/login?error=whatever") shouldContain CREDENTIALS_BG
     }
 
     @Test
-    fun `a locked account and an unverified one get their own pages that still fit an unknown address`() {
+    fun `a locked account is answered exactly like an unknown address, even with the right password`() {
         val (_, locked) = createUser()
         repeat(LoginAttemptListener.MAX_FAILURES) { signIn(locked, "wrong $it") shouldBe "/login?error" }
-        signIn(locked) shouldBe "/login?error=locked"
-        val lockedHtml = page("/login?error=locked")
-        lockedHtml shouldContain "role=\"alert\""
-        lockedHtml shouldContain "15 минути"
-        lockedHtml shouldContain "Имейлът или паролата не са верни"
+        val unknown = newEmail()
+        listOf(signIn(locked), signIn(locked, "wrong again"), signIn(unknown), signIn(unknown, "wrong again"))
+            .forEach { it shouldBe "/login?error" }
+        // the lock is real: it is set, and the right password above did not clear it
+        jdbc
+            .sql("select locked_until is not null and locked_until > now() from app_user where email = ?")
+            .param(locked)
+            .query(Boolean::class.java)
+            .single() shouldBe true
+        val html = page("/login?error")
+        html shouldContain "15 минути"
+        html shouldContain CREDENTIALS_BG
+        // the old lock link, still used by a Google sign-in of a locked account, shows the very same sentence
+        page("/login?error=locked") shouldContain CREDENTIALS_BG
+    }
 
-        val unverified = newEmail()
-        mvc.post("/v1/users") {
-            contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(mapOf("email" to unverified, "password" to PASSWORD))
+    @Test
+    fun `every kind of address costs one password check, so timing does not tell them apart`() {
+        val (_, plain) = createUser()
+        val (_, locked) = createUser()
+        repeat(LoginAttemptListener.MAX_FAILURES) { signIn(locked, "wrong $it") }
+        val (googleOnlyId, googleOnly) = createUser()
+        jdbc.sql("update app_user set password_hash = ? where id = ?").params(NO_PASSWORD, googleOnlyId).update()
+        val unverified = registeredOnly()
+        val checks = (encoder as CountingPasswordEncoder).checks
+        listOf(plain, locked, googleOnly, unverified, newEmail()).forEach { address ->
+            val before = checks.get()
+            signIn(address, "not the password") shouldBe "/login?error"
+            checks.get() - before shouldBe 1
         }
+        // the locked account with its right password too: checked, then refused like the rest
+        val before = checks.get()
+        signIn(locked) shouldBe "/login?error"
+        checks.get() - before shouldBe 1
+    }
+
+    @Test
+    fun `an unverified address is only named to someone who typed its password`() {
+        val unverified = registeredOnly()
+        signIn(unverified, "not the password") shouldBe "/login?error"
         signIn(unverified) shouldBe "/login?error=unverified"
         page("/login?error=unverified") shouldContain "още не е потвърден"
         page("/login?error=unverified", acceptLanguage = "en") shouldContain "not confirmed yet"
+    }
+
+    /** An account registered but never verified. */
+    private fun registeredOnly(): String {
+        val email = newEmail()
+        mvc.post("/v1/users") {
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
+        }
+        return email
     }
 
     @Test
@@ -228,3 +269,6 @@ class LoginPagesTest : IdentityTestBase() {
         page("/login/otp?lang=en", session = session) shouldContain "Two-step verification"
     }
 }
+
+private const val CREDENTIALS_BG =
+    "Имейлът или паролата не са верни, или акаунтът е заключен за малко след много опити. Опитай пак след 15 минути или смени паролата."

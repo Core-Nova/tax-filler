@@ -313,6 +313,43 @@ class IdentityServiceTest {
     }
 
     @Test
+    fun `calls with the owner's bearer token neither lift the lock nor reset the count`() {
+        val email = registerAndVerify()
+        val pkce = pkce()
+        val access =
+            json
+                .readTree(exchange(authorize(email, pkce)!!, pkce.verifier).andReturn().response.contentAsString)["access_token"]
+                .asText()
+        val tokenCall = { mvc.get("/v1/users/me") { header("Authorization", "Bearer $access") }.andExpect { status { isOk() } } }
+        // four wrong guesses with token calls in between still add up to the lock on the fifth
+        repeat(4) {
+            authorize(email, pkce(), password = "wrong password $it") shouldBe null
+            tokenCall()
+        }
+        authorize(email, pkce(), password = "wrong password 4") shouldBe null
+        // and a token call after the lock leaves it in place
+        tokenCall()
+        authorize(email, pkce()) shouldBe null
+        jdbc
+            .sql("select failed_logins from app_user where email = ?")
+            .param(email)
+            .query(Int::class.java)
+            .single() shouldBe 5
+    }
+
+    @Test
+    fun `a password sign-in clears the count of earlier wrong guesses`() {
+        val email = registerAndVerify()
+        repeat(4) { authorize(email, pkce(), password = "wrong password $it") shouldBe null }
+        authorize(email, pkce()) shouldNotBe null
+        jdbc
+            .sql("select failed_logins from app_user where email = ?")
+            .param(email)
+            .query(Int::class.java)
+            .single() shouldBe 0
+    }
+
+    @Test
     fun `account endpoints need a token and discovery is public`() {
         mvc.get("/v1/users/me").andExpect { status { isUnauthorized() } }
         mvc.get("/v1/users/me") { accept = MediaType.APPLICATION_JSON }.andExpect { status { isUnauthorized() } }

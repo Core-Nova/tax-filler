@@ -11,7 +11,9 @@ enum class LoginError(
     val message: Msg,
 ) {
     CREDENTIALS("", Msg.LOGIN_ERROR_CREDENTIALS),
-    LOCKED("locked", Msg.LOGIN_ERROR_LOCKED),
+
+    // no longer sent by the sign-in form (a lock reads like a wrong password); a Google sign-in of a locked account still comes here
+    LOCKED("locked", Msg.LOGIN_ERROR_CREDENTIALS),
     UNVERIFIED("unverified", Msg.LOGIN_ERROR_UNVERIFIED),
 
     // sign in with Google (GS08): the states of the flow that come back to this page

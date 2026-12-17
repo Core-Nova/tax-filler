@@ -24,6 +24,10 @@ import org.springframework.context.event.EventListener
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
+import org.springframework.security.authentication.DisabledException
+import org.springframework.security.authentication.LockedException
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent
 import org.springframework.security.authentication.event.AuthenticationFailureDisabledEvent
 import org.springframework.security.authentication.event.AuthenticationFailureLockedEvent
@@ -33,6 +37,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetails
+import org.springframework.security.core.userdetails.UserDetailsChecker
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
@@ -158,6 +163,26 @@ class SecurityConfig(
     @Bean
     fun passwordEncoder(): PasswordEncoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()
 
+    /**
+     * The sign-in form's password check. The account state (lock, unverified address) is checked only after the password,
+     * so every account pays one Argon2 check (an unknown address pays one against a dummy hash, Spring's own mitigation)
+     * and a wrong password on a locked or unverified account is answered exactly like one on an unknown address.
+     */
+    @Bean
+    fun passwordSignIn(
+        accounts: DatabaseUserDetailsService,
+        encoder: PasswordEncoder,
+    ): DaoAuthenticationProvider =
+        DaoAuthenticationProvider(encoder).apply {
+            setUserDetailsService(accounts)
+            setPreAuthenticationChecks(NO_CHECKS_BEFORE_PASSWORD)
+            setPostAuthenticationChecks(AccountStateAfterPassword())
+        }
+
+    private companion object {
+        val NO_CHECKS_BEFORE_PASSWORD = UserDetailsChecker { }
+    }
+
     // the signing keys and the JWKS source live in SigningKeyConfig (persisted, rotated, D08)
 
     @Bean
@@ -168,19 +193,34 @@ class SecurityConfig(
 }
 
 /**
+ * Runs after the password matched: a locked account, then an unverified one, is refused. The sign-in page words a lock
+ * like a wrong password ([LoginFailureRedirect]); only the unverified hint is shown, to someone who knows the password.
+ */
+class AccountStateAfterPassword : UserDetailsChecker {
+    override fun check(user: UserDetails) {
+        if (!user.isAccountNonLocked) throw LockedException("locked")
+        if (!user.isEnabled) throw DisabledException("unverified")
+    }
+}
+
+/**
  * Looks an account up by the email typed into the sign-in form. The principal name is the user id,
- * never the email, so tokens carry an id as subject.
+ * never the email, so tokens carry an id as subject. An account without a password (made through Google) gets an
+ * Argon2 hash of a random secret instead of its marker, so it costs the same check as any other and nothing matches it.
  */
 @Component
 class DatabaseUserDetailsService(
     private val users: UserRepository,
+    private val encoder: PasswordEncoder,
 ) : UserDetailsService {
+    private val unusableHash by lazy { encoder.encode(UUID.randomUUID().toString()) }
+
     override fun loadUserByUsername(username: String): UserDetails {
         val user = users.findByEmail(username.trim()) ?: throw UsernameNotFoundException("unknown account")
-        val locked = user.status == "locked" || (user.lockedUntil?.isAfter(Instant.now()) ?: false)
+        val locked = user.isLocked(Instant.now())
         return User
             .withUsername(user.id.toString())
-            .password(user.passwordHash)
+            .password(if (user.hasPassword) user.passwordHash else unusableHash)
             .disabled(!user.emailVerified)
             .accountLocked(locked)
             .authorities(users.roles(user.id).map { SimpleGrantedAuthority("ROLE_${it.name}") })
@@ -203,7 +243,8 @@ class LoginAttemptListener(
     fun onFailure(event: AuthenticationFailureBadCredentialsEvent) {
         val typed = event.authentication.name ?: return
         val user = users.findByEmail(typed.trim())
-        if (user != null) users.recordFailedLogin(user.id, MAX_FAILURES, LOCK_FOR)
+        // a wrong password during a lock does not stretch it: the lock runs 15 minutes from the fifth failure
+        if (user != null && !user.isLocked(Instant.now())) users.recordFailedLogin(user.id, MAX_FAILURES, LOCK_FOR)
         announce(user?.id, LoginFailureReason.BAD_CREDENTIALS)
     }
 
@@ -227,8 +268,14 @@ class LoginAttemptListener(
         )
     }
 
+    /**
+     * Only an accepted password of the sign-in form clears the count. Every call with a bearer token (JWT, the BFF's calls),
+     * every client authentication at the token endpoint and every Google sign-in publishes this event too; letting them clear
+     * it would lift a lock with the owner's next API call, and make the five wrong deletion confirmations never add up.
+     */
     @EventListener
     fun onSuccess(event: AuthenticationSuccessEvent) {
+        if (event.authentication !is UsernamePasswordAuthenticationToken) return
         val id = runCatching { UUID.fromString(event.authentication.name) }.getOrNull() ?: return
         users.resetFailedLogins(id)
     }

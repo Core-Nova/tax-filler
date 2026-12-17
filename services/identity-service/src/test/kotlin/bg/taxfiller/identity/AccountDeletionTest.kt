@@ -233,6 +233,47 @@ class AccountDeletionTest : IdentityTestBase() {
         }
     }
 
+    /**
+     * As the BFF calls it: a real access token in the Authorization header, through the whole security filter chain. Every
+     * such call authenticates the token, and that success must not clear the count the wrong confirmations build up.
+     */
+    @Test
+    fun `five wrong passwords with a real bearer token lock the confirmation and the account`() {
+        val (id, email) = createUser()
+        val access = bffTokens(email)["access_token"].asText()
+        val deleteWithToken = { password: String ->
+            mvc.delete("/v1/users/me") {
+                header("Authorization", "Bearer $access")
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("password" to password))
+            }
+        }
+        repeat(5) {
+            deleteWithToken("wrong password $it").andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("wrong_password") }
+            }
+            // another bearer call in between, as the app makes them all the time
+            mvc.get("/v1/users/me") { header("Authorization", "Bearer $access") }.andExpect { status { isOk() } }
+        }
+        deleteWithToken(PASSWORD).andExpect {
+            status { isTooManyRequests() }
+            jsonPath("$.code") { value("too_many_attempts") }
+        }
+        jdbc
+            .sql("select status from app_user where id = ?")
+            .param(id)
+            .query(String::class.java)
+            .single() shouldBe "active"
+        // the lock is the account's: the sign-in form refuses the right password too, like any wrong one
+        mvc
+            .post("/login") {
+                with(csrf())
+                param("username", email)
+                param("password", PASSWORD)
+            }.andExpect { redirectedUrl("/login?error") }
+    }
+
     @Test
     fun `deletion ends every session and the refresh token stops working`() {
         val (id, email) = createUser()

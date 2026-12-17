@@ -66,9 +66,9 @@ enum class Msg(
     CREATE_ACCOUNT("Създай акаунт", "Create an account"),
     SIGNED_OUT("Излезе от профила си.", "You have been signed out."),
 
-    // One wording per failure that never says whether the address has an account (the lock and the unverified check run first)
-    LOGIN_ERROR_CREDENTIALS("Имейлът или паролата не са верни.", "The email or the password is not right."),
-    LOGIN_ERROR_LOCKED(
+    // One wording for a wrong password, an unknown address and a locked account, so no answer confirms an account; it names
+    // the lock so that a locked owner still learns what to do
+    LOGIN_ERROR_CREDENTIALS(
         "Имейлът или паролата не са верни, или акаунтът е заключен за малко след много опити. Опитай пак след 15 минути или смени паролата.",
         "The email or the password is not right, or the account is paused for a while after many tries. " +
             "Try again in 15 minutes or reset the password.",
