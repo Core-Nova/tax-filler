@@ -1129,6 +1129,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My workspaces
+         * @description The caller's own workspace (`kind` `solo`, roles `owner`; every account on the accountant tier has one, kept after a
+         *     downgrade) first, then every firm in which they are an active member (`kind` `firm`, the firm's id, firm role keys).
+         *     A portal contact's firm is not a workspace of theirs. `active` marks the workspace the next access token names as
+         *     `ws`: the active firm (AX04), else, with flag `identity.own_workspace_claim` on and on the accountant tier, the own
+         *     workspace. A personal account gets an empty list. No switching here (`POST /v1/users/me/active-firm`).
+         */
+        get: operations["listMyWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of my workspaces
+         * @description Only for a member of it (the owner of an own workspace, an active member of a firm); anyone else, an unknown id or
+         *     one that is not a UUID gets 404 `workspace_not_found`.
+         */
+        get: operations["getMyWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members": {
         parameters: {
             query?: never;
@@ -2268,6 +2313,27 @@ export interface components {
         };
         MyFirms: {
             items: components["schemas"]["MyFirm"][];
+        };
+        /** @description One of my workspaces (AC03). */
+        Workspace: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `solo`: my own workspace; `firm`: an accountancy firm (the id is the firm's id).
+             * @enum {string}
+             */
+            kind: "solo" | "firm";
+            /** @description The firm's name, or the owner's accountant display name for an own workspace (null when there is none). */
+            name: string | null;
+            /** @description `owner` for an own workspace (later also `preparer`, `viewer`); firm role keys for a firm. */
+            roles: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The workspace the next access token names as `ws`. */
+            active: boolean;
+        };
+        Workspaces: {
+            items: components["schemas"]["Workspace"][];
         };
         ContactInviteCreate: {
             /**
@@ -4494,6 +4560,63 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `firm_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMyWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My workspaces */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspaces"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMyWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;

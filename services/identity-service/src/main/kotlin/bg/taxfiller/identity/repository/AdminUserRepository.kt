@@ -40,7 +40,10 @@ class AdminUserRepository(
             .map { Role.valueOf(it) }
             .toSet()
 
-    /** Makes [roles] the complete set of roles of the account, and recomputes its tier from them (AC02). */
+    /**
+     * Makes [roles] the complete set of roles of the account, recomputes its tier from them (AC02) and gives a new
+     * accountant their own workspace (AC03).
+     */
     fun replaceRoles(
         id: UUID,
         roles: Set<Role>,
@@ -51,6 +54,7 @@ class AdminUserRepository(
             jdbc.sql("insert into role_assignment (user_id, role) values (?, ?) on conflict do nothing").params(id, it.name).update()
         }
         jdbc.sql(AccountTierRepository.SYNC_SQL).param(id).update()
+        jdbc.sql(WorkspaceRepository.ENSURE_OWN_SQL).param(id).update()
     }
 
     fun lock(id: UUID) {

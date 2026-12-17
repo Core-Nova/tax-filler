@@ -9,7 +9,7 @@ import java.sql.ResultSet
 import java.time.Instant
 import java.util.UUID
 
-/** Rows of `firm` (AX04). Times come from the caller's clock. */
+/** Rows of `firm` (AX04), each with its workspace row (AC03). Times come from the caller's clock. */
 @Repository
 class FirmRepository(
     private val jdbc: JdbcClient,
@@ -28,6 +28,8 @@ class FirmRepository(
                 """.trimIndent(),
             ).params(id, firm.name, firm.defaultLanguage, firm.timezone, firm.mailDomain, createdBy, pgTime(at), pgTime(at))
             .update()
+        // the firm's workspace (AC03): same id, nothing else copied
+        jdbc.sql(WorkspaceRepository.FIRM_SQL).params(id, id, createdBy, pgTime(at)).update()
     }
 
     fun findById(id: UUID): Firm? =

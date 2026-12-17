@@ -6,6 +6,7 @@ import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.StaffRoles
 import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.service.FirmService
+import bg.taxfiller.identity.service.WorkspaceService
 import bg.taxfiller.security.TokenClaims
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -22,7 +23,8 @@ import java.util.UUID
 /**
  * Adds what the other services need to an access token: audience, `azp` (the client), and for
  * people the roles, the account `tier` (AC02), session id and `amr`, and for a member of a firm (AX04) the active firm `ws` and the roles held in
- * it `ws_roles`, while that membership is active; a portal contact gets the firm and only `contact`, while their portal
+ * it `ws_roles`, while that membership is active (with flag `identity.own_workspace_claim`, an accountant without one gets
+ * their own workspace as `ws`, AC03); a portal contact gets the firm and only `contact`, while their portal
  * access is active (every refresh recomputes them, so a switch or a deactivation shows on the next refresh). Tokens of the admin client are refused for anyone who
  * is not staff or did not use a second factor, whatever happened earlier in the flow, and for a Google sign-in; `amr` starts with
  * `pwd` after a password and `fed` after Google (GS06).
@@ -32,6 +34,7 @@ class AccessTokenClaims(
     private val users: UserRepository,
     private val firms: FirmService,
     private val tiers: AccountTierRepository,
+    private val workspaces: WorkspaceService,
 ) : OAuth2TokenCustomizer<JwtEncodingContext> {
     override fun customize(context: JwtEncodingContext) {
         if (context.tokenType != OAuth2TokenType.ACCESS_TOKEN) return
@@ -68,9 +71,13 @@ class AccessTokenClaims(
         val first = if (viaGoogle) "fed" else "pwd"
         context.claims.claim("amr", if (usedSecondFactor) listOf(first, "otp", "mfa") else listOf(first))
         context.authorization?.id?.let { context.claims.claim("sid", it) }
-        firms.activeWorkspace(userId)?.let { workspace ->
-            context.claims.claim(TokenClaims.WS, workspace.firmId.toString())
-            context.claims.claim(TokenClaims.WS_ROLES, workspace.roles.sorted())
+        val firm = firms.activeWorkspace(userId)
+        if (firm != null) {
+            context.claims.claim(TokenClaims.WS, firm.firmId.toString())
+            context.claims.claim(TokenClaims.WS_ROLES, firm.roles.sorted())
+        } else {
+            // AC03: an accountant's own workspace, behind identity.own_workspace_claim; no ws_roles, so nothing reads it as a firm role
+            workspaces.ownClaim(userId)?.let { context.claims.claim(TokenClaims.WS, it.toString()) }
         }
     }
 }
@@ -83,5 +90,6 @@ class TokenClaimsConfig {
         users: UserRepository,
         firms: FirmService,
         tiers: AccountTierRepository,
-    ): OAuth2TokenCustomizer<JwtEncodingContext> = AccessTokenClaims(props, users, firms, tiers)
+        workspaces: WorkspaceService,
+    ): OAuth2TokenCustomizer<JwtEncodingContext> = AccessTokenClaims(props, users, firms, tiers, workspaces)
 }

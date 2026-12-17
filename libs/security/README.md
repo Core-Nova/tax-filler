@@ -11,6 +11,9 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   [permission catalogue](../../contracts/permissions/README.md) (`pnpm authz:gen`); do not edit it.
   `Role` is an alias of its `CatalogueRole`; `Roles` gives the lookups (`fromName`, `STAFF`, `hasStaffRole`), so no
   service keeps its own role list (PV03).
+- `WorkspaceClaims` (AC03): `claimed(principal)` reads `ws` as a workspace id; `verified(principal, membership)` keeps it only
+  when the service's own `WorkspaceMembership` confirms the acting person (`act.sub`, else `sub`). `ws` is a claim, never
+  proof: no service widens access on it without that check (or the decision function's firm rules).
 - `TokenClaims` is the one parser of the `act`, `roles`, `scope` and `tax_years` claims; `TokenVerifier` and
   identity-service (Spring `Jwt`) both use it. Unknown role names are dropped.
 - `authz/PolicyDecider` decides one request: `decide(subject, permission, resource, context)` gives

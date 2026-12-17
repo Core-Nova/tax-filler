@@ -62,8 +62,12 @@ class AccountErasureRepository(
             ).params(Timestamp.from(at), Timestamp.from(at), id)
             .update() == 1
 
-    /** Removes everything that hangs off the account: links, consents, second factor, recovery codes, roles, linked outside accounts. */
+    /**
+     * Removes everything that hangs off the account: links, consents, second factor, recovery codes, roles, linked outside
+     * accounts, and its own (solo) workspace with its members (AC03; a firm's workspace stays with the firm).
+     */
     fun deleteDependents(id: UUID) {
+        jdbc.sql("delete from workspace where kind = 'solo' and created_by = ?").param(id).update()
         DEPENDENT_TABLES.forEach { table -> jdbc.sql("delete from $table where user_id = ?").param(id).update() }
     }
 
@@ -112,6 +116,7 @@ class AccountErasureRepository(
                 "external_identity",
                 "account_reauthentication",
                 "accountant_profile",
+                "workspace_member",
             )
     }
 }

@@ -51,6 +51,8 @@ portal_contact(firm_id, portal_access_id, account_id, active, changed_at) -- V12
 absence(id, firm_id, membership_id, starts_on, ends_on, cover_membership_id, version, created_by, created_at) -- V10
 app_user.active_firm_id                                                                        -- V10: the token's `ws`
 app_user.tier personal|accountant                                                              -- V19, AC02: derived, see "Account tiers"
+workspace(id, kind solo|firm, firm_id (= id for a firm), name, created_by, created_at)          -- V20, AC03, see "Workspaces"
+workspace_member(workspace_id, user_id, role owner|preparer|viewer, added_at)                   -- V20: solo workspaces only
 consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
 consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
 ```
@@ -102,6 +104,7 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - Delegation (PV10, section "Delegation" below): `POST /v1/delegations/invitations`, `DELETE /v1/delegations/invitations/{id}`,
   `POST /v1/delegations/invitations/accept`, `GET /v1/delegations`, `DELETE /v1/delegations/{id}`; token exchange at `/oauth2/token`
 - `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
+- Workspaces (AC03, section "Workspaces" below): `GET /v1/workspaces`, `GET /v1/workspaces/{id}`
 - Firm tenancy (AX04, section "Firm tenancy" below): `/v1/firms`, `/v1/firms/current`, `/v1/users/me/firms`,
   `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/contact-invites`, `/v1/absences`
 
@@ -275,6 +278,40 @@ Code: `AccountTierController` -> `AccountTierService` -> `AccountTierRepository`
   No other service decides on accountant verification today (they see only exchanged tokens). AC04 adds the catalogue
   condition `tierAccountant` (deny reason `tier_required`) for workspace permissions and reads `tier` from the token in
   each service's decide(); this check then uses that reason.
+
+## Workspaces (AC03)
+
+Code: `WorkspaceController` -> `WorkspaceService` -> `WorkspaceRepository` (tables `workspace`, `workspace_member`, V20);
+model `Workspaces.kt` (`WorkspaceKind`, `WorkspaceRole`, `MyWorkspace`); `WorkspaceMapper`, `WorkspaceDtos`. Tests:
+`WorkspaceTest`, `WorkspaceClaimTest` (flag on), `WorkspaceBackfillTest` (migrations to V19, old rows, then V20).
+
+- **A workspace is the tenant an accountant works in, and a firm is one** (A-AX-1, "the workspace is the firm"). There
+  is no second firm model: a firm's workspace row has the firm's id (`kind` `firm`, `firm_id` = `id`), written by
+  `FirmRepository.insert` with the firm, and holds nothing else; name, settings and members stay in `firm` and
+  `membership` (firm role keys; A-AX-1 maps owner to partner, preparer to accountant, viewer to read-only). Firm
+  behaviour (AX04) is unchanged. Later tables (managed taxpayers, slots, `tax_case.workspace_id`) reference
+  `workspace(id)`, so both kinds share one id space.
+- **Own workspace** (`kind` `solo`): every account on the accountant tier has exactly one, with itself as `owner` in
+  `workspace_member` (unique per account). It follows the tier: `WorkspaceRepository.ENSURE_OWN_SQL` runs after the tier
+  recomputation in `AdminUserRepository.replaceRoles`, so a staff approval creates it; V20 backfilled accountant-tier
+  accounts. It is kept when the account goes back to personal (no token names it then) and deleted with the account
+  (`AccountErasureRepository.deleteDependents`). Its `name` is null: the owner's accountant display name is shown.
+  `preparer` and `viewer` exist in the schema only; no endpoint adds members yet. Personal accounts have no workspace
+  (their own returns are never in one).
+- **API** (`account.manage`, in person, like the firm list): `GET /v1/workspaces` lists the own workspace, then the firms
+  with an active membership (`{id, kind, name, roles, createdAt, active}`; portal-contact firms are not listed);
+  `GET /v1/workspaces/{id}` answers only a member (anyone else, an unknown or malformed id: 404 `workspace_not_found`).
+  No switching here: the active firm is still `POST /v1/users/me/active-firm`; the switcher UI is AC10/AC11.
+- **The `ws` claim**: the active firm while that membership (or portal access) is active, with `ws_roles`, as before.
+  Otherwise, with flag `identity.own_workspace_claim` on (default off) and on the accountant tier, the own workspace as
+  `ws` **without** `ws_roles`. The flag stays off until AC04, because notification-service (preferences per firm), the
+  flag targeting of the firm services and their record mappers still read `ws` as a firm id. `active` in the list is
+  the workspace the next token names. Exchanged tokens (PV11) carry no `ws`; AC05's custodian exchange adds `ws` = the
+  managed taxpayer's workspace (seam noted in `TokenExchange.kt`).
+- **`ws` is a claim, not proof.** Every service authorizes on `sub` (audits on `act`); until AC04 `ws` is informational
+  outside the firm rules, which already check membership (`FirmFacts.inactiveMembers`). A service that decides on `ws`
+  uses libs/security `WorkspaceClaims.verified(principal, membership)` with its own membership source (the acting person:
+  `act.sub`, else `sub`), never `ws` alone.
 
 ## Delegation (PV10: N02 invitations, N03 grants, N04 token exchange, D18 authz check)
 

@@ -264,6 +264,17 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # AC03 workspaces. On, an accountant-tier account without an active firm gets its own (solo) workspace as `ws` in its
+  # access tokens, without `ws_roles`; a firm member keeps the firm. Off (default) until AC04, because several services
+  # still read `ws` as a firm id. Read by identity-service from IDENTITY_FLAGS_ENABLED. Not firm-targeted.
+  identity.own_workspace_claim:
+    description: Put an accountant's own workspace into the access token as ws when no firm is active
+    owner: identity
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-06-30'
+
   # Country flags of the pack registry (CY07), one per country: `jurisdiction.<cc>_enabled` (flag keys are lower case
   # `area.behaviour`). Off for a caller, tax-engine's GET /v1/jurisdictions leaves that country out (a new country is
   # tested behind its flag, default false); the pack itself is still served, so existing cases keep working. A country

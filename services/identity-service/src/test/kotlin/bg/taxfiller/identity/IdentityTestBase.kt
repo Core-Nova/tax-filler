@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.repository.AccountTierRepository
+import bg.taxfiller.identity.repository.WorkspaceRepository
 import bg.taxfiller.security.Role
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -81,7 +82,7 @@ abstract class IdentityTestBase {
         return id to email
     }
 
-    /** A verified accountant profile with a neutral name, as if staff had approved it; the tier follows (AC02). */
+    /** A verified accountant profile with a neutral name, as if staff had approved it; the tier (AC02) and own workspace (AC03) follow. */
     protected fun verifiedAccountantProfile(id: UUID) {
         jdbc
             .sql(
@@ -90,6 +91,7 @@ abstract class IdentityTestBase {
             ).param(id)
             .update()
         jdbc.sql(AccountTierRepository.SYNC_SQL).param(id).update()
+        jdbc.sql(WorkspaceRepository.ENSURE_OWN_SQL).param(id).update()
     }
 
     /** A full browser sign-in through the BFF client (authorize, login, token); returns the token response. */

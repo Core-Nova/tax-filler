@@ -72,6 +72,8 @@ tags:
     description: Invitations, grants and the decision function as a call (PV10, D18; bearer token)
   - name: firm
     description: Firm tenancy (AX04) - firms, members, invitations to join, absences, the active firm (bearer token)
+  - name: workspace
+    description: Workspaces (AC03) - the accountant's own workspace and the firms they work in (bearer token)
   - name: internal
     description: For other services only (client-credentials token with a named scope); never routed by the gateway
   - name: oidc
@@ -1627,6 +1629,52 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/workspaces:
+    get:
+      tags: [workspace]
+      operationId: listMyWorkspaces
+      summary: My workspaces
+      description: |
+        The caller's own workspace (`kind` `solo`, roles `owner`; every account on the accountant tier has one, kept after a
+        downgrade) first, then every firm in which they are an active member (`kind` `firm`, the firm's id, firm role keys).
+        A portal contact's firm is not a workspace of theirs. `active` marks the workspace the next access token names as
+        `ws`: the active firm (AX04), else, with flag `identity.own_workspace_claim` on and on the accountant tier, the own
+        workspace. A personal account gets an empty list. No switching here (`POST /v1/users/me/active-firm`).
+      x-permission: account.manage
+      responses:
+        '200':
+          description: My workspaces
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspaces' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/workspaces/{id}:
+    get:
+      tags: [workspace]
+      operationId: getMyWorkspace
+      summary: One of my workspaces
+      description: |
+        Only for a member of it (the owner of an own workspace, an active member of a firm); anyone else, an unknown id or
+        one that is not a UUID gets 404 `workspace_not_found`.
+      x-permission: account.manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The workspace
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/members:
     get:
       tags: [firm]
@@ -3075,6 +3123,32 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/MyFirm' } }
+    Workspace:
+      type: object
+      description: One of my workspaces (AC03).
+      required: [id, kind, name, roles, createdAt, active]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [solo, firm]
+          description: "`solo`: my own workspace; `firm`: an accountancy firm (the id is the firm's id)."
+        name:
+          type: [string, 'null']
+          description: The firm's name, or the owner's accountant display name for an own workspace (null when there is none).
+        roles:
+          type: array
+          items: { type: string }
+          description: "`owner` for an own workspace (later also `preparer`, `viewer`); firm role keys for a firm."
+        createdAt: { type: string, format: date-time }
+        active:
+          type: boolean
+          description: The workspace the next access token names as `ws`.
+    Workspaces:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Workspace' } }
     ContactInviteCreate:
       type: object
       required: [portalAccessId, email]

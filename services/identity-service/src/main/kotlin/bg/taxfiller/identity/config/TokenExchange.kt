@@ -104,7 +104,8 @@ class TokenExchangeTools(
  * presented access token (signature, life, still in the authorization store, issued to this same client, a person's
  * own token without `act`), then asks [DelegatedTokenService]. On success it signs a short access token: `sub` = the
  * client, `act.sub` = the accountant (and `act.tier`, their account tier, AC02), `scope` = the grant's scopes (or the asked subset), `delegation_id`, `tax_years`,
- * `countries`, `grant_exp`; no refresh token, no session. A refusal is `invalid_grant` with the deny reason as
+ * `countries`, `grant_exp`; no refresh token, no session. It carries no `ws` (AC03): a grant is to the person or the firm,
+ * not to a workspace; the custodian exchange of AC05 adds `ws` = the managed taxpayer's workspace. A refusal is `invalid_grant` with the deny reason as
  * `error_description`; a lost decision record is `temporarily_unavailable` (`audit_unavailable`).
  */
 class DelegationExchangeProvider(
