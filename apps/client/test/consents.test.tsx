@@ -187,10 +187,9 @@ describe('consents section of the account screen', () => {
   });
 
   it('a failed load can be retried', async () => {
-    replies[`GET ${URL_}`] = [
-      { status: 500, body: { code: 'upstream_error' } },
-      { status: 200, body: CURRENT },
-    ];
+    // a 5xx is repeated twice by the query client before the error shows (api/query/queryRetry.ts)
+    const failed = { status: 500, body: { code: 'upstream_error' } };
+    replies[`GET ${URL_}`] = [failed, failed, failed, { status: 200, body: CURRENT }];
     renderDom(<AccountScreen />);
     await waitFor(() => expect(screen.getByTestId('consents-load-error')).toBeTruthy());
     fireEvent.click(screen.getByTestId('consents-retry'));

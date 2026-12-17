@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../api/attempt';
+import { clientsQuery } from '../api/delegationQueries';
 import type { ClientEntry } from '../model/delegation';
 
 export type ClientsState =
@@ -14,17 +16,16 @@ export const CLIENT_LANDING = '/review';
 export function useClients() {
   const { api, reload: reloadMe } = useAuth();
   const router = useRouter();
-  const [state, setState] = useState<ClientsState>({ status: 'loading' });
+  const query = useQuery(clientsQuery(api));
   const [opening, setOpening] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    api
-      .clients()
-      .then((clients) => setState({ status: 'ready', clients }))
-      .catch(() => setState((prev) => (prev.status === 'ready' ? prev : { status: 'error' })));
-  }, [api]);
-  useEffect(load, [load]);
+  const load = useCallback(() => void query.refetch(), [query.refetch]);
+  const state: ClientsState = query.data
+    ? { status: 'ready', clients: query.data }
+    : query.isError
+      ? { status: 'error' }
+      : { status: 'loading' };
 
   const open = useCallback(
     async (grantId: string) => {

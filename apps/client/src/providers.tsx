@@ -8,8 +8,11 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
+import { createQueryClient } from './api/query/queryClient';
+import { jurisdictionsQuery } from './features/home/api/homeQueries';
 import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
 import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
@@ -95,11 +98,50 @@ function startSignIn(
 }
 
 /** Ends the session: a phone revokes its refresh token at identity and empties the keystore; the web ends the BFF session. */
-async function endSession(native: TokenSession | null, api: Api): Promise<void> {
+async function endSession(
+  native: TokenSession | null,
+  api: Api,
+  queries: QueryClient,
+): Promise<void> {
   await unregisterThisDevice(api); // before the session ends: the call needs it
   if (native) await native.signOut();
   else await api.signOut();
   await getAnswerQueue().clear(); // tax data must not stay on a shared device
+  queries.clear(); // nor what the queries kept in memory
+}
+
+/**
+ * What was loaded for one person (or for the client they act for) is never shown to another: the query cache is dropped
+ * when that changes. Only a person's own data is dropped; before the first answer nothing of anyone's is cached yet.
+ */
+function useDropCacheOnPersonChange(queries: QueryClient, state: AuthState): void {
+  const scope =
+    state.status === 'signedIn'
+      ? `${state.me.id}:${state.me.acting?.clientUserId ?? ''}`
+      : state.status;
+  const last = useRef(scope);
+  useEffect(() => {
+    if (last.current.includes(':') && last.current !== scope) queries.clear();
+    last.current = scope;
+  }, [scope, queries]);
+}
+
+/** The wording of the default jurisdiction, once the person is known; a failure keeps the bundled words. */
+function useDefaultJurisdiction(
+  api: Api,
+  queries: QueryClient,
+  flagUser: string,
+  selectCountry: (country: string, taxYear: number) => void,
+): void {
+  useEffect(() => {
+    if (flagUser === 'loading' || flagUser === 'signedOut' || flagUser === 'error') return;
+    queries
+      .fetchQuery(jurisdictionsQuery(api))
+      .then((j) => {
+        if (j.default) selectCountry(j.default.country, j.default.taxYear);
+      })
+      .catch(() => undefined);
+  }, [api, queries, flagUser, selectCountry]);
 }
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -107,6 +149,8 @@ export function Providers({ children }: { children: ReactNode }) {
   const colors = scheme === 'dark' ? palette.dark : palette.light;
   useEffect(() => applyFocusRing(colors.brand), [colors.brand]);
 
+  // one cache of server answers for the whole app; never shared between two Providers (tests render many)
+  const [queries] = useState(() => createQueryClient(Platform.OS === 'web'));
   const [lang, setLang] = useState<Language>('bg');
   // the country wording of the pack the person works in; empty until it is read, then the bundled words stand
   const [packUi, setPackUi] = useState<PackUiMessages | undefined>(undefined);
@@ -176,22 +220,15 @@ export function Providers({ children }: { children: ReactNode }) {
     void reload();
   }, [reload]);
 
+  useDropCacheOnPersonChange(queries, state);
+
   // Flag values depend on who is signed in, so they are fetched again when that changes.
   const flagUser = state.status === 'signedIn' ? state.me.id : state.status;
   useEffect(() => {
     if (flagUser !== 'loading') void loadFlags(api);
   }, [api, flagUser]);
 
-  // The wording of the default jurisdiction, once the person is known; a failure keeps the bundled words.
-  useEffect(() => {
-    if (flagUser === 'loading' || flagUser === 'signedOut' || flagUser === 'error') return;
-    api
-      .jurisdictions()
-      .then((j) => {
-        if (j.default) selectCountry(j.default.country, j.default.taxYear);
-      })
-      .catch(() => undefined);
-  }, [api, flagUser, selectCountry]);
+  useDefaultJurisdiction(api, queries, flagUser, selectCountry);
 
   const auth = useMemo<Auth>(
     () => ({
@@ -201,20 +238,22 @@ export function Providers({ children }: { children: ReactNode }) {
       signIn: () =>
         startSignIn(native, api, reload, () => active.current && setState({ status: 'error' })),
       signOut: async () => {
-        await endSession(native, api);
+        await endSession(native, api, queries);
         if (active.current) setState({ status: 'signedOut' });
       },
     }),
-    [state, api, reload, native],
+    [state, api, reload, native, queries],
   );
 
   return (
-    <ThemeContext.Provider value={colors}>
-      <I18nContext.Provider value={i18n}>
-        <UpdateContext.Provider value={updateRequired}>
-          <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
-        </UpdateContext.Provider>
-      </I18nContext.Provider>
-    </ThemeContext.Provider>
+    <QueryClientProvider client={queries}>
+      <ThemeContext.Provider value={colors}>
+        <I18nContext.Provider value={i18n}>
+          <UpdateContext.Provider value={updateRequired}>
+            <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+          </UpdateContext.Provider>
+        </I18nContext.Provider>
+      </ThemeContext.Provider>
+    </QueryClientProvider>
   );
 }

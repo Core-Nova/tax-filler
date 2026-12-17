@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ApiError } from '../../../api/client';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
+import { errorCodeOf, hasStatus } from '../../../api/query/apiError';
+import { queryKeys } from '../../../api/query/keys';
+import { useApiMutation } from '../../../api/query/useApiMutation';
 import { useAuth } from '../../../providers';
+import { sessionsQuery } from '../api/accountQueries';
 import { orderSessions } from '../model/format';
 import type { SessionRow } from '../model/types';
 
@@ -10,48 +14,61 @@ export type SessionsState =
 /** The signed-in devices, with "sign out" for one and for all. Errors are codes for `errorText`. */
 export function useSessions(onSignedOutEverywhere: () => void) {
   const { api } = useAuth();
-  const [state, setState] = useState<SessionsState>({ status: 'loading' });
+  const query = useQuery(sessionsQuery(api));
   const [busy, setBusy] = useState<string | 'all' | null>(null);
   const [error, setError] = useState<string>();
 
-  const load = useCallback(() => {
-    api
-      .accountSessions()
-      .then((list) => setState({ status: 'ready', rows: orderSessions(list.sessions) }))
-      .catch(() => setState({ status: 'error' }));
-  }, [api]);
+  const rows = useMemo(
+    () => (query.data ? orderSessions(query.data.sessions) : undefined),
+    [query.data],
+  );
+  const state: SessionsState = rows
+    ? { status: 'ready', rows }
+    : query.isError
+      ? { status: 'error' }
+      : { status: 'loading' };
+  const load = useCallback(() => void query.refetch(), [query.refetch]);
 
-  useEffect(load, [load]);
+  const endOne = useApiMutation({
+    // a session that is already gone is as good as ended
+    mutationFn: async (id: string) => {
+      try {
+        await api.signOutSession(id);
+      } catch (e) {
+        if (!hasStatus(e, 404)) throw e;
+      }
+    },
+    invalidates: [queryKeys.account.sessions()],
+  });
+  const endAll = useApiMutation({ mutationFn: () => api.signOutEverywhere() });
 
   const signOutOne = useCallback(
     async (id: string) => {
       setBusy(id);
       setError(undefined);
       try {
-        await api.signOutSession(id);
+        await endOne.mutateAsync(id);
       } catch (e) {
-        if (!(e instanceof ApiError && e.status === 404)) setError(codeOf(e));
+        setError(errorCodeOf(e));
+        load();
       } finally {
         setBusy(null);
       }
-      load();
     },
-    [api, load],
+    [endOne, load],
   );
 
   const signOutAll = useCallback(async () => {
     setBusy('all');
     setError(undefined);
     try {
-      await api.signOutEverywhere();
+      await endAll.mutateAsync();
       onSignedOutEverywhere();
     } catch (e) {
-      setError(codeOf(e));
+      setError(errorCodeOf(e));
       setBusy(null);
     }
-  }, [api, onSignedOutEverywhere]);
+  }, [endAll, onSignedOutEverywhere]);
 
   return { state, busy, error, signOutOne, signOutAll, reload: load };
 }
-
-const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'generic');

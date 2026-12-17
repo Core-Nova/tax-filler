@@ -1,8 +1,12 @@
-import { useFocusEffect } from 'expo-router';
-import type { Jurisdictions, PackJurisdiction } from '@taxfiller/api-types';
-import { useCallback, useEffect, useState } from 'react';
+import type { PackJurisdiction } from '@taxfiller/api-types';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { queryKeys } from '../../../api/query/keys';
+import { useApiMutation } from '../../../api/query/useApiMutation';
+import { useRefetchOnScreenFocus } from '../../../api/query/useRefetchOnScreenFocus';
 import { useAuth } from '../../../providers';
 import type { CaseInfo } from '../../../interview/types';
+import { casesQuery, jurisdictionsQuery } from '../api/homeQueries';
 import { startChoices } from '../model/returns';
 
 export interface ReturnsState {
@@ -12,40 +16,36 @@ export interface ReturnsState {
   start: (j: PackJurisdiction) => void;
 }
 
+const NO_CASES: CaseInfo[] = [];
+
 /**
  * The person's cases and the jurisdictions they may start (CY17). Any failure leaves both empty: Home then shows
- * only its usual single return, never an error for something extra.
+ * only its usual single return, never an error for something extra. Both are shown together, once both are read.
  */
 export function useReturns(signedIn: boolean): ReturnsState {
   const { api } = useAuth();
-  const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [listing, setListing] = useState<Jurisdictions | null>(null);
+  const cases = useQuery({ ...casesQuery(api), enabled: signedIn });
+  const listing = useQuery({ ...jurisdictionsQuery(api), enabled: signedIn });
+  const refetchBoth = useCallback(() => {
+    void cases.refetch();
+    void listing.refetch();
+  }, [cases.refetch, listing.refetch]);
+  useRefetchOnScreenFocus(refetchBoth, signedIn);
+
   const [failed, setFailed] = useState(false);
-  const reload = useCallback(() => {
-    Promise.all([api.listCases(), api.jurisdictions()])
-      .then(([c, j]) => {
-        setCases(c);
-        setListing(j);
-      })
-      .catch(() => undefined);
-  }, [api]);
-  useEffect(() => {
-    if (signedIn) reload();
-  }, [signedIn, reload]);
-  useFocusEffect(
-    useCallback(() => {
-      if (signedIn) reload();
-    }, [signedIn, reload]),
-  );
+  const create = useApiMutation({
+    mutationFn: (j: PackJurisdiction) => api.createCase(j.taxYear, j.country),
+    invalidates: [queryKeys.cases.all, queryKeys.home.all],
+  });
   const start = useCallback(
     (j: PackJurisdiction) => {
       setFailed(false);
-      api
-        .createCase(j.taxYear, j.country)
-        .then(reload)
-        .catch(() => setFailed(true));
+      create.mutate(j, { onError: () => setFailed(true) });
     },
-    [api, reload],
+    [create],
   );
-  return { cases, choices: startChoices(listing, cases), failed, start };
+
+  const ready = cases.data !== undefined && listing.data !== undefined;
+  const list = ready ? cases.data : NO_CASES;
+  return { cases: list, choices: startChoices(ready ? listing.data : null, list), failed, start };
 }

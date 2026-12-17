@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { useAuth } from '../../../providers';
+import { delegationsQuery } from '../api/delegationQueries';
 import type { MyDelegations } from '../model/delegation';
 
 export type DelegationsState =
@@ -8,13 +10,12 @@ export type DelegationsState =
 /** My grants and open invitations; `reload` fetches them again (after an invitation or a revoke). */
 export function useDelegations() {
   const { api } = useAuth();
-  const [state, setState] = useState<DelegationsState>({ status: 'loading' });
-  const reload = useCallback(() => {
-    api
-      .delegations()
-      .then((data) => setState({ status: 'ready', data }))
-      .catch(() => setState((prev) => (prev.status === 'ready' ? prev : { status: 'error' })));
-  }, [api]);
-  useEffect(reload, [reload]);
+  const query = useQuery(delegationsQuery(api));
+  const reload = useCallback(() => void query.refetch(), [query.refetch]);
+  const state: DelegationsState = query.data
+    ? { status: 'ready', data: query.data }
+    : query.isError
+      ? { status: 'error' }
+      : { status: 'loading' };
   return { state, reload };
 }

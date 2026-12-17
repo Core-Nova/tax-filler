@@ -1,8 +1,10 @@
 import type { Workspace } from '@taxfiller/api-types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../../delegation/api/attempt';
+import { workspacesQuery } from '../api/workspaceQueries';
 import { bumpWorkspaceEpoch, routeOf } from '../model/workspaces';
 
 export interface WorkspaceState {
@@ -15,6 +17,8 @@ export interface WorkspaceState {
   signInAgain: boolean;
 }
 
+const NO_WORKSPACES: Workspace[] = [];
+
 /**
  * The person's workspaces and the switch between them. After a switch the session is read again, everything loaded for
  * the previous workspace is dropped (the epoch of the firm and portal shells) and the workspace opens by its kind.
@@ -22,8 +26,9 @@ export interface WorkspaceState {
 export function useWorkspaces() {
   const { api, reload } = useAuth();
   const router = useRouter();
-  const [state, setState] = useState<WorkspaceState>({
-    items: [],
+  const client = useQueryClient();
+  const list = useQuery(workspacesQuery(api));
+  const [state, setState] = useState<Omit<WorkspaceState, 'items'>>({
     switching: null,
     errorCode: null,
     signInAgain: false,
@@ -33,13 +38,10 @@ export function useWorkspaces() {
 
   useEffect(() => {
     alive.current = true;
-    void attempt(() => api.workspaces()).then((result) => {
-      if (alive.current && result.ok) setState((s) => ({ ...s, items: result.value }));
-    });
     return () => {
       alive.current = false;
     };
-  }, [api]);
+  }, []);
 
   const switchTo = useCallback(
     async (workspace: Workspace) => {
@@ -57,14 +59,15 @@ export function useWorkspaces() {
           return;
         }
         await reload();
+        void client.resetQueries(); // nothing read for the previous workspace is shown in the new one
         bumpWorkspaceEpoch();
         router.replace(routeOf(workspace) as Href);
       } finally {
         busy.current = false;
       }
     },
-    [api, reload, router],
+    [api, client, reload, router],
   );
 
-  return { ...state, switchTo };
+  return { ...state, items: list.data ?? NO_WORKSPACES, switchTo };
 }

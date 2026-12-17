@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ApiError } from '../../../api/client';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
+import { errorCodeOf, hasStatus } from '../../../api/query/apiError';
+import { queryKeys } from '../../../api/query/keys';
+import { useApiMutation } from '../../../api/query/useApiMutation';
 import { useAuth } from '../../../providers';
 import { goTo } from '../api/navigate';
+import { signInMethodsQuery } from '../api/accountQueries';
 import { type SignInView, signInView } from '../model/signIn';
 
 export type SignInState =
@@ -13,29 +17,28 @@ export type SignInState =
 /** `confirming`: the person has asked to unlink and has not yet said yes. */
 export type UnlinkStep = 'idle' | 'confirming' | 'working';
 
-const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'generic');
-
 /** The sign-in methods of the account, "Link Google" and "Unlink Google" (two steps). Errors are codes for `errorText`. */
 export function useSignInMethods(enabled: boolean) {
   const { api } = useAuth();
-  const [state, setState] = useState<SignInState>({ status: enabled ? 'loading' : 'hidden' });
+  const query = useQuery({ ...signInMethodsQuery(api), enabled });
   const [step, setStep] = useState<UnlinkStep>('idle');
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string>();
 
-  const load = useCallback(() => {
-    if (!enabled) return;
-    api
-      .signInMethods()
-      .then((list) => setState({ status: 'ready', view: signInView(list) }))
-      .catch((e) =>
-        setState(
-          e instanceof ApiError && e.status === 404 ? { status: 'hidden' } : { status: 'error' },
-        ),
-      );
-  }, [api, enabled]);
+  const view = useMemo(() => (query.data ? signInView(query.data) : undefined), [query.data]);
+  const load = useCallback(() => void (enabled && query.refetch()), [enabled, query.refetch]);
+  const state: SignInState = !enabled
+    ? { status: 'hidden' }
+    : view
+      ? { status: 'ready', view }
+      : query.isError
+        ? { status: hasStatus(query.error, 404) ? 'hidden' : 'error' }
+        : { status: 'loading' };
 
-  useEffect(load, [load]);
+  const unlinkCall = useApiMutation({
+    mutationFn: () => api.unlinkGoogle(),
+    invalidates: [queryKeys.account.signInMethods()],
+  });
 
   const link = useCallback(async () => {
     setLinking(true);
@@ -44,7 +47,7 @@ export function useSignInMethods(enabled: boolean) {
       const start = await api.startGoogleLink();
       goTo(start.url); // the page is left; the busy state stays until it is gone
     } catch (e) {
-      setError(codeOf(e));
+      setError(errorCodeOf(e));
       setLinking(false);
     }
   }, [api]);
@@ -53,16 +56,15 @@ export function useSignInMethods(enabled: boolean) {
     setStep('working');
     setError(undefined);
     try {
-      await api.unlinkGoogle();
+      await unlinkCall.mutateAsync();
       setStep('idle');
-      load();
     } catch (e) {
-      setError(codeOf(e));
+      setError(errorCodeOf(e));
       setStep('idle');
       // not linked any more (another device): the list is stale
-      if (e instanceof ApiError && e.status === 404) load();
+      if (hasStatus(e, 404)) load();
     }
-  }, [api, load]);
+  }, [unlinkCall, load]);
 
   const ask = useCallback(() => {
     setError(undefined);

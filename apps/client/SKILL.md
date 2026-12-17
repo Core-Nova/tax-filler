@@ -14,6 +14,8 @@ react-native-vision-camera with a document-edge detector.
 
 **API types:** request and response shapes of the BFF come from [@taxfiller/api-types](../../packages/api-types/README.md) (generated from `contracts/openapi/bff.yaml`); do not hand-write a type that mirrors a schema there. The question step (`Step`, opaque in the contract) and the screen-only shapes stay in `src/interview/types.ts` and `src/documents/types.ts`.
 
+**API calls and server state (G08):** reads go through TanStack Query on the typed request layer (`src/api/typed.ts`, types read from `paths` of api-types), keys from `src/api/query/keys.ts`, errors as `ApiError` with the problem `code` shown through `errorText`. New features use it; what is not migrated yet is listed in [src/api/README.md](src/api/README.md). Do not add a hook with `useEffect` + `useState` for a read.
+
 One codebase, three targets. No separate Android and iOS apps; no separate web
 app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 

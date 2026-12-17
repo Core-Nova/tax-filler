@@ -49,7 +49,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 
 - [apps/admin](../apps/admin/README.md) · [SKILL](../apps/admin/SKILL.md)
 - [apps/bff](../apps/bff/README.md) · [SKILL](../apps/bff/SKILL.md)
-- [apps/client](../apps/client/README.md) · [SKILL](../apps/client/SKILL.md)
+- [apps/client](../apps/client/README.md) · [SKILL](../apps/client/SKILL.md) · [API client and TanStack Query, migration guide](../apps/client/src/api/README.md)
 
 ## Services
 

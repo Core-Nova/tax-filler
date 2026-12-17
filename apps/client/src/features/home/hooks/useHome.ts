@@ -1,30 +1,20 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useRefetchOnScreenFocus } from '../../../api/query/useRefetchOnScreenFocus';
 import { useAuth } from '../../../providers';
+import { homeQuery } from '../api/homeQueries';
 import type { HomeData } from '../model/home';
 
 export type HomeLoad =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; home: HomeData };
 
-/** Loads the home view when the person is signed in and again whenever the screen comes back into focus. */
+/**
+ * The home view when the person is signed in; asked again whenever the screen comes back into focus. A failed
+ * repeat keeps the view already shown.
+ */
 export function useHome(signedIn: boolean): HomeLoad {
   const { api } = useAuth();
-  const [load, setLoad] = useState<HomeLoad>({ status: 'loading' });
-  const reload = useCallback(() => {
-    api
-      .home()
-      .then((home) => setLoad({ status: 'ready', home }))
-      .catch(() => setLoad((prev) => (prev.status === 'ready' ? prev : { status: 'error' })));
-  }, [api]);
-
-  useEffect(() => {
-    if (signedIn) reload();
-  }, [signedIn, reload]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (signedIn) reload();
-    }, [signedIn, reload]),
-  );
-  return load;
+  const query = useQuery({ ...homeQuery(api), enabled: signedIn });
+  useRefetchOnScreenFocus(query.refetch, signedIn);
+  if (query.data) return { status: 'ready', home: query.data };
+  return query.isError ? { status: 'error' } : { status: 'loading' };
 }

@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ApiError } from '../../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { errorCodeOf, hasStatus } from '../../../api/query/apiError';
+import { queryKeys } from '../../../api/query/keys';
+import { useApiMutation } from '../../../api/query/useApiMutation';
 import { useAuth } from '../../../providers';
+import { consentsQuery } from '../api/accountQueries';
 import type { ConsentPurpose, Consents } from '../model/consents';
 
 export type ConsentsState =
@@ -9,32 +13,29 @@ export type ConsentsState =
   | { status: 'error' }
   | { status: 'ready'; consents: Consents };
 
-const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'generic');
-
 /**
  * The consents of the account (D15) and the decisions the person can make on them. A 403 (someone acting for the
  * owner) or 404 hides them: consents are the owner's own. Errors are codes for `errorText`.
  */
 export function useConsents() {
   const { api } = useAuth();
-  const [state, setState] = useState<ConsentsState>({ status: 'loading' });
+  const client = useQueryClient();
+  const query = useQuery(consentsQuery(api));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string>();
 
-  const load = useCallback(() => {
-    api
-      .consents()
-      .then((consents) => setState({ status: 'ready', consents }))
-      .catch((e) =>
-        setState(
-          e instanceof ApiError && (e.status === 403 || e.status === 404)
-            ? { status: 'hidden' }
-            : { status: 'error' },
-        ),
-      );
-  }, [api]);
+  const load = useCallback(() => void query.refetch(), [query.refetch]);
+  const state: ConsentsState = query.data
+    ? { status: 'ready', consents: query.data }
+    : query.isError
+      ? { status: hasStatus(query.error, 403, 404) ? 'hidden' : 'error' }
+      : { status: 'loading' };
 
-  useEffect(load, [load]);
+  const send = useApiMutation({
+    mutationFn: (body: Parameters<typeof api.decideConsent>[0]) => api.decideConsent(body),
+    // the answer is the new state of every consent: store it instead of asking again
+    onSuccess: (consents) => void client.setQueryData(queryKeys.account.consents(), consents),
+  });
 
   const decide = useCallback(
     async (purpose: ConsentPurpose, decision: 'given' | 'withdrawn') => {
@@ -45,16 +46,15 @@ export function useConsents() {
           decision === 'given'
             ? purpose.currentVersion
             : (purpose.version ?? purpose.currentVersion);
-        const consents = await api.decideConsent({ purpose: purpose.purpose, version, decision });
-        setState({ status: 'ready', consents });
+        await send.mutateAsync({ purpose: purpose.purpose, version, decision });
       } catch (e) {
-        setError(codeOf(e));
-        if (e instanceof ApiError && e.status === 409) load();
+        setError(errorCodeOf(e));
+        if (hasStatus(e, 409)) load();
       } finally {
         setBusy(null);
       }
     },
-    [api, load],
+    [send, load],
   );
 
   return { state, busy, error, decide, reload: load };

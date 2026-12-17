@@ -72,6 +72,9 @@ export class ApiError extends Error {
 
   /** The data export: the parts that could not be collected (service names); empty for every other error. */
   parts: string[] = [];
+
+  /** The wait the server asked for (`Retry-After`) in milliseconds; read by the query client's retry (query/queryRetry.ts). */
+  retryAfterMs?: number;
 }
 
 export interface ApiOptions {
@@ -698,6 +701,7 @@ export class Api {
     }
     const error = new ApiError(res.status, code, requestId, errors, codes);
     error.parts = parts;
+    error.retryAfterMs = parseRetryAfter(res.headers.get('retry-after'));
     return error;
   }
 }
