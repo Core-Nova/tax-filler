@@ -58,7 +58,9 @@ test('the home screen: Tab reaches the language switch, then Start, and Enter op
   await page.goto('/');
   await expect(page.getByTestId('start-interview')).toBeVisible();
   const visited = await tabTo(page, 'start-interview');
-  expect(visited).toEqual(['lang-switch', 'start-interview']);
+  // with more than one open year, Home offers a start button per year (CY17) before the language switch
+  const yearStarts = visited.filter((id) => /^start-[A-Z]{2}-\d{4}$/.test(id));
+  expect(visited).toEqual([...yearStarts, 'lang-switch', 'start-interview']);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('progressbar')).toBeVisible();
 });

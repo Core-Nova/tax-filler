@@ -76,6 +76,13 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
   `SHOTS_DIR=<folder>` set the spec saves a screenshot per size.
 - Earlier question screens stay in the page (hidden) while a person walks on, so specs that look for a test id which
   every question screen has (for example `skip-link`, `stage-open-*`) select the visible one with `>> visible=true`.
+- `journey-employee.spec.ts`, `journey-freelancer.spec.ts`, `journey-currency.spec.ts` (M15, both projects): full journeys from sign-up
+  (through the app, address verified from the Mailpit mail) to the prepared return, with synthetic people and children
+  (`journey.ts` holds the shared steps and, in `EMPLOYEE_RESULT` and the spec header, the expected amounts with their arithmetic).
+  Employee with two children 2026 (refund 213,55 €), civil-contract freelancer 2026 (to pay 1 083,00 €), and one account with a 2026 and
+  a 2025 return: the 2025 screens, PDF and BFF answers are in лв. only (refund 800,00 лв.), the 2026 ones in € only. The second return
+  is started from Home (`start-BG-2025`, needs the registry to list 2025 as open) and every later screen is reached inside the app
+  (`goInApp`), because a full page load goes back to the default return.
 
 ## Configuration
 
