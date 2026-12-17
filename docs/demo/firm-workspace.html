@@ -984,7 +984,7 @@ const tplOf = r => (TPL[r.cat] || []).find(x => x[0] === r.t);
   RX.up.push({ id: 'u1', t: 'IMG_2041.jpg', g: 'g1', e: 'e4', y: '2026', type: '', st: 'tosort', h: [['3 Dec 07:40', 'Not recognised: waits in To sort (automatic)']] });
   RX.up.push({ id: 'u2', t: 'IMG_2042.jpg', g: 'g1', e: 'e4', y: '2026', type: '', st: 'tosort', h: [['3 Dec 07:40', 'Not recognised: waits in To sort (automatic)']] });
   RX.up.push({ id: 'u3', t: 'scan-0007.pdf', g: '', e: '', y: '2026', type: '', st: 'tosort', h: [['2 Dec 15:12', 'Not recognised: waits in To sort (automatic)']] });
-  RX.nra.push({ id: 'n1', e: 'e9', g: 'g4', t: 'Request for documents, audit 2025', due: '2026-12-16', who: 'gp', st: 'received', h: [['2 Dec 16:30', 'Received by e-mail']] });
+  RX.nra.push({ id: 'n1', e: 'e9', g: 'g4', t: 'Request for documents, audit 2025', due: '2026-12-16', who: 'dn', st: 'received', h: [['2 Dec 16:30', 'Received by e-mail']] });
   RX.mail.push({ id: 'm1', g: 'g2', t: 'Нов служител от 15.12: какво ни трябва', to: 'Тодор Бонев', from: 'tax@primer.bg', st: 'opened', h: [['2 Dec 10:05', 'Opened'], ['2 Dec 09:30', 'Sent by Даниела']] });
   Object.keys(TPL).forEach(cat => TPL[cat].forEach(x => RX.tpl.push({ id: uid('tp'), cat, t: x[0], st: 'live', h: [['1 Sep 10:00', 'Published']] })));
   RX.rep.push({ id: 'rp1', t: 'Profit by client group · monthly', fmt: 'PDF', del: 'Monthly on the 1st', st: 'scheduled', h: [['1 Dec 06:00', 'Sent to the partners (automatic)']] });
@@ -1798,6 +1798,7 @@ function afterUpload(j) {
 const ownReview = j => j.st === 'review' && j.who === ME;
 /* the preparer is fixed from Review on, so nobody clears their own name to approve their own work */
 const prepLocked = j => !['waiting', 'progress'].includes(j.st);
+const ownerLocked = r => !['received', 'drafting'].includes(r.st);
 function reviewGate(j, to) {
   if (!['ready', 'filed', 'invoiced'].includes(to)) return '';
   if (['waiting', 'progress'].includes(j.st)) return 'Send it for review first: the reviewer approves before filing.';
@@ -2006,7 +2007,7 @@ const EDIT = {
     lock: r => (r.st === 'revoked' ? 'Revoked powers of attorney cannot change. Prepare a new one.' : '') },
   kep: { f: () => [{ k: 'exp', l: 'Valid until', t: 'date', req: 1 }, { k: 'prov', l: 'Issued by', t: 'sel', o: ['B-Trust', 'Evrotrust', 'InfoNotary', 'StampIT'] }],
     get: r => ({ exp: r.exp, prov: r.prov || 'B-Trust' }), set: (r, v) => { r.exp = v.exp; r.prov = v.prov; const k = KEP.find(x => x.m === r.m); if (k) k.exp = v.exp; } },
-  nra: { f: () => [{ k: 't', l: 'Subject', req: 1 }, { k: 'e', l: 'Company', t: 'sel', o: () => Object.keys(E).map(e => [e, E[e].n]) }, { k: 'due', l: 'Reply due', t: 'date', req: 1 }, { k: 'who', l: 'Owner', t: 'sel', o: optsM }, { k: 'ref', l: 'NRA reference' }, { k: 'note', l: 'Notes', t: 'area' }],
+  nra: { f: v => [{ k: 't', l: 'Subject', req: 1 }, { k: 'e', l: 'Company', t: 'sel', o: () => Object.keys(E).map(e => [e, E[e].n]) }, { k: 'due', l: 'Reply due', t: 'date', req: 1 }, ownerLocked(rec('nra', v._id)) ? { t: 'info', l: `Owner: ${MEM[v.who].s}. To change the owner, send the reply back first.` } : { k: 'who', l: 'Owner', t: 'sel', o: optsM }, { k: 'ref', l: 'NRA reference' }, { k: 'note', l: 'Notes', t: 'area' }],
     get: r => ({ t: r.t, e: r.e, due: r.due, who: r.who, ref: r.ref || '', note: r.note || '' }), set: (r, v) => { Object.assign(r, { t: v.t, e: v.e, g: E[v.e].g, due: v.due, who: v.who, ref: v.ref, note: v.note }); },
     lock: r => (r.st === 'closed' ? 'Closed letters are kept as they are.' : '') },
   mail: { f: () => [{ k: 't', l: 'Subject', req: 1 }, { k: 'to', l: 'To', req: 1 }, { k: 'from', l: 'From', t: 'sel', o: v => withCur(liveBoxes(), v.from) }],
@@ -2323,7 +2324,7 @@ Object.assign(HOOK, {
   appr: (r, f, to) => { const j = rec('job', r.job); if (to === 'approved' && j && j.st === 'review') { j.st = 'ready'; logRec(j, 'Ready to file (the client approved)'); return 'The job moved to Ready to file'; } return to === 'query' ? 'The question is in the client’s Messages' : ''; },
   time: (r, f, to) => (to === 'submitted' ? 'Sent to a partner for approval' : to === 'approved' ? 'The hours count in the budgets and the profit report' : ''),
 });
-Object.assign(GUARD, { time: (r, to) => (to === 'submitted' && !r.e.length ? 'Log some time first' : to === 'approved' && MEM[ME].role !== 'Partner' ? 'Only a partner approves timesheets' : '') });
+Object.assign(GUARD, { nra: (r, to) => (to === 'filed' && r.who === ME ? 'You own this reply, so a colleague approves it.' : ''), time: (r, to) => (to === 'submitted' && !r.e.length ? 'Log some time first' : to === 'approved' && MEM[ME].role !== 'Partner' ? 'Only a partner approves timesheets' : '') });
 const _remindInit = FLOW.remind.init;
 FLOW.remind.init = a => { const [t, id] = a.split('|'); const r = rec(t, id); if (r && !r.g && r.e) r.g = E[r.e].g; const v = _remindInit(a); if (t === 'appr') v.txt = 'Здравейте, ' + G[r.g].contacts[0][0].split(' ')[0] + '! Очакваме одобрението ви преди подаване: ' + S.brand.slug; return v; };
 Object.assign(ACT, {

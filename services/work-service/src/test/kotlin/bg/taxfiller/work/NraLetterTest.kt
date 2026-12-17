@@ -52,6 +52,49 @@ class NraLetterTest : WorkTestBase() {
     }
 
     @Test
+    fun `the owner is fixed while the reply waits for approval and after it, and free again once sent back`() {
+        val firm = newFirm()
+        val owner = accountant(firm)
+        val other = accountant(firm)
+        val partner = partner(firm)
+        var letter = create("nra-letters", owner, letterBody(someone(), mapOf("ownerId" to owner.sub)))
+        letter = move("nra-letters/${letter.id}", owner, letter.ifMatch(), "drafting")
+        letter = move("nra-letters/${letter.id}", other, letter.ifMatch(), "approval").also { it.status shouldBe 200 }
+        letter.body!!["data"]["ownerId"].asText() shouldBe owner.sub
+        ownerChangeRefused(letter, owner, other.sub)
+        ownerChangeRefused(letter, owner, null)
+        letter = patch("nra-letters/${letter.id}", owner, letter.ifMatch(), mapOf("nraReference" to "EX-1")).also { it.status shouldBe 200 }
+
+        letter = move("nra-letters/${letter.id}", partner, letter.ifMatch(), "drafting")
+        letter = patch("nra-letters/${letter.id}", owner, letter.ifMatch(), mapOf("ownerId" to other.sub)).also { it.status shouldBe 200 }
+        letter = move("nra-letters/${letter.id}", other, letter.ifMatch(), "approval")
+        letter = move("nra-letters/${letter.id}", partner, letter.ifMatch(), "filed").also { it.status shouldBe 200 }
+        ownerChangeRefused(letter, other, partner.sub)
+    }
+
+    @Test
+    fun `whoever sends a letter with no owner for approval becomes its owner`() {
+        val firm = newFirm()
+        val worker = accountant(firm)
+        var letter = create("nra-letters", worker, letterBody(someone()))
+        letter = move("nra-letters/${letter.id}", worker, letter.ifMatch(), "drafting")
+        letter = move("nra-letters/${letter.id}", worker, letter.ifMatch(), "approval").also { it.status shouldBe 200 }
+        letter.body!!["data"]["ownerId"].asText() shouldBe worker.sub
+        move("nra-letters/${letter.id}", worker, letter.ifMatch(), "filed").code shouldBe "reviewer_must_differ"
+        move("nra-letters/${letter.id}", partner(firm), letter.ifMatch(), "filed").status shouldBe 200
+    }
+
+    private fun ownerChangeRefused(
+        letter: Answer,
+        caller: Member,
+        to: String?,
+    ) = patch("nra-letters/${letter.id}", caller, letter.ifMatch(), mapOf("ownerId" to to)).run {
+        status shouldBe 400
+        body!!["errors"][0]["field"].asText() shouldBe "ownerId"
+        body!!["errors"][0]["code"].asText() shouldBe "immutable"
+    }
+
+    @Test
     fun `another firm's and a restricted client's letters are 404, and reception may not write`() {
         val firm = newFirm()
         val partner = partner(firm)

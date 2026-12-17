@@ -39,7 +39,8 @@ shows the changes before saving and writes them to the history. Records that mus
 clients). The panel also has Delete or archive where allowed and team comments with @mentions. The
 Workflows page opens with what a partner, an accountant, an assistant and a client do each day. Jobs run
 preparer → reviewer → client approval → filing with the NRA number: only the reviewer asks the client, no
-job skips the review, and the preparer is fixed from review on. Clients can be offboarded and colleagues deactivated with their work handed over.
+job skips the review, and the preparer is fixed from review on (an NRA letter's
+owner from approval on). Clients can be offboarded and colleagues deactivated with their work handed over.
 
 - Published copy (for comments): https://claude.ai/artifact/7YVE68e6UqE5qC6QzjoQwC
 - To-dos: AF00–AF43 and AF00b in "UI · To-do". Bulgarian deadlines and fines are `[verify]`.

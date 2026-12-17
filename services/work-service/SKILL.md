@@ -78,7 +78,8 @@ unassigns) or a move's action key, each id in its own transaction with its own r
 - **Reviewer is never the preparer** (`reviewer_must_differ`, 403): `toreview` refuses a named reviewer who is the
   preparer, `approve`, `sendback` and `request-approval` refuse the preparer as caller, an edit refuses
   `reviewerId = preparerId`. From review on `preparerId` is fixed (400 `immutable`, also in a bulk `assign`), so nobody
-  clears their own name to approve their own work; `sendback` frees it.
+  clears their own name to approve their own work; `sendback` frees it. A job without a preparer gets the sender as its
+  preparer with `toreview`. NRA letters follow the same two rules with `ownerId`, from `toapproval` on (`AuthorRules`).
 - **Clients.** Client groups and entities live in practice-service. A job names its `clientId` (required; the service
   keeps no entity list, so it cannot derive it and does not check that the entity belongs to the client) and the
   client is decided through the decision function (a hidden restricted client is 400 `not_found` on `clientId`). A

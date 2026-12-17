@@ -74,7 +74,7 @@ class IsolationAndEventsTest : WorkTestBase() {
         create("nra-letters", accountant, letter).status shouldBe 201
         var inReview = move("jobs/${job.id}", accountant, job.ifMatch(), "in_progress")
         inReview = move("jobs/${job.id}", accountant, inReview.ifMatch(), "review")
-        move("jobs/${job.id}", accountant, inReview.ifMatch(), "client_approval").status shouldBe 200
+        move("jobs/${job.id}", accountant(firm), inReview.ifMatch(), "client_approval").status shouldBe 200
         contact(firm, client, listOf("approve"))
         restrict(firm, client, accountant.sub)
         val tables =

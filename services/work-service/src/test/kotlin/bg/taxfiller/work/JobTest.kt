@@ -185,6 +185,21 @@ class JobTest : WorkTestBase() {
     }
 
     @Test
+    fun `whoever sends a job with no preparer for review becomes its preparer`() {
+        val firm = newFirm()
+        val worker = accountant(firm)
+        val reviewer = accountant(firm)
+        var job = newJob(worker)
+        job = move("jobs/${job.id}", worker, job.ifMatch(), "in_progress")
+        move("jobs/${job.id}", worker, job.ifMatch(), "review", mapOf("reviewerId" to worker.sub)).code shouldBe "reviewer_must_differ"
+        job = move("jobs/${job.id}", worker, job.ifMatch(), "review", mapOf("reviewerId" to reviewer.sub)).also { it.status shouldBe 200 }
+        job.body!!["data"]["preparerId"].asText() shouldBe worker.sub
+        move("jobs/${job.id}", worker, job.ifMatch(), "ready_to_file").code shouldBe "reviewer_must_differ"
+        move("jobs/${job.id}", worker, job.ifMatch(), "client_approval").code shouldBe "reviewer_must_differ"
+        move("jobs/${job.id}", reviewer, job.ifMatch(), "ready_to_file").status shouldBe 200
+    }
+
+    @Test
     fun `a ready job reopens to review, and an edit naming the preparer as reviewer is refused`() {
         val firm = newFirm()
         val preparer = accountant(firm)

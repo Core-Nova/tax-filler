@@ -1788,6 +1788,7 @@ paths:
       operationId: editNraLetter
       summary: Edit NRA letter
       description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        `ownerId` changes only while the letter is received or drafting (else 400 `immutable`); `sendback` frees it.
         The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
       x-permission: job.write
       parameters:
@@ -1827,7 +1828,7 @@ paths:
         - nra-letters
       operationId: transitionNraLetter
       summary: Move NRA letter to another status
-      description: "The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `drafting` (`start` from received, or `sendback` from approval with an optional `input.comment`, `job.review`), `received` (`back`), `approval` (`toapproval`), `filed` (`approve`, `job.review`; the approver is not the letter's `ownerId`, 403 `reviewer_must_differ`, and is stored as `partnerApprovedBy`), `closed` (`close`, the NRA confirmed)."
+      description: "The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `drafting` (`start` from received, or `sendback` from approval with an optional `input.comment`, `job.review`), `received` (`back`), `approval` (`toapproval`; the sender becomes the owner of a letter without one), `filed` (`approve`, `job.review`; the approver is not the letter's `ownerId`, 403 `reviewer_must_differ`, and is stored as `partnerApprovedBy`), `closed` (`close`, the NRA confirmed)."
       x-permission: job.write
       parameters:
         - $ref: "#/components/parameters/RecordId"
@@ -3043,7 +3044,7 @@ paths:
       description: "The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status
         keys (action key in brackets): `in_progress` (`start` from waiting, or `sendback` from review or client_approval
         with an optional `input.comment`, kept as the history note), `waiting` (`wait`, back from in_progress), `review`
-        (`toreview` with an optional `input.reviewerId`, or `reopen` a ready_to_file job), `client_approval`
+        (`toreview` with an optional `input.reviewerId`, the sender becoming the preparer of a job without one, or `reopen` a ready_to_file job), `client_approval`
         (`request-approval`, the reviewer's decision: `job.review` and never the preparer, 403 `reviewer_must_differ`; opens a
         client approval, `/v1/approvals`, unless one is waiting), `ready_to_file` (`approve` from review or
         client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks

@@ -40,9 +40,9 @@ data class JobDependants(
  * `clientId`); client and entity never change; the reviewer is never the preparer (403 `reviewer_must_differ`), who
  * cannot change from review on (400 `immutable`) until the job is sent back; a fee is in the currency of the period's
  * year (`wrong_currency`); one job per engagement and period (409 `duplicate`).
- * `toreview` may name the reviewer, `sendback` keeps its comment as the history line's note, `file` stores the NRA
- * entry number and time. A new job gets an empty checklist. A move to client_approval opens a client approval unless
- * one is already waiting. Every move announces `work.job.status_changed.v1`, every change of preparer or reviewer
+ * `toreview` may name the reviewer and makes the sender the preparer when none is named, `sendback` keeps its comment
+ * as the history line's note, `file` stores the NRA entry number and time. A new job gets an empty checklist. A move to
+ * client_approval opens a client approval unless one is already waiting. Every move announces `work.job.status_changed.v1`, every change of preparer or reviewer
  * `work.job.assigned.v1`, a new job and every change of its due date or budget `work.job.planned.v1` (AX12). A job with tasks, requests, approvals or time entries is not deleted (`has_tasks`,
  * `has_requests`, `has_approvals`, `has_time_entries`).
  */
@@ -69,20 +69,11 @@ class JobRules(
         if (preparer.isNotEmpty() && preparer == data.path(JobKind.REVIEWER_ID).asText("")) {
             throw ForbiddenException(WorkDenyReasons.REVIEWER_MUST_DIFFER)
         }
-        requireSamePreparer(draft)
+        AuthorRules.requireSame(draft, JobKind.PREPARER_ID, setOf(JobKind.WAITING, JobKind.IN_PROGRESS))
         requireFeeCurrency(data)
         requireOnePerEngagement(draft)
         if (draft.before == null && dependants.holds.held(draft.caller.firmId, clientId)) data.put(JobKind.BILLING_HOLD, true)
         return data
-    }
-
-    /** From review on the preparer is fixed, so nobody clears their own name to approve their own work; `sendback` frees it. */
-    private fun requireSamePreparer(draft: Draft) {
-        val before = draft.before ?: return
-        if (before.status == JobKind.WAITING || before.status == JobKind.IN_PROGRESS) return
-        if (draft.data.path(JobKind.PREPARER_ID).asText("") != before.data.path(JobKind.PREPARER_ID).asText("")) {
-            throw ValidationFailedException(JobKind.PREPARER_ID, "immutable")
-        }
     }
 
     override fun moving(
@@ -91,7 +82,10 @@ class JobRules(
     ): ObjectNode {
         val data = context.record.data.deepCopy()
         when (move.to) {
-            JobKind.REVIEW -> inputUuid(context, JobKind.REVIEWER_ID)?.let { data.put(JobKind.REVIEWER_ID, it.toString()) }
+            JobKind.REVIEW -> {
+                inputUuid(context, JobKind.REVIEWER_ID)?.let { data.put(JobKind.REVIEWER_ID, it.toString()) }
+                if (context.record.status == JobKind.IN_PROGRESS) AuthorRules.nameSender(context, data, JobKind.PREPARER_ID)
+            }
             JobKind.FILED -> {
                 data.put(JobKind.NRA_NUMBER, nraNumber(context))
                 data.put(JobKind.FILED_AT, filedAt(context).toString())

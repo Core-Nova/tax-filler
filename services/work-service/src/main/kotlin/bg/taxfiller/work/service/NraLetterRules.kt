@@ -17,8 +17,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 
 /**
  * NRA letters: about a company of a client group the caller may write (`clientId` required: the service keeps no
- * entity list); client and company never change. The partner's `approve` stores who approved
- * (`partnerApprovedBy`); a send-back keeps `input.comment` as the history note.
+ * entity list); client and company never change. `toapproval` makes the sender the owner of a letter without one, and
+ * from approval on the owner does not change (400 `immutable`) until the letter is sent back. The partner's `approve`
+ * stores who approved (`partnerApprovedBy`); a send-back keeps `input.comment` as the history note.
  */
 class NraLetterRules(
     private val clients: ClientReferences,
@@ -33,6 +34,7 @@ class NraLetterRules(
             throw ValidationFailedException(ENTITY_ID, "immutable")
         }
         clients.requireClient(draft.caller, clientId, WorkPermissions.JOB_WRITE)
+        AuthorRules.requireSame(draft, NraLetterKind.OWNER_ID, setOf(NraLetterKind.RECEIVED, NraLetterKind.DRAFTING))
         return data
     }
 
@@ -41,6 +43,7 @@ class NraLetterRules(
         move: Transition<TransitionContext>,
     ): ObjectNode {
         val data = context.record.data.deepCopy()
+        if (move.to == NraLetterKind.APPROVAL) AuthorRules.nameSender(context, data, NraLetterKind.OWNER_ID)
         if (move.to == NraLetterKind.FILED) data.put(NraLetterKind.PARTNER_APPROVED_BY, context.caller.sub)
         MoveInputs.text(context, NraLetterKind.COMMENT, MAX_COMMENT)
         return data

@@ -97,8 +97,9 @@ object WorkDenyReasons {
 
 /**
  * Job (demo `LIFE.job`): waiting → in_progress → review → (client_approval) → ready_to_file → filed → invoiced. The
- * reviewer is never the preparer (`reviewer_must_differ`): `toreview` refuses a named reviewer who prepared it,
- * `approve`, `sendback` and `request-approval` refuse the preparer. Asking the client is the reviewer's decision, so
+ * reviewer is never the preparer (`reviewer_must_differ`): `toreview` refuses a named reviewer who prepared it and
+ * makes the sender the preparer of a job without one; `approve`, `sendback` and `request-approval` refuse the
+ * preparer. Asking the client is the reviewer's decision, so
  * the client never sees unreviewed work: `request-approval` opens a client approval record (slice B), and the client's
  * approval moves the job on to ready_to_file. `file` asks for the NRA entry number and time and locks the job
  * (`job_filed`): a filed or invoiced job never changes or moves again here; billing-service's
@@ -179,17 +180,18 @@ object JobKind : RecordKind {
     private fun systemOnly(context: TransitionContext): String? =
         if (context.caller.principal != null) WorkDenyReasons.PERMISSION_MISSING else null
 
-    /** The reviewer the move names (input, else the job's) is not the job's preparer. */
+    /** The reviewer the move names (input, else the job's) is not the job's preparer: the sender when none is named. */
     private fun namedReviewerDiffers(context: TransitionContext): String? {
         val preparer =
             context.record.data
                 .path(PREPARER_ID)
                 .asText("")
+                .ifEmpty { context.caller.sub }
         val reviewer =
             (context.input[REVIEWER_ID] as? String) ?: context.record.data
                 .path(REVIEWER_ID)
                 .asText("")
-        return if (preparer.isNotEmpty() && reviewer == preparer) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
+        return if (reviewer == preparer) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
     }
 
     /** Whoever approves, sends back or asks the client is not the job's preparer. */
