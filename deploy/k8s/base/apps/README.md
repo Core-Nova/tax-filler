@@ -4,9 +4,11 @@ One folder per component, all in namespace `taxfiller`, each applicable alone (`
 
 - `identity-service/`, `tax-engine/`, `filing-service/`, `submission-service/`, `bff/`, `client/`: Deployment, Service, ConfigMap
 - `document-service/`: the API (`document-service`, port 8085, readiness `/health/ready`) and the scan worker
-  (`document-worker`, same image, command `python -m docscan.worker`, no port, no Service); ConfigMap
-  `document-service-config`. The worker's egress is limited by `policies` to DNS, PostgreSQL, NATS and S3; nothing
-  may reach it. Image: `scripts/docker-build-all.sh --push document-service`
+  (one per scanned country, `document-worker-bg` for Bulgaria: own image `document-worker-bg` with only that country's
+  OCR languages, `python -m docscan.worker`, no Service, `/metrics` on 9102 for the queue depth, CY14); ConfigMap
+  `document-service-config`. A worker's egress is limited by `policies` to DNS, PostgreSQL, NATS and S3; only
+  `monitoring` and `keda` may reach its metrics port. Images: `scripts/docker-build-all.sh --push document-service
+  document-worker-bg`
 - `notification-service/`: Deployment (port 8086, actuator probes), Service, ConfigMap; consumes `notify.email.requested`
   from NATS and sends over SMTP (Mailpit in the data namespace until a mail provider is chosen). Nothing may reach
   it (no ingress rule); egress is limited to DNS, PostgreSQL, NATS, Mailpit and identity-service (signing keys, the recipient's address) by `policies`. `/dev/templates`

@@ -1,8 +1,12 @@
 """Scan worker: ``python -m docscan.worker``.
 
 Durable JetStream consumers:
-  * ``document.scan``  - fetch the original, run the pipeline, store the result, publish
-    ``document.extracted`` / ``document.failed``, ack after the commit.
+  * ``document.scan.requested.<CC>`` (CY14: ``CC`` is ``SCAN_COUNTRY``, durable
+    ``document-scan-<CC>``) - fetch the original, run the pipeline, store the result, publish
+    ``document.extracted`` / ``document.failed``, ack after the commit. Every replica of a
+    country's worker binds the same durable pull consumer, which is JetStream's queue group: each
+    job goes to one replica. A BG worker also drains the old ``document.scan`` (durable
+    ``document-scan``) for one release; see ``Settings.legacy_scan_subject``.
   * ``user.deleted``   - delete every document of that user (originals, page images, rows), then
     publish ``user.erasure_completed`` and ack; a failure naks and the whole step repeats.
   * firm access (AX11) - ``identity.member.*`` and ``practice.*`` events feed the access projection
@@ -46,6 +50,7 @@ from .api.logs import configure as configure_logging
 from .api.logs import ctx
 from .api.service import requeue_if_stuck, template_set_version
 from .api.storage import ObjectMissingError, Storage
+from .metrics import serve_metrics
 from .pagepng import array_to_png
 from .retention import cleanup_stale_uploads, delete_user_documents
 from .sandbox import ScanKilled, ScanSandbox
@@ -61,6 +66,7 @@ STATUS_FROM_SCAN = {
 EVENT_FIELD_KEYS = ("key", "type", "value", "confidence", "page", "bbox", "checks")
 ERASURE_SERVICE = "document-service"
 FAIL_REASON = {"unknown": "unknown_document", "rejected": "rejected_by_checks"}
+LEGACY_COUNTRY = "BG"  # the country of every job on the pre-CY14 subject
 UNREADABLE_FILE = "unreadable_file"  # problem code of the document contract (ProblemCode)
 # document.failed carries its own reasons (asyncapi): the stored code, as the event names it
 EVENT_REASON = {UNREADABLE_FILE: "unreadable"}
@@ -82,6 +88,7 @@ class Worker:
         self.scan_fn = sandbox.scan if sandbox is not None else scan_fn
         self.backoff_base = backoff_base
         self._scan_sub: Any = None
+        self._legacy_sub: Any = None
         self._user_sub: Any = None
         self._stop = asyncio.Event()
 
@@ -90,10 +97,19 @@ class Worker:
         self._scan_sub = await self.bus.pull_consumer(
             self.s.stream,
             self.s.scan_subject,
-            f"{self.s.consumer_prefix}-scan",
+            self.scan_durable,
             ack_wait=300,
             max_deliver=self.s.max_deliveries + 2,
         )
+        if self.s.scan_legacy_subject and self.s.scan_country == LEGACY_COUNTRY:
+            # CY14, removal: jobs queued on the country-less subject before the upgrade (all BG)
+            self._legacy_sub = await self.bus.pull_consumer(
+                self.s.stream,
+                self.s.legacy_scan_subject,
+                f"{self.s.consumer_prefix}-scan",
+                ack_wait=300,
+                max_deliver=self.s.max_deliveries + 2,
+            )
         await self.bus.ensure_stream(
             self.s.identity_stream,
             self.s.identity_stream_subjects.split(","),
@@ -105,8 +121,21 @@ class Worker:
             f"{self.s.consumer_prefix}-user-deleted",
         )
 
+    @property
+    def scan_durable(self) -> str:
+        return f"{self.s.consumer_prefix}-scan-{self.s.scan_country}"
+
     async def poll_scan(self, timeout: float = 1.0, batch: int = 1) -> int:
-        return await self._poll(self._scan_sub, self.handle_scan, timeout, batch)
+        done = await self._poll(self._scan_sub, self.handle_scan, timeout, batch)
+        if done == 0 and self._legacy_sub is not None:
+            done = await self._poll(self._legacy_sub, self.handle_scan, 0.2, batch)
+        return done
+
+    async def scan_pending(self) -> int:
+        """Jobs of this country not yet done: not delivered plus delivered and not acknowledged
+        (the figure KEDA scales on, see ``docscan.metrics``)."""
+        info = await self.bus.consumer_info(self.s.stream, self.scan_durable)
+        return int(info.num_pending) + int(info.num_ack_pending)
 
     async def poll_user_deleted(self, timeout: float = 1.0, batch: int = 10) -> int:
         return await self._poll(self._user_sub, self.handle_user_deleted, timeout, batch)
@@ -127,6 +156,7 @@ class Worker:
         cleaner = asyncio.create_task(self._cleanup_loop())
         users = asyncio.create_task(self._loop(self.poll_user_deleted))
         sweeper = asyncio.create_task(self._sweep_loop())
+        metrics = asyncio.create_task(serve_metrics(self.s, self.scan_pending, self._stop))
         access = AccessConsumer(self.s, self.bus, build_access_follower(self.s, self.db))
         await access.setup()
         firm_access = asyncio.create_task(self._loop(access.poll))
@@ -135,6 +165,7 @@ class Worker:
         finally:
             firm_access.cancel()
             sweeper.cancel()
+            metrics.cancel()
             cleaner.cancel()
             users.cancel()
             await self.close()

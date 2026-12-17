@@ -942,7 +942,7 @@ components:
 x-events:
   description: |
     Published on JetStream stream `DOCUMENT` (subjects `document.>`). Payloads never contain page
-    text or OCR output. Consumed: `document.scan` (internal job), `user.deleted` on stream
+    text or OCR output. Consumed: `document.scan.requested.<CC>` (internal job per country, CY14; the old `document.scan` is drained by the BG worker for one release), `user.deleted` on stream
     `IDENTITY` (payload `{userId}`: all of that user's documents are deleted). CY01: every document event may carry
     `country` (ISO 3166-1 alpha-2, absent means BG) and `packVersion`, optional and additive (schema version unchanged;
     contracts/asyncapi/events.yaml `DocumentBase`).

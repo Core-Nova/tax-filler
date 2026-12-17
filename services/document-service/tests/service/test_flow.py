@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -570,3 +571,59 @@ async def test_logs_never_contain_field_values_or_text(client, comps, worker, to
     for s in secrets:
         assert s not in log_text, "a field value leaked into the logs"
     assert "alice" in log_text  # the actor is logged
+
+
+async def test_complete_queues_on_the_country_subject(client, comps, worker, token, sample):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
+    info = await comps.bus.consumer_info(comps.settings.stream, worker.scan_durable)
+    assert worker.scan_durable == f"{comps.settings.consumer_prefix}-scan-BG"
+    assert info.config.filter_subject == comps.settings.scan_subject
+    assert comps.settings.scan_subject.endswith("document.scan.requested.BG")
+    assert await worker.scan_pending() == 1  # the metric KEDA scales on
+    await run_worker(worker)
+    for _ in range(20):  # the acknowledgement reaches the server a moment later
+        if await worker.scan_pending() == 0:
+            break
+        await asyncio.sleep(0.1)
+    assert await worker.scan_pending() == 0
+
+
+async def test_replicas_of_a_country_share_its_jobs(client, comps, worker, token, sample):
+    """Two workers on the same durable consumer (a queue group): each job goes to one of them."""
+    second = Worker(comps.settings, comps.db, comps.storage, comps.bus, backoff_base=0.05)
+    await second.setup()
+    tok = token("alice")
+    for _ in range(2):
+        doc_id = await upload(client, tok, sample.pdf)
+        await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
+    seen = await worker.poll_scan(timeout=1.0) + await second.poll_scan(timeout=1.0)
+    seen += await worker.poll_scan(timeout=1.0) + await second.poll_scan(timeout=1.0)
+    assert seen == 2
+    assert await worker.scan_pending() == 0
+
+
+async def test_a_job_on_the_old_subject_is_still_scanned_as_bg(
+    client, comps, worker, token, sample
+):
+    """CY14, removal one release later: jobs queued before the upgrade have no country."""
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
+    assert r.status_code == 202
+    await run_worker(worker)  # drain the new-subject job first
+    comps.db.transition(doc_id, "queued", template_set_version="old-version")
+    await comps.bus.js.publish(
+        comps.settings.legacy_scan_subject, json.dumps({"documentId": doc_id}).encode()
+    )
+    await run_worker(worker)
+    assert comps.db.get_document(doc_id)["template_set_version"] == template_set_version()
+
+
+async def test_a_worker_of_another_country_ignores_the_old_subject(comps, monkeypatch):
+    monkeypatch.setenv("SCAN_COUNTRY", "DE")
+    other = Worker(comps.settings, comps.db, comps.storage, comps.bus, backoff_base=0.05)
+    await other.setup()
+    assert other.scan_durable == f"{comps.settings.consumer_prefix}-scan-DE"
+    assert other._legacy_sub is None

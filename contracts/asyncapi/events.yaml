@@ -50,9 +50,26 @@ servers:
     protocol: nats
     description: NATS with JetStream (docker-compose.yml, `infra/`)
 channels:
+  documentScanRequested:
+    address: document.scan.requested.{country}
+    description: |
+      Internal job (CY14). document-service's API queues it when an upload is complete, on the subject of the
+      country to scan for (`document.scan.requested.BG`); that country's scanner workers (Deployment
+      `document-worker-<cc>`, durable pull consumer `document-scan-<CC>` shared by its replicas, so one worker
+      gets each job) scan it. Until the document row carries the country of its case (CY09) the publisher's
+      `SCAN_COUNTRY` (default BG) names it. The consumer's pending count is exposed as `docscan_scan_pending`
+      (Prometheus) for KEDA.
+    parameters:
+      country: { description: 'ISO 3166-1 alpha-2, upper case (BG)' }
+    messages:
+      scanJob: { $ref: '#/components/messages/DocumentScanJob' }
   documentScan:
     address: document.scan
-    description: Internal job. document-service's API queues it when an upload is complete; its worker scans.
+    deprecated: true
+    description: |
+      The country-less scan job of before CY14. Nothing publishes it any more; a BG worker still consumes it
+      (durable `document-scan`) for one release so jobs queued before the upgrade finish. REMOVE the channel,
+      its version line and the worker's `SCAN_LEGACY_SUBJECT` consumer one release after CY14 shipped.
     messages:
       scanJob: { $ref: '#/components/messages/DocumentScanJob' }
   documentUploaded:
@@ -1501,7 +1518,7 @@ components:
   messages:
     DocumentScanJob:
       x-schema-version: 1
-      name: document.scan
+      name: document.scan.requested
       title: Scan job
       payload: { $ref: '#/components/schemas/DocumentScanJob' }
     DocumentUploaded:
@@ -1828,6 +1845,7 @@ components:
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         documentId: { type: string, format: uuid }
+        country: { type: string, pattern: '^[A-Z]{2}$', description: 'Optional (CY14); the subject names the country, a consumer must not rely on this' }
     DocumentBase:
       type: object
       description: Common to every document event. `actorId` is the audit actor (token `act.sub`, else `sub`).

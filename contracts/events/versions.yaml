@@ -12,6 +12,7 @@
 version: 1
 events:
   document.scan: 1
+  document.scan.requested.{country}: 1
   document.uploaded: 1
   document.extracted: 1
   document.failed: 1

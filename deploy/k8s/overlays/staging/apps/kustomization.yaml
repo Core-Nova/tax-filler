@@ -16,7 +16,7 @@ replicas:
   - { name: filing-service, count: 1 }
   - { name: submission-service, count: 1 }
   - { name: document-service, count: 1 }
-  - { name: document-worker, count: 1 }
+  - { name: document-worker-bg, count: 1 }
   - { name: notification-service, count: 1 }
   - { name: practice-service, count: 1 }
   - { name: work-service, count: 1 }
@@ -222,7 +222,7 @@ patches:
           "value": "host=postgres.taxfiller-staging-data.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)"
         }
       ]
-  - target: { kind: Deployment, name: document-worker }
+  - target: { kind: Deployment, name: document-worker-bg }
     patch: |-
       [
         {
@@ -567,9 +567,9 @@ patches:
   - target: { kind: Deployment, name: document-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"document-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
-  - target: { kind: Deployment, name: document-worker }
+  - target: { kind: Deployment, name: document-worker-bg }
     patch: |-
-      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"document-worker","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"document-worker-bg","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: notification-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"notification-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}

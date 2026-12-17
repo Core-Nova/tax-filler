@@ -16,6 +16,7 @@ FIELD = "schemaVersion"
 
 EVENT_VERSIONS: dict[str, int] = {
     "document.scan": 1,
+    "document.scan.requested.{country}": 1,
     "document.uploaded": 1,
     "document.extracted": 1,
     "document.failed": 1,
@@ -100,7 +101,12 @@ UPCASTERS: dict[tuple[str, int], Upcaster] = {}
 
 def current(subject: str) -> int:
     """The current version of ``subject``; 1 for one the table does not list."""
-    return EVENT_VERSIONS.get(subject, 1)
+    if subject in EVENT_VERSIONS:
+        return EVENT_VERSIONS[subject]
+    head, _, last = subject.rpartition(".")
+    if len(last) == 2 and last.isupper():  # a per-country subject: its catalogue key has {country}
+        return EVENT_VERSIONS.get(f"{head}.{{country}}", 1)
+    return 1
 
 
 def stamp(subject: str, payload: dict[str, Any]) -> dict[str, Any]:

@@ -3,7 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { imagesBlock, loadReleaseDigests } from './k8s-gen-overlays.mjs';
+import {
+  SCAN_COUNTRIES,
+  SCAN_WORKERS,
+  checkScanWorkers,
+  imagesBlock,
+  loadReleaseDigests,
+} from './k8s-gen-overlays.mjs';
 
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 
@@ -43,5 +49,25 @@ test('an unknown service or a tag instead of a digest is refused', () => {
   } finally {
     unknown.cleanup();
     tag.cleanup();
+  }
+});
+
+test('every scanner country has its worker manifest, image stage and build entry (CY14)', () => {
+  assert.deepEqual(checkScanWorkers(), []);
+  assert.deepEqual(SCAN_COUNTRIES, ['BG']);
+  assert.deepEqual(SCAN_WORKERS, ['document-worker-bg']);
+});
+
+test('a country without its pieces is reported', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'scan-'));
+  try {
+    const problems = checkScanWorkers(dir);
+    assert.ok(problems.some((p) => /worker-bg\.yaml is missing/.test(p)));
+    assert.ok(problems.some((p) => /no stage worker-bg/.test(p)));
+    assert.ok(
+      problems.some((p) => /docker-build-all\.sh does not know document-worker-bg/.test(p)),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

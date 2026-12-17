@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the container images on the Linux host (run with: pnpm vm docker-build-all.sh [--push] [name ...]).
 #   docker-build-all.sh [--push] [name ...]
-# names: identity-service tax-engine filing-service submission-service document-service notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web (default: all)
+# names: identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web (default: all)
+#   document-worker-<cc> is the scanner worker of one country (CY14): the document-service Dockerfile, target worker-<cc>
 # Every image gets these tags under taxfiller/<name>:
 #   dev                 the local tag the manifests in deploy/k8s/base use (kept)
 #   sha-<12 chars>      the first 12 characters of the commit HEAD of SRC (the copy built is SRC's working tree)
@@ -12,7 +13,7 @@
 set -euo pipefail
 SRC="${SRC:-${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 WORK="${WORK:-$HOME/build/tax-filler}"
-ALL="identity-service tax-engine filing-service submission-service document-service notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web"
+ALL="identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web"
 PUSH=0; NAMES=()
 for a in "$@"; do case "$a" in --push) PUSH=1;; *) NAMES+=("$a");; esac; done
 [ ${#NAMES[@]} -eq 0 ] && NAMES=($ALL)
@@ -38,6 +39,7 @@ cd "$WORK"
 dockerfile() { case "$1" in
   bff) echo apps/bff/Dockerfile;; client) echo apps/client/Dockerfile;; admin-web) echo apps/admin/Dockerfile;;
   admin-service|audit-service|practice-service|work-service|conversation-service|compliance-service|insights-service|billing-service) echo "services/$1/Dockerfile";;
+  document-worker-*) echo services/document-service/Dockerfile;;
   identity-service|tax-engine|filing-service|submission-service|document-service|notification-service) echo "services/$1/Dockerfile";;
   *) echo "unknown image: $1" >&2; return 1;; esac; }
 
@@ -45,6 +47,7 @@ export DOCKER_BUILDKIT=1
 for n in "${NAMES[@]}"; do
   f="$(dockerfile "$n")"
   args=()
+  case "$n" in document-worker-*) args+=(--target "worker-${n#document-worker-}");; esac
   [ "$n" = client ] && args+=(--build-arg "EXPO_PUBLIC_BFF_URL=${EXPO_PUBLIC_BFF_URL:-}")
   for t in "${TAGS[@]}"; do args+=(-t "taxfiller/$n:$t"); done
   echo "=== building taxfiller/$n (${TAGS[*]})"

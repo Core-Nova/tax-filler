@@ -15,7 +15,7 @@ c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 
 echo "== pods"
 kubectl -n taxfiller get pods
 NOT_READY="$(kubectl -n taxfiller get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2] || $3!="Running") print $1}')"
-for a in identity-service tax-engine filing-service submission-service document-service document-worker notification-service bff client kong; do
+for a in identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service bff client kong; do
   kubectl -n taxfiller get pods -l app=$a --no-headers | grep -q Running || NOT_READY="$NOT_READY $a(missing)"
 done
 [ -z "$NOT_READY" ] && ok "all app pods Ready" || bad "not ready: $NOT_READY"
@@ -68,12 +68,12 @@ r="$(probe default document-service.taxfiller.svc 8085)"; [ "$r" = CLOSED ] && o
 r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller document-service.taxfiller.svc 8085 app=bff)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "bff -> document-service allowed" || bad "bff -> document-service got '$r'"
 r="$(probe taxfiller document-service.taxfiller.svc 8085 app=filing-service)"; [ "$r" = CLOSED ] && ok "filing -> document-service blocked" || bad "filing -> document-service got '$r'"
 # the worker pod: only PostgreSQL, NATS and S3 are open to it; other pods cannot reach it (it listens on nothing)
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "document-worker -> postgres allowed" || bad "document-worker -> postgres got '$r'"
-r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker)"; [ "$r" = OPEN ] && ok "document-worker -> nats allowed" || bad "document-worker -> nats got '$r'"
-r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker)"; [ "$r" = OPEN ] && ok "document-worker -> s3 allowed" || bad "document-worker -> s3 got '$r'"
-r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> redis blocked" || bad "document-worker -> redis got '$r'"
-r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> identity blocked" || bad "document-worker -> identity got '$r'"
-r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> bff blocked" || bad "document-worker -> bff got '$r'"
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker-bg)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "document-worker-bg -> postgres allowed" || bad "document-worker-bg -> postgres got '$r'"
+r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker-bg)"; [ "$r" = OPEN ] && ok "document-worker-bg -> nats allowed" || bad "document-worker-bg -> nats got '$r'"
+r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker-bg)"; [ "$r" = OPEN ] && ok "document-worker-bg -> s3 allowed" || bad "document-worker-bg -> s3 got '$r'"
+r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker-bg)"; [ "$r" = CLOSED ] && ok "document-worker-bg -> redis blocked" || bad "document-worker-bg -> redis got '$r'"
+r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker-bg)"; [ "$r" = CLOSED ] && ok "document-worker-bg -> identity blocked" || bad "document-worker-bg -> identity got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker-bg)"; [ "$r" = CLOSED ] && ok "document-worker-bg -> bff blocked" || bad "document-worker-bg -> bff got '$r'"
 
 r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=notification-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "notification-service -> postgres allowed" || bad "notification-service -> postgres got '$r'"
 r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=notification-service)"; [ "$r" = OPEN ] && ok "notification-service -> nats allowed" || bad "notification-service -> nats got '$r'"

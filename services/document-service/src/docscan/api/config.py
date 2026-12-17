@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from docscan.adapters import configured_country
 from docscan.authz.record import DecisionSampling
 
 MB = 1024 * 1024
@@ -47,6 +48,12 @@ class Settings:
         default_factory=lambda: _env("IDENTITY_STREAM_SUBJECTS", "user.>")
     )
     consumer_prefix: str = field(default_factory=lambda: _env("CONSUMER_PREFIX", "document"))
+    # CY14: the worker also drains the old country-less subject (as BG) until this is switched off
+    scan_legacy_subject: bool = field(
+        default_factory=lambda: _env("SCAN_LEGACY_SUBJECT", "true").lower() in ("1", "true", "yes")
+    )
+    # CY14: port of the worker's Prometheus endpoint (queue depth); 0 = off
+    metrics_port: int = field(default_factory=lambda: int(_env("METRICS_PORT", "0")))
     jwks_uri: str = field(
         default_factory=lambda: _env("IDENTITY_JWKS_URI", "http://localhost:8081/oauth2/jwks")
     )
@@ -131,7 +138,27 @@ class Settings:
         return self.s3_public_endpoint.strip() or self.s3_endpoint
 
     @property
+    def scan_country(self) -> str:
+        """The country this process queues scans for and, in the worker, consumes them for
+        (``SCAN_COUNTRY``, default ``BG``). Until the document row carries the country of its case
+        (CY09) the publisher's configured country stands in for it, as ``FILING_COUNTRY`` does in
+        filing-service."""
+        return configured_country()
+
+    def scan_subject_for(self, country: str) -> str:
+        """``document.scan.requested.<CC>``: the queue of one country's scanner workers (CY14)."""
+        return f"{self.subject_prefix}.scan.requested.{country.upper()}"
+
+    @property
     def scan_subject(self) -> str:
+        """Where this process publishes scan jobs: the subject of its own country."""
+        return self.scan_subject_for(self.scan_country)
+
+    @property
+    def legacy_scan_subject(self) -> str:
+        """The pre-CY14 country-less subject. Still consumed (as BG) for one release so jobs queued
+        before the upgrade are not lost; nothing publishes to it any more. REMOVE with the
+        ``SCAN_LEGACY_SUBJECT`` setting one release after CY14 shipped."""
         return f"{self.subject_prefix}.scan"
 
     def event_subject(self, name: str) -> str:

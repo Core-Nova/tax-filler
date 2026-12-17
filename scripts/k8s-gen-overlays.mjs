@@ -20,6 +20,52 @@ const overlays = path.join(root, 'deploy/k8s/overlays');
 const RELEASE_FILE = path.join(root, 'deploy/k8s/releases/prod.json');
 const checkOnly = process.argv.includes('--check');
 
+// Scanner workers (CY14): one Deployment `document-worker-<cc>` and one image `document-worker-<cc>` per country, each
+// with that country's OCR languages only. Adding a country: add its code here, copy
+// base/apps/document-service/worker-bg.yaml to worker-<cc>.yaml (name, labels, image, SCAN_COUNTRY), list it in that
+// folder's kustomization, add a `worker-<cc>` stage to services/document-service/Dockerfile and the name to
+// scripts/docker-build-all.sh. `checkScanWorkers` (the unit test) fails when one of the pieces is missing.
+export const SCAN_COUNTRIES = ['BG'];
+export const scanWorker = (cc) => `document-worker-${cc.toLowerCase()}`;
+export const SCAN_WORKERS = SCAN_COUNTRIES.map(scanWorker);
+
+/** A repository file with LF line ends, or '' when it does not exist. */
+function readText(rootDir, f) {
+  const file = path.join(rootDir, f);
+  return existsSync(file) ? readFileSync(file, 'utf8').replaceAll('\r\n', '\n') : '';
+}
+
+/** Problems with the per-country worker pieces of the repository (empty when consistent). */
+export function checkScanWorkers(rootDir = root) {
+  const problems = [];
+  const kustomization = readText(
+    rootDir,
+    'deploy/k8s/base/apps/document-service/kustomization.yaml',
+  );
+  const dockerfile = readText(rootDir, 'services/document-service/Dockerfile');
+  const build = readText(rootDir, 'scripts/docker-build-all.sh');
+  for (const cc of SCAN_COUNTRIES) {
+    const name = scanWorker(cc);
+    const file = `deploy/k8s/base/apps/document-service/worker-${cc.toLowerCase()}.yaml`;
+    const manifest = readText(rootDir, file);
+    if (!manifest) problems.push(`${file} is missing`);
+    else {
+      if (!manifest.includes(`name: ${name}\n`))
+        problems.push(`${file}: Deployment is not named ${name}`);
+      if (!manifest.includes(`name: SCAN_COUNTRY, value: ${cc}`))
+        problems.push(`${file}: SCAN_COUNTRY is not ${cc}`);
+      if (!manifest.includes(`taxfiller/${name}:dev`))
+        problems.push(`${file}: image is not taxfiller/${name}`);
+    }
+    if (!kustomization.includes(`worker-${cc.toLowerCase()}.yaml`))
+      problems.push(`kustomization lacks worker-${cc.toLowerCase()}.yaml`);
+    if (!new RegExp(`AS worker-${cc.toLowerCase()}\\b`).test(dockerfile))
+      problems.push(`Dockerfile has no stage worker-${cc.toLowerCase()}`);
+    if (!build.includes(name)) problems.push(`docker-build-all.sh does not know ${name}`);
+  }
+  return problems;
+}
+
 // Images the base manifests name as localhost:5000/taxfiller/<service>:dev.
 const IMAGE_SERVICES = [
   'identity-service',
@@ -27,6 +73,7 @@ const IMAGE_SERVICES = [
   'filing-service',
   'submission-service',
   'document-service',
+  ...SCAN_WORKERS,
   'notification-service',
   'bff',
   'client',
@@ -48,7 +95,7 @@ const DEPLOYMENTS = {
   'filing-service': 1,
   'submission-service': 1,
   'document-service': 1,
-  'document-worker': 1,
+  ...Object.fromEntries(SCAN_WORKERS.map((n) => [n, 1])),
   'notification-service': 1,
   'practice-service': 1,
   'work-service': 1,
@@ -241,7 +288,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/S3_PUBLIC_ENDPOINT', `https://${s3Host(env)}`),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
     ]),
-    ...['document-service', 'document-worker'].map((n) =>
+    ...['document-service', ...SCAN_WORKERS].map((n) =>
       jsonPatch({ kind: 'Deployment', name: n }, [
         replaceOp(
           '/spec/template/spec/containers/0/env/1/value',
@@ -385,9 +432,10 @@ export function imagesBlock(digests) {
 }
 
 const names = Object.keys(DEPLOYMENTS);
-// The scan worker is scaled by queue depth, not by replica count of the environment: one replica, and no
-// PDB (minAvailable 1 would block a node drain) or HPA (CPU is not its load signal).
-const SINGLE = new Set(['document-worker']);
+// The scan workers are scaled by queue depth (docscan_scan_pending; KEDA, not installed), not by replica count of the
+// environment: one replica each, and no PDB (minAvailable 1 would block a node drain) or HPA (CPU is not their load
+// signal).
+const SINGLE = new Set(SCAN_WORKERS);
 const scaled = names.filter((n) => !SINGLE.has(n));
 
 const pdbYaml = () =>

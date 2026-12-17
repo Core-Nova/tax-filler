@@ -33,6 +33,12 @@ repository's packs in tax-engine's resources). A scan classifies only against th
 
 ## Contracts
 
+Workers are per country (CY14): the API queues `document.scan.requested.<CC>`, a worker consumes only its own
+country's subject through the durable `document-scan-<CC>` (replicas share it), and each country has its own image
+(`worker-<cc>` Dockerfile target, only that country's OCR data) and Deployment `document-worker-<cc>`. `/metrics`
+(`METRICS_PORT`) gives `docscan_scan_pending` for KEDA. The old `document.scan` is drained by the BG worker for one
+release, then removed. See README "Per-country workers".
+
 - [openapi/document.yaml](../../contracts/openapi/document.yaml): upload, scan and page images
 - [documents/README.md](../../contracts/documents/README.md): the upload and scan flow end to end
 - [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it publishes and consumes

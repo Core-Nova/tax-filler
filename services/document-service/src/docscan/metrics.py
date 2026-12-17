@@ -1,0 +1,86 @@
+"""The worker's Prometheus endpoint (CY14): the queue depth of its country, for KEDA or an alert.
+
+``GET /metrics`` on ``METRICS_PORT`` (0 = off) answers in the Prometheus text format:
+
+    docscan_scan_pending{country="BG"} 3
+
+``docscan_scan_pending`` is the consumer's ``num_pending`` (not yet delivered) plus its
+``num_ack_pending`` (delivered, being scanned): the jobs of that country still to be finished.
+KEDA's ``prometheus`` scaler can scale ``document-worker-<cc>`` on it (``sum(docscan_scan_pending
+{country="BG"})``); its ``nats-jetstream`` scaler reads the same numbers from the NATS monitoring
+port with no worker endpoint. The figure holds counts only: no document, user or file name.
+A failed read of NATS answers 503 so the scaler keeps the last replica count.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+
+from .api.config import Settings
+from .api.logs import ctx
+
+log = logging.getLogger("docscan.metrics")
+
+PENDING_HELP = (
+    "# HELP docscan_scan_pending Scan jobs of this country not yet finished.\n"
+    "# TYPE docscan_scan_pending gauge\n"
+)
+
+
+def render(country: str, pending: int) -> str:
+    return f'{PENDING_HELP}docscan_scan_pending{{country="{country}"}} {pending}\n'
+
+
+def _response(status: str, body: str) -> bytes:
+    data = body.encode()
+    head = (
+        f"HTTP/1.1 {status}\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\n"
+        f"Content-Length: {len(data)}\r\nConnection: close\r\n\r\n"
+    )
+    return head.encode() + data
+
+
+async def answer(request_line: str, country: str, pending: Callable[[], Awaitable[int]]) -> bytes:
+    """The HTTP response to one request line."""
+    parts = request_line.split()
+    if len(parts) < 2 or parts[0] != "GET" or parts[1].split("?")[0] != "/metrics":
+        return _response("404 Not Found", "not found\n")
+    try:
+        return _response("200 OK", render(country, await pending()))
+    except Exception as exc:  # NATS unreachable: no number is better than a wrong one
+        log.error("metrics read failed", extra=ctx(error=type(exc).__name__))
+        return _response("503 Service Unavailable", "unavailable\n")
+
+
+class MetricsServer:
+    """Serves ``/metrics`` for one worker until ``stop`` is set."""
+
+    def __init__(self, settings: Settings, pending: Callable[[], Awaitable[int]]):
+        self.settings, self.pending = settings, pending
+
+    async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            line = await asyncio.wait_for(reader.readline(), timeout=5)
+            writer.write(
+                await answer(line.decode("latin-1"), self.settings.scan_country, self.pending)
+            )
+            await writer.drain()
+        except (TimeoutError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+
+    async def run(self, stop: asyncio.Event) -> None:
+        server = await asyncio.start_server(self.handle, "0.0.0.0", self.settings.metrics_port)
+        log.info("metrics endpoint up", extra=ctx(port=self.settings.metrics_port))
+        async with server:
+            await stop.wait()
+
+
+async def serve_metrics(
+    settings: Settings, pending: Callable[[], Awaitable[int]], stop: asyncio.Event
+) -> None:
+    if settings.metrics_port > 0:
+        await MetricsServer(settings, pending).run(stop)

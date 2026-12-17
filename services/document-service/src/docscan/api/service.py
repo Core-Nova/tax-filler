@@ -242,7 +242,7 @@ class DocumentService:
 
     async def _publish_scan(self, doc: dict[str, Any], principal: Principal) -> None:
         assert self.bus is not None
-        job = {"documentId": str(doc["id"])}
+        job = {"documentId": str(doc["id"]), "country": self.s.scan_country}
         try:
             await self.bus.publish(self.s.scan_subject, job, msg_id=f"scan:{doc['id']}")
             await self.bus.publish(
@@ -368,7 +368,7 @@ async def requeue_if_stuck(settings: Settings, db: Database, bus: Bus | None, do
     if outcome == "requeued":
         await bus.publish(
             settings.scan_subject,
-            {"documentId": str(row["id"])},
+            {"documentId": str(row["id"]), "country": settings.scan_country},
             msg_id=f"scan:{row['id']}:{row['attempts']}",
         )
         log.info(

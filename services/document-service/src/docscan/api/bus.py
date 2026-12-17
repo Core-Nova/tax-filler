@@ -105,6 +105,10 @@ class Bus:
             ),
         )
 
+    async def consumer_info(self, stream: str, durable: str):
+        """The server's counters of a durable consumer (``num_pending``, ``num_ack_pending``)."""
+        return await self.js.consumer_info(stream, durable)
+
     async def follow_from(
         self,
         stream: str,

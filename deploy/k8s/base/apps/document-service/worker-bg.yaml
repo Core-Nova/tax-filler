@@ -1,22 +1,26 @@
-# The scan worker (python -m docscan.worker): NATS consumers, OCR, erasure. No port and no Service: nothing
-# calls it. Config comes from document-service-config (deployment.yaml); the identity variables there are
-# read by the API only. Scale it by queue depth when the load needs it; one replica is enough for now.
+# The scan worker of Bulgaria (CY14, python -m docscan.worker): NATS consumers for document.scan.requested.BG
+# (durable document-scan-BG, shared by its replicas), OCR, erasure. One Deployment per country, named
+# document-worker-<cc> (scripts/k8s-gen-overlays.mjs, SCAN_COUNTRIES): its own image with only that country's
+# OCR languages. No Service: nothing calls it; port 9102 serves /metrics (docscan_scan_pending, the queue depth)
+# to Prometheus or KEDA, see document-service README "Per-country workers". Config comes from
+# document-service-config (deployment.yaml); the identity variables there are read by the API only. Scale it by
+# queue depth when the load needs it (KEDA, not installed); one replica is enough for now.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: document-worker
+  name: document-worker-bg
   namespace: taxfiller
-  labels: { app: document-worker }
+  labels: { app: document-worker-bg, taxfiller.io/scan-country: BG }
 spec:
   replicas: 1
   strategy:
     type: RollingUpdate
     rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
   selector:
-    matchLabels: { app: document-worker }
+    matchLabels: { app: document-worker-bg }
   template:
     metadata:
-      labels: { app: document-worker }
+      labels: { app: document-worker-bg, taxfiller.io/scan-country: BG }
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -27,10 +31,11 @@ spec:
         runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: document-worker
-          image: localhost:5000/taxfiller/document-service:dev
+        - name: document-worker-bg
+          image: localhost:5000/taxfiller/document-worker-bg:dev
           imagePullPolicy: Always
-          command: [python, -m, docscan.worker]
+          ports:
+            - { name: metrics, containerPort: 9102 }
           envFrom:
             - configMapRef: { name: document-service-config }
           env:
@@ -42,10 +47,13 @@ spec:
               valueFrom: { secretKeyRef: { name: data-credentials, key: S3_ACCESS_KEY } }
             - name: S3_SECRET_KEY
               valueFrom: { secretKeyRef: { name: data-credentials, key: S3_SECRET_KEY } }
+            # appended after DOCUMENT_DB_URL: the overlay generator patches env/1 by index
+            - { name: SCAN_COUNTRY, value: BG }
+            - { name: METRICS_PORT, value: '9102' }
           resources: # OCR of a 30 page scan is memory hungry; 1Gi is the LimitRange maximum
             requests: { cpu: 200m, memory: 256Mi }
             limits: { memory: 1Gi }
-          # No HTTP endpoint. The kubelet restarts the process when it exits; this probe only checks that
+          # No readiness endpoint (no traffic). The kubelet restarts the process when it exits; this probe only checks that
           # the interpreter and the package still load.
           livenessProbe:
             exec: { command: [python, -c, import docscan] }

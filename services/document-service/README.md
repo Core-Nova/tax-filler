@@ -127,12 +127,60 @@ data is needed for OCR tests; the host copy is in `services/document-service/tes
 `tessdata/`, non-root uid 10001): one image, two commands, `python -m docscan.api` (default) and
 `python -m docscan.worker`. Build and push in the VM: `scripts/docker-build-all.sh --push document-service`.
 Manifests: [deploy/k8s/base/apps/document-service](../../deploy/k8s/base/apps/README.md) (Deployments
-`document-service` and `document-worker`, Service on 8085, readiness `/health/ready`, worker egress limited to
-DNS, PostgreSQL, NATS and S3 by NetworkPolicy). The browser uploads to the pre-signed URL, so that URL must
+`document-service` and `document-worker-bg`, Service on 8085, readiness `/health/ready`, worker egress limited to
+DNS, PostgreSQL, NATS and S3 by NetworkPolicy; see "Per-country workers"). The browser uploads to the pre-signed URL, so that URL must
 name an address the browser can reach: `S3_PUBLIC_ENDPOINT` (optional; unset = `S3_ENDPOINT`) is used only to
 sign upload URLs, with its own boto client because SigV4 signs the Host header; server-side reads and writes keep
 `S3_ENDPOINT`. In the cluster it is `https://s3.<host>` (ingress-nginx to SeaweedFS, bucket `documents` only, see
 `deploy/k8s/base/data/s3-ingress.yaml`).
+
+## Per-country workers (CY14)
+
+Scanning is split by country. The API queues a job on `document.scan.requested.<CC>` (`CC` = the country of the
+scan: until the document row carries its case's country, CY09, the API's own `SCAN_COUNTRY`, default `BG`, as
+filing-service uses `FILING_COUNTRY`) and a worker consumes only its own country's subject, with the durable pull
+consumer `<CONSUMER_PREFIX>-scan-<CC>` (`document-scan-BG`). Replicas of one country bind the same durable consumer:
+that is JetStream's queue group, each job goes to exactly one replica. Subjects stay inside the `DOCUMENT` stream
+(`document.>`).
+
+- **Image per country:** `Dockerfile` target `worker-bg` (image `taxfiller/document-worker-bg`) holds only `bul`, `eng`
+  and `osd` tessdata and the BG templates; `SCAN_COUNTRY=BG`, command `python -m docscan.worker`, no API port. The
+  default target (`runtime`) is the unchanged all-purpose image. Build in the VM: `pnpm vm docker-build-all.sh --push
+  document-worker-bg`.
+- **Deployment per country:** `document-worker-<cc>` (base `deploy/k8s/base/apps/document-service/worker-bg.yaml`);
+  the overlays are generated from `SCAN_COUNTRIES` in `scripts/k8s-gen-overlays.mjs` (`pnpm k8s:gen`, `pnpm
+  k8s:render`); one replica each and no PDB/HPA, they are meant to scale on queue depth. Adding a country: the steps in
+  the comment above `SCAN_COUNTRIES` (a unit test lists what is missing).
+- **Queue depth metric:** with `METRICS_PORT` (9102 in the image and the manifest; 0 = off) the worker serves
+  `GET /metrics` in the Prometheus text format: `docscan_scan_pending{country="BG"}`, the consumer's not yet
+  delivered plus delivered-not-acknowledged jobs (counts only; 503 when NATS cannot be read). The NetworkPolicy
+  `document-worker-metrics-ingress` lets the namespaces `monitoring` and `keda` read it. KEDA is NOT installed; when it
+  is, scale with a ScaledObject like (replace the server address by the Prometheus service):
+
+  ```yaml
+  apiVersion: keda.sh/v1alpha1
+  kind: ScaledObject
+  metadata: { name: document-worker-bg }
+  spec:
+    scaleTargetRef: { name: document-worker-bg }
+    minReplicaCount: 1
+    maxReplicaCount: 4
+    triggers:
+      - type: prometheus
+        metadata:
+          serverAddress: http://prometheus.monitoring.svc:9090
+          query: sum(docscan_scan_pending{country="BG"})
+          threshold: '5'
+  ```
+
+  The `nats-jetstream` scaler can read the same consumer (`document-scan-BG`, stream `DOCUMENT`) from the NATS
+  monitoring port without the worker endpoint. When KEDA owns the replicas, drop the `replicas` line for the worker from
+  the generator.
+- **Old subject (removal note):** for one release a BG worker also drains the country-less `document.scan` (durable
+  `document-scan`), so jobs queued before the upgrade are not lost; nothing publishes there any more. Remove the
+  consumer (`SCAN_LEGACY_SUBJECT`, `Worker.setup`, `Settings.legacy_scan_subject`), the `documentScan` channel and its
+  `versions.yaml` line one release after CY14 shipped, or earlier with `SCAN_LEGACY_SUBJECT=false` once the old subject
+  is empty.
 
 ## Configuration
 
@@ -143,7 +191,9 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
 (AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),
 `PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`. Read by the scanner itself (`src/docscan/adapters.py`):
-`SCAN_COUNTRY` (`BG`), the country whose scanner adapter this process loads.
+`SCAN_COUNTRY` (`BG`), the country whose scanner adapter this process loads (and whose scan subject the API publishes
+to and the worker consumes). Worker only: `SCAN_LEGACY_SUBJECT` (`true`, BG only, see "Per-country workers"),
+`METRICS_PORT` (`0`, off).
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)
