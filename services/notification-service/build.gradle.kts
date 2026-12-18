@@ -3,6 +3,8 @@ plugins {
 }
 
 dependencies {
+    // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
+    testImplementation(libs.json.schema.validator)
     implementation(project(":libs:messaging"))
     implementation(project(":libs:contract-clients"))
     // AX11: the flag firm.notifications

@@ -3,6 +3,8 @@ plugins {
 }
 
 dependencies {
+    // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
+    testImplementation(libs.json.schema.validator)
     implementation(project(":libs:flags"))
     implementation(project(":libs:messaging"))
     testImplementation(testFixtures(project(":libs:messaging")))

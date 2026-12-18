@@ -3,6 +3,8 @@ plugins {
 }
 
 dependencies {
+    // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
+    testImplementation(libs.json.schema.validator)
     implementation(project(":libs:messaging"))
     // F02: typed clients of the hops in contracts/service-calls.yaml (filing-service's case reads), generated from the contracts
     implementation(project(":libs:contract-clients"))
