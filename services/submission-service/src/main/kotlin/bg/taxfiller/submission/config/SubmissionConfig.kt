@@ -1,5 +1,6 @@
 package bg.taxfiller.submission.config
 
+import bg.taxfiller.contracts.filing.FilingRestClient
 import bg.taxfiller.security.authz.CataloguePolicyDecider
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.submission.client.FilingClient
@@ -49,12 +50,14 @@ class SubmissionConfig {
             JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofMillis(props.connectTimeoutMs)).build(),
             ).apply { setReadTimeout(Duration.ofMillis(props.readTimeoutMs)) }
-        return HttpFilingClient(
-            RestClient
-                .builder()
-                .baseUrl(props.filingUrl)
-                .requestFactory(factory)
-                .build(),
-        )
+        val filing =
+            FilingRestClient(
+                RestClient
+                    .builder()
+                    .baseUrl(props.filingUrl)
+                    .requestFactory(factory)
+                    .build(),
+            )
+        return HttpFilingClient(filing, filing, filing, filing, filing)
     }
 }

@@ -1,5 +1,7 @@
 package bg.taxfiller.insights.config
 
+import bg.taxfiller.contracts.billing.BillingRestClient
+import bg.taxfiller.contracts.work.WorkRestClient
 import bg.taxfiller.insights.client.HttpBillingTotals
 import bg.taxfiller.insights.client.HttpTimeValues
 import bg.taxfiller.insights.mapper.ReportCsvWriter
@@ -99,7 +101,7 @@ class InsightsConfig {
     /** Invoice totals read from billing-service with the caller's token (the aging and revenue reports). */
     @Bean
     fun billingTotals(props: InsightsProperties): BillingTotals =
-        HttpBillingTotals(props.billing.url, Duration.ofMillis(props.billing.timeoutMs))
+        HttpBillingTotals(BillingRestClient(timedRestClient(props.billing.url, Duration.ofMillis(props.billing.timeoutMs))))
 
     @Bean
     fun moneyReports(
@@ -112,7 +114,8 @@ class InsightsConfig {
 
     /** The value of logged time read from work-service with the caller's token (AF24, profitability). */
     @Bean
-    fun timeValues(props: InsightsProperties): TimeValues = HttpTimeValues(props.work.url, Duration.ofMillis(props.work.timeoutMs))
+    fun timeValues(props: InsightsProperties): TimeValues =
+        HttpTimeValues(WorkRestClient(timedRestClient(props.work.url, Duration.ofMillis(props.work.timeoutMs))))
 
     @Bean
     fun reportService(

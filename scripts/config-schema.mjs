@@ -72,7 +72,7 @@ export function deploymentSettings(text, service) {
         out.push({
           name: e.name,
           value: e.value,
-          secret: ref && { name: ref.name, key: ref.key },
+          secret: ref && { name: ref.name, key: ref.key, optional: ref.optional === true },
           from: 'env',
         });
       }
@@ -194,9 +194,11 @@ export function deployProblems(schema, base, overlays, templates) {
   for (const s of base.filter((b) => b.secret)) {
     const perOverlay = templates[s.secret.name];
     if (!perOverlay) {
-      problems.push(
-        `${s.name}: Secret ${s.secret.name} has no template (SECRET_TEMPLATES in scripts/config-schema.mjs)`,
-      );
+      // an optional key of a Secret the overlays do not generate (billing-payments) is made by hand where it is wanted
+      if (!s.secret.optional)
+        problems.push(
+          `${s.name}: Secret ${s.secret.name} has no template (SECRET_TEMPLATES in scripts/config-schema.mjs)`,
+        );
       continue;
     }
     for (const [overlay, keys] of Object.entries(perOverlay)) {

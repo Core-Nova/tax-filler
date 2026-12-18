@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.config
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.FilingProperties
 import bg.taxfiller.filing.client.BundledPacks
 import bg.taxfiller.filing.client.CachedJurisdictions
@@ -31,7 +32,12 @@ class JurisdictionConfig {
         filing: FilingProperties,
         clock: Clock,
         @Value("\${taxfiller.filing.jurisdictions-ttl:30s}") ttl: Duration,
-    ): JurisdictionSource = CachedJurisdictions(TaxEngineJurisdictions(RestClient.builder().baseUrl(filing.engineUrl).build()), clock, ttl)
+    ): JurisdictionSource =
+        CachedJurisdictions(
+            TaxEngineJurisdictions(TaxEngineRestClient(RestClient.builder().baseUrl(filing.engineUrl).build())),
+            clock,
+            ttl,
+        )
 
     @Bean
     fun jurisdictionRegistry(

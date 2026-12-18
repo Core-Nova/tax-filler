@@ -8,6 +8,7 @@ import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.SlotCounter
 import bg.taxfiller.billing.service.SlotFactsAccess
 import bg.taxfiller.billing.service.SlotService
+import bg.taxfiller.contracts.identity.IdentityRestClient
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.WorkspaceMembership
 import bg.taxfiller.security.authz.Subjects
@@ -17,6 +18,7 @@ import bg.taxfiller.web.authz.SubjectResolver
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.web.client.RestClient
 import java.time.Clock
 import java.time.Duration
 
@@ -59,7 +61,12 @@ class SlotConfig {
         tokens: BearerTokenSource,
         clock: Clock,
     ): WorkspaceMembership =
-        IdentityWorkspaceMembership(props.identityUrl, tokens, clock, Duration.ofSeconds(props.slots.membershipTtlSeconds))
+        IdentityWorkspaceMembership(
+            IdentityRestClient(RestClient.builder().baseUrl(props.identityUrl.trimEnd('/')).build()),
+            tokens,
+            clock,
+            Duration.ofSeconds(props.slots.membershipTtlSeconds),
+        )
 
     @Bean
     fun subjectResolver(membership: WorkspaceMembership): SubjectResolver =

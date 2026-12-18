@@ -1,0 +1,31 @@
+# F02: every environment variable audit-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/audit-service/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: audit-service
+keys:
+  AUDIT_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/audit',
+    }
+  AUDIT_DB_USER: { property: spring.datasource.username, type: string, default: 'audit_svc' }
+  AUDIT_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  AUDIT_NATS_ENABLED: { property: taxfiller.audit.nats.enabled, type: boolean, default: 'true' }
+  NATS_URL: { property: taxfiller.audit.nats.url, type: url, default: 'nats://localhost:4222' }
+  AUDIT_JOBS_ENABLED: { property: taxfiller.audit.jobs.enabled, type: boolean, default: 'true' }
+  AUDIT_VERIFY_CRON:
+    { property: taxfiller.audit.jobs.verify-cron, type: string, default: '0 30 1 * * *' }
+  AUDIT_RETENTION_CRON:
+    { property: taxfiller.audit.jobs.retention-cron, type: string, default: '0 0 3 * * *' }
+  AUDIT_RETENTION_YEARS: { property: taxfiller.audit.retention-years, type: int, default: '5' }

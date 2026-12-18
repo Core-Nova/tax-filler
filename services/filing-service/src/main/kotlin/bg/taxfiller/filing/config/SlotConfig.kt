@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.config
 
+import bg.taxfiller.contracts.billing.BillingRestClient
 import bg.taxfiller.filing.client.BillingSlotFacts
 import bg.taxfiller.filing.model.SlotFactsSource
 import org.springframework.boot.context.properties.ConfigurationProperties
@@ -34,6 +35,6 @@ class SlotConfig {
                 .baseUrl(props.billingUrl)
                 .requestFactory(requests)
                 .build()
-        return BillingSlotFacts(http)
+        return BillingSlotFacts(BillingRestClient(http))
     }
 }

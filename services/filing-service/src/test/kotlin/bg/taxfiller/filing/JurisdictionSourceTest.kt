@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.client.CachedJurisdictions
 import bg.taxfiller.filing.client.TaxEngineJurisdictions
 import bg.taxfiller.filing.model.EngineJurisdiction
@@ -32,8 +33,8 @@ class JurisdictionSourceTest {
         {"jurisdictions":[
           {"country":"BG","taxYear":2025,"packVersion":"2025.1.0","packChecksum":"x","status":"closed","currency":"BGN","languages":["bg","en"]},
           {"country":"BG","taxYear":2026,"packVersion":"2026.0.17","packChecksum":"y","status":"open","currency":"EUR","languages":["bg","en"]},
-          {"country":"bg","taxYear":2027,"packVersion":"2027.0.1","status":"open","currency":"EUR"},
-          {"country":"DE","taxYear":2026,"packVersion":"","status":"open","currency":"EUR"}
+          {"country":"bg","taxYear":2027,"packVersion":"2027.0.1","packChecksum":"z","status":"open","currency":"EUR","languages":["bg"]},
+          {"country":"DE","taxYear":2026,"packVersion":"","packChecksum":"w","status":"open","currency":"EUR","languages":["de"]}
         ],"default":{"country":"BG","taxYear":2026}}
         """.trimIndent()
 
@@ -54,7 +55,7 @@ class JurisdictionSourceTest {
     fun stop() = server.stop(0)
 
     private fun source(port: Int = server.address.port) =
-        TaxEngineJurisdictions(RestClient.builder().baseUrl("http://127.0.0.1:$port").build())
+        TaxEngineJurisdictions(TaxEngineRestClient(RestClient.builder().baseUrl("http://127.0.0.1:$port").build()))
 
     @Test
     fun `reads the served packs and the default with the caller's token and leaves malformed entries out`() {
@@ -76,6 +77,9 @@ class JurisdictionSourceTest {
         shouldThrow<EngineUnavailableException> { source().list("u1", "t") }
         status = 200
         body = """{"default":null}"""
+        shouldThrow<EngineUnavailableException> { source().list("u1", "t") }
+        // an entry not of the contract's shape (no packChecksum) makes the whole answer unreadable
+        body = """{"jurisdictions":[{"country":"BG","taxYear":2026,"packVersion":"1","status":"open","currency":"EUR"}]}"""
         shouldThrow<EngineUnavailableException> { source().list("u1", "t") }
         shouldThrow<EngineUnavailableException> { source(port = 1).list("u1", "t") }
     }

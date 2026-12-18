@@ -1,7 +1,9 @@
 package bg.taxfiller.insights
 
 import bg.taxfiller.common.Currency
+import bg.taxfiller.contracts.work.WorkRestClient
 import bg.taxfiller.insights.client.HttpTimeValues
+import bg.taxfiller.insights.config.timedRestClient
 import bg.taxfiller.insights.model.TimeValuesUnavailableException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -22,7 +24,7 @@ class HttpTimeValuesTest {
     private lateinit var server: HttpServer
     private val seen = CopyOnWriteArrayList<Pair<String, String>>()
 
-    @Volatile private var respond: (HttpExchange) -> Pair<Int, String> = { 200 to """{"items":[]}""" }
+    @Volatile private var respond: (HttpExchange) -> Pair<Int, String> = { 200 to timeValues("") }
 
     @BeforeEach
     fun start() {
@@ -41,7 +43,11 @@ class HttpTimeValuesTest {
     @AfterEach
     fun stop() = server.stop(0)
 
-    private fun client(timeout: Duration = Duration.ofSeconds(2)) = HttpTimeValues("http://127.0.0.1:${server.address.port}/", timeout)
+    private fun client(timeout: Duration = Duration.ofSeconds(2)) =
+        HttpTimeValues(WorkRestClient(timedRestClient("http://127.0.0.1:${server.address.port}/", timeout)))
+
+    /** The contract's full shape: the period (required) and the items. */
+    private fun timeValues(items: String) = """{"from":"2026-12-01","to":"2026-12-31","items":[$items]}"""
 
     private val from = LocalDate.parse("2026-12-01")
     private val to = LocalDate.parse("2026-12-31")
@@ -51,11 +57,13 @@ class HttpTimeValuesTest {
         val id = UUID.randomUUID()
         respond = {
             200 to
-                """{"items":[
+                timeValues(
+                    """
                 {"clientId":"$id","currency":"EUR","billableMinutes":300,"billedMinutes":120,"unratedMinutes":0,
                  "billableValue":"500.00","billedValue":"200.00","wipValue":"300.00","cost":"40.00","costedMinutes":300},
                 {"currency":"BGN","billableMinutes":60,"billedMinutes":0,"unratedMinutes":60,
-                 "billableValue":"0.00","billedValue":"0.00","wipValue":"0.00"}]}"""
+                 "billableValue":"0.00","billedValue":"0.00","wipValue":"0.00"}""",
+                )
         }
         val lines = client().values(from, to, "token-1")!!
         seen.single() shouldBe ("Bearer token-1" to "from=2026-12-01&to=2026-12-31")
@@ -72,7 +80,9 @@ class HttpTimeValuesTest {
     fun `404 is time tracking off for the firm, anything else is unavailable`() {
         respond = { 404 to "{}" }
         client().values(from, to, "t") shouldBe null
-        listOf(403 to "{}", 500 to "{}", 200 to """{"nope":1}""", 200 to """{"items":[{"currency":"XXX"}]}""").forEach { answer ->
+        val unknownCurrency =
+            """{"currency":"XXX","billableMinutes":1,"billedMinutes":0,"unratedMinutes":0,"billableValue":"1","billedValue":"0","wipValue":"1"}"""
+        listOf(403 to "{}", 500 to "{}", 200 to """{"nope":1}""", 200 to timeValues(unknownCurrency)).forEach { answer ->
             respond = { answer }
             shouldThrow<TimeValuesUnavailableException> { client().values(from, to, "t") }
         }
@@ -83,7 +93,7 @@ class HttpTimeValuesTest {
     fun `a slow work-service is unavailable, not waited for`() {
         respond = {
             Thread.sleep(600)
-            200 to """{"items":[]}"""
+            200 to timeValues("")
         }
         shouldThrow<TimeValuesUnavailableException> { client(Duration.ofMillis(150)).values(from, to, "t") }
     }

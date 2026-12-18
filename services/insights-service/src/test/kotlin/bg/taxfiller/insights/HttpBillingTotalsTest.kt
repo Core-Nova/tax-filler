@@ -2,7 +2,9 @@ package bg.taxfiller.insights
 
 import bg.taxfiller.common.Currency
 import bg.taxfiller.common.Money
+import bg.taxfiller.contracts.billing.BillingRestClient
 import bg.taxfiller.insights.client.HttpBillingTotals
+import bg.taxfiller.insights.config.timedRestClient
 import bg.taxfiller.insights.model.BillingUnavailableException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -46,7 +48,8 @@ class HttpBillingTotalsTest {
     @AfterEach
     fun stop() = server.stop(0)
 
-    private fun billing(timeout: Duration = Duration.ofSeconds(2)) = HttpBillingTotals("http://127.0.0.1:${server.address.port}/", timeout)
+    private fun billing(timeout: Duration = Duration.ofSeconds(2)) =
+        HttpBillingTotals(BillingRestClient(timedRestClient("http://127.0.0.1:${server.address.port}/", timeout)))
 
     private fun answering(vararg totals: Triple<UUID, String, String>): (HttpExchange) -> Pair<Int, String> =
         {

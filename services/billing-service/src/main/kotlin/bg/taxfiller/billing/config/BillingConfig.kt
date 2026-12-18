@@ -35,6 +35,7 @@ import bg.taxfiller.billing.service.RecordTransitionService
 import bg.taxfiller.billing.service.RecordViews
 import bg.taxfiller.billing.service.WorkspaceResourceLoader
 import bg.taxfiller.common.CurrencyCalendar
+import bg.taxfiller.contracts.practice.PracticeRestClient
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.IdempotencyStore
 import bg.taxfiller.security.authz.ResourceOwnerLoader
@@ -44,6 +45,7 @@ import jakarta.validation.Validator
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.web.client.RestClient
 import java.math.BigDecimal
 import java.time.Clock
 
@@ -78,7 +80,8 @@ class BillingConfig {
 
     /** Engagement fees read from practice-service with the caller's token. */
     @Bean
-    fun engagementFees(props: BillingProperties): EngagementFees = HttpEngagementFees(props.practiceUrl)
+    fun engagementFees(props: BillingProperties): EngagementFees =
+        HttpEngagementFees(PracticeRestClient(RestClient.builder().baseUrl(props.practiceUrl.trimEnd('/')).build()))
 
     @Bean
     fun lineSources(

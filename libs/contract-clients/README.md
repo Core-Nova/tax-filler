@@ -46,9 +46,15 @@ Add `implementation(project(":libs:contract-clients"))` to the service. The call
 
 ## Migrated so far
 
-| Hop (call map)                                           | Client                                                                                     |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `filing-reminder-deadlines`, `filing-correction-windows` | filing-service `TaxEngineDeadlineSource`, `TaxEngineCorrectionWindows` (`GetDeadlinesApi`) |
+| Hop (call map)                                           | Client                                                                                                                                   |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `filing-reminder-deadlines`, `filing-correction-windows` | filing-service `TaxEngineDeadlineSource`, `TaxEngineCorrectionWindows` (`GetDeadlinesApi`)                                               |
+| `filing-jurisdictions`                                   | filing-service `TaxEngineJurisdictions` (`ListJurisdictionsApi`)                                                                         |
+| `filing-slot-facts`                                      | filing-service `BillingSlotFacts` (`GetWorkspaceSlotFactsApi`)                                                                           |
+| `billing-engagement-fees`                                | billing-service `HttpEngagementFees` (`GetEngagementApi`)                                                                                |
+| `billing-workspace-membership`                           | billing-service `IdentityWorkspaceMembership` (`GetMyWorkspaceApi`)                                                                      |
+| `insights-invoice-totals`, `insights-time-values`        | insights-service `HttpBillingTotals` (`ListInvoiceTotalsApi`), `HttpTimeValues` (`GetTimeValuesApi`)                                     |
+| `submission-reads-case`                                  | submission-service `HttpFilingClient` (`GetCaseApi`, `GetMissingApi`, `GetComputationApi`, `GetDetailsApi`, `GetChildrenDeclarationApi`) |
 
 ## Migrating the rest
 
@@ -63,10 +69,10 @@ The other hops already have their generated interface; each hand-written client 
    not produce is a test of something that cannot happen.
 
 Follow-ups, in rough order of value: work-service `TaxEngineDeadlineSource` (same operation as filing),
-filing-service `TaxEngineJurisdictions` and `BillingSlotFacts`, billing-service `HttpEngagementFees` and
-`IdentityWorkspaceMembership`, insights-service `HttpBillingTotals` and `HttpTimeValues`, practice-service
-`HttpPortalInvitations`, conversation-service `HttpClientNames`, `HttpRecordReads` and `HttpContactDirectory`,
-submission-service `HttpFilingClient`. notification-service `HttpRecipientDirectory` runs on `java.net.http` with its
+practice-service `HttpPortalInvitations`, conversation-service `HttpClientNames`, `HttpRecordReads` and
+`HttpContactDirectory` (F02a, left to the agents editing those services). A client that needs its own timeouts builds the
+`RestClient` in `config/` (insights-service `timedRestClient`) and hands it to the generated `<Target>RestClient`.
+notification-service `HttpRecipientDirectory` runs on `java.net.http` with its
 own time limits and a retry on 401, so it would use only the generated `ContactPoints` class (with its own
 `ObjectMapper`) and keep its transport; its check that `email` is present (null allowed) needs a
 `@JsonProperty(required = true)` the generator does not emit yet. The BFF uses packages/api-types, not this library;

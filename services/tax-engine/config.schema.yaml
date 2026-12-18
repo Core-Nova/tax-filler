@@ -1,0 +1,64 @@
+# F02: every environment variable tax-engine takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/tax-engine/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: tax-engine
+keys:
+  ENGINE_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/engine',
+    }
+  ENGINE_DB_USER: { property: spring.datasource.username, type: string, default: 'engine_svc' }
+  ENGINE_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  ENGINE_COUNTRIES: { property: taxfiller.engine.countries, type: list, default: 'BG' }
+  ENGINE_SEED_STATUS:
+    { property: taxfiller.engine.registry.seed-status, type: string, default: 'open' }
+  ENGINE_DEFAULT_COUNTRY:
+    { property: taxfiller.engine.registry.default-country, type: string, default: 'BG' }
+  ENGINE_REGISTRY_CACHE_SECONDS:
+    { property: taxfiller.engine.registry.cache-seconds, type: int, default: '15' }
+  NATS_URL:
+    { property: taxfiller.engine.registry.nats-url, type: url, default: 'nats://localhost:4222' }
+  S3_ENDPOINT:
+    {
+      property: taxfiller.engine.registry.bundles.endpoint,
+      type: url,
+      default: 'http://localhost:8333',
+    }
+  S3_REGION:
+    { property: taxfiller.engine.registry.bundles.region, type: string, default: 'us-east-1' }
+  ENGINE_BUNDLE_BUCKET:
+    { property: taxfiller.engine.registry.bundles.bucket, type: string, default: 'rulepacks' }
+  S3_ACCESS_KEY:
+    {
+      property: taxfiller.engine.registry.bundles.access-key,
+      type: string,
+      default: 'dev-s3-access',
+      secret: true,
+    }
+  S3_SECRET_KEY:
+    {
+      property: taxfiller.engine.registry.bundles.secret-key,
+      type: string,
+      default: 'dev-s3-secret',
+      secret: true,
+    }
+  ENGINE_FLAGS_ENABLED:
+    { property: taxfiller.engine.registry.flags.enabled, type: list, default: '' }
+  ENGINE_FLAGS_DISABLED:
+    { property: taxfiller.engine.registry.flags.disabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.engine.registry.flags.environment, type: string, default: 'local' }
+  ENGINE_OUTBOX_RELAY_ENABLED:
+    { property: taxfiller.engine.registry.outbox.relay-enabled, type: boolean, default: 'true' }

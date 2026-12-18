@@ -1,0 +1,51 @@
+# F02: every environment variable insights-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/insights-service/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: insights-service
+keys:
+  INSIGHTS_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/insights',
+    }
+  INSIGHTS_DB_USER: { property: spring.datasource.username, type: string, default: 'insights_svc' }
+  INSIGHTS_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  NATS_URL: { property: taxfiller.insights.nats-url, type: url, default: 'nats://localhost:4222' }
+  INSIGHTS_CONSUMERS_ENABLED:
+    { property: taxfiller.insights.consumers-enabled, type: boolean, default: 'true' }
+  INSIGHTS_REBUILD_ON_START:
+    { property: taxfiller.insights.rebuild-on-start, type: boolean, default: 'false' }
+  INSIGHTS_OUTBOX_RELAY_ENABLED:
+    { property: taxfiller.insights.outbox.relay-enabled, type: boolean, default: 'true' }
+  INSIGHTS_TODAY_ZONE:
+    { property: taxfiller.insights.today.zone, type: string, default: 'Europe/Sofia' }
+  INSIGHTS_AT_RISK_DAYS:
+    { property: taxfiller.insights.today.at-risk-days, type: int, default: '7' }
+  INSIGHTS_EXPIRING_DAYS:
+    { property: taxfiller.insights.today.expiring-days, type: int, default: '30' }
+  INSIGHTS_TARGET_HOURS:
+    { property: taxfiller.insights.today.target-hours, type: string, default: '40.00' }
+  INSIGHTS_HOURS_PER_DAY:
+    { property: taxfiller.insights.reports.hours-per-day, type: int, default: '8' }
+  INSIGHTS_BILLING_URL:
+    { property: taxfiller.insights.billing.url, type: url, default: 'http://localhost:8096' }
+  INSIGHTS_BILLING_TIMEOUT_MS:
+    { property: taxfiller.insights.billing.timeout-ms, type: int, default: '2000' }
+  INSIGHTS_WORK_URL:
+    { property: taxfiller.insights.work.url, type: url, default: 'http://localhost:8092' }
+  INSIGHTS_WORK_TIMEOUT_MS:
+    { property: taxfiller.insights.work.timeout-ms, type: int, default: '2000' }
+  INSIGHTS_FLAGS_ENABLED: { property: taxfiller.insights.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.insights.flags.environment, type: string, default: 'local' }

@@ -4,6 +4,8 @@ plugins {
 
 dependencies {
     implementation(project(":libs:messaging"))
+    // F02: typed clients of the hops in contracts/service-calls.yaml (filing-service's case reads), generated from the contracts
+    implementation(project(":libs:contract-clients"))
     testImplementation(testFixtures(project(":libs:messaging")))
     // CY15: the return is printed by the country adapter's form printer, found through the registry (never compiled against)
     implementation(project(":libs:jurisdiction"))

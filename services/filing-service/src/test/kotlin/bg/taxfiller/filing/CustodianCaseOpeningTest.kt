@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.contracts.billing.BillingRestClient
 import bg.taxfiller.filing.client.BillingSlotFacts
 import bg.taxfiller.filing.model.SlotFactsSource
 import bg.taxfiller.filing.model.SlotsUnavailableException
@@ -182,7 +183,8 @@ class CustodianCaseOpeningTest : CaseOpeningTestBase() {
         }
         billing.start()
         try {
-            slots.via = BillingSlotFacts(RestClient.builder().baseUrl("http://127.0.0.1:${billing.address.port}").build())
+            val http = RestClient.builder().baseUrl("http://127.0.0.1:${billing.address.port}").build()
+            slots.via = BillingSlotFacts(BillingRestClient(http))
             val id = opened(auth)["id"].asText()
             workspaceOf(id) shouldBe UUID.fromString(workspace)
             seen shouldBe listOf("taxpayerId=$client")

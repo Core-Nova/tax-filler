@@ -1,128 +1,118 @@
 package bg.taxfiller.submission.client
 
+import bg.taxfiller.contracts.filing.GetCaseApi
+import bg.taxfiller.contracts.filing.GetChildrenDeclarationApi
+import bg.taxfiller.contracts.filing.GetComputationApi
+import bg.taxfiller.contracts.filing.GetDetailsApi
+import bg.taxfiller.contracts.filing.GetDetailsQuery
+import bg.taxfiller.contracts.filing.GetMissingApi
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import org.springframework.http.HttpHeaders
-import org.springframework.web.client.RestClient
+import com.fasterxml.jackson.databind.SerializationFeature
+import com.fasterxml.jackson.databind.json.JsonMapper
+import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClientException
-import java.io.IOException
 import java.util.UUID
 
+/**
+ * [FilingClient] over the generated filing-service client (F02), the person's token forwarded. 404 is
+ * [FilingCaseNotFoundException], 409 [FilingConflictException] with the problem's `code` only; any other status, no
+ * answer and an answer that is not of the contract's shape are [FilingUnavailableException].
+ */
 class HttpFilingClient(
-    private val http: RestClient,
+    private val cases: GetCaseApi,
+    private val missing: GetMissingApi,
+    private val computations: GetComputationApi,
+    private val details: GetDetailsApi,
+    private val children: GetChildrenDeclarationApi,
 ) : FilingClient {
     override fun case(
         caseId: UUID,
         bearerToken: String,
     ): FilingCase {
-        val body = get("/v1/cases/{id}", caseId, bearerToken)
+        val body = call { cases.getCase(caseId, bearerToken) }
         return FilingCase(
-            id = UUID.fromString(body.field("id").asText()),
-            taxYear = body.field("taxYear").asInt(),
-            currency = body.field("currency").asText(),
-            status = body.field("status").asText(),
-            version = body.field("version").asInt(),
-            taxpayerId = body.get("taxpayerId")?.takeIf { it.isTextual }?.let { runCatching { UUID.fromString(it.asText()) }.getOrNull() },
-            corrective = body.get("kind")?.asText() == "corrective",
+            id = body.id,
+            taxYear = body.taxYear,
+            currency = body.currency,
+            status = body.status,
+            version = body.version,
+            taxpayerId = body.taxpayerId,
+            corrective = body.kind == "corrective",
         )
     }
 
     override fun missingCount(
         caseId: UUID,
         bearerToken: String,
-    ): Int = get("/v1/cases/{id}/missing", caseId, bearerToken).field("missing").size()
+    ): Int = call { missing.getMissing(caseId, bearerToken) }.missing.size
 
     override fun computation(
         caseId: UUID,
         bearerToken: String,
     ): FilingComputation {
-        val body = get("/v1/cases/{id}/computation", caseId, bearerToken)
+        val body = call { computations.getComputation(caseId, bearerToken) }
         return FilingComputation(
-            caseVersion = body.field("caseVersion").asInt(),
-            rulePackVersion = body.field("rulePackVersion").asText(),
-            computedAt = body.field("computedAt").asText(),
-            computation = body.field("computation"),
+            caseVersion = body.caseVersion,
+            rulePackVersion = body.rulePackVersion,
+            computedAt = body.computedAt.toString(),
+            computation = MAPPER.valueToTree<JsonNode>(body.computation),
         )
     }
 
     override fun childrenDetails(
         caseId: UUID,
         bearerToken: String,
-    ): Map<String, Any?> = asMap(get("/v1/cases/{id}/details/children", caseId, bearerToken))
+    ): Map<String, Any?> = asMap(call { children.getChildrenDeclaration(caseId, bearerToken) })
 
     override fun caseDetails(
         caseId: UUID,
         bearerToken: String,
-    ): Map<String, Any?> {
-        val whole = exchange("/v1/cases/{id}/details?reveal=egn", caseId, bearerToken)
-        // only the owner in person may read the whole number; anyone else gets the masked read
-        val answer = if (whole.status == STATUS_FORBIDDEN) exchange("/v1/cases/{id}/details", caseId, bearerToken) else whole
-        return asMap(read(answer.status, answer.bytes))
-    }
+    ): Map<String, Any?> =
+        asMap(
+            call {
+                try {
+                    // only the owner in person may read the whole number; anyone else gets the masked read
+                    details.getDetails(caseId, GetDetailsQuery(reveal = "egn"), bearerToken)
+                } catch (_: HttpClientErrorException.Forbidden) {
+                    details.getDetails(caseId, GetDetailsQuery(), bearerToken)
+                }
+            },
+        )
 
-    /** A JSON object as plain maps and lists, for the form printer; anything else is not an answer. */
-    private fun asMap(body: JsonNode): Map<String, Any?> {
-        if (!body.isObject) throw FilingUnavailableException()
-        return MAPPER.convertValue(body, MAP_TYPE)
-    }
+    /** The answer as plain maps and lists, for the form printer (absent and null fields left out). */
+    private fun asMap(answer: Any): Map<String, Any?> = MAPPER.convertValue(answer, MAP_TYPE)
 
-    private fun get(
-        uri: String,
-        caseId: UUID,
-        bearerToken: String,
-    ): JsonNode {
-        val answer = exchange(uri, caseId, bearerToken)
-        return read(answer.status, answer.bytes)
-    }
-
-    /** One GET with the caller's token: the status and the body bytes, nothing interpreted. */
-    private fun exchange(
-        uri: String,
-        caseId: UUID,
-        bearerToken: String,
-    ): Answer =
+    private fun <T> call(request: () -> T): T =
         try {
-            http
-                .get()
-                .uri(uri, caseId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
-                .exchange { _, response -> Answer(response.statusCode.value(), response.body.readAllBytes()) }!!
+            request()
+        } catch (e: HttpClientErrorException) {
+            throw when (e.statusCode.value()) {
+                STATUS_NOT_FOUND -> FilingCaseNotFoundException()
+                STATUS_CONFLICT -> FilingConflictException(code(e.responseBodyAsByteArray))
+                else -> FilingUnavailableException(e)
+            }
         } catch (e: RestClientException) {
             throw FilingUnavailableException(e)
-        } catch (e: IOException) {
-            throw FilingUnavailableException(e)
-        }
-
-    private class Answer(
-        val status: Int,
-        val bytes: ByteArray,
-    )
-
-    private fun read(
-        status: Int,
-        bytes: ByteArray,
-    ): JsonNode =
-        when {
-            status == STATUS_NOT_FOUND -> throw FilingCaseNotFoundException()
-            status == STATUS_CONFLICT -> throw FilingConflictException(code(bytes))
-            status !in HTTP_OK -> throw FilingUnavailableException()
-            else -> MAPPER.readTree(bytes) ?: throw FilingUnavailableException()
         }
 
     /** The stable `code` of a problem body; nothing else of the body is kept. */
     private fun code(bytes: ByteArray): String = runCatching { MAPPER.readTree(bytes)["code"]?.asText() }.getOrNull() ?: "conflict"
 
-    private fun JsonNode.field(name: String): JsonNode = this[name]?.takeIf { !it.isNull } ?: throw FilingUnavailableException()
-
     private companion object {
-        const val STATUS_FORBIDDEN = 403
         const val STATUS_NOT_FOUND = 404
-        val HTTP_OK = 200..299
         const val STATUS_CONFLICT = 409
-        val MAPPER = ObjectMapper()
+        val MAPPER: ObjectMapper =
+            JsonMapper
+                .builder()
+                .findAndAddModules()
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .serializationInclusion(JsonInclude.Include.NON_NULL)
+                .build()
         val MAP_TYPE = object : TypeReference<Map<String, Any?>>() {}
     }
 }

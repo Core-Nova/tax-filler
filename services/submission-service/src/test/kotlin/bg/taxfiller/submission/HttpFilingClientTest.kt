@@ -1,5 +1,6 @@
 package bg.taxfiller.submission
 
+import bg.taxfiller.contracts.filing.FilingRestClient
 import bg.taxfiller.submission.client.FilingCaseNotFoundException
 import bg.taxfiller.submission.client.FilingConflictException
 import bg.taxfiller.submission.client.FilingUnavailableException
@@ -29,7 +30,16 @@ class HttpFilingClientTest {
     /** When set, a read with `reveal=egn` answers this status (a delegate is refused with 403). */
     @Volatile private var revealStatus: Int? = null
 
-    private fun client(port: Int = server.address.port) = HttpFilingClient(RestClient.builder().baseUrl("http://localhost:$port").build())
+    private fun client(port: Int = server.address.port): HttpFilingClient {
+        val filing = FilingRestClient(RestClient.builder().baseUrl("http://localhost:$port").build())
+        return HttpFilingClient(filing, filing, filing, filing, filing)
+    }
+
+    /** The contract's full shape of a case (`Case`); [extra] is a trailing property such as `"kind":"corrective"`. */
+    private fun caseJson(
+        version: Int = 7,
+        extra: String = "",
+    ) = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":$version$extra}"""
 
     @BeforeEach
     fun start() {
@@ -51,20 +61,23 @@ class HttpFilingClientTest {
 
     @Test
     fun `reads the case, the missing count and the computation and forwards the caller's token`() {
-        body = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":7}"""
+        body = caseJson()
         client().case(caseId, "tok").taxpayerId shouldBe null
         val owner = UUID.randomUUID()
-        body = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":7,"taxpayerId":"$owner"}"""
+        body = caseJson(extra = ""","taxpayerId":"$owner"""")
         val case = client().case(caseId, "tok")
         case.taxpayerId shouldBe owner
         case.version shouldBe 7
         case.taxYear shouldBe 2026
         case.currency shouldBe "EUR"
         case.corrective shouldBe false
-        body = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":1,"kind":"corrective"}"""
+        body = caseJson(1, ""","kind":"corrective"""")
         client().case(caseId, "tok").corrective shouldBe true
 
-        body = """{"case":{},"currency":"EUR","missing":[{"kind":"QUESTION","key":"Q1"},{"kind":"DETAIL","key":"iban"}]}"""
+        body =
+            """{"case":${caseJson()},"currency":"EUR","missing":[
+                {"kind":"QUESTION","key":"Q1","reason":{"bg":"в","en":"e"},"refs":[]},
+                {"kind":"DETAIL","key":"iban","reason":{"bg":"в","en":"e"},"refs":[]}]}"""
         client().missingCount(caseId, "tok") shouldBe 2
 
         body = """{"caseVersion":7,"rulePackVersion":"2026.0.4","computedAt":"2026-11-17T06:00:00Z","computation":{"formRows":[]}}"""
@@ -93,7 +106,7 @@ class HttpFilingClientTest {
     }
 
     private fun details(masked: Boolean) =
-        """{"case":{"version":7},"stored":{"details":{},"spouse":{"firstName":"Мария","lastName":"Тестова",
+        """{"case":${caseJson()},"stored":{"details":{},"spouse":{"firstName":"Мария","lastName":"Тестова",
             "personalId":"${if (masked) "******0001" else SampleData.SPOUSE_EGN}","loanSignedBy":"self"},
             "repairedHome":{"settlement":"Тестоград","postcode":"9999","street":"ул. Пробна 7"}}}"""
 

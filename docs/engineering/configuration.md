@@ -19,12 +19,16 @@ relaxed form. The overlays are generated (`scripts/k8s-gen-overlays.mjs`), so th
 
 ## Covered so far, and adding a service
 
-filing-service and notification-service have a schema. To add one: `node scripts/config-schema.mjs --scaffold <name>`
-prints a first schema from application.yml (every variable a `string`, `secret` guessed from the name); save it as
-`services/<name>/config.schema.yaml`, set the types and secrets, and run `pnpm config:check` until it passes. The
-remaining services, in rough order of value: identity-service (the most secrets), conversation-service,
-practice-service, billing-service, then the others. document-service (Python, `docscan/config.py` reads the
-environment directly) would need its own reader of `os.environ` names instead of application.yml.
+filing-service, notification-service, tax-engine, submission-service, billing-service, insights-service and audit-service
+have a schema. To add one: `node scripts/config-schema.mjs --scaffold <name>` prints a first schema from application.yml
+(every variable a `string`, `secret` guessed from the name); save it as `services/<name>/config.schema.yaml`, set the
+types and secrets, and run `pnpm config:check` until it passes. The remaining services, in rough order of value:
+identity-service (the most secrets), conversation-service, practice-service, then work-service, admin-service and
+compliance-service (F02a). document-service (Python, `docscan/config.py` reads the environment directly)
+would need its own reader of `os.environ` names instead of application.yml.
+
+An optional key (`optional: true`) of a Secret the overlays do not generate (billing-service's `billing-payments`) needs no
+template; every other Secret a deployment reads must be in `SECRET_TEMPLATES`.
 
 Not covered yet: properties with defaults in Kotlin only (`@Value("\${...:default}")`, `@ConfigurationProperties`
 defaults) when application.yml does not name them, `docker-compose.yml`, and the BFF's `config/` (zod).
