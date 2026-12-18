@@ -1,0 +1,9 @@
+# Renovate (OP06), self-hosted: a weekly CronJob (suspended until the owner enables it) that opens dependency-update pull
+# requests in the local Gitea. Written and checked offline, NOT installed. The token Secret is NOT in git: the installer
+# (scripts/vm-k8s-renovate.sh) creates it from the git-ignored deploy/platform/renovate/renovate.env. README.md in this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: renovate
+resources:
+  - namespace.yaml
+  - cronjob.yaml

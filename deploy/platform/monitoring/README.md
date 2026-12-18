@@ -235,3 +235,7 @@ BFF. **Written and validated offline; not installed**: it is the third chart of 
 - **No personal or tax data**: spans are redacted where they are made (tracing.md, "What a span may carry"); Tempo adds no
   attribute of its own.
 - Kyverno: the `Tempo` StatefulSet is checked offline with the policies of Y11 (images, resources, pod security) like Loki.
+
+## Status page and uptime checks (OP02)
+
+Uptime Kuma runs beside this stack, in its own namespace `uptime-kuma`, and is documented in [../uptime-kuma/README.md](../uptime-kuma/README.md): HTTP checks of the health URLs of every environment (`monitors.json`), a public status page with coarse component names (`https://status.taxfiller.localhost`) and the admin UI behind a login on `status-admin.taxfiller.localhost`. **Written and validated offline; not installed** (`pnpm vm vm-uptime-check.sh`, then the owner runs `pnpm vm vm-k8s-uptime.sh`). It is independent of Prometheus: it sees what a visitor sees, Prometheus what the pods report.

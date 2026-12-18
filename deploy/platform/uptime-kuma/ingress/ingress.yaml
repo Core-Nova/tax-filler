@@ -1,0 +1,79 @@
+# status.taxfiller.localhost: ONLY the public status page and what it loads. The dashboard, the setup page and the
+# Socket.IO endpoint are not routed here. "/" shows the status page because its domain name list holds this host.
+# status-admin.taxfiller.localhost: the full UI behind the Uptime Kuma login (the account is created by the installer
+# before this Ingress exists) and the same address allow list as the admin panel (ADMIN_ALLOW in scripts/k8s-gen-overlays.mjs).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uptime-kuma-status
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/limit-rps: '10'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [status.taxfiller.localhost]
+      secretName: uptime-kuma-tls
+  rules:
+    - host: status.taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /,
+              pathType: Exact,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+          - {
+              path: /status,
+              pathType: Prefix,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+          - {
+              path: /api/status-page,
+              pathType: Prefix,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+          - {
+              path: /assets,
+              pathType: Prefix,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+          - {
+              path: /upload,
+              pathType: Prefix,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+          - {
+              path: /icon.svg,
+              pathType: Exact,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+          - {
+              path: /favicon.ico,
+              pathType: Exact,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uptime-kuma-admin
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/allowlist-source-range: '127.0.0.0/8,10.42.0.0/16,172.16.0.0/12'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [status-admin.taxfiller.localhost]
+      secretName: uptime-kuma-tls
+  rules:
+    - host: status-admin.taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /,
+              pathType: Prefix,
+              backend: { service: { name: uptime-kuma, port: { number: 80 } } },
+            }

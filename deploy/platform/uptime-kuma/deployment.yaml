@@ -1,0 +1,68 @@
+# Uptime Kuma 2 (SQLite on one volume): one pod, so the strategy is Recreate (the volume is ReadWriteOnce).
+# The rootless "slim" image runs as uid 1000 and needs no Chromium (no browser-engine monitors are used).
+# The local CA is mounted from the ConfigMap `local-ca`, which scripts/vm-k8s-uptime.sh creates from
+# deploy/k8s/local-ca.crt (kustomize may not read files outside this folder); the monitors check https://*.taxfiller.localhost.
+# hostAliases (the cluster IP of ingress-nginx for the monitored hosts) are added by the installer, not kept here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptime-kuma
+  labels: { app: uptime-kuma }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: uptime-kuma }
+  template:
+    metadata:
+      labels: { app: uptime-kuma }
+    spec:
+      priorityClassName: taxfiller-platform
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: uptime-kuma
+          image: docker.io/louislam/uptime-kuma:2.5.13-slim-rootless
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: UPTIME_KUMA_DB_TYPE, value: sqlite }
+            - { name: UPTIME_KUMA_PORT, value: '3001' }
+            - { name: NODE_EXTRA_CA_CERTS, value: /etc/local-ca/local-ca.crt }
+            - { name: NODE_OPTIONS, value: '--max-old-space-size=200' }
+          ports:
+            - { name: http, containerPort: 3001 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 30
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+            - { name: tmp, mountPath: /tmp }
+            - { name: local-ca, mountPath: /etc/local-ca, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: uptime-kuma-data }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: local-ca
+          configMap: { name: local-ca }

@@ -650,6 +650,35 @@ the e2e markers on a copy of the logs; Alloy matches by shape, so it flags more,
 6. After the fix the alert clears when the counter disappears: `kubectl -n monitoring rollout restart daemonset/alloy` resets
    the counters (a firing alert is kept for 24 h after the last increase).
 
+### 6.5 Status page and uptime checks: Uptime Kuma (OP02)
+
+[deploy/platform/uptime-kuma/README.md](../../deploy/platform/uptime-kuma/README.md) has the design. **Written and validated
+offline; not installed.** HTTP checks of `/healthz`, the OIDC discovery document, `/api/v1/health` and the admin host for every
+environment, and a public status page (Web application, Sign-in, API) without internal host names.
+
+**Install** (owner):
+
+```powershell
+pnpm k8s:mem                                  # 128 Mi requested
+pnpm vm vm-uptime-check.sh                    # loader dry run, kustomize, kubeconform, Kyverno CLI
+pnpm vm vm-k8s-uptime.sh                      # workload, account (login in deploy/platform/uptime-kuma/uptime-kuma-admin.env), monitors, then the ingresses
+pnpm vm vm-k8s-uptime.sh --monitors-only      # after editing monitors.json (staging and dev monitors are paused until enabled there)
+```
+
+Status page: https://status.taxfiller.localhost. Admin UI: https://status-admin.taxfiller.localhost (login, address allow list).
+
+### 6.6 Dependency updates: Renovate (OP06)
+
+[deploy/platform/renovate/README.md](../../deploy/platform/renovate/README.md) and the root `renovate.json`. **Written and
+validated offline; not installed, never run.** A weekly CronJob opens pull requests in the local Gitea; no automerge. Needs the
+bot account and token made by hand (README, "Bot account and token") and `main` synced to Gitea (section 2.1).
+
+```powershell
+pnpm vm vm-k8s-renovate.sh                    # Secret from the git-ignored renovate.env, CronJob (suspended)
+pnpm vm vm-k8s-renovate.sh --run-once         # one Job now, follows the log
+pnpm vm vm-k8s-renovate.sh --enable           # weekly, Monday 03:00
+```
+
 ### 6.3 Symptoms and first checks
 
 | Symptom                                             | First checks                                                                                                                                                                                                                                                                                |

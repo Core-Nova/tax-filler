@@ -1,0 +1,58 @@
+{
+  "$comment": "Declarative monitor list for Uptime Kuma (OP02). Hosts follow scripts/k8s-gen-overlays.mjs (ENVS) plus local-vm; monitors.test.mjs fails when they drift. Loaded by load-monitors.mjs. No credentials here.",
+  "defaults": {
+    "intervalSeconds": 60,
+    "retryIntervalSeconds": 60,
+    "maxRetries": 2,
+    "timeoutSeconds": 30,
+    "acceptedStatusCodes": ["200-299"]
+  },
+  "components": [
+    {
+      "key": "app",
+      "name": "Web application",
+      "hostPrefix": "",
+      "path": "/healthz",
+      "public": true
+    },
+    {
+      "key": "signin",
+      "name": "Sign-in",
+      "hostPrefix": "",
+      "path": "/.well-known/openid-configuration",
+      "public": true
+    },
+    { "key": "api", "name": "API", "hostPrefix": "", "path": "/api/v1/health", "public": true },
+    {
+      "key": "admin",
+      "name": "Admin panel",
+      "hostPrefix": "admin.",
+      "path": "/healthz",
+      "public": false
+    }
+  ],
+  "environments": [
+    { "key": "prod", "host": "prod.taxfiller.localhost", "namePrefix": "", "enabled": true },
+    {
+      "key": "local-vm",
+      "host": "taxfiller.localhost",
+      "namePrefix": "[local-vm] ",
+      "enabled": true
+    },
+    {
+      "key": "staging",
+      "host": "staging.taxfiller.localhost",
+      "namePrefix": "[staging] ",
+      "enabled": false
+    },
+    { "key": "dev", "host": "dev.taxfiller.localhost", "namePrefix": "[dev] ", "enabled": false }
+  ],
+  "statusPage": {
+    "slug": "taxfiller",
+    "title": "Tax Filler status",
+    "host": "status.taxfiller.localhost",
+    "environment": "prod",
+    "groupName": "Services",
+    "description": "Current availability of the Tax Filler service."
+  }
+}

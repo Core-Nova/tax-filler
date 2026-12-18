@@ -17,6 +17,8 @@ deploy/platform/headlamp      cluster web UI          https://headlamp.taxfiller
 deploy/ci-runner              Gitea Actions runner for the workflows (Y05): rootless Docker user in the VM, job image, scripts/vm-ci-runner.sh; written and checked offline, NOT installed
 deploy/platform/priorityclasses   cluster-wide priorities (applied by script, not by Argo CD)
 deploy/platform/monitoring    Prometheus, Grafana (grafana.taxfiller.localhost), monitors, alerts, dashboards (Y12): written and checked offline, NOT installed; Loki, Alloy and Tempo values (Y13, OP04)
+deploy/platform/uptime-kuma  Uptime Kuma: uptime checks, public status page https://status.taxfiller.localhost (OP02): written and checked offline, NOT installed (`scripts/vm-k8s-uptime.sh`)
+deploy/platform/renovate     self-hosted Renovate, weekly CronJob against the local Gitea (OP06); rules in the root renovate.json: written and checked offline, NOT installed (`scripts/vm-k8s-renovate.sh`)
 deploy/platform/cnpg          CloudNativePG for prod (Y09): operator and plugin values, monitoring, restore template; the cluster itself is base/data-cnpg: written and checked offline, NOT installed
 Restore rehearsal and PITR test (Y10, no cluster needed): `pnpm restore:rehearse`, see docs/operations/backup-restore.md
 

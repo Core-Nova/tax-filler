@@ -1,0 +1,74 @@
+# Self-hosted Renovate against the local Gitea. The repository's own renovate.json holds the rules (schedule, grouping,
+# limits); this file holds only what belongs to the runner: platform, endpoint, token, repository list.
+# suspend: true until the owner has made the bot account and the Secret (scripts/vm-k8s-renovate.sh --enable).
+# Switching to GitHub later: change RENOVATE_PLATFORM, RENOVATE_ENDPOINT (drop it) and RENOVATE_REPOSITORIES, see README.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate
+  labels: { app: renovate }
+spec:
+  schedule: '0 3 * * 1' # Monday 03:00; renovate.json lets branches open until 07:00
+  timeZone: Europe/Sofia
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels: { app: renovate }
+        spec:
+          restartPolicy: Never
+          priorityClassName: taxfiller-platform
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 12021
+            runAsGroup: 0
+            fsGroup: 0
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: renovate
+              image: ghcr.io/renovatebot/renovate:45.43.2
+              imagePullPolicy: IfNotPresent
+              env:
+                - { name: RENOVATE_PLATFORM, value: gitea }
+                # in-cluster Service of deploy/platform/gitea (no TLS or DNS detour through the ingress)
+                - { name: RENOVATE_ENDPOINT, value: 'http://gitea-http.gitea.svc:3000/api/v1/' }
+                - { name: RENOVATE_REPOSITORIES, value: taxfiller/tax-filler }
+                - { name: RENOVATE_ONBOARDING, value: 'false' }
+                - { name: RENOVATE_REQUIRE_CONFIG, value: required }
+                - {
+                    name: RENOVATE_GIT_AUTHOR,
+                    value: 'Renovate Bot <renovate@taxfiller.localhost>',
+                  }
+                - { name: RENOVATE_BASE_DIR, value: /tmp/renovate }
+                - { name: RENOVATE_TELEMETRY, value: 'false' }
+                - { name: LOG_LEVEL, value: info }
+                - { name: HOME, value: /tmp/home }
+                - name: RENOVATE_TOKEN
+                  valueFrom: { secretKeyRef: { name: renovate, key: RENOVATE_TOKEN } }
+                - name: RENOVATE_GITHUB_COM_TOKEN
+                  valueFrom:
+                    {
+                      secretKeyRef:
+                        { name: renovate, key: RENOVATE_GITHUB_COM_TOKEN, optional: true },
+                    }
+              resources:
+                requests: { cpu: 100m, memory: 512Mi }
+                limits: { memory: 1536Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: work, mountPath: /tmp }
+          volumes:
+            - name: work
+              emptyDir: { sizeLimit: 2Gi }

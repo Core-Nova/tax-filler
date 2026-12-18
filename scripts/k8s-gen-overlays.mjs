@@ -542,6 +542,9 @@ spec:
 
 const MAIL_CHECK_FILE = 'mail-sandbox-check.yaml';
 
+const secret = (key) =>
+  `{ secretKeyRef: { name: mail-check-credentials, key: ${key}, optional: true } }`;
+
 /**
  * U14: weekly sandbox check of the e-mail path (scripts/mail-sandbox-check.mjs, docs/operations/email-production.md
  * section 8). Suspended until the owner has created the Secret `mail-check-credentials` and runs
@@ -549,8 +552,6 @@ const MAIL_CHECK_FILE = 'mail-sandbox-check.yaml';
  * The image is built from scripts/mail-sandbox-check/Dockerfile; the secret is optional so the manifest applies without it.
  */
 export function mailCheckYaml(app) {
-  const secret = (key) =>
-    `{ secretKeyRef: { name: mail-check-credentials, key: ${key}, optional: true } }`;
   return `apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -815,7 +816,7 @@ function contractFiles() {
 // namespace: each source in deploy/platform/kyverno/policy-src becomes an Audit policy for the namespaces that only
 // report and a policy named <name>-enforce (Deny) for the namespaces of the environments with `policyMode: 'Enforce'`.
 // A source with the marker "# @@AUDIT_ONLY@@" (image signatures) stays Audit for all of them. local-vm (namespaces
-// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12) and cnpg-system (Y09) are platform pieces we own: they only report.
+// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02) and renovate (OP06) are platform pieces we own: they only report.
 // Output: deploy/platform/kyverno/policies (generated, do not edit).
 const KYVERNO_DIR = 'deploy/platform/kyverno';
 const KYVERNO_EXTRA_AUDIT = [
@@ -825,6 +826,8 @@ const KYVERNO_EXTRA_AUDIT = [
   'headlamp',
   'monitoring',
   'cnpg-system',
+  'uptime-kuma',
+  'renovate',
 ];
 
 const envNamespaces = (n) => [`taxfiller-${n}`, `taxfiller-${n}-data`];

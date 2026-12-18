@@ -1,0 +1,12 @@
+# Uptime Kuma (OP02): uptime checks and the public status page. Written and checked offline, NOT installed.
+# This folder is the workload; the ingresses are in ingress/ because the installer creates the admin account (through a
+# port forward) before it exposes anything. Applied by scripts/vm-k8s-uptime.sh. README.md in this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: uptime-kuma
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - certificate.yaml

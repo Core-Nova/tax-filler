@@ -1,0 +1,95 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates for the tax-filler monorepo (OP06). Run by the self-hosted Renovate in deploy/platform/renovate. No automerge: every update is a pull request that a person reviews. Helm chart and tool pins in scripts/*.sh are pinned by SHA-256 on purpose and are not matched here.",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Sofia",
+  "schedule": ["before 7am on monday"],
+  "baseBranchPatterns": ["main"],
+  "dependencyDashboard": true,
+  "prHourlyLimit": 2,
+  "prConcurrentLimit": 10,
+  "branchConcurrentLimit": 10,
+  "automerge": false,
+  "platformAutomerge": false,
+  "minimumReleaseAge": "3 days",
+  "labels": ["dependencies"],
+  "separateMajorMinor": true,
+  "separateMultipleMajor": true,
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/.stryker-tmp/**",
+    "**/build/**",
+    "**/.gradle/**",
+    "deploy/k8s/overlays/**"
+  ],
+  "enabledManagers": [
+    "npm",
+    "gradle",
+    "gradle-wrapper",
+    "pep621",
+    "dockerfile",
+    "docker-compose",
+    "github-actions",
+    "kubernetes"
+  ],
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^deploy/platform/.+\\.ya?ml$/",
+      "/^deploy/k8s/base/.+\\.ya?ml$/",
+      "/^deploy/ci-runner/.+\\.ya?ml$/"
+    ]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 7am on the first day of the month"],
+    "automerge": false
+  },
+  "packageRules": [
+    {
+      "description": "Images built by this repository and pushed to the local registry have no upstream",
+      "matchPackageNames": ["localhost:5000/**"],
+      "enabled": false
+    },
+    {
+      "description": "JavaScript and TypeScript (pnpm workspaces): minor and patch together",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm (minor and patch)"
+    },
+    {
+      "description": "Kotlin and Java (Gradle version catalog and build files): minor and patch together",
+      "matchManagers": ["gradle"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "gradle (minor and patch)"
+    },
+    {
+      "description": "Gradle wrapper on its own",
+      "matchManagers": ["gradle-wrapper"],
+      "groupName": "gradle wrapper"
+    },
+    {
+      "description": "Python (document-service, uv): minor and patch together",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python (minor and patch)"
+    },
+    {
+      "description": "Container images in Dockerfiles, compose and manifests: minor and patch together",
+      "matchManagers": ["dockerfile", "docker-compose", "kubernetes"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "container images (minor and patch)"
+    },
+    {
+      "description": "GitHub Actions: minor and patch together",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "github actions (minor and patch)"
+    },
+    {
+      "description": "Majors are never grouped: one pull request each, labelled",
+      "matchUpdateTypes": ["major"],
+      "labels": ["dependencies", "major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

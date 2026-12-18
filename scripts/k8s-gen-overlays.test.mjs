@@ -104,7 +104,7 @@ test('a policy source becomes an Audit copy and a Deny copy for the enforced nam
   assert.match(audit, /validationActions: \[Audit\]/);
   assert.match(
     audit,
-    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system\]/,
+    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate\]/,
   );
   assert.match(enforce, /name: tf-example-enforce\n/);
   assert.match(enforce, /validationActions: \[Deny\]/);
