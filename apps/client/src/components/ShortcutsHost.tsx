@@ -11,7 +11,7 @@ export function ShortcutsDialog({ visible, onClose }: { visible: boolean; onClos
   const colors = useColors();
   const { t } = useI18n();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View
         {...printHide}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg }}
