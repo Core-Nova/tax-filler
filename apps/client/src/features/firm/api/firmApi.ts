@@ -41,6 +41,7 @@ import { type Api, ApiError } from '../../../api/client';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import type { Outcome, Patch } from '../../records';
 import type { FirmHandBack } from '../model/handBack';
+import type { RecurringGenerateResult } from '../model/recurring';
 
 export interface ListParams {
   q?: string;
@@ -222,6 +223,8 @@ export interface FirmApi {
   offboarding(clientId: string): Promise<ClientOffboarding>;
   /** The deadlines of a tax year with the fine of each rule. */
   penalties(year?: number): Promise<PenaltyView>;
+  /** AF08: makes the jobs of recurring work due within each job template's lead days (`asOf` default today). */
+  generateRecurring(asOf?: string): Promise<RecurringGenerateResult>;
   /** Where the server-sent event stream is (`GET /api/firm/v1/events`). */
   eventsUrl(): string;
 }
@@ -711,6 +714,15 @@ export class HttpFirmApi implements FirmApi {
 
   penalties(year?: number) {
     return this.read<PenaltyView>(`/penalties${year ? `?year=${year}` : ''}`);
+  }
+
+  generateRecurring(asOf?: string) {
+    return this.api.request<RecurringGenerateResult>(
+      'POST',
+      `${BASE}/job-templates/generate${asOf ? `?asOf=${seg(asOf)}` : ''}`,
+      undefined,
+      { language: this.language() },
+    );
   }
 
   triageCommand(id: string, version: number, command: string, input: Record<string, unknown>) {

@@ -101,6 +101,8 @@ tags:
     description: Client booking link - hours, rules and the slots a portal contact books (AF17, behind firm.booking and firm.calendar)
   - name: automations
     description: Automation rules
+  - name: recurring-work
+    description: Job templates of recurring work and the jobs generated from them (AF08, behind firm.recurring_work)
   - name: ops
     description: Health and build
 security:
@@ -3472,6 +3474,283 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates:
+    get:
+      tags:
+        - recurring-work
+      operationId: listJobTemplates
+      summary: List job templates of recurring work
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page (AF08, flag
+        `firm.recurring_work`; off, every `/v1/job-templates` route is 404). The firm comes from the token `ws`.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key (`active`, `paused`)
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - recurring-work
+      operationId: createJobTemplate
+      summary: Create job template
+      description: "A retry with the same `Idempotency-Key` returns the first answer. Exactly one of `dueRule` and
+        `dueDaysAfterPeriod` (neither: 400 `required` on `dueRule`, both: 400 `conflict` on `dueRule`); checklist steps
+        of 1 to 200 characters, none twice (400 `invalid` / `duplicate` on `checklist[i]`); `leadDays` defaults to 45.
+        A new template is `active`."
+      x-permission: firm.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobTemplateData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates/generate:
+    post:
+      tags:
+        - recurring-work
+      operationId: generateRecurringJobs
+      summary: Make the jobs of recurring work due within each template's lead days
+      description: "For every active job template: one `waiting` job per engagement of its `serviceKey` (the
+        engagements the firm's jobs name, made from signed proposals) and per period due from `asOf` (default today,
+        Europe/Sofia) to `leadDays` after it. The due date is the compliance calendar's: the date of `dueRule` in the
+        `deadlines` section of the tax-engine rule pack of each year read (`GET /v1/{country}/{year}/deadlines`, the
+        caller's token forwarded; every date `[verify]` there; a date on a weekend or holiday is not moved), else
+        `dueDaysAfterPeriod` days after the period ends. Each job is titled `<name> <period>`, carries `engagementId`,
+        `period` and `due`, gets the checklist steps and one task per template task (`source` template, `templateKey`
+        `recurring:<id>@<version>`, due `dueOffsetDays` from the job's). Idempotent: an engagement and period with a job,
+        or made by generation before (even if deleted since), counts as `existing`. History names the caller.
+        `missingRules` lists rule keys no rule pack read holds. tax-engine not answering is 503 `engine_unavailable`;
+        `asOf` outside the years 2020-2100 is 400."
+      x-permission: firm.manage
+      parameters:
+        - name: asOf
+          in: query
+          required: false
+          description: The first day of the window (ISO date); default today
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringGenerateResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates/{id}:
+    get:
+      tags:
+        - recurring-work
+      operationId: getJobTemplate
+      summary: Read job template
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobTemplate"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - recurring-work
+      operationId: editJobTemplate
+      summary: Edit job template
+      description: Merge patch of `data` (same checks as create); a history line is written. Jobs made before keep
+        what they got; the next generation uses the new version.
+      x-permission: firm.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/JobTemplateData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - recurring-work
+      operationId: deleteJobTemplate
+      summary: Delete job template
+      description: The jobs it made stay.
+      x-permission: firm.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates/{id}/transitions:
+    post:
+      tags:
+        - recurring-work
+      operationId: transitionJobTemplate
+      summary: Pause or resume a job template
+      description: "The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target
+        status keys (action key in brackets): `paused` (`pause`; generation skips it), `active` (`resume`)."
+      x-permission: firm.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobTemplate"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates/{id}/history:
+    get:
+      tags:
+        - recurring-work
+      operationId: getJobTemplateHistory
+      summary: History of job template
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /actuator/health/liveness:
     get:
       tags:
@@ -5457,6 +5736,115 @@ components:
           type: string
           readOnly: true
           description: "Fine upper bound / (1 + days left, never below 0); 0 once met. Computed when read, never stored. List `sort=risk` orders by it (400 when `firm.penalty_risk` is off)."
+    JobTemplate:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/JobTemplateData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - active
+                    - paused
+    JobTemplateData:
+      type: object
+      description: "Recurring work (AF08) of a catalogue service, every month, quarter or year. Due dates come from the
+        compliance calendar (`dueRule`: a `ruleKey` of the tax-engine rule pack's `deadlines` section, for example
+        `vat_return_monthly`, `declaration_1_monthly`, `annual_personal_return`, `financial_statements_publication`;
+        every date `[verify]` in the pack) or, for work no rule sets, `dueDaysAfterPeriod` after the period ends: exactly
+        one of the two. Only the periods of the rule that fit `recurrence` are used. Firm-wide (no client group)."
+      required:
+        - name
+        - serviceKey
+        - recurrence
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          example: VAT monthly
+        serviceKey:
+          type: string
+          pattern: ^[a-z][a-z0-9_-]{0,39}$
+          description: The catalogue service whose engagements get the jobs
+          example: vat_monthly
+        recurrence:
+          type: string
+          enum:
+            - monthly
+            - quarterly
+            - yearly
+        dueRule:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,59}$
+          example: vat_return_monthly
+        dueDaysAfterPeriod:
+          type: integer
+          minimum: 0
+          maximum: 366
+        leadDays:
+          type: integer
+          minimum: 1
+          maximum: 366
+          description: How many days before its due date a job is made (default 45)
+        checklist:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        tasks:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/JobTemplateTask"
+    JobTemplateTask:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        dueOffsetDays:
+          type: integer
+          minimum: -366
+          maximum: 366
+          description: Days from the job's due date (negative is before); none is the job's due date
+        priority:
+          type: string
+          enum:
+            - normal
+            - urgent
+    RecurringGenerateResult:
+      type: object
+      required:
+        - asOf
+        - created
+        - existing
+        - templates
+        - missingRules
+      properties:
+        asOf:
+          type: string
+          format: date
+        created:
+          type: integer
+        existing:
+          type: integer
+        templates:
+          type: integer
+          description: Active templates read
+        missingRules:
+          type: array
+          description: Rule keys a template names that no rule pack read holds (keys only)
+          items:
+            type: string
     GenerateResult:
       type: object
       required:

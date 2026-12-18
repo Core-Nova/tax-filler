@@ -532,6 +532,14 @@ survives) and the route sends it with the service's `Content-Disposition` and `C
 service said it (403, 404 while `firm.reports` is off). `GET /api/firm/v1/capacity/settings` and `PUT .../default`, `PUT .../members/{id}`
 pass to work-service with the member's token (body `{weeklyHours}`, 0 to 80). Test `firmReportsCapacity`.
 
+## Recurring work (AF08)
+
+Job templates are the record type `job-templates` (owner work-service, status labels `active` / `paused` in
+`models/recordCopy.ts`) of the generic record routes. `POST /api/firm/v1/job-templates/generate` (`routes/recurringWork.ts`,
+optional `asOf` ISO day, else 400) passes to work-service with the member's token; the service decides (`firm.manage`) and
+answers 404 while `firm.recurring_work` is off. Due dates come from the rule pack's compliance calendar in work-service;
+nothing about them is decided here. Test `recurringWork.test.ts`.
+
 ## Firm event stream (AX13 slice B)
 
 `GET /api/firm/v1/events` (`routes/firmEvents.ts`, `services/firmEvents.ts` `FirmEventHub`, `services/eventAccess.ts`,

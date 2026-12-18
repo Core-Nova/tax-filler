@@ -90,6 +90,8 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'timesheets.status.approved': { bg: 'Одобрен', en: 'Approved' },
   'automations.status.on': { bg: 'Включена', en: 'On' },
   'automations.status.off': { bg: 'Изключена', en: 'Off' },
+  'job-templates.status.active': { bg: 'Активен', en: 'Active' },
+  'job-templates.status.paused': { bg: 'На пауза', en: 'Paused' },
   'clients.status.prospect': { bg: 'Потенциален клиент', en: 'Prospect' },
   'clients.status.client': { bg: 'Клиент', en: 'Client' },
   'clients.status.leaving': { bg: 'Напуска', en: 'Leaving' },

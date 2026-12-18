@@ -129,6 +129,7 @@ class RecordDtoMapper(
                 "time_entry" to "time-entries",
                 "timesheet" to "timesheets",
                 "automation" to "automations",
+                "job_template" to "job-templates",
             )
     }
 }

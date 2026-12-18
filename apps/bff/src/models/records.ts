@@ -40,6 +40,7 @@ export const RECORD_OWNERS: Record<RecordType, FirmService> = {
   'time-entries': 'work',
   timesheets: 'work',
   automations: 'work',
+  'job-templates': 'work',
   mailboxes: 'conversation',
   'triage-items': 'conversation',
   messages: 'conversation',

@@ -12,6 +12,7 @@ import { registerTimeTrackingRoutes } from './timeTracking.js';
 import { registerDataProtectionRoutes } from './dataProtection.js';
 import { registerHandBackRoute } from './handBack.js';
 import { registerNotificationRoutes } from './notificationRoutes.js';
+import { registerRecurringWorkRoutes } from './recurringWork.js';
 import { passThrough, invalid, upstreamFailure } from './problem.js';
 
 function send(
@@ -91,4 +92,5 @@ export function registerFirmServiceRoutes(
   registerTimeTrackingRoutes(app, records);
   registerCalendarRoutes(app, records);
   registerBookingRoutes(app, records);
+  registerRecurringWorkRoutes(app, records);
 }

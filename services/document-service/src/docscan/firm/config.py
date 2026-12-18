@@ -16,6 +16,8 @@ from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
 from docscan.flags import FlagClient
 
 from .access import AccessFollower, FileAccess
+from .bridges import BridgeService
+from .bridges_repository import BridgeRepository
 from .export import ClientExportService
 from .export_build import ExportBuilder
 from .export_store import ExportStore
@@ -56,6 +58,9 @@ def build_file_service(
     service.store = StoreService(settings, service, StoreRepository(firm_db), storage)
     service.exports = ClientExportService(  # AF28, flag firm.data_protection
         settings, ExportStore(storage, firm_db), (access, deps.flags)
+    )
+    service.bridges = BridgeService(  # AF41 phase 2, flag firm.bookkeeping_bridges
+        settings.scan_country, BridgeRepository(firm_db), (access, deps.flags, service.statements)
     )
     service.ingest = IngestService(service)  # AF14a: e-mail attachments from conversation-service
     return service

@@ -32,6 +32,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
+| POST | `/api/firm/v1/job-templates/generate` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/booking/settings` | `job.read` | not compared |
 | PUT | `/api/firm/v1/booking/settings` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/booking/hours/{memberId}` | `meeting.write` | not compared |
@@ -491,6 +492,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/files/{fileId}/history` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
 | GET | `/v1/files/{fileId}/content` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
 | GET | `/v1/files/{fileId}/statement` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| GET | `/v1/files/{fileId}/statement/export` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| GET | `/v1/bookkeeping/files-index` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| POST | `/v1/bookkeeping/saft-readiness` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
 | POST | `/v1/internal/firm-files` | none (services only: a client-credentials token with the scope files:ingest) | not compared |
 | POST | `/v1/internal/firm-files/{fileId}/file` | none (services only: a client-credentials token with the scope files:ingest) | not compared |
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
@@ -953,6 +957,14 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/automations/{id}` | `automation.manage` | @Requires |
 | POST | `/v1/automations/{id}/transitions` | `automation.manage` | @Requires |
 | GET | `/v1/automations/{id}/history` | `automation.manage` | @Requires |
+| GET | `/v1/job-templates` | `job.read` | @Requires |
+| POST | `/v1/job-templates` | `firm.manage` | @Requires |
+| POST | `/v1/job-templates/generate` | `firm.manage` | @Requires |
+| GET | `/v1/job-templates/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/job-templates/{id}` | `firm.manage` | @Requires |
+| PATCH | `/v1/job-templates/{id}` | `firm.manage` | @Requires |
+| POST | `/v1/job-templates/{id}/transitions` | `firm.manage` | @Requires |
+| GET | `/v1/job-templates/{id}/history` | `job.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 | POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | @Requires |

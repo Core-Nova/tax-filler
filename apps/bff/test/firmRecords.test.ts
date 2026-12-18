@@ -540,6 +540,7 @@ describe('record copy (AX13)', () => {
     'time-entries': ['open', 'submitted', 'approved'],
     timesheets: ['open', 'submitted', 'approved'],
     automations: ['on', 'off'],
+    'job-templates': ['active', 'paused'],
     clients: ['prospect', 'client', 'leaving', 'former'],
     entities: ['active', 'dormant', 'closed'],
     contacts: ['active', 'inactive'],

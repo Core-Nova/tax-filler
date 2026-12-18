@@ -1,6 +1,6 @@
 ---
 name: svc-work-service
-description: Contract and rules for work-service, the firm's work (AX07) — jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number), tasks and checklists per job, jobs made from signed proposals and from work.create_from_template, document requests with items and reminders, meetings and booking slots, the NRA letters register and client approvals answered through the portal, time entries and weekly timesheets, capacity per member, automation rules and deadlines (generated from tax-engine rule packs), on the record pattern of libs/records. Use when changing a work record type, its state machine, job access, the portal answer, timesheets, capacity, the automation rule language, deadline generation, the work events or the consumers of practice's and identity's events.
+description: Contract and rules for work-service, the firm's work (AX07) — jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number), tasks and checklists per job, jobs made from signed proposals and from work.create_from_template, document requests with items and reminders, meetings and booking slots, the NRA letters register and client approvals answered through the portal, time entries and weekly timesheets, capacity per member, automation rules and deadlines (generated from tax-engine rule packs), recurring job templates whose jobs are generated ahead with due dates from the rule packs' compliance calendar (AF08), on the record pattern of libs/records. Use when changing a work record type, its state machine, job access, the portal answer, timesheets, capacity, the automation rule language, deadline generation, the work events or the consumers of practice's and identity's events.
 ---
 
 # work-service
@@ -360,10 +360,46 @@ both flags are on (`BookingFlagGate`).
 - The older `meeting` and `slot` record kinds stay as they are: the firm-side record where a member books for a
   client. Portal booking uses the booking table plus the calendar and does not migrate them.
 
+## Recurring work (AF08, flag `firm.recurring_work`)
+
+Off by default (every `/v1/job-templates` route answers 404, `RecurringWorkFlagGate`). Record type `job_template` (table
+`job_template`, V25, forced RLS; firm-wide, no client group): active ↔ paused (`pause`, `resume`); reading is `job.read`,
+writing, moving and generating `firm.manage`; history lines and `audit.decision.v1` as for every record. Code:
+`model/RecurringWork.kt` (`JobTemplateKind`, `Recurrence`, `RecurrencePeriods`), `service/JobTemplateRules.kt`,
+`service/RecurringJobGenerator.kt`, `repository/RecurringWorkStore.kt`, `controller/JobTemplateController.kt`,
+`config/RecurringWorkConfig.kt`.
+
+- **Template** (`JobTemplateData`): `name`, catalogue `serviceKey`, `recurrence` (monthly, quarterly, yearly), exactly one
+  due source (400 `required` / `conflict` on `dueRule`): `dueRule`, a `ruleKey` of the rule pack's `deadlines` section
+  (the compliance calendar, AX11: `vat_return_monthly`, `declaration_1_monthly`, `declaration_6_monthly`,
+  `annual_personal_return`, `financial_statements_publication`, ...), or `dueDaysAfterPeriod` for work no rule sets
+  (calendar arithmetic from the period end, firm data, not tax law); `leadDays` (default 45), `checklist` (up to 50
+  distinct steps) and `tasks` (`title`, `dueOffsetDays` from the job's due date, `priority`).
+- **Compliance calendar.** No new data: the per-country, per-year `deadlines.yaml` of the tax-engine rule packs
+  (`rulepacks/BG/<year>/deadlines.yaml`, versioned with the pack, every date `verify: true`) through the same
+  `DeadlineSource` as `/deadlines/generate`. Dates are the statutory ones; the pack says a weekend or holiday date is not
+  moved (no holiday calendar in the pack), so neither does this. A rule's periods that do not fit the recurrence are left
+  out. A year without a pack (404) gives nothing; a rule no pack read holds is listed in `missingRules`.
+- **Generation** (`POST /v1/job-templates/generate?asOf=`, default today Europe/Sofia, years 2020-2100): for every active
+  template, the engagements of its service as the firm's jobs know them (jobs with `engagementId`, made from
+  `practice.proposal.signed.v1`; work-service keeps no engagement list), and every period due from `asOf` to `leadDays`
+  after it (packs from the year before `asOf` up to the year of the furthest window). One `waiting` job each, titled
+  `<name> <period>` with `engagementId`, `period`, `due`, plus the checklist steps (`ChecklistService.append`) and the
+  tasks (`source` template, `templateKey` `recurring:<id>@<version>`). As the system for the caller (history names the
+  caller), in one firm transaction; the caller's token goes to tax-engine (503 `engine_unavailable` when it does not
+  answer). **Idempotent:** a period whose engagement already has a job (`job_engagement_period`), or that generation made
+  before (`recurring_job` ledger, primary key firm, template, engagement, period; kept when the job is deleted), counts
+  as `existing`. Logs carry counts only; no event of its own (the new jobs' `work.job.planned.v1` and the rest follow as
+  for any new job).
+- Not built: a scheduled run (tax-engine needs the caller's or a machine token, `deadlines:read`), jobs for engagements
+  no job names yet, using a template from `work.create_from_template`, a preparer per template.
+- Tests `RecurringWorkTest` (checks, access, moves, generation from `FakeDeadlineSource` years 2035-2037: the window, two
+  engagements, an existing job, reruns, a deleted job, own days, paused, missing rule), `RecurringWorkFlagOffTest`.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the
-deadline scheduler events, and a template store for `work.create_from_template` jobs (the firm library below holds task, checklist, request and message templates, not job templates).
+deadline scheduler events, a scheduled run of recurring work (AF08), and a template store for `work.create_from_template` jobs (the firm library below holds task, checklist, request and message templates, not job templates).
 
 Not built for booking (AF17): a public link for prospects (needs a captcha and rate limits; later), a notice to the member when a client books (they see it in the calendar), working hours in other zones, partial-day absences.
 
@@ -377,5 +413,5 @@ generation from `FakeDeadlineSource`), `CapacityTest` (absences set and removed,
 (rule checks, runs at once, later, repeated and cancelled, `proposal.signed`), `PlanningIsolationTest` (RLS on
 slice C's tables, generation 404 with its flag off),
 `IsolationAndEventsTest` (RLS, member events, jobs from a signed proposal and from the command, portal projection,
-relay), `InvoicedJobsTest` (billing's issued invoice moves filed jobs to invoiced, once; other firms; newer payloads), `BillingHoldTest` (overdue with the pause marks new jobs until paid or credited; without it or of another firm nothing), `FlagOffTest`, `ServedContractTest`, `ArchitectureTest`. Against the local PostgreSQL `work` database, each JVM
+relay), `InvoicedJobsTest` (billing's issued invoice moves filed jobs to invoiced, once; other firms; newer payloads), `BillingHoldTest` (overdue with the pause marks new jobs until paid or credited; without it or of another firm nothing), `FlagOffTest`, `RecurringWorkTest`, `RecurringWorkFlagOffTest`, `ServedContractTest`, `ArchitectureTest`. Against the local PostgreSQL `work` database, each JVM
 in a throwaway schema; made-up titles and random UUIDs only.

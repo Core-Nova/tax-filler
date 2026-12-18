@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from docscan.firm.bridges_controller import router as bridges_router
 from docscan.firm.config import FileAccessDeps, build_file_service
 from docscan.firm.controller import router as files_router
 from docscan.firm.export_controller import router as client_exports_router
@@ -117,6 +118,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app.include_router(store_router)  # POST /v1/files/visits before the file routes
     app.include_router(files_router)
     app.include_router(statement_router)
+    app.include_router(bridges_router)  # AF41 phase 2, flag firm.bookkeeping_bridges
     app.include_router(client_exports_router)  # AF28, flag firm.data_protection
     app.include_router(ingest_router)  # service calls (P06): /v1/internal/firm-files
 

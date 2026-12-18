@@ -64,6 +64,12 @@ fun interface FeatureFlags {
 
         /** Time tracking (AF24): the timer, the firm's rounding, billable and cost rates and the value of time; off, those routes answer 404. */
         const val TIME_TRACKING = "firm.time_tracking"
+
+        /**
+         * Recurring work (AF08): job templates and the jobs generated ahead from them, due dates from the rule pack's
+         * compliance calendar; off, the `/v1/job-templates` routes answer 404.
+         */
+        const val RECURRING_WORK = "firm.recurring_work"
     }
 }
 

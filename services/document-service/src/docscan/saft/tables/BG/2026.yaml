@@ -1,0 +1,61 @@
+# SAF-T roll-out of the NRA (Bulgaria) as known in 2026: which taxpayers file from which first monthly period.
+# Engineering reference, not legal advice. Source of every line: skills/tax-law/bg/bookkeeping-bridges/SKILL.md,
+# section 3 (research of 2026-12-18). `verify: true` = not confirmed by two sources or not read on nra.bg; a date
+# marked so must be checked against the NRA order and ДОПК art. 71k-71m before anyone relies on it.
+#
+# Shape (read by docscan.saft.table):
+#   currency    the currency the thresholds are written in (the sources give BGN); nothing is converted
+#   phases      checked in order, the first match wins. A phase matches when the size class is listed, `vatRegistered`
+#               (if given) equals the fact, and one of `anyOf` (if given) holds: fact > above (decimal strings).
+#   undetermined what is said about everyone no phase matches, with the conflicting statements as candidates
+country: BG
+edition: 2026
+compiledOn: '2026-12-18'
+currency: BGN
+reference: skills/tax-law/bg/bookkeeping-bridges/SKILL.md#3-saf-t-in-bulgaria
+
+phases:
+  - key: wave_1
+    title: { bg: 'Първа вълна: големи предприятия', en: 'Wave 1: large enterprises' }
+    firstPeriod: '2026-01'
+    verify: false
+    cutOff: '2023-12-31'
+    sizeClasses: [large]
+    anyOf:
+      - { fact: netSalesRevenue, above: '300000000' }
+      - { fact: taxesAndContributions, above: '3500000' }
+    sources:
+      - https://kpmg.com/bg/en/home/insights/2025/03/amendments-to-the-tsspc-introduction-of-saf-t-ni-bulgaria.html
+      - https://www.ey.com/en_gl/technical/tax-alerts/bulgaria-officially-introduces-saf-t-with-submissions-beginning-in-2026
+  - key: final_vat_registered
+    title: { bg: 'Последна вълна: микропредприятия, регистрирани по ЗДДС', en: 'Final wave: VAT-registered micro-enterprises' }
+    # The year 2030 is in KPMG and VATcalc; the month (January) is not stated by either.
+    firstPeriod: '2030-01'
+    verify: true
+    sizeClasses: [micro]
+    vatRegistered: true
+    sources:
+      - https://assets.kpmg.com/content/dam/kpmg/bg/pdf/bg-TN-2025-03-27-SAFT-BG.pdf
+      - https://vatcalc.com/bulgaria/bulgaria-saf-t-introduction
+  - key: final_remaining
+    title: { bg: 'Последна вълна: останалите задължени лица', en: 'Final wave: all remaining taxpayers' }
+    # Single source (VATcalc: "all remaining taxpayers" in 2030); the month is not stated.
+    firstPeriod: '2030-01'
+    verify: true
+    sizeClasses: [micro]
+    vatRegistered: false
+    sources:
+      - https://vatcalc.com/bulgaria/bulgaria-saf-t-introduction
+
+undetermined:
+  # The middle waves disagree between sources; the skill says not to encode a middle date. The roll-out ends in 2030
+  # (KPMG, VATcalc), so 2030-01 is the latest first period anyone is said to have, month not stated.
+  noLaterThan: '2030-01'
+  verify: true
+  candidates:
+    - firstPeriod: '2028-01'
+      says: { bg: 'Средни предприятия (приходи над 15 млн. лв. или данъци над 1,5 млн. лв.)', en: 'Medium enterprises (revenue above BGN 15 million or taxes above BGN 1.5 million)' }
+      source: https://vatcalc.com/bulgaria/bulgaria-saf-t-introduction
+    - firstPeriod: '2029-01'
+      says: { bg: 'Големи, средни или малки предприятия към 31.12.2026', en: 'Large, medium or small enterprises at 2026-12-31' }
+      source: https://kpmg.com/bg/en/insights/2025/07/order-of-the-executive-director-of-the-NRA-approved-technical-documentation-for-saf-t.html

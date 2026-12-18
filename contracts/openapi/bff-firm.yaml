@@ -37,7 +37,7 @@ info:
     **Records.** Firm records are passed through to the owning service using the record pattern (libs/records). They
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
-    automations, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites,
+    automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites,
     absences, assignments, facts, intake-forms, portal-access, leads, related-people). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
@@ -229,6 +229,31 @@ paths:
             schema: { $ref: '#/components/schemas/FirmWeeklyHours' }
       responses:
         '204': { description: Saved }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/job-templates/generate:
+    post:
+      tags: [firm-records]
+      operationId: firmGenerateRecurringJobs
+      summary: 'Makes the jobs of recurring work due within each job template''s lead days (AF08)'
+      description: >-
+        Passed to work-service `POST /v1/job-templates/generate` with the caller's token (flag `firm.recurring_work`; off: 404).
+        For every active job template, one job per engagement of its service and per period due from `asOf` (default
+        today) to the template's lead days after it, with the due date of the compliance calendar of the tax-engine rule
+        pack (every date `[verify]` there) or the template's own days after the period. Running it again makes nothing twice.
+        The job templates themselves are the record type `job-templates`.
+      x-permission: firm.manage
+      parameters:
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: What was made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmRecurringGenerateResult' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -4158,7 +4183,7 @@ components:
               code: { type: string }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.
@@ -4512,6 +4537,18 @@ components:
             properties:
               memberId: { type: string, format: uuid }
               weeklyHours: { type: string, pattern: '^[0-9]{1,2}\.[0-9]{2}$' }
+    FirmRecurringGenerateResult:
+      type: object
+      required: [asOf, created, existing, templates, missingRules]
+      properties:
+        asOf: { type: string, format: date }
+        created: { type: integer, description: Jobs made }
+        existing: { type: integer, description: Periods that already had a job }
+        templates: { type: integer, description: Active job templates read }
+        missingRules:
+          type: array
+          description: Rule keys a template names that no rule pack read holds
+          items: { type: string }
     FirmWeeklyHours:
       type: object
       additionalProperties: false

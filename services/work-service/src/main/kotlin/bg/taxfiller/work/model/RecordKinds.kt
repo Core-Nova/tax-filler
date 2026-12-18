@@ -67,7 +67,8 @@ object RecordTables {
     const val TIME_ENTRY = "time_entry"
     const val TIMESHEET = "timesheet"
     const val AUTOMATION = "automation"
-    val ALL = setOf(JOB, TASK, REQUEST, MEETING, SLOT, NRA_LETTER, APPROVAL, DEADLINE, TIME_ENTRY, TIMESHEET, AUTOMATION)
+    const val JOB_TEMPLATE = "job_template"
+    val ALL = setOf(JOB, TASK, REQUEST, MEETING, SLOT, NRA_LETTER, APPROVAL, DEADLINE, TIME_ENTRY, TIMESHEET, AUTOMATION, JOB_TEMPLATE)
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -254,6 +255,7 @@ class RecordKinds(
                     TimeEntryKind,
                     TimesheetKind,
                     AutomationKind,
+                    JobTemplateKind,
                 ),
             )
     }

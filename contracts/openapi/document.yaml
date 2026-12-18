@@ -66,6 +66,18 @@ info:
     `document.statement_refused`, ids, format, counts and the code only. Off, such a file is refused as an unsupported
     content type and the route answers 404.
 
+    **Bookkeeping bridges (AF41 phase 2, flag `firm.bookkeeping_bridges`, needs `firm.files`).** No Bulgarian
+    bookkeeping program's import format is documented with a source we could read (skills/tax-law/bg/bookkeeping-bridges),
+    so the exports are our own neutral, versioned CSV layouts for a program's generic CSV import:
+    `taxfiller.bank-statement.v1` (`GET /v1/files/{fileId}/statement/export`, also needs `firm.bank_import`) and
+    `taxfiller.file-index.v1` (`GET /v1/bookkeeping/files-index`). RFC 4180, UTF-8 without a byte order mark, a header
+    row, comma or semicolon (`delimiter`); amounts are unsigned decimal strings with a point and a `direction` column
+    (`C`/`D`); any text cell starting with `=`, `+`, `-`, `@`, tab or CR is prefixed with `'`. The layout name is in the
+    `X-Export-Layout` header. `POST /v1/bookkeeping/saft-readiness` says which NRA SAF-T phase applies to an entity and its
+    first monthly period, from the roll-out table kept as data per edition year (`verify: true` on every date not
+    confirmed by two sources); the size class and figures come in the request (no service holds them) and nothing is
+    stored. Members only (a portal contact gets 404); every decision is recorded with the client.
+
     **Document sorting (AF12, flag `firm.document_sorting`, needs `firm.files`).** A file that arrives without a kind
     is read (text layer, else local Tesseract; no LLM, no cloud OCR) and sorted by declarative template rules per kind:
     invoice, credit and debit note, bank statement, payroll sheet, contract, NRA letter. At or above the confidence
@@ -911,6 +923,100 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/statement/export:
+    get:
+      operationId: exportFileStatement
+      summary: The bank statement of a firm file as CSV for a bookkeeping program (AF41, flag `firm.bookkeeping_bridges`)
+      description: |
+        Layout `taxfiller.bank-statement.v1` (header `X-Export-Layout`), our own: no vendor format is documented with a
+        source. Columns: `rowType` (`opening`, `transaction`, `closing`), `statement` (1-based number in the file),
+        `statementId`, `iban`, `currency`, `date` (period start, booking date, period end), `valueDate`, `amount`
+        (unsigned decimal string, point), `direction` (`C` credit, `D` debit; for a balance, the side it is on),
+        `counterpartyName`, `counterpartyIban`, `reference`. Opening plus the signed transactions equals closing, per
+        statement. RFC 4180, UTF-8, CRLF; a formula-looking text cell starts with `'`. Needs `firm.bank_import` too; 404
+        wherever `GET /v1/files/{fileId}/statement` is 404 and for a portal contact. `Cache-Control: private, no-store`.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/CsvDelimiter' }
+      responses:
+        '200':
+          description: The CSV file (attachment)
+          headers:
+            X-Export-Layout: { description: The layout name and version, schema: { type: string, example: taxfiller.bank-statement.v1 } }
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/files-index:
+    get:
+      operationId: exportFilesIndex
+      summary: A client's firm documents index as CSV for a bookkeeping program (AF41, flag `firm.bookkeeping_bridges`)
+      description: |
+        Layout `taxfiller.file-index.v1` (header `X-Export-Layout`), our own. One row per stored firm file of the client
+        (not in the bin, not rejected, not still uploading), oldest year first: `fileId`, `entityId`, `year`, `period`,
+        `kind`, `status`, `docStatus`, `source`, `name`, `contentType`, `size`, `pageCount`, `uploadedAt`, `contentPath`
+        (the file's `/content` route). Metadata only: never a note or the content. 422 `index_too_large` past 10,000 rows
+        (narrow by `year` or `entity`). Decided on the client like the file list (restricted clients included); 404 for a
+        portal contact. `Cache-Control: private, no-store`.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters:
+        - { name: client, in: query, required: true, description: The client group, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Only this entity's files, schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: false, description: Only this folder year, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { $ref: '#/components/parameters/CsvDelimiter' }
+      responses:
+        '200':
+          description: The CSV file (attachment)
+          headers:
+            X-Export-Layout: { description: The layout name and version, schema: { type: string, example: taxfiller.file-index.v1 } }
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/saft-readiness:
+    post:
+      operationId: checkSaftReadiness
+      summary: Which NRA SAF-T phase applies to an entity and its first monthly period (AF41, flag `firm.bookkeeping_bridges`)
+      description: |
+        Matches the facts in the request against the SAF-T roll-out table of the service's country for the edition year
+        of `asOf` (default today; the latest table not after it). Phases are checked in order, the first match wins:
+        `phase_found` with the phase; `facts_missing` when a phase could apply but the facts do not settle it (`missing`
+        names them, `couldBe` the phase); `undetermined` otherwise, with what the sources say (`candidates`) and the
+        latest first period any source gives (`noLaterThan`). Every date not confirmed by two sources has `verify: true`;
+        engineering reference, not legal advice. The amounts are decimal strings in the table's currency (`currency`,
+        422 `currency_mismatch` otherwise; nothing is converted). 422 `saft_table_missing` when no table covers `asOf`.
+        Nothing is stored. Decided on the client (`client.read`, recorded); 404 for a portal contact.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaftReadinessRequest' }
+      responses:
+        '200':
+          description: The assessment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaftReadiness' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/internal/firm-files:
     post:
       tags: [internal]
@@ -1080,6 +1186,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    CsvDelimiter:
+      name: delimiter
+      in: query
+      required: false
+      description: The CSV delimiter (`semicolon` for spreadsheets with a decimal comma locale)
+      schema: { type: string, enum: [comma, semicolon], default: comma }
     IfMatch:
       name: If-Match
       in: header
@@ -1429,6 +1541,57 @@ components:
         counterpartyName: { type: string, maxLength: 140 }
         counterpartyIban: { type: string, description: Only when checksum-valid }
         reference: { type: string, maxLength: 35 }
+    SaftReadinessRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, sizeClass]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        sizeClass: { type: string, enum: [micro, small, medium, large], description: 'Accounting Act (art. 19) class at the phase''s cut-off date' }
+        vatRegistered: { type: boolean }
+        netSalesRevenue: { type: string, pattern: '^\d{1,15}(\.\d{1,2})?$', description: 'Decimal string in `currency`, at the cut-off', example: '1250000.00' }
+        taxesAndContributions: { type: string, pattern: '^\d{1,15}(\.\d{1,2})?$', description: 'Decimal string in `currency`: taxes and social security contributions, at the cut-off', example: '82000.00' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'Currency of the amounts; must be the table''s (BGN in the 2026 table)' }
+        asOf: { type: string, format: date, description: 'Which edition of the table (default: today)' }
+    SaftPhase:
+      type: object
+      required: [key, title, firstPeriod, verify, sources]
+      properties:
+        key: { type: string, example: wave_1 }
+        title: { type: object, additionalProperties: { type: string }, description: 'By language: bg, en' }
+        firstPeriod: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: First monthly reporting period, example: '2026-01' }
+        verify: { type: boolean, description: Not confirmed by two sources; check on nra.bg before relying on it }
+        cutOff: { type: string, format: date, description: The date the size class and figures are taken at }
+        sources: { type: array, items: { type: string, format: uri } }
+    SaftCandidate:
+      type: object
+      required: [firstPeriod, says, source, verify]
+      properties:
+        firstPeriod: { type: string, example: '2029-01' }
+        says: { type: object, additionalProperties: { type: string }, description: 'What the source says, by language' }
+        source: { type: string, format: uri }
+        verify: { type: boolean, const: true }
+    SaftReadiness:
+      type: object
+      required: [clientId, entityId, asOf, table, currency, status]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        asOf: { type: string, format: date }
+        table: { type: string, description: 'Country and edition year of the table', example: BG-2026 }
+        currency: { type: string, description: Currency of the table's thresholds, example: BGN }
+        status: { type: string, enum: [phase_found, facts_missing, undetermined] }
+        phase: { $ref: '#/components/schemas/SaftPhase' }
+        missing:
+          type: array
+          items: { type: string, enum: [vatRegistered, netSalesRevenue, taxesAndContributions] }
+        couldBe: { $ref: '#/components/schemas/SaftPhase' }
+        noLaterThan: { type: string, description: 'Undetermined: the latest first period any source gives', example: '2030-01' }
+        verify: { type: boolean }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/SaftCandidate' }
     FileKind:
       type: string
       description: The kind of a firm file, its folder under the year

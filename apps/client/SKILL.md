@@ -115,6 +115,16 @@ for `firm.manage`, the weekly hours section (`CapacitySettings`: the firm's hour
 `GET /capacity/settings` answers, so it is absent while `firm.reports` is off). Not built: a planner screen to reassign a job (the BFF
 bulk `assign` of jobs exists) and a budget per engagement in the UI. Tests `firmCapacityReports.test.tsx`.
 
+## Recurring work (AF08)
+
+`/firm/recurring` (hidden tab, a link in More for `job.read`), `features/firm/components/RecurringWorkScreen.tsx` and
+`RecurringTemplateEditor.tsx`, model `model/recurring.ts`: the firm's job templates (name, service, how often, where the due date
+comes from, steps and tasks) with the server's moves (pause, resume); for `firm.manage` the editor and "make the jobs now"
+(`FirmApi.generateRecurring`, the counts made and already there, and the calendar rules not found). The deadlines offered are this
+year's compliance calendar as the penalties view gives it (rule keys whose period fits the recurrence), never a list in the client.
+A 404 of the list means `firm.recurring_work` is off: the screen says so. Copy `i18n/recurringWorkMessages.ts` (`firm.rec.*`). Test
+`recurringWork.test.tsx`.
+
 ## Saved payment methods and billing settings (AF40)
 
 Portal: the Account tab shows the chosen client group's saved card and direct-debit mandate (`PaymentMethodsSection`;

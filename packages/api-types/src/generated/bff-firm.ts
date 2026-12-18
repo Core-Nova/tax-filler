@@ -148,6 +148,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/job-templates/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes the jobs of recurring work due within each job template's lead days (AF08)
+         * @description Passed to work-service `POST /v1/job-templates/generate` with the caller's token (flag `firm.recurring_work`; off: 404). For every active job template, one job per engagement of its service and per period due from `asOf` (default today) to the template's lead days after it, with the due date of the compliance calendar of the tax-engine rule pack (every date `[verify]` there) or the template's own days after the period. Running it again makes nothing twice. The job templates themselves are the record type `job-templates`.
+         */
+        post: operations["firmGenerateRecurringJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/booking/settings": {
         parameters: {
             query?: never;
@@ -2691,7 +2711,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
+        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "job-templates" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
         Partial: string[];
         /** @description One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF. */
@@ -3069,6 +3089,18 @@ export interface components {
                 memberId: string;
                 weeklyHours: string;
             }[];
+        };
+        FirmRecurringGenerateResult: {
+            /** Format: date */
+            asOf: string;
+            /** @description Jobs made */
+            created: number;
+            /** @description Periods that already had a job */
+            existing: number;
+            /** @description Active job templates read */
+            templates: number;
+            /** @description Rule keys a template names that no rule pack read holds */
+            missingRules: string[];
         };
         FirmWeeklyHours: {
             /** @description Null takes a member's own hours away; the firm default needs a number */
@@ -3685,6 +3717,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmGenerateRecurringJobs: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmRecurringGenerateResult"];
+                };
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

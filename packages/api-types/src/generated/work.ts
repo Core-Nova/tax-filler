@@ -1347,6 +1347,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/job-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List job templates of recurring work
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page (AF08, flag `firm.recurring_work`; off, every `/v1/job-templates` route is 404). The firm comes from the token `ws`.
+         */
+        get: operations["listJobTemplates"];
+        put?: never;
+        /**
+         * Create job template
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Exactly one of `dueRule` and `dueDaysAfterPeriod` (neither: 400 `required` on `dueRule`, both: 400 `conflict` on `dueRule`); checklist steps of 1 to 200 characters, none twice (400 `invalid` / `duplicate` on `checklist[i]`); `leadDays` defaults to 45. A new template is `active`.
+         */
+        post: operations["createJobTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-templates/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the jobs of recurring work due within each template's lead days
+         * @description For every active job template: one `waiting` job per engagement of its `serviceKey` (the engagements the firm's jobs name, made from signed proposals) and per period due from `asOf` (default today, Europe/Sofia) to `leadDays` after it. The due date is the compliance calendar's: the date of `dueRule` in the `deadlines` section of the tax-engine rule pack of each year read (`GET /v1/{country}/{year}/deadlines`, the caller's token forwarded; every date `[verify]` there; a date on a weekend or holiday is not moved), else `dueDaysAfterPeriod` days after the period ends. Each job is titled `<name> <period>`, carries `engagementId`, `period` and `due`, gets the checklist steps and one task per template task (`source` template, `templateKey` `recurring:<id>@<version>`, due `dueOffsetDays` from the job's). Idempotent: an engagement and period with a job, or made by generation before (even if deleted since), counts as `existing`. History names the caller. `missingRules` lists rule keys no rule pack read holds. tax-engine not answering is 503 `engine_unavailable`; `asOf` outside the years 2020-2100 is 400.
+         */
+        post: operations["generateRecurringJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read job template */
+        get: operations["getJobTemplate"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete job template
+         * @description The jobs it made stay.
+         */
+        delete: operations["deleteJobTemplate"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit job template
+         * @description Merge patch of `data` (same checks as create); a history line is written. Jobs made before keep what they got; the next generation uses the new version.
+         */
+        patch: operations["editJobTemplate"];
+        trace?: never;
+    };
+    "/v1/job-templates/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause or resume a job template
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `paused` (`pause`; generation skips it), `active` (`resume`).
+         */
+        post: operations["transitionJobTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-templates/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of job template */
+        get: operations["getJobTemplateHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/actuator/health/liveness": {
         parameters: {
             query?: never;
@@ -2284,6 +2390,49 @@ export interface components {
             readonly penaltyVerify?: boolean;
             /** @description Fine upper bound / (1 + days left, never below 0); 0 once met. Computed when read, never stored. List `sort=risk` orders by it (400 when `firm.penalty_risk` is off). */
             readonly riskScore?: string;
+        };
+        JobTemplate: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["JobTemplateData"];
+            status?: {
+                /** @enum {string} */
+                key?: "active" | "paused";
+            };
+        };
+        /** @description Recurring work (AF08) of a catalogue service, every month, quarter or year. Due dates come from the compliance calendar (`dueRule`: a `ruleKey` of the tax-engine rule pack's `deadlines` section, for example `vat_return_monthly`, `declaration_1_monthly`, `annual_personal_return`, `financial_statements_publication`; every date `[verify]` in the pack) or, for work no rule sets, `dueDaysAfterPeriod` after the period ends: exactly one of the two. Only the periods of the rule that fit `recurrence` are used. Firm-wide (no client group). */
+        JobTemplateData: {
+            /** @example VAT monthly */
+            name: string;
+            /**
+             * @description The catalogue service whose engagements get the jobs
+             * @example vat_monthly
+             */
+            serviceKey: string;
+            /** @enum {string} */
+            recurrence: "monthly" | "quarterly" | "yearly";
+            /** @example vat_return_monthly */
+            dueRule?: string;
+            dueDaysAfterPeriod?: number;
+            /** @description How many days before its due date a job is made (default 45) */
+            leadDays?: number;
+            checklist?: string[];
+            tasks?: components["schemas"]["JobTemplateTask"][];
+        };
+        JobTemplateTask: {
+            title: string;
+            /** @description Days from the job's due date (negative is before); none is the job's due date */
+            dueOffsetDays?: number;
+            /** @enum {string} */
+            priority?: "normal" | "urgent";
+        };
+        RecurringGenerateResult: {
+            /** Format: date */
+            asOf: string;
+            created: number;
+            existing: number;
+            /** @description Active templates read */
+            templates: number;
+            /** @description Rule keys a template names that no rule pack read holds (keys only) */
+            missingRules: string[];
         };
         GenerateResult: {
             year: number;
@@ -6056,6 +6205,261 @@ export interface operations {
         };
     };
     getAutomationHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listJobTemplates: {
+        parameters: {
+            query?: {
+                /** @description A status key (`active`, `paused`) */
+                status?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createJobTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobTemplateData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    generateRecurringJobs: {
+        parameters: {
+            query?: {
+                /** @description The first day of the window (ISO date); default today */
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringGenerateResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getJobTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTemplate"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteJobTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editJobTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["JobTemplateData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionJobTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getJobTemplateHistory: {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];

@@ -690,7 +690,7 @@ describe('the More tab and record screens', () => {
       'template-library',
       'notifications',
     ]);
-    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(12);
+    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(13);
   });
 
   it('opens the records of the pack in the record panel with their own fields', () => {

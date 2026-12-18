@@ -715,3 +715,29 @@ flags:
     default: true
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AF08): recurring work. Job templates with a checklist, tasks and a recurrence (monthly, quarterly,
+  # yearly) for a catalogue service; `POST /v1/job-templates/generate` makes the jobs of the periods falling due within
+  # the template's lead days for every engagement of that service, with due dates from the compliance calendar of the
+  # tax-engine rule pack of each year (its `deadlines` section, every date `[verify]` there). Off: the `/v1/job-templates`
+  # routes answer 404. Needs `firm.work`. Read by work-service (WORK_FLAGS_ENABLED). Targeting key is the firm (token `ws`).
+  firm.recurring_work:
+    description: Recurring job templates with checklists and tasks, and jobs generated ahead with due dates from the rule pack's compliance calendar
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Bookkeeping bridges (AF41, phase 2): document-service exports an imported bank statement and a client's firm documents
+  # index as neutral, documented CSV layouts (`taxfiller.bank-statement.v1`, `taxfiller.file-index.v1`; no vendor format is
+  # documented with a source, see skills/tax-law/bg/bookkeeping-bridges) and answers a SAF-T readiness check from the NRA
+  # roll-out table kept as data per year (`docscan/saft/tables/<CC>/<year>.yaml`, dates `[verify]`). Off, the routes answer
+  # 404. Needs `firm.files`; the statement export also `firm.bank_import`. Targeting key is the firm (token `ws`).
+  firm.bookkeeping_bridges:
+    description: document-service exports bank statements and a client's documents index as neutral CSV for bookkeeping programs and checks which NRA SAF-T phase applies to an entity
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

@@ -21,6 +21,7 @@ const RECORD_SCREENS: [string, string | null][] = [
   ['nra', 'job.read'],
   ['templates', null],
   ['template-library', null],
+  ['recurring', 'job.read'],
   ['penalties', 'job.read'],
   ['notifications', null],
   ['access-log', 'audit.read.firm'],

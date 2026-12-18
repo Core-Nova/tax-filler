@@ -31,6 +31,7 @@ import { firmMailMessages } from './firmMailMessages';
 import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
 import { firmPhoneMessages } from './firmPhoneMessages';
+import { recurringWorkMessages } from './recurringWorkMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
@@ -292,6 +293,7 @@ export const messages = {
     ...bookingMessages.bg,
     ...dataProtectionMessages.bg,
     ...templateLibraryMessages.bg,
+    ...recurringWorkMessages.bg,
     ...firmInboxMessages.bg,
     ...firmMailMessages.bg,
     ...firmStoreMessages.bg,
@@ -557,6 +559,7 @@ export const messages = {
     ...bookingMessages.en,
     ...dataProtectionMessages.en,
     ...templateLibraryMessages.en,
+    ...recurringWorkMessages.en,
     ...firmInboxMessages.en,
     ...firmMailMessages.en,
     ...firmStoreMessages.en,

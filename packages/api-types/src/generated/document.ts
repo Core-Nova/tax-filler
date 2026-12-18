@@ -545,6 +545,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/files/{fileId}/statement/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bank statement of a firm file as CSV for a bookkeeping program (AF41, flag `firm.bookkeeping_bridges`)
+         * @description Layout `taxfiller.bank-statement.v1` (header `X-Export-Layout`), our own: no vendor format is documented with a
+         *     source. Columns: `rowType` (`opening`, `transaction`, `closing`), `statement` (1-based number in the file),
+         *     `statementId`, `iban`, `currency`, `date` (period start, booking date, period end), `valueDate`, `amount`
+         *     (unsigned decimal string, point), `direction` (`C` credit, `D` debit; for a balance, the side it is on),
+         *     `counterpartyName`, `counterpartyIban`, `reference`. Opening plus the signed transactions equals closing, per
+         *     statement. RFC 4180, UTF-8, CRLF; a formula-looking text cell starts with `'`. Needs `firm.bank_import` too; 404
+         *     wherever `GET /v1/files/{fileId}/statement` is 404 and for a portal contact. `Cache-Control: private, no-store`.
+         */
+        get: operations["exportFileStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookkeeping/files-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A client's firm documents index as CSV for a bookkeeping program (AF41, flag `firm.bookkeeping_bridges`)
+         * @description Layout `taxfiller.file-index.v1` (header `X-Export-Layout`), our own. One row per stored firm file of the client
+         *     (not in the bin, not rejected, not still uploading), oldest year first: `fileId`, `entityId`, `year`, `period`,
+         *     `kind`, `status`, `docStatus`, `source`, `name`, `contentType`, `size`, `pageCount`, `uploadedAt`, `contentPath`
+         *     (the file's `/content` route). Metadata only: never a note or the content. 422 `index_too_large` past 10,000 rows
+         *     (narrow by `year` or `entity`). Decided on the client like the file list (restricted clients included); 404 for a
+         *     portal contact. `Cache-Control: private, no-store`.
+         */
+        get: operations["exportFilesIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookkeeping/saft-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which NRA SAF-T phase applies to an entity and its first monthly period (AF41, flag `firm.bookkeeping_bridges`)
+         * @description Matches the facts in the request against the SAF-T roll-out table of the service's country for the edition year
+         *     of `asOf` (default today; the latest table not after it). Phases are checked in order, the first match wins:
+         *     `phase_found` with the phase; `facts_missing` when a phase could apply but the facts do not settle it (`missing`
+         *     names them, `couldBe` the phase); `undetermined` otherwise, with what the sources say (`candidates`) and the
+         *     latest first period any source gives (`noLaterThan`). Every date not confirmed by two sources has `verify: true`;
+         *     engineering reference, not legal advice. The amounts are decimal strings in the table's currency (`currency`,
+         *     422 `currency_mismatch` otherwise; nothing is converted). 422 `saft_table_missing` when no table covers `asOf`.
+         *     Nothing is stored. Decided on the client (`client.read`, recorded); 404 for a portal contact.
+         */
+        post: operations["checkSaftReadiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/firm-files": {
         parameters: {
             query?: never;
@@ -963,6 +1041,98 @@ export interface components {
             counterpartyIban?: string;
             reference?: string;
         };
+        SaftReadinessRequest: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string;
+            /**
+             * @description Accounting Act (art. 19) class at the phase's cut-off date
+             * @enum {string}
+             */
+            sizeClass: "micro" | "small" | "medium" | "large";
+            vatRegistered?: boolean;
+            /**
+             * @description Decimal string in `currency`, at the cut-off
+             * @example 1250000.00
+             */
+            netSalesRevenue?: string;
+            /**
+             * @description Decimal string in `currency`: taxes and social security contributions, at the cut-off
+             * @example 82000.00
+             */
+            taxesAndContributions?: string;
+            /** @description Currency of the amounts; must be the table's (BGN in the 2026 table) */
+            currency?: string;
+            /**
+             * Format: date
+             * @description Which edition of the table (default: today)
+             */
+            asOf?: string;
+        };
+        SaftPhase: {
+            /** @example wave_1 */
+            key: string;
+            /** @description By language: bg, en */
+            title: {
+                [key: string]: string;
+            };
+            /**
+             * @description First monthly reporting period
+             * @example 2026-01
+             */
+            firstPeriod: string;
+            /** @description Not confirmed by two sources; check on nra.bg before relying on it */
+            verify: boolean;
+            /**
+             * Format: date
+             * @description The date the size class and figures are taken at
+             */
+            cutOff?: string;
+            sources: string[];
+        };
+        SaftCandidate: {
+            /** @example 2029-01 */
+            firstPeriod: string;
+            /** @description What the source says, by language */
+            says: {
+                [key: string]: string;
+            };
+            /** Format: uri */
+            source: string;
+            /** @constant */
+            verify: true;
+        };
+        SaftReadiness: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string | null;
+            /** Format: date */
+            asOf: string;
+            /**
+             * @description Country and edition year of the table
+             * @example BG-2026
+             */
+            table: string;
+            /**
+             * @description Currency of the table's thresholds
+             * @example BGN
+             */
+            currency: string;
+            /** @enum {string} */
+            status: "phase_found" | "facts_missing" | "undetermined";
+            phase?: components["schemas"]["SaftPhase"];
+            missing?: ("vatRegistered" | "netSalesRevenue" | "taxesAndContributions")[];
+            couldBe?: components["schemas"]["SaftPhase"];
+            /**
+             * @description Undetermined: the latest first period any source gives
+             * @example 2030-01
+             */
+            noLaterThan?: string;
+            verify?: boolean;
+            candidates?: components["schemas"]["SaftCandidate"][];
+        };
         /**
          * @description The kind of a firm file, its folder under the year
          * @enum {string}
@@ -1373,6 +1543,8 @@ export interface components {
         DocumentId: string;
         ExportId: string;
         FileId: string;
+        /** @description The CSV delimiter (`semicolon` for spreadsheets with a decimal comma locale) */
+        CsvDelimiter: "comma" | "semicolon";
         /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
         IfMatch: string;
         /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
@@ -2488,6 +2660,105 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    exportFileStatement: {
+        parameters: {
+            query?: {
+                /** @description The CSV delimiter (`semicolon` for spreadsheets with a decimal comma locale) */
+                delimiter?: components["parameters"]["CsvDelimiter"];
+            };
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file (attachment) */
+            200: {
+                headers: {
+                    /** @description The layout name and version */
+                    "X-Export-Layout"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    exportFilesIndex: {
+        parameters: {
+            query: {
+                /** @description The client group */
+                client: string;
+                /** @description Only this entity's files */
+                entity?: string;
+                /** @description Only this folder year */
+                year?: number;
+                /** @description The CSV delimiter (`semicolon` for spreadsheets with a decimal comma locale) */
+                delimiter?: components["parameters"]["CsvDelimiter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file (attachment) */
+            200: {
+                headers: {
+                    /** @description The layout name and version */
+                    "X-Export-Layout"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    checkSaftReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaftReadinessRequest"];
+            };
+        };
+        responses: {
+            /** @description The assessment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaftReadiness"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

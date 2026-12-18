@@ -280,3 +280,5 @@ expand then contract (code guidelines section 8); `pnpm migrations:check` enforc
 ## Bank statement import (AF41)
 
 Flag `firm.bank_import` (off): camt.053 and MT940 files in a firm's bank statements folder are parsed, reconciled and served at `GET /v1/files/{id}/statement`. Details in [SKILL.md](SKILL.md#bank-statement-import-af41-phase-1-flag-firmbank_import).
+
+Flag `firm.bookkeeping_bridges` (off, AF41 phase 2): a statement as CSV (`GET /v1/files/{id}/statement/export`), a client's documents index as CSV (`GET /v1/bookkeeping/files-index`) and the SAF-T readiness check (`POST /v1/bookkeeping/saft-readiness`, roll-out table as data in `src/docscan/saft/tables/<CC>/<year>.yaml`). Details in [SKILL.md](SKILL.md#bookkeeping-bridges-af41-phase-2-flag-firmbookkeeping_bridges).
