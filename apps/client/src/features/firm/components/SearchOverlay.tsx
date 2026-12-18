@@ -10,7 +10,7 @@ import { useCopy } from '../hooks/useCopy';
 import { useOpenRecord } from '../hooks/useOpenRecord';
 import { usePaletteEntries } from '../hooks/usePaletteEntries';
 import { useSearch } from '../hooks/useSearch';
-import { type PaletteEntry, moveActive } from '../model/palette';
+import { type PaletteEntry, type PaletteGroup, moveActive } from '../model/palette';
 import { canSearch } from '../model/search';
 import { PartialNote } from './FirmParts';
 import { LIST_ID, PaletteList, optionId } from './PaletteList';
@@ -44,11 +44,14 @@ export function SearchOverlay({
   onClose,
   recents = [],
   onPicked = () => undefined,
+  only = null,
 }: {
   onClose: () => void;
   /** Entry ids picked before, newest first: listed first in their group. */
   recents?: string[];
   onPicked?: (id: string) => void;
+  /** Show one group only (the N shortcut opens the palette on Commands). */
+  only?: PaletteGroup | null;
 }) {
   const router = useRouter();
   const openRecord = useOpenRecord();
@@ -58,7 +61,7 @@ export function SearchOverlay({
   const [activeAt, setActiveAt] = useState(0);
   const search = useSearch(text);
   const result = search.state.status === 'ready' ? search.state.result : null;
-  const { groups, flat } = usePaletteEntries(text, result, recents);
+  const { groups, flat } = usePaletteEntries(text, result, recents, only);
   const active = flat[Math.max(0, Math.min(activeAt, flat.length - 1))];
   useScrollActive(active);
   const back = useCallback(() => {

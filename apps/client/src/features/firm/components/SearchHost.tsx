@@ -6,7 +6,7 @@ import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../hooks/useCopy';
-import { remember } from '../model/palette';
+import { type PaletteGroup, remember } from '../model/palette';
 import { SearchOverlay } from './SearchOverlay';
 
 const isSearchKey = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
@@ -32,24 +32,37 @@ export function SearchHost({
   children,
   topBar = false,
   leading = null,
+  commandsSignal = 0,
 }: {
   children: ReactNode;
   /** The wide frame (AF44): the entry point is a search field in a top bar with a border, not a text button. */
   topBar?: boolean;
   /** Controls placed before the search entry point in the top bar (the Updates opener of the wide frame). */
   leading?: ReactNode;
+  /** A counter: each increase opens the palette on Commands (the N shortcut of the frame). */
+  commandsSignal?: number;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
   const [open, setOpen] = useState(false);
   const [recents, setRecents] = useState<string[]>([]);
+  const [only, setOnly] = useState<PaletteGroup | null>(null);
+  const openAll = useCallback(() => {
+    setOnly(null);
+    setOpen(true);
+  }, []);
+  useEffect(() => {
+    if (commandsSignal === 0) return;
+    setOnly('commands');
+    setOpen(true);
+  }, [commandsSignal]);
   const close = useCallback(() => setOpen(false), []);
   const picked = useCallback((id: string) => setRecents((r) => remember(r, id)), []);
   useFocusReturn(open);
   useKeydown((e) => {
     if (isSearchKey(e)) {
       consume(e);
-      setOpen(true);
+      openAll();
     } else if (open && e.key === 'Escape') {
       consume(e);
       close();
@@ -74,7 +87,7 @@ export function SearchHost({
           testID="search-open"
           accessibilityRole="search"
           accessibilityLabel={copyOf('firm.search.open')}
-          onPress={() => setOpen(true)}
+          onPress={openAll}
           style={{ justifyContent: 'center', paddingHorizontal: space.md }}
         >
           <Text variant="label" color={colors.brand}>
@@ -98,7 +111,7 @@ export function SearchHost({
             backgroundColor: colors.background,
           }}
         >
-          <SearchOverlay onClose={close} recents={recents} onPicked={picked} />
+          <SearchOverlay onClose={close} recents={recents} onPicked={picked} only={only} />
         </View>
       ) : null}
     </View>

@@ -1,5 +1,10 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { ShortcutsDialog } from '../../../components/ShortcutsHost';
+import { useKeydown } from '../../../interview/keyboard';
+import { FIRM_SHORTCUT_ROWS } from '../model/shortcuts';
+import { useFirm } from '../hooks/FirmProvider';
+import { useFirmShortcuts } from '../hooks/useFirmShortcuts';
 import { SheetFrameContext } from '../hooks/useOpenRecord';
 import { useUpdates } from '../hooks/useUpdates';
 import type { SheetTarget } from '../model/recordSheet';
@@ -17,6 +22,26 @@ function useUpdatesTab(named: UpdateTab | null) {
     if (named) setTab(named);
   }, [named]);
   return [tab, setTab] as const;
+}
+
+/** Shortcut state of the frame: the counters that open the palette on Commands and focus the comments, and the help. */
+function useFrameShortcuts(onNavigate: (href: string) => void, hasSheet: boolean) {
+  const { me } = useFirm();
+  const [newSignal, setNewSignal] = useState(0);
+  const [commentSignal, setCommentSignal] = useState(0);
+  const [help, setHelp] = useState(false);
+  const closeHelp = useCallback(() => setHelp(false), []);
+  useFirmShortcuts({
+    me,
+    onNavigate,
+    onNew: () => setNewSignal((n) => n + 1),
+    onComment: () => hasSheet && setCommentSignal((n) => n + 1),
+    onHelp: () => setHelp(true),
+  });
+  useKeydown((e) => {
+    if (help && e.key === 'Escape') closeHelp();
+  }, help);
+  return { newSignal, commentSignal, help, closeHelp };
 }
 
 /**
@@ -45,6 +70,7 @@ export function WorkspaceFrame({
   const updates = useUpdates();
   const [tab, setTab] = useUpdatesTab(updatesTab);
   const showUpdates = !sheet && updatesTab !== null;
+  const keys = useFrameShortcuts(onNavigate, sheet !== null);
   return (
     <View style={{ flex: 1, flexDirection: 'row' }} testID="workspace-frame">
       <WorkspaceSidebar pathname={pathname} onNavigate={onNavigate} />
@@ -52,6 +78,7 @@ export function WorkspaceFrame({
         <View style={{ flex: 1 }}>
           <SearchHost
             topBar
+            commandsSignal={keys.newSignal}
             leading={
               <UpdatesButton
                 unread={updates.unread}
@@ -62,12 +89,15 @@ export function WorkspaceFrame({
           >
             {children}
           </SearchHost>
-          {sheet ? <RecordSheet target={sheet} onClose={onCloseSheet} /> : null}
+          {sheet ? (
+            <RecordSheet target={sheet} onClose={onCloseSheet} commentSignal={keys.commentSignal} />
+          ) : null}
           {showUpdates ? (
             <UpdatesSheet updates={updates} tab={tab} onTab={setTab} onClose={onCloseSheet} />
           ) : null}
         </View>
       </SheetFrameContext.Provider>
+      <ShortcutsDialog visible={keys.help} onClose={keys.closeHelp} rows={FIRM_SHORTCUT_ROWS} />
     </View>
   );
 }

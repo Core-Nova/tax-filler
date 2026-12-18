@@ -1,4 +1,4 @@
-import { type ViewProps, View } from 'react-native';
+import { Platform, type ViewProps, View } from 'react-native';
 import { Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
@@ -42,7 +42,21 @@ function Option({
         backgroundColor: active ? colors.brandTint : 'transparent',
       }}
     >
-      <Text variant="answer">{entry.label}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+        <Text variant="answer" style={{ flexShrink: 1 }}>
+          {entry.label}
+        </Text>
+        {entry.hint && Platform.OS === 'web' ? (
+          <Text
+            variant="caption"
+            color={colors.textSecondary}
+            aria-hidden
+            testID={`${entry.testId}-hint`}
+          >
+            {entry.hint}
+          </Text>
+        ) : null}
+      </View>
       {detail.length > 0 ? (
         <Text variant="caption" color={colors.textSecondary}>
           {detail.join(' · ')}

@@ -1002,3 +1002,25 @@ Not changed, for the owner:
   polite status line gives the result count. Focus stays in the field (the options are not tab stops of their own).
 - The client portal (`app/portal`, `features/portal`) never renders `SearchHost`: no palette and no firm search there
   (`test/commandPalette.test.tsx` scans the sources). Text: `i18n/paletteMessages.ts`. No new BFF routes.
+
+### Web shortcuts of the firm frame (AF46)
+
+- `useFirmShortcuts` (mounted by `WorkspaceFrame`, so only in the wide web frame; `useKeydown` is a no-op on native and
+  the phone and tablet never render the frame): **N** new, **C** comment, **G** then a letter within 1.5 s
+  (`GO_WINDOW_MS`) to go to a page, **?** the list. Pure rules in `model/shortcuts.ts` (`firmKeyOf`, `goHref`,
+  `FIRM_SHORTCUT_ROWS`).
+- Never while typing (`isEditableTarget`: input, textarea, select, contenteditable), with Ctrl, Alt, Cmd or Shift held
+  (Shift only for `?`), or while a modal dialog is open (`[aria-modal="true"]`: the palette, the help). Ctrl/Cmd K stays
+  `SearchHost`'s.
+- **G targets**: T Today, I Inbox, P Pipelines, C Clients, D Documents, B Billing, S More (the home of the firm
+  settings). Each only when the member may open the page (`navGroups`, the palette's rules); otherwise nothing happens.
+  **Gap, W (workflows) is skipped**: the client has no workflows route.
+- **N choice**: opens the palette on Commands only (`SearchHost` `commandsSignal`, `SearchOverlay` `only`). The commands
+  do not open create forms (see the palette section), so no page-specific create flow is guessed.
+- **C**: shows the Comments tab of the open record sheet and focuses its field (`RecordSheet` `commentSignal`,
+  `model/focusComment.ts` waits up to two seconds for the thread). No sheet, or a record without a thread: nothing.
+- **?** opens the firm list through the R06 `ShortcutsDialog` (now with `rows` and focus return to the opener; Esc, the
+  backdrop and Close shut it). While the frame is mounted it claims `?` (`interview/helpOwner.ts`), so the root's
+  taxpayer list stays closed. Palette entries for pages with a G-letter show `G T` and so on (`PaletteEntry.hint`)
+  on the web only; on a phone the same palette shows no hints. Text: `firm.shortcuts.*` in `i18n/paletteMessages.ts`.
+  Tests: `test/firmShortcuts.test.tsx`.

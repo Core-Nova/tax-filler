@@ -1,6 +1,7 @@
 import type { FirmMe, FirmSearchResult } from '@taxfiller/api-types';
 import { can, canSeeSettings, recordLinks } from './more';
 import { hitPath, hitState } from './search';
+import { goLetterOf } from './shortcuts';
 import { hrefOf, navGroups } from './workspaceNav';
 
 export type PaletteGroup = 'records' | 'pages' | 'commands';
@@ -22,6 +23,8 @@ export interface PaletteEntry {
   action: PaletteAction;
   /** `hit-<id>` for a record, `palette-<group>-<key>` for the others. */
   testId: string;
+  /** The keys that do the same on the web (`G T`); shown there only, never on a phone. */
+  hint?: string;
 }
 
 type Label = (key: string) => string;
@@ -39,13 +42,17 @@ const MORE_PAGES: [key: string, label: string, rule: 'records' | string | null][
   ['hand-back', 'firm.handBack.title', null],
 ];
 
-const page = (key: string, label: string): PaletteEntry => ({
-  id: `page:${key || 'today'}`,
-  group: 'pages',
-  label,
-  action: { kind: 'go', href: hrefOf(key) },
-  testId: `palette-page-${key || 'today'}`,
-});
+const page = (key: string, label: string): PaletteEntry => {
+  const letter = goLetterOf(key);
+  return {
+    id: `page:${key || 'today'}`,
+    group: 'pages',
+    label,
+    action: { kind: 'go', href: hrefOf(key) },
+    testId: `palette-page-${key || 'today'}`,
+    ...(letter ? { hint: `G ${letter}` } : {}),
+  };
+};
 
 /** Every firm page the member may open: the sidebar's items and the screens of More, by the same permission rules. */
 export function pageEntries(me: FirmMe, label: Label): PaletteEntry[] {
