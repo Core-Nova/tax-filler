@@ -90,7 +90,7 @@ const COMMANDS: CommandSpec[] = [
   { id: 'newClient', page: 'leads' },
   { id: 'invoice', page: 'billing' },
   { id: 'invite', page: 'team', permission: 'firm.manage' },
-  { id: 'settings', page: 'more', permission: 'firm.manage' },
+  { id: 'settings', page: 'settings', permission: 'firm.manage' },
 ];
 
 function commandAllowed(me: FirmMe, spec: CommandSpec, pages: Set<string>): boolean {

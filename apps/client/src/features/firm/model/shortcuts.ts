@@ -6,7 +6,7 @@ export const GO_WINDOW_MS = 1500;
 
 /**
  * The letters after G and the page (route key under `/firm`, `''` is Today) each goes to. W (workflows) is left out:
- * the client has no workflows route yet (gap noted in SKILL.md). S goes to More, the home of the firm settings.
+ * the client has no workflows route yet (gap noted in SKILL.md). S goes to Settings (AF49).
  */
 export const GO_KEYS: Record<string, string> = {
   t: '',
@@ -15,7 +15,7 @@ export const GO_KEYS: Record<string, string> = {
   c: 'clients',
   d: 'documents',
   b: 'billing',
-  s: 'more',
+  s: 'settings',
 };
 
 /** The letter that goes to a page, uppercase, or null. */

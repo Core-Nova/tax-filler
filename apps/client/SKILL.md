@@ -1087,3 +1087,29 @@ What every firm and portal page promises, on the web and on a phone; the rules a
 - Gaps: the record footer is the bottom of the panel, not pinned in `SideSheet` (a layout change in a shared file); the taxpayer
   flows (account deletion, children, repeater tiles, tier downgrade) keep their own confirms and are not on `DangerAction`; a
   reason typed in a removal confirm is not stored for the plain removals (only write-off and credit send one).
+
+## Tabs with their own addresses (AF49)
+
+- Two areas of the firm are tabbed, each tab a route that can be linked and reloaded (`model/tabAreas.ts`: `AREA_TABS`,
+  `parseTab`, `tabHref`). **Settings** `/firm/settings/<profile|team|timesheets|inboxes|notifications|automations|portal>`
+  (sidebar item and `G S`, for `firm.manage`; others see one line saying settings are for those who manage the firm).
+  **Billing** `/firm/billing/<invoices|unbilled|rules>`. Routes: `app/firm/settings/{index,[tab]}.tsx`,
+  `app/firm/billing/{index,[tab]}.tsx` (the old `billing.tsx` is gone; `/firm/billing` still resolves). An unknown tab
+  redirects to the area's own address. The nested routes are declared hidden in `FirmShell` (`billing/index`,
+  `settings/index`, `billing/[tab]`, `settings/[tab]`).
+- Wide (600 px and more, native too): `AreaPage` shows the area title and a strip of links (`area-tab-<key>`, `aria-current`
+  on the current one); the area address redirects to the first tab. Phone: the area address is a list of pages (`area-row-<key>`,
+  title and one line each) and a tab page shows its own title with a back link (`area-back`); no strip. Components:
+  `components/AreaTabs.tsx`, `SettingsTabs.tsx`, `BillingScreen.tsx` (prop `tab`; the in-page chips are gone).
+- Invoices filters are All, Draft, Sent, Overdue and Paid, each chip with its count and total (`invoiceTotals`,
+  `filterOf`; sent = issued or part paid and not past due; overdue = marked overdue or past due and open; totals per currency,
+  never added across currencies; credit notes and credited invoices are in All only). One read of the first 100 invoices
+  feeds the chips and the list (`RecordList` `head` may be a function of the records read). The old server-side status
+  filter is replaced by this client-side one.
+- Tab contents use cards that exist: profile = firm settings summary; team = weekly hours + link to Team; timesheets = time
+  rates card + link to Time; inboxes = firm e-mail card; notifications = firm defaults + link to the member's own
+  notifications; portal = portal branding + link to the access log; Unbilled work = extra work list; Payment rules =
+  billing settings (due days, reminders). **Gaps:** Automations has no settings behind it (links Recurring work and
+  Templates); Portal security has none either (links the access log); E-mail inboxes shows the firm address and domain only
+  (mailbox rules are in the Inbox); the More tab still shows its own settings section (unchanged).
+- Text: `i18n/areaTabsMessages.ts`. Tests: `test/areaTabs.test.tsx`.

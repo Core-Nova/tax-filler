@@ -14,6 +14,13 @@ const SHELLS = [
   { dir: 'portal', shell: 'features/portal/components/PortalShell.tsx' },
 ];
 
+/** Folders whose dynamic route is declared with its full name in the layout. */
+const NESTED: Record<string, string> = {
+  record: 'record/[type]/[id]',
+  billing: 'billing/[tab]',
+  settings: 'settings/[tab]',
+};
+
 const routeNames = (dir: string): string[] =>
   readdirSync(join(APP, dir))
     .filter((f) => !f.startsWith('_'))
@@ -28,7 +35,7 @@ describe.each(SHELLS)('$dir shell', ({ dir, shell }) => {
   });
 
   it.each(routeNames(dir))('declares the route %s in the layout', (name) => {
-    const nested = name === 'record' ? 'record/[type]/[id]' : name;
+    const nested = NESTED[name] ?? name;
     expect(source).toMatch(new RegExp(`['"]${nested.replace(/[[\]]/g, '\\$&')}['"]`));
   });
 });

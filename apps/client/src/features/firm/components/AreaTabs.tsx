@@ -1,0 +1,136 @@
+import { type Href, Redirect, useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
+import { View, useWindowDimensions } from 'react-native';
+import { Card, LinkButton, Tap, Text } from '../../../components/ui';
+import { useColors } from '../../../providers';
+import { breakpoints, radius, space } from '../../../theme/tokens';
+import { useCopy } from '../hooks/useCopy';
+import { AREA_TABS, type Area, areaHref, firstTab, tabHref } from '../model/tabAreas';
+import { FirmFrame } from './FirmParts';
+
+/** Below the tablet width the tabs of an area become a list that opens each page (AF49). */
+export function useIsPhone(): boolean {
+  return useWindowDimensions().width < breakpoints.tablet;
+}
+
+/** The tabs side by side, each a link to its own address; the current one is marked. */
+function TabStrip({ area, tab }: { area: Area; tab: string }) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  const router = useRouter();
+  return (
+    <View
+      accessibilityRole="navigation"
+      accessibilityLabel={copyOf(`firm.area.${area}.title`)}
+      testID={`area-tabs-${area}`}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}
+    >
+      {AREA_TABS[area].map((key) => {
+        const current = key === tab;
+        return (
+          <Tap
+            key={key}
+            testID={`area-tab-${key}`}
+            accessibilityRole="link"
+            accessibilityState={{ selected: current }}
+            aria-current={current ? 'page' : undefined}
+            onPress={() => router.push(tabHref(area, key) as Href)}
+            style={{
+              paddingHorizontal: space.md,
+              justifyContent: 'center',
+              borderRadius: radius.input,
+              backgroundColor: current ? colors.brandTint : 'transparent',
+            }}
+          >
+            <Text variant="label" color={current ? colors.brand : colors.textSecondary}>
+              {copyOf(`firm.area.${area}.${key}`)}
+            </Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The phone's list of pages of an area: a row each, with a one-line note, that opens the page. */
+function PageList({ area, children }: { area: Area; children?: ReactNode }) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  const router = useRouter();
+  return (
+    <View style={{ gap: space.sm }} accessibilityRole="list" testID={`area-list-${area}`}>
+      {AREA_TABS[area].map((key) => (
+        <Tap
+          key={key}
+          testID={`area-row-${key}`}
+          accessibilityRole="link"
+          accessibilityLabel={copyOf(`firm.area.${area}.${key}`)}
+          onPress={() => router.push(tabHref(area, key) as Href)}
+        >
+          <Card>
+            <Text variant="answer">{copyOf(`firm.area.${area}.${key}`)}</Text>
+            <Text variant="caption" color={colors.textSecondary}>
+              {copyOf(`firm.area.${area}.${key}.note`)}
+            </Text>
+          </Card>
+        </Tap>
+      ))}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The page of one tab. A wide screen shows the area's title and all tabs; a phone shows the tab's own title with a
+ * link back to the list (AF49).
+ */
+export function AreaPage({
+  area,
+  tab,
+  children,
+}: {
+  area: Area;
+  tab: string;
+  children: ReactNode;
+}) {
+  const copyOf = useCopy();
+  const router = useRouter();
+  const phone = useIsPhone();
+  if (phone) {
+    return (
+      <FirmFrame
+        title={copyOf(`firm.area.${area}.${tab}`)}
+        header={
+          <LinkButton
+            testID="area-back"
+            align="flex-start"
+            label={copyOf('firm.area.back', { area: copyOf(`firm.area.${area}.title`) })}
+            onPress={() => router.push(areaHref(area) as Href)}
+          />
+        }
+      >
+        {children}
+      </FirmFrame>
+    );
+  }
+  return (
+    <FirmFrame
+      title={copyOf(`firm.area.${area}.title`)}
+      header={<TabStrip area={area} tab={tab} />}
+    >
+      {children}
+    </FirmFrame>
+  );
+}
+
+/** The address of the area itself: the list on a phone, the first tab on a wide screen. */
+export function AreaIndex({ area }: { area: Area }) {
+  const copyOf = useCopy();
+  const phone = useIsPhone();
+  if (!phone) return <Redirect href={tabHref(area, firstTab(area)) as Href} />;
+  return (
+    <FirmFrame title={copyOf(`firm.area.${area}.title`)}>
+      <PageList area={area} />
+    </FirmFrame>
+  );
+}

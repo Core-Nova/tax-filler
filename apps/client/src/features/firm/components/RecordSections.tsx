@@ -75,8 +75,8 @@ export function RecordList({
   onOpen?: ((type: string, id: string) => void) | undefined;
   keyOf?: (p: { status: number; code?: string | undefined }) => CallNotice;
   empty?: string | undefined;
-  /** Controls above the rows (filters). */
-  head?: ReactNode;
+  /** Controls above the rows (filters); a function gets every record read, before `arrange` (for counts and totals). */
+  head?: ReactNode | ((all: RecordEnvelope[]) => ReactNode);
   /** Extra buttons under a row, after the moves. */
   rowExtra?: ((record: RecordEnvelope, ctx: ListContext) => ReactNode) | undefined;
   /** The add form under the rows. */
@@ -103,7 +103,7 @@ export function RecordList({
       failed={list.state.status === 'error'}
       onRetry={list.reload}
     >
-      {head}
+      {typeof head === 'function' ? head(read) : head}
       {list.state.status === 'ready' && items.length === 0 ? (
         <Text color={colors.textSecondary} testID={`${id}-empty`}>
           {empty ?? copyOf('firm.rec.empty')}

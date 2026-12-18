@@ -446,9 +446,7 @@ describe('Invoices and extra work (AF23)', () => {
 describe('Extra work (AF23)', () => {
   it('adds extra work with the currency of its year', async () => {
     const create = ok(record());
-    renderFirm(<BillingScreen onOpen={open} />, lists(base, { create }));
-    await waitFor(() => dom.getByTestId('bill-tab-extra'));
-    click('bill-tab-extra');
+    renderFirm(<BillingScreen tab="unbilled" onOpen={open} />, lists(base, { create }));
     await waitFor(() => dom.getByTestId('extra-form'));
     click('extra-save');
     expect(create).not.toHaveBeenCalled();

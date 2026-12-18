@@ -22,7 +22,14 @@ vi.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
 }));
 
-const ALL = ['firm.read', 'job.read', 'client.read', 'invoice.read', 'meeting.write'];
+const ALL = [
+  'firm.read',
+  'job.read',
+  'client.read',
+  'invoice.read',
+  'meeting.write',
+  'firm.manage',
+];
 const JOB = '00000000-0000-4000-8000-0000000000b1';
 
 const api = () =>
@@ -119,7 +126,7 @@ describe('firm shortcuts in the frame (AF46)', () => {
     expect(router.push).toHaveBeenCalledWith('/firm/inbox');
     press('g');
     press('s');
-    expect(router.push).toHaveBeenLastCalledWith('/firm/more');
+    expect(router.push).toHaveBeenLastCalledWith('/firm/settings');
   });
 
   it('G then a letter for a page the member may not open does nothing', () => {
@@ -227,7 +234,7 @@ describe('palette hints and the phone', () => {
     expect(dom.getByTestId('palette-page-today-hint').textContent).toBe('G T');
     expect(dom.queryByTestId('palette-page-calendar-hint')).toBeNull();
     const entries = pageEntries(me({ permissions: ALL }), (key) => copy('bg', key));
-    expect(entries.find((e) => e.id === 'page:more')?.hint).toBe('G S');
+    expect(entries.find((e) => e.id === 'page:settings')?.hint).toBe('G S');
   });
 
   it('has no hints and no shortcuts on a phone', async () => {

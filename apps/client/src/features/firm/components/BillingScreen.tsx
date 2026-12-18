@@ -1,3 +1,4 @@
+import type { RecordEnvelope } from '@taxfiller/api-types';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useI18n } from '../../../providers';
@@ -7,19 +8,62 @@ import { useDirectory } from '../hooks/useDirectory';
 import { formatDate, isoDay } from '../model/dates';
 import { invoiceRow } from '../model/billing';
 import { titleOf } from '../model/rows';
+import {
+  type BillingTab,
+  INVOICE_FILTERS,
+  type InvoiceFilter,
+  inFilter,
+  invoiceTotals,
+  totalText,
+} from '../model/tabAreas';
 import { CreditBox, ExtraFormView, InvoiceFormView, PaymentBox } from './BillingForms';
-import { ChipButton, FirmFrame } from './FirmParts';
+import { ChipButton } from './FirmParts';
+import { AreaPage } from './AreaTabs';
+import { BillingSettingsCard } from './BillingSettingsCard';
 import { RecordList, type RowInfo } from './RecordSections';
 
-const STATUSES = ['draft', 'issued', 'partial', 'paid', 'overdue', 'credited'];
-const TABS = ['invoices', 'extra'] as const;
-type Tab = (typeof TABS)[number];
+/** The filters as chips, each with its count and the total of its invoices: the totals are the way in to the list. */
+function FilterChips({
+  all,
+  today,
+  filter,
+  onFilter,
+}: {
+  all: RecordEnvelope[];
+  today: string;
+  filter: InvoiceFilter;
+  onFilter: (f: InvoiceFilter) => void;
+}) {
+  const copyOf = useCopy();
+  const totals = invoiceTotals(all, today);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {INVOICE_FILTERS.map((f) => {
+        const sum = totalText(totals[f]);
+        const values = { label: copyOf(`firm.bill.filter.${f}`), count: String(totals[f].count) };
+        return (
+          <ChipButton
+            key={f}
+            testID={`inv-filter-${f}`}
+            label={
+              sum
+                ? copyOf('firm.bill.filter.chipTotal', { ...values, total: sum })
+                : copyOf('firm.bill.filter.chip', values)
+            }
+            selected={filter === f}
+            onPress={() => onFilter(f)}
+          />
+        );
+      })}
+    </View>
+  );
+}
 
 function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
   const copyOf = useCopy();
   const { lang } = useI18n();
   const directory = useDirectory();
-  const [status, setStatus] = useState('');
+  const [filter, setFilter] = useState<InvoiceFilter>('all');
   const today = isoDay(new Date());
   const describe = useCallback(
     (record: Parameters<typeof invoiceRow>[0]): RowInfo => {
@@ -50,31 +94,13 @@ function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
       title={copyOf('firm.bill.invoices')}
       note={copyOf('firm.bill.invoicesNote')}
       type="invoices"
-      params={{ limit: 100, ...(status ? { status } : {}) }}
-      paramsKey={status}
+      params={{ limit: 100 }}
+      arrange={(all) => inFilter(all, filter, today)}
       describe={describe}
       onOpen={onOpen}
       hideMoves={['credit']}
       empty={copyOf('firm.bill.empty')}
-      head={
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          <ChipButton
-            testID="inv-status-all"
-            label={copyOf('firm.pipeline.filter.all')}
-            selected={status === ''}
-            onPress={() => setStatus('')}
-          />
-          {STATUSES.map((s) => (
-            <ChipButton
-              key={s}
-              testID={`inv-status-${s}`}
-              label={copyOf(`firm.bill.status.${s}`)}
-              selected={status === s}
-              onPress={() => setStatus(s)}
-            />
-          ))}
-        </View>
-      }
+      head={(all) => <FilterChips all={all} today={today} filter={filter} onFilter={setFilter} />}
       rowExtra={(record, ctx) => {
         const row = invoiceRow(record, today);
         return (
@@ -131,29 +157,24 @@ function ExtraWork({ onOpen }: { onOpen: (type: string, id: string) => void }) {
   );
 }
 
-/** The firm's invoices with lines, issue, credit, payments and reminders, and extra work to bill (AF23). */
-export function BillingScreen({ onOpen }: { onOpen: (type: string, id: string) => void }) {
-  const copyOf = useCopy();
-  const [tab, setTab] = useState<Tab>('invoices');
+/** One tab of billing, at `/firm/billing/<tab>`: invoices with status totals as filters, unbilled work, payment rules (AF49). */
+export function BillingScreen({
+  onOpen,
+  tab = 'invoices',
+}: {
+  onOpen: (type: string, id: string) => void;
+  tab?: BillingTab;
+}) {
   return (
-    <FirmFrame title={copyOf('firm.bill.title')}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {TABS.map((t) => (
-          <ChipButton
-            key={t}
-            testID={`bill-tab-${t}`}
-            label={copyOf(`firm.bill.tab.${t}`)}
-            selected={tab === t}
-            onPress={() => setTab(t)}
-          />
-        ))}
-      </View>
+    <AreaPage area="billing" tab={tab}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
       >
-        {tab === 'invoices' ? <Invoices onOpen={onOpen} /> : <ExtraWork onOpen={onOpen} />}
+        {tab === 'invoices' ? <Invoices onOpen={onOpen} /> : null}
+        {tab === 'unbilled' ? <ExtraWork onOpen={onOpen} /> : null}
+        {tab === 'rules' ? <BillingSettingsCard /> : null}
       </ScrollView>
-    </FirmFrame>
+    </AreaPage>
   );
 }

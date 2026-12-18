@@ -22,6 +22,7 @@ const PERMISSION: Record<string, string> = {
   pipelines: 'job.read',
   engagements: 'client.read',
   reports: 'report.read',
+  settings: 'firm.manage',
 };
 
 const GROUPS: NavGroup[] = [
@@ -58,6 +59,7 @@ const GROUPS: NavGroup[] = [
       { key: 'templates', label: 'firm.tpl.title' },
       { key: 'reports', label: 'firm.reports.title' },
       { key: 'team', label: 'firm.team.title' },
+      { key: 'settings', label: 'firm.area.settings.title' },
       { key: 'more', label: 'firm.tab.more' },
     ],
   },
