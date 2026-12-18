@@ -102,9 +102,9 @@ describe('firmKeyOf', () => {
 });
 
 describe('go targets', () => {
-  it('lists the pages of the design, without workflows (no route)', () => {
-    expect(Object.keys(GO_KEYS).sort()).toEqual(['b', 'c', 'd', 'i', 'p', 's', 't']);
-    expect(goHref(me({ permissions: ALL }), 'w')).toBeNull();
+  it('lists the pages of the design, workflows included (AF52)', () => {
+    expect(Object.keys(GO_KEYS).sort()).toEqual(['b', 'c', 'd', 'i', 'p', 's', 't', 'w']);
+    expect(goHref(me({ permissions: ALL }), 'w')).toBe('/firm/workflows');
   });
 
   it('only the pages the member may open', () => {

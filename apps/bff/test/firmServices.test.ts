@@ -288,3 +288,99 @@ describe('the deadline risk list (AF42)', () => {
     );
   });
 });
+
+const automation = (id: string, status: string, data: object) => ({
+  id,
+  type: 'automation',
+  version: 1,
+  status: { key: status, tone: 'info' },
+  data,
+  actions: [],
+});
+const automationPage = {
+  items: [
+    automation('00000000-0000-4000-8000-00000000a001', 'on', {
+      name: 'Documents in',
+      trigger: { event: 'request.completed' },
+      action: { command: 'notify.requested', params: {} },
+    }),
+    automation('00000000-0000-4000-8000-00000000a002', 'off', {
+      name: 'Reminder',
+      trigger: { event: 'job.status_changed', afterDays: 3 },
+      action: { command: 'notify.requested' },
+    }),
+    automation('00000000-0000-4000-8000-00000000a003', 'on', { name: 'Broken' }),
+  ],
+  nextCursor: null,
+};
+
+describe('the Workflows page (AF52)', () => {
+  it('serves every kind with its statuses in order and the rules with the member token', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['work GET /v1/automations'] = { status: 200, body: automationPage };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/workflows',
+      headers: { cookie, 'accept-language': 'en' },
+    });
+    expect(res.statusCode).toBe(200);
+    const view = res.json();
+    const jobs = view.kinds.find((k: { type: string }) => k.type === 'jobs');
+    expect(jobs.service).toBe('work');
+    expect(jobs.statuses[0]).toEqual({ key: 'waiting', label: 'Waiting' });
+    expect(jobs.statuses.map((s: { key: string }) => s.key).at(-1)).toBe('invoiced');
+    expect(view.kinds).toHaveLength(37);
+    expect(view.automations).toEqual({
+      access: 'shown',
+      rules: [
+        {
+          id: '00000000-0000-4000-8000-00000000a001',
+          name: 'Documents in',
+          on: true,
+          event: 'request.completed',
+          command: 'notify.requested',
+        },
+        {
+          id: '00000000-0000-4000-8000-00000000a002',
+          name: 'Reminder',
+          on: false,
+          event: 'job.status_changed',
+          afterDays: 3,
+          command: 'notify.requested',
+        },
+      ],
+    });
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'work',
+      token: memberToken,
+      call: { method: 'GET', path: '/v1/automations?limit=100' },
+    });
+  });
+
+  it('labels in Bulgarian by default', async () => {
+    ctx = await firmApp();
+    const res = await get('/api/firm/v1/workflows');
+    const jobs = res.json().kinds.find((k: { type: string }) => k.type === 'jobs');
+    expect(jobs.statuses[0].label).toBe('Чака');
+  });
+
+  it('keeps the kinds when the member may not read the rules or work-service is away', async () => {
+    ctx = await firmApp();
+    const denied = { type: 'x', title: 'No', status: 403, code: 'forbidden' };
+    ctx.upstream.answers['work GET /v1/automations'] = { status: 403, body: denied };
+    const forbidden = (await get('/api/firm/v1/workflows')).json();
+    expect(forbidden.automations).toEqual({ access: 'forbidden', rules: [] });
+    expect(forbidden.kinds.length).toBeGreaterThan(0);
+    ctx.upstream.answers['work GET /v1/automations'] = 'throw';
+    const away = await get('/api/firm/v1/workflows');
+    expect(away.statusCode).toBe(200);
+    expect(away.json().automations).toEqual({ access: 'unavailable', rules: [] });
+  });
+
+  it('passes a 404 (no active firm) through', async () => {
+    ctx = await firmApp();
+    const missing = { type: 'x', title: 'No', status: 404, code: 'not_found' };
+    ctx.upstream.answers['work GET /v1/automations'] = { status: 404, body: missing };
+    expect((await get('/api/firm/v1/workflows')).statusCode).toBe(404);
+  });
+});

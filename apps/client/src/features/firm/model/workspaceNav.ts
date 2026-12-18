@@ -59,6 +59,7 @@ const GROUPS: NavGroup[] = [
       { key: 'templates', label: 'firm.tpl.title' },
       { key: 'reports', label: 'firm.reports.title' },
       { key: 'team', label: 'firm.team.title' },
+      { key: 'workflows', label: 'firm.wf.title' },
       { key: 'settings', label: 'firm.area.settings.title' },
       { key: 'more', label: 'firm.tab.more' },
     ],

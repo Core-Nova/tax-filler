@@ -5,8 +5,8 @@ import { navGroups, hrefOf } from './workspaceNav';
 export const GO_WINDOW_MS = 1500;
 
 /**
- * The letters after G and the page (route key under `/firm`, `''` is Today) each goes to. W (workflows) is left out:
- * the client has no workflows route yet (gap noted in SKILL.md). S goes to Settings (AF49).
+ * The letters after G and the page (route key under `/firm`, `''` is Today) each goes to. W goes to Workflows (AF52).
+ * S goes to Settings (AF49).
  */
 export const GO_KEYS: Record<string, string> = {
   t: '',
@@ -15,6 +15,7 @@ export const GO_KEYS: Record<string, string> = {
   c: 'clients',
   d: 'documents',
   b: 'billing',
+  w: 'workflows',
   s: 'settings',
 };
 
@@ -67,6 +68,7 @@ export const FIRM_SHORTCUT_ROWS = [
   { label: 'firm.shortcuts.clients', keys: 'G C' },
   { label: 'firm.shortcuts.documents', keys: 'G D' },
   { label: 'firm.shortcuts.billing', keys: 'G B' },
+  { label: 'firm.shortcuts.workflows', keys: 'G W' },
   { label: 'firm.shortcuts.settings', keys: 'G S' },
   { label: 'firm.shortcuts.palette', keys: 'Ctrl + K' },
   { label: 'firm.shortcuts.help', keys: '?' },

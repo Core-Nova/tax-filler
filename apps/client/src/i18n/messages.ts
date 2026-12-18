@@ -37,6 +37,7 @@ import { buttonMessages } from './buttonMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { workspaceFrameMessages } from './workspaceFrameMessages';
 import { areaTabsMessages } from './areaTabsMessages';
+import { workflowMessages } from './workflowMessages';
 import { paletteMessages } from './paletteMessages';
 import { firmPhoneMessages } from './firmPhoneMessages';
 import { recurringWorkMessages } from './recurringWorkMessages';
@@ -315,6 +316,7 @@ export const messages = {
     ...firmTimerMessages.bg,
     ...workspaceFrameMessages.bg,
     ...areaTabsMessages.bg,
+    ...workflowMessages.bg,
     ...paletteMessages.bg,
     ...recordSheetMessages.bg,
     ...buttonMessages.bg,
@@ -593,6 +595,7 @@ export const messages = {
     ...firmTimerMessages.en,
     ...workspaceFrameMessages.en,
     ...areaTabsMessages.en,
+    ...workflowMessages.en,
     ...paletteMessages.en,
     ...recordSheetMessages.en,
     ...buttonMessages.en,

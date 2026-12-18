@@ -689,8 +689,9 @@ describe('the More tab and record screens', () => {
       'templates',
       'template-library',
       'notifications',
+      'workflows',
     ]);
-    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(13);
+    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(14);
   });
 
   it('opens the records of the pack in the record panel with their own fields', () => {

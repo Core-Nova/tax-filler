@@ -25,6 +25,7 @@ const RECORD_SCREENS: [string, string | null][] = [
   ['penalties', 'job.read'],
   ['notifications', null],
   ['access-log', 'audit.read.firm'],
+  ['workflows', null],
 ];
 
 /** The screens of the records pack this member may open, in menu order. */

@@ -81,6 +81,22 @@ describe('firm API answers fit bff-firm.yaml', () => {
     );
   });
 
+  it('workflows (AF52): with the rules, and without them for a member who may not read them', async () => {
+    ctx = await firmApp();
+    const rule = envelope('automation', 'on', {
+      id: KEY,
+      data: {
+        name: 'Documents in',
+        trigger: { event: 'request.completed', afterDays: 2 },
+        action: { command: 'notify.requested' },
+      },
+    });
+    ctx.upstream.answers['work GET /v1/automations'] = { status: 200, body: page([rule]) };
+    fits('get', '/api/firm/v1/workflows', await get('/api/firm/v1/workflows'));
+    ctx.upstream.answers['work GET /v1/automations'] = { status: 403, body: { code: 'forbidden' } };
+    fits('get', '/api/firm/v1/workflows', await get('/api/firm/v1/workflows'));
+  });
+
   it('problem details: no session', async () => {
     ctx = await firmApp();
     fits('get', '/api/firm/v1/today', await get('/api/firm/v1/today', {}));

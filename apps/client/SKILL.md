@@ -1033,9 +1033,9 @@ Not changed, for the owner:
 - Never while typing (`isEditableTarget`: input, textarea, select, contenteditable), with Ctrl, Alt, Cmd or Shift held
   (Shift only for `?`), or while a modal dialog is open (`[aria-modal="true"]`: the palette, the help). Ctrl/Cmd K stays
   `SearchHost`'s.
-- **G targets**: T Today, I Inbox, P Pipelines, C Clients, D Documents, B Billing, S More (the home of the firm
-  settings). Each only when the member may open the page (`navGroups`, the palette's rules); otherwise nothing happens.
-  **Gap, W (workflows) is skipped**: the client has no workflows route.
+- **G targets**: T Today, I Inbox, P Pipelines, C Clients, D Documents, B Billing, W Workflows (AF52), S Settings
+  (AF49). Each only when the member may open the page (`navGroups`, the palette's rules); otherwise nothing
+  happens.
 - **N choice**: opens the palette on Commands only (`SearchHost` `commandsSignal`, `SearchOverlay` `only`). The commands
   do not open create forms (see the palette section), so no page-specific create flow is guessed.
 - **C**: shows the Comments tab of the open record sheet and focuses its field (`RecordSheet` `commentSignal`,
@@ -1045,6 +1045,25 @@ Not changed, for the owner:
   taxpayer list stays closed. Palette entries for pages with a G-letter show `G T` and so on (`PaletteEntry.hint`)
   on the web only; on a phone the same palette shows no hints. Text: `firm.shortcuts.*` in `i18n/paletteMessages.ts`.
   Tests: `test/firmShortcuts.test.tsx`.
+
+## Workflows page (AF52)
+
+- `/firm/workflows` (`app/firm/workflows.tsx`, `WorkflowsScreen`), for every member (owner decision 2026-12-18): in the
+  sidebar's Firm group, in More on a phone, in the palette's Pages and on **G then W**. One read, `api.workflows()`
+  (`GET /api/firm/v1/workflows`): the record kinds with their served statuses, and the firm's rules (or why they are not
+  shown: `forbidden` without `automation.manage`, `unavailable`).
+- Tablet and web: tabs Map, Daily journeys, Lifecycles, Automations, Every button, Design decisions (`SheetTabBar`), the
+  place in the address (`?tab=`, and `?kind=<type>` for one workflow in full: statuses explained, handoffs, rules, a
+  link to its screen). Phone (`useNarrow`): `WorkflowsPhoneList`, one read-only list with no tabs, buttons or links.
+- Text: the chrome in `i18n/workflowMessages.ts`; the explanations in one data module, `features/firm/model/workflowGuide/`
+  (stages, each kind's name, purpose, screen and the meaning of every status, handoffs with the trigger event that can run
+  them, automation events and commands, journeys, buttons, decisions; bg and en). A handoff shows "Rule, on/off" when a
+  served rule has its event, else "Staff or client". `test/workflows.test.tsx` fails when a status the BFF serves
+  (`apps/bff/src/models/recordStatuses.ts`) has no explanation, an explanation names a status that is not served, a kind
+  is in no stage, or a link names no firm route.
+- The record sheet's How it works tab (`HowTab`, now given the type) adds the same `WorkflowKindHow` for its kind with the
+  record's status marked "now" and "All about this workflow" (to `?tab=lifecycles&kind=<type>`); nothing extra while the
+  read loads or when it fails.
 
 ## Accessibility baseline for the firm and the portal (AF47)
 

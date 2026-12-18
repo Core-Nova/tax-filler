@@ -3,6 +3,7 @@ import type { RecordCall } from '../clients/records.js';
 import type { FirmService } from '../models/records.js';
 import { AccessLogQuery, PenaltyQuery } from '../schemas/firm.js';
 import { penaltyView } from '../services/penalties.js';
+import { automationsFor, workflowKinds } from '../services/workflows.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerBookingRoutes } from './booking.js';
@@ -80,6 +81,35 @@ function registerPenaltyRoute(app: FastifyInstance, records: RecordProxy, today:
   });
 }
 
+/**
+ * The Workflows page (AF52), for every member: the record kinds with their statuses, and the automation rules from
+ * work-service with the member's token. A 404 (no active firm) passes through; a 403 or no answer leaves the kinds
+ * and says why the rules are missing, so the page still explains the lifecycles.
+ */
+function registerWorkflowsRoute(app: FastifyInstance, records: RecordProxy) {
+  app.get('/api/firm/v1/workflows', async (req, reply) => {
+    const caller = callerOf(req);
+    let status: number | null = null;
+    let body: unknown = null;
+    try {
+      const res = await passCall(records, 'work', caller.token, {
+        method: 'GET',
+        path: '/v1/automations?limit=100',
+        headers: {},
+      });
+      if (res.status === 404) return passThrough(req, reply, res);
+      status = res.status;
+      body = res.body;
+    } catch (e) {
+      req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
+    }
+    return reply.code(200).send({
+      kinds: workflowKinds(caller.language),
+      automations: automationsFor(status, body),
+    });
+  });
+}
+
 export function registerFirmServiceRoutes(
   app: FastifyInstance,
   records: RecordProxy,
@@ -89,6 +119,7 @@ export function registerFirmServiceRoutes(
   registerAccessLogRoute(app, records);
   registerDataProtectionRoutes(app, records);
   registerPenaltyRoute(app, records, today);
+  registerWorkflowsRoute(app, records);
   registerHandBackRoute(app, records);
   registerCapacitySettingsRoutes(app, records);
   registerFirmBrandingRoutes(app, records);

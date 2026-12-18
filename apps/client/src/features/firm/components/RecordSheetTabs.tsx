@@ -1,6 +1,7 @@
 import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
+import { type Href, useRouter } from 'expo-router';
 import { View } from 'react-native';
-import { Text } from '../../../components/ui';
+import { LinkButton, Text } from '../../../components/ui';
 import { useI18n, useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { type FieldSpec, type Outcome, type Patch, RecordPanel } from '../../records';
@@ -22,6 +23,9 @@ import { fieldsFor } from '../model/recordFields';
 import { eventTypeOf, isAbout } from '../model/live';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { useRecord } from '../hooks/useRecord';
+import { useLoad } from '../hooks/useLoad';
+import { kindOf } from '../model/workflows';
+import { WorkflowKindHow } from './WorkflowKindHow';
 import { SHEET_TABS, type SheetTab } from '../model/recordSheet';
 
 export interface SheetData {
@@ -108,8 +112,33 @@ export function HistoryTab({ data }: { data: SheetData }) {
   return <HistoryList history={data.history} fields={data.fields} language={lang} />;
 }
 
-/** How it works: the state the record is in and the next steps the server allows now; no made-up process text. */
-export function HowTab({ record }: { record: RecordEnvelope }) {
+/**
+ * The Workflows page's explanation of the record's kind (AF52), its own status marked; nothing while it loads or when
+ * the read fails, so the tab still shows what the envelope says.
+ */
+function KindExplanation({ type, current }: { type: RecordType; current: string }) {
+  const { api } = useFirm();
+  const { lang } = useI18n();
+  const copyOf = useCopy();
+  const router = useRouter();
+  const view = useLoad(() => api.workflows(), lang);
+  const kind = view.state.status === 'ready' ? kindOf(view.state.data, type) : undefined;
+  if (!kind) return null;
+  return (
+    <View style={{ gap: space.sm }} testID="sheet-how-kind">
+      <WorkflowKindHow kind={kind} current={current} />
+      <LinkButton
+        align="flex-start"
+        testID="sheet-how-all"
+        label={copyOf('firm.wf.how.all')}
+        onPress={() => router.push(`/firm/workflows?tab=lifecycles&kind=${type}` as Href)}
+      />
+    </View>
+  );
+}
+
+/** How it works: the state the record is in, the next steps the server allows now and what its kind's statuses mean. */
+export function HowTab({ type, record }: { type: RecordType; record: RecordEnvelope }) {
   const copyOf = useCopy();
   const colors = useColors();
   const { lang } = useI18n();
@@ -132,6 +161,7 @@ export function HowTab({ record }: { record: RecordEnvelope }) {
         </Text>
       ))}
       <Text color={colors.textSecondary}>{copyOf('firm.sheet.how.where')}</Text>
+      <KindExplanation type={type} current={record.status.key} />
     </View>
   );
 }
@@ -153,7 +183,7 @@ function TabPanel({ tab, data }: { tab: SheetTab; data: SheetData }) {
   const { type, record } = data;
   if (tab === 'comments') return <CommentsTab type={type} id={record.id} />;
   if (tab === 'history') return <HistoryTab data={data} />;
-  if (tab === 'how') return <HowTab record={record} />;
+  if (tab === 'how') return <HowTab type={type} record={record} />;
   return <DetailsTab data={data} />;
 }
 

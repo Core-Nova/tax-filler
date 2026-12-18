@@ -1835,6 +1835,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every record kind with its statuses in lifecycle order, and the firm's automation rules (AF52) */
+        get: operations["firmWorkflows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/proposals/{id}/send": {
         parameters: {
             query?: never;
@@ -3167,6 +3184,43 @@ export interface components {
             /** @enum {string|null} */
             currency: "BGN" | "EUR" | null;
             rules: components["schemas"]["PenaltyRule"][];
+        };
+        WorkflowsView: {
+            /** @description Every record type of `/api/firm/v1/{records}`, in RecordType order */
+            kinds: components["schemas"]["WorkflowKind"][];
+            automations: components["schemas"]["WorkflowAutomations"];
+        };
+        WorkflowKind: {
+            type: components["schemas"]["RecordType"];
+            /** @description The service that owns the records (`work`, `billing`) */
+            service: string;
+            /** @description The statuses of its state machine, the first one where a record starts and the usual path after */
+            statuses: components["schemas"]["WorkflowStatus"][];
+        };
+        WorkflowStatus: {
+            key: string;
+            /** @description In the caller's language (`Accept-Language`); absent when the catalogue has none */
+            label?: string;
+        };
+        WorkflowAutomations: {
+            /**
+             * @description `forbidden`: the member may not read the rules (`automation.manage`); `unavailable`: work-service did not answer
+             * @enum {string}
+             */
+            access: "shown" | "forbidden" | "unavailable";
+            rules: components["schemas"]["WorkflowRule"][];
+        };
+        WorkflowRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The rule's status is `on` */
+            on: boolean;
+            /** @description Its trigger event key (`request.completed`) */
+            event: string;
+            afterDays?: number;
+            /** @description Its action command (`notify.requested`, `work.create_from_template`) */
+            command: string;
         };
         SendProposalRequest: {
             /** @description Cover text, passed to the e-signature provider only */
@@ -8137,6 +8191,28 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmWorkflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds and the rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowsView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
     sendProposal: {

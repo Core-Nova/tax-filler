@@ -27,6 +27,7 @@ import type {
   NotificationPreferencesUpdate,
   PaymentInput,
   PenaltyView,
+  WorkflowsView,
   RecordEnvelope,
   RecordPage,
   RecordType,
@@ -264,6 +265,8 @@ export interface FirmApi {
   eraseEntity(clientId: string, entityId: string): Promise<EntityErasure>;
   /** The deadlines of a tax year with the fine of each rule. */
   penalties(year?: number): Promise<PenaltyView>;
+  /** AF52: every record kind with its statuses, and the firm's automation rules (Firm → Workflows). */
+  workflows(): Promise<WorkflowsView>;
   /** AF08: makes the jobs of recurring work due within each job template's lead days (`asOf` default today). */
   generateRecurring(asOf?: string): Promise<RecurringGenerateResult>;
   /** Where the server-sent event stream is (`GET /api/firm/v1/events`). */
@@ -837,6 +840,10 @@ export class HttpFirmApi implements FirmApi {
 
   penalties(year?: number) {
     return this.read<PenaltyView>(`/penalties${year ? `?year=${year}` : ''}`);
+  }
+
+  workflows() {
+    return this.read<WorkflowsView>('/workflows');
   }
 
   generateRecurring(asOf?: string) {

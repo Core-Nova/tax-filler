@@ -120,6 +120,7 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     clientExportLink: never(),
     offboarding: never(),
     penalties: never(),
+    workflows: never(),
     generateRecurring: never(),
     eventsUrl: () => 'http://localhost:8080/api/firm/v1/events',
     ...over,

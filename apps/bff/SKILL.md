@@ -588,6 +588,17 @@ optional `asOf` ISO day, else 400) passes to work-service with the member's toke
 answers 404 while `firm.recurring_work` is off. Due dates come from the rule pack's compliance calendar in work-service;
 nothing about them is decided here. Test `recurringWork.test.ts`.
 
+## Workflows page (AF52)
+
+`GET /api/firm/v1/workflows` (`routes/firmServices.ts`, `services/workflows.ts`), for every member: `kinds` is every record
+type with its owning service and its statuses in lifecycle order from `models/recordStatuses.ts` (the one list of each state
+machine's statuses; `firmRecords.test.ts` checks each has a bg and en label in `RECORD_COPY`), labelled in the caller's
+language; `automations` is work-service's `GET /v1/automations?limit=100` with the member's token, reduced to ids and codes
+(`id`, `name`, `on`, `event`, `afterDays`, `command`). A 403 from work-service is `access: forbidden` (no
+`automation.manage`), no answer is `unavailable`; both keep the kinds. A 404 passes through. **Gap:** the services do not
+serve their state machines yet, so `recordStatuses.ts` is kept by hand next to the Kotlin `RecordKinds.kt`; a per-service
+`GET /v1/record-kinds` would replace it. Tests `firmServices.test.ts`, `contract/firmPortalContract.test.ts`.
+
 ## Firm event stream (AX13 slice B)
 
 `GET /api/firm/v1/events` (`routes/firmEvents.ts`, `services/firmEvents.ts` `FirmEventHub`, `services/eventAccess.ts`,

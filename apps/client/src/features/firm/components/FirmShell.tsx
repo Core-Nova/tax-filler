@@ -62,6 +62,7 @@ export const HIDDEN_TABS = [
   ['offboarding', 'firm.off.title'],
   ['hand-back', 'firm.handBack.title'],
   ['availability', 'firm.avail.title'],
+  ['workflows', 'firm.wf.title'],
 ] as const;
 
 /** The workspace frame's own sidebar replaces the tab bar: the navigator keeps its screens and shows no bar. */

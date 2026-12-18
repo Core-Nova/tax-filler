@@ -2945,6 +2945,21 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/workflows:
+    get:
+      tags: [firm-records]
+      operationId: firmWorkflows
+      summary: 'Every record kind with its statuses in lifecycle order, and the firm''s automation rules (AF52)'
+      x-permission: firm.read
+      x-permission-note: 'Every member of the firm (owner decision 2026-12-18). The kinds are the BFF''s record catalogue (the owning service and the statuses of its state machine, labelled in the caller''s language); the rules are work-service''s `GET /v1/automations` with the member''s token. A member without `automation.manage` gets `automations.access: forbidden` and no rules; work-service out of reach is `unavailable`. Ids and codes only.'
+      responses:
+        '200':
+          description: The kinds and the rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowsView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/firm/v1/proposals/{id}/send:
     post:
       tags: [firm-records]
@@ -4730,6 +4745,52 @@ components:
         rules:
           type: array
           items: { $ref: '#/components/schemas/PenaltyRule' }
+    WorkflowsView:
+      type: object
+      required: [kinds, automations]
+      properties:
+        kinds:
+          type: array
+          description: Every record type of `/api/firm/v1/{records}`, in RecordType order
+          items: { $ref: '#/components/schemas/WorkflowKind' }
+        automations: { $ref: '#/components/schemas/WorkflowAutomations' }
+    WorkflowKind:
+      type: object
+      required: [type, service, statuses]
+      properties:
+        type: { $ref: '#/components/schemas/RecordType' }
+        service: { type: string, description: 'The service that owns the records (`work`, `billing`)' }
+        statuses:
+          type: array
+          description: The statuses of its state machine, the first one where a record starts and the usual path after
+          items: { $ref: '#/components/schemas/WorkflowStatus' }
+    WorkflowStatus:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        label: { type: string, description: 'In the caller''s language (`Accept-Language`); absent when the catalogue has none' }
+    WorkflowAutomations:
+      type: object
+      required: [access, rules]
+      properties:
+        access:
+          type: string
+          enum: [shown, forbidden, unavailable]
+          description: '`forbidden`: the member may not read the rules (`automation.manage`); `unavailable`: work-service did not answer'
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/WorkflowRule' }
+    WorkflowRule:
+      type: object
+      required: [id, name, on, event, command]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 120 }
+        on: { type: boolean, description: 'The rule''s status is `on`' }
+        event: { type: string, description: 'Its trigger event key (`request.completed`)' }
+        afterDays: { type: integer, minimum: 0, maximum: 365 }
+        command: { type: string, description: 'Its action command (`notify.requested`, `work.create_from_template`)' }
     SendProposalRequest:
       type: object
       properties:
