@@ -203,6 +203,7 @@ test('a docs-only change runs only the docs check', () => {
     contracts: false,
     flags: false,
     scripts: false,
+    shell: false,
     docs: true,
   });
 });
@@ -248,6 +249,15 @@ test('scripts changes run the script tests; the CI script and workflow run every
   assert.equal(affected('scripts/ci-affected.mjs').kotlin.length, 9);
 });
 
+test('shell lint runs only when a shell script or its rules change (CE07)', () => {
+  assert.equal(affected('scripts/vm-check.sh').shell, true);
+  assert.equal(affected('infra/postgres/init/01-service-databases.sh').shell, true);
+  assert.equal(affected('scripts/shell-baseline.json').shell, true);
+  assert.equal(affected('scripts/check-flags.mjs').shell, false);
+  assert.equal(affected('docs/README.md').shell, false);
+  assert.equal(affected('.github/workflows/ci.yml').shell, true);
+});
+
 test('files that no job cares about produce an empty matrix', () => {
   const result = affected('deploy/k8s/base/app.yaml', 'LICENSE');
   assert.deepEqual(result, {
@@ -260,6 +270,7 @@ test('files that no job cares about produce an empty matrix', () => {
     contracts: false,
     flags: false,
     scripts: false,
+    shell: false,
     docs: false,
   });
 });

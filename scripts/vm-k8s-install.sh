@@ -16,18 +16,25 @@ log "registry"
 if docker ps -a --format '{{.Names}}' | grep -qx "$REGISTRY_NAME"; then
   docker start "$REGISTRY_NAME" >/dev/null 2>&1 || true
 else
-  if ss -ltn | grep -qE ':5000\s'; then echo "port 5000 is already in use; free it first" >&2; exit 1; fi
+  if ss -ltn | grep -qE ':5000\s'; then
+    echo "port 5000 is already in use; free it first" >&2
+    exit 1
+  fi
   docker run -d --name "$REGISTRY_NAME" --restart=always -p 5000:5000 registry:2 >/dev/null
 fi
 docker update --restart=always "$REGISTRY_NAME" >/dev/null
-for i in $(seq 1 30); do curl -fsS http://localhost:5000/v2/ >/dev/null 2>&1 && break; sleep 1; done
-curl -fsS http://localhost:5000/v2/_catalog; echo
+for _ in $(seq 1 30); do
+  curl -fsS http://localhost:5000/v2/ >/dev/null 2>&1 && break
+  sleep 1
+done
+curl -fsS http://localhost:5000/v2/_catalog
+echo
 
 # 2. k3s registries.yaml (written before k3s starts; restart k3s only if it changed)
 log "registries.yaml"
 sudo mkdir -p /etc/rancher/k3s
 REG_TMP="$(mktemp)"
-cat > "$REG_TMP" <<'YAML'
+cat >"$REG_TMP" <<'YAML'
 mirrors:
   "localhost:5000":
     endpoint:
@@ -55,7 +62,10 @@ fi
 sudo systemctl enable k3s >/dev/null 2>&1 || true
 
 mkdir -p "$HOME/.kube"
-for i in $(seq 1 60); do [ -f /etc/rancher/k3s/k3s.yaml ] && break; sleep 2; done
+for _ in $(seq 1 60); do
+  [ -f /etc/rancher/k3s/k3s.yaml ] && break
+  sleep 2
+done
 sudo cp /etc/rancher/k3s/k3s.yaml "$HOME/.kube/config"
 sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
 chmod 600 "$HOME/.kube/config"
@@ -63,7 +73,10 @@ export KUBECONFIG="$HOME/.kube/config"
 if [ ! -e /usr/local/bin/kubectl ]; then sudo ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl; fi
 
 log "waiting for node Ready"
-for i in $(seq 1 90); do kubectl get nodes 2>/dev/null | grep -qw Ready && break; sleep 2; done
+for _ in $(seq 1 90); do
+  kubectl get nodes 2>/dev/null | grep -qw Ready && break
+  sleep 2
+done
 kubectl wait --for=condition=Ready node --all --timeout=180s
 kubectl get nodes -o wide
 
@@ -85,9 +98,10 @@ else
 fi
 kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller --timeout=300s
 echo "waiting for the LoadBalancer address"
-for i in $(seq 1 60); do
+for _ in $(seq 1 60); do
   IP="$(kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)"
-  [ -n "$IP" ] && break; sleep 2
+  [ -n "$IP" ] && break
+  sleep 2
 done
 echo "ingress-nginx LoadBalancer: ${IP:-none}"
 
@@ -140,7 +154,10 @@ if ! kubectl -n kube-system get deploy metrics-server -o jsonpath='{.spec.templa
    {"op":"replace","path":"/spec/template/spec/containers/0/args/4","value":"--metric-resolution=60s"}]'
   kubectl -n kube-system rollout status deploy/metrics-server --timeout=180s
 fi
-for i in $(seq 1 40); do kubectl top nodes >/dev/null 2>&1 && break; sleep 5; done
+for _ in $(seq 1 40); do
+  kubectl top nodes >/dev/null 2>&1 && break
+  sleep 5
+done
 kubectl top nodes || echo "metrics-server is still warming up; retry 'kubectl top nodes' in a minute"
 
 log "done"

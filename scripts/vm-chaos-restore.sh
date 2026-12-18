@@ -5,6 +5,6 @@
 set -uo pipefail
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 rc=0
-tr -d '\r' < "$REPO/scripts/vm-chaos-db.sh" | bash -s -- restore || rc=1
-tr -d '\r' < "$REPO/scripts/vm-chaos-service.sh" | bash -s -- restore-all || rc=1
+tr -d '\r' <"$REPO/scripts/vm-chaos-db.sh" | bash -s -- restore || rc=1
+tr -d '\r' <"$REPO/scripts/vm-chaos-service.sh" | bash -s -- restore-all || rc=1
 exit "$rc"

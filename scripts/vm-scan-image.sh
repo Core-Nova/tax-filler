@@ -10,7 +10,7 @@ IMAGE="${TRIVY_IMAGE:-aquasec/trivy:0.77.0}"
 NAME="${1:?usage: vm-scan-image.sh <image name> [tag]}"
 TAG="${2:-dev}"
 mkdir -p "$R/build/scan"
-[ -f "$R/.trivyignore.yaml" ] || printf 'vulnerabilities: []\n' > "$R/.trivyignore.yaml"
+[ -f "$R/.trivyignore.yaml" ] || printf 'vulnerabilities: []\n' >"$R/.trivyignore.yaml"
 docker run --rm \
   -v "${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock" \
   -v taxfiller-trivy-cache:/root/.cache \

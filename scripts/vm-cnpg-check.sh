@@ -41,7 +41,10 @@ helm template cnpg "$TMP/operator.tgz" -n cnpg-system -f "$P/operator-values.yam
 helm template plugin-barman-cloud "$TMP/plugin.tgz" -n cnpg-system -f "$P/plugin-values.yaml" >"$TMP/plugin.yaml"
 kubectl kustomize "$REPO/deploy/k8s/overlays/prod/data" >"$TMP/prod-data.yaml"
 kubectl kustomize "$P/monitoring" >"$TMP/monitoring.yaml"
-{ for f in operator plugin prod-data monitoring; do cat "$TMP/$f.yaml"; printf '\n---\n'; done; } >"$TMP/all.yaml"
+{ for f in operator plugin prod-data monitoring; do
+  cat "$TMP/$f.yaml"
+  printf '\n---\n'
+done; } >"$TMP/all.yaml"
 echo "operator: $(grep -c '^kind:' "$TMP/operator.yaml") objects, plugin: $(grep -c '^kind:' "$TMP/plugin.yaml"), prod data: $(grep -c '^kind:' "$TMP/prod-data.yaml"), monitoring: $(grep -c '^kind:' "$TMP/monitoring.yaml")"
 
 echo "== kubeconform"
@@ -73,11 +76,15 @@ awk -v RS='\n---\n' -v ORS='\n---\n' '/(^|\n)kind: (Deployment|StatefulSet|Daemo
 mkdir -p "$TMP/pol"
 policies=()
 for f in "$REPO"/deploy/platform/kyverno/policies/*.yaml; do
-  case "$(basename "$f")" in verify-images.yaml | kustomization.yaml) ;; *) cp "$f" "$TMP/pol/"; policies+=("/pol/$(basename "$f")") ;; esac
+  case "$(basename "$f")" in verify-images.yaml | kustomization.yaml) ;; *)
+    cp "$f" "$TMP/pol/"
+    policies+=("/pol/$(basename "$f")")
+    ;;
+  esac
 done
 chmod -R a+rX "$TMP/pol"
-docker run --rm -v "$TMP/pol:/pol:ro" -v "$TMP:/render:ro" "$KYVERNO_CLI" apply "${policies[@]}" --resource /render/workloads.yaml \
-  | tee "$TMP/kyverno.out" | grep -vE '^\s*$' | head -"${MAX_LINES:-60}"
+docker run --rm -v "$TMP/pol:/pol:ro" -v "$TMP:/render:ro" "$KYVERNO_CLI" apply "${policies[@]}" --resource /render/workloads.yaml |
+  tee "$TMP/kyverno.out" | grep -vE '^\s*$' | head -"${MAX_LINES:-60}"
 if grep -qE "fail: [1-9]|error: [1-9]" "$TMP/kyverno.out"; then
   echo "Kyverno: violations (see above)" >&2
   exit 1

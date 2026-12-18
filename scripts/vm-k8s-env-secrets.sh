@@ -12,24 +12,30 @@ REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 DIR="$REPO/deploy/k8s/overlays/$ENV"
 APP="taxfiller-$ENV"
 DATA="taxfiller-$ENV-data"
-[ -d "$DIR" ] || { echo "no overlay $DIR" >&2; exit 1; }
+[ -d "$DIR" ] || {
+  echo "no overlay $DIR" >&2
+  exit 1
+}
 
 for f in secrets.env app-secrets.env nats-secrets.env; do
-  [ -f "$DIR/$f" ] || { : > "$DIR/$f"; echo "created $f"; }
+  [ -f "$DIR/$f" ] || {
+    : >"$DIR/$f"
+    echo "created $f"
+  }
   # add the keys the example has and the file lacks (a release that needs new secrets), random values
-  [ -s "$DIR/$f" ] && [ -n "$(tail -c1 "$DIR/$f")" ] && echo >> "$DIR/$f"
+  [ -s "$DIR/$f" ] && [ -n "$(tail -c1 "$DIR/$f")" ] && echo >>"$DIR/$f"
   while IFS= read -r line; do
     key="${line%%=*}"
-    case "$line" in ''|'#'*) continue;; esac
+    case "$line" in '' | '#'*) continue ;; esac
     grep -q "^$key=" "$DIR/$f" && continue
     # a 32-byte AES key in base64 (filing field encryption); must be replaced before the plain CHANGE_ME
     if [[ "$line" == *CHANGE_ME_B64_32* ]]; then line="${line//CHANGE_ME_B64_32/$(openssl rand -base64 32)}"; fi
     # a NATS password (P06a): NATS parses it from the environment, so it must start with a letter
     if [[ "$line" == *CHANGE_ME_NATS* ]]; then line="${line//CHANGE_ME_NATS/nats-$(openssl rand -hex 16)}"; fi
     if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
-    printf '%s\n' "$line" >> "$DIR/$f"
+    printf '%s\n' "$line" >>"$DIR/$f"
     echo "added $key to $f"
-  done < "$DIR/$f.example"
+  done <"$DIR/$f.example"
 done
 
 for ns in "$APP" "$DATA"; do
@@ -44,7 +50,10 @@ make_secret() { # namespace name env-file
 # database passwords are set inside PostgreSQL when it first starts: an existing data-credentials
 # Secret is never replaced, so a lost secrets.env cannot lock the services out of their databases
 keep_secret() { # namespace name env-file
-  if kubectl -n "$1" get secret "$2" >/dev/null 2>&1; then echo "secret $1/$2 exists, kept"; return; fi
+  if kubectl -n "$1" get secret "$2" >/dev/null 2>&1; then
+    echo "secret $1/$2 exists, kept"
+    return
+  fi
   make_secret "$@"
 }
 keep_secret "$DATA" data-credentials "$DIR/secrets.env"

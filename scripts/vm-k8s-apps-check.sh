@@ -8,7 +8,10 @@ REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 CA="$REPO/deploy/k8s/local-ca.crt"
 FAIL=0
 ok() { echo "PASS  $*"; }
-bad() { echo "FAIL  $*"; FAIL=1; }
+bad() {
+  echo "FAIL  $*"
+  FAIL=1
+}
 BASE=https://taxfiller.localhost
 c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 "$@"; }
 
@@ -53,35 +56,93 @@ probe() { # namespace, host, port, [pod labels]
   kubectl -n "$1" run "probe-$RANDOM" --rm -i --restart=Never --quiet --image=redis:7-alpine ${4:+--labels=$4} --command -- \
     sh -c "nc -z -w 4 $2 $3 && echo OPEN || echo CLOSED" </dev/null 2>/dev/null | grep -Eo 'OPEN|CLOSED' | tail -1
 }
-r="$(probe default bff.taxfiller.svc 8080)"; [ "$r" = CLOSED ] && ok "default -> bff:8080 blocked" || bad "default -> bff:8080 got '$r'"
-r="$(probe default identity-service.taxfiller.svc 8081)"; [ "$r" = CLOSED ] && ok "default -> identity:8081 blocked" || bad "default -> identity:8081 got '$r'"
-r="$(probe taxfiller bff.taxfiller.svc 8080)"; [ "$r" = CLOSED ] && ok "unlabelled pod in taxfiller -> bff blocked" || bad "unlabelled -> bff got '$r'"
-r="$(probe taxfiller bff.taxfiller.svc 8080 app=client)"; [ "$r" = CLOSED ] && ok "client pod -> bff blocked" || bad "client -> bff got '$r'"
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller bff.taxfiller.svc 8080 app=kong)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "kong pod -> bff allowed" || bad "kong -> bff got '$r'"
-r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=bff)"; [ "$r" = CLOSED ] && ok "bff -> tax-engine blocked" || bad "bff -> tax-engine got '$r'"
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=filing-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "filing -> tax-engine allowed" || bad "filing -> tax-engine got '$r'"
-r="$(probe default submission-service.taxfiller.svc 8089)"; [ "$r" = CLOSED ] && ok "default -> submission:8089 blocked" || bad "default -> submission:8089 got '$r'"
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller submission-service.taxfiller.svc 8089 app=bff)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "bff -> submission allowed" || bad "bff -> submission got '$r'"
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller filing-service.taxfiller.svc 8084 app=submission-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "submission -> filing allowed" || bad "submission -> filing got '$r'"
-r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=submission-service)"; [ "$r" = CLOSED ] && ok "submission -> tax-engine blocked" || bad "submission -> tax-engine got '$r'"
-r="$(probe default document-service.taxfiller.svc 8085)"; [ "$r" = CLOSED ] && ok "default -> document-service:8085 blocked" || bad "default -> document-service got '$r'"
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller document-service.taxfiller.svc 8085 app=bff)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "bff -> document-service allowed" || bad "bff -> document-service got '$r'"
-r="$(probe taxfiller document-service.taxfiller.svc 8085 app=filing-service)"; [ "$r" = CLOSED ] && ok "filing -> document-service blocked" || bad "filing -> document-service got '$r'"
+r="$(probe default bff.taxfiller.svc 8080)"
+[ "$r" = CLOSED ] && ok "default -> bff:8080 blocked" || bad "default -> bff:8080 got '$r'"
+r="$(probe default identity-service.taxfiller.svc 8081)"
+[ "$r" = CLOSED ] && ok "default -> identity:8081 blocked" || bad "default -> identity:8081 got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080)"
+[ "$r" = CLOSED ] && ok "unlabelled pod in taxfiller -> bff blocked" || bad "unlabelled -> bff got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080 app=client)"
+[ "$r" = CLOSED ] && ok "client pod -> bff blocked" || bad "client -> bff got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller bff.taxfiller.svc 8080 app=kong)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "kong pod -> bff allowed" || bad "kong -> bff got '$r'"
+r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=bff)"
+[ "$r" = CLOSED ] && ok "bff -> tax-engine blocked" || bad "bff -> tax-engine got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=filing-service)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "filing -> tax-engine allowed" || bad "filing -> tax-engine got '$r'"
+r="$(probe default submission-service.taxfiller.svc 8089)"
+[ "$r" = CLOSED ] && ok "default -> submission:8089 blocked" || bad "default -> submission:8089 got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller submission-service.taxfiller.svc 8089 app=bff)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "bff -> submission allowed" || bad "bff -> submission got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller filing-service.taxfiller.svc 8084 app=submission-service)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "submission -> filing allowed" || bad "submission -> filing got '$r'"
+r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=submission-service)"
+[ "$r" = CLOSED ] && ok "submission -> tax-engine blocked" || bad "submission -> tax-engine got '$r'"
+r="$(probe default document-service.taxfiller.svc 8085)"
+[ "$r" = CLOSED ] && ok "default -> document-service:8085 blocked" || bad "default -> document-service got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller document-service.taxfiller.svc 8085 app=bff)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "bff -> document-service allowed" || bad "bff -> document-service got '$r'"
+r="$(probe taxfiller document-service.taxfiller.svc 8085 app=filing-service)"
+[ "$r" = CLOSED ] && ok "filing -> document-service blocked" || bad "filing -> document-service got '$r'"
 # the worker pod: only PostgreSQL, NATS and S3 are open to it; other pods cannot reach it (it listens on nothing)
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker-bg)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "document-worker-bg -> postgres allowed" || bad "document-worker-bg -> postgres got '$r'"
-r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker-bg)"; [ "$r" = OPEN ] && ok "document-worker-bg -> nats allowed" || bad "document-worker-bg -> nats got '$r'"
-r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker-bg)"; [ "$r" = OPEN ] && ok "document-worker-bg -> s3 allowed" || bad "document-worker-bg -> s3 got '$r'"
-r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker-bg)"; [ "$r" = CLOSED ] && ok "document-worker-bg -> redis blocked" || bad "document-worker-bg -> redis got '$r'"
-r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker-bg)"; [ "$r" = CLOSED ] && ok "document-worker-bg -> identity blocked" || bad "document-worker-bg -> identity got '$r'"
-r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker-bg)"; [ "$r" = CLOSED ] && ok "document-worker-bg -> bff blocked" || bad "document-worker-bg -> bff got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker-bg)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "document-worker-bg -> postgres allowed" || bad "document-worker-bg -> postgres got '$r'"
+r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker-bg)"
+[ "$r" = OPEN ] && ok "document-worker-bg -> nats allowed" || bad "document-worker-bg -> nats got '$r'"
+r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker-bg)"
+[ "$r" = OPEN ] && ok "document-worker-bg -> s3 allowed" || bad "document-worker-bg -> s3 got '$r'"
+r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker-bg)"
+[ "$r" = CLOSED ] && ok "document-worker-bg -> redis blocked" || bad "document-worker-bg -> redis got '$r'"
+r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker-bg)"
+[ "$r" = CLOSED ] && ok "document-worker-bg -> identity blocked" || bad "document-worker-bg -> identity got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker-bg)"
+[ "$r" = CLOSED ] && ok "document-worker-bg -> bff blocked" || bad "document-worker-bg -> bff got '$r'"
 
-r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=notification-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "notification-service -> postgres allowed" || bad "notification-service -> postgres got '$r'"
-r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=notification-service)"; [ "$r" = OPEN ] && ok "notification-service -> nats allowed" || bad "notification-service -> nats got '$r'"
-r="$(probe taxfiller mailpit.taxfiller-data.svc 1025 app=notification-service)"; [ "$r" = OPEN ] && ok "notification-service -> smtp allowed" || bad "notification-service -> smtp got '$r'"
+r=CLOSED
+for _ in 1 2 3; do
+  r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=notification-service)"
+  [ "$r" = OPEN ] && break
+done
+[ "$r" = OPEN ] && ok "notification-service -> postgres allowed" || bad "notification-service -> postgres got '$r'"
+r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=notification-service)"
+[ "$r" = OPEN ] && ok "notification-service -> nats allowed" || bad "notification-service -> nats got '$r'"
+r="$(probe taxfiller mailpit.taxfiller-data.svc 1025 app=notification-service)"
+[ "$r" = OPEN ] && ok "notification-service -> smtp allowed" || bad "notification-service -> smtp got '$r'"
 # a fresh pod can reach anything for an instant until the policy is programmed: a block counts once it shows
-r=OPEN; for try in 1 2 3; do r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=notification-service)"; [ "$r" = CLOSED ] && break; done; [ "$r" = CLOSED ] && ok "notification-service -> redis blocked" || bad "notification-service -> redis got '$r'"
-r="$(probe taxfiller notification-service.taxfiller.svc 8086 app=bff)"; [ "$r" = CLOSED ] && ok "bff -> notification-service blocked (no ingress rule)" || bad "bff -> notification-service got '$r'"
-r="$(probe default seaweedfs.taxfiller-data.svc 8333)"; [ "$r" = CLOSED ] && ok "default -> seaweedfs:8333 blocked" || bad "default -> seaweedfs:8333 got '$r'"
+r=OPEN
+for _ in 1 2 3; do
+  r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=notification-service)"
+  [ "$r" = CLOSED ] && break
+done
+[ "$r" = CLOSED ] && ok "notification-service -> redis blocked" || bad "notification-service -> redis got '$r'"
+r="$(probe taxfiller notification-service.taxfiller.svc 8086 app=bff)"
+[ "$r" = CLOSED ] && ok "bff -> notification-service blocked (no ingress rule)" || bad "bff -> notification-service got '$r'"
+r="$(probe default seaweedfs.taxfiller-data.svc 8333)"
+[ "$r" = CLOSED ] && ok "default -> seaweedfs:8333 blocked" || bad "default -> seaweedfs:8333 got '$r'"
 
 echo "== browser uploads (S3 host)"
 S3=https://s3.taxfiller.localhost
@@ -90,11 +151,12 @@ OUT="$(c3 -o /dev/null -w '%{http_code}' -X PUT --data-binary x $S3/documents/ch
 [ "$OUT" = 403 ] && ok "unsigned PUT to the documents bucket is refused ($OUT)" || bad "unsigned PUT -> $OUT"
 OUT="$(c3 -o /dev/null -w '%{http_code}' $S3/returns/x)"
 [ "$OUT" = 404 ] && ok "other buckets are not routed ($OUT)" || bad "/returns/x -> $OUT"
-H="$(c3 -D - -o /dev/null -X OPTIONS -H 'Origin: https://taxfiller.localhost' -H 'Access-Control-Request-Method: PUT' $S3/documents/x | tr -d '' | grep -i '^access-control-allow-origin')"
+H="$(c3 -D - -o /dev/null -X OPTIONS -H 'Origin: https://taxfiller.localhost' -H 'Access-Control-Request-Method: PUT' $S3/documents/x | tr -d '\r' | grep -i '^access-control-allow-origin')"
 echo "$H" | grep -q 'https://taxfiller.localhost' && ok "CORS preflight allows the web origin" || bad "CORS preflight: '$H'"
 
 echo "== rate limit on /login (5 per minute per IP)"
-CODES=""; for i in 1 2 3 4 5 6 7 8; do CODES="$CODES $(c -o /dev/null -w '%{http_code}' $BASE/login)"; done
+CODES=""
+for _ in 1 2 3 4 5 6 7 8; do CODES="$CODES $(c -o /dev/null -w '%{http_code}' $BASE/login)"; done
 echo "status codes:$CODES"
 echo "$CODES" | grep -q 429 && ok "/login answers 429 after the limit" || bad "no 429 on /login"
 c -D - -o /dev/null $BASE/login | tr -d '\r' | grep -iE '^(ratelimit|x-ratelimit-limit-minute)' | head -2

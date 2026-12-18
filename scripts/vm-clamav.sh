@@ -12,25 +12,25 @@ cd "${REPO:?REPO is set by scripts/lib/linux-host.mjs}"
 compose=(docker compose --profile clamav -f docker-compose.yml)
 
 case "${1:-}" in
-  up)
-    "${compose[@]}" up -d --wait --wait-timeout 300 clamav
-    "${compose[@]}" exec -T clamav clamdscan --version
-    ;;
-  eicar)
-    part1='X5O!P%@AP[4\PZX54(P^)7CC)7}$'
-    part2='EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
-    # clamdscan exits 1 on a finding: read its answer, not its exit code
-    found=$(printf '%s%s' "$part1" "$part2" | "${compose[@]}" exec -T clamav clamdscan --stream --no-summary - || true)
-    clean=$(printf 'a clean synthetic text\n' | "${compose[@]}" exec -T clamav clamdscan --stream --no-summary - || true)
-    echo "eicar: ${found}"
-    echo "clean: ${clean}"
-    [[ "$found" == *FOUND* && "$clean" == *": OK"* ]]
-    ;;
-  down)
-    "${compose[@]}" rm -s -f clamav
-    ;;
-  *)
-    echo "usage: vm-clamav.sh up|eicar|down" >&2
-    exit 2
-    ;;
+up)
+  "${compose[@]}" up -d --wait --wait-timeout 300 clamav
+  "${compose[@]}" exec -T clamav clamdscan --version
+  ;;
+eicar)
+  part1='X5O!P%@AP[4\PZX54(P^)7CC)7}$'
+  part2='EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+  # clamdscan exits 1 on a finding: read its answer, not its exit code
+  found=$(printf '%s%s' "$part1" "$part2" | "${compose[@]}" exec -T clamav clamdscan --stream --no-summary - || true)
+  clean=$(printf 'a clean synthetic text\n' | "${compose[@]}" exec -T clamav clamdscan --stream --no-summary - || true)
+  echo "eicar: ${found}"
+  echo "clean: ${clean}"
+  [[ "$found" == *FOUND* && "$clean" == *": OK"* ]]
+  ;;
+down)
+  "${compose[@]}" rm -s -f clamav
+  ;;
+*)
+  echo "usage: vm-clamav.sh up|eicar|down" >&2
+  exit 2
+  ;;
 esac

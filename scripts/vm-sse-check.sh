@@ -9,9 +9,13 @@
 set -euo pipefail
 host="${1:-taxfiller.localhost}"
 token="${SSE_TOKEN:-}"
-[ -n "$token" ] || { echo "SSE_TOKEN is not set (bearer token of a firm member)" >&2; exit 2; }
+[ -n "$token" ] || {
+  echo "SSE_TOKEN is not set (bearer token of a firm member)" >&2
+  exit 2
+}
 ca="${REPO:?REPO not set (run through pnpm vm)}/deploy/k8s/local-ca.crt"
-out="$(mktemp)"; trap 'rm -f "$out"' EXIT
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
 start=$(date +%s)
 # -N: no curl buffering; the read ends at --max-time (the stream itself does not end)
 curl -sS -N --ssl-no-revoke --cacert "$ca" --resolve "$host:443:127.0.0.1" --max-time 35 \
@@ -20,8 +24,15 @@ curl -sS -N --ssl-no-revoke --cacert "$ca" --resolve "$host:443:127.0.0.1" --max
 status="$(head -1 "$out.h" | tr -d '\r')"
 echo "status line: $status"
 grep -i '^content-type' "$out.h" || true
-case "$status" in *" 200"*) ;; *) echo "FAIL: the stream did not open" >&2; exit 1 ;; esac
+case "$status" in *" 200"*) ;; *)
+  echo "FAIL: the stream did not open" >&2
+  exit 1
+  ;;
+esac
 first="$(grep -m1 -E '^(:|id:|event:|data:)' "$out" || true)"
-if [ -z "$first" ]; then echo "FAIL: no frame within 35 s: something between the browser and the BFF buffers the stream" >&2; exit 1; fi
-echo "first frame: $first (stream held $(( $(date +%s) - start )) s)"
+if [ -z "$first" ]; then
+  echo "FAIL: no frame within 35 s: something between the browser and the BFF buffers the stream" >&2
+  exit 1
+fi
+echo "first frame: $first (stream held $(($(date +%s) - start)) s)"
 echo "OK: the stream reaches the client unbuffered"

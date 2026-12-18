@@ -61,6 +61,8 @@ const FILE_RULES = [
   { re: /^flags\//, set: ['flags'] },
   { re: /^contracts\//, set: ['contracts'] },
   { re: /^scripts\/(?!ci-affected)/, set: ['scripts'] },
+  // CE07: shellcheck and shfmt run when a shell script or their rules change
+  { re: /\.sh$|^\.gitattributes$|^scripts\/(lint-shell|shell-baseline)/, set: ['shell'] },
   { re: /^scripts\/check-docs/, set: ['docs'] },
   { re: /^scripts\/check-flags/, set: ['flags'] },
   { re: /^scripts\/check-code-shape\.py$/, set: ['allPython'] },
@@ -387,6 +389,7 @@ function newState() {
     contracts: false,
     docs: false,
     scripts: false,
+    shell: false,
     kotlin: new Set(),
     ts: new Set(),
     python: new Set(),
@@ -493,6 +496,7 @@ export function computeAffected(root, files) {
     contracts: everything || state.contracts,
     flags: everything || state.flags,
     scripts: everything || state.scripts,
+    shell: everything || state.shell,
     docs: everything || state.docs,
   };
 }

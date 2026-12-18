@@ -20,10 +20,13 @@ run() {
     "$IMAGE" "$@"
 }
 case "$MODE" in
-  diff) run git /repo "${common[@]}" --pre-commit ;;
-  history) run git /repo "${common[@]}" ;;
-  range) run git /repo "${common[@]}" --log-opts "${2:?usage: vm-scan-secrets.sh range <git range>}" ;;
-  *) echo "unknown mode $MODE (diff | history | range <git range>)" >&2; exit 2 ;;
+diff) run git /repo "${common[@]}" --pre-commit ;;
+history) run git /repo "${common[@]}" ;;
+range) run git /repo "${common[@]}" --log-opts "${2:?usage: vm-scan-secrets.sh range <git range>}" ;;
+*)
+  echo "unknown mode $MODE (diff | history | range <git range>)" >&2
+  exit 2
+  ;;
 esac
-[ -f "$R/build/scan/gitleaks.json" ] || echo '[]' > "$R/build/scan/gitleaks.json"
+[ -f "$R/build/scan/gitleaks.json" ] || echo '[]' >"$R/build/scan/gitleaks.json"
 echo "gitleaks ($MODE): build/scan/gitleaks.json"

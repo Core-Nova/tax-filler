@@ -22,10 +22,10 @@ check_only=0
 dbs=()
 for a in "$@"; do
   case "$a" in
-    --live) live=1 ;;
-    --check) check_only=1 ;;
-    -*) die "unknown option $a" ;;
-    *) dbs+=("$a") ;;
+  --live) live=1 ;;
+  --check) check_only=1 ;;
+  -*) die "unknown option $a" ;;
+  *) dbs+=("$a") ;;
   esac
 done
 for d in "${dbs[@]:-}"; do
@@ -48,15 +48,20 @@ SQL
     echo "CONNECT revoked from PUBLIC; each service role may connect to its own database"
   fi
   local wrong
-  wrong="$(new_sql postgres <<'SQL'
+  wrong="$(
+    new_sql postgres <<'SQL'
 SELECT d.datname || ' <- ' || r.rolname
 FROM pg_database d CROSS JOIN pg_roles r
 WHERE r.rolname ~ '_svc$' AND NOT d.datistemplate AND d.datname <> 'postgres'
   AND r.rolname <> d.datname || '_svc' AND has_database_privilege(r.rolname, d.datname, 'CONNECT')
 ORDER BY 1;
 SQL
-)"
-  if [ -n "$wrong" ]; then echo "roles that can connect to another service's database:"; echo "$wrong"; return 1; fi
+  )"
+  if [ -n "$wrong" ]; then
+    echo "roles that can connect to another service's database:"
+    echo "$wrong"
+    return 1
+  fi
   echo "check ok: no service role can connect to another service's database"
 }
 
@@ -113,9 +118,9 @@ status() {
 }
 
 case "$cmd" in
-  acl) acl ;;
-  copy) copy ;;
-  verify) verify ;;
-  status) status ;;
-  *) die "usage: vm-cnpg-migrate.sh acl [--check] | copy [--live] [db ...] | verify [db ...] | status" ;;
+acl) acl ;;
+copy) copy ;;
+verify) verify ;;
+status) status ;;
+*) die "usage: vm-cnpg-migrate.sh acl [--check] | copy [--live] [db ...] | verify [db ...] | status" ;;
 esac

@@ -30,7 +30,10 @@ CI_MEMORY_MAX="${CI_MEMORY_MAX:-5G}" # the runner's Docker (all jobs) may use th
 . "$D/versions.env"
 IMAGE="$IMAGE_NAME:$IMAGE_TAG"
 
-die() { echo "vm-ci-runner: $*" >&2; exit 1; }
+die() {
+  echo "vm-ci-runner: $*" >&2
+  exit 1
+}
 say() { echo "== $*"; }
 ci_uid() { id -u "$CI_USER"; }
 as_ci() { sudo -u "$CI_USER" env "HOME=$CI_HOME" "XDG_RUNTIME_DIR=/run/user/$(ci_uid)" \
@@ -98,14 +101,17 @@ ensure_user() {
   grep -q "^$CI_USER:" /etc/subuid || die "no subuid range for $CI_USER (/etc/subuid)"
   sudo loginctl enable-linger "$CI_USER"
   sudo systemctl start "user@$(ci_uid).service"
-  local i
-  for i in $(seq 1 30); do [ -S "/run/user/$(ci_uid)/bus" ] && return 0; sleep 1; done
+  for _ in $(seq 1 30); do
+    [ -S "/run/user/$(ci_uid)/bus" ] && return 0
+    sleep 1
+  done
   die "the user session of $CI_USER did not start (no /run/user/$(ci_uid)/bus)"
 }
 
 ensure_rootless_docker() {
   say "rootless Docker for $CI_USER (memory cap $CI_MEMORY_MAX)"
-  local sock="/run/user/$(ci_uid)/docker.sock"
+  local sock
+  sock="/run/user/$(ci_uid)/docker.sock"
   if ! as_ci test -S "$sock"; then
     as_ci dockerd-rootless-setuptool.sh install --force
   fi
@@ -115,8 +121,10 @@ ensure_rootless_docker() {
   as_ci systemctl --user daemon-reload
   as_ci systemctl --user enable docker.service >/dev/null 2>&1 || true
   as_ci systemctl --user restart docker.service
-  local i
-  for i in $(seq 1 30); do as_ci docker info >/dev/null 2>&1 && return 0; sleep 1; done
+  for _ in $(seq 1 30); do
+    as_ci docker info >/dev/null 2>&1 && return 0
+    sleep 1
+  done
   die "the rootless Docker of $CI_USER does not answer on $sock"
 }
 
@@ -188,7 +196,10 @@ build_image() {
 }
 
 register_runner() {
-  if sudo -u "$CI_USER" test -s "$CI_HOME/act/.runner"; then echo "runner already registered ($CI_HOME/act/.runner)"; return 0; fi
+  if sudo -u "$CI_USER" test -s "$CI_HOME/act/.runner"; then
+    echo "runner already registered ($CI_HOME/act/.runner)"
+    return 0
+  fi
   say "register the runner for $SLUG"
   local tmp labels
   tmp="$(as_ci mktemp "$CI_HOME/act/token.XXXXXX")" # mode 0600, owned by the runner user
@@ -229,7 +240,8 @@ cmd_status() {
   echo "image $IMAGE: $(as_ci docker image inspect "$IMAGE" --format '{{.Id}}' 2>/dev/null | cut -c1-19 || echo missing)"
   echo "registered:   $(sudo -u "$CI_USER" test -s "$CI_HOME/act/.runner" && echo yes || echo no)"
   echo "actions on:   $(kubectl -n gitea get deploy gitea -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="GITEA__actions__ENABLED")].value}')"
-  ip="$(ingress_ip)"; hosts="$(grep 'taxfiller-ci$' /etc/hosts | cut -d' ' -f1 || true)"
+  ip="$(ingress_ip)"
+  hosts="$(grep 'taxfiller-ci$' /etc/hosts | cut -d' ' -f1 || true)"
   echo "hosts entry:  ${hosts:-missing} (ingress $ip)$([ "$hosts" = "$ip" ] || echo '  -> run: hosts')"
   echo "runners (Gitea >= 1.24): $(runner_ids | tr '\n' ' ')"
   echo "memory:       $(as_ci systemctl --user show docker.service -p MemoryCurrent -p MemoryMax | tr '\n' ' ')"
@@ -267,13 +279,26 @@ cmd_remove() {
 }
 
 case "${1:-}" in
-  install) cmd_install ;;
-  build-image) preflight; build_image ;;
-  register) preflight; register_runner; start_service ;;
-  status) cmd_status ;;
-  rotate) cmd_rotate ;;
-  hosts) refresh_hosts ;;
-  prune) as_ci docker system prune --all --force --filter until=168h; as_ci docker builder prune --force --filter until=168h ;;
-  remove) cmd_remove "${2:-}" ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+install) cmd_install ;;
+build-image)
+  preflight
+  build_image
+  ;;
+register)
+  preflight
+  register_runner
+  start_service
+  ;;
+status) cmd_status ;;
+rotate) cmd_rotate ;;
+hosts) refresh_hosts ;;
+prune)
+  as_ci docker system prune --all --force --filter until=168h
+  as_ci docker builder prune --force --filter until=168h
+  ;;
+remove) cmd_remove "${2:-}" ;;
+*)
+  sed -n '2,10p' "$0"
+  exit 2
+  ;;
 esac

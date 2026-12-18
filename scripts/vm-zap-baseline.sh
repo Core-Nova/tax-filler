@@ -20,7 +20,11 @@ declare -A URLS=(
   [bff]="${ZAP_BFF_URL:-http://localhost:8080}/api/v1/health"
   [identity]="${ZAP_IDENTITY_URL:-http://localhost:8081}/login"
 )
-case "$WHICH" in all) NAMES=(web bff identity) ;; web | bff | identity) NAMES=("$WHICH") ;; *) echo "usage: vm-zap-baseline.sh [web|bff|identity|all]" >&2; exit 2 ;; esac
+case "$WHICH" in all) NAMES=(web bff identity) ;; web | bff | identity) NAMES=("$WHICH") ;; *)
+  echo "usage: vm-zap-baseline.sh [web|bff|identity|all]" >&2
+  exit 2
+  ;;
+esac
 
 HOST_ADDR=localhost
 NET=(--network host)
@@ -32,7 +36,11 @@ fi
 status=0
 for n in "${NAMES[@]}"; do
   url="${URLS[$n]}"
-  case "$url" in http://localhost[:/]* | http://127.0.0.1[:/]* | https://localhost[:/]*) ;; *) echo "refusing non-local target $url" >&2; exit 2 ;; esac
+  case "$url" in http://localhost[:/]* | http://127.0.0.1[:/]* | https://localhost[:/]*) ;; *)
+    echo "refusing non-local target $url" >&2
+    exit 2
+    ;;
+  esac
   target="${url/localhost/$HOST_ADDR}"
   # common rules, then the ones of this target only (.zap/rules.<target>.tsv)
   cat "$R/.zap/rules.tsv" "$R/.zap/rules.$n.tsv" >"$OUT/rules.tsv" 2>/dev/null || cp "$R/.zap/rules.tsv" "$OUT/rules.tsv"
@@ -44,10 +52,12 @@ for n in "${NAMES[@]}"; do
   # rules file (IGNOREd alerts are counted separately and stay in the report) fails the run.
   summary=$(grep -E '^FAIL-NEW:' "$OUT/$n.log" | tail -n 1)
   if [ -z "$summary" ]; then
-    echo "$n: no result (see $OUT/$n.log)"; status=1
+    echo "$n: no result (see $OUT/$n.log)"
+    status=1
   elif ! echo "$summary" | grep -qE 'FAIL-NEW: 0.*FAIL-INPROG: 0.*WARN-NEW: 0.*WARN-INPROG: 0'; then
     grep -E '^(WARN|FAIL)-' "$OUT/$n.log" | grep -v '^FAIL-NEW:'
-    echo "$n: alerts left after the rules file (report: build/zap/$n.html)"; status=1
+    echo "$n: alerts left after the rules file (report: build/zap/$n.html)"
+    status=1
   fi
 done
 exit $status

@@ -36,7 +36,7 @@ fi
 
 # Export the public CA certificate (not installed into any trust store).
 CA_OUT="$REPO/deploy/k8s/local-ca.crt"
-kubectl -n cert-manager get secret taxfiller-local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > "$CA_OUT"
-[ -s "$CA_OUT" ] || kubectl -n cert-manager get secret taxfiller-local-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > "$CA_OUT"
+kubectl -n cert-manager get secret taxfiller-local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d >"$CA_OUT"
+[ -s "$CA_OUT" ] || kubectl -n cert-manager get secret taxfiller-local-ca -o jsonpath='{.data.tls\.crt}' | base64 -d >"$CA_OUT"
 echo "CA certificate: deploy/k8s/local-ca.crt"
 kubectl get pods -A

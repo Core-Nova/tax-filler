@@ -38,7 +38,8 @@ status() {
 }
 
 backup() {
-  local name="pg-manual-$(date -u +%Y%m%d-%H%M%S)"
+  local name
+  name="pg-manual-$(date -u +%Y%m%d-%H%M%S)"
   kubectl -n "$DATA_NS" apply -f - <<YAML
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
@@ -53,7 +54,10 @@ spec:
 YAML
   echo "waiting for $name (up to ${TIMEOUT}s)"
   kubectl -n "$DATA_NS" wait --for=jsonpath='{.status.phase}'=completed "backup/$name" --timeout="${TIMEOUT}s" ||
-    { kubectl -n "$DATA_NS" get backup "$name" -o jsonpath='{.status.phase}{" "}{.status.error}{"\n"}'; die "backup $name did not complete"; }
+    {
+      kubectl -n "$DATA_NS" get backup "$name" -o jsonpath='{.status.phase}{" "}{.status.error}{"\n"}'
+      die "backup $name did not complete"
+    }
   kubectl -n "$DATA_NS" get backup "$name"
 }
 
@@ -61,8 +65,11 @@ restore_test() {
   local target="" time=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --time) time="${2:?--time needs a timestamp}"; shift 2 ;;
-      *) die "unknown option $1" ;;
+    --time)
+      time="${2:?--time needs a timestamp}"
+      shift 2
+      ;;
+    *) die "unknown option $1" ;;
     esac
   done
   [ -z "$time" ] || target="      recoveryTarget:\n        targetTime: '$time'"
@@ -75,7 +82,11 @@ restore_test() {
     -e "s|^      # __TARGET__\$|$target|" "$REPO/deploy/platform/cnpg/restore-test.yaml" | kubectl apply -f -
   echo "restoring into $RESTORE_NAME (up to ${TIMEOUT}s) ..."
   kubectl -n "$DATA_NS" wait --for=condition=Ready "cluster/$RESTORE_NAME" --timeout="${TIMEOUT}s" ||
-    { kubectl -n "$DATA_NS" get cluster "$RESTORE_NAME"; kubectl -n "$DATA_NS" get pods -l "cnpg.io/cluster=$RESTORE_NAME"; die "restore did not finish: logs of the job pod $RESTORE_NAME-1-full-recovery"; }
+    {
+      kubectl -n "$DATA_NS" get cluster "$RESTORE_NAME"
+      kubectl -n "$DATA_NS" get pods -l "cnpg.io/cluster=$RESTORE_NAME"
+      die "restore did not finish: logs of the job pod $RESTORE_NAME-1-full-recovery"
+    }
   echo "== restored databases"
   printf "select datname || ' ' || pg_size_pretty(pg_database_size(datname)) from pg_database where not datistemplate order by 1;\n" | new_sql postgres "$RESTORE_NAME"
   if [ -z "$time" ]; then
@@ -84,7 +95,10 @@ restore_test() {
     for db in $SERVICES; do
       a="$(table_counts new_sql "$db")"
       b="$(table_counts restored_sql "$db")"
-      if [ "$a" = "$b" ]; then echo "$db: same"; else echo "$db: differs (live left, restore right)"; diff <(printf '%s\n' "$a") <(printf '%s\n' "$b") | head -20 || true; fi
+      if [ "$a" = "$b" ]; then echo "$db: same"; else
+        echo "$db: differs (live left, restore right)"
+        diff <(printf '%s\n' "$a") <(printf '%s\n' "$b") | head -20 || true
+      fi
     done
   else
     echo "point in time $time: inspect with: kubectl -n $DATA_NS exec -it $RESTORE_NAME-1 -c postgres -- psql -d <database>"
@@ -108,7 +122,7 @@ wait_primary_change() { # old primary pod; prints seconds
     [ $((now - t0)) -lt "$TIMEOUT" ] || die "no new primary within ${TIMEOUT}s"
     sleep 1
   done
-  echo "new primary $cur after $(( $(date +%s) - t0 )) s"
+  echo "new primary $cur after $(($(date +%s) - t0)) s"
 }
 
 probe() { # write a marker row on the primary and print it
@@ -124,7 +138,8 @@ switchover() {
   # the same request the cnpg plugin sends: the operator promotes the target and demotes the old primary
   kubectl -n "$DATA_NS" patch cluster "$CLUSTER" --subresource=status --type=merge -p "{\"status\":{\"targetPrimary\":\"$target\"}}"
   wait_primary_change "$old"
-  echo "marker rows on the new primary:"; printf 'select note from cnpg_probe order by at;\n' | new_sql postgres
+  echo "marker rows on the new primary:"
+  printf 'select note from cnpg_probe order by at;\n' | new_sql postgres
   probe "after-switchover"
   instance_table
 }
@@ -136,7 +151,8 @@ failover() {
   echo "killing $old (no grace period) ..."
   kubectl -n "$DATA_NS" delete pod "$old" --force --grace-period=0 >/dev/null 2>&1
   wait_primary_change "$old"
-  echo "marker rows on the new primary (the committed one must be there):"; printf 'select note from cnpg_probe order by at;\n' | new_sql postgres
+  echo "marker rows on the new primary (the committed one must be there):"
+  printf 'select note from cnpg_probe order by at;\n' | new_sql postgres
   probe "after-failover"
   echo "waiting for the old primary to rejoin as a replica ..."
   kubectl -n "$DATA_NS" wait --for=condition=Ready "cluster/$CLUSTER" --timeout="${TIMEOUT}s" || true
@@ -145,11 +161,11 @@ failover() {
 }
 
 case "$cmd" in
-  status) status ;;
-  backup) backup ;;
-  restore-test) restore_test "$@" ;;
-  restore-clean) restore_clean ;;
-  switchover) switchover ;;
-  failover) failover ;;
-  *) die "usage: vm-cnpg-ops.sh status | backup | restore-test [--time T] | restore-clean | switchover | failover" ;;
+status) status ;;
+backup) backup ;;
+restore-test) restore_test "$@" ;;
+restore-clean) restore_clean ;;
+switchover) switchover ;;
+failover) failover ;;
+*) die "usage: vm-cnpg-ops.sh status | backup | restore-test [--time T] | restore-clean | switchover | failover" ;;
 esac

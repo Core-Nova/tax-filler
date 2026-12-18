@@ -1,0 +1,13 @@
+[
+  "scripts/docker-smoke.sh",
+  "scripts/vm-argo-restart-probe.sh",
+  "scripts/vm-chaos-restore.sh",
+  "scripts/vm-check.sh",
+  "scripts/vm-k8s-apps-check.sh",
+  "scripts/vm-k8s-check.sh",
+  "scripts/vm-k8s-diag.sh",
+  "scripts/vm-k8s-render-apps.sh",
+  "scripts/vm-k8s-uninstall.sh",
+  "scripts/vm-rollout-test.sh",
+  "scripts/vm-zap-baseline.sh"
+]

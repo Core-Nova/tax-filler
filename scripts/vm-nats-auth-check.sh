@@ -19,32 +19,35 @@ password_env() { # one -e NATS_PASSWORD_<USER>=<random> per user the k8s config 
 }
 
 case "${1:-}" in
-  test)
-    # shellcheck disable=SC2046 # one word per -e flag
-    docker run --rm $(password_env) -v "$REPO/deploy/k8s/base/data/nats/nats.conf:/etc/nats/nats.conf:ro" \
-      "$IMAGE" -t -c /etc/nats/nats.conf
-    docker run --rm -v "$REPO/infra/nats/nats.conf:/etc/nats/nats.conf:ro" "$IMAGE" -t -c /etc/nats/nats.conf
-    ;;
-  start)
-    docker rm -f "$NAME" >/dev/null 2>&1 || true
-    docker run -d --name "$NAME" -p "$PORT:4222" --tmpfs /data \
-      -v "$REPO/infra/nats/nats.conf:/etc/nats/nats.conf:ro" "$IMAGE" -c /etc/nats/nats.conf >/dev/null
-    for _ in $(seq 1 30); do
-      docker logs "$NAME" 2>&1 | grep -q 'Server is ready' && { echo "nats ready on port $PORT"; exit 0; }
-      sleep 1
-    done
-    docker logs "$NAME" >&2
-    exit 1
-    ;;
-  logs)
-    docker logs "$NAME" 2>&1 | grep -i 'violation' || echo "no violations logged"
-    ;;
-  stop)
-    docker rm -f "$NAME" >/dev/null 2>&1 || true
-    echo "removed $NAME"
-    ;;
-  *)
-    echo "usage: vm-nats-auth-check.sh test|start|logs|stop" >&2
-    exit 2
-    ;;
+test)
+  # shellcheck disable=SC2046 # one word per -e flag
+  docker run --rm $(password_env) -v "$REPO/deploy/k8s/base/data/nats/nats.conf:/etc/nats/nats.conf:ro" \
+    "$IMAGE" -t -c /etc/nats/nats.conf
+  docker run --rm -v "$REPO/infra/nats/nats.conf:/etc/nats/nats.conf:ro" "$IMAGE" -t -c /etc/nats/nats.conf
+  ;;
+start)
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  docker run -d --name "$NAME" -p "$PORT:4222" --tmpfs /data \
+    -v "$REPO/infra/nats/nats.conf:/etc/nats/nats.conf:ro" "$IMAGE" -c /etc/nats/nats.conf >/dev/null
+  for _ in $(seq 1 30); do
+    docker logs "$NAME" 2>&1 | grep -q 'Server is ready' && {
+      echo "nats ready on port $PORT"
+      exit 0
+    }
+    sleep 1
+  done
+  docker logs "$NAME" >&2
+  exit 1
+  ;;
+logs)
+  docker logs "$NAME" 2>&1 | grep -i 'violation' || echo "no violations logged"
+  ;;
+stop)
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  echo "removed $NAME"
+  ;;
+*)
+  echo "usage: vm-nats-auth-check.sh test|start|logs|stop" >&2
+  exit 2
+  ;;
 esac

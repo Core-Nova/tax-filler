@@ -12,7 +12,10 @@ G="$REPO/deploy/platform/gitea"
 
 free_c="$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')"
 echo "free on the repository disk: ${free_c} GB (minimum ${MIN_FREE_GB} GB after the images, about 1 GB)"
-if [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then echo "not enough disk space on the repository disk, stopping" >&2; exit 1; fi
+if [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then
+  echo "not enough disk space on the repository disk, stopping" >&2
+  exit 1
+fi
 
 kubectl apply -k "$REPO/deploy/platform/priorityclasses" >/dev/null
 kubectl kustomize "$A/install" | kubectl apply --server-side --force-conflicts -f - >/dev/null
@@ -36,7 +39,7 @@ kubectl -n argocd label secret gitea-repo argocd.argoproj.io/secret-type=reposit
 # changing the password in the UI if you like.
 if [ ! -f "$A/admin.env" ]; then
   pw="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
-  printf 'ARGOCD_ADMIN_USER=admin\nARGOCD_ADMIN_PASSWORD=%s\n' "$pw" > "$A/admin.env"
+  printf 'ARGOCD_ADMIN_USER=admin\nARGOCD_ADMIN_PASSWORD=%s\n' "$pw" >"$A/admin.env"
 fi
 
 kubectl apply -k "$A/apps"

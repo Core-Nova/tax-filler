@@ -40,7 +40,13 @@ echo "== helm template"
 helm template loki "$TMP/loki.tgz" -n monitoring -f "$M/loki-values.yaml" >"$TMP/loki.yaml"
 helm template alloy "$TMP/alloy.tgz" -n monitoring -f "$M/alloy-values.yaml" >"$TMP/alloy.yaml"
 kubectl kustomize "$M/logging" >"$TMP/own.yaml"
-{ cat "$TMP/loki.yaml"; printf "\n---\n"; cat "$TMP/alloy.yaml"; printf "\n---\n"; cat "$TMP/own.yaml"; } >"$TMP/all.yaml"
+{
+  cat "$TMP/loki.yaml"
+  printf "\n---\n"
+  cat "$TMP/alloy.yaml"
+  printf "\n---\n"
+  cat "$TMP/own.yaml"
+} >"$TMP/all.yaml"
 echo "loki: $(grep -c '^kind:' "$TMP/loki.yaml") objects, alloy: $(grep -c '^kind:' "$TMP/alloy.yaml"), ours: $(grep -c '^kind:' "$TMP/own.yaml")"
 
 echo "== kubeconform"
@@ -50,7 +56,8 @@ kubeconform -strict -ignore-missing-schemas -summary \
   "$TMP/all.yaml"
 
 echo "== promtool check rules and test rules"
-rules="$TMP/rules"; mkdir -p "$rules"
+rules="$TMP/rules"
+mkdir -p "$rules"
 python3 - "$TMP/own.yaml" "$rules" <<'PY'
 import sys, yaml
 n = 0
@@ -76,11 +83,15 @@ awk -v RS='\n---\n' -v ORS='\n---\n' '/(^|\n)kind: (Deployment|StatefulSet|Daemo
 mkdir -p "$TMP/pol"
 policies=()
 for f in "$REPO"/deploy/platform/kyverno/policies/*.yaml; do
-  case "$(basename "$f")" in verify-images.yaml | kustomization.yaml) ;; *) cp "$f" "$TMP/pol/"; policies+=("/pol/$(basename "$f")") ;; esac
+  case "$(basename "$f")" in verify-images.yaml | kustomization.yaml) ;; *)
+    cp "$f" "$TMP/pol/"
+    policies+=("/pol/$(basename "$f")")
+    ;;
+  esac
 done
 chmod -R a+rX "$TMP/pol"
-docker run --rm -v "$TMP/pol:/pol:ro" -v "$TMP:/render:ro" "$KYVERNO_CLI" apply "${policies[@]}" --resource /render/workloads.yaml \
-  | tee "$TMP/kyverno.out" | grep -vE '^\s*$' | head -"${MAX_LINES:-60}"
+docker run --rm -v "$TMP/pol:/pol:ro" -v "$TMP:/render:ro" "$KYVERNO_CLI" apply "${policies[@]}" --resource /render/workloads.yaml |
+  tee "$TMP/kyverno.out" | grep -vE '^\s*$' | head -"${MAX_LINES:-60}"
 if grep -qE "fail: [1-9]|error: [1-9]" "$TMP/kyverno.out"; then
   echo "Kyverno: violations (see above)" >&2
   exit 1

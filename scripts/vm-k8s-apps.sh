@@ -12,14 +12,14 @@ APPS="identity-service tax-engine filing-service submission-service document-ser
 
 for f in secrets.env app-secrets.env nats-secrets.env; do
   if [ ! -f "$OVERLAY/$f" ]; then
-    : > "$OVERLAY/$f"
+    : >"$OVERLAY/$f"
     echo "created $f from the example"
   fi
   # add keys the example has and the file lacks (new releases); CHANGE_ME becomes a random value
-  [ -s "$OVERLAY/$f" ] && [ -n "$(tail -c1 "$OVERLAY/$f")" ] && echo >> "$OVERLAY/$f"
+  [ -s "$OVERLAY/$f" ] && [ -n "$(tail -c1 "$OVERLAY/$f")" ] && echo >>"$OVERLAY/$f"
   while IFS= read -r line; do
     key="${line%%=*}"
-    case "$line" in ''|'#'*) continue;; esac
+    case "$line" in '' | '#'*) continue ;; esac
     grep -q "^$key=" "$OVERLAY/$f" && continue
     # a 32-byte AES key in base64 (filing field encryption); replaced before the plain CHANGE_ME, as in
     # vm-k8s-env-secrets.sh (else the key would be hex plus "_B64_32" and filing-service would not start)
@@ -27,9 +27,9 @@ for f in secrets.env app-secrets.env nats-secrets.env; do
     # a NATS password (P06a): NATS parses it from the environment, so it must start with a letter
     if [[ "$line" == *CHANGE_ME_NATS* ]]; then line="${line//CHANGE_ME_NATS/nats-$(openssl rand -hex 16)}"; fi
     if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
-    printf '%s\n' "$line" >> "$OVERLAY/$f"
+    printf '%s\n' "$line" >>"$OVERLAY/$f"
     echo "added $key to $f"
-  done < "$OVERLAY/$f.example"
+  done <"$OVERLAY/$f.example"
 done
 
 kubectl apply -k "$OVERLAY"
@@ -38,8 +38,8 @@ kubectl apply -k "$OVERLAY"
 # added later gets its role and database. Read from the ConfigMap just applied, not the mounted copy, which
 # the kubelet refreshes only after a while.
 kubectl -n taxfiller-data rollout status statefulset/postgres --timeout=300s
-kubectl -n taxfiller-data get configmap postgres-init -o jsonpath='{.data.01-service-databases\.sh}' \
-  | kubectl -n taxfiller-data exec -i postgres-0 -- sh
+kubectl -n taxfiller-data get configmap postgres-init -o jsonpath='{.data.01-service-databases\.sh}' |
+  kubectl -n taxfiller-data exec -i postgres-0 -- sh
 
 if [ "${1:-}" = "--restart" ]; then
   for a in $APPS; do kubectl -n taxfiller rollout restart deploy/$a; done

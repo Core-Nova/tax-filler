@@ -68,3 +68,7 @@ the machine itself on Linux): `pnpm vm <name>.sh [args]`. The target comes from 
 | `vm-k8s-uninstall.sh`                                                                                            | Removes k3s and the local registry container                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Index of every document: [docs/README.md](../docs/README.md).
+
+## Shell scripts (CE07)
+
+`pnpm lint:shell` runs shellcheck (warnings and above) and shfmt on every tracked `*.sh` on the Linux host (the VM on Windows; install with `sudo apt-get install -y shellcheck shfmt`), and checks LF endings and `set -euo pipefail` (`set -eu` for `#!/bin/sh`) in the first 25 lines. It fails with an install hint when the tools are missing. `scripts/shell-baseline.json` lists scripts that still lack strict mode on purpose (they count failures and keep going); the list only shrinks. Format with `shfmt -w <file>`.

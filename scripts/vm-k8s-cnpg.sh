@@ -29,7 +29,11 @@ PLUGIN_CHART_SHA256=7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706eb
 # the services of the database layout (infra/postgres/init/01-service-databases.sh); the role of each is <name>_svc
 SERVICES="identity filing document submission audit notification admin practice work conversation compliance billing insights engine"
 MODE="${1:-all}"
-case "$MODE" in all | --secrets-only | --ours-only) ;; *) echo "usage: vm-k8s-cnpg.sh [--secrets-only|--ours-only]" >&2; exit 2 ;; esac
+case "$MODE" in all | --secrets-only | --ours-only) ;; *)
+  echo "usage: vm-k8s-cnpg.sh [--secrets-only|--ours-only]" >&2
+  exit 2
+  ;;
+esac
 TMP="$(mktemp -d)"
 chmod 700 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
@@ -39,14 +43,20 @@ secret_value() { # namespace secret key -> value on stdout, empty when missing
 }
 
 make_secrets() {
-  kubectl get ns "$DATA_NS" >/dev/null 2>&1 || { echo "namespace $DATA_NS is missing: run pnpm vm vm-k8s-env-secrets.sh prod first" >&2; exit 1; }
+  kubectl get ns "$DATA_NS" >/dev/null 2>&1 || {
+    echo "namespace $DATA_NS is missing: run pnpm vm vm-k8s-env-secrets.sh prod first" >&2
+    exit 1
+  }
   # the services read SERVICE_DB_PASSWORD from the Secret data-credentials of their namespace: the role passwords are the same
   # value, so the services need no change when they switch to the new cluster
   secret_value "$APP_NS" data-credentials SERVICE_DB_PASSWORD >"$TMP/dbpass"
   secret_value "$DATA_NS" data-credentials S3_ACCESS_KEY >"$TMP/s3key"
   secret_value "$DATA_NS" data-credentials S3_SECRET_KEY >"$TMP/s3secret"
   for f in dbpass s3key s3secret; do
-    [ -s "$TMP/$f" ] || { echo "no $f in data-credentials ($APP_NS or $DATA_NS): run pnpm vm vm-k8s-env-secrets.sh prod first" >&2; exit 1; }
+    [ -s "$TMP/$f" ] || {
+      echo "no $f in data-credentials ($APP_NS or $DATA_NS): run pnpm vm vm-k8s-env-secrets.sh prod first" >&2
+      exit 1
+    }
   done
   for svc in $SERVICES; do
     printf '%s' "${svc}_svc" >"$TMP/user"
@@ -69,7 +79,10 @@ if [ "$MODE" = all ]; then
     echo "not enough disk space on C: for the CloudNativePG images, stopping" >&2
     exit 1
   fi
-  kubectl get crd certificates.cert-manager.io >/dev/null 2>&1 || { echo "cert-manager is not installed (the plugin needs it)" >&2; exit 1; }
+  kubectl get crd certificates.cert-manager.io >/dev/null 2>&1 || {
+    echo "cert-manager is not installed (the plugin needs it)" >&2
+    exit 1
+  }
   if ! command -v helm >/dev/null 2>&1; then
     curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
     echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -

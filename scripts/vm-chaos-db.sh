@@ -20,23 +20,35 @@ STATE="$REPO/packages/e2e/chaos-results/state"
 mkdir -p "$STATE"
 
 case "$NS" in
-  taxfiller-data|taxfiller-dev-data) ;;
-  *) echo "refused: namespace $NS is not a chaos target (taxfiller-data, taxfiller-dev-data)" >&2; exit 2 ;;
+taxfiller-data | taxfiller-dev-data) ;;
+*)
+  echo "refused: namespace $NS is not a chaos target (taxfiller-data, taxfiller-dev-data)" >&2
+  exit 2
+  ;;
 esac
-[[ "$DELAY" =~ ^[0-9]{1,5}$ ]] || { echo "CHAOS_DB_DELAY_MS must be a number of milliseconds" >&2; exit 2; }
+[[ "$DELAY" =~ ^[0-9]{1,5}$ ]] || {
+  echo "CHAOS_DB_DELAY_MS must be a number of milliseconds" >&2
+  exit 2
+}
 
 say() { echo "$(date -u +%FT%TZ) chaos-db: $*"; }
 
 need() {
-  command -v "$1" > /dev/null 2>&1 || { say "missing tool on this host: $1 ($2)"; exit 3; }
+  command -v "$1" >/dev/null 2>&1 || {
+    say "missing tool on this host: $1 ($2)"
+    exit 3
+  }
 }
 
 preflight() {
   need tc "apt install iproute2"
   need nsenter "util-linux"
   need kubectl "k3s"
-  sudo -n true 2> /dev/null || { say "passwordless sudo is needed"; exit 3; }
-  if ! sudo modprobe sch_netem 2> /dev/null && ! grep -qs sch_netem /proc/modules /lib/modules/"$(uname -r)"/modules.builtin; then
+  sudo -n true 2>/dev/null || {
+    say "passwordless sudo is needed"
+    exit 3
+  }
+  if ! sudo modprobe sch_netem 2>/dev/null && ! grep -qs sch_netem /proc/modules /lib/modules/"$(uname -r)"/modules.builtin; then
     say "kernel module sch_netem is not available (the WSL kernel may lack it); use the service and worker faults only"
     exit 3
   fi
@@ -48,37 +60,54 @@ pod_pid() {
   local cid pid
   cid="$(kubectl -n "$NS" get pod "$POD" -o jsonpath='{.status.containerStatuses[0].containerID}')" || return 1
   cid="${cid#containerd://}"
-  [ -n "$cid" ] || { say "pod $POD has no running container"; return 1; }
+  [ -n "$cid" ] || {
+    say "pod $POD has no running container"
+    return 1
+  }
   pid="$(crictl inspect --output go-template --template '{{.info.pid}}' "$cid")"
-  [[ "$pid" =~ ^[0-9]+$ ]] || { say "no process id for container of $POD"; return 1; }
+  [[ "$pid" =~ ^[0-9]+$ ]] || {
+    say "no process id for container of $POD"
+    return 1
+  }
   echo "$pid"
 }
 
-inpod() { local pid; pid="$(pod_pid)"; sudo nsenter -t "$pid" -n "$@"; }
+inpod() {
+  local pid
+  pid="$(pod_pid)"
+  sudo nsenter -t "$pid" -n "$@"
+}
 
 apply() {
   preflight
   case "$1" in
-    slow) inpod tc qdisc replace dev eth0 root netem delay "${DELAY}ms" ;;
-    stall) inpod tc qdisc replace dev eth0 root netem loss 100% ;;
+  slow) inpod tc qdisc replace dev eth0 root netem delay "${DELAY}ms" ;;
+  stall) inpod tc qdisc replace dev eth0 root netem loss 100% ;;
   esac
-  echo "$1" > "$STATE/db.netem"
+  echo "$1" >"$STATE/db.netem"
   say "$POD: $1 injected (delay setting ${DELAY} ms, used by slow only)"
 }
 
 restore() {
   # a restarted pod has a fresh namespace without the qdisc, so a failing delete is not an error
-  if command -v tc > /dev/null 2>&1 && [ -f "$STATE/db.netem" ]; then
-    inpod tc qdisc del dev eth0 root 2> /dev/null || true
+  if command -v tc >/dev/null 2>&1 && [ -f "$STATE/db.netem" ]; then
+    inpod tc qdisc del dev eth0 root 2>/dev/null || true
   fi
   rm -f "$STATE/db.netem"
   say "$POD: network back to normal"
 }
 
 case "${1:-}" in
-  slow|stall) apply "$1" ;;
-  restore) restore ;;
-  status) inpod tc qdisc show dev eth0 ;;
-  check) preflight; pod_pid > /dev/null; say "this host can inject latency into $POD" ;;
-  *) echo "usage: vm-chaos-db.sh slow|stall|restore|status|check" >&2; exit 2 ;;
+slow | stall) apply "$1" ;;
+restore) restore ;;
+status) inpod tc qdisc show dev eth0 ;;
+check)
+  preflight
+  pod_pid >/dev/null
+  say "this host can inject latency into $POD"
+  ;;
+*)
+  echo "usage: vm-chaos-db.sh slow|stall|restore|status|check" >&2
+  exit 2
+  ;;
 esac

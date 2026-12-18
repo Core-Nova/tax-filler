@@ -14,9 +14,11 @@ set -euo pipefail
 SRC="${SRC:-${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 WORK="${WORK:-$HOME/build/tax-filler}"
 ALL="identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web"
-PUSH=0; PULL=0; NAMES=()
-for a in "$@"; do case "$a" in --push) PUSH=1;; --pull) PULL=1;; *) NAMES+=("$a");; esac; done
-[ ${#NAMES[@]} -eq 0 ] && NAMES=($ALL)
+PUSH=0
+PULL=0
+NAMES=()
+for a in "$@"; do case "$a" in --push) PUSH=1 ;; --pull) PULL=1 ;; *) NAMES+=("$a") ;; esac done
+[ ${#NAMES[@]} -eq 0 ] && read -ra NAMES <<<"$ALL"
 
 # Tags are taken before the copy: the copy has no .git directory.
 GIT_SHA="$(git -C "$SRC" rev-parse HEAD)"
@@ -37,18 +39,22 @@ rsync -a --delete --exclude node_modules --exclude build --exclude .gradle --exc
 cd "$WORK"
 
 dockerfile() { case "$1" in
-  bff) echo apps/bff/Dockerfile;; client) echo apps/client/Dockerfile;; admin-web) echo apps/admin/Dockerfile;;
-  admin-service|audit-service|practice-service|work-service|conversation-service|compliance-service|insights-service|billing-service) echo "services/$1/Dockerfile";;
-  document-worker-*) echo services/document-service/Dockerfile;;
-  identity-service|tax-engine|filing-service|submission-service|document-service|notification-service) echo "services/$1/Dockerfile";;
-  *) echo "unknown image: $1" >&2; return 1;; esac; }
+  bff) echo apps/bff/Dockerfile ;; client) echo apps/client/Dockerfile ;; admin-web) echo apps/admin/Dockerfile ;;
+  admin-service | audit-service | practice-service | work-service | conversation-service | compliance-service | insights-service | billing-service) echo "services/$1/Dockerfile" ;;
+  document-worker-*) echo services/document-service/Dockerfile ;;
+  identity-service | tax-engine | filing-service | submission-service | document-service | notification-service) echo "services/$1/Dockerfile" ;;
+  *)
+    echo "unknown image: $1" >&2
+    return 1
+    ;;
+  esac }
 
 export DOCKER_BUILDKIT=1
 for n in "${NAMES[@]}"; do
   f="$(dockerfile "$n")"
   args=()
   [ "$PULL" = 1 ] && args+=(--pull)
-  case "$n" in document-worker-*) args+=(--target "worker-${n#document-worker-}");; esac
+  case "$n" in document-worker-*) args+=(--target "worker-${n#document-worker-}") ;; esac
   [ "$n" = client ] && args+=(--build-arg "EXPO_PUBLIC_BFF_URL=${EXPO_PUBLIC_BFF_URL:-}")
   for t in "${TAGS[@]}"; do args+=(-t "taxfiller/$n:$t"); done
   echo "=== building taxfiller/$n (${TAGS[*]})"

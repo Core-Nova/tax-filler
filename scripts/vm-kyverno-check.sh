@@ -18,7 +18,7 @@ declare -A TARGETS=(
   [dev]=deploy/k8s/overlays/dev
   [staging]=deploy/k8s/overlays/staging
   [prod]=deploy/k8s/overlays/prod
-  [local-vm]=deploy/k8s/overlays/local-vm
+  [local - vm]=deploy/k8s/overlays/local-vm
   [gitea]=deploy/platform/gitea
   [headlamp]=deploy/platform/headlamp
 )

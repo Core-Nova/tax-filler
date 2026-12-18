@@ -23,13 +23,14 @@ rand() { openssl rand -hex 16; }
 user_exists() { kubectl -n gitea exec "$(pod)" -- gitea admin user list 2>/dev/null | awk 'NR>1{print $2}' | grep -qx "$1"; }
 
 if [ ! -f "$G/admin.env" ]; then
-  printf 'GITEA_ADMIN_USER=taxfiller-admin\nGITEA_ADMIN_PASSWORD=%s\n' "$(rand)" > "$G/admin.env"
+  printf 'GITEA_ADMIN_USER=taxfiller-admin\nGITEA_ADMIN_PASSWORD=%s\n' "$(rand)" >"$G/admin.env"
 fi
 if [ ! -f "$G/argocd-reader.env" ]; then
-  printf 'GITEA_READER_USER=argocd\nGITEA_READER_PASSWORD=%s\n' "$(rand)" > "$G/argocd-reader.env"
+  printf 'GITEA_READER_USER=argocd\nGITEA_READER_PASSWORD=%s\n' "$(rand)" >"$G/argocd-reader.env"
 fi
 # shellcheck disable=SC1091
-. "$G/admin.env"; . "$G/argocd-reader.env"
+. "$G/admin.env"
+. "$G/argocd-reader.env"
 
 if ! user_exists "$GITEA_ADMIN_USER"; then
   kubectl -n gitea exec "$(pod)" -- gitea admin user create --admin --username "$GITEA_ADMIN_USER" \

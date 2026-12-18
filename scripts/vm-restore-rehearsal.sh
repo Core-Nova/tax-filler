@@ -29,19 +29,37 @@ RC=0
 
 usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 log() { printf '[y10] %s\n' "$*"; }
-die() { printf '[y10] FAIL: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf '[y10] FAIL: %s\n' "$*" >&2
+  exit 1
+}
 now_ms() { date +%s%3N; }
 secs() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", (b - a) / 1000 }'; }
 
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
-      --rows) ROWS="${2:?--rows needs a number}"; shift 2 ;;
-      --archive-timeout) ARCHIVE_TIMEOUT="${2:?--archive-timeout needs seconds}"; shift 2 ;;
-      --image) IMAGE="${2:?--image needs a name}"; shift 2 ;;
-      --keep) KEEP=1; shift ;;
-      -h | --help) usage; exit 0 ;;
-      *) die "unknown argument $1 (see --help)" ;;
+    --rows)
+      ROWS="${2:?--rows needs a number}"
+      shift 2
+      ;;
+    --archive-timeout)
+      ARCHIVE_TIMEOUT="${2:?--archive-timeout needs seconds}"
+      shift 2
+      ;;
+    --image)
+      IMAGE="${2:?--image needs a name}"
+      shift 2
+      ;;
+    --keep)
+      KEEP=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *) die "unknown argument $1 (see --help)" ;;
     esac
   done
   [[ "$ROWS" =~ ^[0-9]+$ ]] && [ "$ROWS" -ge 10 ] || die "--rows must be a number >= 10"
@@ -213,8 +231,8 @@ report() {
   echo "image                      $IMAGE"
   echo "marker rows (base)         $ROWS"
   echo "base backup                $(secs "${T[bb0]}" "${T[bb1]}") s"
-  echo "restore to end of archive  ${T[restore-full]} s (RTO measured: empty volume to promoted and queryable)"
-  echo "restore to target time     ${T[restore-pitr]} s (target $TARGET_TIME)"
+  echo "restore to end of archive  ${T[restore - full]} s (RTO measured: empty volume to promoted and queryable)"
+  echo "restore to target time     ${T[restore - pitr]} s (target $TARGET_TIME)"
   echo "observed RPO window        ${T[rpo]} s (last commit to archived WAL, archive_timeout ${ARCHIVE_TIMEOUT}s)"
 }
 

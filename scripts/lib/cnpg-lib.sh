@@ -10,7 +10,10 @@ OLD_POD="${OLD_POD:-postgres-0}"
 # the services of the layout (infra/postgres/init/01-service-databases.sh); database <name>, role <name>_svc
 SERVICES="identity filing document submission audit notification admin practice work conversation compliance billing insights engine"
 
-die() { echo "$*" >&2; exit 1; }
+die() {
+  echo "$*" >&2
+  exit 1
+}
 
 # pod of the current primary of cluster $1 (default: $CLUSTER)
 primary_pod() {
