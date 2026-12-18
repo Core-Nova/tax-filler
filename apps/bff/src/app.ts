@@ -48,6 +48,8 @@ import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerPublicBrandingRoute } from './routes/portalBranding.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
+import { registerLegalRoutes } from './routes/legal.js';
+import type { LegalService } from './services/legal.js';
 import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
 import { registerSecurityHeaders } from './securityHeaders.js';
 import { registerClientVersionCheck } from './clientVersion.js';
@@ -103,6 +105,8 @@ export interface Deps {
   jurisdictions?: JurisdictionsService;
   /** The country wording of a pack's screens (CY18); when absent `/api/v1/jurisdictions/:country/:year/ui` does not exist. */
   packUi?: PackUiService;
+  /** The public legal texts (V08); when absent `/api/v1/legal` does not exist. */
+  legal?: LegalService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
@@ -372,6 +376,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
   if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
+  if (deps.legal) registerLegalRoutes(app, deps.legal);
   if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);
   if (deps.account) {
     registerAccountRoutes(app, {

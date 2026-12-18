@@ -48,7 +48,8 @@ export function ConsentGate() {
   }, [enabled, userId, api]);
 
   useEffect(() => {
-    if (required && ready && pathname !== UPDATED_TERMS_PATH)
+    // the legal texts stay readable here: that is what the person is asked to accept
+    if (required && ready && pathname !== UPDATED_TERMS_PATH && !pathname.startsWith('/legal/'))
       router.replace(UPDATED_TERMS_PATH as Href);
   }, [required, ready, pathname, router]);
   return null;

@@ -32,6 +32,8 @@ import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
 import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
+import { HttpLegalClient } from './clients/legal.js';
+import { LegalService } from './services/legal.js';
 import { HttpJurisdictionsClient } from './clients/jurisdictions.js';
 import { HttpPackUiClient } from './clients/packUi.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
@@ -273,6 +275,7 @@ const app = await buildApp({
     config.JURISDICTIONS_TTL_SECONDS * 1000,
   ),
   packUi: new PackUiService(new HttpPackUiClient(config.TAX_ENGINE_URL)),
+  legal: new LegalService(new HttpLegalClient(config.IDENTITY_INTERNAL_URL)),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,
     windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,

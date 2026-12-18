@@ -52,6 +52,7 @@ export type EditTarget = Schemas['EditTarget'];
 export type Case = Schemas['Case'];
 /** The jurisdictions a person may start a return in, and the default (`GET /api/v1/jurisdictions`, CY17). */
 export type Jurisdictions = Schemas['Jurisdictions'];
+export type LegalDocument = Schemas['LegalDocument'];
 export type PackUi = Schemas['PackUi'];
 /** One served pack of that list: country, tax year, status, currency and languages. */
 export type PackJurisdiction = Schemas['PackJurisdiction'];

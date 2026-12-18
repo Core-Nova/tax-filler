@@ -282,6 +282,14 @@ route is `POST /api/v1/calendar/rsvp`: the signed token from the mailed accept o
 no CSRF token (listed in `ANONYMOUS_POSTS` and the CSRF test), no token upstream, rate limited per address (30 per 5
 minutes). Tests: `test/firmCalendar.test.ts`.
 
+## Legal texts (V08)
+
+`GET /api/v1/legal` and `GET /api/v1/legal/{document}?lang=bg|en` (`routes/legal.ts`, `services/legal.ts`, `clients/legal.ts`):
+public, no session, no token. Relays identity's V05 endpoints (`IDENTITY_INTERNAL_URL`), wraps the Markdown in JSON
+(`document`, `language`, `version`, `effective`, `markdown`) and passes the ETag on. The service asks identity with the ETag it
+holds, keeps the last good text per document and language (at most 64), answers 304 to a matching `If-None-Match`, and serves the
+kept text when identity is down (502 only if it never had one). Test `test/legal.test.ts`.
+
 ## Account and privacy routes (M13, M14)
 
 `POST /api/v1/auth/logout` ends identity's session of that sign-in too (`AccountService.endSignIn`, by the `sid` the callback

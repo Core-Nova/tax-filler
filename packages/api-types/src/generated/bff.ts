@@ -44,6 +44,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The legal documents in force and their versions (V08, public)
+         * @description Public: no session. Passes identity-service's `GET /v1/legal` (V05) unchanged: every document with the version in
+         *     force, the date it is in force from (null while a draft) and its languages. `Cache-Control: public, max-age=300`.
+         */
+        get: operations["listLegalDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One legal document in force as Markdown with its version and date (V08, public)
+         * @description Public: no session, no CSRF token. Relays identity-service's `GET /v1/legal/{document}` (V05) and wraps the
+         *     Markdown in JSON so the version and the date travel with the text. `lang` is `bg` or `en`; without it the
+         *     text is Bulgarian. The BFF asks identity with the ETag it was given last (a 304 there is cheap), keeps the
+         *     last good text of each document and language, and answers 304 itself when the visitor's `If-None-Match` names the
+         *     current version; if identity is down the kept text is served. `ETag` is identity's
+         *     `"<document>-<lang>-<version>"`. The Markdown is text only: the client must not render raw HTML from it.
+         *     Unknown document 404 `legal_document_not_found`; unsupported `lang` 404 `legal_language_not_found`.
+         */
+        get: operations["getLegalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/estimate": {
         parameters: {
             query?: never;
@@ -3285,6 +3332,31 @@ export interface components {
             /** Format: date-time */
             usedAt?: string | null;
         };
+        LegalIndex: {
+            defaultLanguage: string;
+            documents: components["schemas"]["LegalDocumentInfo"][];
+        };
+        LegalDocumentInfo: {
+            document: string;
+            version: string;
+            /** Format: date */
+            effective?: string | null;
+            languages: string[];
+        };
+        LegalDocument: {
+            document: string;
+            /** @enum {string} */
+            language: "bg" | "en";
+            /** @description The version a consent records */
+            version: string;
+            /**
+             * Format: date
+             * @description Date the version is in force from; null while a draft
+             */
+            effective: string | null;
+            /** @description Markdown text only; never rendered as raw HTML */
+            markdown: string;
+        };
         AccountTier: {
             /** @enum {string} */
             tier: "personal" | "accountant";
@@ -5171,6 +5243,65 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    listLegalDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalIndex"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    getLegalDocument: {
+        parameters: {
+            query?: {
+                lang?: "bg" | "en";
+            };
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                document: "terms" | "privacy" | "cookies" | "accountant-terms" | "data-processing-addendum";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document */
+            200: {
+                headers: {
+                    ETag?: string;
+                    /** @description `public, max-age=300, must-revalidate` */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"];
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
         };
     };
     estimate: {

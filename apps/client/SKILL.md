@@ -188,6 +188,16 @@ acting banner handles both kinds: `custody` (grantId null) shows "Back to my wor
 (`client_not_found`, `workspace_mismatch`, `tier_required`, `permission_missing`, `not_implemented`) go through
 `errorText`; texts in `i18n/accountantWorkspaceMessages.ts`. Test `test/accountantWorkspace.test.tsx`.
 
+## Legal pages (V08)
+
+`/legal/terms`, `/legal/privacy`, `/legal/cookies` (`src/app/legal/[document].tsx`, `src/features/legal/`), readable signed out.
+The text comes from the public BFF route `GET /api/v1/legal/{document}?lang=` (identity's V05 Markdown with version and date;
+ETag, 304). `model/markdown.ts` turns the Markdown into data and `MarkdownView` into native elements: raw HTML stays text,
+and a link leads only to http(s), mailto or a sibling legal text (`linkTarget`). Version and date are shown, or "draft"
+while there is no date. "Account, Legal" is `LegalSection`; the web footer is `LegalFooter.tsx` in the root layout (the
+`.native.tsx` twin renders nothing). The consent gate does not redirect away from `/legal/*`. Texts in `i18n/legalMessages.ts`;
+test `test/legal.test.tsx`.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the API the client calls

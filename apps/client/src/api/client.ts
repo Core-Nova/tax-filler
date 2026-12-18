@@ -9,6 +9,7 @@ import type {
   Consents,
   CreateDocument,
   Jurisdictions,
+  LegalDocument,
   PackUi,
   LinkStart,
   Me as ApiMe,
@@ -147,6 +148,11 @@ export class Api {
       }
       throw e;
     }
+  }
+
+  /** A legal text in force (V08, public: works signed out); [lang] is `bg` or `en`. */
+  legalDocument(document: string, lang: 'bg' | 'en'): Promise<LegalDocument> {
+    return this.request('GET', `/api/v1/legal/${encodeURIComponent(document)}?lang=${lang}`);
   }
 
   /** The `client: true` feature flags evaluated for the caller (anonymous allowed). */

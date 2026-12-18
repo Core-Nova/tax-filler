@@ -4,6 +4,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { ExportState } from '../hooks/useDataExport';
 import type { SessionsState } from '../hooks/useSessions';
+import { LegalSection } from '../../legal/components/LegalSection';
 import { ConsentsSection, type ConsentsSectionProps } from './ConsentsSection';
 import { DeleteSection, type DeleteSectionProps } from './DeleteSection';
 import {
@@ -149,6 +150,7 @@ export function AccountView({
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />
+        <LegalSection />
         {tier ? <TierSection {...tier} /> : null}
         {onWorkspace ? (
           <SecondaryButton

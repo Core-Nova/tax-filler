@@ -87,6 +87,8 @@ tags:
     description: An accountant's workspaces, their slots and managed clients, and acting as a client's custodian (AC10)
   - name: system
     description: Health and feature flags
+  - name: legal
+    description: The legal texts in force, readable signed out (V08)
   - name: estimate
     description: The anonymous quick estimate (public, rate limited)
   - name: auth
@@ -161,6 +163,65 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/legal:
+    get:
+      tags: [legal]
+      operationId: listLegalDocuments
+      summary: The legal documents in force and their versions (V08, public)
+      description: |
+        Public: no session. Passes identity-service's `GET /v1/legal` (V05) unchanged: every document with the version in
+        force, the date it is in force from (null while a draft) and its languages. `Cache-Control: public, max-age=300`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'public: lists the legal documents in force and their versions; no account data'
+      responses:
+        '200':
+          description: The documents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalIndex' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/legal/{document}:
+    get:
+      tags: [legal]
+      operationId: getLegalDocument
+      summary: One legal document in force as Markdown with its version and date (V08, public)
+      description: |
+        Public: no session, no CSRF token. Relays identity-service's `GET /v1/legal/{document}` (V05) and wraps the
+        Markdown in JSON so the version and the date travel with the text. `lang` is `bg` or `en`; without it the
+        text is Bulgarian. The BFF asks identity with the ETag it was given last (a 304 there is cheap), keeps the
+        last good text of each document and language, and answers 304 itself when the visitor's `If-None-Match` names the
+        current version; if identity is down the kept text is served. `ETag` is identity's
+        `"<document>-<lang>-<version>"`. The Markdown is text only: the client must not render raw HTML from it.
+        Unknown document 404 `legal_document_not_found`; unsupported `lang` 404 `legal_language_not_found`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'public: the text of a legal document in force, the same for everyone; no account data'
+      parameters:
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, enum: [terms, privacy, cookies, accountant-terms, data-processing-addendum] }
+        - name: lang
+          in: query
+          required: false
+          schema: { type: string, enum: [bg, en] }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: The document
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string }, description: '`public, max-age=300, must-revalidate`' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalDocument' }
+        '304': { description: Not modified }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/estimate:
     post:
       tags: [estimate]
@@ -4958,6 +5019,33 @@ components:
         expiresAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         usedAt: { type: [string, 'null'], format: date-time }
+    LegalIndex:
+      type: object
+      required: [defaultLanguage, documents]
+      properties:
+        defaultLanguage: { type: string }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/LegalDocumentInfo' }
+    LegalDocumentInfo:
+      type: object
+      required: [document, version, languages]
+      properties:
+        document: { type: string }
+        version: { type: string }
+        effective: { type: [string, 'null'], format: date }
+        languages:
+          type: array
+          items: { type: string }
+    LegalDocument:
+      type: object
+      required: [document, language, version, effective, markdown]
+      properties:
+        document: { type: string }
+        language: { type: string, enum: [bg, en] }
+        version: { type: string, description: The version a consent records }
+        effective: { type: [string, 'null'], format: date, description: Date the version is in force from; null while a draft }
+        markdown: { type: string, description: 'Markdown text only; never rendered as raw HTML' }
     AccountTier:
       type: object
       required: [tier, request, canDowngrade, downgradeBlockedBy]

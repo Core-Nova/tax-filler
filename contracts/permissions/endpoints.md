@@ -211,6 +211,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/api/v1/flags` | none (client flag values; the same for everyone in a segment, no stored user data) | not compared |
+| GET | `/api/v1/legal` | none (public: lists the legal documents in force and their versions; no account data) | not compared |
+| GET | `/api/v1/legal/{document}` | none (public: the text of a legal document in force, the same for everyone; no account data) | not compared |
 | POST | `/api/v1/estimate` | none (anonymous: public estimate without an account; nothing stored) | not compared |
 | GET | `/api/v1/home` | `case.read` | not compared |
 | GET | `/api/v1/auth/login` | none (anonymous: starts the sign-in redirect) | not compared |
