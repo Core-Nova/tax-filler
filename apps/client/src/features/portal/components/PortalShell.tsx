@@ -1,17 +1,20 @@
 import { Redirect, Tabs } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { MainLandmark, SkipToMain } from '../../../components/SkipToMain';
 import { PrimaryButton, Screen } from '../../../components/ui';
-import { useColors } from '../../../providers';
+import { usePlatform } from '../../../platform';
+import { useAuth, useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
 import { tabBarOptions } from '../../../components/tabBarOptions';
 import { hiddenTabOptions } from '../../firm/components/hiddenTab';
 import { useCopy } from '../../firm/hooks/useCopy';
+import { FirmLiveProvider } from '../../firm/hooks/FirmLive';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { PortalProvider, useHttpPortalApi } from '../hooks/PortalProvider';
 import { useBranding } from '../hooks/useBranding';
 import { usePortalAccess } from '../hooks/usePortalAccess';
+import { usePortalUnread } from '../hooks/usePortalUnread';
 import type { PortalApi } from '../api/portalApi';
 import { PortalHeader } from './PortalHeader';
 
@@ -31,10 +34,19 @@ function PortalTabs() {
   const colors = useColors();
   const copyOf = useCopy();
   const { width } = useWindowDimensions();
+  const unread = usePortalUnread();
   return (
     <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}>
       {TABS.map((tab) => (
-        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={
+            tab.name === 'messages' && unread > 0
+              ? { title: copyOf(tab.title), tabBarBadge: unread }
+              : { title: copyOf(tab.title) }
+          }
+        />
       ))}
       {HIDDEN_TABS.map(([name, title]) => (
         <Tabs.Screen key={name} name={name} options={hiddenTabOptions(copyOf(title))} />
@@ -53,14 +65,31 @@ function WithEntities({ api }: { api: PortalApi }) {
   if (state.status === 'loading') return <Spinner />;
   return (
     <PortalProvider api={api} entities={state.status === 'ready' ? state.data : []}>
-      <View style={{ flex: 1 }}>
-        <SkipToMain />
-        <PortalHeader branding={branding} />
-        <MainLandmark>
-          <PortalTabs />
-        </MainLandmark>
-      </View>
+      <PortalLive api={api}>
+        <View style={{ flex: 1 }}>
+          <SkipToMain />
+          <PortalHeader branding={branding} />
+          <MainLandmark>
+            <PortalTabs />
+          </MainLandmark>
+        </View>
+      </PortalLive>
     </PortalProvider>
+  );
+}
+
+/** AF15: the portal's chat events (`GET /api/portal/v1/events`) while signed in; the phone polls instead. */
+function PortalLive({ api, children }: { api: PortalApi; children: ReactNode }) {
+  const auth = useAuth();
+  const { liveEvents } = usePlatform();
+  return (
+    <FirmLiveProvider
+      source={liveEvents}
+      url={api.eventsUrl()}
+      active={auth.state.status === 'signedIn'}
+    >
+      {children}
+    </FirmLiveProvider>
   );
 }
 

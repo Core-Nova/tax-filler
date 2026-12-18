@@ -564,6 +564,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/clients/{id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The member's unread count in a client's chat and when the client last read it (AF15)
+         * @description conversation-service `GET /v1/chat/state?client=` with the member's own token (flag `firm.live_chat`: off, 404).
+         *     `unread` counts the client's messages after the member's own read marker; `readByOtherAt` is when any portal
+         *     contact of the client last read the chat ("seen"). The messages are the `messages` records (`?client=`), sent with
+         *     `POST /api/firm/v1/messages`; the event stream sends `chat.changed` with the thread id when the chat changes.
+         */
+        get: operations["firmChatState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/clients/{id}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a client's chat read for the member (AF15)
+         * @description conversation-service `POST /v1/chat/read?client=` with the member's own token (flag `firm.live_chat`: off, 404): the
+         *     member's read marker moves to now and the client's portal sees "seen". Safe to repeat.
+         */
+        post: operations["firmMarkChatRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/entities/{id}/filing-authority": {
         parameters: {
             query?: never;
@@ -2427,6 +2471,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/v1/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contact's unread count in the chat and when the firm last read it (AF15)
+         * @description conversation-service `GET /v1/chat/state?client=` with the contact's token (flag `firm.live_chat`: off, 404 and the
+         *     app shows the chat without counts). `unread` counts the firm's messages after the contact's own read marker;
+         *     `readByOtherAt` is when a member last read the chat ("seen"). Ids, a count and times only.
+         */
+        get: operations["portalChatState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the chat read for the contact (AF15)
+         * @description conversation-service `POST /v1/chat/read?client=` with the contact's token (flag `firm.live_chat`: off, 404): the
+         *     contact's read marker moves to now and the firm sees "seen". Safe to repeat.
+         */
+        post: operations["portalMarkChatRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server-sent chat events for the portal (AF15) */
+        get: operations["portalEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal/v1/away": {
         parameters: {
             query?: never;
@@ -3784,6 +3888,23 @@ export interface components {
             comment?: string;
             /** Format: date-time */
             changeableUntil?: string;
+        };
+        /** @description The caller's view of a client's chat (AF15): ids, a count and times only. */
+        ChatState: {
+            /**
+             * Format: uuid
+             * @description The client's open chat thread; null before the first message
+             */
+            threadId: string | null;
+            /** @description The other side's messages after the caller's own read marker */
+            unread: number;
+            /**
+             * Format: date-time
+             * @description When the other side last read the chat
+             */
+            readByOtherAt: string | null;
+            /** Format: date-time */
+            lastMessageAt: string | null;
         };
         PortalAway: {
             away: boolean;
@@ -5278,6 +5399,64 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    firmChatState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's view of the chat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatState"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmMarkChatRead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's view of the chat after the marker moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatState"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     firmFilingAuthority: {
         parameters: {
             query?: {
@@ -5351,7 +5530,8 @@ export interface operations {
             /**
              * @description `text/event-stream`. Each event is `id: <id>` and `data: {"type":"job.changed","id":"<record id>"}`: the type
              *     and the record id only, never content; the client re-reads what it shows. An event reaches only members of the
-             *     same firm who may see the record's client (asked of practice-service). A comment line `:hb` is sent as a
+             *     same firm who may see the record's client (asked of practice-service). AF15: a client's chat that changed (a
+             *     message from either side, a read marker that moved) is `chat.changed` with the thread id. A comment line `:hb` is sent as a
              *     heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
              *     member is deactivated; the client reconnects with `Last-Event-ID`.
              */
@@ -9379,6 +9559,99 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalChatState: {
+        parameters: {
+            query?: {
+                /** @description Client group (required when the contact has several) */
+                client?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contact's view of the chat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalMarkChatRead: {
+        parameters: {
+            query?: {
+                /** @description Client group (required when the contact has several) */
+                client?: string;
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contact's view of the chat after the marker moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `id` of the last event the client received; the events after it that the BFF still holds (5 minutes) are sent first */
+                "Last-Event-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description `text/event-stream`. Each event is `id: <id>` and `data: {"type":"chat.changed","id":"<thread id>"}`: the chat of
+             *     one of the contact's client groups changed (a message from either side, or the firm read it); the app re-reads the
+             *     chat and its state. Never content. A comment line `:hb` every 25 s; the stream ends when the access token expires
+             *     and the app reconnects with `Last-Event-ID`.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     portalAway: {

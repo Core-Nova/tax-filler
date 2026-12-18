@@ -88,3 +88,8 @@ spec:
               pathType: Exact,
               backend: { service: { name: kong, port: { number: 8000 } } },
             }
+          - {
+              path: /api/portal/v1/events,
+              pathType: Exact,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }

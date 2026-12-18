@@ -342,7 +342,7 @@ services:
     write_timeout: 60000
     routes:
       - name: bff-events-bearer
-        paths: ['~/api/firm/v1/events$']
+        paths: ['~/api/(firm|portal)/v1/events$']
         regex_priority: 10
         headers:
           authorization: ['~*^Bearer\s+.+']
@@ -451,7 +451,7 @@ services:
                   end
                   return refuse('audience')
       - name: bff-events
-        paths: ['~/api/firm/v1/events$']
+        paths: ['~/api/(firm|portal)/v1/events$']
         regex_priority: 10
         strip_path: false
         response_buffering: false

@@ -524,6 +524,18 @@ channels:
       A message arrived: inbound e-mail (channel `email`) or a portal contact's chat message (channel `chat`); ids and channel only, never its text; `clientId` only once the thread is filed. Published by conversation-service through its outbox (AX08). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationMessageReceived' }
+  conversationMessageSent:
+    address: conversation.message.sent.v1
+    description: |
+      A member wrote in a client group's chat (AF15, flag `firm.live_chat`); ids and the channel only, never the text. Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationMessageSent' }
+  conversationChatRead:
+    address: conversation.chat.read.v1
+    description: |
+      A member or a portal contact read a client group's chat up to `readAt` (AF15, flag `firm.live_chat`); `readerKind` is the side (`member` or `contact`). Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams (the other side's "seen"). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationChatRead' }
   conversationMentionCreated:
     address: conversation.mention.created.v1
     description: |
@@ -1527,6 +1539,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/conversationMessageReceived' }
     title: conversation-service publishes conversation.message.received.v1 (AX08, outbox; Nats-Msg-Id = eventId)
+  conversation-service_publishConversationMessageSent:
+    action: send
+    channel: { $ref: '#/channels/conversationMessageSent' }
+    title: conversation-service publishes conversation.message.sent.v1 (AF15, outbox; Nats-Msg-Id = eventId)
+  conversation-service_publishConversationChatRead:
+    action: send
+    channel: { $ref: '#/channels/conversationChatRead' }
+    title: conversation-service publishes conversation.chat.read.v1 (AF15, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveConversationMessageReceived:
     action: receive
     channel: { $ref: '#/channels/conversationMessageReceived' }
@@ -1718,7 +1738,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; billing-service for payment reminders and overdue invoices to the client group's portal contacts, AX10, outbox, event keys `billing.invoice.reminder` and `billing.invoice.overdue`, and to the member who issued an overdue invoice, `billing.invoice.overdue_lead`, refs `invoiceId` and `clientId`; and, AF40, the direct-debit pre-notification `billing.invoice.debit_notice` and a failed payment with a saved method `billing.invoice.payment_failed` to the portal contacts, refs `invoiceId` and `clientId`; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`, and, AF15, for a portal contact's chat message to the client group's lead, event key `conversation.client_message`, same refs; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; billing-service for payment reminders and overdue invoices to the client group's portal contacts, AX10, outbox, event keys `billing.invoice.reminder` and `billing.invoice.overdue`, and to the member who issued an overdue invoice, `billing.invoice.overdue_lead`, refs `invoiceId` and `clientId`; and, AF40, the direct-debit pre-notification `billing.invoice.debit_notice` and a failed payment with a saved method `billing.invoice.payment_failed` to the portal contacts, refs `invoiceId` and `clientId`; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -1891,6 +1911,16 @@ operations:
     action: receive
     channel: { $ref: '#/channels/conversationMessageReceived' }
     title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveConversationMessageSent:
+    action: receive
+    channel: { $ref: '#/channels/conversationMessageSent' }
+    title: the BFF's firm and portal event streams (AF15; core subscription per replica, new messages only, nothing acknowledged; only the type and the thread id leave the BFF)
+    x-consumer: core
+  bff_receiveConversationChatRead:
+    action: receive
+    channel: { $ref: '#/channels/conversationChatRead' }
+    title: the BFF's firm and portal event streams (AF15; core subscription per replica, new messages only, nothing acknowledged; only the type and the thread id leave the BFF)
     x-consumer: core
   bff_receiveComplianceAmlSubmitted:
     action: receive
@@ -2237,6 +2267,16 @@ components:
       name: conversation.message.received.v1
       summary: "A message arrived: inbound e-mail (channel `email`) or a portal contact's chat message (channel `chat`); ids and channel only, never its text; `clientId` only once the thread is filed. Published by conversation-service through its outbox (AX08)."
       payload: { $ref: '#/components/schemas/ConversationMessageReceived' }
+    ConversationMessageSent:
+      x-schema-version: 1
+      name: conversation.message.sent.v1
+      summary: "A member wrote in a client group's chat (AF15, flag `firm.live_chat`); ids and the channel only, never the text. Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams."
+      payload: { $ref: '#/components/schemas/ConversationMessageSent' }
+    ConversationChatRead:
+      x-schema-version: 1
+      name: conversation.chat.read.v1
+      summary: "A member or a portal contact read a client group's chat up to `readAt` (AF15, flag `firm.live_chat`); `readerKind` is the side (`member` or `contact`). Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams (the other side's \"seen\")."
+      payload: { $ref: '#/components/schemas/ConversationChatRead' }
     ConversationMentionCreated:
       x-schema-version: 1
       name: conversation.mention.created.v1
@@ -3205,6 +3245,34 @@ components:
         threadId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
+    ConversationMessageSent:
+      type: object
+      description: "A member wrote in a client group's chat (AF15, flag `firm.live_chat`); ids and the channel only, never the text. Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams."
+      required: [eventId, occurredAt, firmId, messageId, threadId, clientId, channel]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`' }
+        messageId: { type: string, format: uuid }
+        threadId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        channel: { type: string, enum: [chat], description: Channel code }
+    ConversationChatRead:
+      type: object
+      description: "A member or a portal contact read a client group's chat up to `readAt` (AF15, flag `firm.live_chat`); `readerKind` is the side (`member` or `contact`). Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams (the other side's \"seen\")."
+      required: [eventId, occurredAt, firmId, threadId, clientId, readerKind, readAt]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`' }
+        threadId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        readerKind: { type: string, enum: [member, contact], description: The side that read }
+        readAt: { type: string, format: date-time }
     ConversationMentionCreated:
       type: object
       description: "A member was mentioned. Design (AX01, not built): AX08 notifies mentions through the command `notify.requested` instead; this event is kept for insights-service."

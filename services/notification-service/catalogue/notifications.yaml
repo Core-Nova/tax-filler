@@ -135,6 +135,24 @@ notices:
         body: 'Your accounting firm wrote to you. Sign in to read the message.',
       }
 
+  # AF15 (conversation-service, flag firm.live_chat): a portal contact wrote in the client's chat; told to the client
+  # group's lead. A push without the text: who wrote and what stay in the app.
+  conversation.client_message:
+    audience: member
+    label: { bg: 'Ново съобщение от клиент', en: 'New message from a client' }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/clients/{clientId}
+    bg:
+      {
+        title: 'Ново съобщение от клиент',
+        body: 'Клиент ви писа в чата. Отворете разговора, за да го прочетете.',
+      }
+    en:
+      {
+        title: 'New message from a client',
+        body: 'A client wrote to you in the chat. Open the conversation to read it.',
+      }
+
   work.request.sent:
     audience: contact
     label: { bg: 'Искане за документи', en: 'Request for documents' }

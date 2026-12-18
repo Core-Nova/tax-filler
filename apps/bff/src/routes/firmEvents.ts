@@ -58,6 +58,38 @@ function openResponse(req: FastifyRequest, reply: FastifyReply): ServerResponse 
   return raw;
 }
 
+/** Who the stream is for, as the hub routes it: the member or contact, the firm, the token and (portal) the clients. */
+export interface StreamListener {
+  memberId: string;
+  firmId: string;
+  token: string;
+  clientIds?: readonly string[];
+}
+
+/**
+ * Serves one event stream of [hub] to [listener] until the token expires (at most 15 minutes when it names no expiry),
+ * the listener is ended by the hub or the client goes away. Resumes after `Last-Event-ID`.
+ */
+export function serveEventStream(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  deps: FirmEventDeps,
+  listener: StreamListener,
+): void {
+  const now = deps.now ?? Date.now;
+  const last = LastEventId.safeParse(req.headers['last-event-id']);
+  const expires = tokenExpiresAt(listener.token) ?? now() + MAX_OPEN_MS;
+  const openMs = Math.min(expires - now(), MAX_OPEN_MS);
+  const stream = new EventStream(openResponse(req, reply));
+  stream.start(deps.heartbeatMs ?? HEARTBEAT_MS, openMs);
+  stream.unsubscribe = deps.hub.subscribe(
+    { ...listener, send: (frame) => stream.send(frame), end: () => stream.end() },
+    last.success ? last.data : undefined,
+  );
+  req.raw.on('close', () => stream.end());
+  if (openMs <= 0) stream.end();
+}
+
 /**
  * `GET /api/firm/v1/events` (bff-firm.yaml): a server-sent event stream of `{type, id}` for the member's firm. The
  * firm gate has run. The stream ends when the access token expires (the client reconnects with `Last-Event-ID` and gets
@@ -65,27 +97,12 @@ function openResponse(req: FastifyRequest, reply: FastifyReply): ServerResponse 
  * `X-Accel-Buffering`.
  */
 export function registerFirmEventRoute(app: FastifyInstance, deps: FirmEventDeps): void {
-  const now = deps.now ?? Date.now;
-  const heartbeatMs = deps.heartbeatMs ?? HEARTBEAT_MS;
-
   app.get('/api/firm/v1/events', async (req, reply) => {
     const caller = callerOf(req);
-    const last = LastEventId.safeParse(req.headers['last-event-id']);
-    const expires = tokenExpiresAt(caller.token) ?? now() + MAX_OPEN_MS;
-    const openMs = Math.min(expires - now(), MAX_OPEN_MS);
-    const stream = new EventStream(openResponse(req, reply));
-    stream.start(heartbeatMs, openMs);
-    stream.unsubscribe = deps.hub.subscribe(
-      {
-        memberId: caller.claims.memberId,
-        firmId: caller.claims.firmId,
-        token: caller.token,
-        send: (frame) => stream.send(frame),
-        end: () => stream.end(),
-      },
-      last.success ? last.data : undefined,
-    );
-    req.raw.on('close', () => stream.end());
-    if (openMs <= 0) stream.end();
+    serveEventStream(req, reply, deps, {
+      memberId: caller.claims.memberId,
+      firmId: caller.claims.firmId,
+      token: caller.token,
+    });
   });
 }

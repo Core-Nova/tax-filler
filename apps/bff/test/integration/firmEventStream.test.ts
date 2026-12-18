@@ -3,7 +3,7 @@
 import { once } from 'node:events';
 import { request, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FirmEvent } from '../../src/models/firmEvents.js';
 import { frameOf } from '../../src/services/firmEvents.js';
 import {
@@ -11,6 +11,7 @@ import {
   FIRM,
   JOB,
   KEY,
+  MEMBER,
   OTHER_FIRM,
   cookie,
   firmApp,
@@ -38,9 +39,10 @@ async function openStream(
   ctx: FirmApp,
   headers: Record<string, string>,
   until: (text: string) => boolean,
+  path = '/api/firm/v1/events',
 ): Promise<StreamResult> {
   const port = (ctx.app.server.address() as AddressInfo).port;
-  const req = request({ port, path: '/api/firm/v1/events', headers });
+  const req = request({ port, path, headers });
   req.end();
   const [res] = (await once(req, 'response')) as [IncomingMessage];
   let text = '';
@@ -93,5 +95,42 @@ describe('GET /api/firm/v1/events', () => {
     ctx = await firmApp(jwt({ ws: FIRM, ws_roles: ['contact'] }));
     const contact = await ctx.app.inject({ url: '/api/firm/v1/events', headers: { cookie } });
     expect(contact.statusCode).toBe(404);
+  });
+});
+
+describe('GET /api/portal/v1/events (AF15)', () => {
+  let ctx: FirmApp;
+  afterEach(async () => ctx?.app.close());
+
+  it("streams chat.changed of the contact's own client group only", async () => {
+    ctx = await firmApp(jwt({ ws: FIRM, ws_roles: ['contact'] }));
+    await ctx.portalAccess.apply({
+      eventId: KEY,
+      occurredAt: '2026-12-09T09:00:00Z',
+      firmId: FIRM,
+      portalAccessId: KEY,
+      clientId: CLIENT,
+      contactId: KEY,
+      accountId: MEMBER,
+      active: true,
+      rights: [],
+      entityIds: [],
+    });
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const stream = openStream(
+      ctx,
+      { cookie },
+      (t) => t.includes('chat.changed') && t.includes(':hb'),
+      '/api/portal/v1/events',
+    );
+    await vi.waitFor(() => expect(ctx.portalHub.size).toBe(1), { timeout: 5000 });
+    const chat = event({ type: 'chat.changed', id: JOB, seq: `2-${KEY}-chat` });
+    ctx.portalHub.publish(event({ type: 'chat.changed', id: KEY, clientId: KEY, seq: `1-${KEY}` }));
+    ctx.portalHub.publish(chat);
+    const res = await stream;
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('text/event-stream; charset=utf-8');
+    expect(res.text).toContain(frameOf(chat));
+    expect(res.text).not.toContain(`"id":"${KEY}"`);
   });
 });

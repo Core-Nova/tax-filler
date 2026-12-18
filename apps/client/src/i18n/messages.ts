@@ -53,6 +53,7 @@ import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
 import { captureMessages } from './captureMessages';
 import { uploadQueueMessages } from './uploadQueueMessages';
+import { chatMessages } from './chatMessages';
 import { themeMessages } from './themeMessages';
 import { cookieConsentMessages } from './cookieConsentMessages';
 import { shortcutMessages } from './shortcutMessages';
@@ -332,6 +333,7 @@ export const messages = {
     ...workspaceMessages.bg,
     ...accountantWorkspaceMessages.bg,
     ...uploadQueueMessages.bg,
+    ...chatMessages.bg,
     ...captureMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
@@ -611,6 +613,7 @@ export const messages = {
     ...workspaceMessages.en,
     ...accountantWorkspaceMessages.en,
     ...uploadQueueMessages.en,
+    ...chatMessages.en,
     ...captureMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,

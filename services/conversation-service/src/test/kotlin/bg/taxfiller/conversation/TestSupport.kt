@@ -71,6 +71,9 @@ const val INBOX_ON = "taxfiller.conversation.flags.enabled=firm.conversation,fir
 
 /** Thread states (AF13) on as well, with the inbox tools whose first-reply hours are its response-time target. */
 const val STATES_ON = "taxfiller.conversation.flags.enabled=firm.conversation,firm.inbox_tools,firm.thread_states"
+
+/** Live chat (AF15) on as well, for the tests of its own. */
+const val LIVE_ON = "taxfiller.conversation.flags.enabled=firm.conversation,firm.live_chat"
 const val SWEEP_OFF = "taxfiller.conversation.snooze.sweep-enabled=false"
 const val SCHEDULE_OFF = "taxfiller.conversation.mail.schedule-enabled=false"
 

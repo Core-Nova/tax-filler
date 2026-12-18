@@ -351,6 +351,21 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF15): live chat in the app on web and phone. On for a firm: conversation-service keeps a read
+  # marker per participant of a client's chat (members and portal contacts), answers the unread count and the other
+  # side's "seen" time, raises conversation.message.sent.v1 and conversation.chat.read.v1 (the BFF turns them into
+  # `chat.changed` on the firm and portal event streams) and tells the client group's lead through notify.requested
+  # when a contact writes (push without the text). Read by conversation-service (CONVERSATION_FLAGS_ENABLED); the BFF and
+  # the app only pass on what it answers (off: the chat-state routes are 404 and the app shows the chat without
+  # counts, refreshing on its own). Targeting key is the firm.
+  firm.live_chat:
+    description: Live chat - read markers of both sides, unread counts and "seen", chat events for the live streams, a push to the lead
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF05): absence cover. On for a firm: work-service moves open tasks due while their assignee is away
   # to the cover (sweep) and answers the hand-back summary, conversation-service routes a client's new messages to the
   # cover, answers the client's "away" notice and sends one e-mail auto-reply per thread and absence; the BFF and the

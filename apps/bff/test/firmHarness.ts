@@ -8,7 +8,9 @@ import { FirmAccountService } from '../src/services/firmAccount.js';
 import { FirmScreenService } from '../src/services/firmScreens.js';
 import { RecordProxy } from '../src/services/records.js';
 import { MemoryPortalAccessStore } from '../src/clients/portalAccessStore.js';
-import { ClientAccessCheck } from '../src/services/eventAccess.js';
+import { CHAT_EVENT_SUBJECTS, chatEventsOf } from '../src/models/firmEvents.js';
+import { ChatStateService } from '../src/services/chatState.js';
+import { ClientAccessCheck, PortalChatAccess } from '../src/services/eventAccess.js';
 import { FirmEventHub } from '../src/services/firmEvents.js';
 import { PortalService } from '../src/services/portal.js';
 import { MemorySessionStore } from '../src/session.js';
@@ -114,6 +116,8 @@ export interface FirmApp {
   /** The portal access projection (empty: no portal contact gets in). */
   portalAccess: MemoryPortalAccessStore;
   hub: FirmEventHub;
+  /** AF15: the portal's chat stream hub. */
+  portalHub: FirmEventHub;
 }
 
 export const FILE_KEY = '4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c';
@@ -144,6 +148,13 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
     bufferMs: 300_000,
     now,
   });
+  const portalHub = new FirmEventHub(new PortalChatAccess(), {
+    bufferSize: 200,
+    bufferMs: 300_000,
+    now,
+    subjects: CHAT_EVENT_SUBJECTS,
+    eventsOf: chatEventsOf,
+  });
   const app = await buildApp({
     config,
     store,
@@ -164,6 +175,10 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
       now,
       newKey: () => FILE_KEY,
     }),
+    portalLive: {
+      chat: new ChatStateService(upstream, timeoutMs),
+      events: { hub: portalHub, heartbeatMs: 50, now },
+    },
   });
-  return { app, upstream, store, portalAccess, hub };
+  return { app, upstream, store, portalAccess, hub, portalHub };
 }

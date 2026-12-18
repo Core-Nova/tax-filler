@@ -13,6 +13,7 @@ import { Appearance, Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
 import { createQueryClient } from './api/query/queryClient';
 import { jurisdictionsQuery } from './features/home/api/homeQueries';
+import { getChatOutbox } from './features/chat/api/chatOutboxInstance';
 import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
 import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
@@ -156,6 +157,7 @@ async function endSession(
   if (native) await native.signOut();
   else await api.signOut();
   await getAnswerQueue().clear(); // tax data must not stay on a shared device
+  await getChatOutbox().clear(); // nor chat messages not yet sent (AF15)
   queries.clear(); // nor what the queries kept in memory
 }
 

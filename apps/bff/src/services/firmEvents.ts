@@ -1,6 +1,6 @@
 import {
   compareSeq,
-  firmEventOf,
+  firmEventsOf,
   FIRM_EVENT_SUBJECTS,
   type FirmEvent,
   type FirmEventBus,
@@ -27,6 +27,10 @@ export interface FirmEventHubOptions {
   /** How long they are kept (5 minutes). */
   bufferMs: number;
   now?: () => number;
+  /** The subjects read from the bus (default: every firm event subject). */
+  subjects?: string[];
+  /** The stream events of one message (default: the record event and, for chat, `chat.changed`). */
+  eventsOf?: (subject: string, payload: unknown, receivedAt: number) => FirmEvent[];
 }
 
 /** The SSE frame of an event: its `id` and `{type, id}`, nothing else. */
@@ -53,9 +57,9 @@ export class FirmEventHub {
 
   /** Starts reading the firm event streams of the bus. */
   async listen(bus: FirmEventBus): Promise<void> {
-    await bus.subscribe(FIRM_EVENT_SUBJECTS, (subject, payload) => {
-      const event = firmEventOf(subject, payload, this.now());
-      if (event) this.publish(event);
+    const eventsOf = this.options.eventsOf ?? firmEventsOf;
+    await bus.subscribe(this.options.subjects ?? FIRM_EVENT_SUBJECTS, (subject, payload) => {
+      for (const event of eventsOf(subject, payload, this.now())) this.publish(event);
     });
   }
 

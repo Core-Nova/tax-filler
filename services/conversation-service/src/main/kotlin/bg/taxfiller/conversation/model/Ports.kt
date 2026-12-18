@@ -43,6 +43,9 @@ fun interface FeatureFlags {
 
         /** Firm e-mail in and out (AF14): firm address and custom domain, raw inbound mail, attachments filed, threaded replies. */
         const val MAIL = "firm.mail"
+
+        /** Live chat (AF15): read markers of both sides, the live chat events, a push to the lead when a client writes. */
+        const val LIVE_CHAT = "firm.live_chat"
     }
 }
 

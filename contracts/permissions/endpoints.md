@@ -76,6 +76,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/calendar/meetings/{id}/response` | `job.read` | not compared |
 | GET | `/api/firm/v1/search` | `firm.read`; insights-service filters every hit by firm and the client_access projection. | not compared |
 | GET | `/api/firm/v1/clients/{id}/overview` | `client.read` | not compared |
+| GET | `/api/firm/v1/clients/{id}/chat` | `mail.read`; conversation-service decides (`mail.read` on the client; a restricted client is its 404); the BFF forwards the token and relays problems unchanged. | not compared |
+| POST | `/api/firm/v1/clients/{id}/chat/read` | `mail.read`; conversation-service decides (`mail.read` on the client); the BFF forwards the token and relays problems unchanged. | not compared |
 | GET | `/api/firm/v1/entities/{id}/filing-authority` | `client.read` | not compared |
 | GET | `/api/firm/v1/clients/{id}/rail` | `client.read` | not compared |
 | GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
@@ -197,6 +199,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/api/portal/v1/payment-methods/{id}` | `portal.pay` | not compared |
 | GET | `/api/portal/v1/messages` | `portal.read` | not compared |
 | POST | `/api/portal/v1/messages` | `portal.message` | not compared |
+| GET | `/api/portal/v1/chat` | `portal.read` | not compared |
+| POST | `/api/portal/v1/chat/read` | `portal.read` | not compared |
+| GET | `/api/portal/v1/events` | `portal.read`; Only `chat.changed` of the client groups the contact has an active portal access to (read when the stream opens); the stream is cut off when the token expires. | not compared |
 | GET | `/api/portal/v1/away` | `portal.read` | not compared |
 | GET | `/api/portal/v1/feedback/prompt` | `portal.read` | not compared |
 | PUT | `/api/portal/v1/feedback/{id}` | `portal.message` | not compared |
@@ -501,6 +506,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/comments/{id}` | `comment.write` | @Requires |
 | GET | `/v1/feedback/prompt` | `portal.read` | @DecidedInService |
 | GET | `/v1/away` | `mail.read`; decided in service on the client named in the query; a portal contact reads it with `portal.read` on their own client | @DecidedInService |
+| GET | `/v1/chat/state` | `mail.read`; decided in service on the client named in the query; a portal contact reads their own client's chat with `portal.read` | @DecidedInService |
+| POST | `/v1/chat/read` | `mail.read`; decided in service on the client named in the query; a portal contact marks their own client's chat with `portal.read` | @DecidedInService |
 | GET | `/v1/hand-back` | `mail.read` | @Requires |
 | PUT | `/v1/feedback/{id}` | `portal.message` | @DecidedInService |
 | POST | `/v1/inbound/raw` | none (mail relay webhook, signature checked) | @NoPermission |

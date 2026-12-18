@@ -19,6 +19,12 @@ object ConversationEvents {
     const val TRIAGE_ITEM_CHANGED = "conversation.triage.item_changed.v1"
     const val MESSAGE_RECEIVED = "conversation.message.received.v1"
 
+    /** AF15: a member wrote in a client's chat (the portal's live chat refreshes; the firm's other screens too). */
+    const val MESSAGE_SENT = "conversation.message.sent.v1"
+
+    /** AF15: a member or a portal contact read a client's chat up to now (the other side's "seen" line). */
+    const val CHAT_READ = "conversation.chat.read.v1"
+
     /** AF43: a portal contact rated a filed job or a firm reply, or changed the rating (insights-service's satisfaction reports). */
     const val FEEDBACK_RATED = "conversation.feedback.rated.v1"
     const val MENTION_CREATED = "conversation.mention.created.v1"
@@ -82,4 +88,34 @@ data class FeedbackRated(
     val clientId: UUID,
     val memberId: String?,
     val score: Int,
+)
+
+/**
+ * Payload of `conversation.message.sent.v1` (AF15, flag `firm.live_chat`): member [actorId] wrote message [messageId] in
+ * the chat thread [threadId] of client group [clientId]. Ids and the channel code only, never the text.
+ */
+data class MessageSent(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val messageId: UUID,
+    val threadId: UUID,
+    val clientId: UUID,
+    val channel: String,
+)
+
+/**
+ * Payload of `conversation.chat.read.v1` (AF15, flag `firm.live_chat`): someone on side [readerKind] (`member` or
+ * `contact`) read the chat thread [threadId] of client group [clientId] up to [readAt]. Ids, a code and a time only.
+ */
+data class ChatRead(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val threadId: UUID,
+    val clientId: UUID,
+    val readerKind: String,
+    val readAt: Instant,
 )

@@ -126,6 +126,12 @@ test('the event stream paths are a GET in the firm contract', () => {
     assert.ok(matches(r, '/api/firm/v1/events'), r.name);
     assert.ok(!matches(r, '/api/firm/v1/events/x'), r.name);
   }
+  // AF15: the portal's chat stream
+  const portal = operations('bff-firm').find((o) => o.path === '/api/portal/v1/events');
+  assert.equal(portal?.method, 'get');
+  for (const r of routes.filter((x) => x.name.startsWith('bff-events'))) {
+    assert.ok(matches(r, '/api/portal/v1/events'), r.name);
+  }
 });
 
 test('every route is rate limited and carries the security headers; /api routes also answer CORS', () => {

@@ -296,6 +296,25 @@ New, behind the flag (default off; off, the fields and routes below do not exist
 - **Attachments of e-mails** are filed with document-service (AF14a, above); `attachmentsPending` on a thread counts files
   that could not yet follow a filing. Attachments of app messages stay as references; not validated against document-service.
 
+## Live chat (AF15, flag `firm.live_chat`, default off, read per firm)
+
+The chat of a client group (the `client_chat` thread, portal messages) gets read state for both sides and events for
+the live views of the app; nothing changes while the flag is off (routes 404, no new events, no push).
+
+- **Read state per participant.** `thread_member_read` (V11) gets `reader_kind` (`member` | `contact`, V12): a portal
+  contact's marker sits beside the members'. `GET /v1/chat/state?client=` answers `ChatState`: `threadId` (null: no
+  chat yet), `unread` (messages from the other side after the caller's marker), `readByOtherAt` (the latest marker of
+  the other side: a member's for a contact, the contact's for a member), `lastMessageAt`. `POST /v1/chat/read?client=`
+  moves the caller's marker to now (never back) and, with a thread, publishes `conversation.chat.read.v1`. Both decide
+  `mail.read` for members (and the client's restriction) and the contact's own client group for contacts
+  (`ThreadAccess`; `controller/LiveChatController.kt`, `service/LiveChatService.kt`, `repository/JdbcChatReads.kt`).
+- **Writing moves the writer's marker** (their own message is read). A member's message in the chat publishes
+  `conversation.message.sent.v1` (ids and the channel only; the contact's side already has `message.received`).
+- **Push to the firm.** A contact's message sends `notify.requested` key `conversation.client_message` to the client's
+  lead (the absence-cover projection's `leadOf`; no lead, no push). The text is the catalogue's generic one: no message
+  text, no names (notification-service, `catalogue/notifications.yaml`). The contact's own push stays AX13's
+  `portal.message` path.
+
 ## Not built
 
 AF14 leftovers: a reply to a fresh mail (no thread) starting a thread, DKIM
@@ -314,7 +333,8 @@ their notifications, owners' refusals, edit, delete and erasure, restricted clie
 through `FakeRecordOwners`), `HttpRecordReadsTest` (the owner check over HTTP against a local stub), `FlagOffTest`,
 `MailTest` (drafts, seal, permissions, restricted clients, send now and later, the sweep, `mail_sent` lock, provider
 moves and resend, refusals and outage, templates filled, replies in threads, RLS), `TemplateTest` (who reads and
-changes, placeholders, moves, delete rule, lists, RLS), `ServedContractTest`, `ArchitectureTest`. `to-task` is in
+changes, placeholders, moves, delete rule, lists, RLS), `LiveChatTest` (state and unread per side, `readByOtherAt`, events, the lead's push, access), `LiveChatFlagOffTest`,
+`ServedContractTest`, `ArchitectureTest`. `to-task` is in
 `TriageTest`, chat notifications in `ThreadMessageTest`; the fake `FakeMailSender` and `FakeClientNames` stand in for
 SMTP and practice-service. Against the local PostgreSQL `conversation` database, each JVM in a throwaway schema; made-up
 addresses on `example.test`, random UUIDs and a made-up provider secret only.

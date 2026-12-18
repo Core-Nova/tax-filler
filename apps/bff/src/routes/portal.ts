@@ -14,16 +14,12 @@ import {
   PortalItemParams,
   UploadBody,
 } from '../schemas/portal.js';
-import {
-  chooseClient,
-  type PassedHeaders,
-  type PortalOutcome,
-  type PortalService,
-} from '../services/portal.js';
+import type { PassedHeaders, PortalOutcome, PortalService } from '../services/portal.js';
 import { registerPortalBookingRoutes } from './booking.js';
 import { registerPortalBrandingRoutes } from './portalBranding.js';
 import { upstreamOr502 } from './firmContext.js';
-import { portalCallerOf, portalGate } from './portalContext.js';
+import { clientOr, portalCallerOf, portalGate } from './portalContext.js';
+import { registerPortalChatRoutes, type PortalLiveDeps } from './portalChat.js';
 import { registerPaymentMethodRoutes } from './portalPayments.js';
 import { registerProposalRoutes } from './portalProposals.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
@@ -60,15 +56,6 @@ function pageOf(query: {
   if (query.limit) params.set('limit', String(query.limit));
   if (query.cursor) params.set('cursor', query.cursor);
   return params.toString();
-}
-
-/** The client group of the request, or its problem (400 `client_required`, 404). */
-function clientOr(req: FastifyRequest, reply: FastifyReply, client?: string, entityId?: string) {
-  const choice = chooseClient(portalCallerOf(req).accesses, client, entityId);
-  if (choice.ok) return choice.clientId;
-  if (choice.code === 'not_found') notFound(req, reply);
-  else problem(req, reply, 400, 'client_required', 'Choose a client');
-  return undefined;
 }
 
 function sendOutcome<T>(req: FastifyRequest, reply: FastifyReply, outcome: PortalOutcome<T>) {
@@ -272,8 +259,13 @@ function registerConversationRoutes(app: FastifyInstance, portal: PortalService)
  * `/api/portal/v1` (AX13 slice B) for a client's portal contacts. Register after the authentication hook (CSRF is
  * checked there for cookie sessions); the portal gate runs first on every portal route.
  */
-export function registerPortalRoutes(app: FastifyInstance, portal: PortalService): void {
+export function registerPortalRoutes(
+  app: FastifyInstance,
+  portal: PortalService,
+  live?: PortalLiveDeps,
+): void {
   app.addHook('preHandler', portalGate(portal));
+  if (live) registerPortalChatRoutes(app, live);
   registerHomeRoutes(app, portal);
   registerTaskRoutes(app, portal);
   registerInvoiceRoutes(app, portal);

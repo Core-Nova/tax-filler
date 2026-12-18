@@ -623,6 +623,11 @@ serve their state machines yet, so `recordStatuses.ts` is kept by hand next to t
 - **Resume.** The last 200 events per firm (5 minutes) are kept in memory; `Last-Event-ID` replays the later ones, each
   checked again. Ids order by time, so a reconnect to another replica works too.
 
+Live chat (AF15): `conversation.message.received.v1`, `.message.sent.v1` and `.chat.read.v1` of the chat channel also
+become `chat.changed` with the thread id (`CHAT_EVENT_SUBJECTS`, `chatEventOf` in `models/firmEvents.ts`; the hub takes
+`subjects` and `eventsOf`). `GET|POST /api/firm/v1/clients/{id}/chat[/read]` (`routes/firmChat.ts`) pass to
+conversation's `/v1/chat/state|read?client=` with the member's token.
+
 Document requests per job (AF09): `POST /api/firm/v1/requests/:id/remind` (work `POST /v1/requests/{id}/remind`, the nudge;
 the requests themselves are the generic record routes), `GET /api/portal/v1/requests` (work `GET /v1/portal/requests` with the
 contact's token, `?client=` narrows to one client group the contact holds; 404 while `firm.document_requests` is off), and
@@ -669,6 +674,13 @@ added when the list does not answer or lacks the line: the file then goes to sor
   it at `GET|PUT /api/firm/v1/branding` and `PUT|DELETE /api/firm/v1/branding/logo` (`routes/firmBranding.ts`, strict
   zod bodies, PNG/JPEG base64 only; practice-service decides `firm.read`/`firm.manage` and refuses `low_contrast`).
   Tests: `test/portalBranding.test.ts`.
+- **Live chat (AF15, flag `firm.live_chat` in conversation-service).** `routes/portalChat.ts`: `GET /chat` and
+  `POST /chat/read` (`client` as above) → conversation `/v1/chat/state|read` (`services/chatState.ts`, 404 passes on), and
+  `GET /events`: the portal's server-sent events, the same frames and resume as the firm stream from a second
+  `FirmEventHub` (`server.ts`) on the chat subjects only. `PortalChatAccess` sends an event only when its `clientId` is
+  one of the contact's client groups, read from the access projection when the stream opens; a changed access takes
+  effect at the next reconnect (at most the token's 15 minutes). Kong and the Ingress route `/api/portal/v1/events`
+  like the firm stream. Tests: `test/liveChat.test.ts`, `test/integration/firmEventStream.test.ts`.
 - **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.
 

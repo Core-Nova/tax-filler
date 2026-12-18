@@ -44,13 +44,19 @@ data class MessageParts(
     val json: ObjectMapper,
 )
 
+/** What else learns of a chat message: absence cover, the inbox tools (AF37) and live chat (AF15). */
+data class ChatHooks(
+    val cover: CoverHooks,
+    val inbox: InboxHooks,
+    val live: LiveChatHooks,
+)
+
 /** Where a chat message is announced: the events and commands, and the portal contacts a member's message tells. */
 data class ChatEvents(
     val events: ConversationEventRecorder,
     val contacts: PortalContacts,
     val feedback: FeedbackRequests,
-    val cover: CoverHooks,
-    val inbox: InboxHooks,
+    val hooks: ChatHooks,
 )
 
 /**
@@ -132,15 +138,20 @@ class MessageService(
         sealed.seal(MessageKind, caller.firmId, message.id, mapOf(MessageKind.BODY to input.path(MessageKind.BODY).asText()))
         store.activity.add(RecordRef(caller.firmId, MessageKind.type, message.id), HistoryLine(now, caller.actorId, HistoryKind.CREATED))
         parts.counters.messageAdded(caller, thread, now, unread = contact)
+        parts.chat.hooks.live
+            .messageWritten(caller, message, thread)
         if (contact) {
             parts.chat.events.messageReceived(
                 caller.eventActorId,
                 MessageFacts(caller.firmId, message.id, thread.id, thread.clientId, ThreadKind.CHAT),
             )
-            parts.chat.cover.chatReceived(caller.firmId, thread, message)
-            parts.chat.inbox.contactReplied(caller.firmId, thread.id, now)
+            parts.chat.hooks.cover
+                .chatReceived(caller.firmId, thread, message)
+            parts.chat.hooks.inbox
+                .contactReplied(caller.firmId, thread.id, now)
         } else {
-            parts.chat.inbox.memberReplied(caller.firmId, thread.id, caller.actorId, now)
+            parts.chat.hooks.inbox
+                .memberReplied(caller.firmId, thread.id, caller.actorId, now)
             notifyContacts(caller, message, thread)
         }
         return message

@@ -5,6 +5,8 @@ export interface Listener {
   memberId: string;
   firmId: string;
   token: string;
+  /** A portal contact's client groups (their active portal accesses), fixed when the stream opened (AF15). */
+  clientIds?: readonly string[];
 }
 
 /** Decides whether a listener may learn that a record of a client group changed. */
@@ -70,5 +72,19 @@ export class ClientAccessCheck implements EventAccess {
   forget(clientId: string): void {
     for (const key of this.answers.keys())
       if (key.endsWith(`:${clientId}`)) this.answers.delete(key);
+  }
+}
+
+/**
+ * AF15: a portal contact learns of a chat change only for a client group they have an active portal access to (as the
+ * portal gate read it when the stream opened); an event of no client group reaches no contact.
+ */
+export class PortalChatAccess implements EventAccess {
+  maySee(listener: Listener, clientId: string): Promise<boolean> {
+    return Promise.resolve(listener.clientIds?.includes(clientId) ?? false);
+  }
+
+  forget(): void {
+    // nothing kept: the client groups come with the stream
   }
 }

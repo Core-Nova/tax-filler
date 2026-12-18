@@ -42,6 +42,7 @@ import bg.taxfiller.conversation.service.AbsenceCoverPorts
 import bg.taxfiller.conversation.service.AbsenceCoverService
 import bg.taxfiller.conversation.service.AutoReplyMail
 import bg.taxfiller.conversation.service.ChatEvents
+import bg.taxfiller.conversation.service.ChatHooks
 import bg.taxfiller.conversation.service.ClientReferences
 import bg.taxfiller.conversation.service.CommentEffects
 import bg.taxfiller.conversation.service.CommentPorts
@@ -62,6 +63,7 @@ import bg.taxfiller.conversation.service.InboxHooks
 import bg.taxfiller.conversation.service.InboxSla
 import bg.taxfiller.conversation.service.InboxToolsParts
 import bg.taxfiller.conversation.service.InboxToolsService
+import bg.taxfiller.conversation.service.LiveChatHooks
 import bg.taxfiller.conversation.service.MailDelivery
 import bg.taxfiller.conversation.service.MailRules
 import bg.taxfiller.conversation.service.MailSendParts
@@ -452,9 +454,15 @@ class ConversationConfig {
         events: ConversationEventRecorder,
         contacts: PortalContacts,
         feedback: FeedbackRequests,
+        hooks: ChatHooks,
+    ): ChatEvents = ChatEvents(events, contacts, feedback, hooks)
+
+    @Bean
+    fun chatHooks(
         cover: CoverHooks,
         inbox: InboxHooks,
-    ): ChatEvents = ChatEvents(events, contacts, feedback, cover, inbox)
+        live: LiveChatHooks,
+    ): ChatHooks = ChatHooks(cover, inbox, live)
 
     /** Client feedback (AF43): the requests for a rating, the work event that makes them and the portal's prompt and answer. */
     @Bean

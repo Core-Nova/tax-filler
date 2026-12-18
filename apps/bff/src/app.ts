@@ -46,6 +46,7 @@ import { type ApprovalLinkDeps, registerApprovalLinkRoutes } from './routes/appr
 import { registerCalendarLinkRoute } from './routes/calendar.js';
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
+import type { PortalLiveDeps } from './routes/portalChat.js';
 import { registerPublicBrandingRoute } from './routes/portalBranding.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerLegalRoutes } from './routes/legal.js';
@@ -132,6 +133,8 @@ export interface Deps {
   approvalLinks?: ApprovalLinkDeps;
   /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */
   portal?: PortalService;
+  /** AF15: the portal's live chat (chat state and, with NATS, the portal event stream). */
+  portalLive?: PortalLiveDeps;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */
@@ -365,7 +368,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.accountantWorkspaces) registerAccountantWorkspaceRoutes(app, deps.accountantWorkspaces);
   if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
   if (deps.approvalLinks) registerApprovalLinkRoutes(app, deps.approvalLinks);
-  if (deps.portal) registerPortalRoutes(app, deps.portal);
+  if (deps.portal) registerPortalRoutes(app, deps.portal, deps.portalLive);
   if (deps.portal) registerPublicBrandingRoute(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.flags) registerGraphqlRoute(app, deps);

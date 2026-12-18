@@ -74,7 +74,9 @@ import { FinishService } from './services/finish.js';
 import { FirmAccountService } from './services/firmAccount.js';
 import { FirmScreenService } from './services/firmScreens.js';
 import { RecordProxy } from './services/records.js';
-import { ClientAccessCheck } from './services/eventAccess.js';
+import { ClientAccessCheck, PortalChatAccess } from './services/eventAccess.js';
+import { ChatStateService } from './services/chatState.js';
+import { CHAT_EVENT_SUBJECTS, chatEventsOf } from './models/firmEvents.js';
 import { FirmEventHub } from './services/firmEvents.js';
 import { PortalService } from './services/portal.js';
 import { HomeService } from './services/home.js';
@@ -132,6 +134,13 @@ const hub = new FirmEventHub(
   }),
   { bufferSize: 200, bufferMs: 5 * 60_000 },
 );
+// AF15: the portal's chat stream (`chat.changed` of the contact's own client groups) from the same NATS events
+const portalHub = new FirmEventHub(new PortalChatAccess(), {
+  bufferSize: 200,
+  bufferMs: 5 * 60_000,
+  subjects: CHAT_EVENT_SUBJECTS,
+  eventsOf: chatEventsOf,
+});
 const portalAccess = new RedisPortalAccessStore(redis);
 let bus: NatsFirmBus | undefined;
 if (config.NATS_URL) {
@@ -143,6 +152,7 @@ if (config.NATS_URL) {
     .then(async (connected) => {
       bus = connected;
       await hub.listen(connected);
+      await portalHub.listen(connected);
       await connected.consumePortalAccess((event) => portalAccess.apply(event));
     })
     .catch((e: unknown) => log({ msg: 'nats unavailable', err: (e as Error).name }));
@@ -266,6 +276,10 @@ const app = await buildApp({
     }),
     account: new FirmAccountService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
     events: { hub },
+  },
+  portalLive: {
+    chat: new ChatStateService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
+    events: { hub: portalHub },
   },
   portal: new PortalService(firmUpstream, portalAccess, {
     timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,

@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { PortalAccess, PortalClaims } from '../models/portal.js';
 import { portalClaimsOf } from '../services/firmClaims.js';
-import type { PortalCaller, PortalService } from '../services/portal.js';
+import { chooseClient, type PortalCaller, type PortalService } from '../services/portal.js';
 import { languageOf } from '../services/records.js';
 import { problem } from './problem.js';
 
@@ -39,4 +39,18 @@ export function portalGate(portal: PortalService) {
     if (accesses.length === 0) return problem(req, reply, 404, 'not_found', 'Not found');
     req.portal = { claims, accesses };
   };
+}
+
+/** The client group of the request, or its problem (400 `client_required`, 404). */
+export function clientOr(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  client?: string,
+  entityId?: string,
+): string | undefined {
+  const choice = chooseClient(portalCallerOf(req).accesses, client, entityId);
+  if (choice.ok) return choice.clientId;
+  if (choice.code === 'not_found') problem(req, reply, 404, 'not_found', 'Not found');
+  else problem(req, reply, 400, 'client_required', 'Choose a client');
+  return undefined;
 }

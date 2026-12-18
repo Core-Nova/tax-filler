@@ -6,7 +6,7 @@ import { FeedbackCard } from './FeedbackCard';
 import { MessagesView } from './MessagesView';
 import { EntitySwitcher, PortalGate } from './PortalParts';
 
-/** The Messages tab: the chat of the client group with the firm. */
+/** The Messages tab: the chat of the client group with the firm, live (AF15). */
 export function MessagesScreen() {
   const copyOf = useCopy();
   const chat = useChat();
@@ -18,10 +18,10 @@ export function MessagesScreen() {
           <MessagesView
             lines={chat.lines}
             draft={chat.draft}
-            busy={chat.busy}
-            failed={chat.failed}
             onDraft={chat.setDraft}
             onSend={() => void chat.send()}
+            onRetry={(id) => void chat.retry(id)}
+            onRemove={(id) => void chat.remove(id)}
           />
         )}
       </PortalGate>

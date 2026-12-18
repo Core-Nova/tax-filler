@@ -13,6 +13,7 @@ import { headerButtons } from '../model/rail';
 import { titleOf } from '../model/rows';
 import { can } from '../model/more';
 import { space } from '../../../theme/tokens';
+import { FirmClientChat } from '../../chat/components/FirmClientChat';
 import { ClientFile } from './ClientFile';
 import { ClientRail, useRailBeside } from './ClientRail';
 import { ChoiceRow } from './FileParts';
@@ -97,7 +98,7 @@ function ClientHeader({
 
 /** The overview of one client with its at-a-glance rail (AF50); records open the record screen. */
 export function ClientOverviewScreen({ id }: { id: string }) {
-  const { api } = useFirm();
+  const { api, me } = useFirm();
   const router = useRouter();
   const openRecord = useOpenRecord();
   const { lang } = useI18n();
@@ -165,12 +166,15 @@ export function ClientOverviewScreen({ id }: { id: string }) {
                   </View>
                 }
                 footer={
-                  <ClientFile
-                    clientId={id}
-                    screen={screen}
-                    entityId={entityId || undefined}
-                    onReload={reload}
-                  />
+                  <>
+                    <ClientFile
+                      clientId={id}
+                      screen={screen}
+                      entityId={entityId || undefined}
+                      onReload={reload}
+                    />
+                    {can(me, 'mail.read') ? <FirmClientChat clientId={id} /> : null}
+                  </>
                 }
               />
             </View>

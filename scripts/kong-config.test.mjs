@@ -51,8 +51,8 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/\\.well-known(/|$)',
     '~/api(/|$)',
     '~/api(/|$)',
-    '~/api/firm/v1/events$',
-    '~/api/firm/v1/events$',
+    '~/api/(firm|portal)/v1/events$',
+    '~/api/(firm|portal)/v1/events$',
     '~/api/graphql$',
     '~/api/graphql$',
     '~/login(/|$)',
@@ -276,7 +276,7 @@ test('AX13-C: the event stream is not buffered, has an hour of read timeout and 
   for (const r of svc.routes) {
     assert.equal(r.response_buffering, false, r.name);
     assert.ok(r.regex_priority > (api.regex_priority ?? 0), r.name);
-    assert.deepEqual(r.paths, ['~/api/firm/v1/events$']);
+    assert.deepEqual(r.paths, ['~/api/(firm|portal)/v1/events$']);
     // the same checks as /api: bearer verified at the edge, cookie passes through, same limits and CORS
     const twin = routes.find(
       (t) => t.name === (r.name === 'bff-events' ? 'bff-api' : 'bff-api-bearer'),
@@ -290,6 +290,9 @@ test('AX13-C: the event stream is not buffered, has an hour of read timeout and 
   }
   const re = new RegExp(svc.routes[0].paths[0].slice(1));
   assert.ok(re.test('/api/firm/v1/events') && !re.test('/api/firm/v1/events/x'));
+  // AF15: the portal's chat stream goes the same way
+  assert.ok(re.test('/api/portal/v1/events') && !re.test('/api/portal/v1/events/x'));
+  assert.ok(!re.test('/api/other/v1/events'));
 });
 
 test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the provider and checked by the service', () => {

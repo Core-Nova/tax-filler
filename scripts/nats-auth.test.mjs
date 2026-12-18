@@ -104,10 +104,13 @@ describe('NATS users from the event contract (P06a)', () => {
     }
   });
 
-  it('reads with the BFF exactly the firm event subjects it turns into events', () => {
+  it('reads with the BFF exactly the firm and chat event subjects it turns into events', () => {
     const ts = readFileSync(path.join(root, 'apps/bff/src/models/firmEvents.ts'), 'utf8');
     const body = ts.slice(ts.indexOf('FIRM_EVENT_TYPES'), ts.indexOf('FIRM_EVENT_SUBJECTS ='));
-    const subjects = [...body.matchAll(/^\s+'([a-z0-9_.]+)': \{ type:/gm)].map((m) => m[1]).sort();
+    // FIRM_EVENT_TYPES plus the chat subjects (AF15, CHAT_EVENT_SUBJECTS) between them and FIRM_EVENT_SUBJECTS
+    const typed = [...body.matchAll(/^\s+'([a-z0-9_.]+)': \{ type:/gm)].map((m) => m[1]);
+    const chat = [...body.matchAll(/^\s+'([a-z0-9_.]+)',$/gm)].map((m) => m[1]);
+    const subjects = [...new Set([...typed, ...chat])].sort();
     assert.ok(subjects.length > 10);
     assert.deepEqual([...want['bff'].core].sort(), subjects);
   });

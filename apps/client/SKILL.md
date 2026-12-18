@@ -1203,3 +1203,23 @@ and bumps the version. `COOKIE_NOTICE_HREF` stays null until the legal pages exi
   `[verify]` caveat text ("check nra.bg"), plus "engineering reference, not legal advice". Facts are typed per check and
   never stored. Text: `i18n/bookkeepingBridgeMessages.ts`; model: `model/bridges.ts`. Tests: `test/bookkeepingBridges.test.tsx`.
 - Not built: uploading a camt.053 or MT940 file from the client (the upload picker still accepts PDF, JPEG and PNG only).
+
+## Live chat (AF15, flag `firm.live_chat`)
+
+- **One chat model for both sides** (`features/chat`): `model/chatLines.ts` (bubbles per side, queued bubbles, "seen"),
+  `hooks/useLiveChat.ts` (a `ChatSource`: list, send, state, read), `components/ChatView.tsx`. The portal Messages tab
+  (`portal/hooks/useChat.ts`, `MessagesView`) and the firm client file's chat card (`chat/components/FirmClientChat.tsx`,
+  on `ClientOverviewScreen` for `mail.read`; `api/firmChatApi.ts`) use it.
+- **Offline queue (on MB06).** `model/chatOutbox.ts` keeps written messages per person and chat in the persistent store
+  (`taxfiller.chatOutbox.v1`; memory on the web, keystore on a phone), each with its own idempotency key kept across
+  retries. `hooks/useChatOutbox.ts` sends in order at once, on `online`, every 15 s while one waits, and on "Try again";
+  no connection or a 5xx leaves it waiting, another refusal marks it not sent (Try again / Remove). Sign-out empties it
+  (`providers.tsx`).
+- **Live.** `chat.changed` (thread id) from the event stream refreshes the open chat: the firm's stream, and for the
+  portal `GET /api/portal/v1/events` through `FirmLiveProvider` in `PortalShell` (phones poll every 30 s, no
+  EventSource). While the chat is open with something unread the caller's marker moves (`POST .../chat/read`); "Seen"
+  shows under the latest own message the other side read. The portal Messages tab has an unread badge
+  (`usePortalUnread`). With the flag off the state calls answer 404 and the chat works as before without counts or "seen".
+- **Phone push** for the firm comes from notification-service (`conversation.client_message`, no message text); the
+  notification opens the client file.
+- Text: `i18n/chatMessages.ts`. Tests: `test/liveChat.test.ts`, the Messages cases of `test/portalScreens.test.tsx`.

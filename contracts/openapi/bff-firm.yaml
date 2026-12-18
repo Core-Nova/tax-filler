@@ -822,6 +822,53 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/chat:
+    get:
+      tags: [firm-screens]
+      operationId: firmChatState
+      summary: 'The member''s unread count in a client''s chat and when the client last read it (AF15)'
+      description: |
+        conversation-service `GET /v1/chat/state?client=` with the member's own token (flag `firm.live_chat`: off, 404).
+        `unread` counts the client's messages after the member's own read marker; `readByOtherAt` is when any portal
+        contact of the client last read the chat ("seen"). The messages are the `messages` records (`?client=`), sent with
+        `POST /api/firm/v1/messages`; the event stream sends `chat.changed` with the thread id when the chat changes.
+      x-permission: mail.read
+      x-permission-note: 'conversation-service decides (`mail.read` on the client; a restricted client is its 404); the BFF forwards the token and relays problems unchanged.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The member's view of the chat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatState' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/chat/read:
+    post:
+      tags: [firm-screens]
+      operationId: firmMarkChatRead
+      summary: 'Mark a client''s chat read for the member (AF15)'
+      description: |
+        conversation-service `POST /v1/chat/read?client=` with the member's own token (flag `firm.live_chat`: off, 404): the
+        member's read marker moves to now and the client's portal sees "seen". Safe to repeat.
+      x-permission: mail.read
+      x-permission-note: 'conversation-service decides (`mail.read` on the client); the BFF forwards the token and relays problems unchanged.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The member's view of the chat after the marker moved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatState' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/entities/{id}/filing-authority:
     get:
       tags: [firm-records]
@@ -886,7 +933,8 @@ paths:
           description: |
             `text/event-stream`. Each event is `id: <id>` and `data: {"type":"job.changed","id":"<record id>"}`: the type
             and the record id only, never content; the client re-reads what it shows. An event reaches only members of the
-            same firm who may see the record's client (asked of practice-service). A comment line `:hb` is sent as a
+            same firm who may see the record's client (asked of practice-service). AF15: a client's chat that changed (a
+            message from either side, a read marker that moved) is `chat.changed` with the thread id. A comment line `:hb` is sent as a
             heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
             member is deactivated; the client reconnects with `Last-Event-ID`.
           content:
@@ -3789,6 +3837,78 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/chat:
+    get:
+      tags: [portal]
+      operationId: portalChatState
+      summary: 'The contact''s unread count in the chat and when the firm last read it (AF15)'
+      description: |
+        conversation-service `GET /v1/chat/state?client=` with the contact's token (flag `firm.live_chat`: off, 404 and the
+        app shows the chat without counts). `unread` counts the firm's messages after the contact's own read marker;
+        `readByOtherAt` is when a member last read the chat ("seen"). Ids, a count and times only.
+      x-permission: portal.read
+      parameters:
+        - { name: client, in: query, required: false, description: 'Client group (required when the contact has several)', schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The contact's view of the chat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatState' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/chat/read:
+    post:
+      tags: [portal]
+      operationId: portalMarkChatRead
+      summary: 'Mark the chat read for the contact (AF15)'
+      description: |
+        conversation-service `POST /v1/chat/read?client=` with the contact's token (flag `firm.live_chat`: off, 404): the
+        contact's read marker moves to now and the firm sees "seen". Safe to repeat.
+      x-permission: portal.read
+      parameters:
+        - { name: client, in: query, required: false, description: 'Client group (required when the contact has several)', schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The contact's view of the chat after the marker moved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatState' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/events:
+    get:
+      tags: [portal]
+      operationId: portalEvents
+      summary: 'Server-sent chat events for the portal (AF15)'
+      x-permission: portal.read
+      x-permission-note: 'Only `chat.changed` of the client groups the contact has an active portal access to (read when the stream opens); the stream is cut off when the token expires.'
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The `id` of the last event the client received; the events after it that the BFF still holds (5 minutes) are sent first
+          schema: { type: string, maxLength: 80 }
+      responses:
+        '200':
+          description: |
+            `text/event-stream`. Each event is `id: <id>` and `data: {"type":"chat.changed","id":"<thread id>"}`: the chat of
+            one of the contact's client groups changed (a message from either side, or the firm read it); the app re-reads the
+            chat and its state. Never content. A comment line `:hb` every 25 s; the stream ends when the access token expires
+            and the app reconnects with `Last-Event-ID`.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/portal/v1/away:
     get:
       tags: [portal]
@@ -5334,6 +5454,15 @@ components:
         score: { type: integer, minimum: 1, maximum: 5 }
         comment: { type: string, maxLength: 500 }
         changeableUntil: { type: string, format: date-time }
+    ChatState:
+      type: object
+      description: 'The caller''s view of a client''s chat (AF15): ids, a count and times only.'
+      required: [threadId, unread, readByOtherAt, lastMessageAt]
+      properties:
+        threadId: { type: [string, 'null'], format: uuid, description: 'The client''s open chat thread; null before the first message' }
+        unread: { type: integer, minimum: 0, description: 'The other side''s messages after the caller''s own read marker' }
+        readByOtherAt: { type: [string, 'null'], format: date-time, description: When the other side last read the chat }
+        lastMessageAt: { type: [string, 'null'], format: date-time }
     PortalAway:
       type: object
       required: [away]

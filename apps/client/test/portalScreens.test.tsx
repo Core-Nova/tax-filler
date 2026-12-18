@@ -3,6 +3,9 @@ import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
+import { setChatOutbox } from '../src/features/chat/api/chatOutboxInstance';
+import { ChatOutbox } from '../src/features/chat/model/chatOutbox';
+import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
 import { AccountScreen } from '../src/features/portal/components/AccountScreen';
 import { DocumentsScreen } from '../src/features/portal/components/DocumentsScreen';
 import { HomeScreen } from '../src/features/portal/components/HomeScreen';
@@ -35,6 +38,7 @@ vi.mock('expo-router', () => ({
 vi.mock('../src/features/portal/model/open', () => ({ openCheckout: vi.fn(async () => true) }));
 
 beforeEach(() => {
+  setChatOutbox(new ChatOutbox(createMemoryStore()));
   router.push.mockReset();
   vi.mocked(openCheckout).mockClear();
 });
@@ -430,20 +434,65 @@ describe('Messages', () => {
     expect((dom.getByTestId('draft') as HTMLInputElement).value).toBe('');
   });
 
-  it('a failed send keeps the draft, says so, and the repeat uses the same key', async () => {
+  it('a refused message stays as not sent; Try again sends it with the same key', async () => {
     const sendMessage = vi
       .fn()
-      .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new ApiError(400, 'validation_failed'))
       .mockResolvedValue(envelope('message', { body: 'Hi', authorKind: 'contact' }));
     renderPortal(<MessagesScreen />, fakePortalApi({ messages: ok(page([])), sendMessage }));
     await waitFor(() => dom.getByTestId('messages-empty'));
     fireEvent.change(dom.getByTestId('draft'), { target: { value: 'Hi' } });
     click('send');
-    await waitFor(() => dom.getByTestId('send-failed'));
-    expect((dom.getByTestId('draft') as HTMLInputElement).value).toBe('Hi');
-    click('send');
-    await waitFor(() => expect(dom.queryByTestId('send-failed')).toBeNull());
+    await waitFor(() => dom.getByTestId(/-failed$/));
+    expect((dom.getByTestId('draft') as HTMLInputElement).value).toBe('');
+    fireEvent.click(dom.getByTestId(/-retry$/));
+    await waitFor(() => expect(dom.queryByTestId(/-failed$/)).toBeNull());
+    expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(sendMessage.mock.calls[0]?.[1]).toBe(sendMessage.mock.calls[1]?.[1]);
+  });
+
+  it('offline, the message shows at once as waiting and goes when the connection is back', async () => {
+    const sendMessage = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(0, 'network'))
+      .mockResolvedValue(envelope('message', { body: 'Later', authorKind: 'contact' }));
+    renderPortal(<MessagesScreen />, fakePortalApi({ messages: ok(page([])), sendMessage }));
+    await waitFor(() => dom.getByTestId('messages-empty'));
+    fireEvent.change(dom.getByTestId('draft'), { target: { value: 'Later' } });
+    click('send');
+    await waitFor(() => dom.getByTestId(/-waiting$/));
+    expect(dom.getByText('Later')).toBeTruthy();
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(dom.queryByTestId(/-waiting$/)).toBeNull());
+    expect(sendMessage.mock.calls[0]?.[1]).toBe(sendMessage.mock.calls[1]?.[1]);
+  });
+
+  it('with live chat on, the chat is marked read and the firm reading shows Seen under my message', async () => {
+    const chatState = ok({
+      threadId: 't-1',
+      unread: 1,
+      readByOtherAt: '2030-01-01T00:00:00Z',
+      lastMessageAt: null,
+    });
+    const markChatRead = ok({
+      threadId: 't-1',
+      unread: 0,
+      readByOtherAt: '2030-01-01T00:00:00Z',
+      lastMessageAt: null,
+    });
+    const mine = envelope('message', {
+      body: 'Read me',
+      authorKind: 'contact',
+      threadId: 't-1',
+      sentAt: '2029-12-31T10:00:00Z',
+    });
+    renderPortal(
+      <MessagesScreen />,
+      fakePortalApi({ messages: ok(page([mine, reply])), chatState, markChatRead }),
+    );
+    await waitFor(() => expect(markChatRead).toHaveBeenCalledTimes(1));
+    await waitFor(() => dom.getByText(/Видяно/));
   });
 
   it('the Send button is off while the draft is empty', async () => {

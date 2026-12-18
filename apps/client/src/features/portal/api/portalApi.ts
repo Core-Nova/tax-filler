@@ -1,4 +1,5 @@
 import type { Api } from '../../../api/client';
+import type { ChatState } from '../../chat/model/types';
 import type {
   CheckoutLink,
   PortalAway,
@@ -48,6 +49,12 @@ export interface PortalApi {
     client?: string,
     threadId?: string,
   ): Promise<RecordEnvelope>;
+  /** AF15: the contact's unread count and when the firm last read the chat; rejects (404) while live chat is off. */
+  chatState(client?: string): Promise<ChatState>;
+  /** AF15: the contact's read marker moves to now. */
+  markChatRead(client?: string): Promise<ChatState>;
+  /** AF15: where the portal's server-sent chat events are (`GET /api/portal/v1/events`). */
+  eventsUrl(): string;
   invoices(cursor?: string | null, view?: PortalView): Promise<RecordPage>;
   invoice(id: string): Promise<RecordEnvelope>;
   pay(id: string): Promise<CheckoutLink>;
@@ -143,6 +150,20 @@ export class HttpPortalApi implements PortalApi {
       threadId ? { threadId, body } : { body },
       { idempotencyKey: key, language: this.language() },
     );
+  }
+
+  chatState(client?: string) {
+    return this.read<ChatState>(`/chat${queryOf(client)}`);
+  }
+
+  markChatRead(client?: string) {
+    return this.api.request<ChatState>('POST', `${BASE}/chat/read${queryOf(client)}`, undefined, {
+      language: this.language(),
+    });
+  }
+
+  eventsUrl() {
+    return this.api.urlFor(`${BASE}/events`);
   }
 
   invoices(cursor?: string | null, view?: PortalView) {

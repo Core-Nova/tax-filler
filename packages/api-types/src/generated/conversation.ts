@@ -876,6 +876,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's unread count and "seen" time in a client's chat
+         * @description Live chat (AF15), flag `firm.live_chat` (404 while off). The chat of client group `client` as the caller sees it:
+         *     `threadId` (null before the first message), `unread` (the other side's messages after the caller's own read
+         *     marker: a member counts the client's messages, a portal contact the firm's), `readByOtherAt` (when the other
+         *     side last read the chat: any contact of the client for a member, any member for a contact; null when never) and
+         *     `lastMessageAt`. Ids, a count and times only.
+         */
+        get: operations["getChatState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a client's chat read for the caller
+         * @description Live chat (AF15), flag `firm.live_chat` (404 while off). Moves the caller's own read marker of the chat of client
+         *     group `client` to now (a marker only moves forward; safe to repeat) and raises `conversation.chat.read.v1` (thread,
+         *     client, the reader's side `member` or `contact`, the time) so the other side's screens show "seen". Before the
+         *     first message there is nothing to read: the answer has `threadId` null and no event is raised. Writing a message
+         *     also moves the writer's marker.
+         */
+        post: operations["markChatRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/hand-back": {
         parameters: {
             query?: never;
@@ -1610,6 +1658,23 @@ export interface components {
              * @description Seven days after the first rating; absent until rated
              */
             changeableUntil?: string;
+        };
+        /** @description The caller's view of a client's chat (AF15). Ids, a count and times only. */
+        ChatState: {
+            /**
+             * Format: uuid
+             * @description The client's open chat thread; null before the first message
+             */
+            threadId: string | null;
+            /** @description The other side's messages after the caller's own read marker */
+            unread: number;
+            /**
+             * Format: date-time
+             * @description When the other side last read the chat
+             */
+            readByOtherAt: string | null;
+            /** Format: date-time */
+            lastMessageAt: string | null;
         };
         AwayNotice: {
             away: boolean;
@@ -3502,6 +3567,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AwayNotice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getChatState: {
+        parameters: {
+            query: {
+                /** @description Client group id */
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's view of the chat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    markChatRead: {
+        parameters: {
+            query: {
+                /** @description Client group id */
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's view of the chat after the marker moved (`unread` 0) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatState"];
                 };
             };
             400: components["responses"]["Problem"];

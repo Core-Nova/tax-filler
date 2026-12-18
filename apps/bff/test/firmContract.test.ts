@@ -10,7 +10,8 @@ import { FirmScreenService } from '../src/services/firmScreens.js';
 import { RecordProxy } from '../src/services/records.js';
 import { MemoryPortalAccessStore } from '../src/clients/portalAccessStore.js';
 import { registerPortalRoutes } from '../src/routes/portal.js';
-import { ClientAccessCheck } from '../src/services/eventAccess.js';
+import { ChatStateService } from '../src/services/chatState.js';
+import { ClientAccessCheck, PortalChatAccess } from '../src/services/eventAccess.js';
 import { FirmEventHub } from '../src/services/firmEvents.js';
 import { PortalService } from '../src/services/portal.js';
 
@@ -56,6 +57,12 @@ async function servedFirmRoutes(): Promise<string[]> {
   registerPortalRoutes(
     app,
     new PortalService(unused, new MemoryPortalAccessStore(), { timeoutMs: 1 }),
+    {
+      chat: new ChatStateService(unused, 1),
+      events: {
+        hub: new FirmEventHub(new PortalChatAccess(), { bufferSize: 1, bufferMs: 1 }),
+      },
+    },
   );
   await app.ready();
   await app.close();

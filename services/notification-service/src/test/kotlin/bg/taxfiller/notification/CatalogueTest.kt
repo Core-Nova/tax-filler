@@ -35,6 +35,8 @@ class CatalogueTest {
             "work.request.reminder" to Audience.CONTACT,
             "conversation.mention" to Audience.MEMBER,
             "conversation.chat_message" to Audience.CONTACT,
+            // AF15: conversation-service LiveChatService.CLIENT_MESSAGE, to the client group's lead
+            "conversation.client_message" to Audience.MEMBER,
             "billing.invoice.reminder" to Audience.CONTACT,
             "billing.invoice.overdue" to Audience.CONTACT,
             "billing.invoice.overdue_lead" to Audience.MEMBER,
@@ -78,6 +80,7 @@ class CatalogueTest {
         catalogue.find("work.request.reminder")!!.linkRefs() shouldBe listOf("requestId")
         catalogue.find("conversation.mention")!!.linkRefs() shouldBe listOf("record")
         catalogue.find("conversation.chat_message")!!.linkRefs() shouldBe listOf("threadId")
+        catalogue.find("conversation.client_message")!!.linkRefs() shouldBe listOf("clientId")
         catalogue.find("compliance.aml.rereview_due")!!.linkRefs() shouldBe listOf("amlFileId")
         catalogue.find("billing.invoice.reminder")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("practice.poa.expiring_7")!!.linkRefs() shouldBe listOf("clientId")

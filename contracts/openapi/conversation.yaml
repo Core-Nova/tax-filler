@@ -1442,6 +1442,58 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/chat/state:
+    get:
+      tags: [messages]
+      operationId: getChatState
+      summary: The caller's unread count and "seen" time in a client's chat
+      description: |
+        Live chat (AF15), flag `firm.live_chat` (404 while off). The chat of client group `client` as the caller sees it:
+        `threadId` (null before the first message), `unread` (the other side's messages after the caller's own read
+        marker: a member counts the client's messages, a portal contact the firm's), `readByOtherAt` (when the other
+        side last read the chat: any contact of the client for a member, any member for a contact; null when never) and
+        `lastMessageAt`. Ids, a count and times only.
+      x-permission: mail.read
+      x-permission-note: 'decided in service on the client named in the query; a portal contact reads their own client''s chat with `portal.read`'
+      parameters:
+        - { name: client, in: query, required: true, description: Client group id, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The caller's view of the chat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatState' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/chat/read:
+    post:
+      tags: [messages]
+      operationId: markChatRead
+      summary: Mark a client's chat read for the caller
+      description: |
+        Live chat (AF15), flag `firm.live_chat` (404 while off). Moves the caller's own read marker of the chat of client
+        group `client` to now (a marker only moves forward; safe to repeat) and raises `conversation.chat.read.v1` (thread,
+        client, the reader's side `member` or `contact`, the time) so the other side's screens show "seen". Before the
+        first message there is nothing to read: the answer has `threadId` null and no event is raised. Writing a message
+        also moves the writer's marker.
+      x-permission: mail.read
+      x-permission-note: 'decided in service on the client named in the query; a portal contact marks their own client''s chat with `portal.read`'
+      parameters:
+        - { name: client, in: query, required: true, description: Client group id, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The caller's view of the chat after the marker moved (`unread` 0)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatState' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/hand-back:
     get:
       tags: [absence-cover]
@@ -2148,6 +2200,15 @@ components:
         score: { type: integer, minimum: 1, maximum: 5, description: Absent until rated }
         comment: { type: string, maxLength: 500, description: 'The contact''s own comment, when there is one' }
         changeableUntil: { type: string, format: date-time, description: Seven days after the first rating; absent until rated }
+    ChatState:
+      type: object
+      description: The caller's view of a client's chat (AF15). Ids, a count and times only.
+      required: [threadId, unread, readByOtherAt, lastMessageAt]
+      properties:
+        threadId: { type: [string, 'null'], format: uuid, description: The client's open chat thread; null before the first message }
+        unread: { type: integer, minimum: 0, description: The other side's messages after the caller's own read marker }
+        readByOtherAt: { type: [string, 'null'], format: date-time, description: When the other side last read the chat }
+        lastMessageAt: { type: [string, 'null'], format: date-time }
     AwayNotice:
       type: object
       required: [away]
