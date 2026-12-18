@@ -174,6 +174,9 @@ export interface ListFilters {
   member?: string | undefined;
   period?: string | undefined;
   overdue?: string | undefined;
+  docStatus?: string | undefined;
+  source?: string | undefined;
+  new?: string | undefined;
 }
 
 /**
@@ -196,6 +199,9 @@ export function listQuery(filters: ListFilters, memberId: string): string {
     'member',
     'period',
     'overdue',
+    'docStatus',
+    'source',
+    'new',
     'q',
     'sort',
     'limit',

@@ -18,6 +18,7 @@ import {
 } from '../schemas/firm.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
+import { registerFirmStoreRoutes } from './firmStore.js';
 import { invalid, problem } from './problem.js';
 
 const notFound = (req: FastifyRequest, reply: FastifyReply) =>
@@ -57,6 +58,7 @@ function send(
  */
 export function registerFirmPartRoutes(app: FastifyInstance, records: RecordProxy): void {
   registerFileAndTimeRoutes(app, records);
+  registerFirmStoreRoutes(app, records);
   registerAmlRoutes(app, records);
   registerInvoiceRoutes(app, records);
   registerRequestRoutes(app, records);

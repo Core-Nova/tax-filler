@@ -10,18 +10,22 @@ from docscan.api.bus import Bus
 from docscan.api.config import Settings
 from docscan.api.db import Database
 from docscan.api.storage import Storage
+from docscan.firmretention import load_rules
 from docscan.firmsort.engine import build_sorter
 from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
 from docscan.flags import FlagClient
 
 from .access import AccessFollower, FileAccess
 from .model import KINDS
+from .purge import BinPurge
 from .repository import AccessRepository, FileRepository, FirmDatabase
 from .service import FileService
 from .sort_repository import SortRepository
 from .sorting import SortingService
 from .statement import StatementService
 from .statement_repository import StatementRepository
+from .store import StoreService
+from .store_repository import StoreRepository
 
 
 @dataclass(frozen=True)
@@ -44,7 +48,18 @@ def build_file_service(
         settings, StatementRepository(firm_db), access, (storage, deps.flags, bus)
     )
     service.statements.files = service
+    service.retention = load_rules(settings.scan_country)
+    service.store = StoreService(settings, service, StoreRepository(firm_db), storage)
     return service
+
+
+def build_bin_purge(
+    settings: Settings, db: Database, storage: Storage, flags: FlagClient, bus: Bus | None
+) -> BinPurge:
+    """AF11: the daily purge of the bin (flag ``firm.bin_purge``), for the worker."""
+    firm_db = FirmDatabase(db)
+    parts = (FileRepository(firm_db), StoreRepository(firm_db))
+    return BinPurge(settings, parts, (storage, flags, bus), load_rules(settings.scan_country))
 
 
 def build_sorting_service(

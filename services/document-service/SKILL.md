@@ -230,8 +230,50 @@ the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and
 `DOCUMENT_FLAGS_ENABLED` (comma-separated keys, default none; `FlagStore.enable` takes only the flags this service
 reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_ENABLED` do): `firm.files` is on in
 `deploy/k8s/overlays/local-vm` only, and in the dev stack when the variable is set in the shell. Until an admin-service
-snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Sorting firm files by template rules is AF12 (below). Not built yet: emptying the bin after 30 days,
-inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Sorting firm files by template rules is AF12 (below). The document store (restore, versions, views, retention, the bin
+purge) is AF11 ("Document store", below). Not built yet: inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+
+## Document store (AF11, flags `firm.files` and `firm.bin_purge`)
+
+Built on the firm files above; migration `0009_document_store.py` (expand only). Everything except the purge needs only
+`firm.files`.
+
+- **Metadata.** `source` (`upload`, `portal` = the client, `email`, `scan`, `nra`, `bank`; a contact's upload is always
+  `portal`), `docStatus` (`new` on arrival, `processed` when the file is checked or booked, `archived`; a member may set it
+  by PATCH; the default list leaves the archive out, `docStatus=archived` shows it), `visibility` (`internal` or
+  `shared`, derived from `shared`; internal files never reach a portal contact), `revision` (the version number the file
+  holds). A binned file is 404 for a portal contact (read, content and list).
+- **Versions** (`firm/store.py`, `store_controller.py`, `store_repository.py`): the file row holds the current version
+  (`storage_key` `.../original` for v1, `.../v<N>` after); `firm_file_version` holds the replaced ones and the one being
+  uploaded. `POST /v1/files/{id}/versions` gives a pre-signed PUT for number `revision + 1` (one pending at a time),
+  `POST .../versions/{n}/complete` runs the first-upload checks (malware scan, magic bytes, content, page count) and
+  swaps in one transaction (compare-and-set on `version`; the old bytes become a `replaced` version). A refused version
+  changes nothing and its object is deleted. A booked (locked) file takes none (409 `record_locked`). Members only.
+- **Download.** The bytes are streamed (`/content`, `/versions/{n}/content`: attachment, `no-store`, `nosniff`) after the
+  same decision and decision record as reading the file (resource `file`, `firmId`; a refused one is 404 or 403). No signed
+  GET URL is handed out: it would carry no decision record per download and could be shared.
+- **Restore** (`POST /v1/files/{id}/restore`, `If-Match`): clears `deletedAt`, history line `restored`, search feed upsert.
+- **Views.** List filters `period` (`YYYY-MM` or `YYYY`), `docStatus`, `source`, `new=true` (needs `client`); the first
+  page adds `periods` (months with counts), `newCount`, and `data.isNew` on each new file. **Last visit**: `file_visit`
+  (member `sub` x client x entity, entity-less files use the nil UUID); `POST /v1/files/visits` sets it and returns the
+  earlier one; with no marker the last 14 days are new; a member's own uploads are never new to them. Re-filing is the
+  existing PATCH (client, entity, year, kind, period). Bulk upload is client-side: each file is its own record.
+- **Retention** (`docscan/firmretention`, pure, import-linter keeps it free of layers): `rules/<CC>/v<N>.yaml`, country
+  `SCAN_COUNTRY`; a file of kind K and year Y is kept until 31 December of Y + `years`. `data.retention`
+  (`keepUntil`, `held`, `rule`, `verify`) is shown to members only. Periods and sources: skills/tax-law/bg/accountant-workflows
+  ("Keeping documents"); all `[verify]`. A kind with no rule, and a file without a kind, is not held.
+- **Bin purge** (`firm/purge.py`, flag `firm.bin_purge`, targeting key the firm, default off; worker loop
+  `Worker._bin_loop`, first run 60 s after start then every `BIN_PURGE_INTERVAL_SECONDS` = 86400): a file in the bin for
+  `BIN_RETENTION_DAYS` (30) is deleted (every object under its folder first, then the rows: file, versions, bank
+  statement, history; a restore that came first wins) unless retention holds it; then it is **archived**: `deletedAt`
+  cleared, `docStatus` archived, `shared` false, history line `system` `retention_hold`. It is never deleted by the purge
+  while held; once the period has run a member may delete it again. The sweep finds the firms through the extra select
+  policy `firm_file_bin_sweep` (binned rows only, only when `app.sweep = 'bin'`), then works one firm at a time under the
+  firm's own row-level security. Idempotent; batches of 200. Event `document.file_purged` (ids and `outcome`
+  `deleted`|`archived`; id derived from outcome and file, so a repeat sweep never doubles it); logs carry counts only.
+- Tests: `tests/service/test_document_store.py` (restore, versions, status and visibility, periods, last visit, retention
+  on re-filing, purge: flag off, 30 days, versions' bytes, idempotence, retention hold, per-firm flag, sweep policy),
+  `tests/test_firmretention.py`, `tests/service/test_migrations.py` (0009).
 
 ## Firm document sorting (AF12, flag `firm.document_sorting`)
 

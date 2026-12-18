@@ -950,7 +950,10 @@ paths:
         - { name: overdue, in: query, required: false, description: 'Triage items: only those past the firm''s first-reply time (AF37)', schema: { type: string, enum: ['true'] } }
         - { name: week, in: query, required: false, description: 'Time entries and timesheets: the ISO week', schema: { type: string, pattern: '^\d{4}-W\d{2}$' } }
         - { name: member, in: query, required: false, description: 'Time entries and timesheets: the member', schema: { type: string, format: uuid } }
-        - { name: period, in: query, required: false, description: 'Invoices: the period (YYYY-MM)', schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+        - { name: period, in: query, required: false, description: 'Invoices: the period (YYYY-MM); files: a month (YYYY-MM) or a year (YYYY)', schema: { type: string, pattern: '^\d{4}(-\d{2})?$' } }
+        - { name: docStatus, in: query, required: false, description: 'Files (AF11): new, processed or archived; without it the archive is left out', schema: { type: string, enum: [new, processed, archived] } }
+        - { name: source, in: query, required: false, description: 'Files (AF11): where the file came from', schema: { type: string, enum: [upload, portal, email, scan, nra, bank] } }
+        - { name: new, in: query, required: false, description: 'Files (AF11): only those new since the member''s last visit of the client (needs `client`)', schema: { type: string, enum: ['true'] } }
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
@@ -1182,6 +1185,181 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/visits:
+    post:
+      tags: [firm-records]
+      operationId: markFirmFilesVisited
+      summary: 'Mark a client''s (or an entity''s) documents as seen (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`client.read`). Sets the member''s last-visit marker; the answer carries the earlier one.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [clientId]
+              properties:
+                clientId: { type: string, format: uuid }
+                entityId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The new marker
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/restore:
+    post:
+      tags: [firm-records]
+      operationId: restoreFirmFile
+      summary: 'Take a firm file out of the bin (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`); 409 `transition_not_allowed` for a file that is not in the bin.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/versions:
+    get:
+      tags: [firm-records]
+      operationId: listFirmFileVersions
+      summary: 'The versions of a firm file, the current one first (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`client.read`).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The versions
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm-records]
+      operationId: createFirmFileVersion
+      summary: 'Register the next version of a firm file (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`). The answer carries the pre-signed `upload` address; the bytes are sent there, then `.../versions/{number}/complete` makes the file hold them.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [contentType, size]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                contentType: { type: string }
+                size: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: The version number and where to PUT the bytes
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/versions/{number}/complete:
+    post:
+      tags: [firm-records]
+      operationId: completeFirmFileVersion
+      summary: 'Check the uploaded bytes of a new version; the file then holds them (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`); a refused version changes nothing.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 2 } }
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/content:
+    get:
+      tags: [firm-records]
+      operationId: downloadFirmFile
+      summary: 'The stored bytes of a firm file, as an attachment (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`client.read`) and writes the decision record; `Cache-Control private, no-store`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The original
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/versions/{number}/content:
+    get:
+      tags: [firm-records]
+      operationId: downloadFirmFileVersion
+      summary: 'The stored bytes of one version of a firm file, as an attachment (AF11)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`client.read`) and writes the decision record.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The bytes as uploaded
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/timesheets/{memberId}/{week}:
     get:

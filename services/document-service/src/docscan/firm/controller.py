@@ -16,13 +16,14 @@ from docscan.api.principal import authenticate
 from docscan.api.problems import ProblemError, not_found
 from docscan.records import decode_cursor, etag
 
-from .model import KINDS, SOURCES, FileQuery
+from .model import DOC_STATUSES, KINDS, PERIOD_PATTERN, SOURCES, FileQuery
 from .service import FileService
 
 router = APIRouter(prefix="/v1/files", tags=["files"])
 
 Kind = Literal[KINDS]  # type: ignore[valid-type]
 Source = Literal[SOURCES]  # type: ignore[valid-type]
+DocStatus = Literal[DOC_STATUSES]  # type: ignore[valid-type]
 NO_STORE = {"Cache-Control": "private, no-store"}
 
 
@@ -55,6 +56,7 @@ class FilePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     note: str | None = Field(default=None, max_length=500)
     shared: bool | None = None
+    docStatus: DocStatus | None = None
 
 
 class TransitionRequest(BaseModel):
@@ -108,6 +110,10 @@ class ListParams(BaseModel):
     status: str | None = Field(default=None, max_length=200)
     q: str | None = Field(default=None, max_length=200)
     deleted: bool = False
+    period: str | None = Field(default=None, pattern=PERIOD_PATTERN)
+    docStatus: DocStatus | None = None
+    source: Source | None = None
+    new: bool = False
     limit: int = Field(default=50, ge=1, le=100)
     cursor: str | None = Field(default=None, max_length=200)
 
@@ -121,6 +127,10 @@ class ListParams(BaseModel):
             text=self.q.strip() if self.q and self.q.strip() else None,
             deleted=self.deleted,
             after=decode_cursor(self.cursor),
+            period=self.period,
+            doc_status=self.docStatus,
+            source=self.source,
+            only_new=self.new,
         )
 
 

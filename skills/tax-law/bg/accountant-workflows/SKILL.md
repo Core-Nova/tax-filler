@@ -200,6 +200,31 @@ Source of the bundles: [contracts/permissions/catalogue.yaml](../../../../contra
 approves (compliance-service), a timesheet is never approved by its own member. Payroll specialist and chief
 accountant are job titles, not separate product roles.
 
+## Keeping documents: retention periods (AF11)
+
+How long a practice keeps the documents of its clients decides when the document store may destroy a file. The
+machine-readable rules are `services/document-service/src/docscan/firmretention/rules/BG/v1.yaml` (one entry per
+file kind: `years` after the end of the file's year, the legal basis, `verify`). **Every period below is `[verify]`:** the
+primary texts (lex.bg, minfin.bg) could not be read on 2026-12-18, only secondary summaries.
+
+| What | Period | Basis | Source read |
+| --- | --- | --- | --- |
+| Payroll sheets (ведомости за заплати) | 50 years | ЗСч чл. 12, ал. 1 | trudipravo.bg article on keeping accounting information; NAP opinion as quoted by kik-info.com |
+| Accounting registers and financial statements | 10 years | ЗСч чл. 12, ал. 1, т. 2 | same |
+| Documents for tax and social insurance control | 5 years after the limitation period of the obligation ends (ДОПК чл. 171: 5 years from 1 January of the year after the due date), so for a year-Y obligation until 31 December of Y + 11 | ДОПК чл. 38, ал. 1, т. 3 | trudipravo.bg (worked example: 2022 documents, until 31.12.2033) |
+| Tax documents (invoices, debit and credit notes, protocols) | original form, 5 years after the limitation period | ЗДДС чл. 121, ал. 1 | trudipravo.bg |
+| Other accounting information carriers | 3 years | ЗСч чл. 12, ал. 1 | same |
+| Destruction | only when the period has run **and** the documents are not subject to transfer to the National Archive Fund or the NOI | ЗСч чл. 13 | same |
+
+The period of ЗСч counts from 1 January of the reporting period after the one the document belongs to, so a document of
+year Y with a 10-year rule is kept until 31 December of Y + 10. Where ЗСч and ДОПК both apply the longer governs (11 years
+for invoices, bank statements, NRA letters, filings and contracts). Not read and therefore not modelled: real-estate VAT
+adjustment records (ЗДДС чл. 79а, 20 years or more), personnel files (Наредба), AML records (ЗМИП), electronic-signature
+or archive rules. The kinds of the store map as: `payroll` 50; `sales_invoices`, `purchase_invoices`, `bank_statements`,
+`contracts`, `nra_letters`, `filings` 11; `other` 3; a file without a kind (to sort) has no rule and is not held.
+Product rule (a decision, not law): a binned file is purged after 30 days; while its period runs it is archived instead of
+deleted.
+
 ## What the product covers today
 
 | Service | Covered | Where | Not covered |
@@ -216,6 +241,7 @@ accountant are job titles, not separate product roles.
 | NRA letters and audits | Letter record with drafting and approval | work-service `nra_letter` (`/firm/nra`) | Reading the NRA inbox |
 | Registrations | No | — | Register filings |
 | AML (ЗМИП) | Files, checks, rating, approval | compliance-service (`/firm/aml`) | Rules are placeholders `[verify]` |
+| Document store | Per client, entity, year and kind; by month; new since my last visit; versions; download; restore and a purge of the bin after 30 days that respects retention (flags `firm.files`, `firm.bin_purge`) | document-service (`/firm/documents`) | Rules are `[verify]` (above); no automatic destruction when a period ends |
 | Client mail and chat | Yes | conversation-service (`/firm/inbox`) | — |
 | Invoicing the firm's fees | Yes | billing-service (`/firm/billing`) | — |
 | Workload and reports | Yes | insights-service (`/firm`, `/firm/reports`) | — |
@@ -226,6 +252,9 @@ accountant are job titles, not separate product roles.
   (https://lex.bg/laws/ldoc/2135533201), ЗДДФЛ (https://lex.bg/laws/ldoc/2135538631), КСО
   (https://lex.bg/laws/ldoc/1597824512), ДОПК (https://lex.bg/laws/ldoc/2135514513).
 - ЗСч consolidated text: https://kik-info.com/normativna-baza/zakoni/zsch/ (secondary).
+- Retention periods (AF11), read 2026-12-18, secondary only: https://trudipravo.bg/izbrani-statii/sahranyavane-na-schetovodnata-informatziya-pri-spazvane-na-prilozhimoto-zakonodatelstvo/
+  and the NAP opinion summary https://kik-info.com/stanovishta-na-nap/8d30b8f77ec2bae866ac9a83698223d7 (quoted in short;
+  the full text is behind a subscription). minfin.bg's ЗСч PDF answered 403.
 - Declarations 1 and 6 deadlines, Наредба Н-13: https://kik-info.com/trz/naruchnik-osiguriavane/v/2026/FISH-IV.I.3.php
   (secondary).
 - Intrastat thresholds and deadline: https://nra.bg/wps/portal/nra/intrastat/intrastat

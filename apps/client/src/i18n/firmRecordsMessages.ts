@@ -55,7 +55,8 @@ export const firmRecordsMessages = {
     'firm.doc.bin': 'Кошче',
     'firm.doc.binShow': 'Покажи кошчето',
     'firm.doc.binHide': 'Върни се към папките',
-    'firm.doc.binNote': 'Изтритите файлове стоят тук. Връщане от кошчето още не е в приложението.',
+    'firm.doc.binNote':
+      'Изтритите файлове стоят тук 30 дни. После се изтриват завинаги, освен ако срокът за съхранение още тече: тогава отиват в архива.',
 
     'firm.aml.title': 'ЗМИП: досиета',
     'firm.aml.files': 'Досиета',
@@ -427,7 +428,8 @@ export const firmRecordsMessages = {
     'firm.doc.bin': 'Bin',
     'firm.doc.binShow': 'Show the bin',
     'firm.doc.binHide': 'Back to the folders',
-    'firm.doc.binNote': 'Deleted files stay here. Restoring from the bin is not in the app yet.',
+    'firm.doc.binNote':
+      'Deleted files stay here for 30 days, then they are deleted for good unless a retention period still runs: then they move to the archive.',
 
     'firm.aml.title': 'AML files',
     'firm.aml.files': 'Files',

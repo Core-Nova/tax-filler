@@ -24,6 +24,7 @@ import { firmFileMessages } from './firmFileMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { firmInboxMessages } from './firmInboxMessages';
+import { firmStoreMessages } from './firmStoreMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
@@ -283,6 +284,7 @@ export const messages = {
     ...firmWorkMessages.bg,
     ...templateLibraryMessages.bg,
     ...firmInboxMessages.bg,
+    ...firmStoreMessages.bg,
     ...jobRequestMessages.bg,
     ...firmFileMessages.bg,
     ...crmMessages.bg,
@@ -541,6 +543,7 @@ export const messages = {
     ...firmWorkMessages.en,
     ...templateLibraryMessages.en,
     ...firmInboxMessages.en,
+    ...firmStoreMessages.en,
     ...jobRequestMessages.en,
     ...firmFileMessages.en,
     ...crmMessages.en,

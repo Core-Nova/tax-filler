@@ -37,7 +37,9 @@ async def test_bad_tokens_are_401(client, other_key, rsa_key):
 
 async def test_owner_ok_and_stranger_gets_404(client, token, sample):
     doc_id = await upload(client, token("alice"), sample.pdf)
-    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(token("alice")))).status_code == 200
+    assert (
+        await client.get(f"/v1/documents/{doc_id}", headers=auth(token("alice")))
+    ).status_code == 200
     r = await client.get(f"/v1/documents/{doc_id}", headers=auth(token("mallory")))
     assert r.status_code == 404 and r.json()["code"] == "document_not_found"
     # a stranger cannot complete, delete or read pages either, and cannot tell it exists
@@ -53,7 +55,9 @@ async def test_owner_ok_and_stranger_gets_404(client, token, sample):
         "/v1/documents/00000000-0000-0000-0000-000000000000", headers=auth(token("mallory"))
     )
     assert missing.status_code == 404 and missing.json()["code"] == "document_not_found"
-    assert (await client.get("/v1/documents/not-a-uuid", headers=auth(token("alice")))).status_code == 404
+    assert (
+        await client.get("/v1/documents/not-a-uuid", headers=auth(token("alice")))
+    ).status_code == 404
 
 
 async def test_stranger_list_is_empty(client, token, sample):
@@ -88,7 +92,9 @@ async def test_delegate_write_rules(client, token, sample):
     wrong_year = token("alice", act={"sub": "acc"}, scope="documents:write", tax_years=[2024])
     r = await client.post("/v1/documents", json=BODY, headers=auth(wrong_year))
     assert r.status_code == 403 and r.json()["code"] == "grant_year_mismatch"
-    assert (await client.delete(f"/v1/documents/{doc_id}", headers=auth(no_scope))).status_code == 404
+    assert (
+        await client.delete(f"/v1/documents/{doc_id}", headers=auth(no_scope))
+    ).status_code == 404
     assert (await client.delete(f"/v1/documents/{doc_id}", headers=auth(ok))).status_code == 204
 
 
@@ -104,7 +110,9 @@ async def test_delegate_list_only_granted_years(client, token, sample):
     d25 = await upload(client, owner, sample.pdf)
     d24 = await upload(client, owner, sample.pdf, taxYear=2024)
     for d in (d25, d24):
-        assert (await client.post(f"/v1/documents/{d}/complete", headers=auth(owner))).status_code == 202
+        assert (
+            await client.post(f"/v1/documents/{d}/complete", headers=auth(owner))
+        ).status_code == 202
     both = (await client.get("/v1/documents", headers=auth(owner))).json()["documents"]
     assert {d["documentId"] for d in both} == {d25, d24}
     delegate = token("alice", act={"sub": "acc"}, scope="documents:read", tax_years=[2025])

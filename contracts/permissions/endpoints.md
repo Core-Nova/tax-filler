@@ -70,6 +70,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/files/{id}/complete` | `firm.read`; document-service decides (`job.write`). The file is created with `POST /files` (the answer carries the pre-signed `upload` address), the bytes are sent there, then this call makes it `to_sort` or `received`; it is idempotent. 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or `too_many_pages` turn the file into `rejected`. | not compared |
 | GET | `/api/firm/v1/files/sort-queue` | `firm.read`; document-service decides (`client.read`) and answers 404 while the flag `firm.document_sorting` is off for the firm. Files in status `to_sort`, newest first; each carries the rules' best guess in `data.sorting`. | not compared |
 | POST | `/api/firm/v1/files/{id}/sort` | `firm.read`; document-service decides (`job.write`). The file is `to_sort`, or `received` with its kind given by the rules; anything else is 409 `transition_not_allowed`. The decision is kept as a labelled example (ids and codes); `learn` also teaches the firm a keyword for the kind (422 `keyword_not_allowed` for a phrase with a long number). | not compared |
+| POST | `/api/firm/v1/files/visits` | `firm.read`; document-service decides (`client.read`). Sets the member's last-visit marker; the answer carries the earlier one. | not compared |
+| POST | `/api/firm/v1/files/{id}/restore` | `firm.read`; document-service decides (`job.write`); 409 `transition_not_allowed` for a file that is not in the bin. | not compared |
+| GET | `/api/firm/v1/files/{id}/versions` | `firm.read`; document-service decides (`client.read`). | not compared |
+| POST | `/api/firm/v1/files/{id}/versions` | `firm.read`; document-service decides (`job.write`). The answer carries the pre-signed `upload` address; the bytes are sent there, then `.../versions/{number}/complete` makes the file hold them. | not compared |
+| POST | `/api/firm/v1/files/{id}/versions/{number}/complete` | `firm.read`; document-service decides (`job.write`); a refused version changes nothing. | not compared |
+| GET | `/api/firm/v1/files/{id}/content` | `firm.read`; document-service decides (`client.read`) and writes the decision record; `Cache-Control private, no-store`. | not compared |
+| GET | `/api/firm/v1/files/{id}/versions/{number}/content` | `firm.read`; document-service decides (`client.read`) and writes the decision record. | not compared |
 | GET | `/api/firm/v1/timesheets/{memberId}/{week}` | `firm.read`; work-service decides: a member reads their own week; another member's week needs `time.approve`. | not compared |
 | POST | `/api/firm/v1/timesheets/{memberId}/{week}/{action}` | `firm.read`; work-service decides: `submit` is the member's own week (`time.submit`); `approve` and `sendback` need `time.approve`. A week that is not in the right status is 409 `transition_not_allowed`. | not compared |
 | PUT | `/api/firm/v1/aml-files/{id}/answers` | `firm.read`; compliance-service decides (`aml.write`); a submitted, approved or rejected file is 409 `record_locked`. | not compared |
@@ -424,6 +431,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/files/{fileId}` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
 | DELETE | `/v1/files/{fileId}` | `job.write` | not compared |
 | PATCH | `/v1/files/{fileId}` | `job.write` | not compared |
+| POST | `/v1/files/visits` | `client.read` | not compared |
+| POST | `/v1/files/{fileId}/restore` | `job.write` | not compared |
+| GET | `/v1/files/{fileId}/versions` | `client.read`; Members only: a portal contact gets 404. | not compared |
+| POST | `/v1/files/{fileId}/versions` | `job.write` | not compared |
+| POST | `/v1/files/{fileId}/versions/{number}/complete` | `job.write` | not compared |
+| GET | `/v1/files/{fileId}/versions/{number}/content` | `client.read`; Members only: a portal contact gets 404. | not compared |
 | POST | `/v1/files/{fileId}/complete` | `job.write`; Portal contacts: portal.upload on the client, their own uploads only. | not compared |
 | POST | `/v1/files/{fileId}/transitions` | `job.write` | not compared |
 | GET | `/v1/files/{fileId}/history` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |

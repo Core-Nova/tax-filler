@@ -7,6 +7,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -21,7 +22,8 @@ EDITABLE_COLUMNS = frozenset(
     {"client_id", "entity_id", "year", "kind", "period", "name", "note", "shared", "status",
      "locked_at", "deleted_at", "page_count", "failure_reason", "size",
      "sort_by", "sort_doc_type", "sort_confidence", "sort_reason", "sort_rules_version",
-     "sort_fields"}
+     "sort_fields", "doc_status", "archived_at", "revision", "revision_by", "revision_at",
+     "storage_key", "content_type"}
 )  # fmt: skip
 PORTAL_RIGHTS = frozenset({"sign", "pay", "upload", "approve"})
 
@@ -99,29 +101,54 @@ class FileRepository:
         if query.after is not None:
             where.append("(f.created_at, f.id::text) < (%s, %s)")
             args += [query.after[0], query.after[1]]
+        select, join, lead = _new_parts(viewer)
         sql = (
-            f"select f.* from firm_file f where {' and '.join(where)} "
-            "order by f.created_at desc, f.id::text desc limit %s"
+            f"select f.*, {select} as is_new from firm_file f {join} "
+            f"where {' and '.join(where)} order by f.created_at desc, f.id::text desc limit %s"
         )
         with self.fdb.bound(firm_id) as c:
-            return c.execute(sql, [*args, limit]).fetchall()
+            return c.execute(sql, [*lead, *args, limit]).fetchall()
 
     def counts(self, firm_id: str, query: FileQuery, viewer: Viewer) -> dict[str, int]:
         """Files per status for the filter chips (the status filter itself left out)."""
         where, args = _filters(firm_id, query.without_status(), viewer)
-        sql = f"select f.status, count(*) n from firm_file f where {' and '.join(where)} group by 1"
+        _, join, lead = _new_parts(viewer)
+        sql = (
+            f"select f.status, count(*) n from firm_file f {join} "
+            f"where {' and '.join(where)} group by 1"
+        )
         with self.fdb.bound(firm_id) as c:
-            return {r["status"]: r["n"] for r in c.execute(sql, args).fetchall()}
+            return {r["status"]: r["n"] for r in c.execute(sql, [*lead, *args]).fetchall()}
+
+    def periods(self, firm_id: str, query: FileQuery, viewer: Viewer) -> list[dict[str, Any]]:
+        """The periods of the files the filters select (the period filter itself left out)."""
+        where, args = _filters(firm_id, query.without_period(), viewer)
+        _, join, lead = _new_parts(viewer)
+        sql = (
+            f"select f.period, count(*) n from firm_file f {join} where {' and '.join(where)} "
+            "and f.period is not null group by 1 order by 1 desc"
+        )
+        with self.fdb.bound(firm_id) as c:
+            return c.execute(sql, [*lead, *args]).fetchall()
+
+    def new_count(self, firm_id: str, query: FileQuery, viewer: Viewer) -> int:
+        """Files new since the viewer's last visit among those the filters select."""
+        where, args = _filters(firm_id, replace(query.without_status(), only_new=True), viewer)
+        _, join, lead = _new_parts(viewer)
+        sql = f"select count(*) n from firm_file f {join} where {' and '.join(where)}"
+        with self.fdb.bound(firm_id) as c:
+            return c.execute(sql, [*lead, *args]).fetchone()["n"]  # type: ignore[index]
 
     def folders(self, firm_id: str, query: FileQuery, viewer: Viewer) -> list[dict[str, Any]]:
         """The folders (year, kind) of the files the filters select, with counts."""
         where, args = _filters(firm_id, query.without_folder(), viewer)
+        _, join, lead = _new_parts(viewer)
         sql = (
-            f"select f.year, f.kind, count(*) n from firm_file f where {' and '.join(where)} "
-            "group by 1, 2 order by 1 desc, 2 nulls first"
+            f"select f.year, f.kind, count(*) n from firm_file f {join} "
+            f"where {' and '.join(where)} group by 1, 2 order by 1 desc, 2 nulls first"
         )
         with self.fdb.bound(firm_id) as c:
-            return c.execute(sql, args).fetchall()
+            return c.execute(sql, [*lead, *args]).fetchall()
 
     def history(
         self, firm_id: str, file_id: uuid.UUID, after: tuple[datetime, str] | None, limit: int
@@ -170,6 +197,7 @@ def _filters(firm_id: str, q: FileQuery, viewer: Viewer) -> tuple[list[str], lis
     if q.statuses:
         where.append("f.status = any(%s)")
         args.append(list(q.statuses))
+    _store_filters(q, where, args)
     if q.text:
         where.append("f.name ilike %s")
         args.append(
@@ -177,6 +205,47 @@ def _filters(firm_id: str, q: FileQuery, viewer: Viewer) -> tuple[list[str], lis
         )
     viewer_where, viewer_args = _viewer_filter(viewer)
     return where + viewer_where, args + viewer_args
+
+
+NIL = "00000000-0000-0000-0000-000000000000"
+FIRST_VISIT_DAYS = 14  # without a marker, what arrived in this many days counts as new
+
+
+def _store_filters(q: FileQuery, where: list[str], args: list[Any]) -> None:
+    """Period, document status (the archive is left out unless asked for or in the bin), source
+    and 'new since my last visit' (the ``is_new`` expression of ``_new_parts``)."""
+    if q.period:
+        where.append("f.period like %s" if len(q.period) == 4 else "f.period = %s")
+        args.append(q.period + "-%" if len(q.period) == 4 else q.period)
+    if q.doc_status:
+        where.append("f.doc_status = %s")
+        args.append(q.doc_status)
+    elif not q.deleted:
+        where.append("f.doc_status <> 'archived'")
+    if q.source:
+        where.append("f.source = %s")
+        args.append(q.source)
+    if q.only_new:
+        where.append(NEW_EXPRESSION)
+
+
+NEW_EXPRESSION = (
+    f"(f.created_at > coalesce(v.visited_at, now() - interval '{FIRST_VISIT_DAYS} days')"
+    " and f.uploaded_by <> me.sub)"
+)
+VISIT_JOIN = (
+    "cross join (select %s::text as sub) me left join file_visit v on v.firm_id = f.firm_id "
+    "and v.member_sub = me.sub and v.client_id = f.client_id "
+    f"and v.entity_key = coalesce(f.entity_id, '{NIL}'::uuid)"
+)
+
+
+def _new_parts(viewer: Viewer) -> tuple[str, str, list[Any]]:
+    """The ``is_new`` select expression, the join it needs and the placeholders of the join. A
+    portal contact has no visits (the query then never asks for ``only_new``)."""
+    if viewer.contact:
+        return "false", "", []
+    return NEW_EXPRESSION, VISIT_JOIN, [viewer.sub]
 
 
 def _viewer_filter(viewer: Viewer) -> tuple[list[str], list[Any]]:

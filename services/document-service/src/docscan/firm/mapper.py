@@ -24,6 +24,8 @@ DATA_COLUMNS = (
     ("size", "size"),
     ("page_count", "pageCount"),
     ("shared", "shared"),
+    ("doc_status", "docStatus"),
+    ("revision", "revision"),
     ("note", "note"),
     ("request_id", "requestId"),
     ("request_item_id", "requestItemId"),
@@ -40,6 +42,7 @@ EDITABLE = {
     "name": "name",
     "note": "note",
     "shared": "shared",
+    "docStatus": "doc_status",
 }
 
 
@@ -59,13 +62,19 @@ def sorting_of(row: dict[str, Any]) -> dict[str, Any] | None:
     return {k: v for k, v in sorting.items() if v is not None}
 
 
-def file_data(row: dict[str, Any], with_sorting: bool = True) -> dict[str, Any]:
+def file_data(
+    row: dict[str, Any],
+    with_sorting: bool = True,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for column, name in DATA_COLUMNS:
         value = row.get(column)
         if value is not None:
             data[name] = str(value) if column.endswith("_id") and column != "uploaded_by" else value
     data["folder"] = f"{row['year']}/{row['kind'] or 'to_sort'}"
+    data["visibility"] = "shared" if row.get("shared") else "internal"
+    data.update(extra or {})
     sorting = sorting_of(row) if with_sorting else None
     if sorting is not None:
         data["sorting"] = sorting
@@ -85,7 +94,9 @@ def lock_of(row: dict[str, Any]) -> dict[str, Any] | None:
 
 def actions_of(row: dict[str, Any], may_write: bool) -> list[dict[str, Any]]:
     """What this caller may do now: the moves out of the status, edit and delete unless locked."""
-    if not may_write or row.get("deleted_at") is not None or row["status"] == "uploading":
+    if may_write and row.get("deleted_at") is not None:
+        return [{"key": "restore", "kind": "command"}]
+    if not may_write or row["status"] == "uploading":
         return []
     actions = FILES.actions(row["status"])
     if lock_of(row) is None and row["status"] != "rejected":
@@ -93,18 +104,29 @@ def actions_of(row: dict[str, Any], may_write: bool) -> list[dict[str, Any]]:
     return actions
 
 
-def to_envelope(row: dict[str, Any], may_write: bool, with_sorting: bool = True) -> dict[str, Any]:
+def to_envelope(
+    row: dict[str, Any],
+    may_write: bool,
+    with_sorting: bool = True,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """``extra``: derived data (``retention``, ``isNew``) the service adds to ``FileData``."""
     path = f"{PATH}/{row['id']}"
     return Envelope(
         id=str(row["id"]),
         type=RECORD_TYPE,
         version=row["version"],
         firm_id=str(row["firm_id"]),
-        data=file_data(row, with_sorting),
+        data=file_data(row, with_sorting, extra),
         status=FILES.status(row["status"]),
         actions=actions_of(row, may_write),
         lock=lock_of(row),
-        links={"self": path, "history": f"{path}/history", "content": f"{path}/content"},
+        links={
+            "self": path,
+            "history": f"{path}/history",
+            "content": f"{path}/content",
+            "versions": f"{path}/versions",
+        },
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     ).to_json()

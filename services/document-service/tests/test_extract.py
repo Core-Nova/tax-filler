@@ -365,6 +365,7 @@ def _grid_page():
     footnote = [word("301", 0.1, 0.60, w=0.02), word("Доходи", 0.13, 0.60, w=0.05)]
     return group_lines(header + row1 + row2 + footnote)
 
+
 def test_grid_takes_the_words_under_the_column_header_on_the_row_line():
     lines = _grid_page()
     income = spec(

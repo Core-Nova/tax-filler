@@ -380,6 +380,19 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF11): the daily purge of the bin. A firm file stays in the bin for 30 days (`BIN_RETENTION_DAYS`); then,
+  # with the flag on for the firm, document-service deletes its bytes and rows, or, while a retention rule holds it (keep
+  # until 31 December of year + years, rules `firmretention/rules/<CC>`), moves it out of the bin into the archive. Off,
+  # nothing is ever purged (the bin only grows). Restore, versions, downloads and the views need only `firm.files`.
+  # Needs `firm.files`. Targeting key is the firm (token `ws`).
+  firm.bin_purge:
+    description: document-service deletes firm files that have been in the bin for 30 days, or archives them while a retention rule still holds them
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Documents (K09): document-service reads barcodes and QR codes of uploaded pages before OCR. Off, the step does not
   # run and no result has a barcode field. Targeting key is the document id.
   document.barcodes:

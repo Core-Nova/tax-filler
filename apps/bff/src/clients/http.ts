@@ -14,6 +14,11 @@ export interface JsonCall {
   headers?: Record<string, string>;
 }
 
+/** An answer that is a file, not JSON: a CSV export, or a stored document (PDF, JPEG, PNG; AF11). */
+function isFileType(contentType: string): boolean {
+  return /^(text\/csv|application\/pdf|image\/(jpeg|png))\b/.test(contentType);
+}
+
 /** One JSON call to an internal service with the caller's bearer token; the body is parsed if it is JSON. */
 export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
   const headers: Record<string, string> = {
@@ -33,7 +38,7 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
     },
     call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {},
   );
-  if ((res.headers.get('content-type') ?? '').startsWith('text/csv') && res.ok) {
+  if (isFileType(res.headers.get('content-type') ?? '') && res.ok) {
     const bytes = Buffer.from(await res.arrayBuffer());
     return {
       status: res.status,

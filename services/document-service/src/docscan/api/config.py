@@ -76,6 +76,13 @@ class Settings:
     stuck_after_seconds: int = 120
     max_scan_attempts: int = 3
     sweep_interval_seconds: int = 60
+    # AF11: days a file stays in the bin; then the daily purge (flag firm.bin_purge) deletes it, or
+    # archives it while a retention rule holds it
+    bin_retention_days: int = field(default_factory=lambda: int(_env("BIN_RETENTION_DAYS", "30")))
+    bin_purge_interval_seconds: int = field(
+        default_factory=lambda: int(_env("BIN_PURGE_INTERVAL_SECONDS", "86400"))
+    )
+    bin_purge_batch: int = 200
     # K24: every scan runs in a child process (docscan.sandbox). Wall-clock limit for one file (a
     # 30-page scan: 36 to 50 s on 1 to 12 CPUs, 202 s on 0.2 CPU; the worker keeps the job alive
     # meanwhile, so the queue's ack wait and the sweeper's age do not limit it), address-space limit

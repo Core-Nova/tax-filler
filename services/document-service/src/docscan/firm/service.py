@@ -7,7 +7,8 @@ import hashlib
 import json
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from anyio import from_thread, to_thread
@@ -20,6 +21,7 @@ from docscan.api.problems import ProblemError, not_found
 from docscan.api.storage import ObjectMissingError, Storage
 from docscan.api.uploads import UploadInspector
 from docscan.bankstatement import StatementError, StatementFile
+from docscan.firmretention import EMPTY, RetentionRules
 from docscan.records import (
     decode_cursor,
     encode_cursor,
@@ -31,7 +33,18 @@ from docscan.records import (
 
 from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
 from .mapper import EDITABLE, file_data, lock_of, to_envelope
-from .model import BOOKED, FILES, RECEIVED, REJECTED, TO_SORT, UPLOADING, Activity, FileQuery
+from .model import (
+    ARCHIVED,
+    BOOKED,
+    FILES,
+    PROCESSED,
+    RECEIVED,
+    REJECTED,
+    TO_SORT,
+    UPLOADING,
+    Activity,
+    FileQuery,
+)
 from .repository import FileRepository
 from .sort_model import Arrival
 from .sorting import SortingService
@@ -76,6 +89,8 @@ class FileService:
         self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
         self.sorting: SortingService | None = None  # AF12, flag firm.document_sorting (config)
         self.statements: StatementService | None = None  # AF41, flag firm.bank_import (config)
+        self.store: Any = None  # StoreService (versions, restore, visits), set by the wiring
+        self.retention: RetentionRules = EMPTY  # AF11: the country's rules, set by the wiring
 
     # ---------------------------------------------------------------- reading
     def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
@@ -86,17 +101,55 @@ class FileService:
             row["status"] == UPLOADING and row["uploaded_by"] != principal.subject
         )
         if not hidden and is_contact(principal):
-            hidden = not (row["shared"] or row["uploaded_by"] == principal.subject)
+            hidden = row["deleted_at"] is not None or not (
+                row["shared"] or row["uploaded_by"] == principal.subject
+            )
         if hidden:
             self.access.refuse_unseen(principal, action, file_id)
         self.access.require(principal, action, _target(row))
         return row
 
-    def view(self, principal: Principal, row: dict[str, Any]) -> dict[str, Any]:
+    def retention_of(self, row: dict[str, Any], today: date | None = None) -> dict[str, Any] | None:
+        """``keepUntil`` (the last day) and whether the rule still holds the file today; None when
+        no rule covers the file's kind. ``verify``: the rule is not yet confirmed (AF11)."""
+        rule = self.retention.rule_for(row["kind"])
+        until = self.retention.keep_until(row["kind"], row["year"])
+        if rule is None or until is None:
+            return None
+        held = (today or datetime.now(UTC).date()) <= until
+        return {
+            "keepUntil": until.isoformat(),
+            "held": held,
+            "rule": f"{self.retention.label}:{rule.kind}",
+            "verify": rule.verify,
+        }
+
+    def visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
+        """``_visible`` for the document store use cases (``docscan.firm.store``)."""
+        return self._visible(principal, file_id, action)
+
+    def save(
+        self, row: dict[str, Any], changes: dict[str, Any], lines: list[Activity]
+    ) -> dict[str, Any]:
+        return self._save(row, changes, lines)
+
+    def announce_from_thread(
+        self, principal: Principal, row: dict[str, Any], removed: bool = False
+    ) -> None:
+        self._announce_from_thread(principal, row, removed)
+
+    def view(
+        self, principal: Principal, row: dict[str, Any], is_new: bool = False
+    ) -> dict[str, Any]:
         # what the sorting rules found is for the firm's members, not for portal contacts
-        return to_envelope(
-            row, self.access.may(principal, WRITE, _target(row)), not is_contact(principal)
-        )
+        contact = is_contact(principal)
+        extra: dict[str, Any] = {}
+        retention = None if contact else self.retention_of(row)
+        if retention is not None:
+            extra["retention"] = retention
+        if is_new and not contact:
+            extra["isNew"] = True
+        return to_envelope(row, self.access.may(principal, WRITE, _target(row)), not contact, extra)
 
     def get(self, principal: Principal, file_id: str) -> dict[str, Any]:
         return self.view(principal, self._visible(principal, file_id, READ))
@@ -116,11 +169,15 @@ class FileService:
         viewer = viewer_of(principal)
         if query.deleted and viewer.contact:
             raise ProblemError(403, "permission_missing", "Not allowed")
+        if viewer.contact:
+            query = replace(query, only_new=False, doc_status=None)
+        elif query.only_new and not query.client:
+            raise ProblemError(422, "client_required", "New since the last visit needs a client")
         rows = self.files.list(firm, query, viewer, limit + 1)
         more = len(rows) > limit
         rows = rows[:limit]
         page: dict[str, Any] = {
-            "items": [self.view(principal, r) for r in rows],
+            "items": [self.view(principal, r, bool(r.get("is_new"))) for r in rows],
             "nextCursor": encode_cursor(rows[-1]["created_at"], str(rows[-1]["id"]))
             if more
             else None,
@@ -131,6 +188,12 @@ class FileService:
                 {"year": f["year"], "kind": f["kind"] or TO_SORT, "count": f["n"]}
                 for f in self.files.folders(firm, query, viewer)
             ]
+            page["periods"] = [
+                {"period": p["period"], "count": p["n"]}
+                for p in self.files.periods(firm, query, viewer)
+            ]
+            if not viewer.contact and query.client:
+                page["newCount"] = self.files.new_count(firm, query, viewer)
         return page
 
     def history(
@@ -372,7 +435,7 @@ class FileService:
             k: str(v) if k.endswith("Id") and v is not None else v for k, v in current.items()
         }
         wanted, changed = merge_patch(current, {k: v for k, v in patch.items() if k in EDITABLE})
-        for required in ("clientId", "year", "name"):
+        for required in ("clientId", "year", "name", "docStatus"):
             if wanted.get(required) is None:
                 raise ProblemError(422, "field_required", f"{required} cannot be removed")
         if not changed:
@@ -382,6 +445,10 @@ class FileService:
                 principal, WRITE, {"client": wanted["clientId"], "entity": wanted.get("entityId")}
             )
         changes = {EDITABLE[name]: wanted.get(name) for name in changed}
+        if "doc_status" in changes:
+            changes["archived_at"] = (
+                datetime.now(UTC) if changes["doc_status"] == ARCHIVED else None
+            )
         lines = [Activity(principal.audit_actor, "edited", changes=tuple(changed))]
         if row["status"] == TO_SORT and wanted.get("kind"):
             changes["status"] = RECEIVED
@@ -417,6 +484,8 @@ class FileService:
         if to == RECEIVED and not row["kind"]:
             raise ProblemError(422, "kind_required", "Choose the kind of the file first")
         changes: dict[str, Any] = {"status": to}
+        if to in ("reviewed", BOOKED) and row["doc_status"] == "new":
+            changes["doc_status"] = PROCESSED
         if to == BOOKED:
             changes["locked_at"] = datetime.now(UTC)
         elif row["status"] == BOOKED:

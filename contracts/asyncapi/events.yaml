@@ -578,6 +578,12 @@ channels:
       A bank statement file was refused (AF41, flag `firm.bank_import`): it is not a camt.053 or MT940 file, it holds a document type declaration or entity (billion laughs, XXE), a value is invalid, or the balances do not add up. `reason` is one of the `statement_*` codes; the file is `rejected` and its bytes are deleted. Ids and the code only. Published by document-service straight to the bus; a failed publish is logged and never fails the upload. No consumer yet. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentStatementRefused' }
+  documentFilePurged:
+    address: document.file_purged
+    description: |
+      The daily purge of the bin (AF11, flag `firm.bin_purge`) dealt with a firm file that had been in the bin for 30 days: `outcome` `deleted` (its bytes, versions and rows are gone) or `archived` (a retention rule still holds it, so it left the bin as an archived, internal file). Ids and the outcome only. Published by document-service's worker straight to the bus (no outbox there: a failed publish is logged and never undoes the purge). Nats-Msg-Id = eventId, derived from the outcome and the file id, so a repeated sweep publishes nothing twice. No consumer yet. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentFilePurged' }
   notifyRequested:
     address: notify.requested
     description: |
@@ -1621,6 +1627,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/documentStatementRefused' }
     title: document-service publishes document.statement_refused (AF41, stream DOCUMENT; when a statement file is refused, with the reason code)
+  document-service_publishDocumentFilePurged:
+    action: send
+    channel: { $ref: '#/channels/documentFilePurged' }
+    title: document-service publishes document.file_purged (AF11, stream DOCUMENT; the daily bin purge, with the outcome deleted or archived; Nats-Msg-Id = eventId, derived from the outcome and the file id)
   work-service_receiveDocumentReceived:
     action: receive
     channel: { $ref: '#/channels/documentReceived' }
@@ -2024,6 +2034,11 @@ components:
       name: document.statement_refused
       summary: "A bank statement file was refused with a reason code (AF41). Ids and the code only."
       payload: { $ref: '#/components/schemas/DocumentStatementRefused' }
+    DocumentFilePurged:
+      x-schema-version: 1
+      name: document.file_purged
+      summary: "The daily purge dealt with a firm file that was 30 days in the bin: deleted, or archived because a retention rule holds it (AF11). Ids and the outcome only."
+      payload: { $ref: '#/components/schemas/DocumentFilePurged' }
     NotifyRequested:
       x-schema-version: 1
       name: notify.requested
@@ -3099,6 +3114,19 @@ components:
         reason:
           type: string
           enum: [statement_too_large, statement_encoding, statement_unsupported_format, statement_malformed, statement_forbidden_xml, statement_invalid_iban, statement_invalid_amount, statement_invalid_date, statement_balance_missing, statement_currency_mismatch, statement_balance_mismatch, statement_too_many_entries]
+    DocumentFilePurged:
+      type: object
+      description: "The daily purge dealt with a firm file that was 30 days in the bin (AF11). Ids and the outcome only."
+      required: [eventId, occurredAt, firmId, documentId, clientId, outcome]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'Always null (the scheduler)' }
+        documentId: { type: string, format: uuid, description: The firm file }
+        clientId: { type: string, format: uuid }
+        outcome: { type: string, enum: [deleted, archived] }
     NotifyRequested:
       type: object
       description: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."

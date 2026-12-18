@@ -262,6 +262,19 @@ export class Api {
     return { text: marked && !text.startsWith('﻿') ? '﻿' + text : text, fileName };
   }
 
+  /** A stored document the BFF streams (AF11): the bytes and the name the answer gives (a fallback without one). */
+  async downloadBlob(
+    path: string,
+    fallbackName: string,
+    extra?: RequestExtra,
+  ): Promise<{ blob: Blob; fileName: string }> {
+    const res = await this.send('GET', path, undefined, { retries: 0, ...extra });
+    if (!res.ok) throw await this.problemOf(res);
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+    return { blob: await res.blob(), fileName };
+  }
+
   async signOut(): Promise<void> {
     await this.request('POST', '/api/v1/auth/logout');
     this.csrfToken = undefined;

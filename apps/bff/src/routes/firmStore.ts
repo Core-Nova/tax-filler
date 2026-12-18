@@ -1,0 +1,121 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { RecordCall } from '../clients/records.js';
+import {
+  FileVersionBody,
+  FileVersionParams,
+  FileVisitBody,
+  IfMatch,
+  RecordIdParams,
+} from '../schemas/firm.js';
+import { passCall, type RecordProxy } from '../services/records.js';
+import type { UpstreamResponse } from '../upstream.js';
+import { callerOf, upstreamOr502 } from './firmContext.js';
+import { upstreamFailure } from './problem.js';
+import { invalid, passThrough, problem } from './problem.js';
+
+const notFound = (req: FastifyRequest, reply: FastifyReply) =>
+  problem(req, reply, 404, 'not_found', 'Not found');
+
+/** A stored document goes to the browser as an attachment, never cached; anything else is the service's answer. */
+function sendBytes(req: FastifyRequest, reply: FastifyReply, res: UpstreamResponse) {
+  if (!res.file) return passThrough(req, reply, res);
+  return reply
+    .code(200)
+    .header('content-type', res.file.contentType)
+    .header('content-disposition', 'attachment')
+    .header('x-content-type-options', 'nosniff')
+    .header('cache-control', 'private, no-store')
+    .send(res.file.bytes);
+}
+
+/**
+ * The document store's routes (AF11): restore from the bin, the versions of a file and their download, the download of
+ * the current bytes, and the member's last-visit marker. Operations of document-service that are not a move of the
+ * record's machine, so the generic routes cannot carry them. Passed through with the member's token; the service decides
+ * the permission, writes the decision record and its problems come back unchanged.
+ */
+export function registerFirmStoreRoutes(app: FastifyInstance, records: RecordProxy): void {
+  const run = (req: FastifyRequest, reply: FastifyReply, call: RecordCall) =>
+    upstreamOr502(req, reply, () => passCall(records, 'document', callerOf(req).token, call));
+  const download = async (req: FastifyRequest, reply: FastifyReply, path: string) => {
+    try {
+      const call: RecordCall = { method: 'GET', path, headers: {} };
+      return sendBytes(req, reply, await passCall(records, 'document', callerOf(req).token, call));
+    } catch (e) {
+      req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
+      return upstreamFailure(req, reply, e);
+    }
+  };
+
+  app.post('/api/firm/v1/files/visits', async (req, reply) => {
+    const body = FileVisitBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return run(req, reply, {
+      method: 'POST',
+      path: '/v1/files/visits',
+      body: body.data,
+      headers: {},
+    });
+  });
+
+  app.post('/api/firm/v1/files/:id/restore', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const ifMatch = IfMatch.safeParse(req.headers['if-match']);
+    if (!ifMatch.success) return invalid(req, reply);
+    return run(req, reply, {
+      method: 'POST',
+      path: `/v1/files/${params.data.id}/restore`,
+      headers: { 'if-match': ifMatch.data },
+    });
+  });
+
+  app.get('/api/firm/v1/files/:id/versions', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return run(req, reply, {
+      method: 'GET',
+      path: `/v1/files/${params.data.id}/versions`,
+      headers: {},
+    });
+  });
+
+  app.post('/api/firm/v1/files/:id/versions', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = FileVersionBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return run(req, reply, {
+      method: 'POST',
+      path: `/v1/files/${params.data.id}/versions`,
+      body: body.data,
+      headers: {},
+    });
+  });
+
+  app.post('/api/firm/v1/files/:id/versions/:number/complete', async (req, reply) => {
+    const params = FileVersionParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return run(req, reply, {
+      method: 'POST',
+      path: `/v1/files/${params.data.id}/versions/${params.data.number}/complete`,
+      headers: {},
+    });
+  });
+
+  app.get('/api/firm/v1/files/:id/content', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return download(req, reply, `/v1/files/${params.data.id}/content`);
+  });
+
+  app.get('/api/firm/v1/files/:id/versions/:number/content', async (req, reply) => {
+    const params = FileVersionParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return download(
+      req,
+      reply,
+      `/v1/files/${params.data.id}/versions/${params.data.number}/content`,
+    );
+  });
+}

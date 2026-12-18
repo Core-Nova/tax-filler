@@ -31,10 +31,55 @@ export function chooseWithInput(
   });
 }
 
+/** Opens a hidden file input that takes several files; resolves an empty list when cancelled. */
+export function chooseManyWithInput(accept: readonly string[]): Promise<PickedFile[]> {
+  if (typeof document === 'undefined') return Promise.resolve([]);
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    if (accept.length > 0) input.accept = accept.join(',');
+    input.style.display = 'none';
+    input.addEventListener('change', () => {
+      const chosen = Array.from(input.files ?? []).map((f) => ({
+        name: f.name,
+        type: f.type,
+        size: f.size,
+        blob: f as Blob,
+      }));
+      input.remove();
+      resolve(chosen);
+    });
+    input.addEventListener('cancel', () => {
+      input.remove();
+      resolve([]);
+    });
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+/** The browser saves the bytes as a file through a temporary link; nothing leaves the page. */
+export function saveBlobInBrowser(name: string, blob: Blob): Promise<boolean> {
+  if (typeof document === 'undefined') return Promise.resolve(false);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return Promise.resolve(true);
+}
+
 export function createWebFiles(): Files {
   return {
     available: typeof document !== 'undefined',
     pickFile: (options: PickFileOptions = {}) => chooseWithInput(options.accept ?? [], false),
+    pickFiles: (options: PickFileOptions = {}) => chooseManyWithInput(options.accept ?? []),
+    saveBlob: saveBlobInBrowser,
     readBytes: async (file) => new Uint8Array(await file.blob.arrayBuffer()),
   };
 }

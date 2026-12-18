@@ -97,6 +97,10 @@ export interface Files {
   readonly available: boolean;
   /** Null when the user cancels. On the web call it from a tap handler. */
   pickFile(options?: PickFileOptions): Promise<PickedFile | null>;
+  /** Several files in one go (AF11 bulk upload); absent where the system picker takes one at a time. */
+  pickFiles?(options?: PickFileOptions): Promise<PickedFile[]>;
+  /** Hands bytes to the person as a file (the browser's download); absent where there is no such thing. */
+  saveBlob?(name: string, blob: Blob): Promise<boolean>;
   readBytes(file: PickedFile): Promise<Uint8Array>;
 }
 

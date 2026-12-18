@@ -27,6 +27,8 @@ export interface FakePlatform extends PlatformAdapters {
   pushListeners: ((link: string) => void)[];
   next: FakeScannerState & {
     pickedFile: PickedFile | null;
+    /** What `pickFiles` hands over (AF11 bulk upload). */
+    pickedFiles: PickedFile[];
     photo: PickedFile | null;
     biometricOk: boolean;
     shareResult: ShareResult;
@@ -49,6 +51,7 @@ export function createFakePlatform(): FakePlatform {
   const pushListeners: FakePlatform['pushListeners'] = [];
   const next: FakePlatform['next'] = {
     pickedFile: null,
+    pickedFiles: [],
     photo: null,
     biometricOk: true,
     shareResult: 'shared',
@@ -84,6 +87,14 @@ export function createFakePlatform(): FakePlatform {
     pickFile: () => {
       calls.push('files.pickFile');
       return Promise.resolve(next.pickedFile);
+    },
+    pickFiles: () => {
+      calls.push('files.pickFiles');
+      return Promise.resolve(next.pickedFiles);
+    },
+    saveBlob: (name) => {
+      calls.push(`files.saveBlob:${name}`);
+      return Promise.resolve(true);
     },
     readBytes: async (f) => new Uint8Array(await f.blob.arrayBuffer()),
   };

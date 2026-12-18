@@ -81,6 +81,13 @@ class Storage:
         """A firm file (AX11), under the firm's own prefix."""
         return f"{self.prefix}firm/{quote(str(firm_id), safe='')}/{file_id}/original"
 
+    def firm_file_version_key(self, firm_id: str, file_id: uuid.UUID | str, number: int) -> str:
+        """Version ``number`` (2 and later) of a firm file, next to its ``original``."""
+        return f"{self.prefix}firm/{quote(str(firm_id), safe='')}/{file_id}/v{number}"
+
+    def firm_file_prefix(self, firm_id: str, file_id: uuid.UUID | str) -> str:
+        return f"{self.prefix}firm/{quote(str(firm_id), safe='')}/{file_id}/"
+
     def page_key(self, original_key: str, n: int) -> str:
         return original_key.rsplit("/", 1)[0] + f"/pages/{n}.png"
 
@@ -145,6 +152,10 @@ class Storage:
             return True
         except ObjectMissingError:
             return False
+
+    def delete_object(self, key: str) -> None:
+        """One object by its exact key (a missing one is not an error)."""
+        self.client.delete_object(Bucket=self.bucket, Key=key)
 
     def delete_prefix(self, prefix: str) -> int:
         """Delete every object under ``prefix`` (the original and its page images)."""

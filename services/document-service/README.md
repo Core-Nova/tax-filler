@@ -203,6 +203,7 @@ to and the worker consumes). Worker only: `SCAN_LEGACY_SUBJECT` (`true`, BG only
 Barcode decoding (K09) is off unless the flag `document.barcodes` is on (`DOCUMENT_FLAGS_ENABLED=document.barcodes` in the worker's
 environment; SKILL.md, Pipeline). zxing-cpp is a wheel for Windows, macOS and manylinux (x86-64 and arm64), so the image needs no
 extra package; segno and python-barcode (dev only) draw the synthetic codes of `tests/test_barcodes.py`.
+Document store (AF11): `BIN_RETENTION_DAYS` (30), `BIN_PURGE_INTERVAL_SECONDS` (86400) for the worker's bin purge, which runs only for firms with the flag `firm.bin_purge` (SKILL.md, "Document store"); retention rules live in `src/docscan/firmretention/rules/<CC>/v<N>.yaml`.
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files"). Sorting arriving files by template rules (the sort queue) is off unless `firm.document_sorting` is on too (SKILL.md, "Firm document sorting"); `SCAN_ISOLATION=inline` reads their text in the API process (tests and tools only).
 Malware scan (P08): `CLAMD_HOST` (`localhost`), `CLAMD_PORT` (3310), `CLAMD_TIMEOUT_SECONDS` (30), used while the flag
 `document.malware_scan` is on (`DOCUMENT_FLAGS_ENABLED=document.malware_scan`; on in every cluster environment, off in local

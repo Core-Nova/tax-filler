@@ -9,6 +9,19 @@ import {
 } from '../model/documents';
 import { useFirm } from './FirmProvider';
 
+/** The steps of one file: register, send the bytes, complete. Throws what the calls throw. */
+export async function uploadFile(
+  api: ReturnType<typeof useFirm>['api'],
+  place: UploadPlace,
+  file: PickedFile,
+): Promise<void> {
+  const created = await api.create('files', createFileBody(place, file));
+  const target = uploadTargetOf(created);
+  if (!target) throw new Error('no_upload_target');
+  await api.putFileBytes(target, file.blob);
+  await api.completeFile(created.id);
+}
+
 export type UploadState =
   | { kind: 'idle' }
   | { kind: 'working'; name: string }
@@ -33,11 +46,7 @@ export function useFileUpload(onDone: () => void) {
       }
       setState({ kind: 'working', name: file.name });
       try {
-        const created = await api.create('files', createFileBody(place, file));
-        const target = uploadTargetOf(created);
-        if (!target) throw new Error('no_upload_target');
-        await api.putFileBytes(target, file.blob);
-        await api.completeFile(created.id);
+        await uploadFile(api, place, file);
         setState({ kind: 'done', name: file.name });
         onDone();
       } catch (e) {

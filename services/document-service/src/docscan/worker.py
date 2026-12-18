@@ -52,6 +52,7 @@ from .api.logs import configure as configure_logging
 from .api.logs import ctx
 from .api.service import requeue_if_stuck, template_set_version
 from .api.storage import ObjectMissingError, Storage
+from .firm.config import build_bin_purge
 from .metrics import serve_metrics
 from .pagepng import array_to_png
 from .retention import cleanup_export_copies, cleanup_stale_uploads, delete_user_documents
@@ -167,6 +168,7 @@ class Worker:
         cleaner = asyncio.create_task(self._cleanup_loop())
         users = asyncio.create_task(self._loop(self.poll_user_deleted))
         sweeper = asyncio.create_task(self._sweep_loop())
+        binner = asyncio.create_task(self._bin_loop())
         metrics = asyncio.create_task(serve_metrics(self.s, self.scan_pending, self._stop))
         access = AccessConsumer(self.s, self.bus, build_access_follower(self.s, self.db))
         await access.setup()
@@ -176,6 +178,7 @@ class Worker:
         finally:
             firm_access.cancel()
             sweeper.cancel()
+            binner.cancel()
             metrics.cancel()
             cleaner.cancel()
             users.cancel()
@@ -208,6 +211,23 @@ class Worker:
             except Exception as exc:
                 log.error("cleanup failed", extra=ctx(error=type(exc).__name__))
             await asyncio.sleep(600)
+
+    async def purge_bin(self) -> int:
+        """AF11: one pass of the bin purge (flag firm.bin_purge, per firm); returns the number of
+        files deleted or archived."""
+        purge = build_bin_purge(self.s, self.db, self.storage, self.flags, self.bus)
+        result, events = await to_thread.run_sync(purge.sweep)
+        await purge.publish(events)
+        return result.deleted + result.archived
+
+    async def _bin_loop(self) -> None:
+        await asyncio.sleep(60)  # not while the worker is still starting
+        while not self._stop.is_set():
+            try:
+                await self.purge_bin()
+            except Exception as exc:
+                log.error("bin purge failed", extra=ctx(error=type(exc).__name__))
+            await asyncio.sleep(self.s.bin_purge_interval_seconds)
 
     async def sweep_stuck(self) -> int:
         """Re-queue (or, after the last attempt, fail) documents stuck in queued/reading."""

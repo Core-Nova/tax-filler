@@ -40,6 +40,23 @@ info:
     `not_found`. A file uploaded for a request item publishes `document.received` (ids only). With the flag off for
     the firm, every `/v1/files` route answers 404.
 
+    **Document store (AF11).** Each file has a `source` (`upload` and `email` are the firm's, `portal` the client's, `nra`,
+    `bank`, `scan`), a `docStatus` (`new`, `processed`, `archived`; reviewing or booking sets `processed`; the archive is
+    left out of the folders unless `docStatus=archived` is asked for), a `visibility` (`internal`, or `shared` with the
+    client's portal contacts; the writable field is `shared`) and versions: `POST /v1/files/{fileId}/versions` gives a
+    pre-signed PUT for the next version, `.../versions/{n}/complete` checks the bytes and the file then holds them (the
+    earlier bytes stay as a replaced version, downloadable at `.../versions/{n}/content`; a booked file takes none). A binned
+    file is restored with `POST /v1/files/{fileId}/restore`. Views: `period` (a month `YYYY-MM`, or a year `YYYY`) and
+    `periods` (months with counts) next to `folders`; `new=true` (needs `client`) lists the files that arrived after the
+    member's last visit of that client (and entity), `newCount` counts them and every such file has `data.isNew`;
+    `POST /v1/files/visits` sets the marker (a first visit counts the last 14 days as new; a member's own uploads are never
+    new to them). Re-filing is `PATCH` (client, entity, year, kind, period). `data.retention` (members only) names the day
+    the rule for the kind lets go (`keepUntil`, 31 December of the file's year plus the rule's years), whether it still
+    `held` and `verify` (the rule is not yet confirmed against the primary source): a file in the bin for 30 days is deleted
+    by the daily purge (flag `firm.bin_purge`) unless a rule holds it; then it is archived (out of the bin, internal),
+    never deleted. Bytes are streamed (`/content`, `/versions/{n}/content`) under the same decision and decision record as
+    reading the file; portal contacts reach neither versions nor the bin.
+
     **Bank statement import (AF41, flag `firm.bank_import`, needs `firm.files`).** A firm file of kind `bank_statements`
     may be a camt.053 (ISO 20022 XML) or MT940 (SWIFT text) file. `complete` parses it with deterministic parsers (no
     DOCTYPE or entity is ever read: billion laughs and XXE are refused), normalises it and requires opening balance plus
@@ -241,6 +258,10 @@ paths:
         - { name: status, in: query, required: false, description: 'A status key, or several separated by commas', schema: { type: string, maxLength: 200 } }
         - { name: q, in: query, required: false, description: Part of the file name (case ignored), schema: { type: string, maxLength: 200 } }
         - { name: deleted, in: query, required: false, description: The bin instead of the folders, schema: { type: boolean, default: false } }
+        - { name: period, in: query, required: false, description: 'AF11: a month `YYYY-MM`, or a year `YYYY` for every month of it', schema: { type: string, pattern: '^\d{4}(-(0[1-9]|1[0-2]))?$' } }
+        - { name: docStatus, in: query, required: false, description: 'AF11: `new`, `processed` or `archived`; without it the archive is left out of the folders (members only)', schema: { $ref: '#/components/schemas/DocStatus' } }
+        - { name: source, in: query, required: false, description: 'AF11: where the file came from', schema: { $ref: '#/components/schemas/FileSource' } }
+        - { name: new, in: query, required: false, description: 'AF11: only files new since the caller''s last visit of the client (needs `client`; members only)', schema: { type: boolean, default: false } }
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
       responses:
@@ -472,6 +493,144 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/visits:
+    post:
+      operationId: markFilesVisited
+      summary: Mark a client's (or an entity's) documents as seen by the caller (AF11)
+      description: |
+        Sets the caller's last-visit marker for the client and entity to now. Answers the marker it replaced
+        (`previousVisitAt`, absent for a first visit). Members only; a portal contact gets 404.
+      x-permission: client.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileVisit' }
+      responses:
+        '200':
+          description: The new marker
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileVisited' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/restore:
+    post:
+      operationId: restoreFile
+      summary: Take a firm file out of the bin (AF11)
+      description: The file keeps its status, visibility and place. 409 `transition_not_allowed` for a file that is not in the bin.
+      x-permission: job.write
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/versions:
+    get:
+      operationId: listFileVersions
+      summary: The versions of a firm file, the current one first (AF11)
+      x-permission: client.read
+      x-permission-note: 'Members only: a portal contact gets 404.'
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      responses:
+        '200':
+          description: The versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileVersionList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      operationId: createFileVersion
+      summary: Register the next version of a firm file and get a pre-signed upload URL (AF11)
+      description: |
+        The file keeps showing its current version until `complete`. Same type and size limits as a first upload (PDF, JPEG,
+        PNG, 20 MB). A second call before `complete` replaces the first attempt. 409 `record_locked` for a booked file,
+        409 `transition_not_allowed` for one in the bin or not uploaded yet.
+      x-permission: job.write
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileVersionCreate' }
+      responses:
+        '201':
+          description: The version number and where to PUT the bytes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileVersionTicket' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/versions/{number}/complete:
+    post:
+      operationId: completeFileVersion
+      summary: Check the uploaded bytes of a new version; the file then holds them (AF11)
+      description: Same checks as `complete` of a first upload (malware scan, magic bytes, content, page count). A refused version changes nothing.
+      x-permission: job.write
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 2 } }
+      responses:
+        '200':
+          description: The file after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/versions/{number}/content:
+    get:
+      operationId: fileVersionContent
+      summary: The stored bytes of one version (attachment, `Cache-Control private, no-store`) (AF11)
+      x-permission: client.read
+      x-permission-note: 'Members only: a portal contact gets 404.'
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The bytes as uploaded
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/files/{fileId}/complete:
     post:
@@ -1061,7 +1220,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200, example: statement-november.pdf }
         contentType: { type: string, minLength: 1, maxLength: 100, description: '`application/pdf`, `image/jpeg` or `image/png`' }
         size: { type: integer, minimum: 1, description: 'Bytes, at most 20 MB' }
-        source: { type: string, enum: [upload, portal, email, scan], description: 'Default `upload`; always `portal` for a portal contact' }
+        source: { $ref: '#/components/schemas/FileSource' }
         shared: { type: boolean, description: 'Visible to the client''s portal contacts (default false; always true for a contact''s upload)' }
         note: { type: string, maxLength: 500 }
         requestId: { type: string, format: uuid, description: The document request (work-service) the file answers }
@@ -1081,6 +1240,75 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         note: { type: [string, 'null'], maxLength: 500 }
         shared: { type: boolean }
+        docStatus: { $ref: '#/components/schemas/DocStatus' }
+    FileSource:
+      type: string
+      enum: [upload, portal, email, scan, nra, bank]
+      description: 'Where the file came from (AF11): the firm (`upload`, `email`, `scan`), the client (`portal`, always for a portal contact), the NRA or a bank. Default `upload`.'
+    DocStatus:
+      type: string
+      enum: [new, processed, archived]
+      description: 'AF11: `new` on arrival, `processed` once reviewed or booked, `archived` out of the folders (also a binned file a retention rule holds)'
+    FileVisit:
+      type: object
+      additionalProperties: false
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+    FileVisited:
+      type: object
+      required: [visitedAt]
+      properties:
+        visitedAt: { type: string, format: date-time }
+        previousVisitAt: { type: string, format: date-time }
+    FileVersionCreate:
+      type: object
+      additionalProperties: false
+      required: [contentType, size]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200, description: 'Name of this version (the file keeps its own name)' }
+        contentType: { type: string, minLength: 1, maxLength: 100 }
+        size: { type: integer, minimum: 1 }
+    FileVersionTicket:
+      type: object
+      required: [fileId, number, upload]
+      properties:
+        fileId: { type: string, format: uuid }
+        number: { type: integer, minimum: 2 }
+        upload: { $ref: '#/components/schemas/FileUpload' }
+    FileVersion:
+      type: object
+      required: [number, current, name, contentType, size, links]
+      properties:
+        number: { type: integer, minimum: 1 }
+        current: { type: boolean }
+        name: { type: string }
+        contentType: { type: string }
+        size: { type: integer }
+        pageCount: { type: integer }
+        uploadedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        links:
+          type: object
+          properties:
+            content: { type: string }
+    FileVersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FileVersion' }
+    FileRetention:
+      type: object
+      description: 'AF11 (members only): the retention rule of the kind (rule files `firmretention/rules/<CC>/v<N>.yaml`)'
+      required: [keepUntil, held, rule, verify]
+      properties:
+        keepUntil: { type: string, format: date, description: The last day the file is kept }
+        held: { type: boolean, description: True until the day has passed; a held file in the bin is archived by the purge, never deleted }
+        rule: { type: string, example: 'BG-1:payroll' }
+        verify: { type: boolean, description: The rule is not yet confirmed against the primary source }
     FileData:
       type: object
       required: [clientId, year, name, source, contentType, size, shared, uploadedBy, folder]
@@ -1091,11 +1319,16 @@ components:
         kind: { $ref: '#/components/schemas/FileKind' }
         period: { type: string }
         name: { type: string }
-        source: { type: string, enum: [upload, portal, email, scan] }
+        source: { $ref: '#/components/schemas/FileSource' }
         contentType: { type: string }
         size: { type: integer }
         pageCount: { type: integer }
         shared: { type: boolean }
+        visibility: { type: string, enum: [internal, shared], description: 'AF11: `shared` when `shared` is true' }
+        docStatus: { $ref: '#/components/schemas/DocStatus' }
+        revision: { type: integer, minimum: 1, description: 'AF11: the number of the version the file holds' }
+        isNew: { type: boolean, description: 'AF11: new since the caller''s last visit (members only; only on a list, only when true)' }
+        retention: { $ref: '#/components/schemas/FileRetention' }
         note: { type: string }
         requestId: { type: string, format: uuid }
         requestItemId: { type: string, format: uuid }
@@ -1204,6 +1437,16 @@ components:
               type: array
               description: Folders of the selected client and entity (first page only)
               items: { $ref: '#/components/schemas/Folder' }
+            periods:
+              type: array
+              description: 'AF11: the periods of the files selected (first page only), newest first'
+              items:
+                type: object
+                required: [period, count]
+                properties:
+                  period: { type: string, example: 2026-11 }
+                  count: { type: integer }
+            newCount: { type: integer, description: 'AF11: files new since the caller''s last visit (first page, with `client`, members only)' }
     Field:
       type: object
       required: [key, value, confidence]
@@ -1258,4 +1501,5 @@ x-events:
   document.deleted: { documentId: uuid, ownerId: string, caseId: string, taxYear: integer, actorId: string }
   document.received: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', requestItemId: uuid, clientId: uuid }
   document.statement_imported: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', clientId: uuid, format: camt.053 | mt940, statementCount: integer, transactionCount: integer }
+  document.file_purged: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: 'null (the daily purge)', documentId: 'uuid (the firm file)', clientId: uuid, outcome: deleted | archived }
   document.statement_refused: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', clientId: uuid, reason: statement_* code }

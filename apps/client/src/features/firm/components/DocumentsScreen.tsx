@@ -1,5 +1,5 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
-import { useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
@@ -22,8 +22,20 @@ import {
   sizeLabel,
   yearChoices,
 } from '../model/documents';
+import {
+  type DocStatus,
+  type DocView,
+  docStatusOf,
+  dropTarget,
+  moveBody,
+  isNewFile,
+  newCountOf,
+  periodsOf,
+} from '../model/documentStore';
 import { titleOf } from '../model/rows';
 import { Caption, ChoiceRow, Section } from './FileParts';
+import { BulkUploadBox, FolderChip, Periods, ViewSwitch } from './DocumentViews';
+import { FileRowTools } from './FileRowTools';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { RecordList, type RowInfo } from './RecordSections';
 
@@ -31,10 +43,12 @@ function Folders({
   folders,
   value,
   onPick,
+  onDrop,
 }: {
   folders: Folder[];
   value: string;
   onPick: (f: Folder | null) => void;
+  onDrop: (fileId: string, folder: Folder) => void;
 }) {
   const copyOf = useCopy();
   return (
@@ -46,12 +60,13 @@ function Folders({
         onPress={() => onPick(null)}
       />
       {folders.map((f) => (
-        <ChipButton
+        <FolderChip
           key={folderKey(f)}
-          testID={`folder-${f.year}-${f.kind}`}
+          folder={f}
           label={`${f.year} · ${copyOf(`firm.doc.kind.${f.kind}`)} (${f.count})`}
           selected={value === folderKey(f)}
-          onPress={() => onPick(f)}
+          onPick={() => onPick(f)}
+          onDrop={onDrop}
         />
       ))}
     </View>
@@ -130,6 +145,8 @@ function describeFile(
     sizeLabel(row.size),
     row.statusLabel,
     row.shared ? copyOf('firm.doc.shared') : '',
+    isNewFile(record) ? copyOf('firm.doc.newBadge') : '',
+    docStatusOf(record) === 'archived' ? copyOf('firm.doc.docStatus.archived') : '',
   ];
   return {
     title: row.name,
@@ -148,13 +165,11 @@ function Where({
   clientId,
   entityId,
   folder,
-  folderList,
-  foldersFailed,
+  browse,
   bin,
   onClient,
   onEntity,
   onYear,
-  onFolder,
   onBin,
 }: {
   clients: { id: string; name: string }[];
@@ -164,17 +179,15 @@ function Where({
   clientId: string;
   entityId: string;
   folder: Folder | null;
-  folderList: Folder[];
-  foldersFailed: boolean;
+  /** The folders, months or "new" of the chosen view. */
+  browse: ReactNode;
   bin: boolean;
   onClient: (id: string) => void;
   onEntity: (id: string) => void;
   onYear: (year: number) => void;
-  onFolder: (folder: Folder | null) => void;
   onBin: () => void;
 }) {
   const copyOf = useCopy();
-  const colors = useColors();
   return (
     <Section id="doc-where" title={copyOf('firm.doc.where')} note={copyOf('firm.doc.whereNote')}>
       <Caption text={copyOf('firm.doc.client')} />
@@ -207,16 +220,7 @@ function Where({
         value={String(folder?.year ?? year)}
         onChange={(v) => onYear(Number(v))}
       />
-      <Caption text={copyOf('firm.doc.folders')} />
-      {foldersFailed ? (
-        <Text color={colors.warning}>{copyOf('firm.partial')}</Text>
-      ) : folderList.length === 0 ? (
-        <Text variant="caption" color={colors.textSecondary} testID="folders-empty">
-          {copyOf('firm.doc.noFolders')}
-        </Text>
-      ) : (
-        <Folders folders={folderList} value={folder ? folderKey(folder) : ''} onPick={onFolder} />
-      )}
+      {browse}
       <ChipButton
         testID="doc-bin"
         label={bin ? copyOf('firm.doc.binHide') : copyOf('firm.doc.binShow')}
@@ -227,7 +231,97 @@ function Where({
   );
 }
 
-/** Documents by client, company and year, with folders per kind, upload and the bin (AF11). */
+/** The folders, months or "new" of the chosen view, and the line that says which. */
+function Browse({
+  view,
+  folderList,
+  failed,
+  folder,
+  periods,
+  period,
+  newCount,
+  hasClient,
+  onFolder,
+  onPeriod,
+  onDrop,
+  onSeen,
+}: {
+  view: DocView;
+  folderList: Folder[];
+  failed: boolean;
+  folder: Folder | null;
+  periods: ReturnType<typeof periodsOf>;
+  period: string;
+  newCount: number;
+  hasClient: boolean;
+  onFolder: (f: Folder | null) => void;
+  onPeriod: (p: string) => void;
+  onDrop: (fileId: string, folder: Folder) => void;
+  onSeen: () => void;
+}) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  if (failed) return <Text color={colors.warning}>{copyOf('firm.partial')}</Text>;
+  if (view === 'periods') return <Periods periods={periods} value={period} onPick={onPeriod} />;
+  if (view === 'new') {
+    return (
+      <View style={{ gap: space.sm }} testID="new-bar">
+        <Text testID="new-count">{copyOf('firm.doc.newCount', { count: String(newCount) })}</Text>
+        <ChipButton
+          testID="mark-seen"
+          label={copyOf('firm.doc.markSeen')}
+          disabled={!hasClient || newCount === 0}
+          onPress={onSeen}
+        />
+      </View>
+    );
+  }
+  if (folderList.length === 0) {
+    return (
+      <Text variant="caption" color={colors.textSecondary} testID="folders-empty">
+        {copyOf('firm.doc.noFolders')}
+      </Text>
+    );
+  }
+  return (
+    <>
+      <Caption text={copyOf('firm.doc.folders')} />
+      <Folders
+        folders={folderList}
+        value={folder ? folderKey(folder) : ''}
+        onPick={onFolder}
+        onDrop={onDrop}
+      />
+    </>
+  );
+}
+
+/** The list parameters of a view: a folder (year, kind), a month, or what is new since the last visit. */
+function paramsOf(
+  v: { view: DocView; clientId: string; entityId: string; year: number; period: string },
+  folder: Folder | null,
+  status: DocStatus | '',
+  bin: boolean,
+) {
+  const unsorted = folder?.kind === 'to_sort';
+  return {
+    limit: 100,
+    ...(v.clientId ? { client: v.clientId } : {}),
+    ...(v.entityId ? { entity: v.entityId } : {}),
+    ...(v.view === 'folders' ? { year: folder?.year ?? v.year } : {}),
+    ...(v.view === 'folders' && folder && !unsorted ? { kind: folder.kind } : {}),
+    ...(v.view === 'folders' && unsorted ? { status: 'to_sort' } : {}),
+    ...(v.view === 'periods' && v.period ? { period: v.period } : {}),
+    ...(v.view === 'new' ? { new: true } : {}),
+    ...(status ? { docStatus: status } : {}),
+    ...(bin ? { deleted: true } : {}),
+  };
+}
+
+/**
+ * Documents by client, company and year, with folders per kind, by month and new since my last visit, upload (one or
+ * several), download, versions, re-filing (drag on the web, "Move to…" everywhere), restore from the bin (AF11).
+ */
 export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string) => void }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -239,8 +333,12 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
   const [entityId, setEntityId] = useState('');
   const [year, setYear] = useState(years[0] ?? Number(today.slice(0, 4)));
   const [folder, setFolder] = useState<Folder | null>(null);
+  const [view, setView] = useState<DocView>('folders');
+  const [period, setPeriod] = useState('');
+  const [status, setStatus] = useState<DocStatus | ''>('');
   const [bin, setBin] = useState(false);
   const [stamp, setStamp] = useState(0);
+  const [dropFailed, setDropFailed] = useState(false);
   const entities = useRecords(
     'entities',
     { limit: 100, ...(clientId ? { client: clientId } : {}) },
@@ -252,19 +350,34 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
         limit: 1,
         ...(clientId ? { client: clientId } : {}),
         ...(entityId ? { entity: entityId } : {}),
+        ...(status ? { docStatus: status } : {}),
       }),
-    `${clientId}|${entityId}|${stamp}`,
+    `${clientId}|${entityId}|${status}|${stamp}`,
   );
-  const folderList = folders.state.status === 'ready' ? foldersOf(folders.state.data) : [];
-  const unsorted = folder?.kind === 'to_sort';
-  const params = {
-    limit: 100,
-    ...(clientId ? { client: clientId } : {}),
-    ...(entityId ? { entity: entityId } : {}),
+  const ready = folders.state.status === 'ready' ? folders.state.data : null;
+  const folderList = ready ? foldersOf(ready) : [];
+  const params = paramsOf({ view, clientId, entityId, year, period }, folder, status, bin);
+  const refresh = useCallback(() => setStamp((s) => s + 1), []);
+  const markSeen = useCallback(() => {
+    if (!clientId) return Promise.resolve();
+    return api.markFilesVisited(clientId, entityId || undefined).then(refresh, () => undefined);
+  }, [api, clientId, entityId, refresh]);
+  // a file dropped on a folder chip is moved to that year and kind (the service refuses a locked file)
+  const drop = useCallback(
+    (fileId: string, target: Folder) => {
+      setDropFailed(false);
+      api
+        .get('files', fileId)
+        .then((file) => api.edit('files', fileId, moveBody(file, dropTarget(target)), file.version))
+        .then(refresh, () => setDropFailed(true));
+    },
+    [api, refresh],
+  );
+  const place = {
+    clientId,
+    entityId,
     year: folder?.year ?? year,
-    ...(folder && !unsorted ? { kind: folder.kind } : {}),
-    ...(unsorted ? { status: 'to_sort' } : {}),
-    ...(bin ? { deleted: true } : {}),
+    kind: folder && folder.kind !== 'to_sort' ? folder.kind : '',
   };
   return (
     <FirmFrame title={copyOf('firm.doc.title')}>
@@ -280,13 +393,48 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
           clientId={clientId}
           entityId={entityId}
           folder={folder}
-          folderList={folderList}
-          foldersFailed={folders.state.status === 'error'}
+          browse={
+            <>
+              <ViewSwitch
+                view={view}
+                status={status}
+                newCount={ready ? newCountOf(ready) : 0}
+                canNew={Boolean(clientId)}
+                onView={(v) => {
+                  setView(v);
+                  setFolder(null);
+                  setBin(false);
+                }}
+                onStatus={setStatus}
+              />
+              <Browse
+                view={view}
+                folderList={folderList}
+                failed={folders.state.status === 'error'}
+                folder={folder}
+                periods={ready ? periodsOf(ready) : []}
+                period={period}
+                newCount={ready ? newCountOf(ready) : 0}
+                hasClient={Boolean(clientId)}
+                onFolder={setFolder}
+                onPeriod={setPeriod}
+                onDrop={drop}
+                onSeen={() => void markSeen()}
+              />
+              {dropFailed ? (
+                <Text color={colors.error} accessibilityRole="alert" testID="drop-failed">
+                  {copyOf('firm.doc.dropFailed')}
+                </Text>
+              ) : null}
+            </>
+          }
           bin={bin}
           onClient={(v) => {
+            if (clientId && clientId !== v) void markSeen(); // leaving a client: what is there now was seen
             setClientId(v);
             setEntityId('');
             setFolder(null);
+            if (!v && view === 'new') setView('folders');
           }}
           onEntity={(v) => {
             setEntityId(v);
@@ -296,7 +444,6 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
             setYear(v);
             setFolder(null);
           }}
-          onFolder={setFolder}
           onBin={() => setBin((b) => !b)}
         />
         <RecordList
@@ -309,28 +456,40 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
           describe={(record) => describeFile(record, copyOf)}
           onOpen={bin ? undefined : onOpen}
           empty={copyOf('firm.doc.empty')}
-          rowExtra={(record, ctx) =>
-            !bin && !fileRow(record).inBin && record.status.key !== 'booked' ? (
-              <ChipButton
-                testID={`file-bin-${record.id}`}
-                label={copyOf('firm.doc.toBin')}
-                disabled={ctx.busy}
-                onPress={() => void ctx.writes.remove(record)}
-              />
-            ) : null
-          }
+          rowExtra={(record, ctx) => (
+            <View style={{ gap: space.sm }}>
+              <FileRowTools record={record} ctx={ctx} bin={bin || fileRow(record).inBin} />
+              {!bin && !fileRow(record).inBin && record.status.key !== 'booked' ? (
+                <ChipButton
+                  testID={`file-bin-${record.id}`}
+                  label={copyOf('firm.doc.toBin')}
+                  disabled={ctx.busy}
+                  onPress={() => void ctx.writes.remove(record)}
+                />
+              ) : null}
+            </View>
+          )}
           form={(ctx) =>
             bin ? null : (
-              <UploadBox
-                clientId={clientId}
-                entityId={entityId}
-                year={folder?.year ?? year}
-                kind={folder && !unsorted ? folder.kind : ''}
-                onDone={() => {
-                  ctx.reload();
-                  setStamp((s) => s + 1);
-                }}
-              />
+              <View style={{ gap: space.md }}>
+                <UploadBox
+                  clientId={clientId}
+                  entityId={entityId}
+                  year={place.year}
+                  kind={place.kind}
+                  onDone={() => {
+                    ctx.reload();
+                    refresh();
+                  }}
+                />
+                <BulkUploadBox
+                  place={place}
+                  onDone={() => {
+                    ctx.reload();
+                    refresh();
+                  }}
+                />
+              </View>
             )
           }
         />

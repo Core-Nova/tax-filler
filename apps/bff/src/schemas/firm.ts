@@ -81,8 +81,29 @@ export const ListQuery = z.object({
   member: Uuid.optional(),
   period: z
     .string()
-    .regex(/^\d{4}-\d{2}$/)
+    .regex(/^\d{4}(-\d{2})?$/)
     .optional(),
+  /** Files (AF11): the document status, where the file came from and only those new since the member's last visit. */
+  docStatus: z.enum(['new', 'processed', 'archived']).optional(),
+  source: z.enum(['upload', 'portal', 'email', 'scan', 'nra', 'bank']).optional(),
+  new: z.enum(['true']).optional(),
+});
+
+/** `POST /files/{id}/versions`: what the next version is (AF11). */
+export const FileVersionBody = z
+  .object({
+    name: z.string().min(1).max(200).optional(),
+    contentType: z.string().min(1).max(100),
+    size: z.number().int().min(1),
+  })
+  .strict();
+
+/** `POST /files/visits`: the client (and entity) whose documents the member has seen (AF11). */
+export const FileVisitBody = z.object({ clientId: Uuid, entityId: Uuid.optional() }).strict();
+
+export const FileVersionParams = z.object({
+  id: Uuid,
+  number: z.coerce.number().int().min(1).max(100000),
 });
 
 export const HistoryQuery = z.object({

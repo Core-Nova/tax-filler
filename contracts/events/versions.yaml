@@ -95,6 +95,7 @@ events:
   document.to_sort: 1
   document.statement_imported: 1
   document.statement_refused: 1
+  document.file_purged: 1
   notify.requested: 1
   work.create_from_template: 1
   work.create_task: 1

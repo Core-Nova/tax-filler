@@ -24,14 +24,18 @@ async def test_delegate_reads_and_refusals_are_recorded_owner_reads_are_not(
     client, comps, token, sample
 ):
     doc_id = await upload(client, token(USER), sample.pdf)  # an owner write: recorded
-    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(token(USER)))).status_code == 200
+    assert (
+        await client.get(f"/v1/documents/{doc_id}", headers=auth(token(USER)))
+    ).status_code == 200
     reader = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2025])
     r = await client.get(
         f"/v1/documents/{doc_id}", headers={**auth(reader), "X-Request-Id": "req-12345678"}
     )
     assert r.status_code == 200
     other_year = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2024])
-    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(other_year))).status_code == 404
+    assert (
+        await client.get(f"/v1/documents/{doc_id}", headers=auth(other_year))
+    ).status_code == 404
 
     records = await _records(comps)
     summary = [(r["permission"], r["result"], r["relationship"], r["reason"]) for r in records]
@@ -51,7 +55,9 @@ async def test_delegate_reads_and_refusals_are_recorded_owner_reads_are_not(
 
 
 async def test_an_id_that_is_not_a_uuid_is_recorded_without_it(client, comps, token):
-    assert (await client.get("/v1/documents/0101010000", headers=auth(token(USER)))).status_code == 404
+    assert (
+        await client.get("/v1/documents/0101010000", headers=auth(token(USER)))
+    ).status_code == 404
     [record] = await _records(comps)
     assert record["reason"] == "not_found" and record["resourceId"] is None
 

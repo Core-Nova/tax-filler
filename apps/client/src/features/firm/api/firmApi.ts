@@ -51,6 +51,10 @@ export interface ListParams {
   year?: number;
   kind?: string;
   deleted?: boolean;
+  /** Files (AF11): the document status, where the file came from, and only those new since my last visit. */
+  docStatus?: 'new' | 'processed' | 'archived';
+  source?: string;
+  new?: boolean;
   /** Time entries and timesheets: the ISO week and the member; invoices: the period (`YYYY-MM`). */
   week?: string;
   member?: string;
@@ -141,6 +145,18 @@ export interface FirmApi {
   completeFile(id: string): Promise<RecordEnvelope>;
   /** Sends the bytes to the pre-signed address of a new firm file (never through the BFF). */
   putFileBytes(upload: FileUploadTarget, bytes: Blob): Promise<void>;
+  /** Takes a file out of the bin (`POST /files/{id}/restore`, AF11). */
+  restoreFile(id: string, version: number): Promise<RecordEnvelope>;
+  /** The versions of a file, the current one first (`GET /files/{id}/versions`, AF11). */
+  fileVersions(id: string): Promise<FileVersionList>;
+  /** Registers the next version of a file; the answer carries the pre-signed `upload` address (AF11). */
+  startFileVersion(id: string, body: FileVersionBody): Promise<FileVersionTicket>;
+  /** Checks the bytes of the new version; the file then holds them (AF11). */
+  completeFileVersion(id: string, number: number): Promise<RecordEnvelope>;
+  /** The member's last-visit marker of a client (and entity) is now (`POST /files/visits`, AF11). */
+  markFilesVisited(clientId: string, entityId?: string): Promise<{ visitedAt: string }>;
+  /** The bytes of a file (or of one of its versions) for the person's device (AF11). */
+  downloadFile(id: string, version?: number): Promise<{ blob: Blob; fileName: string }>;
   /** One member's week (`GET /timesheets/{memberId}/{week}`). */
   timesheet(memberId: string, week: string): Promise<RecordEnvelope>;
   timesheetAction(
@@ -185,6 +201,30 @@ export interface FirmApi {
   eventsUrl(): string;
 }
 
+/** One version of a firm file (AF11). */
+export interface FileVersion {
+  number: number;
+  current: boolean;
+  name: string;
+  contentType: string;
+  size: number;
+  uploadedBy?: string;
+  createdAt?: string;
+}
+export interface FileVersionList {
+  items: FileVersion[];
+}
+export interface FileVersionBody {
+  name?: string;
+  contentType: string;
+  size: number;
+}
+export interface FileVersionTicket {
+  fileId: string;
+  number: number;
+  upload: FileUploadTarget;
+}
+
 /** Where and how to PUT the bytes of a new firm file (the `upload` of its creation answer). */
 export interface FileUploadTarget {
   uploadUrl: string;
@@ -218,6 +258,9 @@ function queryOf(params: ListParams): string {
   if (params.week) query.set('week', params.week);
   if (params.member) query.set('member', params.member);
   if (params.period) query.set('period', params.period);
+  if (params.docStatus) query.set('docStatus', params.docStatus);
+  if (params.source) query.set('source', params.source);
+  if (params.new) query.set('new', 'true');
   if (params.limit) query.set('limit', String(params.limit));
   const text = query.toString();
   return text ? `?${text}` : '';
@@ -346,6 +389,11 @@ export class HttpFirmApi implements FirmApi {
     );
   }
 
+
+
+
+
+
   capacitySettings() {
     return this.read<CapacitySettings>('/capacity/settings');
   }
@@ -403,6 +451,49 @@ export class HttpFirmApi implements FirmApi {
       body: bytes,
     });
     if (!res.ok) throw new Error('upload_failed');
+  }
+
+  restoreFile(id: string, version: number) {
+    return this.api.request<RecordEnvelope>('POST', `${BASE}/files/${seg(id)}/restore`, undefined, {
+      ifMatch: `"${version}"`,
+      language: this.language(),
+    });
+  }
+
+  fileVersions(id: string) {
+    return this.read<FileVersionList>(`/files/${seg(id)}/versions`);
+  }
+
+  startFileVersion(id: string, body: FileVersionBody) {
+    return this.api.request<FileVersionTicket>('POST', `${BASE}/files/${seg(id)}/versions`, body, {
+      language: this.language(),
+    });
+  }
+
+  completeFileVersion(id: string, number: number) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/files/${seg(id)}/versions/${number}/complete`,
+      undefined,
+      { language: this.language() },
+    );
+  }
+
+  markFilesVisited(clientId: string, entityId?: string) {
+    return this.api.request<{ visitedAt: string }>(
+      'POST',
+      `${BASE}/files/visits`,
+      { clientId, ...(entityId ? { entityId } : {}) },
+      { language: this.language() },
+    );
+  }
+
+  downloadFile(id: string, version?: number) {
+    const path =
+      version === undefined
+        ? `${BASE}/files/${seg(id)}/content`
+        : `${BASE}/files/${seg(id)}/versions/${version}/content`;
+    return this.api.downloadBlob(path, 'document');
   }
 
   timesheet(memberId: string, week: string) {

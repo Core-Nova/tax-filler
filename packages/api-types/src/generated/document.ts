@@ -224,6 +224,107 @@ export interface paths {
         patch: operations["editFile"];
         trace?: never;
     };
+    "/v1/files/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a client's (or an entity's) documents as seen by the caller (AF11)
+         * @description Sets the caller's last-visit marker for the client and entity to now. Answers the marker it replaced
+         *     (`previousVisitAt`, absent for a first visit). Members only; a portal contact gets 404.
+         */
+        post: operations["markFilesVisited"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a firm file out of the bin (AF11)
+         * @description The file keeps its status, visibility and place. 409 `transition_not_allowed` for a file that is not in the bin.
+         */
+        post: operations["restoreFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The versions of a firm file, the current one first (AF11) */
+        get: operations["listFileVersions"];
+        put?: never;
+        /**
+         * Register the next version of a firm file and get a pre-signed upload URL (AF11)
+         * @description The file keeps showing its current version until `complete`. Same type and size limits as a first upload (PDF, JPEG,
+         *     PNG, 20 MB). A second call before `complete` replaces the first attempt. 409 `record_locked` for a booked file,
+         *     409 `transition_not_allowed` for one in the bin or not uploaded yet.
+         */
+        post: operations["createFileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/versions/{number}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the uploaded bytes of a new version; the file then holds them (AF11)
+         * @description Same checks as `complete` of a first upload (malware scan, magic bytes, content, page count). A refused version changes nothing.
+         */
+        post: operations["completeFileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/versions/{number}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored bytes of one version (attachment, `Cache-Control private, no-store`) (AF11) */
+        get: operations["fileVersionContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files/{fileId}/complete": {
         parameters: {
             query?: never;
@@ -722,11 +823,7 @@ export interface components {
             contentType: string;
             /** @description Bytes, at most 20 MB */
             size: number;
-            /**
-             * @description Default `upload`; always `portal` for a portal contact
-             * @enum {string}
-             */
-            source?: "upload" | "portal" | "email" | "scan";
+            source?: components["schemas"]["FileSource"];
             /** @description Visible to the client's portal contacts (default false; always true for a contact's upload) */
             shared?: boolean;
             note?: string;
@@ -753,6 +850,72 @@ export interface components {
             name?: string;
             note?: string | null;
             shared?: boolean;
+            docStatus?: components["schemas"]["DocStatus"];
+        };
+        /**
+         * @description Where the file came from (AF11): the firm (`upload`, `email`, `scan`), the client (`portal`, always for a portal contact), the NRA or a bank. Default `upload`.
+         * @enum {string}
+         */
+        FileSource: "upload" | "portal" | "email" | "scan" | "nra" | "bank";
+        /**
+         * @description AF11: `new` on arrival, `processed` once reviewed or booked, `archived` out of the folders (also a binned file a retention rule holds)
+         * @enum {string}
+         */
+        DocStatus: "new" | "processed" | "archived";
+        FileVisit: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string;
+        };
+        FileVisited: {
+            /** Format: date-time */
+            visitedAt: string;
+            /** Format: date-time */
+            previousVisitAt?: string;
+        };
+        FileVersionCreate: {
+            /** @description Name of this version (the file keeps its own name) */
+            name?: string;
+            contentType: string;
+            size: number;
+        };
+        FileVersionTicket: {
+            /** Format: uuid */
+            fileId: string;
+            number: number;
+            upload: components["schemas"]["FileUpload"];
+        };
+        FileVersion: {
+            number: number;
+            current: boolean;
+            name: string;
+            contentType: string;
+            size: number;
+            pageCount?: number;
+            uploadedBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            links: {
+                content?: string;
+            };
+        };
+        FileVersionList: {
+            items: components["schemas"]["FileVersion"][];
+        };
+        /** @description AF11 (members only): the retention rule of the kind (rule files `firmretention/rules/<CC>/v<N>.yaml`) */
+        FileRetention: {
+            /**
+             * Format: date
+             * @description The last day the file is kept
+             */
+            keepUntil: string;
+            /** @description True until the day has passed; a held file in the bin is archived by the purge */
+            held: boolean;
+            /** @example BG-1:payroll */
+            rule: string;
+            /** @description The rule is not yet confirmed against the primary source */
+            verify: boolean;
         };
         FileData: {
             /** Format: uuid */
@@ -763,12 +926,22 @@ export interface components {
             kind?: components["schemas"]["FileKind"];
             period?: string;
             name: string;
-            /** @enum {string} */
-            source: "upload" | "portal" | "email" | "scan";
+            source: components["schemas"]["FileSource"];
             contentType: string;
             size: number;
             pageCount?: number;
             shared: boolean;
+            /**
+             * @description AF11: `shared` when `shared` is true
+             * @enum {string}
+             */
+            visibility?: "internal" | "shared";
+            docStatus?: components["schemas"]["DocStatus"];
+            /** @description AF11: the number of the version the file holds */
+            revision?: number;
+            /** @description AF11: new since the caller's last visit (members only; only on a list, only when true) */
+            isNew?: boolean;
+            retention?: components["schemas"]["FileRetention"];
             note?: string;
             /** Format: uuid */
             requestId?: string;
@@ -880,6 +1053,14 @@ export interface components {
             items?: components["schemas"]["File"][];
             /** @description Folders of the selected client and entity (first page only) */
             folders?: components["schemas"]["Folder"][];
+            /** @description AF11: the periods of the files selected (first page only), newest first */
+            periods?: {
+                /** @example 2026-11 */
+                period: string;
+                count: number;
+            }[];
+            /** @description AF11: files new since the caller's last visit (first page, with `client`, members only) */
+            newCount?: number;
         };
         Field: {
             key: string;
@@ -1212,6 +1393,14 @@ export interface operations {
                 q?: string;
                 /** @description The bin instead of the folders */
                 deleted?: boolean;
+                /** @description AF11: a month `YYYY-MM`, or a year `YYYY` for every month of it */
+                period?: string;
+                /** @description AF11: `new`, `processed` or `archived`; without it the archive is left out of the folders (members only) */
+                docStatus?: components["schemas"]["DocStatus"];
+                /** @description AF11: where the file came from */
+                source?: components["schemas"]["FileSource"];
+                /** @description AF11: only files new since the caller's last visit of the client (needs `client`; members only) */
+                new?: boolean;
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
                 cursor?: components["parameters"]["Cursor"];
@@ -1513,6 +1702,186 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Problem"];
             428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    markFilesVisited: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileVisit"];
+            };
+        };
+        responses: {
+            /** @description The new marker */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileVisited"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    restoreFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFileVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileVersionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createFileVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description The version number and where to PUT the bytes */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileVersionTicket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    completeFileVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file after the change */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    fileVersionContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bytes as uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -24,7 +24,10 @@ KINDS = (
     "filings",
     "other",
 )
-SOURCES = ("upload", "portal", "email", "scan")
+SOURCES = ("upload", "portal", "email", "scan", "nra", "bank")
+DOC_STATUSES = ("new", "processed", "archived")
+NEW, PROCESSED, ARCHIVED = DOC_STATUSES
+PERIOD_PATTERN = r"^\d{4}(-(0[1-9]|1[0-2]))?$"  # YYYY or YYYY-MM
 UPLOADING, TO_SORT, RECEIVED, BOOKED, REJECTED = (
     "uploading",
     "to_sort",
@@ -92,9 +95,16 @@ class FileQuery:
     text: str | None = None
     deleted: bool = False
     after: tuple[datetime, str] | None = None
+    period: str | None = None  # YYYY-MM exactly, or YYYY for every month of the year
+    doc_status: str | None = None  # new, processed or archived; none leaves the archive out
+    source: str | None = None
+    only_new: bool = False  # new since the viewer's last visit (needs a client)
 
     def without_status(self) -> FileQuery:
         return replace(self, statuses=(), after=None)
+
+    def without_period(self) -> FileQuery:
+        return replace(self, period=None, statuses=(), after=None)
 
     def without_folder(self) -> FileQuery:
         return replace(self, year=None, kind=None, statuses=(), after=None)
