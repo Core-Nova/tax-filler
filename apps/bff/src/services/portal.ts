@@ -3,6 +3,8 @@ import type { RecordCall, RecordUpstream } from '../clients/records.js';
 import {
   ENTITY_LIMIT,
   HOME_INVOICE_LIMIT,
+  HOME_MESSAGE_LIMIT,
+  HOME_MESSAGE_PAGES,
   PAYABLE_INVOICE_STATUSES,
   type PortalAccess,
   type PortalAccessStore,
@@ -11,11 +13,13 @@ import {
   type PortalClaims,
   type PortalEntity,
   type PortalHome,
+  type PortalLatest,
   type PortalTodo,
   type UploadTarget,
 } from '../models/portal.js';
 import type { FirmService, Language } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
+import { rankTodos, splitFirst } from './portalHomeRank.js';
 import { brandingOf, pageInView, type PortalView } from './portalView.js';
 import { withLabels } from './records.js';
 
@@ -102,6 +106,38 @@ export function payTodos(body: unknown): PortalTodo[] {
   return todos;
 }
 
+/** The newest message the firm wrote on one page of a chat (oldest first), cut to a short start of the text. */
+export function latestLine(body: unknown): PortalLatest | undefined {
+  if (!isObject(body) || !Array.isArray(body.items)) return undefined;
+  const fromFirm = (body.items as Row[]).filter((item) => {
+    const data = isObject(item.data) ? item.data : {};
+    return typeof item.id === 'string' && data.authorKind !== 'contact' && data.direction !== 'in';
+  });
+  const last = fromFirm[fromFirm.length - 1];
+  if (!last) return undefined;
+  const data = isObject(last.data) ? last.data : {};
+  const line: PortalLatest = {
+    id: last.id as string,
+    preview: String(data.body ?? '').slice(0, 160),
+  };
+  const sentAt = data.sentAt ?? last.createdAt;
+  if (typeof sentAt === 'string') line.sentAt = sentAt;
+  return line;
+}
+
+/** `nextCursor` of a page, absent on the last one. */
+function nextCursorOf(body: unknown): string | undefined {
+  return isObject(body) && typeof body.nextCursor === 'string' ? body.nextCursor : undefined;
+}
+
+/** The latest of several chats' lines (the one sent last; a line without a time counts as oldest). */
+function newestLine(lines: PortalLatest[]): PortalLatest | undefined {
+  return lines.reduce<PortalLatest | undefined>(
+    (best, line) => (!best || (line.sentAt ?? '') > (best.sentAt ?? '') ? line : best),
+    undefined,
+  );
+}
+
 /** The switcher rows of one page of practice entities, narrowed to the entities the accesses name. */
 export function entityRows(
   body: unknown,
@@ -161,10 +197,27 @@ export class PortalService {
   }
 
   /**
-   * To-dos: `pay` from billing-service (the other kinds come when their services serve contacts), of the client group
-   * and entity chosen in the portal header when [view] names them (AF27).
+   * The home: to-dos in rank order (`first` and `waiting`, ranked in `portalHomeRank`) and the latest line from the
+   * firm. Each part is read on its own, so one that fails is named in `partial` and the others still answer.
+   * `pay` comes from billing-service and `latest` from conversation-service (the other kinds come when their services
+   * serve contacts). [view] is the client group and entity chosen in the portal header (AF27).
    */
   async home(caller: PortalCaller, view: PortalView = {}): Promise<PortalHome> {
+    const [pay, latest] = await Promise.all([
+      this.payTodos(caller, view),
+      this.latestFromFirm(caller, view),
+    ]);
+    const partial = [...(pay.ok ? [] : ['pay']), ...(latest.ok ? [] : ['messages'])];
+    const home: PortalHome = { todos: rankTodos(pay.value), ...splitFirst(pay.value) };
+    if (latest.value) home.latest = latest.value;
+    if (partial.length > 0) home.partial = partial;
+    return home;
+  }
+
+  private async payTodos(
+    caller: PortalCaller,
+    view: PortalView,
+  ): Promise<{ ok: boolean; value: PortalTodo[] }> {
     try {
       const res = await this.labelled(
         'billing',
@@ -172,12 +225,53 @@ export class PortalService {
         { method: 'GET', path: `/v1/portal/invoices?limit=${HOME_INVOICE_LIMIT}`, headers: {} },
         'invoices',
       );
-      if (ok(res.status)) return { todos: payTodos(pageInView(res.body, view)) };
-      if (refusal(res.status)) return { todos: [] };
+      if (ok(res.status)) return { ok: true, value: payTodos(pageInView(res.body, view)) };
+      if (refusal(res.status)) return { ok: true, value: [] };
     } catch {
       // timeout or refused connection: the section is partial
     }
-    return { todos: [], partial: ['pay'] };
+    return { ok: false, value: [] };
+  }
+
+  /** The newest message the firm wrote in any of the contact's chats; `ok` false when a chat did not answer. */
+  private async latestFromFirm(
+    caller: PortalCaller,
+    view: PortalView,
+  ): Promise<{ ok: boolean; value?: PortalLatest | undefined }> {
+    const all = [...new Set(caller.accesses.map((a) => a.clientId))];
+    const clients = view.client ? all.filter((id) => id === view.client) : all;
+    const answers = await Promise.all(clients.map((clientId) => this.chatLine(caller, clientId)));
+    const lines = answers.flatMap((a) => (a.line ? [a.line] : []));
+    return { ok: answers.every((a) => a.ok), value: newestLine(lines) };
+  }
+
+  /**
+   * The firm's newest line in one chat. A chat is read oldest first, so the pages are followed to the last one (at
+   * most `HOME_MESSAGE_PAGES`; a longer chat shows the newest line of what was read).
+   */
+  private async chatLine(
+    caller: PortalCaller,
+    clientId: string,
+  ): Promise<{ ok: boolean; line?: PortalLatest | undefined }> {
+    let line: PortalLatest | undefined;
+    let cursor: string | undefined;
+    try {
+      for (let page = 0; page < HOME_MESSAGE_PAGES; page += 1) {
+        const more = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+        const res = await this.call('conversation', caller, {
+          method: 'GET',
+          path: `/v1/messages?client=${clientId}&limit=${HOME_MESSAGE_LIMIT}${more}`,
+          headers: {},
+        });
+        if (!ok(res.status)) return { ok: refusal(res.status), line };
+        line = latestLine(res.body) ?? line;
+        cursor = nextCursorOf(res.body);
+        if (!cursor) break;
+      }
+    } catch {
+      return { ok: false, line };
+    }
+    return { ok: true, line };
   }
 
   /** The entities of each client group (practice-service decides); the first refusal is passed on. */

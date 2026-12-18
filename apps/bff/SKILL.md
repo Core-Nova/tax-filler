@@ -396,6 +396,11 @@ Workspace switcher (`services/workspaces.ts`, test `test/workspaces.test.ts`): `
 `POST /api/v1/me/active-firm` (`{firmId}`, identity `POST /v1/users/me/active-firm`, 404 `firm_not_found`), after which a cookie
 session is renewed (`sessionRenewer`) so the token carries `ws`/`ws_roles`; answer `{firmId, tokenRefreshed}`.
 
+Portal home (AF51): `GET /api/portal/v1/home` ranks the to-dos in `services/portalHomeRank.ts` (overdue payment, approvals, powers of
+attorney, requested uploads, proposals to sign, invitations, then other payments and meetings; earlier due date, then id) and answers
+`todos`, `first`, `waiting`, `latest` (the firm's newest chat line, conversation-service, with the contact's token) and `partial`
+(`pay`, `messages`) when a read failed. `filing` is in the contract but no service feeds it yet.
+
 Portal access of a contact: `portal-access` is a firm record type (practice-service `/v1/portal-access`, the record routes
 create, edit, transition `remove`/`reinvite`, delete) plus `POST /api/firm/v1/portal-access/{id}/invite` (practice `POST
 /v1/portal-access/{id}/invite`, `If-Match`, no body). A 400 `validation_failed` is a contact without an address; 503

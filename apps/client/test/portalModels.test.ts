@@ -10,7 +10,13 @@ import { SCORES, canChange, shownFeedback, titleKey } from '../src/features/port
 import { invoiceRow } from '../src/features/portal/model/invoices';
 import { chatOf, sendable, threadOf } from '../src/features/portal/model/messages';
 import { isClientRequired, isComingSoon } from '../src/features/portal/model/problems';
-import { partialOf, sortedTodos, targetOf, uploadSlots } from '../src/features/portal/model/todos';
+import {
+  homeParts,
+  monthLabel,
+  partialOf,
+  targetOf,
+  uploadSlots,
+} from '../src/features/portal/model/todos';
 import { CLIENT_A, CLIENT_B, entity, envelope, todo } from './portalFixtures';
 
 describe('entities', () => {
@@ -33,16 +39,20 @@ describe('entities', () => {
 });
 
 describe('to-dos', () => {
-  it('sorts by date, the undated last, then by kind', () => {
-    const home = {
-      todos: [
-        todo({ kind: 'pay', id: 'p' }),
-        todo({ kind: 'pay', id: 'late', due: '2026-12-30' }),
-        todo({ kind: 'sign', id: 'soon', due: '2026-12-20' }),
-        todo({ kind: 'approve', id: 'a' }),
-      ],
-    };
-    expect(sortedTodos(home).map((t) => t.id)).toEqual(['soon', 'late', 'a', 'p']);
+  it('takes the order from the BFF: first and waiting as sent, never sorted again', () => {
+    const late = todo({ kind: 'pay', id: 'late', due: '2026-12-30' });
+    const soon = todo({ kind: 'approve', id: 'soon', due: '2026-12-01' });
+    expect(homeParts({ todos: [late, soon], first: late, waiting: [soon] })).toEqual({
+      first: late,
+      waiting: [soon],
+    });
+    expect(homeParts({ todos: [] })).toEqual({ waiting: [] });
+  });
+
+  it('writes the month of the filing line in the app language', () => {
+    expect(monthLabel('2026-12', 'en')).toBe('December 2026');
+    expect(monthLabel('2026-12', 'bg')).toContain('2026');
+    expect(monthLabel('nonsense', 'en')).toBe('nonsense');
   });
 
   it('knows where each kind leads and which parts failed', () => {
@@ -50,6 +60,7 @@ describe('to-dos', () => {
     expect(targetOf(todo({ kind: 'request_item', id: '1' }))).toBe('documents');
     expect(targetOf(todo({ kind: 'approve', id: '1' }))).toBe('approve');
     expect(targetOf(todo({ kind: 'meeting', id: '1' }))).toBe('later');
+    expect(targetOf(todo({ kind: 'invitation', id: '1' }))).toBe('later');
     expect(partialOf({ todos: [], partial: ['pay'] })).toEqual(['pay']);
     expect(partialOf({ todos: [] })).toEqual([]);
   });

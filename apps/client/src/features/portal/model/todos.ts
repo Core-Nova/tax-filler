@@ -10,26 +10,29 @@ const TARGETS: Record<PortalTodo['kind'], TodoTarget> = {
   sign: 'later',
   poa: 'later',
   meeting: 'later',
+  invitation: 'later',
 };
 
 export const targetOf = (todo: PortalTodo): TodoTarget => TARGETS[todo.kind];
 
-const KIND_ORDER: PortalTodo['kind'][] = [
-  'sign',
-  'approve',
-  'poa',
-  'meeting',
-  'request_item',
-  'pay',
-];
+/**
+ * The home as the BFF ordered it: the task to do first and the ones waiting. The client never sorts (the order is the
+ * same on web and phone, decided in the BFF).
+ */
+export function homeParts(home: PortalHome): { first?: PortalTodo; waiting: PortalTodo[] } {
+  const waiting = home.waiting ?? [];
+  return home.first ? { first: home.first, waiting } : { waiting };
+}
 
-/** To-dos with the earliest due date first (those without a date last), then by kind. */
-export function sortedTodos(home: PortalHome): PortalTodo[] {
-  return [...home.todos].sort((a, b) => {
-    if (a.due !== b.due)
-      return a.due === undefined ? 1 : b.due === undefined ? -1 : a.due < b.due ? -1 : 1;
-    return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
-  });
+/** The month of the firm's filing line, written in the app language ("December 2026"). */
+export function monthLabel(month: string, language: string): string {
+  const [year, number] = month.split('-').map(Number);
+  if (!year || !number) return month;
+  return new Intl.DateTimeFormat(language, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.UTC(year, number - 1, 1));
 }
 
 /** The names of the parts of the home that did not answer. */

@@ -8,6 +8,7 @@ import type { BffFirmApi } from '@taxfiller/api-types';
 type Schemas = BffFirmApi.components['schemas'];
 
 export type PortalHome = Schemas['PortalHome'];
+export type PortalLatest = Schemas['PortalLatest'];
 export type PortalTodo = Schemas['PortalTodo'];
 export type PortalEntity = Schemas['PortalEntity'];
 export type UploadTarget = Schemas['UploadTarget'];
@@ -68,6 +69,12 @@ export const PAYABLE_INVOICE_STATUSES = new Set(['issued', 'partial', 'overdue']
 
 /** Invoices read for the home's `pay` to-dos (newest first). */
 export const HOME_INVOICE_LIMIT = 50;
+
+/** Messages read per chat for the home's latest line (the newest is at the end of the page). */
+export const HOME_MESSAGE_LIMIT = 50;
+
+/** Pages of a chat followed to its end for the home's latest line. */
+export const HOME_MESSAGE_PAGES = 5;
 
 /** Entities read per client group for the switcher. */
 export const ENTITY_LIMIT = 100;

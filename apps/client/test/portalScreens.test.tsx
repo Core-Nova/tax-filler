@@ -19,6 +19,7 @@ import {
   entity,
   envelope,
   fakePortalApi,
+  homeOf,
   page,
   renderPortal,
   todo,
@@ -161,9 +162,10 @@ describe('Home', () => {
   });
 
   it('lists the to-dos; Pay leads to the invoice, a request item to Documents', async () => {
-    const home = {
-      todos: [pay, todo({ kind: 'request_item', id: 'req-1', title: 'Bank statement' })],
-    };
+    const home = homeOf([
+      pay,
+      todo({ kind: 'request_item', id: 'req-1', title: 'Bank statement' }),
+    ]);
     renderPortal(<HomeScreen />, fakePortalApi({ home: ok(home) }));
     await waitFor(() => dom.getByTestId('todo-inv-1'));
     expect(text('todo-inv-1')).toContain('20.12.2026');
@@ -173,11 +175,48 @@ describe('Home', () => {
     expect(router.push).toHaveBeenCalledWith('/portal/documents');
   });
 
+  it('leads with one task, then what else waits, the latest from the firm and the filing line', async () => {
+    const waiting = todo({ kind: 'request_item', id: 'req-1', title: 'Bank statement' });
+    const home = homeOf([pay, waiting], {
+      latest: { id: 'm1', preview: 'Your statement is filed' },
+      filing: { month: '2026-12', count: 3 },
+    });
+    renderPortal(<HomeScreen />, fakePortalApi({ home: ok(home) }));
+    await waitFor(() => dom.getByTestId('home-first'));
+    expect(dom.getByTestId('home-first').textContent).toContain('Свърши първо това');
+    expect(dom.getByTestId('home-first').querySelector('[data-testid="todo-inv-1"]')).toBeTruthy();
+    expect(dom.getByTestId('home-waiting').textContent).toContain('Още те чакат');
+    expect(
+      dom.getByTestId('home-waiting').querySelector('[data-testid="todo-req-1"]'),
+    ).toBeTruthy();
+    expect(text('home-latest')).toContain('Your statement is filed');
+    expect(text('home-filing')).toContain('декември 2026');
+    expect(text('home-filing')).toContain('3');
+  });
+
+  it('keeps the order the BFF sent, whatever the due dates say', async () => {
+    const later = todo({ kind: 'approve', id: 'ap-1', due: '2026-12-30' });
+    const sooner = todo({ kind: 'pay', id: 'inv-2', due: '2026-12-01' });
+    renderPortal(<HomeScreen />, fakePortalApi({ home: ok(homeOf([later, sooner])) }));
+    await waitFor(() => dom.getByTestId('home-first'));
+    expect(dom.getByTestId('home-first').querySelector('[data-testid="todo-ap-1"]')).toBeTruthy();
+    expect(
+      dom.getByTestId('home-waiting').querySelector('[data-testid="todo-inv-2"]'),
+    ).toBeTruthy();
+  });
+
+  it('nothing to do shows the empty line and no "Also waiting"', async () => {
+    renderPortal(<HomeScreen />, fakePortalApi({ home: ok(homeOf([])) }));
+    await waitFor(() => dom.getByTestId('home-empty'));
+    expect(dom.queryByTestId('home-first')).toBeNull();
+    expect(dom.queryByTestId('home-waiting')).toBeNull();
+  });
+
   it('a part that did not answer says so and "try again" reads the home again', async () => {
     const home = vi
       .fn()
       .mockResolvedValueOnce({ todos: [], partial: ['pay'] })
-      .mockResolvedValue({ todos: [pay] });
+      .mockResolvedValue(homeOf([pay]));
     renderPortal(<HomeScreen />, fakePortalApi({ home }));
     await waitFor(() => dom.getByTestId('partial-pay'));
     click('partial-retry-pay');
@@ -191,8 +230,8 @@ describe('Home', () => {
     const sign = todo({ kind: 'sign', id: 'sg-1' });
     const home = vi
       .fn()
-      .mockResolvedValueOnce({ todos: [ask, sign] })
-      .mockResolvedValue({ todos: [sign] });
+      .mockResolvedValueOnce(homeOf([ask, sign]))
+      .mockResolvedValue(homeOf([sign]));
     const approve = ok(envelope('approval', {}));
     renderPortal(<HomeScreen />, fakePortalApi({ home, approve }));
     await waitFor(() => dom.getByTestId('todo-action-ap-1'));

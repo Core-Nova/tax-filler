@@ -78,7 +78,10 @@ Both parts show only what the BFF answers (flag `firm.absence_cover` is read by 
 number of tasks and of inbox items the cover took (and how many are still open), buttons to the first task and the first
 item (`/firm/record/tasks|triage-items/<id>`), "See everything" to `/firm/hand-back` (`HandBackScreen`: every task and inbox item with its title and a link, the
 routed conversations and a link to the inbox), and "Hide", remembered per absence (end date) and member in secure storage
-(`model/handBack.ts`, nothing is shown when the cover took nothing). **Portal Messages**: `AwayBanner` above the chat (`features/portal`, `hooks/useAway.ts`,
+(`model/handBack.ts`, nothing is shown when the cover took nothing). **Portal Home (AF51)**: `HomeView` shows "Do this first" (the BFF's `first`, the only primary button, in an `Area`), then "Also waiting for you"
+(`waiting`), the latest line from the firm (`latest`) and what the firm files this month (`filing`, shown when sent); two columns from the desktop
+width, one column on the phone. The client never sorts (`model/todos.ts` `homeParts`); copy `portal.home.*`. Test: `portalHomeLayout.test.tsx`.
+**Portal Messages**: `AwayBanner` above the chat (`features/portal`, `hooks/useAway.ts`,
 `model/away.ts`, `queryKeys.portal.away(client)`): "Your accountant is away until 10.12.2026. A colleague will reply to
 your message." in Bulgarian or English; `awayLine` takes first names when a screen has them
 (`portal.away.both` "Георги отсъства до 10.12. Даниела отговаря") but no service gives member names yet, so today only the

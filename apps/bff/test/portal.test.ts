@@ -102,6 +102,56 @@ describe('portal gate (AX13 slice B)', () => {
   });
 });
 
+describe('portal home order (AF51)', () => {
+  it('home: the first task, the others waiting in rank order, and the latest line from the firm', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['billing GET /v1/portal/invoices'] = {
+      status: 200,
+      body: page([
+        envelope('invoice', 'issued', { id: ENTITY, data: { number: '2', dueDate: '2026-12-30' } }),
+        envelope('invoice', 'overdue', {
+          id: ACCESS,
+          data: { number: '1', dueDate: '2026-12-01' },
+        }),
+      ]),
+    };
+    ctx.upstream.answers['conversation GET /v1/messages'] = {
+      status: 200,
+      body: page([
+        envelope('message', 'received', {
+          id: KEY,
+          data: { body: 'Hello', authorKind: 'firm', sentAt: '2026-12-08T10:00:00Z' },
+        }),
+        envelope('message', 'sent', {
+          id: CONTACT,
+          data: { body: 'Thanks', authorKind: 'contact', sentAt: '2026-12-09T08:00:00Z' },
+        }),
+      ]),
+    };
+    const res = await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } });
+    const home = res.json();
+    expect(home.first.id).toBe(ACCESS);
+    expect(home.waiting.map((t: { id: string }) => t.id)).toEqual([ENTITY]);
+    expect(home.todos.map((t: { id: string }) => t.id)).toEqual([ACCESS, ENTITY]);
+    expect(home.latest).toEqual({ id: KEY, preview: 'Hello', sentAt: '2026-12-08T10:00:00Z' });
+    expect(home.partial).toBeUndefined();
+    expect(ctx.upstream.pathOf('conversation', '/v1/messages')).toContain(`client=${CLIENT}`);
+  });
+
+  it('home: a chat that does not answer is partial; the to-dos still come', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['billing GET /v1/portal/invoices'] = {
+      status: 200,
+      body: page([envelope('invoice', 'overdue', { data: { number: '1' } })]),
+    };
+    ctx.upstream.answers['conversation GET /v1/messages'] = 'throw';
+    const home = (await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } })).json();
+    expect(home.first.id).toBe(JOB);
+    expect(home.latest).toBeUndefined();
+    expect(home.partial).toEqual(['messages']);
+  });
+});
+
 describe('portal routes (AX13 slice B)', () => {
   it('home: a pay to-do per invoice with something to pay, labelled', async () => {
     ctx = await portalApp();
@@ -117,18 +167,15 @@ describe('portal routes (AX13 slice B)', () => {
       headers: { cookie, 'accept-language': 'en' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      todos: [
-        {
-          kind: 'pay',
-          id: JOB,
-          title: '0000000007',
-          due: '2026-12-01',
-          status: { key: 'overdue', tone: 'info', label: 'Overdue' },
-          actions: [],
-        },
-      ],
-    });
+    const pay = {
+      kind: 'pay',
+      id: JOB,
+      title: '0000000007',
+      due: '2026-12-01',
+      status: { key: 'overdue', tone: 'info', label: 'Overdue' },
+      actions: [],
+    };
+    expect(res.json()).toEqual({ todos: [pay], first: pay, waiting: [] });
     expect(ctx.upstream.seen[0]).toMatchObject({ service: 'billing', token: contactToken });
   });
 
@@ -137,7 +184,7 @@ describe('portal routes (AX13 slice B)', () => {
     ctx.upstream.answers['billing GET /v1/portal/invoices'] = 'throw';
     const res = await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ todos: [], partial: ['pay'] });
+    expect(res.json()).toEqual({ todos: [], waiting: [], partial: ['pay'] });
   });
 
   it('upload: registers the file with document-service and answers where to PUT', async () => {

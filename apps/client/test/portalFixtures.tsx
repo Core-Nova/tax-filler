@@ -4,6 +4,7 @@ import type { PortalApi } from '../src/features/portal/api/portalApi';
 import { PortalProvider } from '../src/features/portal/hooks/PortalProvider';
 import type {
   PortalEntity,
+  PortalHome,
   PortalTodo,
   RecordEnvelope,
   RecordPage,
@@ -52,6 +53,12 @@ export const todo = (over: Partial<PortalTodo> & Pick<PortalTodo, 'kind' | 'id'>
   title: `To-do ${over.id}`,
   ...over,
 });
+
+/** A home as the BFF answers it: `todos` in rank order, the head as `first`, the rest as `waiting`. */
+export const homeOf = (todos: PortalTodo[], over: Partial<PortalHome> = {}): PortalHome => {
+  const [first, ...waiting] = todos;
+  return { todos, ...(first ? { first } : {}), waiting, ...over };
+};
 
 const never = () => vi.fn(() => Promise.reject(new Error('not faked')));
 

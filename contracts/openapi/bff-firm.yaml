@@ -2971,7 +2971,7 @@ paths:
     get:
       tags: [portal]
       operationId: portalHome
-      summary: 'To-dos: sign, approve, power of attorney, meetings, requested items, pay'
+      summary: 'To-dos in rank order (first task, the rest), the latest message from the firm, what the firm files this month'
       description: 'AF27: `client` and `entity` narrow the to-dos to the entity chosen in the portal header.'
       x-permission: portal.read
       parameters:
@@ -4878,7 +4878,7 @@ components:
         partial: { $ref: '#/components/schemas/Partial' }
     TodoKind:
       type: string
-      enum: [sign, approve, poa, meeting, request_item, pay]
+      enum: [sign, approve, poa, meeting, request_item, pay, invitation]
     PortalTodo:
       type: object
       required: [kind, id, title]
@@ -4891,13 +4891,41 @@ components:
         actions:
           type: array
           items: { $ref: '#/components/schemas/Action' }
+    PortalLatest:
+      type: object
+      description: The latest message from the firm in the contact's chat (a short start of the text, personal data like the chat itself)
+      required: [id, preview]
+      properties:
+        id: { type: string, format: uuid }
+        preview: { type: string, maxLength: 160 }
+        sentAt: { type: string, format: date-time }
+    PortalFiling:
+      type: object
+      description: What the firm files for the client this month
+      required: [month, count]
+      properties:
+        month: { type: string, example: 2026-12, description: 'Year and month in the firm''s time zone' }
+        count: { type: integer, minimum: 0 }
     PortalHome:
       type: object
+      description: |
+        The home screen, ordered here so web and phone show the same. `todos` is every to-do in rank order; `first` is
+        the one to do first (the head of `todos`, absent when there is none) and `waiting` the rest, in the same order.
+        Rank: an overdue payment, then approvals, powers of attorney to sign (`poa`), requested uploads (`request_item`),
+        proposals to sign (`sign`), invitations, then the rest (payments not yet due, meetings); within a rank the
+        earlier due date first, a to-do without a date last, then by id. A part whose service did not answer is named in
+        `partial` and the others still show.
       required: [todos]
       properties:
         todos:
           type: array
           items: { $ref: '#/components/schemas/PortalTodo' }
+        first: { $ref: '#/components/schemas/PortalTodo' }
+        waiting:
+          type: array
+          items: { $ref: '#/components/schemas/PortalTodo' }
+        latest: { $ref: '#/components/schemas/PortalLatest' }
+        filing: { $ref: '#/components/schemas/PortalFiling' }
         partial: { $ref: '#/components/schemas/Partial' }
     PortalBranding:
       type: object
