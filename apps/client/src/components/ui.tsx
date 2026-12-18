@@ -80,6 +80,16 @@ export function useHardwareBack(handler: (() => boolean) | undefined): void {
 }
 
 /**
+ * Width cap of a page: none on a phone; from the tablet width the phone column, or the tablet column for a `wide` page
+ * (boards, lists, the firm screens); the wide column from the desktop width for a `wide` page.
+ */
+export function screenColumn(width: number, wide: boolean | undefined): number | undefined {
+  if (width < breakpoints.tablet) return undefined;
+  if (!wide) return size.phoneColumn;
+  return width >= breakpoints.desktop ? size.wideColumn : size.tabletColumn;
+}
+
+/**
  * Page frame: safe areas, side padding, a centred column on wide screens, and a keyboard that
  * pushes the content up. `scroll` lets a long form scroll under the keyboard; `onBack` takes
  * over the hardware back button (return true when handled).
@@ -102,11 +112,7 @@ export function Screen({
   useHardwareBack(onBack);
   const colors = useColors();
   const { width } = useWindowDimensions();
-  const column = wide
-    ? size.wideColumn
-    : width >= breakpoints.tablet
-      ? size.phoneColumn
-      : undefined;
+  const column = screenColumn(width, wide);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <KeyboardAvoidingView

@@ -15,5 +15,8 @@ export function tabBarOptions(colors: Colors, wide: boolean) {
     tabBarStyle: { backgroundColor: colors.surface, borderColor: colors.border },
     tabBarLabelStyle: { fontSize: 13 },
     tabBarIcon: () => null,
+    // no icons: the label sits in the middle of the item (below-icon left an empty icon slot above it and pushed the label
+    // to the bottom edge of the bar on every width)
+    tabBarLabelPosition: 'beside-icon' as const,
   };
 }

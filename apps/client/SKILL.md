@@ -847,3 +847,41 @@ list and every write stay REST.
   focus refetch. `home.case` in the operation holds only four fields; the full case comes from `cases` of the same answer.
 - Tests: `graphqlClient.test.tsx` (flag off/on, equal view models, refused parts, persisted id and no query text, bearer),
   `graphqlToday.test.tsx`.
+
+## Tablet pass (R05)
+
+Checked 2026-12-18 at 768x1024, 1024x768 and 834x1194 (plus 600x900 for split view) in Chromium against the local stack: taxpayer
+Home, Documents, Review, Account (and its sub-screens), History, Delegations, Data access, the accountant screens, the question
+screen with the stage drawer, the help sheet and the capture sheet; firm Today, Inbox, Clients, Calendar, More, Pipelines, Reports,
+Time, Billing and Team. Throwaway scripts, no baselines (Q05 owns those).
+
+Breakpoints in use (`breakpoints` in `theme/tokens.ts`): `tablet` 600 (`Screen` phone column cap, `useNarrow` in the firm area,
+help sheet and capture sheet centred, `frameModeFor` tablet), `desktop` 1024 (sidebar tab bar of the firm and portal, wide `Screen`
+column, review and documents two columns, block page, help sheet as a side panel, large question text), and since R05
+`frame` 1168 (three-column questionnaire frame). Native (iOS, Android) always gets the phone frame (`useFrameMode.native.ts`).
+
+| Finding                                                                                                                                       | Fix                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| At 1024 (landscape iPad) the three-column question frame left the question only 416 px: title and answers wrapped.                            | `breakpoints.frame` = 1168: three columns only where the question column reaches `size.phoneColumn` (stage list + 560 + side panel + gaps + margins). 600 to 1167 keeps one column and the stage drawer. |
+| A `wide` page (all firm screens) had no cap from 600 to 1023: the firm More list ran edge to edge at 834 (794 px pills).                      | `size.tabletColumn` 720; `screenColumn(width, wide)` in `components/ui.tsx` is the one place that picks the cap (none under 600, phone column, tablet column, wide column from 1024).                    |
+| `CaptureSheet` had `maxWidth: 560` as a bare number.                                                                                          | `size.phoneColumn`.                                                                                                                                                                                      |
+| Firm tab labels sat on the bottom edge of the bar (an empty icon slot above them), on every width, descenders clipped on a tablet screenshot. | `tabBarLabelPosition: 'beside-icon'` in `tabBarOptions` (no icons, so the label is centred).                                                                                                             |
+
+Checked and fine: no horizontal scroll and no touch target under 44 px on any listed screen and size (web); help sheet, capture
+sheet and shortcuts dialog are centred bottom sheets or dialogs capped at 560, the stage drawer is 288 wide; the drawer opens and
+closes at 768; the firm sidebar at 1024 is 100 px and leaves 924 px for content. Tests: `tabletSheets.test.tsx` (every sheet,
+dialog and drawer has a pixel width cap at 600, 768, 834, 1024 and 1180; `screenColumn` per width), `interviewFrame.test.tsx`
+(frame mode at 768, 834, 1023, 1024, 1167, 1168 and the arithmetic of `breakpoints.frame`), `tabBarOptions.test.ts`.
+
+Not changed, for the owner:
+
+- [ ] `app.json` has `"orientation": "portrait"`: a native iPad cannot rotate to landscape, and an iPad app that is portrait-only
+      needs `UIRequiresFullScreen` (no split view, no Slide Over). Decide: allow all orientations (then the phone frame on native
+      tablets, `useFrameMode.native.ts`, is the next thing to look at) or keep portrait and set full screen.
+- [ ] Keyboard in landscape cannot be seen in a desktop browser. `Screen` uses `KeyboardAvoidingView` with `padding` on iOS only;
+      Android relies on the window resizing (check on a tablet that `adjustResize` still applies with edge-to-edge). Screens that
+      wrap their own `ScrollView` in `Screen` (document check, approval) do not use `automaticallyAdjustKeyboardInsets`.
+- [ ] The local web server on :8082 served a stale bundle during this pass (it still had the old breakpoints after the edits;
+      see "Do NOT set CI=1" above), so the four fixes were not seen in a screenshot: restart it with `--clear` and look at 1024x768
+      question, 834x1194 firm More, and the firm tab bar once.
+- Firm Today at 1024 with the sidebar spreads label and count rows over about 880 px; left as is (R06 kept the firm frame).

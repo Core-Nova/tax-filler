@@ -4,6 +4,7 @@ import { SidePanel } from '../src/features/questionnaire/components/SidePanel';
 import { StageDrawer } from '../src/features/questionnaire/components/StageDrawer';
 import { StageList } from '../src/features/questionnaire/components/StageList';
 import {
+  FRAME_GAP,
   FRAME_MAX,
   frameModeFor,
   stageEntries,
@@ -13,7 +14,7 @@ import {
   forgetCase,
   rememberBlockEntry,
 } from '../src/features/questionnaire/model/stepMemory';
-import { size } from '../src/theme/tokens';
+import { breakpoints, size } from '../src/theme/tokens';
 import type { Step } from '../src/interview/types';
 import { count, html } from './render';
 
@@ -26,13 +27,24 @@ const blocks: Step['blocks'] = [
 afterEach(() => forgetCase());
 
 describe('frame mode by width', () => {
-  it('uses the phone layout under 600, one column to 1023, three columns from 1024', () => {
+  it('uses the phone layout under 600, one column to 1167, three columns from 1168', () => {
     expect(frameModeFor(375)).toBe('phone');
     expect(frameModeFor(599)).toBe('phone');
     expect(frameModeFor(600)).toBe('tablet');
+    expect(frameModeFor(768)).toBe('tablet');
+    expect(frameModeFor(834)).toBe('tablet');
     expect(frameModeFor(1023)).toBe('tablet');
-    expect(frameModeFor(1024)).toBe('desktop');
+    // R05: a landscape tablet (1024, 1180) keeps the one-column frame with the drawer
+    expect(frameModeFor(1024)).toBe('tablet');
+    expect(frameModeFor(1167)).toBe('tablet');
+    expect(frameModeFor(1168)).toBe('desktop');
     expect(frameModeFor(1920)).toBe('desktop');
+  });
+
+  it('switches to three columns exactly where the question column reaches the phone column', () => {
+    const fixed = size.stageList + size.sidePanel + 2 * FRAME_GAP + 2 * size.screenPadding;
+    expect(breakpoints.frame - fixed).toBe(size.phoneColumn);
+    expect(breakpoints.frame).toBeGreaterThan(breakpoints.desktop);
   });
 
   it('is as wide as the three columns, two gaps and the page edges', () => {

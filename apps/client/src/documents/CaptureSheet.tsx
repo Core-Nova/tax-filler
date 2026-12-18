@@ -3,7 +3,7 @@ import { Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinkButton, PrimaryButton, SecondaryButton, Text, Tap } from '../components/ui';
 import { useAuth, useColors, useI18n } from '../providers';
-import { fixed, radius, space } from '../theme/tokens';
+import { fixed, radius, size, space } from '../theme/tokens';
 import { fileProblem } from './logic';
 import { type PickedFile, canPickFiles, isMobileWeb, pickFile } from './io';
 import { ManualForm } from './ManualForm';
@@ -90,7 +90,7 @@ export function CaptureSheet({
             gap: space.lg,
             maxHeight: '90%',
             width: '100%',
-            maxWidth: 560,
+            maxWidth: size.phoneColumn,
             alignSelf: 'center',
           }}
         >

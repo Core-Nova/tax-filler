@@ -153,6 +153,8 @@ export const size = {
   screenPadding: 20,
   contentWidth: 640,
   phoneColumn: 560,
+  /** A `wide` page on a tablet (600 to 1023 px): wider than the phone column, narrower than the desktop's wide column. */
+  tabletColumn: 720,
   wideColumn: 1120,
   /** Questionnaire frame from 1024 px: the stage list on the left and the side panel on the right. */
   stageList: 240,
@@ -161,7 +163,12 @@ export const size = {
   frameButton: 320,
 } as const;
 
-export const breakpoints = { tablet: 600, desktop: 1024 } as const;
+/**
+ * `tablet` and `desktop` switch the layouts of the screens; `frame` is where the questionnaire frame has room for three
+ * columns without squeezing the question under `phoneColumn`: stage list + phone column + side panel + two gaps + two
+ * margins (1168). A 1024 px landscape tablet is above `desktop` but below `frame`, so it keeps the tablet frame.
+ */
+export const breakpoints = { tablet: 600, desktop: 1024, frame: 1168 } as const;
 
 export const motion = { durationMs: 200 } as const;
 

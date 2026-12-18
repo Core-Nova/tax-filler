@@ -65,7 +65,7 @@ function useColumnFocus(): { ref: RefObject<ComponentRef<typeof View> | null>; f
 
 /**
  * The questionnaire frame. Phone (under 600): the strip, then one column, as always. Tablet
- * (600 to 1023): one centred column. Desktop (1024 and up): stage list 240 | question column up
+ * (600 to 1167): one centred column with the stage drawer. Desktop (1168 and up): stage list 240 | question column up
  * to 640 | side panel 280. The source order is skip link, question column, stage list, side panel,
  * strip, so the keyboard reaches the question first; `order` puts the strip back on top on screen.
  * The tree has the same shape in every mode (keyed), so resizing keeps what was typed.

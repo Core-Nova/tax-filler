@@ -190,7 +190,7 @@ const columnStyle = {
 /**
  * Desktop: a whole block of questions on one page, in the 640 column, each with the renderer the
  * phone uses. Answers are posted as they are given; the page re-renders from the server's
- * response, so follow-ups appear in place and answers that no longer apply disappear. From 1024
+ * response, so follow-ups appear in place and answers that no longer apply disappear. From 1168
  * the page sits in the questionnaire frame: stage list left, running amount and help right.
  */
 export function BlockPageScreen(props: BlockPageScreenProps) {

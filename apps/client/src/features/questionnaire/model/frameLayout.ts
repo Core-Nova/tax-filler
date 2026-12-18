@@ -15,9 +15,9 @@ export const FRAME_MAX =
 
 export type FrameMode = 'phone' | 'tablet' | 'desktop';
 
-/** Under 600 the phone layout; 600 to 1023 one centred column; from 1024 three columns. */
+/** Under 600 the phone layout; 600 to 1167 one centred column (stage drawer); from 1168 three columns. */
 export function frameModeFor(width: number): FrameMode {
-  if (width >= breakpoints.desktop) return 'desktop';
+  if (width >= breakpoints.frame) return 'desktop';
   return width >= breakpoints.tablet ? 'tablet' : 'phone';
 }
 

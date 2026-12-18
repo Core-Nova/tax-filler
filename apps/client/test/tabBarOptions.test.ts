@@ -21,4 +21,9 @@ describe('tabBarOptions', () => {
     expect(tabBarOptions(palette.light, true).tabBarPosition).toBe('left');
     expect(tabBarOptions(palette.light, false).tabBarPosition).toBe('bottom');
   });
+
+  it('puts the label in the middle of the item: there are no icons to stack it under (R05)', () => {
+    expect(tabBarOptions(palette.light, false).tabBarLabelPosition).toBe('beside-icon');
+    expect(tabBarOptions(palette.light, true).tabBarLabelPosition).toBe('beside-icon');
+  });
 });
