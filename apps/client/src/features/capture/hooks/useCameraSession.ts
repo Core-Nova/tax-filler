@@ -24,6 +24,8 @@ export interface CameraSession {
   ready: boolean;
   failed: boolean;
   busy: boolean;
+  /** Error code of the last shot or import that failed (shown with `errorText`); cleared by the next try. */
+  error: string | undefined;
   hint: CaptureHint | 'manual';
   outline: Quad | null;
   auto: boolean;
@@ -51,22 +53,36 @@ export function useCameraSession(edgeDetection: boolean): CameraSession {
   const [hint, setHint] = useState<CaptureHint | 'manual'>('manual');
   const [outline, setOutline] = useState<Quad | null>(null);
   const lastQuad = useRef<Quad | null>(null);
+  const [error, setError] = useState<string | undefined>(undefined);
   const busyRef = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const take = useCallback(
     async (quad: Quad | null) => {
       if (!controller || busyRef.current) return;
       busyRef.current = true;
       setBusy(true);
-      const picture = await controller.takePicture({ quality: PICTURE_QUALITY });
-      if (picture) {
-        void haptics.impact('light');
-        const shot = { uri: picture.uri, width: picture.width, height: picture.height };
-        dispatch({ type: 'shot', shot: { ...shot, quad: quad ?? FULL_FRAME } });
+      setError(undefined);
+      try {
+        const picture = await controller.takePicture({ quality: PICTURE_QUALITY });
+        if (picture && alive.current) {
+          void haptics.impact('light');
+          const shot = { uri: picture.uri, width: picture.width, height: picture.height };
+          dispatch({ type: 'shot', shot: { ...shot, quad: quad ?? FULL_FRAME } });
+        }
+      } catch {
+        if (alive.current) setError('scan_failed');
+      } finally {
+        lastQuad.current = null;
+        busyRef.current = false;
+        if (alive.current) setBusy(false);
       }
-      lastQuad.current = null;
-      busyRef.current = false;
-      setBusy(false);
     },
     [controller, haptics],
   );
@@ -99,15 +115,20 @@ export function useCameraSession(edgeDetection: boolean): CameraSession {
   }, [looping]);
 
   const importSystem = useCallback(async () => {
-    const scan = await scanner.scanWithSystem();
-    if (!scan) return;
-    const shots = await Promise.all(
-      scan.pages.map(async (uri) => {
-        const copy = await scanner.resize(uri, IMPORT_EDGE, 0.95);
-        return { uri: copy.uri, width: copy.width, height: copy.height, quad: FULL_FRAME };
-      }),
-    );
-    dispatch({ type: 'import', shots });
+    setError(undefined);
+    try {
+      const scan = await scanner.scanWithSystem();
+      if (!scan) return;
+      const shots = await Promise.all(
+        scan.pages.map(async (uri) => {
+          const copy = await scanner.resize(uri, IMPORT_EDGE, 0.95);
+          return { uri: copy.uri, width: copy.width, height: copy.height, quad: FULL_FRAME };
+        }),
+      );
+      if (alive.current) dispatch({ type: 'import', shots });
+    } catch {
+      if (alive.current) setError('scan_failed');
+    }
   }, [scanner]);
 
   return {
@@ -116,6 +137,7 @@ export function useCameraSession(edgeDetection: boolean): CameraSession {
     ready: controller !== null,
     failed,
     busy,
+    error,
     hint,
     outline,
     auto,

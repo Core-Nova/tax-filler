@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createElement } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CaptureSheet } from '../src/documents/CaptureSheet';
@@ -221,6 +222,109 @@ describe('taking pages', () => {
   });
 });
 
+/** Makes the next `n` full pictures of the fake camera fail (or hang until `release`), previews stay as they are. */
+function breakShots(fake: FakePlatform, opts: { fail?: number; hold?: boolean } = {}) {
+  const Real = fake.scanner.View;
+  let fail = opts.fail ?? 0;
+  const held: (() => void)[] = [];
+  const attempts = { count: 0 };
+  fake.scanner.View = (props) =>
+    createElement(Real, {
+      ...props,
+      onReady: (controller) =>
+        props.onReady({
+          takePicture: (o) => {
+            if (o.base64) return controller.takePicture(o);
+            attempts.count += 1;
+            if (fail > 0) {
+              fail -= 1;
+              return Promise.reject(new Error('camera'));
+            }
+            if (!opts.hold) return controller.takePicture(o);
+            return new Promise((resolve) => held.push(() => resolve(controller.takePicture(o))));
+          },
+        }),
+    });
+  return { attempts, release: () => held.splice(0).forEach((r) => r()) };
+}
+
+const shutterOn = () =>
+  waitFor(() =>
+    expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
+  );
+
+describe('a shot that fails', () => {
+  it('says so, frees the shutter and takes the next page', async () => {
+    const fake = createFakePlatform();
+    breakShots(fake, { fail: 1 });
+    mount(fake);
+    await screen.findByTestId('scan-camera');
+    await shutterOn();
+    await click('scan-shutter');
+    expect((await screen.findByTestId('scan-error')).textContent).toBe(
+      'Не успях да подготвя файла. Опитай пак.',
+    );
+    expect(pageCount()).toBe('Страници: 0');
+    await shutterOn();
+    await click('scan-shutter');
+    await waitFor(() => expect(pageCount()).toBe('Страници: 1'));
+    expect(screen.queryByTestId('scan-error')).toBeNull();
+  });
+
+  it('ignores a second press while one shot is in flight, and frees the shutter after it', async () => {
+    const fake = createFakePlatform();
+    const cam = breakShots(fake, { hold: true });
+    mount(fake);
+    await screen.findByTestId('scan-camera');
+    await shutterOn();
+    await click('scan-shutter');
+    await click('scan-shutter');
+    expect(cam.attempts.count).toBe(1);
+    await act(async () => cam.release());
+    await waitFor(() => expect(pageCount()).toBe('Страници: 1'));
+    await shutterOn();
+  });
+
+  it('does nothing with a picture that arrives after the screen was left', async () => {
+    const fake = createFakePlatform();
+    const cam = breakShots(fake, { hold: true });
+    const { view } = mount(fake);
+    await screen.findByTestId('scan-camera');
+    await shutterOn();
+    await click('scan-shutter');
+    view.unmount();
+    await act(async () => cam.release());
+    expect(fake.calls).not.toContain('haptics.impact:light');
+  });
+
+  it('does not leave the shutter locked after a failed automatic shot', async () => {
+    const grey = shapeFrame(160, 120, rect(30, 20, 130, 100));
+    const colour = rgba(160, 120, (x, y) => {
+      const v = grey.data[y * 160 + x]!;
+      return [v, v, v];
+    });
+    const fake = createFakePlatform();
+    fake.next.previewBase64 = Buffer.from(encodeJpeg(colour, 0.9)).toString('base64');
+    const cam = breakShots(fake, { fail: 1 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      mount(fake, { edgeDetection: true });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      for (let i = 0; i < 30 && pageCount() === 'Страници: 0'; i++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(400);
+        });
+      }
+      expect(cam.attempts.count).toBeGreaterThanOrEqual(2);
+      expect(pageCount()).toBe('Страници: 1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('the system scanner', () => {
   it('adds the pages the phone scanner returns, already cropped', async () => {
     const fake = createFakePlatform();
@@ -240,6 +344,19 @@ describe('the system scanner', () => {
     await screen.findByTestId('scan-camera');
     await click('scan-system');
     await waitFor(() => expect(fake.calls).toContain('scanner.scanWithSystem'));
+    expect(pageCount()).toBe('Страници: 0');
+  });
+
+  it('says so and keeps the pages when the phone scanner fails', async () => {
+    const fake = createFakePlatform();
+    fake.next.systemScanAvailable = true;
+    fake.scanner.scanWithSystem = () => Promise.reject(new Error('scanner'));
+    mount(fake);
+    await screen.findByTestId('scan-camera');
+    await click('scan-system');
+    expect((await screen.findByTestId('scan-error')).textContent).toBe(
+      'Не успях да подготвя файла. Опитай пак.',
+    );
     expect(pageCount()).toBe('Страници: 0');
   });
 

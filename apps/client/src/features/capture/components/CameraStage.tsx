@@ -125,9 +125,9 @@ function BottomPanel({
       >
         {hintText(session, t)}
       </Text>
-      {submit.error ? (
+      {(submit.error ?? session.error) ? (
         <Text testID="scan-error" accessibilityRole="alert" color={fixed.scanInk}>
-          {errorText(submit.error)}
+          {errorText(submit.error ?? session.error)}
         </Text>
       ) : null}
       <PagesStrip pages={pages} selectedId={selectedId} dispatch={session.dispatch} />
