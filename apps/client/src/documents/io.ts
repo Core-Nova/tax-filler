@@ -68,24 +68,50 @@ export class UploadTransferError extends Error {
   }
 }
 
+/**
+ * A transfer that moves no byte for this long is given up (counts as "no connection", so the queue
+ * repeats it with backoff). A stall timer, not a total one: a slow but moving upload may take as long as it needs.
+ */
+export const UPLOAD_STALL_MS = 30_000;
+
+/** A timer that is restarted by every sign of life and calls `onStall` when none comes within `ms` (0 = never). */
+class StallWatch {
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  constructor(
+    private readonly ms: number,
+    private readonly onStall: () => void,
+  ) {}
+  stop(): void {
+    clearTimeout(this.timer);
+  }
+  arm(): void {
+    this.stop();
+    if (this.ms > 0) this.timer = setTimeout(this.onStall, this.ms);
+  }
+}
+
 /** PUT with progress; fetch cannot report upload progress, XHR can. `signal` aborts the transfer. */
 export function putWithProgress(
   ticket: Pick<UploadTicket, 'uploadUrl' | 'method' | 'headers'>,
   body: Blob,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
+  stallMs: number = UPLOAD_STALL_MS,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new UploadTransferError(0));
     const xhr = new XMLHttpRequest();
+    const stall = new StallWatch(stallMs, () => xhr.abort());
     xhr.open(ticket.method || 'PUT', ticket.uploadUrl);
     for (const [name, value] of Object.entries(ticket.headers ?? {})) {
       xhr.setRequestHeader(name, value);
     }
     xhr.upload.onprogress = (e) => {
+      stall.arm();
       if (e.lengthComputable && e.total > 0) onProgress((e.loaded / e.total) * 100);
     };
     xhr.onload = () => {
+      stall.stop();
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress(100);
         resolve();
@@ -93,10 +119,14 @@ export function putWithProgress(
         reject(new UploadTransferError(xhr.status));
       }
     };
-    xhr.onerror = () => reject(new UploadTransferError(0));
-    xhr.onabort = () => reject(new UploadTransferError(0));
+    xhr.onerror = () => {
+      stall.stop();
+      reject(new UploadTransferError(0));
+    };
+    xhr.onabort = xhr.onerror;
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(body);
+    stall.arm();
   });
 }
 

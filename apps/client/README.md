@@ -111,3 +111,46 @@ Sun-gold tick, Paper and Night splash backgrounds from `src/theme/tokens.ts`). `
 assets:generate` renders the PNGs `app.json` refers to with `scripts/lib/svgRaster.mjs` (no dependencies; supports
 `rect`, `circle`, `polygon` and `data-erase`). Edit the SVG, regenerate and commit both. The Android adaptive icon keeps
 its mark inside the 66 percent safe zone; the splash plugin is added in `release/splash.js`.
+
+## Performance (R09)
+
+Measured 2026-12-18 with `expo export --platform web` (output outside the repository), gzip level default.
+`pnpm budget:startup` (MB09, `startup-budget.json`) keeps watching the entry size.
+
+**Start time (web bundle, before any R09 change; no change made to the bundle in R09).**
+
+| Chunk                                    | Raw             | Gzip       | What is in it                                                                                                               |
+| ---------------------------------------- | --------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `entry-*.js`                             | 1103 KB         | 291 KB     | Framework only: expo-router 444 KB, react-native-web 310 KB, react-dom 204 KB; our `src/app` is 12 KB                       |
+| `__common-*.js` (loaded by `index.html`) | 1365 KB         | 309 KB     | i18n catalogues 613 KB, `features/firm` 181 KB, query-core 65 KB, questionnaire 56 KB, react-native-svg 54 KB, finish 51 KB |
+| 83 route chunks                          | 1 to 50 KB each | 1 to 18 KB | camera 46 KB, account 47 KB, root `_layout` 50 KB (fonts), interview `[key]` 30 KB                                          |
+| All 85 files                             | 3088 KB         | 808 KB     |                                                                                                                             |
+
+Findings: every route is already an async route (one chunk each), so there is nothing heavy of our own in
+the entry. What a first visit downloads is entry plus `__common`, about 600 KB gzip. The one big
+avoidable item is the message catalogues: all of them (client, firm, records, account, ...) are merged
+into one object by `i18n/messages.ts`, and `translate` is synchronous, so they sit in `__common` for
+every person although a person who files a return never needs the firm texts. Not changed in R09:
+loading them lazily needs an async catalogue registry (register firm catalogues from the firm route
+chunk, `MessageKey` types kept), which touches `messages.ts` and the firm workspace that other work is
+changing. Left as the next step (estimated saving: the firm, records and CRM catalogues, roughly a third of
+the 613 KB). No charts or PDF library is bundled on the client.
+
+**Question transition.** The server picks the next question, so the client cannot prefetch it; but the
+answer's own response carries the next step, which `stepMemory` hands to the next address
+(`putHandoff` / `takeHandoff`), so going forward needs no second request. R09 closes the remaining gap:
+the new screen used to render one "loading" frame before its effect took the hand-off. `peekHandoff`
+now lets `useInterviewStep` start in the ready state with the step, so the next question is in the first
+render and no request is made (`test/interviewTransition.test.tsx` counts the rendered states and the
+`/interview` requests; without a hand-off, e.g. a deep link, it still shows loading and asks once).
+Back and "open an answered question" ask the server (`?at=`), by design.
+
+**Upload on slow networks.** Already in place: the image is downscaled before upload
+(`platform/*/imageDownscale`), the queue shows progress, retries a transient failure (no connection, 5xx, 429) up to 5 times with exponential backoff and jitter, keeps the file for "Try again", survives a restart
+(encrypted persistent queue) and lets the person cancel. Added in R09: a stall timer in
+`putWithProgress` (`UPLOAD_STALL_MS`, 30 s without a single progress event aborts the transfer as "no
+connection", which the queue then retries). It is a stall timer, not a total one, so a slow but moving
+upload is never cut off. Not done: resuming from the byte where it stopped. The object store takes one
+presigned PUT per document (contract `createDocument`), so a retry sends the file again from zero; resumable
+upload needs a multipart or tus-style ticket in the contract (not decided). Tests with fake timers:
+`test/uploadStall.test.ts`.

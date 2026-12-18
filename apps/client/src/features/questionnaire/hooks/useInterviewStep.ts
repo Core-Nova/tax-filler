@@ -7,11 +7,22 @@ import { atFor, redirectFor } from '../model/routing';
 import { useAnswerSubmit } from './useAnswerSubmit';
 import { useStepNavigation } from './useStepNavigation';
 import { isCaseAccessLost } from '../model/caseAccess';
-import { forgetCase, putHandoff, takeHandoff } from '../model/stepMemory';
+import { forgetCase, peekHandoff, putHandoff, takeHandoff } from '../model/stepMemory';
 
 type Restore = (caseId: string, key: string | undefined) => Promise<void>;
 
 export type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
+
+/**
+ * R09: the next question the server already sent (a hand-off) is on screen in the first render,
+ * with no spinner frame; without one the screen starts loading.
+ */
+function useStepState(routeKey: string | undefined) {
+  const [kept] = useState(() => peekHandoff(routeKey));
+  const [load, setLoad] = useState<Load>({ status: kept ? 'ready' : 'loading' });
+  const [data, setData] = useState<InterviewResponse | null>(kept ?? null);
+  return { kept, load, setLoad, data, setData };
+}
 
 /**
  * The questionnaire screen's state for one address (/interview/<key>): loads the step the
@@ -22,12 +33,11 @@ export function useInterviewStep(routeKey: string | undefined) {
   const { api, state } = useAuth();
   const router = useRouter();
   const userId = state.status === 'signedIn' ? state.me.id : undefined;
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [data, setData] = useState<InterviewResponse | null>(null);
+  const { kept, load, setLoad, data, setData } = useStepState(routeKey);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   const latest = useRef(0);
-  const shownKey = useRef<string | undefined>(undefined);
+  const shownKey = useRef<string | undefined>(kept?.step.question?.key);
   const restoreRef = useRef<Restore>(async () => undefined);
 
   const fail = useCallback((e: unknown) => {
@@ -55,10 +65,11 @@ export function useInterviewStep(routeKey: string | undefined) {
   const open = useCallback(async () => {
     if (!userId) return;
     const mine = ++latest.current;
-    setLoad({ status: 'loading' });
+    const handed = takeHandoff(routeKey);
+    if (!handed) setLoad({ status: 'loading' });
     setServerError(undefined);
     try {
-      const res = takeHandoff(routeKey) ?? (await fetchStep(api, userId, routeKey));
+      const res = handed ?? (await fetchStep(api, userId, routeKey));
       if (mine !== latest.current) return;
       show(res);
       void restoreRef.current(res.case.id, res.step.question?.key);

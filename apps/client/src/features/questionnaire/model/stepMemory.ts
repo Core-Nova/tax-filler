@@ -70,6 +70,11 @@ export function putHandoff(response: InterviewResponse): void {
   handoff = response;
 }
 
+/** Looks at the kept answer without taking it: lets the first render of the next question already show it. */
+export function peekHandoff(routeKey: string | undefined): InterviewResponse | undefined {
+  return handoff && displayedKey(handoff.step) === routeKey ? handoff : undefined;
+}
+
 /** The kept answer when it is for this address, once; otherwise nothing. */
 export function takeHandoff(routeKey: string | undefined): InterviewResponse | undefined {
   const mine = handoff && displayedKey(handoff.step) === routeKey ? handoff : undefined;
