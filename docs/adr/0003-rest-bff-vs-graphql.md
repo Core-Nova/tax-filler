@@ -1,6 +1,6 @@
 # ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation
 
-- **Status:** Proposed (to be confirmed or reversed by the measurement in GQ06)
+- **Status:** Proposed - measured (GQ06 recommends keeping REST: see "GQ06 result"; the owner decides)
 - **Date:** 2026-12-18
 - **Deciders:** project owner
 - **Design doc:** phase GQ, items GQ01 to GQ06 ("UI · To-do")
@@ -52,7 +52,8 @@ already: one round trip per answer.
   when the person changes.
 - **No HTTP caching.** Every `/api` answer is `Cache-Control: no-store` unless a route sets otherwise (page images are
   `private, max-age=300`). There are no conditional GETs (`If-None-Match`). Personal and tax data should stay this way.
-- **No response compression** was found in the BFF, Kong or the ingress configuration. [verify in GQ06]
+- **No response compression** was found in the BFF, Kong or the ingress configuration. GQ06 confirmed it for the BFF itself: an answer to a request with `Accept-Encoding: gzip`
+  carries no `Content-Encoding`. Kong and the ingress were not checked.
 - **Authorization.** Each service decides for itself: authorize on token `sub`, audit on `act`
   ([design considerations](../../skills/design/design-considerations/SKILL.md), section 4). The BFF checks only that a
   session exists and passes the right token (the acting token while an accountant acts). `@taxfiller/authz` holds the
@@ -144,3 +145,103 @@ confirm before GQ06 runs.
   outside this app need to query services directly.
 - **tRPC or a typed RPC between client and BFF:** would remove the OpenAPI contract the other tooling relies on and
   does not change round trips. Not pursued.
+
+## GQ06 result
+
+**Status of this section: a recommendation.** The decision, and any removal of the flag or the pilot code, is the
+owner's. Nothing was removed.
+
+### Where and how it was measured
+
+- **Measured 2026-12-18 (UTC), repository HEAD 4a00097c**, by `scripts/gq06-measure.mjs` (test:
+  `scripts/gq06-measure.test.mjs`; run `pnpm gq06:measure`).
+- **BFF only, services stubbed, loopback.** The dev stack on ports 8080 to 8090 could not be used: its
+  `/api/v1/flags` answer has no `bff.graphql` flag (the route is 404 there), turning it on means changing that
+  stack, and a session on it needs a sign-in that creates a user. So the script started the BFF in-process the way the
+  BFF tests do (`apps/bff/test/graphqlHarness.ts` and `finishHarness.ts`: fake filing, firm and tax-engine
+  services, a signed-in cookie session) on a free port, over real HTTP. The flag list is the dev stack's real public
+  `/api/v1/flags` body with `bff.graphql` set on.
+- **What is real and what is not.** Requests, round trips and the envelope (headers, CSP, the GraphQL wrapper) are
+  real. Body sizes come from synthetic fixtures with the shape of the real answers (3 returns, one question with 4
+  choices, Bulgarian and English labels), so absolute byte counts are indicative. Loopback times with stubbed services
+  are only indicative and noisy (the BFF is the only thing timed); do not read them as network time.
+- **Runs:** 30 timed passes per arm after 5 warm-up passes. The firm `me` and portal `home` calls answer 200 and 404
+  for a taxpayer (stubs), and `portalHome` is `not_found` in GraphQL for the same reason: the same partial result as
+  REST.
+- **Bytes:** request line, headers and body plus response line, headers and body, as sent; "with gzip" replaces each
+  response body by its gzip size (the BFF sends none today).
+- **Slow profile** (about 400 ms round trip, 400 kbit/s) is a model from the measured bytes: per round one round trip
+  plus the time to move that round's bytes; TCP and TLS set-up are left out. Bytes do not vary between runs, so p50 and
+  p75 of the model are the same number.
+- **REST improved is a model**, not a build: one bootstrap answer replacing `me`, `flags`, firm `me` and portal
+  `home` (its size is the sum of theirs, an upper bound), then `home`, `cases` and `jurisdictions` in one round.
+- **GraphQL arms:** the client's gating order (`me`; `flags`, `jurisdictions` and firm `me`; then the
+  `HomeScreen` persisted query in place of portal home, home and cases), and a best case where only the flag is read
+  before `HomeScreen`.
+- **Not measured:** firm Today, the questionnaire section break, cold and warm client cache, real devices, a throttled
+  browser, BFF CPU and memory, authorization parity, build cost. The questionnaire step has no GraphQL arm: the pilot is
+  read-only and the schema has no interview field, so the step stays on REST in every option.
+
+### Results
+
+Measured 2026-12-18 at commit 4a00097c; in-process BFF with stubbed services (BFF only); 30 runs after 5 warm-up passes per arm.
+
+### Home
+
+| Arm                                                                                 | Requests | Round trips | Request bytes | Response bytes | With gzip bytes | Loopback ms (median / p75 / p95) | Slow profile ms (raw / gzip) |
+| ----------------------------------------------------------------------------------- | -------: | ----------: | ------------: | -------------: | --------------: | -------------------------------- | ---------------------------- |
+| REST today (client gating order)                                                    |        7 |           4 |           880 |           6428 |            6300 | 14.0 / 18.0 / 27.3               | 1746 / 1726                  |
+| REST improved (model: bootstrap answer, then home, cases, jurisdictions)            |        4 |           2 |           500 |           6428 |            5919 | n/a (model)                      | 939 / 918                    |
+| GraphQL, client gating order (me, flags + jurisdictions + firm me, then HomeScreen) |        5 |           3 |           843 |           5230 |            4963 | 7.9 / 13.6 / 22.2                | 1321 / 1299                  |
+| GraphQL, best case (flags, then HomeScreen)                                         |        2 |           2 |           464 |           2971 |            2381 | 13.2 / 21.0 / 37.7               | 869 / 848                    |
+
+### One questionnaire step (REST only: the pilot has no GraphQL field for it)
+
+| Arm                                  | Requests | Round trips | Request bytes | Response bytes | With gzip bytes | Loopback ms (median / p75 / p95) | Slow profile ms (raw / gzip) |
+| ------------------------------------ | -------: | ----------: | ------------: | -------------: | --------------: | -------------------------------- | ---------------------------- |
+| REST: open a step (GET interview)    |        1 |           1 |           171 |           1461 |            1259 | 0.6 / 0.7 / 1.0                  | 433 / 425                    |
+| REST: answer a step (PUT answers/R1) |        1 |           1 |           295 |           1461 |            1383 | 0.6 / 0.6 / 1.3                  | 435 / 428                    |
+
+Decision input: best-case GraphQL saves 0 round trip(s) and 71 ms on the slow profile (gzip bodies) over REST improved -> no-go.
+
+### Against the thresholds
+
+- Confirm REST if GraphQL saves less than one round trip or less than 300 ms at p75 on the slow profile over REST
+  improved on Home. Best-case GraphQL has **2 round trips against 2** (saves 0) and is **71 ms faster** on the model
+  with gzip (70 ms without): both savings are below the thresholds. With the client's gating order GraphQL has 3 round
+  trips, one more than REST improved.
+- GraphQL does beat REST today (4 round trips, 1746 ms modelled, down to 2 and 869 ms), but a bootstrap answer takes
+  most of that: REST improved is 939 ms, and the remaining gap is field selection (6.4 kB against 3.0 kB uncompressed
+  on Home), which gzip narrows (5.9 kB against 2.4 kB).
+- The questionnaire step is one request and one round trip either way (about 435 ms on the slow profile, nearly all
+  of it the round trip), so it cannot show a difference.
+- Authorization parity was not measured. Firm Today was not measured; the Home result gives no reason to expect it to
+  clear a threshold that Home does not.
+
+**Recommendation: no-go.** Keep the REST BFF as the API of record and fix Home with a bootstrap answer and compression.
+Do not migrate screens to GraphQL. Status stays "Proposed - measured" until the owner decides.
+
+### Follow-up to-dos
+
+If the owner confirms **no-go** (recommended):
+
+1. Build the REST bootstrap answer (`me`, flags, firm membership, portal contact) and change `FirmEntry` and
+   `PortalEntry` to read it: Home from 4 round trips to 2. Worth doing whatever is decided.
+2. Compression: gzip or brotli at Kong or the ingress for JSON answers (the BFF sends none; Kong and the ingress were
+   not checked), then re-measure Home with `scripts/gq06-measure.mjs` against the dev stack.
+3. Remove the pilot: the `bff.graphql` flag (packages/flags and the client's flag definition), `apps/bff/src/graphql`
+   and its tests, the persisted-operation build step, `contracts/graphql` and its checks (GQ05), the urql client, cache
+   and generated files in `apps/client` (GQ04), the Yoga, urql and graphql-codegen dependencies, and the docs that
+   describe them. Mark this ADR "Accepted: REST BFF".
+4. Keep `scripts/gq06-measure.mjs` only if the REST arms stay useful for the bootstrap re-measurement; otherwise
+   remove it with the pilot.
+
+If the owner chooses **go** instead:
+
+1. Measure what is still open before any migration: firm Today, the section break, cache behaviour, BFF CPU and
+   memory, and authorization parity for a delegate, an acting accountant and a stranger; run the script against a
+   dev stack with the flag on and a real network profile.
+2. Move screens one by one behind `bff.graphql` (Home first, then firm Today), REST kept for changes, uploads and files.
+3. Rewrite the client's error handling and the offline answer queue before any mutation moves; decide per-operation
+   rate limits at the BFF in place of Kong's per-route limits.
+4. Add compression at the edge in any case, and drop `bff.graphql` from the flag list once every screen is moved.

@@ -102,6 +102,18 @@ test('token is unique per id and carries no personal data', () => {
   );
 });
 
+const fakeFetch = (triggerOk, raw) => async (url) =>
+  url.startsWith('http://n/')
+    ? { ok: triggerOk, status: triggerOk ? 202 : 503 }
+    : { ok: true, json: async () => ({ messages: raw ? [{ raw }] : [] }) };
+
+function makeClock() {
+  let t = 0;
+  return () => (t += 400);
+}
+
+async function noSleep() {}
+
 test('run: pass, authentication failure, trigger error and timeout map to exit codes', async () => {
   const env = {
     MAIL_CHECK_TRIGGER_URL: 'http://n/x',
@@ -111,20 +123,15 @@ test('run: pass, authentication failure, trigger error and timeout map to exit c
     MAIL_CHECK_TIMEOUT_SECONDS: '1',
     MAIL_CHECK_POLL_SECONDS: '0',
   };
-  const mk = (triggerOk, raw) => async (url) =>
-    url.startsWith('http://n/')
-      ? { ok: triggerOk, status: triggerOk ? 202 : 503 }
-      : { ok: true, json: async () => ({ messages: raw ? [{ raw }] : [] }) };
-  let t = 0;
-  const clock = () => (t += 400);
-  const noSleep = async () => {};
+  const mk = fakeFetch;
+  let clock = makeClock();
   assert.equal((await run(env, mk(true, GOOD), noSleep, clock)).code, 0);
   assert.equal(
     (await run(env, mk(true, GOOD.replace('dmarc=pass', 'dmarc=fail')), noSleep, clock)).code,
     1,
   );
   assert.equal((await run(env, mk(false, GOOD), noSleep, clock)).code, 2);
-  t = 0;
+  clock = makeClock();
   assert.equal((await run(env, mk(true, null), noSleep, clock)).code, 2);
   assert.equal((await run({}, mk(true, GOOD))).code, 3);
 });
