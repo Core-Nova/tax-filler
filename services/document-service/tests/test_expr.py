@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from docscan.pipeline.expr import ExprError, parse_expr
+from docscan.pipeline.expr import ExprError, compare, parse_expr
 
 D = Decimal
 
@@ -87,3 +87,54 @@ def test_unknown_name_and_division_by_zero_are_errors_at_evaluation():
         parse_expr("a == b").evaluate(vals(a="1"))
     with pytest.raises(ExprError):
         parse_expr("a == 1 / b").evaluate(vals(a="1", b="0"))
+
+
+@pytest.mark.parametrize(
+    ("op", "a", "b", "tol", "expected"),
+    [
+        ("<", 1, 1, 1, True), ("<", 1, 2, 0, True), ("<", 3, 1, 1, False), ("<", 2, 1, 1, False),
+        ("<=", 2, 1, 1, True), ("<=", 3, 1, 1, False),
+        (">=", 1, 2, 1, True), (">=", 1, 3, 1, False), (">=", 1, 2, 0, False),
+        (">", 2, 3, 2, True), (">", 1, 2, 1, False), (">", 1, 3, 1, False), (">", 2, 2, 0, False),
+        ("==", 1, 2, 1, True), ("==", 1, 3, 1, False),
+        ("!=", 1, 2, 1, False), ("!=", 1, 3, 1, True),
+    ],
+)  # fmt: skip
+def test_compare_tolerance_is_slack_in_the_permissive_direction(op, a, b, tol, expected):
+    assert compare(op, D(a), D(b), D(tol)) is expected
+
+
+def test_parse_keeps_the_source_and_leaves_surrounding_blanks_alone():
+    e = parse_expr("a == b + 1 ")
+    assert (e.source, e.op, e.names) == ("a == b + 1 ", "==", ("a", "b"))
+
+
+@pytest.mark.parametrize("source", [None, 5, "", "   "])
+def test_empty_or_non_text_source_is_an_expression_error(source):
+    with pytest.raises(ExprError, match=r"^empty expression$"):
+        parse_expr(source)
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("a + b", r"^'a \+ b': expected a comparison \(==, <=, \.\.\.\), got 'end'$"),
+        ("a + b b", r"^'a \+ b b': expected a comparison \(==, <=, \.\.\.\), got 'b'$"),
+        ("a == b c", r"^'a == b c': unexpected 'c' \(one comparison only\)$"),
+        ("a == $b", r"^'a == \$b': unexpected character '\$'$"),
+        ("a == b $", r"^'a == b \$': unexpected character '\$'$"),
+        ("a ==", r"^'a ==': unexpected end$"),
+        ("(a + b == c", r"^'\(a \+ b == c': missing '\)'$"),
+        ("a == )", r"^'a == \)': unexpected '\)'$"),
+    ],
+)
+def test_parse_errors_name_the_source_and_the_offending_token(source, message):
+    with pytest.raises(ExprError, match=message):
+        parse_expr(source)
+
+
+def test_evaluation_errors_say_what_went_wrong():
+    with pytest.raises(ExprError, match=r"^no value for 'b'$"):
+        parse_expr("a == b").evaluate(vals(a="1"))
+    with pytest.raises(ExprError, match=r"^arithmetic error in 'a == 1 / b'$"):
+        parse_expr("a == 1 / b").sides(vals(a="1", b="0"))

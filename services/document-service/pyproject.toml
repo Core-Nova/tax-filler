@@ -279,6 +279,8 @@ tests_dir = [
     "tests/test_checks.py",
     "tests/test_expr.py",
     "tests/test_identifiers.py",
+    "tests/test_identifier_rules.py",
+    "tests/test_numbers.py",
     "tests/test_adapters.py",
     "tests/test_extract.py",
 ]

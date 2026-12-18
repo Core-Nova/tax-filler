@@ -104,3 +104,44 @@ def test_one_unit_of_tolerance_absorbs_the_cut_of_row_17():
     fields = {"a": fr("a", "1245.60"), "b": fr("b", "1244.83")}
     data = {**GOOD, "checks": [{"name": "t", "expr": "a <= b", "tolerance": 1}]}
     assert run_checks(parse_template(data), fields)[0].status == "passed"
+
+
+def test_outcome_dict_carries_every_key_of_a_passed_and_a_skipped_check():
+    fields = {"a": fr("a", "10.00"), "b": fr("b", "9.00")}
+    passed = run_checks(template(on_fail="reject"), fields)[0]
+    assert passed.to_dict() == {
+        "name": "chk", "status": "passed", "fields": ["a", "b"], "on_fail": "reject",
+        "left": "10.00", "right": "10.00", "message": "",
+    }  # fmt: skip
+    skipped = run_checks(template(), {"a": fr("a", "10.00")})[0]
+    assert skipped.to_dict() == {
+        "name": "chk", "status": "skipped", "fields": ["a", "b"], "on_fail": "flag",
+        "left": None, "right": None, "message": "a field used by this check has no value",
+    }  # fmt: skip
+
+
+def test_a_skipped_check_keeps_its_name_fields_action_and_kind():
+    fields = {"a": fr("a", "10.00")}
+    eq = run_checks(template(on_fail="reject"), fields)[0]
+    assert (eq.name, eq.fields, eq.on_fail, eq.corroborating) == ("chk", ("a", "b"), "reject", True)
+    assert eq.corroborating is True
+    le = run_checks(template(expr="a <= b"), fields)[0]
+    assert le.corroborating is False
+
+
+def test_a_failed_check_names_itself_and_keeps_its_kind():
+    fields = {"a": fr("a", "10.00"), "b": fr("b", "1.00")}
+    out = run_checks(template(), fields)[0]
+    assert (out.name, out.status, out.corroborating) == ("chk", "failed", False)
+
+
+def test_skip_messages_say_why():
+    zero = run_checks(template(expr="a == 1 / b"), {"a": fr("a", "1.00"), "b": fr("b", "0")})[0]
+    assert zero.message == "arithmetic error in 'a == 1 / b'"
+
+
+def test_failed_confidence_is_cut_to_four_decimals():
+    fields = {"a": fr("a", "10.00", conf=0.123457), "b": fr("b", "1.00", conf=0.99)}
+    run_checks(template(), fields)
+    assert fields["a"].confidence == 0.0741  # 0.123457 * 0.6 = 0.0740742
+    assert fields["b"].confidence == 0.594
