@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from docscan import adapters, packs
-from docscan.adapters import ENTRY_POINT_GROUP, current_adapter
-from docscan.api.config import Settings
-from docscan.pipeline import scan
+from docscan.config import Settings
+from docscan.pipeline import adapters, packs
+from docscan.pipeline.adapters import ENTRY_POINT_GROUP, current_adapter
+from docscan.pipeline.engine import scan
 from tests.docscan_xt import XtScannerAdapter
 from tests.docscan_xt.adapter import is_valid_xtin
 

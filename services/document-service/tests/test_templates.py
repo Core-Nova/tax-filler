@@ -4,13 +4,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from docscan.packs import repo_packs_root
-from docscan.templates import (
-    TemplateError,
-    load_template,
-    load_templates,
-    parse_template,
-)
+from docscan.pipeline.packs import repo_packs_root
+from docscan.pipeline.templates import TemplateError, load_template, load_templates, parse_template
 
 BG_2026 = repo_packs_root() / "BG" / "2026" / "templates"
 

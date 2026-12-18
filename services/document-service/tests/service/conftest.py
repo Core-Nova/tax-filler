@@ -16,9 +16,9 @@ import pytest_asyncio
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from docscan.api.app import Components, build_components, create_app
-from docscan.api.auth import TokenVerifier
-from docscan.api.config import Settings
-from docscan.worker import Worker
+from docscan.clients.tokens import TokenVerifier
+from docscan.config import Settings
+from docscan.events.worker import Worker
 from docscan_bg.samples import SampleDoc, make_document
 
 ISSUER = "http://issuer.test"

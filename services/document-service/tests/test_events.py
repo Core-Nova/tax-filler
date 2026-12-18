@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from docscan.events import EVENT_VERSIONS, FIELD, current, decode, stamp, upcast
+from docscan.schemas.events import EVENT_VERSIONS, FIELD, current, decode, stamp, upcast
 
 VERSIONS = Path(__file__).resolve().parents[3] / "contracts" / "events" / "versions.yaml"
 

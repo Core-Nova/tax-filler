@@ -10,8 +10,8 @@ import sys
 import tempfile
 import time
 
-from docscan.ocr import OcrError
-from docscan.pipeline import ScanError
+from docscan.pipeline.engine import ScanError
+from docscan.pipeline.ocr import OcrError
 
 
 def run(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
@@ -61,7 +61,7 @@ def _once(data: bytes) -> None:
 
 def scan_or_misbehave(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
     """The real scan, except for files that carry a marker comment after the PDF."""
-    from docscan.pipeline import scan
+    from docscan.pipeline.engine import scan
 
     if b"% hang-now" in data:
         time.sleep(3600)

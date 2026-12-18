@@ -13,9 +13,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from .config import Settings
-from .db import Database
-from .envelope import (
+from docscan.clients.storage import Storage
+from docscan.config import Settings
+from docscan.logs import ctx
+from docscan.models.envelope import (
     DATA_KEY_ID,
     DataKeyWrapper,
     EnvelopeError,
@@ -26,9 +27,8 @@ from .envelope import (
     open_object,
     seal_object,
 )
-from .keystore import KeyStore
-from .logs import ctx
-from .storage import Storage
+from docscan.repositories.db import Database
+from docscan.repositories.keystore import KeyStore
 
 log = logging.getLogger("docscan.datakeys")
 audit = logging.getLogger("audit.crypto")

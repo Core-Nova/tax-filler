@@ -26,12 +26,11 @@ from docscan.authz import (
     keeps_record,
     to_decision_record,
 )
-
-from .auth import Principal
-from .bus import Bus
-from .config import Settings
-from .logs import ctx, request_id_var
-from .problems import ProblemError
+from docscan.clients.bus import Bus
+from docscan.config import Settings
+from docscan.logs import ctx, request_id_var
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError
 
 log = logging.getLogger("docscan.audit")
 

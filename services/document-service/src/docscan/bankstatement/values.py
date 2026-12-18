@@ -6,7 +6,7 @@ import re
 from datetime import date
 from decimal import Decimal
 
-from docscan.iban import is_valid_iban, normalise_iban
+from docscan.pipeline.iban import is_valid_iban, normalise_iban
 
 from .model import StatementError
 

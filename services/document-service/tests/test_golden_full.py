@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from docscan import golden
+from docscan.pipeline import golden
 from docscan_bg.samples import ALL_CAPTURES, LAYOUTS
 
 pytestmark = pytest.mark.golden_full

@@ -10,8 +10,8 @@ import uuid
 
 import pytest
 
+from docscan.clients.malware import MalwareGate, MalwareScanUnavailable
 from docscan.flags import FIRM_FILES, MALWARE_SCAN, FlagRule
-from docscan.malware import MalwareGate, MalwareScanUnavailable
 
 from .conftest import auth
 from .test_firm_files import (

@@ -11,7 +11,7 @@ import sys
 import numpy as np
 import pytest
 
-from docscan.pipeline import scan
+from docscan.pipeline.engine import scan
 
 from .conftest import FIXTURES
 
@@ -19,7 +19,7 @@ PDF = "sb_45_1.label_value.00.pdf"  # text layer path
 PHOTO = "sb_45_1.label_value.00.perspective.jpg"  # preprocessing and OCR path
 SCRIPT = """
 import hashlib, sys
-from docscan.pipeline import scan
+from docscan.pipeline.engine import scan
 for path in sys.argv[1:]:
     with open(path, "rb") as fh:
         print(hashlib.sha256(scan(fh.read(), "").to_json().encode("utf-8")).hexdigest())

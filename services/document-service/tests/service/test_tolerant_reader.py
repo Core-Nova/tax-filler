@@ -11,8 +11,8 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from docscan.api.revoked import RevokedGrantFollower
-from docscan.events import FIELD, current
+from docscan.events.revoked import RevokedGrantFollower
+from docscan.schemas.events import FIELD, current
 
 from .conftest import auth, upload
 from .test_flow import erasure_confirmations, events, run_worker
@@ -105,7 +105,7 @@ def _revoked(grant_id: str) -> dict:
 
 
 def test_revoked_grant_cache_reads_a_newer_version():
-    from docscan.api.revoked import RevokedGrantCache
+    from docscan.repositories.revoked_grants import RevokedGrantCache
 
     cache = RevokedGrantCache()
     assert cache.record_event(json.dumps(_revoked("g-newer")).encode())

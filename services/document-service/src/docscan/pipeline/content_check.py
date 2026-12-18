@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from .upload_errors import UploadRejected
+from docscan.pipeline.upload_errors import UploadRejected
 
 TRAILING_LIMIT = 1024  # bytes of data allowed after a PDF's last %%EOF or a PNG's IEND
 HEAD_WINDOW = 1024  # browsers sniff the first 512 bytes; twice that, to be safe

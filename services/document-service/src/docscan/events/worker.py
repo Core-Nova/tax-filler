@@ -13,7 +13,7 @@ Durable JetStream consumers:
     of firm files (docscan.firm.consumer).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
-Every scan runs in a child process with a time and a memory limit (docscan.sandbox, K24). A file
+Every scan runs in a child process with a time and a memory limit (pipeline.sandbox, K24). A file
 that makes the child hang or die is tried once more in a fresh child, and on the second stop ends
 ``rejected`` (``unreadable_file``); a failure of the host (no child, no engine, no database) is
 retried as any other. A heartbeat keeps the job and the document alive during a long scan.
@@ -37,26 +37,28 @@ from typing import Any
 from anyio import to_thread
 from nats.errors import TimeoutError as NatsTimeout
 
-from docscan import ocr
-from docscan.events import decode
-from docscan.firm.config import build_access_follower
+from docscan.clients.bus import Bus
+from docscan.clients.storage import ObjectMissingError, Storage
+from docscan.config import Settings
+from docscan.events.metrics import serve_metrics
+from docscan.firm.config import build_access_follower, build_bin_purge, build_export_builder
 from docscan.firm.consumer import AccessConsumer
 from docscan.flags import BARCODES, FlagClient, FlagStore
-from docscan.pipeline import ScanError, ScanResult, scan
-
-from .api.bus import Bus
-from .api.config import Settings
-from .api.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
-from .api.db import FINAL_STATUSES, Database
-from .api.logs import configure as configure_logging
-from .api.logs import ctx
-from .api.service import requeue_if_stuck, template_set_version
-from .api.storage import ObjectMissingError, Storage
-from .firm.config import build_bin_purge, build_export_builder
-from .metrics import serve_metrics
-from .pagepng import array_to_png
-from .retention import cleanup_export_copies, cleanup_stale_uploads, delete_user_documents
-from .sandbox import ScanKilled, ScanSandbox
+from docscan.logs import configure as configure_logging
+from docscan.logs import ctx
+from docscan.pipeline import ocr
+from docscan.pipeline.engine import ScanError, ScanResult, scan
+from docscan.pipeline.pagepng import array_to_png
+from docscan.pipeline.sandbox import ScanKilled, ScanSandbox
+from docscan.repositories.db import FINAL_STATUSES, Database
+from docscan.schemas.events import decode
+from docscan.services.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
+from docscan.services.documents import requeue_if_stuck, template_set_version
+from docscan.services.retention import (
+    cleanup_export_copies,
+    cleanup_stale_uploads,
+    delete_user_documents,
+)
 
 log = logging.getLogger("docscan.worker")
 
@@ -145,7 +147,7 @@ class Worker:
 
     async def scan_pending(self) -> int:
         """Jobs of this country not yet done: not delivered plus delivered and not acknowledged
-        (the figure KEDA scales on, see ``docscan.metrics``)."""
+        (the figure KEDA scales on, see ``docscan.events.metrics``)."""
         info = await self.bus.consumer_info(self.s.stream, self.scan_durable)
         return int(info.num_pending) + int(info.num_ack_pending)
 

@@ -3,7 +3,7 @@ order (P08):
 
 1. size from the object's head only: past ``max_bytes`` is 413 ``file_too_large`` and nothing is
    downloaded; another size than declared is 422 ``size_mismatch``;
-2. malware scan (ClamAV, ``docscan.malware``) of the bytes before anything parses them: a finding
+2. malware scan (ClamAV, ``clients.malware``) of the bytes before anything parses them: a finding
    is 422 ``malware_detected``; no verdict raises ``MalwareScanUnavailable`` (the caller answers 503
    and leaves the upload waiting, nothing is parsed);
 3. ``upload_check.inspect_upload``: magic bytes, polyglots, active PDF content, decompression and
@@ -18,12 +18,11 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from docscan.malware import MalwareGate
-from docscan.upload_check import UploadRejected, inspect_upload
-
-from .config import Settings
-from .logs import ctx
-from .storage import Storage
+from docscan.clients.malware import MalwareGate
+from docscan.clients.storage import Storage
+from docscan.config import Settings
+from docscan.logs import ctx
+from docscan.pipeline.upload_check import UploadRejected, inspect_upload
 
 log = logging.getLogger("docscan.uploads")
 

@@ -1,9 +1,9 @@
-"""Q11a: reading a printed check box from the pixels (docscan.checkbox)."""
+"""Q11a: reading a printed check box from the pixels (docscan.pipeline.checkbox)."""
 
 import numpy as np
 import pytest
 
-from docscan import checkbox, imaging
+from docscan.pipeline import checkbox, imaging
 from docscan_bg.samples import PAGE_H_MM, PAGE_W_MM, Sheet, blur, render_image, render_pdf
 
 BASELINE_MM = 40.0

@@ -1,6 +1,6 @@
 # Current payload schema version of every event and command on the bus (PV15). The one source for:
 #   - the publishers, which stamp `schemaVersion` into every payload they send (libs/messaging EventVersions,
-#     document-service docscan.api.bus EVENT_VERSIONS); a payload that already carries one keeps it
+#     document-service docscan.schemas.events EVENT_VERSIONS); a payload that already carries one keeps it
 #   - the catalogue (contracts/asyncapi/events.yaml: `x-schema-version` on each message, `schemaVersion` in each payload)
 # `pnpm contracts:check` fails when a channel of events.yaml is missing here or the numbers differ; the Kotlin and
 # Python tables are compared with this file by their own tests.

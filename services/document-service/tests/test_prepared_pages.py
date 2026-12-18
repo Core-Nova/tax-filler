@@ -1,4 +1,4 @@
-from docscan.pipeline import scan
+from docscan.pipeline.engine import scan
 
 from .conftest import FIXTURES
 

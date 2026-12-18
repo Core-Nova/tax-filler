@@ -17,12 +17,12 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from docscan.api.bus import Bus
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.storage import Storage
+from docscan.clients.bus import Bus
+from docscan.clients.storage import Storage
+from docscan.config import Settings
 from docscan.firmretention import RetentionRules, effective
 from docscan.flags import FIRM_BIN_PURGE, FlagClient
+from docscan.logs import ctx
 
 from .model import ARCHIVED, Activity
 from .repository import FileRepository

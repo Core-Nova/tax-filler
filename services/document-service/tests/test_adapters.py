@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from docscan import adapters
-from docscan.adapters import (
+from docscan.pipeline import adapters
+from docscan.pipeline.adapters import (
     ENTRY_POINT_GROUP,
     AdapterError,
     DuplicateCountryError,
@@ -18,8 +18,8 @@ from docscan.adapters import (
     current_adapter,
     use_adapter,
 )
-from docscan.extract import parse_date
-from docscan.fuzzy import normalise
+from docscan.pipeline.extract import parse_date
+from docscan.pipeline.fuzzy import normalise
 from docscan_bg import BulgarianScannerAdapter
 
 CORE = Path(__file__).resolve().parents[1] / "src" / "docscan"

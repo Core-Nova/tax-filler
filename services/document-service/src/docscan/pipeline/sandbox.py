@@ -43,13 +43,13 @@ import threading
 from multiprocessing.connection import Connection
 from typing import Any
 
-from .ocr import OcrError
-from .pipeline import ScanError, ScanResult
-from .sandbox_child import PROGRAMS, ChildConfig, child_main
+from docscan.pipeline.engine import ScanError, ScanResult
+from docscan.pipeline.ocr import OcrError
+from docscan.pipeline.sandbox_child import PROGRAMS, ChildConfig, child_main
 
-log = logging.getLogger("docscan.sandbox")
+log = logging.getLogger("docscan.pipeline.sandbox")
 
-DEFAULT_TARGET = "docscan.pipeline:scan"
+DEFAULT_TARGET = "docscan.pipeline.engine:scan"
 # A 30-page scan takes 36 to 50 s on 1 to 12 CPUs and 202 s on 0.2 CPU (the worker pod's request).
 DEFAULT_TIMEOUT_S = 600.0
 # The same scan needs 3 to 4 GB of address space on 12 cores (0.75 GB resident; stacks count).

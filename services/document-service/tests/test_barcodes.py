@@ -13,8 +13,9 @@ from barcode.writer import ImageWriter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from docscan import barcodes, pipeline
 from docscan.flags import BARCODES, CODE_DEFAULTS
+from docscan.pipeline import barcodes
+from docscan.pipeline import engine as pipeline
 from docscan_bg.adapter import BulgarianScannerAdapter
 from docscan_bg.fiscal import parse_fiscal_receipt
 
@@ -279,7 +280,7 @@ def test_the_flag_is_off_by_default():
 
 
 def test_the_scan_child_passes_the_option_only_when_it_is_on():
-    from docscan.sandbox_child import _answer
+    from docscan.pipeline.sandbox_child import _answer
 
     SEEN.clear()
     assert _answer(fake_scan, b"", "", 2025, False) == ("ok", "scanned")

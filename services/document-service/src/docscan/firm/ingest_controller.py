@@ -16,9 +16,9 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from docscan.api.auth import Principal
 from docscan.api.principal import service_call
-from docscan.api.problems import ProblemError, not_found
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
 
 from .ingest import Ingest, IngestService
 

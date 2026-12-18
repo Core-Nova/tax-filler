@@ -12,9 +12,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from docscan.api.auth import Principal
 from docscan.api.principal import authenticate
-from docscan.api.problems import not_found
+from docscan.models.principal import Principal
+from docscan.schemas.problems import not_found
 
 from .bridges import BridgeService
 from .bridges_csv import INDEX_LAYOUT, STATEMENT_LAYOUT

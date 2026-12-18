@@ -1,26 +1,23 @@
-"""``GET /v1/users/me/export``: the caller's documents for the "export my data" file (M14, GDPR
-art. 15 and 20). The controller (this module's router) authenticates and refuses delegates; the use
-case is :class:`ExportService`. Only ids, metadata and short-lived download links leave: never the
-bytes, and never an extracted value or OCR text (those live in filing-service once confirmed)."""
+"""The caller's documents for the "export my data" file (M14, GDPR art. 15 and 20):
+:class:`ExportService` refuses delegates (the router is ``docscan.api.export``). Only ids, metadata
+and short-lived download links leave: never the bytes, and never an extracted value or OCR text
+(those live in filing-service once confirmed)."""
 
 from __future__ import annotations
 
 import logging
 import uuid
-from typing import Annotated, Any
-
-from fastapi import APIRouter, Depends, Request, Response
+from typing import Any
 
 from docscan.authz import Allow, Deny, Resource
-
-from .audit import DecisionAuditor
-from .auth import InvalidTokenError, Principal
-from .datakeys import SealedObjects
-from .db import Database
-from .envelope import DATA_KEY_ID
-from .logs import actor_var, ctx
-from .problems import ProblemError, unauthenticated
-from .storage import Storage
+from docscan.clients.storage import Storage
+from docscan.logs import ctx
+from docscan.models.envelope import DATA_KEY_ID
+from docscan.models.principal import Principal
+from docscan.repositories.db import Database
+from docscan.schemas.problems import ProblemError
+from docscan.services.audit import DecisionAuditor
+from docscan.services.datakeys import SealedObjects
 
 log = logging.getLogger("docscan.export")
 
@@ -92,31 +89,3 @@ class ExportService:
         key = self.storage.export_copy_key(uuid.uuid4().hex, doc["id"])
         self.storage.put(key, self.objects.read(doc), doc["content_type"])
         return self.storage.presign_get(key, self.ttl, name)
-
-
-def _principal(request: Request) -> Principal:
-    """The caller, from the bearer token (same rules as the other endpoints)."""
-    header = request.headers.get("authorization", "")
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
-        raise unauthenticated()
-    try:
-        who = request.app.state.c.verifier.verify(token.strip())
-    except InvalidTokenError:
-        raise unauthenticated("invalid_token") from None
-    actor_var.set(who.audit_actor)
-    request.state.actor = who.audit_actor
-    return who
-
-
-router = APIRouter()
-
-
-@router.get("/users/me/export")
-def export_my_data(
-    request: Request, response: Response, who: Annotated[Principal, Depends(_principal)]
-) -> dict[str, Any]:
-    c = request.app.state.c
-    response.headers["Cache-Control"] = "no-store"
-    objects = c.service.objects
-    return ExportService(c.db, c.storage, c.settings.export_url_ttl, c.audit, objects).export(who)

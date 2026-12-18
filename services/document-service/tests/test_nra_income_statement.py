@@ -9,10 +9,11 @@ from decimal import Decimal
 
 import pytest
 
-from docscan import pipeline, textlayer
-from docscan.classify import UNKNOWN, classify, score_template
-from docscan.packs import templates_for
-from docscan.pipeline import scan
+from docscan.pipeline import engine as pipeline
+from docscan.pipeline import textlayer
+from docscan.pipeline.classify import UNKNOWN, classify, score_template
+from docscan.pipeline.engine import scan
+from docscan.pipeline.packs import templates_for
 from docscan_bg.samples import (
     NRA_MAX_ROWS,
     make_document,

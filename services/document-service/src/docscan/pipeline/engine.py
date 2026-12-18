@@ -1,6 +1,6 @@
 """scan(file_bytes, filename, tax_year=...) -> ScanResult: text layer or image path, then classify,
 extract, check. Deterministic: the same bytes and template set always give the same result. The
-templates are those of the scanning country's rule packs that serve the tax year (docscan.packs)."""
+templates are those of the scanning country's rule packs that serve the tax year (packs.py)."""
 
 from __future__ import annotations
 
@@ -13,15 +13,15 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 
-from . import barcodes, checkbox, imaging, ocr, textlayer
-from .adapters import current_adapter
-from .checks import CheckOutcome, corroborated_fields, run_checks
-from .classify import UNKNOWN, Classification, classify
-from .extract import ExtractResult, FieldResult, cap_unverified, extract
-from .packs import templates_for
-from .templates import OcrHints, Template
-from .upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
-from .words import PageWords, Word
+from docscan.pipeline import barcodes, checkbox, imaging, ocr, textlayer
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.checks import CheckOutcome, corroborated_fields, run_checks
+from docscan.pipeline.classify import UNKNOWN, Classification, classify
+from docscan.pipeline.extract import ExtractResult, FieldResult, cap_unverified, extract
+from docscan.pipeline.packs import templates_for
+from docscan.pipeline.templates import OcrHints, Template
+from docscan.pipeline.upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
+from docscan.pipeline.words import PageWords, Word
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 30
@@ -48,7 +48,7 @@ class ScanResult:
     # the straightened pages the OCR path read (field bboxes are relative to these); empty for
     # text-layer PDFs. Not part of to_dict().
     prepared_pages: list[np.ndarray] = field(default_factory=list, repr=False, compare=False)
-    # the same pages as PNG: filled by the scan child (docscan.sandbox) in place of prepared_pages
+    # the same pages as PNG: filled by the scan child (pipeline.sandbox) in place of prepared_pages
     page_pngs: list[bytes] = field(default_factory=list, repr=False, compare=False)
     # barcodes read before OCR (K09, flag document.barcodes); empty when the step is off
     barcodes: list[barcodes.BarcodeResult] = field(default_factory=list)
@@ -276,17 +276,20 @@ def scan(
     )
 
 
-def _make_reread(prepared: list[np.ndarray]):
-    def reread(page: int, bbox: tuple[float, float, float, float], hints: OcrHints) -> list[Word]:
-        if page >= len(prepared):
-            return []
-        return ocr.ocr_region(prepared[page], bbox, hints, page)
+def _reread_region(
+    prepared: list[np.ndarray], page: int, bbox: tuple[float, float, float, float], hints: OcrHints
+) -> list[Word]:
+    if page >= len(prepared):
+        return []
+    return ocr.ocr_region(prepared[page], bbox, hints, page)
 
-    return reread
+
+def _make_reread(prepared: list[np.ndarray]):
+    return partial(_reread_region, prepared)
 
 
 def _read_box(
     prepared: list[np.ndarray], page: int, label: tuple[float, float, float, float]
 ) -> bool | None:
-    """A check box left of its label, from the pixels of a prepared page (docscan.checkbox)."""
+    """A check box left of its label, from the pixels of a prepared page (pipeline.checkbox)."""
     return checkbox.read_box_left_of(prepared[page], label) if page < len(prepared) else None

@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from docscan import packs, pipeline
-from docscan.adapters import use_adapter
-from docscan.api.service import template_set_version
-from docscan.packs import (
+from docscan.pipeline import engine as pipeline
+from docscan.pipeline import packs
+from docscan.pipeline.adapters import use_adapter
+from docscan.pipeline.packs import (
     PACKS_ENV,
     pack_template_dirs,
     pack_template_files,
@@ -21,7 +21,8 @@ from docscan.packs import (
     repo_packs_root,
     templates_for,
 )
-from docscan.templates import TemplateError, parse_template
+from docscan.pipeline.templates import TemplateError, parse_template
+from docscan.services.documents import template_set_version
 from docscan_bg import BulgarianScannerAdapter
 from docscan_bg.samples import make_document
 

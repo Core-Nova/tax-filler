@@ -4,7 +4,7 @@ The core pipeline (imaging, text layer, OCR call, word boxes, fuzzy matching, cl
 extraction, checks) is country-neutral. Everything that depends on the country is asked of the
 adapter: OCR languages, identifier recognisers and validators, lookalike folding, date and number
 formats, the script check of a text layer and the defaults of a template (locale, languages). The
-templates themselves come from the country's rule packs (``docscan.packs``, CY13).
+templates themselves come from the country's rule packs (``docscan.pipeline.packs``, CY13).
 
 Adapters are separate packages (``docscan_bg`` today) found through the Python entry point group
 ``taxfiller.scanner_adapters``; the entry point's name is the country code and its value a

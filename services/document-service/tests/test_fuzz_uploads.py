@@ -14,9 +14,9 @@ import cv2
 import numpy as np
 import pytest
 
-from docscan.pipeline import MAX_PAGES, ScanError, scan
-from docscan.upload_check import UploadRejected, inspect_upload
-from docscan.worker import STATUS_FROM_SCAN
+from docscan.events.worker import STATUS_FROM_SCAN
+from docscan.pipeline.engine import MAX_PAGES, ScanError, scan
+from docscan.pipeline.upload_check import UploadRejected, inspect_upload
 
 from . import fuzz_corpus as fc
 

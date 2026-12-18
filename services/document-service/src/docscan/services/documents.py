@@ -14,28 +14,27 @@ import pypdfium2 as pdfium
 from anyio import to_thread
 from PIL import Image
 
-from docscan.adapters import current_adapter
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
+from docscan.clients.bus import Bus
+from docscan.clients.malware import MalwareScanUnavailable
+from docscan.clients.storage import ObjectMissingError, Storage
+from docscan.config import Settings
 from docscan.flags import TAXPAYER_ACCESS, TAXPAYER_KEYS, FlagClient
-from docscan.malware import MalwareScanUnavailable
-from docscan.packs import pack_template_files
-from docscan.pagepng import to_png as _png
-from docscan.pipeline import sniff
-from docscan.upload_check import render_scale
-
-from .audit import DecisionAuditor
-from .auth import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
-from .bus import Bus
-from .config import Settings
-from .datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
-from .db import FINAL_STATUSES, Database
-from .envelope import DATA_KEY_ID
-from .logs import ctx
-from .problems import ProblemError, conflict, invalid, not_found
-from .revoked import RevokedGrantCache
-from .storage import ObjectMissingError, Storage
-from .uploads import ALLOWED_TYPES, StoredUpload, UploadInspector, name_refused
+from docscan.logs import ctx
+from docscan.models.envelope import DATA_KEY_ID
+from docscan.models.principal import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.engine import sniff
+from docscan.pipeline.packs import pack_template_files
+from docscan.pipeline.pagepng import to_png as _png
+from docscan.pipeline.upload_check import render_scale
+from docscan.repositories.db import FINAL_STATUSES, Database
+from docscan.repositories.revoked_grants import RevokedGrantCache
+from docscan.schemas.problems import ProblemError, conflict, invalid, not_found
+from docscan.services.audit import DecisionAuditor
+from docscan.services.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
+from docscan.services.uploads import ALLOWED_TYPES, StoredUpload, UploadInspector, name_refused
 
 log = logging.getLogger("docscan.service")
 

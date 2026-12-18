@@ -10,8 +10,8 @@ from typing import Any
 
 import yaml
 
-from .adapters import current_adapter
-from .expr import Expr, ExprError, parse_expr
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.expr import Expr, ExprError, parse_expr
 
 REGIONS = ("right_of", "below", "same_line", "table_cell", "grid")
 # Country-neutral field types; identifier types (BG: egn, personal_id, eik) come from the adapter.
@@ -116,7 +116,7 @@ class Template:
     valid_years: tuple[int, ...] = ()
     any_year: bool = False  # ``validYears: any``: a layout that does not change with the tax year
     pack_year: int = (
-        0  # the year of the pack it was loaded from (docscan.packs); 0 when not from a pack
+        0  # the year of the pack it was loaded from (pipeline.packs); 0 when not from a pack
     )
 
 
@@ -127,7 +127,7 @@ def field_types() -> tuple[str, ...]:
 
 def load_templates(directory: Path | str) -> list[Template]:
     """Load every ``<doc_type>/<layout>.yaml`` of one folder (``*.example.yaml`` files are skipped).
-    The templates of a country and year: ``docscan.packs.templates_for``."""
+    The templates of a country and year: ``docscan.pipeline.packs.templates_for``."""
     root = Path(directory)
     found = sorted(p for p in root.glob("*/*.yaml") if not p.name.endswith(".example.yaml"))
     templates = [load_template(p) for p in found]

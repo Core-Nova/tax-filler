@@ -384,7 +384,7 @@ Rotate a KEK (no data is re-encrypted; only the small wrapped keys change):
    `DOCUMENT_...`), re-apply the Secret, restart (5.1). New DEKs are wrapped with `k2`.
 2. Rewrap the existing DEKs: filing-service does it by itself (re-seal job, every 5 minutes, 200 keys per tick).
    document-service has no timer yet: run `TaxpayerKeys.rewrap_batch` in a worker pod
-   (`python -c "from docscan.api.config import Settings; from docscan.api.db import Database; from docscan.api.datakeys import build_taxpayer_keys; d=Database(Settings().database_url); d.open(); k=build_taxpayer_keys(Settings(), d); print(sum(iter(lambda: k.rewrap_batch(200), 0)))"`) **[unverified in a cluster]**.
+   (`python -c "from docscan.config import Settings; from docscan.repositories.db import Database; from docscan.services.datakeys import build_taxpayer_keys; d=Database(Settings().database_url); d.open(); k=build_taxpayer_keys(Settings(), d); print(sum(iter(lambda: k.rewrap_batch(200), 0)))"`) **[unverified in a cluster]**.
 3. Check that no key is still wrapped with `k1`: `select kek_id, count(*) from taxpayer_data_key where kek_id is not null group by kek_id`
    in each service's database.
 4. Remove `k1` from the list and restart. **Destroying the old KEK is what makes database backups taken before a

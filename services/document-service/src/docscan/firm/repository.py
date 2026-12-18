@@ -13,7 +13,7 @@ from typing import Any
 
 from psycopg import Connection
 
-from docscan.api.db import Database
+from docscan.repositories.db import Database
 
 from .model import Activity, FileQuery, Viewer
 

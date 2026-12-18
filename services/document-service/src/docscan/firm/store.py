@@ -14,12 +14,12 @@ from typing import Any
 
 from anyio import to_thread
 
-from docscan.api.auth import Principal
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
-from docscan.api.storage import ObjectMissingError, Storage
-from docscan.records import require_unlocked, require_version
+from docscan.clients.storage import ObjectMissingError, Storage
+from docscan.config import Settings
+from docscan.logs import ctx
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.schemas.records import require_unlocked, require_version
 
 from .access import READ, WRITE, is_contact
 from .mapper import lock_of

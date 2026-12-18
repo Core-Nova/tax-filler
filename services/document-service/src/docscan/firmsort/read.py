@@ -1,9 +1,9 @@
 """The text of a firm file for the sorting (AF12): the text layer of a born-digital PDF, else the
 existing
-Tesseract path (``docscan.ocr``, local, no cloud) over the first pages. Only the first
+Tesseract path (``docscan.pipeline.ocr``, local, no cloud) over the first pages. Only the first
 ``MAX_PAGES`` pages are read: a document is known by its first page.
 
-``read_text`` has the shape the scan sandbox runs (``docscan.sandbox``, K24): bytes and a file name
+``read_text`` has the shape the scan sandbox runs (``pipeline.sandbox``, K24): bytes and a file name
 in, a small
 picklable answer out, so the reading of an untrusted upload happens in the child with the time and
 memory limits.
@@ -19,10 +19,10 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 
-from docscan import imaging, ocr, textlayer
-from docscan.sandbox import ScanSandbox
-from docscan.upload_check import render_scale, sniff_kind
-from docscan.words import PageWords, group_lines
+from docscan.pipeline import imaging, ocr, textlayer
+from docscan.pipeline.sandbox import ScanSandbox
+from docscan.pipeline.upload_check import render_scale, sniff_kind
+from docscan.pipeline.words import PageWords, group_lines
 
 MAX_PAGES = 2
 RENDER_DPI = 200

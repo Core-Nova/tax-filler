@@ -12,9 +12,9 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from docscan.api.auth import Principal
 from docscan.api.principal import authenticate
-from docscan.api.problems import not_found
+from docscan.models.principal import Principal
+from docscan.schemas.problems import not_found
 
 from .erasure import EntityRetentionService
 

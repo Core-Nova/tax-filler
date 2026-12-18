@@ -23,14 +23,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
-from docscan.api.auth import Principal
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
-from docscan.api.storage import Storage
+from docscan.clients.storage import Storage
+from docscan.config import Settings
 from docscan.firmretention import Effective, RetentionRules, effective
 from docscan.flags import FIRM_DATA_PROTECTION, FlagClient
-from docscan.records import if_match_version
+from docscan.logs import ctx
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.schemas.records import if_match_version
 
 from .access import FileAccess
 from .retention_repository import EntityRetentionRepository, setting_of

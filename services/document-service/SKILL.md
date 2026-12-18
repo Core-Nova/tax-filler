@@ -21,7 +21,7 @@ legacy `tessdata` files) and expect lower accuracy on photos.
 ## Core and country adapters (CY12)
 
 `docscan` is the country-neutral core; everything that depends on the country goes through the `ScannerAdapter`
-protocol (`docscan/adapters.py`) of the adapter for `SCAN_COUNTRY` (default `BG`), found through the entry point group
+protocol (`docscan/pipeline/adapters.py`) of the adapter for `SCAN_COUNTRY` (default `BG`), found through the entry point group
 `taxfiller.scanner_adapters`. `docscan_bg` holds the Bulgarian rules (identifiers, lookalike folding, dates, OCR
 languages, script check, synthetic samples). Rules: the core never imports `docscan_<cc>` (AST test and import-linter);
 a new country is a new `docscan_<cc>` package plus one entry point, with no change to the core (CY21: the fictional test
@@ -47,13 +47,13 @@ release, then removed. See README "Per-country workers".
 - [events/audit.md](../../contracts/events/audit.md): every access decision (document create, read, list, pages,
   complete, delete; the export) becomes an `audit.decision.v1` record (PV08). `services/` decides with the same rules as
   before (`scope_decision`, `document_decision`: owner, or a delegate within scope and years; someone else's document is
-  `not_found`) and hands each decision to `api/audit.py` `DecisionAuditor`, which builds the record with
+  `not_found`) and hands each decision to `services/audit.py` `DecisionAuditor`, which builds the record with
   `docscan.authz.to_decision_record` and publishes it straight to NATS (subject `audit.decision.v1`, stream `AUDIT`,
   `Nats-Msg-Id` = decision id): this service has no transactional outbox. Owners' own reads are sampled
   (`AUDIT_OWNER_READ_SAMPLE_RATE`, default 0.0; writes `AUDIT_OWNER_WRITE_SAMPLE_RATE`, 1.0). When the record cannot be
   published a delegate gets 503 `audit_unavailable`; an owner goes on and `DecisionAuditor.counts["lost"]` grows.
-- Revoked grants (PV11): `api/revoked.py` keeps a `RevokedGrantCache` (grant id until the grant's planned end, at most 24
-  hours) fed by `RevokedGrantFollower`, an ordered (ephemeral) consumer per instance on `identity.grant.revoked.v1`
+- Revoked grants (PV11): `repositories/revoked_grants.py` keeps a `RevokedGrantCache` (grant id until the grant's planned end, at most 24
+  hours) fed by `RevokedGrantFollower` (`events/revoked.py`), an ordered (ephemeral) consumer per instance on `identity.grant.revoked.v1`
   (stream `GRANTS`, `GRANTS_STREAM` / `GRANTS_SUBJECT_PREFIX`) that starts 10 minutes back, started in the API's lifespan
   after NATS connects. A delegated token whose `delegation_id` is in the cache gets 403 `grant_expired` on every route
   (`scope_decision`: after the scope check, before the year; a document is refused before it is looked up, so the answer
@@ -72,6 +72,27 @@ release, then removed. See README "Per-country workers".
 It does **not** decide what a field means for the tax result; that is the
 filing-service / tax-engine mapping.
 
+## Code layout (W11)
+
+`src/docscan`, by layer (docs/engineering/code-guidelines.md section 1; import-linter enforces the direction):
+
+| Package | Holds |
+| --- | --- |
+| `api/` | HTTP controllers (FastAPI): `app.py` (app factory and wiring), `principal.py` (caller from the token), `problems.py` (problem+json handlers), `export.py` (`/v1/users/me/export`), `version.py`; `python -m docscan.api` |
+| `events/` | Consumers: `worker.py` (the scan worker; `python -m docscan.worker` runs it through the thin `docscan/worker.py`), `revoked.py` (`RevokedGrantFollower`), `metrics.py` (worker `/metrics`) |
+| `services/` | Use cases: `documents.py` (`DocumentService`), `uploads.py` (`UploadInspector`), `audit.py` (`DecisionAuditor`), `datakeys.py`, `export.py` (`ExportService`), `retention.py` |
+| `repositories/` | Data access: `db.py` (`Database`, documents tables), `keystore.py` (wrapped data keys), `revoked_grants.py` (`RevokedGrantCache`, in memory) |
+| `clients/` | Outbound adapters: `bus.py` (NATS), `storage.py` (S3), `malware.py` (clamd), `tokens.py` (`TokenVerifier`, identity JWKS) |
+| `schemas/` | Contract shapes: `problems.py` (`ProblemError`), `records.py` (libs/records pattern), `events.py` (payload versions, PV15) |
+| `models/` | Domain types: `principal.py` (`Principal`), `envelope.py` (sealed objects, AC09) |
+| `pipeline/` | The scanning engine, a domain module that imports no layer: `engine.py` (`scan`), `adapters.py`, `imaging.py`, `textlayer.py`, `ocr.py`, `words.py`, `fuzzy.py`, `classify.py`, `extract.py`, `checks.py`, `checkbox.py`, `barcodes.py`, `templates.py`, `expr.py`, `packs.py`, `upload_check.py`, `content_check.py`, `upload_errors.py`, `sandbox.py`, `sandbox_child.py`, `pagepng.py`, `iban.py`, `numbers.py`, `brokercsv.py`, `golden.py` |
+| `config.py`, `logs.py`, `flags.py` | Shared: `Settings`, JSON logging, the flag client (import no layer) |
+
+Order: `api > events > services > repositories | clients > schemas | models`; a layer imports only the ones below it.
+Feature packages keep their own layering and contracts: `firm/` (controller > service > repository per feature),
+`authz/` (permission decisions; `catalogue.py` is generated), `bankstatement/`, `firmsort/`, `firmretention/`, `saft/`
+(pure, no layer). Logger names did not change with the move (`docscan.service`, `docscan.revoked`, ...).
+
 ## Pipeline
 
 ```
@@ -83,16 +104,16 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 ```
 
 1. **Validate:** size from the object's head (past 20 MB: 413, never read), then ClamAV before any parser (P08,
-   `docscan/malware.py`, flag `document.malware_scan`: clamd INSTREAM; a finding is 422 `malware_detected` and
+   `docscan/clients/malware.py`, flag `document.malware_scan`: clamd INSTREAM; a finding is 422 `malware_detected` and
    `document.failed` reason `malware_detected`; no verdict is 503 `malware_scan_unavailable`, the upload waits, fail
-   closed), polyglots and active PDF content (`docscan/content_check.py`: 422 `polyglot_file`, `active_content`;
-   refused, never stripped), magic bytes (PDF, JPEG, PNG; HEIC is not accepted), ≤ 30 pages, and `docscan/upload_check.py`
+   closed), polyglots and active PDF content (`docscan/pipeline/content_check.py`: 422 `polyglot_file`, `active_content`;
+   refused, never stripped), magic bytes (PDF, JPEG, PNG; HEIC is not accepted), ≤ 30 pages, and `docscan/pipeline/upload_check.py`
    (K24): picture ≤ 64 million pixels from its header, page sides ≤ 14 400 pt, a page drawn ≤ 25 million pixels, no Flate
    stream past 48 MiB (800 MiB per file). It runs at `complete` (taxpayer uploads and firm files) and again at the start of
    `scan()`. Not covered by the header checks: other PDF filters that expand a lot (RunLength, LZW) and anything that makes
    a parser hang; the scan child below stops those.
 
-   **Scan child (K24, `docscan/sandbox.py`):** the worker runs every scan in a child process (`ScanSandbox.scan`, same
+   **Scan child (K24, `docscan/pipeline/sandbox.py`):** the worker runs every scan in a child process (`ScanSandbox.scan`, same
    signature and result as `pipeline.scan`), started with `spawn` (also on Windows). One clean child serves up to 50 scans
    (`SCAN_CHILD_MAX_SCANS`) and is started when the worker starts. Limits: wall clock `SCAN_TIMEOUT_SECONDS` (600; a 30-page
    OCR scan takes 36 to 50 s on 1 to 12 CPUs and 202 s on 0.2 CPU, the worker pod's request; while a scan runs the worker
@@ -110,7 +131,7 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
    backoff, `processing_error` after the last delivery). The child sends the prepared pages as PNG (`ScanResult.page_pngs`, byte for byte what the worker
    would encode; `prepared_pages` is empty), not as 260 MB of arrays: with arrays the two processes did not fit the pod's
    1 GiB. The child ends when the worker ends (`close()`, or its parent watch
-   if the worker is killed hard) and ignores Ctrl-C. P08 (`docscan/sandbox_child.py`): no network and no program but
+   if the worker is killed hard) and ignores Ctrl-C. P08 (`docscan/pipeline/sandbox_child.py`): no network and no program but
    Tesseract (an audit hook), its own scratch `TMPDIR` emptied after every scan, no core files, Pillow and OpenCV held to
    the pixel cap. `SCAN_ISOLATION=inline` runs scans in the worker (debugging only, no
    limits; this is an environment setting, not a registry flag). Logs carry the document id, cause (`timeout`, `crash`) and
@@ -126,7 +147,7 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 4. **OCR:** Tesseract `-l` with the adapter's languages (BG `bul+eng`), page segmentation mode chosen by template
    hint after classification (first pass PSM 3; field re-reads PSM 7 with a
    character whitelist, e.g. digits and comma for amounts).
-   **Barcodes (K09, flag `document.barcodes`, default off, targeting key = document id; `docscan/barcodes.py`):** before
+   **Barcodes (K09, flag `document.barcodes`, default off, targeting key = document id; `docscan/pipeline/barcodes.py`):** before
    OCR, on the raw page images (a photo as uploaded; a PDF page drawn at 200 DPI, text-layer PDFs too), zxing-cpp reads
    1D barcodes, QR, DataMatrix, PDF417 and Aztec, locally, any rotation, inverted too, and on a doubled copy when the
    first try finds nothing (low resolution). The worker reads the flag through the flag client and passes
@@ -145,7 +166,7 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 6. **Extract:** per template field — locate the anchor label, take the value from
    the declared relative region, apply regex and type parsing. Tables: detect
    ruling lines or column x-positions from the header row. Q11a, OCR path only: a `checkbox` whose text is not a box
-   (an empty `[ ]` often reads as "1", "|1" or "(1") is read from the pixels left of its label (`docscan/checkbox.py`:
+   (an empty `[ ]` often reads as "1", "|1" or "(1") is read from the pixels left of its label (`docscan/pipeline/checkbox.py`:
    two bracket stems with inward serifs, not joined; ink in the middle band = ticked; undecided = missing; confidence
    factor 0.85, and 0.85 again when empty). An identifier or IBAN whose long label (20+ letters) is not found within the
    template's edit budget (№ reads as "Ne", "Me" or "Ke", "ЛНЧ" as "НЧ") may take 1 more edit per 10 letters, but the
@@ -216,14 +237,14 @@ Adding a layout:
 - `GET /v1/documents/{id}` → status, `doc_type`, fields
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `DELETE /v1/documents/{id}`
-- `POST /imports/broker-csv` → structured import, no OCR. **Not built**: the parser exists (`docscan/brokercsv.py`, below), the
+- `POST /imports/broker-csv` → structured import, no OCR. **Not built**: the parser exists (`docscan/pipeline/brokercsv.py`, below), the
   route, its contract in `openapi/document.yaml`, storage and the client are open (list under "Broker CSV").
 
 ## Firm files (AX11, `/v1/files`, flag `firm.files`)
 
 The firm of a token is `ws` only with `ws_roles` (`Principal.firm`; a solo `ws` reaches no firm file and does not target the flag).
 The files a firm keeps per client group (and entity), year and kind (folders `<year>/<kind>`, `to_sort` without a
-kind), in the record pattern of libs/records rebuilt in Python: `docscan/records.py` (If-Match, merge patch, state
+kind), in the record pattern of libs/records rebuilt in Python: `docscan/schemas/records.py` (If-Match, merge patch, state
 machine, envelope, keyset cursors) and the package `docscan/firm/` (controller → service → repository, with `access`,
 `mapper`, `model`, `upload`, `config`, `consumer`; import-linter keeps the layers). Upload as for documents: create
 (`Idempotency-Key`) gives the record and a pre-signed PUT, `complete` checks the bytes (`to_sort` / `received`, or
@@ -463,7 +484,7 @@ recorded (`audit.decision.v1` with `firmId` and `clientId`). Logs: ids, counts, 
 
 ## Broker CSV (K19, parser only)
 
-`docscan/brokercsv.py` `parse_broker_csv(bytes) -> BrokerImport`; `.to_extraction()` gives a `broker_statement` document
+`docscan/pipeline/brokercsv.py` `parse_broker_csv(bytes) -> BrokerImport`; `.to_extraction()` gives a `broker_statement` document
 (`layout` `neutral_csv_v1`, `source` `csv`, one item per trade with the rule pack's fields `instrument`, `asset_kind`,
 `trade_date`, `proceeds`, `cost`, `currency`, `tax_year`, and `isin`, `venue`, `income_code`, `regulated_market` when
 given). **The layout is our own**, not a broker's: no broker export could be confirmed from a primary source, and
@@ -491,7 +512,7 @@ into it.
 `extraction` holds the current extraction of a document. When a document is scanned again (a changed template set, a
 requeue) `Database.save_result` first copies the extraction being replaced into `extraction_version(document_id, version,
 template_set_version, result_json, scanned_at, superseded_at)` in the same transaction (migration 3 in
-`src/docscan/api/db.py`), so earlier readings are kept, numbered from 1; `get_extraction_versions` lists them with the
+`src/docscan/repositories/db.py`), so earlier readings are kept, numbered from 1; `get_extraction_versions` lists them with the
 current one last. Earlier versions go with the document (`on delete cascade`: delete, `user.deleted`, retention). Nothing
 serves old versions over HTTP yet.
 
@@ -533,7 +554,7 @@ numbers of valid checksum form, IBANs use the reserved `TEST` bank code.
   `12.345,67`, `12345,67`, `12345.67` or `12,345.67`; on invoices, statements and payrolls often with a currency (`лв.`,
   `лв`, `BGN`, `EUR`, `€`, `евро`); dates as `dd.mm.yyyy`, `d.m.yyyy`, `dd/mm/yyyy`, `dd-mm-yyyy` or with `г.`.
   Report by hand: `uv run python -m docscan_bg.samples --full --out DIR` then
-  `uv run python -m docscan.golden --dir DIR` (per layout and per capture condition; `--json` for all of it).
+  `uv run python -m docscan.pipeline.golden --dir DIR` (per layout and per capture condition; `--json` for all of it).
 
 Measured on the full set, seed 2026 (2026-12-18, Windows host, Tesseract 5.4; field accuracy = field-level exact
 match over all pages of the layout, PDFs and images together). Before = the untuned scanner of Q11; after = Q11a
@@ -622,8 +643,8 @@ token is refused as a delegate without years). Tests: `tests/test_taxpayer_decis
 ## Per-taxpayer data keys (AC09)
 
 Envelope encryption of stored objects, the same design as filing-service (libs/security `envelope` there,
-`docscan/api/envelope.py` here). Code: `api/envelope.py` (AES-256-GCM, `KeyRing`, `DataKeyWrapper`, `TtlCache`, sealed
-object format), `api/keystore.py` (table `taxpayer_data_key`, revision 0006), `api/datakeys.py` (`TaxpayerKeys`,
+`docscan/models/envelope.py` here). Code: the envelope (AES-256-GCM, `KeyRing`, `DataKeyWrapper`, `TtlCache`, sealed
+object format), `repositories/keystore.py` (table `taxpayer_data_key`, revision 0006), `services/datakeys.py` (`TaxpayerKeys`,
 `SealedObjects`).
 
 - **Keys.** One DEK per taxpayer, stored only wrapped by a KEK of `DOCUMENT_DATA_KEKS` / `DOCUMENT_DATA_KEK_ACTIVE`
@@ -664,5 +685,5 @@ of something the previous release reads goes in a later release with a `# contra
 
 ## Event versions (PV15)
 
-`docscan.events` mirrors `contracts/events/versions.yaml` (`tests/test_events.py` compares them). `Bus.publish` stamps
+`docscan.schemas.events` mirrors `contracts/events/versions.yaml` (`tests/test_events.py` compares them). `Bus.publish` stamps
 `schemaVersion`; the worker and the revoked-grant follower read payloads through `decode()`, which applies `UPCASTERS`.

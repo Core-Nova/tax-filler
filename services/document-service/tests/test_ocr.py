@@ -4,8 +4,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from docscan import ocr
-from docscan.templates import OcrHints
+from docscan.pipeline import ocr
+from docscan.pipeline.templates import OcrHints
 from docscan_bg.samples import make_document, render_image
 
 needs_tesseract = pytest.mark.skipif(

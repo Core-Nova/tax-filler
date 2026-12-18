@@ -6,7 +6,7 @@ import base64
 
 import pytest
 
-from docscan.api.envelope import (
+from docscan.models.envelope import (
     OBJECT_MAGIC,
     DataKeyWrapper,
     EnvelopeError,

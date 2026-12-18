@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 import cv2
 import numpy as np
 
@@ -98,6 +100,12 @@ def rotate(img: np.ndarray, angle_deg: float, fill: int = 255) -> np.ndarray:
     )
 
 
+def _skew_score(ink: np.ndarray, angle: float) -> float:
+    """How sharp the horizontal projection profile of the ink is at this rotation."""
+    profile = rotate(ink, angle, fill=0).sum(axis=1, dtype=np.float64)
+    return float(np.sum(np.diff(profile) ** 2))
+
+
 def estimate_skew(gray: np.ndarray, max_angle: float = 8.0) -> float:
     """Skew angle in degrees (rotate the image by this to straighten text lines), by maximising
     the variance of the horizontal projection profile of the ink."""
@@ -110,11 +118,7 @@ def estimate_skew(gray: np.ndarray, max_angle: float = 8.0) -> float:
     ink = cv2.medianBlur(ink, 3)
     if int(np.count_nonzero(ink)) < 50:
         return 0.0
-
-    def score(angle: float) -> float:
-        profile = rotate(ink, angle, fill=0).sum(axis=1, dtype=np.float64)
-        return float(np.sum(np.diff(profile) ** 2))
-
+    score = partial(_skew_score, ink)
     coarse = np.arange(-max_angle, max_angle + 1e-9, 0.5)
     best = max(coarse, key=lambda a: (score(float(a)), -abs(float(a))))
     fine = np.arange(best - 0.5, best + 0.5 + 1e-9, 0.1)

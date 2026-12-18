@@ -8,11 +8,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .adapters import ScannerAdapter, current_adapter
-from .fuzzy import Match, find_in_lines, normalise
-from .iban import is_valid_iban, normalise_iban
-from .templates import FieldSpec, OcrHints, Template
-from .words import PageWords, Word, group_lines, union_bbox
+from docscan.pipeline.adapters import ScannerAdapter, current_adapter
+from docscan.pipeline.fuzzy import Match, find_in_lines, normalise
+from docscan.pipeline.iban import is_valid_iban, normalise_iban
+from docscan.pipeline.templates import FieldSpec, OcrHints, Template
+from docscan.pipeline.words import PageWords, Word, group_lines, union_bbox
 
 # Confidence factors (multiplied into the OCR / text-layer confidence).
 F_REPAIRED = 0.7
@@ -36,7 +36,7 @@ _NUMERIC_CHARS = frozenset("0123456789,.-/")
 
 Reread = Callable[[int, tuple[float, float, float, float], OcrHints], list[Word]]
 # Reads a check box from the page pixels left of its label (page, label bbox): True marked, False
-# empty, None not found (docscan.checkbox).
+# empty, None not found (docscan.pipeline.checkbox).
 BoxReader = Callable[[int, tuple[float, float, float, float]], bool | None]
 F_BOX_PIXELS = 0.85  # a box read from the pixels, not the text
 # Identifier anchors: a long label whose № OCR reads as "Ne", "Me" or "Ke" and that loses a letter

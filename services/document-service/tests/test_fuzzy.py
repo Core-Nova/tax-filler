@@ -1,4 +1,4 @@
-from docscan.fuzzy import budget, contains_phrase, distance, find_in_lines, normalise
+from docscan.pipeline.fuzzy import budget, contains_phrase, distance, find_in_lines, normalise
 
 from .conftest import line_of, word
 

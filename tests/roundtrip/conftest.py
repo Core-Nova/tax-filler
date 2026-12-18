@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from docscan.templates import load_templates
+from docscan.pipeline.templates import load_templates
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))  # rows.py and compare.py sit beside the tests

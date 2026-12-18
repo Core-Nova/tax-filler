@@ -89,7 +89,7 @@ Links in the file:
 | BFF route, rate limit, orchestration | `apps/bff/src/routes/account.ts`, `services/accountExport.ts`, `services/accountExportShape.ts`, `clients/account.ts` |
 | identity | `AccountExportController`, `AccountExportService`, `ConsentRepository` |
 | filing | `AccountExportController`, `AccountExportService` (opens details with the field cipher), `ComputationRepository.latest` |
-| document | `docscan/api/export.py` (router, `ExportService`), `Storage.presign_get` |
+| document | `docscan/api/export.py` (router), `docscan/services/export.py` (`ExportService`), `Storage.presign_get` |
 | submission | `AccountExportController`, `PreparationExportService`, `PreparationExportRepository` |
 | notification | `AccountExportController`, `MessageLogExportService`, `MessageLogExportRepository`; the service now verifies bearer tokens (`taxfiller.security.*`), the template preview under `/dev` stays open and exists only in the `dev` and `local` profiles |
 | client | `apps/client/src/features/account` (account and privacy screen, route `/account`) |

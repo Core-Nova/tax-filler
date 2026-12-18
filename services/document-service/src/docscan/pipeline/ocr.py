@@ -14,9 +14,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .adapters import current_adapter
-from .templates import OcrHints
-from .words import PageWords, Word
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.templates import OcrHints
+from docscan.pipeline.words import PageWords, Word
 
 WINDOWS_DEFAULT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 TIMEOUT_S = 120
@@ -42,7 +42,7 @@ def tesseract_cmd() -> str:
 
 def tessdata_dir() -> Path:
     env = os.environ.get("TESSDATA_DIR")
-    return Path(env) if env else Path(__file__).resolve().parents[2] / "tessdata"
+    return Path(env) if env else Path(__file__).resolve().parents[3] / "tessdata"
 
 
 def _run(args: list[str], png: bytes) -> str:

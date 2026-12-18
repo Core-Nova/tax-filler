@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from .expr import ExprError
-from .extract import FieldResult
-from .templates import Template
+from docscan.pipeline.expr import ExprError
+from docscan.pipeline.extract import FieldResult
+from docscan.pipeline.templates import Template
 
 F_CHECK_FAILED = 0.6
 

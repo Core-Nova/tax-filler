@@ -7,9 +7,9 @@ import logging
 import httpx
 import pytest
 
-from docscan.api.db import FINAL_STATUSES
-from docscan.api.service import template_set_version
-from docscan.worker import Worker
+from docscan.events.worker import Worker
+from docscan.repositories.db import FINAL_STATUSES
+from docscan.services.documents import template_set_version
 
 from .conftest import MIME, auth, upload
 
@@ -418,7 +418,7 @@ async def test_user_deleted_is_confirmed_once_with_ids_only(client, comps, worke
 
 
 async def test_stale_awaiting_upload_rows_are_cleaned(client, comps, token, sample):
-    from docscan.retention import cleanup_stale_uploads
+    from docscan.services.retention import cleanup_stale_uploads
 
     tok = token("alice")
     old = await upload(client, tok, sample.pdf)
@@ -571,8 +571,8 @@ async def test_complete_on_a_stale_document_requeues_it(client, comps, worker, t
 
 # ------------------------------------------------------------------------- logging
 async def test_logs_never_contain_field_values_or_text(client, comps, worker, token, sample):
-    from docscan.api.logs import JsonFormatter
-    from docscan.api.logs import configure as configure_logging
+    from docscan.logs import JsonFormatter
+    from docscan.logs import configure as configure_logging
 
     lines: list[str] = []
 

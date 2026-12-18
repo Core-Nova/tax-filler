@@ -11,8 +11,8 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
-from .adapters import current_adapter
-from .words import Word
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.words import Word
 
 DIGIT_COST = 3
 

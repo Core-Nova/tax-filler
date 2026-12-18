@@ -22,11 +22,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from docscan.api.auth import Principal
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
+from docscan.config import Settings
 from docscan.flags import FIRM_DATA_PROTECTION, FlagClient
+from docscan.logs import ctx
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
 
 from .access import FileAccess
 from .export_store import ExportStore

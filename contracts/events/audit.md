@@ -60,7 +60,7 @@ back. The service's outbox relay publishes it; its publisher also makes sure of 
 | notification-service | its outbox (`JdbcOutboxStore`, M14); relayed while `taxfiller.notification.erasure.enabled` |
 | admin-service | new outbox (`V3__outbox.sql`, `JdbcOutboxStore`, relay on the `AUDIT` stream) while `taxfiller.admin.nats.enabled` |
 | tax-engine | nothing to record: every endpoint is `@NoPermission` (a guard without a recorder would refuse staff and delegates) |
-| document-service | no outbox: `DecisionAuditor` (`docscan.api.audit`) publishes each record straight to NATS before the request goes on |
+| document-service | no outbox: `DecisionAuditor` (`docscan.services.audit`) publishes each record straight to NATS before the request goes on |
 | BFF | does not decide yet; `toDecisionRecord` in packages/authz is ready for it |
 | audit-service | no outbox: `LocalDecisionRecorder` appends its own decisions straight to its trail (no loop: storing a record decides nothing) |
 

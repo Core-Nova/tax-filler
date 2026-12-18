@@ -11,15 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from docscan.ocr import OcrError
-from docscan.pagepng import array_to_png
-from docscan.pipeline import ScanError, scan
-from docscan.sandbox import (
-    ScanCrash,
-    ScanSandbox,
-    ScanSandboxError,
-    ScanTimeout,
-)
+from docscan.pipeline.engine import ScanError, scan
+from docscan.pipeline.ocr import OcrError
+from docscan.pipeline.pagepng import array_to_png
+from docscan.pipeline.sandbox import ScanCrash, ScanSandbox, ScanSandboxError, ScanTimeout
 
 from .conftest import FIXTURES
 
@@ -170,7 +165,7 @@ def test_close_leaves_no_process_and_refuses_more_work(sandbox):
 
 HOLDER = """
 import sys
-from docscan.sandbox import ScanSandbox
+from docscan.pipeline.sandbox import ScanSandbox
 from pathlib import Path
 box = ScanSandbox(timeout=60, target="tests.sandbox_targets:run")
 box.programs = ("tesseract", Path(sys.executable).stem.lower())
@@ -239,7 +234,7 @@ def test_the_child_writes_to_its_own_scratch_directory_emptied_after_each_scan(p
 
 
 def test_the_decoders_in_the_child_hold_the_pixel_cap(probe_box):
-    from docscan.upload_check import MAX_PIXELS
+    from docscan.pipeline.upload_check import MAX_PIXELS
 
     assert probe_box.scan(b"pixels") == (MAX_PIXELS, str(MAX_PIXELS))
 
@@ -255,6 +250,6 @@ def test_the_decoders_in_the_child_hold_the_pixel_cap(probe_box):
     ],
 )
 def test_the_program_of_a_popen_event(event_args, program):
-    from docscan.sandbox_child import program_of
+    from docscan.pipeline.sandbox_child import program_of
 
     assert program_of(event_args) == program

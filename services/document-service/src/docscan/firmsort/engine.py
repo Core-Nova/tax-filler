@@ -18,8 +18,8 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any
 
-from docscan.adapters import ScannerAdapter, current_adapter
-from docscan.iban import is_valid_iban, normalise_iban
+from docscan.pipeline.adapters import ScannerAdapter, current_adapter
+from docscan.pipeline.iban import is_valid_iban, normalise_iban
 
 from .rules import DocTypeRule, FieldRule, Keyword, RuleSet, parse_rules, rules_path
 

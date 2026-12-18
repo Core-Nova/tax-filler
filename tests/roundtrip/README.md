@@ -19,7 +19,7 @@ How it runs:
    pack's texts (the path submission-service takes) and writes `build/roundtrip/<case>.pdf` plus `<case>.json` (golden
    `expected`, the printed `formRows`, `appendices`, currency). It runs only when `ROUNDTRIP_OUT` is set, so
    `:services:tax-engine:check` does nothing extra.
-2. **Read** (`test_roundtrip.py`, in document-service's environment): `docscan.pipeline.scan` with the template
+2. **Read** (`test_roundtrip.py`, in document-service's environment): `docscan.pipeline.engine.scan` with the template
    `templates/form_2001_printout/standard.yaml`, twice per case: on the PDF's text layer, and on the same pages as
    pictures in a PDF without text (pdfium render, Tesseract `bul`, no LLM, no cloud OCR).
 3. **Compare** (`compare.py`, rows in `rows.py`): every amount read equals the printed row's value and, where a golden

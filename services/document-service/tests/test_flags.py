@@ -62,7 +62,7 @@ def test_an_environment_turns_on_listed_flags_and_ignores_unknown_keys():
 
 
 def test_the_environment_setting_defaults_to_nothing():
-    from docscan.api.config import Settings
+    from docscan.config import Settings
 
     assert Settings().flags_enabled_keys == []
     assert Settings(flags_enabled="firm.files, other").flags_enabled_keys == ["firm.files", "other"]

@@ -376,14 +376,14 @@ export function unrecordedDocumentRoutes(appText, serviceText) {
 }
 
 test("document-service's taxpayer document routes and export record their decisions", () => {
-  const api = join(ROOT, 'services', 'document-service', 'src', 'docscan', 'api');
-  const app = readFileSync(join(api, 'app.py'), 'utf8');
-  const service = readFileSync(join(api, 'service.py'), 'utf8');
+  const docscan = join(ROOT, 'services', 'document-service', 'src', 'docscan');
+  const app = readFileSync(join(docscan, 'api', 'app.py'), 'utf8');
+  const service = readFileSync(join(docscan, 'services', 'documents.py'), 'utf8');
   assert.ok(documentRoutes(app).length >= 6, 'the document routes were not found in app.py');
   assert.deepEqual(unrecordedDocumentRoutes(app, service), []);
   const auditor = /def _record\([\s\S]*?self\.audit\.record\(/.test(service);
   assert.ok(auditor, 'DocumentService._record no longer hands decisions to the auditor');
-  const exportText = readFileSync(join(api, 'export.py'), 'utf8');
+  const exportText = readFileSync(join(docscan, 'services', 'export.py'), 'utf8');
   assert.match(exportText, /\.record\(/, 'the export no longer records its decision');
 });
 

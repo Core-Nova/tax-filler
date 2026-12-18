@@ -1,6 +1,6 @@
 """Golden-set evaluation.
 
-    python -m docscan.golden [--dir DIR] [--count N] [--seed S] [--workers W] [--json]
+    python -m docscan.pipeline.golden [--dir DIR] [--count N] [--seed S] [--workers W] [--json]
 
 Without --dir a fresh synthetic set (the scanner adapter's ``generate_samples``) is generated
 into a temporary directory (the set is cheap to regenerate and deterministic, so it is not
@@ -12,7 +12,7 @@ exact match over all its pages) and per capture variant.
 
 The full golden set (Q11, at least 30 pages per layout) comes from the Bulgarian generator:
 
-    python -m docscan_bg.samples --full --out DIR && python -m docscan.golden --dir DIR
+    python -m docscan_bg.samples --full --out DIR && python -m docscan.pipeline.golden --dir DIR
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .adapters import current_adapter
-from .pipeline import ScanResult, scan
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.engine import ScanResult, scan
 
 HIGH_CONFIDENCE = 0.9
 GROUPS = ("clean_pdf", "clean_image", "degraded_image")
@@ -54,18 +54,15 @@ class Counts:
         self.seconds.extend(other.seconds)
 
     def summary(self) -> dict[str, Any]:
-        def rate(a: int, b: int) -> float | None:
-            return round(a / b, 4) if b else None
-
         secs = sorted(self.seconds)
         p95 = secs[min(len(secs) - 1, int(len(secs) * 0.95))] if secs else None
         return {
             "docs": self.docs,
-            "classification_accuracy": rate(self.cls_correct, self.docs),
-            "false_identification": rate(self.false_ident, self.docs),
-            "field_accuracy": rate(self.fields_correct, self.fields_expected),
+            "classification_accuracy": _rate(self.cls_correct, self.docs),
+            "false_identification": _rate(self.false_ident, self.docs),
+            "field_accuracy": _rate(self.fields_correct, self.fields_expected),
             "wrong_high_confidence": self.wrong_high,
-            "wrong_high_confidence_rate": rate(self.wrong_high, self.fields_expected),
+            "wrong_high_confidence_rate": _rate(self.wrong_high, self.fields_expected),
             "high_confidence_fields": self.fields_high,
             "errors": self.errors,
             "mean_seconds": round(statistics.fmean(secs), 2) if secs else None,
@@ -164,40 +161,45 @@ def evaluate(directory: Path, workers: int = 8) -> dict[str, Any]:
     }
 
 
-def format_report(report: dict[str, Any]) -> str:
-    def pct(v: float | None) -> str:
-        return "-" if v is None else f"{v * 100:6.1f}%"
+def _rate(a: int, b: int) -> float | None:
+    return round(a / b, 4) if b else None
 
+
+def _pct(v: float | None) -> str:
+    return "-" if v is None else f"{v * 100:6.1f}%"
+
+
+def format_report(report: dict[str, Any]) -> str:
     lines = [
         f"{'doc type':26}{'group':16}{'docs':>5}{'class':>9}{'field':>9}{'wrongHC':>9}{'p95 s':>7}"
     ]
     for t, groups in report["by_doc_type"].items():
         for g, s in groups.items():
             lines.append(
-                f"{t:26}{g:16}{s['docs']:>5}{pct(s['classification_accuracy']):>9}"
-                f"{pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
+                f"{t:26}{g:16}{s['docs']:>5}{_pct(s['classification_accuracy']):>9}"
+                f"{_pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
                 f"{s['p95_seconds'] if s['p95_seconds'] is not None else '-':>7}"
             )
     lines += ["", f"{'layout or variant':42}{'pages':>6}{'class':>9}{'field':>9}{'wrongHC':>9}"]
     for k, s in [*report.get("by_layout", {}).items(), *report.get("by_variant", {}).items()]:
         lines.append(
-            f"{k:42}{s['docs']:>6}{pct(s['classification_accuracy']):>9}"
-            f"{pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
+            f"{k:42}{s['docs']:>6}{_pct(s['classification_accuracy']):>9}"
+            f"{_pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
         )
     lines.append("")
     for g, s in report["by_group"].items():
         lines.append(
-            f"{'ALL':26}{g:16}{s['docs']:>5}{pct(s['classification_accuracy']):>9}"
-            f"{pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
+            f"{'ALL':26}{g:16}{s['docs']:>5}{_pct(s['classification_accuracy']):>9}"
+            f"{_pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
             f"{s['p95_seconds'] if s['p95_seconds'] is not None else '-':>7}"
         )
     o = report["overall"]
     lines += [
         "",
         f"overall: {o['docs']} documents, "
-        f"classification {pct(o['classification_accuracy']).strip()}, "
-        f"false identification {pct(o['false_identification']).strip()}, "
-        f"fields {pct(o['field_accuracy']).strip()}, "
+        f"classification {_pct(o['classification_accuracy']).strip()}, "
+        f"false identification {_pct(o['false_identification']).strip()}, "
+        f"fields {_pct(o['field_accuracy']).strip()}, "
         f"WRONG VALUE WITH HIGH CONFIDENCE: {o['wrong_high_confidence']} "
         f"of {o['high_confidence_fields']} high-confidence fields",
     ]

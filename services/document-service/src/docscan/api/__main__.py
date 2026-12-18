@@ -2,7 +2,7 @@
 
 import uvicorn
 
-from .config import Settings
+from docscan.config import Settings
 
 
 def main() -> None:

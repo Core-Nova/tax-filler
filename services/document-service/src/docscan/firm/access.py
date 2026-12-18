@@ -18,14 +18,14 @@ from typing import Any
 
 import psycopg
 
-from docscan.api.audit import DecisionAuditor
-from docscan.api.auth import Principal
-from docscan.api.problems import ProblemError, not_found
 from docscan.authz import Allow, DecisionContext, Deny, Resource, decide
 from docscan.authz.catalogue import FIRM_ROLES
 from docscan.authz.firm import CONTACT_ROLE
-from docscan.events import decode
 from docscan.flags import FIRM_FILES, FlagClient
+from docscan.models.principal import Principal
+from docscan.schemas.events import decode
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.services.audit import DecisionAuditor
 
 from .model import Viewer
 from .repository import AccessRepository

@@ -3,7 +3,7 @@ from functools import partial
 
 import pytest
 
-from docscan.extract import (
+from docscan.pipeline.extract import (
     VERIFIED_CAP,
     FieldResult,
     anchor_slack,
@@ -16,8 +16,8 @@ from docscan.extract import (
     parse_value,
     region_words,
 )
-from docscan.templates import FieldSpec, OcrHints, parse_template
-from docscan.words import PageWords, group_lines
+from docscan.pipeline.templates import FieldSpec, OcrHints, parse_template
+from docscan.pipeline.words import PageWords, group_lines
 from docscan_bg.samples import make_iban
 
 from .conftest import word

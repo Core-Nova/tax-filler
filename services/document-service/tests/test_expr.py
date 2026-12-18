@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from docscan.expr import ExprError, parse_expr
+from docscan.pipeline.expr import ExprError, parse_expr
 
 D = Decimal
 

@@ -23,7 +23,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from .templates import Template, load_templates
+from docscan.pipeline.templates import Template, load_templates
 
 PACKS_ENV = "DOCSCAN_PACKS"
 TEMPLATES_DIR = "templates"
@@ -43,7 +43,7 @@ class PackTemplates:
 def repo_packs_root() -> Path:
     """The pack folder of the repository: tax-engine's resources, beside this service."""
     return (
-        Path(__file__).resolve().parents[3]
+        Path(__file__).resolve().parents[4]
         / "tax-engine"
         / "src"
         / "main"

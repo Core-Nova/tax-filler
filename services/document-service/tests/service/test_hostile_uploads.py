@@ -12,9 +12,9 @@ import zipfile
 
 import pytest
 
-from docscan.api.db import FINAL_STATUSES
+from docscan.clients.malware import ClamdScanner, MalwareGate, MalwareScanUnavailable, Verdict
 from docscan.flags import MALWARE_SCAN, FlagRule
-from docscan.malware import ClamdScanner, MalwareGate, MalwareScanUnavailable, Verdict
+from docscan.repositories.db import FINAL_STATUSES
 
 from .. import fuzz_corpus as fc
 from ..conftest import FIXTURES

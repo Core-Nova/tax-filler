@@ -537,7 +537,7 @@ async def test_the_sweep_policy_shows_binned_rows_only_and_only_in_sweep_mode(
 
 
 def test_worker_wires_the_bin_loop():
-    from docscan.worker import Worker
+    from docscan.events.worker import Worker
 
     assert hasattr(Worker, "purge_bin") and hasattr(Worker, "_bin_loop")
 

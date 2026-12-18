@@ -165,7 +165,7 @@ export const CROSS_LINKS = [
     python: ['services/document-service'],
     guards: [
       {
-        file: 'services/document-service/src/docscan/packs.py',
+        file: 'services/document-service/src/docscan/pipeline/packs.py',
         needle: '"tax-engine"',
       },
       {

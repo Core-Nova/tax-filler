@@ -13,6 +13,14 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from docscan.api.export import router as export_router
+from docscan.api.problems import install_handlers
+from docscan.clients.bus import Bus
+from docscan.clients.malware import ClamdScanner, MalwareGate
+from docscan.clients.storage import Storage
+from docscan.clients.tokens import TokenVerifier
+from docscan.config import Settings
+from docscan.events.revoked import RevokedGrantFollower
 from docscan.firm.bridges_controller import router as bridges_router
 from docscan.firm.config import FileAccessDeps, build_file_service
 from docscan.firm.controller import router as files_router
@@ -23,21 +31,16 @@ from docscan.firm.sort_controller import router as sort_router
 from docscan.firm.statement_controller import router as statement_router
 from docscan.firm.store_controller import router as store_router
 from docscan.flags import FlagStore
-from docscan.malware import ClamdScanner, MalwareGate
+from docscan.logs import actor_var, request_id_var
+from docscan.logs import configure as configure_logging
+from docscan.models.principal import Principal
+from docscan.repositories.db import Database
+from docscan.repositories.revoked_grants import RevokedGrantCache
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.services.audit import DecisionAuditor
+from docscan.services.documents import DocumentService
 
-from .audit import DecisionAuditor
-from .auth import Principal, TokenVerifier
-from .bus import Bus
-from .config import Settings
-from .db import Database
-from .export import router as export_router
-from .logs import actor_var, request_id_var
-from .logs import configure as configure_logging
 from .principal import authenticate
-from .problems import ProblemError, install_handlers, not_found
-from .revoked import RevokedGrantCache, RevokedGrantFollower
-from .service import DocumentService
-from .storage import Storage
 from .version import router as version_router
 
 log = logging.getLogger("docscan.http")

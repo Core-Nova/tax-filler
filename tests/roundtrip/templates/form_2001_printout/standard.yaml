@@ -1,6 +1,6 @@
 # The form 2001 printout of this product (libs/pdf + jurisdictions/bg BgFormPrinter), read back by the round-trip test (M05).
 # Not a document a person uploads, so it is NOT in a rule pack (documents.yaml, the scanner's doc types, the pack version
-# and its CHANGELOG stay untouched): the test hands it to docscan.pipeline.scan(templates=...). Anchors are the Bulgarian
+# and its CHANGELOG stay untouched): the test hands it to docscan.pipeline.engine.scan(templates=...). Anchors are the Bulgarian
 # labels the printer takes from tax-engine's form.yaml (the English line under each label is ignored); the row codes they
 # stand for are in tests/roundtrip/rows.py. The printed layout is ours, so there is nothing to [verify] against an NRA sample.
 doc_type: form_2001_printout

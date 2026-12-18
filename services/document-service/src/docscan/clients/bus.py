@@ -18,9 +18,8 @@ from nats.js.api import (
 )
 from nats.js.errors import NotFoundError
 
-from docscan.events import stamp
-
-from .config import Settings
+from docscan.config import Settings
+from docscan.schemas.events import stamp
 
 DAY = 24 * 3600
 

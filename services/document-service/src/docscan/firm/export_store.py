@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import quote
 
-from docscan.api.storage import ObjectMissingError, Storage
+from docscan.clients.storage import ObjectMissingError, Storage
 
 from .repository import FirmDatabase
 

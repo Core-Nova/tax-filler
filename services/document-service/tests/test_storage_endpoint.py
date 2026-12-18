@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from docscan.api.config import Settings
-from docscan.api.storage import Storage
+from docscan.clients.storage import Storage
+from docscan.config import Settings
 
 INTERNAL = "http://seaweedfs.data.svc:8333"
 PUBLIC = "https://s3.taxfiller.localhost"

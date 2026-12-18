@@ -173,7 +173,7 @@ channels:
       `revokedBy` null). Outbox event of identity-service, `Nats-Msg-Id` = eventId. Services keep a revoked-grant cache
       from it (PV11) so a delegated token (5 minutes, claim `delegation_id`) stops working at once (`grant_expired`);
       an entry is kept until `expiresAt` and at most 24 hours. Consumers (PV11): filing-service and submission-service
-      (libs/messaging `RevokedGrantFeed` into `RevokedGrantCache`) and document-service (`docscan.api.revoked`), each
+      (libs/messaging `RevokedGrantFeed` into `RevokedGrantCache`) and document-service (`docscan.events.revoked`), each
       instance with its own ordered (ephemeral, not durable) consumer that starts 10 minutes back, so a restart replays
       every revocation whose tokens may still be in use. admin- and audit-service decide no permission a
       delegate can hold and do not follow it; notification-service does not keep the cache either, but tells the other

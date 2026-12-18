@@ -1,6 +1,7 @@
 """Bulgarian text conventions the scanner needs: d.m.yyyy dates, Cyrillic and Latin lookalike
 folding, the scripts of a text layer and the repair of a Bulgarian IBAN (moved from
-docscan.extract, docscan.fuzzy and docscan.textlayer in CY12, unchanged in behaviour)."""
+docscan.extract, docscan.fuzzy and docscan.textlayer in CY12, unchanged in behaviour; now under
+docscan.pipeline)."""
 
 from __future__ import annotations
 

@@ -20,11 +20,11 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Protocol
 
-from docscan.api.auth import Principal
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
 from docscan.flags import FIRM_BOOKKEEPING_BRIDGES, FlagClient
+from docscan.logs import ctx
+from docscan.models.principal import Principal
 from docscan.saft import EntityFacts, assess, load_table
+from docscan.schemas.problems import ProblemError, not_found
 
 from .access import READ, FileAccess, is_contact
 from .bridges_csv import index_csv, statement_csv

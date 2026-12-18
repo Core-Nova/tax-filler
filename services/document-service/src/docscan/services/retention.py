@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 
-from .api.db import Database
-from .api.logs import ctx
-from .api.storage import EXPORT_COPIES, Storage
+from docscan.clients.storage import EXPORT_COPIES, Storage
+from docscan.logs import ctx
+from docscan.repositories.db import Database
 
-log = logging.getLogger("docscan.retention")
+log = logging.getLogger("docscan.services.retention")
 
 
 def delete_user_documents(db: Database, storage: Storage, owner_id: str) -> int:

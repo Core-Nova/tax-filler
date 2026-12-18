@@ -18,10 +18,10 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from .api.config import Settings
-from .api.logs import ctx
+from docscan.config import Settings
+from docscan.logs import ctx
 
-log = logging.getLogger("docscan.metrics")
+log = logging.getLogger("docscan.events.metrics")
 
 PENDING_HELP = (
     "# HELP docscan_scan_pending Scan jobs of this country not yet finished.\n"

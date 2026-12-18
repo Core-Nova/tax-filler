@@ -1,8 +1,8 @@
 from decimal import Decimal
 
-from docscan.checks import corroborated_fields, run_checks
-from docscan.extract import FieldResult
-from docscan.templates import parse_template
+from docscan.pipeline.checks import corroborated_fields, run_checks
+from docscan.pipeline.extract import FieldResult
+from docscan.pipeline.templates import parse_template
 
 from .test_templates import GOOD
 

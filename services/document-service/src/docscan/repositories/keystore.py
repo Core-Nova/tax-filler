@@ -6,8 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from .db import Database
-from .envelope import WrappedKey
+from docscan.models.envelope import WrappedKey
+from docscan.repositories.db import Database
 
 
 @dataclass(frozen=True)

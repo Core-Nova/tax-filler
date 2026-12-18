@@ -1,9 +1,9 @@
 import pytest
 
-from docscan import textlayer
-from docscan.classify import UNKNOWN, classify, score_template
-from docscan.packs import repo_packs_root
-from docscan.templates import load_templates
+from docscan.pipeline import textlayer
+from docscan.pipeline.classify import UNKNOWN, classify, score_template
+from docscan.pipeline.packs import repo_packs_root
+from docscan.pipeline.templates import load_templates
 from docscan_bg.samples import LAYOUTS, make_document, make_unknown
 
 BG_2026 = repo_packs_root() / "BG" / "2026" / "templates"
@@ -76,7 +76,7 @@ def test_below_threshold_is_unknown_even_if_best():
 
 def test_ambiguity_between_types_is_unknown(monkeypatch):
     """Two different types scoring alike (margin below delta) must not be accepted."""
-    from docscan import classify as mod
+    from docscan.pipeline import classify as mod
 
     doc = pages_of(make_document("sb_45_1", "label_value", 1, 0))
     fake = mod.TemplateScore

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from docscan.records import Envelope, iso
+from docscan.schemas.records import Envelope, iso
 
 from .model import BOOKED, FILES, LOCK_BOOKED
 

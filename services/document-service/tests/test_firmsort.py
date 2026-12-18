@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from docscan.adapters import current_adapter
 from docscan.firm.model import KINDS
 from docscan.firmsort import engine
 from docscan.firmsort.engine import (
@@ -23,6 +22,7 @@ from docscan.firmsort.engine import (
     build_sorter,
 )
 from docscan.firmsort.rules import RulesError, parse_rules, rules_path
+from docscan.pipeline.adapters import current_adapter
 
 from . import firmsort_samples as samples
 

@@ -4,9 +4,9 @@ import asyncio
 
 import pytest
 
-from docscan import metrics
-from docscan.api.config import Settings
-from docscan.events import current, stamp
+from docscan.config import Settings
+from docscan.events import metrics
+from docscan.schemas.events import current, stamp
 
 
 async def three() -> int:

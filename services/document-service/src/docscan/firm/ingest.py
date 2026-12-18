@@ -14,10 +14,10 @@ from typing import Any
 
 import psycopg.errors
 
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
-from docscan.api.uploads import ALLOWED_TYPES, name_refused
 from docscan.flags import FIRM_FILES
+from docscan.logs import ctx
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.services.uploads import ALLOWED_TYPES, name_refused
 
 from .model import TO_SORT, Activity
 from .service import FileService

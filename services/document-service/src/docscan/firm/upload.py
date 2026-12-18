@@ -1,4 +1,4 @@
-"""The upload checks of a firm file, as for a taxpayer document (``docscan.api.uploads``): name and
+"""The upload checks of a firm file, as for a taxpayer document (``services.uploads``): name and
 size at create; at ``complete`` size, malware scan (P08), magic bytes, content checks, page count
 and the declared type."""
 
@@ -7,18 +7,18 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError
-from docscan.api.storage import ObjectMissingError
-from docscan.api.uploads import (
+from docscan.bankstatement import MAX_BYTES as STATEMENT_MAX_BYTES
+from docscan.clients.malware import MalwareScanUnavailable
+from docscan.clients.storage import ObjectMissingError
+from docscan.logs import ctx
+from docscan.schemas.problems import ProblemError
+from docscan.services.uploads import (
     ALLOWED_TYPES,
     StoredUpload,
     UploadInspector,
     UploadProblem,
     name_refused,
 )
-from docscan.bankstatement import MAX_BYTES as STATEMENT_MAX_BYTES
-from docscan.malware import MalwareScanUnavailable
 
 log = logging.getLogger("docscan.firm.upload")
 

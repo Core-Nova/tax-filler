@@ -1,7 +1,7 @@
 """P06a: document-service connects to NATS as its own user, with its own reply inbox."""
 
-from docscan.api.bus import connect_options
-from docscan.api.config import Settings
+from docscan.clients.bus import connect_options
+from docscan.config import Settings
 
 
 def test_user_password_and_inbox(monkeypatch):

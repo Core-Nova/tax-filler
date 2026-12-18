@@ -25,16 +25,16 @@ from typing import Any, Protocol
 from anyio import from_thread
 from psycopg.types.json import Jsonb
 
-from docscan.api.auth import Principal
-from docscan.api.bus import Bus
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
-from docscan.api.storage import ObjectMissingError, Storage
+from docscan.clients.bus import Bus
+from docscan.clients.storage import ObjectMissingError, Storage
+from docscan.config import Settings
 from docscan.firmsort.engine import FirmKeyword, FirmSorter, SortResult
 from docscan.firmsort.read import TextReader
 from docscan.flags import FIRM_DOCUMENT_SORTING, FlagClient
-from docscan.records import require_version
+from docscan.logs import ctx
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.schemas.records import require_version
 
 from .access import READ, WRITE, FileAccess
 from .model import KINDS, RECEIVED, TO_SORT, Activity

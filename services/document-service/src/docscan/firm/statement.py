@@ -15,14 +15,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from docscan.api.auth import Principal
-from docscan.api.bus import Bus
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.problems import not_found
-from docscan.api.storage import Storage
 from docscan.bankstatement import PARSER_VERSION, StatementError, StatementFile, parse_statement
+from docscan.clients.bus import Bus
+from docscan.clients.storage import Storage
+from docscan.config import Settings
 from docscan.flags import FIRM_BANK_IMPORT, FlagClient
+from docscan.logs import ctx
+from docscan.models.principal import Principal
+from docscan.schemas.problems import not_found
 
 from .access import FileAccess, is_contact
 from .statement_repository import StatementRepository

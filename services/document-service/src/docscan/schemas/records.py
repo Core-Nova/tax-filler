@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from docscan.api.problems import ProblemError
+from docscan.schemas.problems import ProblemError
 
 TONES = ("neutral", "info", "success", "warning", "danger")
 _TAG = re.compile(r'^(W/)?"([1-9][0-9]{0,8})"$')

@@ -181,7 +181,7 @@ def test_payment_slips_cover_rent_and_business_rates():
 def test_every_money_style_reads_back_as_the_same_amount(money):
     from decimal import Decimal as D
 
-    from docscan.numbers import parse_amount
+    from docscan.pipeline.numbers import parse_amount
 
     amounts = [D("0"), D("5"), D("12.5"), D("999.99"), D("1000"), D("12345.67"), D("1234567.89")]
     for currency in ("", *samples.CURRENCIES):

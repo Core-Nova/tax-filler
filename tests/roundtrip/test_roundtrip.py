@@ -17,8 +17,8 @@ from reader import read_scanned, read_text_layer
 from rows import FIELD_ROWS, PART_IV
 
 import conftest
-from docscan import textlayer
-from docscan.words import group_lines
+from docscan.pipeline import textlayer
+from docscan.pipeline.words import group_lines
 
 DOC_TYPE = "form_2001_printout"
 CASES_EXPECTED = 5  # RoundTripRenderTest.CASES

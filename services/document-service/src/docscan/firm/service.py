@@ -13,16 +13,15 @@ from typing import Any
 
 from anyio import from_thread, to_thread
 
-from docscan.api.auth import Principal
-from docscan.api.bus import Bus
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
-from docscan.api.problems import ProblemError, not_found
-from docscan.api.storage import ObjectMissingError, Storage
-from docscan.api.uploads import UploadInspector
 from docscan.bankstatement import StatementError, StatementFile
+from docscan.clients.bus import Bus
+from docscan.clients.storage import ObjectMissingError, Storage
+from docscan.config import Settings
 from docscan.firmretention import EMPTY, KIND, RetentionRules, effective
-from docscan.records import (
+from docscan.logs import ctx
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.schemas.records import (
     decode_cursor,
     encode_cursor,
     history_line,
@@ -30,6 +29,7 @@ from docscan.records import (
     require_unlocked,
     require_version,
 )
+from docscan.services.uploads import UploadInspector
 
 from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
 from .mapper import EDITABLE, file_data, lock_of, to_envelope

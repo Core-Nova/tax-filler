@@ -1,5 +1,5 @@
-from docscan import textlayer
-from docscan.words import PageWords
+from docscan.pipeline import textlayer
+from docscan.pipeline.words import PageWords
 from docscan_bg.samples import make_document, make_unknown
 
 from .conftest import word

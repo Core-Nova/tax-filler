@@ -1,4 +1,4 @@
-"""The child side of the scan sandbox (``docscan.sandbox``): hardening, the audit hook that keeps
+"""The child side of the scan sandbox (``pipeline.sandbox``): hardening, the audit hook that keeps
 the network and other programs away, and the loop that runs one scan per message. Runs only in
 the child process the worker starts with ``spawn``."""
 
@@ -19,10 +19,10 @@ from dataclasses import dataclass
 from multiprocessing.connection import Connection
 from typing import Any
 
-from .ocr import OcrError
-from .pagepng import array_to_png
-from .pipeline import ScanError
-from .upload_check import limit_decoders
+from docscan.pipeline.engine import ScanError
+from docscan.pipeline.ocr import OcrError
+from docscan.pipeline.pagepng import array_to_png
+from docscan.pipeline.upload_check import limit_decoders
 
 if sys.platform != "win32":
     import resource

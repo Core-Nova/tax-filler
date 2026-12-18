@@ -13,12 +13,12 @@ from dataclasses import replace
 import pytest
 from PIL import Image
 
-from docscan import upload_check
-from docscan.api.config import Settings
-from docscan.api.uploads import StoredUpload, UploadInspector, name_refused
+from docscan.clients.malware import MalwareGate, MalwareScanUnavailable, Verdict
+from docscan.config import Settings
 from docscan.flags import MALWARE_SCAN, FlagRule, FlagStore
-from docscan.malware import MalwareGate, MalwareScanUnavailable, Verdict
-from docscan.upload_check import UploadRejected, inspect_upload, limit_decoders
+from docscan.pipeline import upload_check
+from docscan.pipeline.upload_check import UploadRejected, inspect_upload, limit_decoders
+from docscan.services.uploads import StoredUpload, UploadInspector, name_refused
 
 from . import fuzz_corpus as fc
 from .test_malware import CountingScanner, eicar
@@ -230,7 +230,7 @@ def test_an_oversized_object_is_413_from_its_head_without_downloading_it():
 
 def test_the_malware_scan_runs_before_any_parser(monkeypatch):
     monkeypatch.setattr(
-        "docscan.api.uploads.inspect_upload",
+        "docscan.services.uploads.inspect_upload",
         lambda *a: pytest.fail("parsed before the malware scan"),
     )
     data = b"%PDF-1.4\n" + eicar()

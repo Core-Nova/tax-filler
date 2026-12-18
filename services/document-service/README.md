@@ -69,12 +69,12 @@ Since CY12 the scanner is split into a country-neutral core and one adapter per 
 distribution (`pyproject.toml` builds `src/docscan` and `src/docscan_bg`):
 
 - `docscan` (the core, "docscan-core" in the design): imaging, text layer, OCR call, word boxes, fuzzy matching,
-  classification, extraction, checks, generic IBAN mod-97 (`docscan.iban`) and amount parsing (`docscan.numbers`).
-  `docscan/adapters.py` defines the `ScannerAdapter` protocol: `country`, `ocr_languages`, `template_locale`,
+  classification, extraction, checks, generic IBAN mod-97 (`docscan.pipeline.iban`) and amount parsing (`docscan.pipeline.numbers`).
+  `docscan/pipeline/adapters.py` defines the `ScannerAdapter` protocol: `country`, `ocr_languages`, `template_locale`,
   `template_languages`, `min_script_ratio`, `digit_lookalikes`, `identifiers` (template field type to `IdentifierRule`:
   pattern, lengths, validator), `date_pattern`, `iban_fold_variants`, `fold_text`, `is_known_letter`, `parse_date`,
   `parse_number`, `repair_digits`, `repair_iban` and `generate_samples` (the synthetic golden set). (`template_dir` is
-  gone since CY13: templates come from the packs, `docscan/packs.py`.)
+  gone since CY13: templates come from the packs, `docscan/pipeline/packs.py`.)
 - `docscan_bg`: ЕГН, ЛНЧ, ЕИК and BG IBAN rules (`identifiers.py`), Cyrillic and Latin lookalike folding, d.m.yyyy
   dates and the Cyrillic/Latin script check (`text.py`), OCR languages `bul+eng`, the synthetic samples
   (`samples.py`, `uv run python -m docscan_bg.samples --out <dir>`) and `adapter.py` (`BulgarianScannerAdapter`).
@@ -84,7 +84,7 @@ zero-argument callable returning the adapter; `BG = "docscan_bg.adapter:Bulgaria
 them sorted by country; a duplicate country, a name that is not a country code, an object that is not a
 `ScannerAdapter` or a country that does not match its name is an `AdapterError`, and asking for a country with no
 adapter is `UnknownCountryError` naming the installed ones. A process scans for one country: `SCAN_COUNTRY` (default
-`BG`); `docscan.adapters.use_adapter(...)` overrides it in tests and tools. The core never imports an adapter package:
+`BG`); `docscan.pipeline.adapters.use_adapter(...)` overrides it in tests and tools. The core never imports an adapter package:
 `tests/test_adapters.py` checks every core module's imports (AST), and import-linter has the same contract. The adapter
 also gives a template's defaults (`template_locale`, `template_languages`; BG `bg-BG`, `bul`); the templates themselves
 are in the rule packs (next section). After changing entry points run `uv sync` (they are package metadata).
@@ -93,7 +93,7 @@ are in the rule packs (next section). After changing entry points run `uv sync` 
 
 Since CY13 the scanner templates belong to the rule pack of their country and year:
 `services/tax-engine/src/main/resources/rulepacks/<CC>/<YYYY>/templates/<doc_type>/<layout>.yaml` (BG 2026 today; the
-packs stay in tax-engine's resources until CY07's bundle store). `docscan/packs.py` finds them:
+packs stay in tax-engine's resources until CY07's bundle store). `docscan/pipeline/packs.py` finds them:
 
 - **Packs root**: `DOCSCAN_PACKS`; unset, the repository's pack folder found relative to this service (no machine
   path). The image sets `DOCSCAN_PACKS=/app/rulepacks`; the Dockerfile copies only `<CC>/<YYYY>/templates/` of each pack
@@ -120,7 +120,7 @@ uv run pytest -q                         # tests (also: pnpm test:python from th
 uv run ruff check .                      # lint, includes PLR0913 and PLR1702
 uv run python ../../scripts/check-code-shape.py   # function length and nested defs vs baseline
 uv run --with import-linter lint-imports # layer contracts, see below
-uv run python -m docscan.golden          # accuracy report over a generated golden set
+uv run python -m docscan.pipeline.golden          # accuracy report over a generated golden set
 ```
 
 From the repository root: `pnpm lint:python` runs ruff and the code-shape check. Tesseract with Bulgarian
@@ -190,14 +190,14 @@ that is JetStream's queue group, each job goes to exactly one replica. Subjects 
 
 ## Configuration
 
-Environment variables read in `src/docscan/api/config.py` (defaults are for local development):
+Environment variables read in `src/docscan/config.py` (defaults are for local development):
 `PORT` (8085), `DOCUMENT_DB_URL`, `DOCUMENT_DB_SCHEMA`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
 `S3_BUCKET` (`documents`), `S3_REGION`, `S3_PREFIX`, `NATS_URL`, `NATS_USER` and `NATS_PASSWORD` (P06a: the API and the
 workers log in as NATS user `document-service`, reply inbox `_INBOX.document-service`; empty: anonymous), `DOCUMENT_STREAM`,
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
 (AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),
-`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning); AC09 per-taxpayer data keys (flag `privacy.taxpayer_keys`): `DOCUMENT_DATA_KEKS` / `DOCUMENT_DATA_KEK_ACTIVE` (key-encryption keys `kid:base64key,...`; empty = a public development key, refused for new keys behind an https issuer) and `DOCUMENT_DATA_KEY_CACHE_SECONDS` (300), see SKILL.md "Per-taxpayer data keys". Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`. Read by the scanner itself (`src/docscan/adapters.py`):
+`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning); AC09 per-taxpayer data keys (flag `privacy.taxpayer_keys`): `DOCUMENT_DATA_KEKS` / `DOCUMENT_DATA_KEK_ACTIVE` (key-encryption keys `kid:base64key,...`; empty = a public development key, refused for new keys behind an https issuer) and `DOCUMENT_DATA_KEY_CACHE_SECONDS` (300), see SKILL.md "Per-taxpayer data keys". Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`. Read by the scanner itself (`src/docscan/pipeline/adapters.py`):
 `SCAN_COUNTRY` (`BG`), the country whose scanner adapter this process loads (and whose scan subject the API publishes
 to and the worker consumes). Worker only: `SCAN_LEGACY_SUBJECT` (`true`, BG only, see "Per-country workers"),
 `METRICS_PORT` (`0`, off).
@@ -213,16 +213,16 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)
 
-- `src/docscan/upload_check.py`: header-level limits shared by `complete` (API and firm files) and `scan()`: magic bytes,
+- `src/docscan/pipeline/upload_check.py`: header-level limits shared by `complete` (API and firm files) and `scan()`: magic bytes,
   at most 64 million pixels read from the picture header, at most 30 pages, page sides at most 14 400 pt, a PDF page
   drawn at most 25 million pixels (the DPI drops for a huge page), no PDF stream that inflates past 48 MiB (800 MiB in
   all). A refused file gets the contract codes `unsupported_file_type`, `unreadable_file` or `too_many_pages`.
-- Upload hardening (P08), in the order `complete` runs it (`src/docscan/api/uploads.py`, `UploadInspector`, shared by
+- Upload hardening (P08), in the order `complete` runs it (`src/docscan/services/uploads.py`, `UploadInspector`, shared by
   documents and firm files): size from the object's head (past the limit 413 `file_too_large`, never downloaded); the
-  ClamAV scan of the bytes (`src/docscan/malware.py`: clamd `INSTREAM` over TCP in 64 KiB chunks, flag
+  ClamAV scan of the bytes (`src/docscan/clients/malware.py`: clamd `INSTREAM` over TCP in 64 KiB chunks, flag
   `document.malware_scan`; a finding is 422 `malware_detected` plus `document.failed` with reason `malware_detected`, ids
   only; no verdict is 503 `malware_scan_unavailable`, nothing is parsed and the upload keeps waiting: fail closed);
-  then the header checks above plus `src/docscan/content_check.py`: polyglots (422 `polyglot_file`: a ZIP/JAR central
+  then the header checks above plus `src/docscan/pipeline/content_check.py`: polyglots (422 `polyglot_file`: a ZIP/JAR central
   directory found from the end, HTML/SVG/script markup in the first KiB, more than 1 KiB after a PDF's last `%%EOF` or a
   PNG's `IEND`; a JPEG may carry trailing data, as Motion Photos do) and active PDF content (422 `active_content`:
   JavaScript, Launch, embedded files, RichMedia, XFA, GoToE/GoToR, SubmitForm, ImportData names in the object syntax or
@@ -235,10 +235,10 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
   case ends in a result with a final status or a `ScanError` within 30 s), `tests/test_upload_check.py`,
   `tests/test_determinism.py` (same bytes, same JSON, in-process and in fresh processes with other hash seeds),
   `tests/service/test_hostile_uploads.py` (through the API and the worker).
-- `src/docscan/sandbox.py`: every scan of the worker runs in a child process (spawn; Windows too) with a wall-clock
+- `src/docscan/pipeline/sandbox.py`: every scan of the worker runs in a child process (spawn; Windows too) with a wall-clock
   limit and, on Linux, an address-space limit. Settings (environment): `SCAN_TIMEOUT_SECONDS` (600), `SCAN_MEMORY_LIMIT_MB`
   (8192, Linux, 0 = none), `SCAN_CHILD_MAX_SCANS` (50, then the child is replaced), `SCAN_ISOLATION` (`process`, or
-  `inline` to debug without limits). The child side is `src/docscan/sandbox_child.py` (P08): an audit hook refuses
+  `inline` to debug without limits). The child side is `src/docscan/pipeline/sandbox_child.py` (P08): an audit hook refuses
   network (socket connect, bind, send, name lookups) and starting any program but Tesseract; its own scratch directory
   (`TMPDIR`, emptied after every scan, removed with the child; the pod's root file system is read-only); on Linux no core
   files and no file past 256 MiB; Pillow raises past 64 million pixels and OpenCV's reader has the same cap. A scan that hangs or kills the child is tried once more (`SCAN_KILL_DELIVERIES`, 2); stopped
@@ -251,7 +251,7 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
   an error: no verdict; `CLAMD_TEST_ADDRESS=localhost:3310` also scans with a real clamd), `tests/test_upload_hardening.py`
   (polyglots, active PDFs, names, the 413 without a download, scan before parse), `tests/service/test_hostile_uploads.py`
   (EICAR rejected and announced, clamd down fails closed and the upload waits, flag off scans nothing).
-- `src/docscan/brokercsv.py`: reads sales of securities from our own neutral CSV (no broker layout is confirmed from a
+- `src/docscan/pipeline/brokercsv.py`: reads sales of securities from our own neutral CSV (no broker layout is confirmed from a
   primary source). Columns, limits and rules are in its docstring and in SKILL.md; `tests/test_broker_csv.py`. It is not
   wired to an upload route yet.
 
@@ -262,10 +262,10 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
   `per-file-ignores` and the list may only shrink.
 - `code-shape-baseline.txt`: existing functions over 120 lines and nested `def`s; the check fails only on
   new ones. Refresh after fixing some: `python ../../scripts/check-code-shape.py --update-baseline`.
-- import-linter (`[tool.importlinter]` in `pyproject.toml`): layers `api > services > repositories` and
-  `pipeline` must not import `api`. `services/` and `repositories/` do not exist yet, so those layers are
-  optional; the contracts start to bite after W11 creates the packages (then add them to the forbidden
-  list too).
+- import-linter (`[tool.importlinter]` in `pyproject.toml`, W11): layers
+  `api > events > services > repositories | clients > schemas | models`; `pipeline` (the scanning engine) imports
+  none of them, nor `config` or `firm`; `config`, `logs` and `flags` import no layer; the feature packages (`firm`,
+  `firmsort`, `firmretention`, `saft`) keep their own contracts. The package layout is in SKILL.md, "Code layout".
 
 ## Database migrations
 

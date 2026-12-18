@@ -5,15 +5,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from docscan.api.audit import DecisionAuditor
-from docscan.api.bus import Bus
-from docscan.api.config import Settings
-from docscan.api.db import Database
-from docscan.api.storage import Storage
+from docscan.clients.bus import Bus
+from docscan.clients.storage import Storage
+from docscan.config import Settings
 from docscan.firmretention import load_rules
 from docscan.firmsort.engine import build_sorter
 from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
 from docscan.flags import FlagClient
+from docscan.repositories.db import Database
+from docscan.services.audit import DecisionAuditor
 
 from .access import AccessFollower, FileAccess
 from .bridges import BridgeService

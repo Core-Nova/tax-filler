@@ -11,10 +11,10 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from docscan.api.auth import Principal
 from docscan.api.principal import authenticate
-from docscan.api.problems import ProblemError, not_found
-from docscan.records import decode_cursor, etag
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
+from docscan.schemas.records import decode_cursor, etag
 
 from .model import DOC_STATUSES, KINDS, PERIOD_PATTERN, SOURCES, FileQuery
 from .service import FileService

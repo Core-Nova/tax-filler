@@ -1,4 +1,4 @@
-from docscan.words import PageWords, group_lines, union_bbox
+from docscan.pipeline.words import PageWords, group_lines, union_bbox
 
 from .conftest import word
 

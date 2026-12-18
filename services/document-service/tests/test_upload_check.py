@@ -1,4 +1,4 @@
-"""Rules of docscan.upload_check: one test per limit, so a changed limit shows up here."""
+"""Rules of docscan.pipeline.upload_check: one test per limit, so a changed limit shows up here."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import zlib
 
 import pytest
 
-from docscan import upload_check as uc
-from docscan.upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
+from docscan.pipeline import upload_check as uc
+from docscan.pipeline.upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
 
 from . import fuzz_corpus as fc
 
@@ -120,7 +120,7 @@ def test_the_page_image_of_a_huge_pdf_page_is_drawn_within_the_pixel_cap():
 
     from PIL import Image
 
-    from docscan.api.service import render_page_png
+    from docscan.services.documents import render_page_png
 
     pdf = fc.blank_pdf(1, media=b"[0 0 14400 14400]")  # passes the upload check, 900 MP at 150 DPI
     inspect_upload(pdf, 30)

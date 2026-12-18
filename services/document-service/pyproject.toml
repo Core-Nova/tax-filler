@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 # Scanner adapters per country (CY12): the name is the country code, the value a zero-argument
-# callable returning a docscan.adapters.ScannerAdapter. The core finds them only through this group.
+# callable returning a docscan.pipeline.adapters.ScannerAdapter. The core finds them only through this group.
 [project.entry-points."taxfiller.scanner_adapters"]
 BG = "docscan_bg.adapter:BulgarianScannerAdapter"
 
@@ -83,24 +83,27 @@ max-nested-blocks = 3
 
 [tool.ruff.lint.per-file-ignores]
 # Baseline for the code guidelines: files that already break PLR0913 or PLR1702 (18 violations,
-# 2026-11-16). The list may only shrink; never add a file here.
-"src/docscan/api/db.py" = ["PLR0913"]
+# 2026-11-16; 17 after W11, paths moved with the files). The list may only shrink; never add a file here.
+"src/docscan/repositories/db.py" = ["PLR0913"]
 "src/docscan/api/problems.py" = ["PLR0913"]
-"src/docscan/api/service.py" = ["PLR0913", "PLR1702"]
-"src/docscan/checks.py" = ["PLR1702"]
-"src/docscan/fuzzy.py" = ["PLR1702"]
+"src/docscan/services/documents.py" = ["PLR0913"]
+"src/docscan/pipeline/checks.py" = ["PLR1702"]
+"src/docscan/pipeline/fuzzy.py" = ["PLR1702"]
 "src/docscan_bg/samples.py" = ["PLR0913"]
-"src/docscan/templates.py" = ["PLR0913"]
-"src/docscan/textlayer.py" = ["PLR1702"]
-"src/docscan/worker.py" = ["PLR0913"]
+"src/docscan/pipeline/templates.py" = ["PLR0913"]
+"src/docscan/pipeline/textlayer.py" = ["PLR1702"]
+"src/docscan/events/worker.py" = ["PLR0913"]
 "tests/conftest.py" = ["PLR0913"]
 "tests/service/test_flow.py" = ["PLR0913"]
 "tests/*" = ["PLC0415"]
 "tests/service/*" = ["PLC0415", "E501", "B017"]
 
-# Layers (docs/engineering/code-guidelines.md section 1): api > services > repositories, with
-# `pipeline` as a domain module that none of them may be imported by. Optional layers (in
-# parentheses) do not exist yet; the contracts start to bite after W11 creates the packages.
+# Layers (docs/engineering/code-guidelines.md section 1, W11): api (HTTP controllers, the
+# composition root) > events (consumers: worker, revoked-grant follower) > services (use cases) >
+# repositories | clients (data access | outbound NATS, S3, clamd, JWKS) > schemas | models (contract
+# shapes | domain types). `pipeline` is the scanning engine, a domain module that knows no layer.
+# The feature packages (firm, authz, bankstatement, firmsort, firmretention, saft) keep their own
+# contracts below. config, logs and flags are shared and import no layer.
 # Run: uv run --with import-linter lint-imports
 [tool.importlinter]
 root_packages = ["docscan", "docscan_bg"]
@@ -113,12 +116,27 @@ source_modules = ["docscan"]
 forbidden_modules = ["docscan_bg"]
 
 [[tool.importlinter.contracts]]
-name = "api > services > repositories"
+name = "api > events > services > repositories | clients > schemas | models (W11)"
 type = "layers"
 layers = [
     "docscan.api",
-    "(docscan.services)",
-    "(docscan.repositories)",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories | docscan.clients",
+    "docscan.schemas | docscan.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "shared modules import no layer (W11)"
+type = "forbidden"
+source_modules = ["docscan.config", "docscan.logs", "docscan.flags"]
+forbidden_modules = [
+    "docscan.api",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories",
+    "docscan.clients",
+    "docscan.firm",
 ]
 
 [[tool.importlinter.contracts]]
@@ -173,23 +191,53 @@ layers = [
 name = "the SAF-T roll-out table knows no layer (AF41)"
 type = "forbidden"
 source_modules = ["docscan.saft"]
-forbidden_modules = ["docscan.api", "docscan.firm"]
+forbidden_modules = [
+    "docscan.api",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories",
+    "docscan.clients",
+    "docscan.firm",
+]
 
 [[tool.importlinter.contracts]]
 name = "the sorting rules engine knows no layer (AF12)"
 type = "forbidden"
 source_modules = ["docscan.firmsort"]
-forbidden_modules = ["docscan.api", "docscan.firm"]
+forbidden_modules = [
+    "docscan.api",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories",
+    "docscan.clients",
+    "docscan.firm",
+]
 
 [[tool.importlinter.contracts]]
 name = "the retention rules know no layer (AF11)"
 type = "forbidden"
 source_modules = ["docscan.firmretention"]
-forbidden_modules = ["docscan.api", "docscan.firm"]
+forbidden_modules = [
+    "docscan.api",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories",
+    "docscan.clients",
+    "docscan.firm",
+]
 
 [[tool.importlinter.contracts]]
 name = "pipeline is independent of the layers"
 type = "forbidden"
 source_modules = ["docscan.pipeline"]
-# After W11 add "docscan.services" and "docscan.repositories": forbidden modules must exist.
-forbidden_modules = ["docscan.api"]
+forbidden_modules = [
+    "docscan.api",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories",
+    "docscan.clients",
+    "docscan.schemas",
+    "docscan.models",
+    "docscan.config",
+    "docscan.firm",
+]

@@ -26,7 +26,7 @@ import re
 from datetime import date, time
 from decimal import Decimal, InvalidOperation
 
-from docscan.barcodes import BarcodeField, ParsedBarcode
+from docscan.pipeline.barcodes import BarcodeField, ParsedBarcode
 
 KIND = "fiscal_receipt"
 _DEVICE = re.compile(r"^[A-Z]{2}\d{6}$")

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from docscan.api.auth import Principal
-from docscan.api.service import document_decision, scope_decision
 from docscan.authz import Allow, Deny, fails_closed
+from docscan.models.principal import Principal
+from docscan.services.documents import document_decision, scope_decision
 
 READ = "documents:read"
 DOC = {"owner_id": "tp-a", "taxpayer_id": "tp-a", "workspace_id": "ws-1", "tax_year": 2025}

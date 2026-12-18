@@ -3,7 +3,7 @@
 score = (w_title * title_phrases + w_anchor * anchor_layout + w_form * form_number)
         / sum(active weights)  -  PENALTY * negative_phrases
 Barcode evidence (w4 in SKILL.md) is not used yet (K09 turns barcodes into fields, see
-docscan.barcodes); the weight is simply absent.
+docscan.pipeline.barcodes); the weight is simply absent.
 An answer is accepted only if the best score reaches the template threshold and leads the best
 template of a *different* doc_type by the margin; otherwise the result is ``unknown``.
 """
@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .fuzzy import contains_phrase, find_in_lines, normalise
-from .templates import Template
-from .words import PageWords, Word, group_lines
+from docscan.pipeline.fuzzy import contains_phrase, find_in_lines, normalise
+from docscan.pipeline.templates import Template
+from docscan.pipeline.words import PageWords, Word, group_lines
 
 UNKNOWN = "unknown"
 W_TITLE, W_ANCHOR, W_FORM = 0.55, 0.45, 0.20

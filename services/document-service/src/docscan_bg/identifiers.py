@@ -10,9 +10,9 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from docscan.adapters import Repair
-from docscan.iban import iban_mod97 as _iban_mod97
-from docscan.iban import is_valid_iban, normalise_iban
+from docscan.pipeline.adapters import Repair
+from docscan.pipeline.iban import iban_mod97 as _iban_mod97
+from docscan.pipeline.iban import is_valid_iban, normalise_iban
 
 __all__ = [
     "Repair", "egn_birth_date", "egn_check_digit", "is_bulgarian_iban", "is_valid_egn",

@@ -7,8 +7,8 @@ import unicodedata
 
 import pdfplumber
 
-from .adapters import current_adapter
-from .words import PageWords, Word
+from docscan.pipeline.adapters import current_adapter
+from docscan.pipeline.words import PageWords, Word
 
 MIN_WORDS = 15
 MAX_GARBLED_RATIO = 0.05  # share of words with replacement chars or unmapped glyph ids

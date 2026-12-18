@@ -8,9 +8,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from docscan.api.auth import Principal
 from docscan.api.principal import authenticate
-from docscan.api.problems import not_found
+from docscan.models.principal import Principal
+from docscan.schemas.problems import not_found
 
 from .statement import StatementService
 

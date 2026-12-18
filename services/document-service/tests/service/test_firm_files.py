@@ -11,9 +11,9 @@ import httpx
 import psycopg
 import pytest
 
+from docscan.clients.malware import MalwareGate, Verdict
 from docscan.firm.config import build_access_follower
 from docscan.flags import FIRM_FILES, MALWARE_SCAN, FlagRule
-from docscan.malware import MalwareGate, Verdict
 
 from .conftest import auth
 

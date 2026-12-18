@@ -8,8 +8,8 @@ from decimal import Decimal
 
 import pytest
 
-from docscan import brokercsv as bc
-from docscan.brokercsv import BrokerCsvError, isin_checksum_ok, parse_broker_csv
+from docscan.pipeline import brokercsv as bc
+from docscan.pipeline.brokercsv import BrokerCsvError, isin_checksum_ok, parse_broker_csv
 
 HEADER = "trade_date,instrument,asset_kind,currency,proceeds,cost"
 GOOD = "2025-03-14,Example Corp,shares,EUR,1200.50,1000"

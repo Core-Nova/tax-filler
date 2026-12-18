@@ -9,9 +9,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from docscan.adapters import IdentifierRule, Repair
-from docscan.barcodes import ParsedBarcode
-from docscan.numbers import parse_amount
+from docscan.pipeline.adapters import IdentifierRule, Repair
+from docscan.pipeline.barcodes import ParsedBarcode
+from docscan.pipeline.numbers import parse_amount
 
 from . import identifiers as ids
 from . import text

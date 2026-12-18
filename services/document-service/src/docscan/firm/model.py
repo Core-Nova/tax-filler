@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from docscan.records import Move, StateMachine
+from docscan.schemas.records import Move, StateMachine
 
 KINDS = (
     "sales_invoices",

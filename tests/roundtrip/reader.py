@@ -7,8 +7,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from docscan.pipeline import ScanResult, render_pdf_pages, scan
-from docscan.templates import Template
+from docscan.pipeline.engine import ScanResult, render_pdf_pages, scan
+from docscan.pipeline.templates import Template
 
 # the pages that carry the template's fields: Part IV and the appendices come first
 SCANNED_PAGES = 5

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from docscan.api.auth import Principal
-from docscan.api.revoked import RevokedGrantCache
-from docscan.api.service import scope_decision
 from docscan.authz import Allow, Deny
+from docscan.models.principal import Principal
+from docscan.repositories.revoked_grants import RevokedGrantCache
+from docscan.services.documents import scope_decision
 
 START = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 

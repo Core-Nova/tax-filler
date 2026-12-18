@@ -9,9 +9,9 @@ import dataclasses
 import pytest
 from nats.aio.msg import Msg
 
-from docscan.api.db import FINAL_STATUSES
-from docscan.sandbox import ScanSandbox
-from docscan.worker import Worker
+from docscan.events.worker import Worker
+from docscan.pipeline.sandbox import ScanSandbox
+from docscan.repositories.db import FINAL_STATUSES
 
 from ..conftest import FIXTURES
 from ..test_sandbox import pid_alive, wait_dead

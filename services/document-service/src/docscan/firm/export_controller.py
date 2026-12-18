@@ -10,9 +10,9 @@ from anyio import to_thread
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
-from docscan.api.auth import Principal
 from docscan.api.principal import authenticate
-from docscan.api.problems import ProblemError, not_found
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, not_found
 
 from .export import ClientExportService
 

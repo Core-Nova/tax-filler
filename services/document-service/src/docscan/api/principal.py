@@ -6,9 +6,10 @@ from collections.abc import Callable
 
 from fastapi import Request
 
-from .auth import InvalidTokenError, Principal
-from .logs import actor_var
-from .problems import ProblemError, unauthenticated
+from docscan.clients.tokens import InvalidTokenError
+from docscan.logs import actor_var
+from docscan.models.principal import Principal
+from docscan.schemas.problems import ProblemError, unauthenticated
 
 
 def bearer(request: Request) -> Principal:

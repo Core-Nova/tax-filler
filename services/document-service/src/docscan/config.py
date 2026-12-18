@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
-from docscan.adapters import configured_country
 from docscan.authz.record import DecisionSampling
+from docscan.pipeline.adapters import configured_country
 
 MB = 1024 * 1024
 
@@ -99,7 +99,7 @@ class Settings:
     client_export_link_ttl: int = 900
     client_export_collect_minutes: int = 60
     client_export_part_max_bytes: int = 25 * MB
-    # K24: every scan runs in a child process (docscan.sandbox). Wall-clock limit for one file (a
+    # K24: every scan runs in a child process (pipeline.sandbox). Wall-clock limit for one file (a
     # 30-page scan: 36 to 50 s on 1 to 12 CPUs, 202 s on 0.2 CPU; the worker keeps the job alive
     # meanwhile, so the queue's ack wait and the sweeper's age do not limit it), address-space limit
     # in MB (Linux only, 0 = none), scans one child serves before it is replaced, and

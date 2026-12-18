@@ -1,6 +1,6 @@
 """Access-token claim parsing: roles are checked against the generated catalogue."""
 
-from docscan.api.auth import to_principal
+from docscan.models.principal import to_principal
 
 
 def test_roles_keep_only_catalogue_names():

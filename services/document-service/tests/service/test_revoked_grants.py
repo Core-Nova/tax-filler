@@ -8,7 +8,7 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from docscan.api.revoked import RevokedGrantFollower
+from docscan.events.revoked import RevokedGrantFollower
 
 from .conftest import auth, upload
 

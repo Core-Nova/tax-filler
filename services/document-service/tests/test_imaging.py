@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from docscan import imaging
+from docscan.pipeline import imaging
 from docscan_bg.samples import (
     blur,
     make_document,

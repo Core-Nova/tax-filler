@@ -7,7 +7,7 @@ import uuid
 import psycopg
 import pytest
 
-from docscan.api.config import Settings
+from docscan.config import Settings
 from docscan.migrations.runner import upgrade
 
 LEGACY_V1 = """

@@ -9,10 +9,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from docscan.api.auth import Principal
 from docscan.api.principal import authenticate
-from docscan.api.problems import not_found
-from docscan.records import etag
+from docscan.models.principal import Principal
+from docscan.schemas.problems import not_found
+from docscan.schemas.records import etag
 
 from .store import StoreService
 

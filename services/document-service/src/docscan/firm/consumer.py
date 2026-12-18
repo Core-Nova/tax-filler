@@ -11,9 +11,9 @@ from typing import Any
 from anyio import to_thread
 from nats.errors import TimeoutError as NatsTimeout
 
-from docscan.api.bus import Bus
-from docscan.api.config import Settings
-from docscan.api.logs import ctx
+from docscan.clients.bus import Bus
+from docscan.config import Settings
+from docscan.logs import ctx
 
 from .access import AccessFollower
 

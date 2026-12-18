@@ -17,14 +17,14 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 from PIL import Image
 
-from .content_check import (
+from docscan.pipeline.content_check import (
     ACTIVE,
     check_pdf_syntax,
     check_polyglot,
     is_object_stream,
     refuse_active_names,
 )
-from .upload_errors import UploadRejected
+from docscan.pipeline.upload_errors import UploadRejected
 
 __all__ = ["UploadRejected", "inspect_upload", "limit_decoders", "render_scale", "sniff_kind"]
 

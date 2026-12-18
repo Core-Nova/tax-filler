@@ -11,10 +11,10 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from docscan.api.datakeys import DataKeyError, build_taxpayer_keys
-from docscan.api.envelope import DATA_KEY_ID, is_sealed_object, object_data, open_object
 from docscan.flags import TAXPAYER_KEYS, FlagRule
-from docscan.retention import cleanup_export_copies
+from docscan.models.envelope import DATA_KEY_ID, is_sealed_object, object_data, open_object
+from docscan.services.datakeys import DataKeyError, build_taxpayer_keys
+from docscan.services.retention import cleanup_export_copies
 
 from .conftest import MIME, auth, upload
 from .test_flow import run_worker

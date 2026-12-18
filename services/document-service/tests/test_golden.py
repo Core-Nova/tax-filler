@@ -2,7 +2,7 @@
 
 import json
 
-from docscan import golden
+from docscan.pipeline import golden
 from docscan_bg.samples import generate_set
 
 
