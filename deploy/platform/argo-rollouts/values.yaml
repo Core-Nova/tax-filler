@@ -1,0 +1,33 @@
+# Argo Rollouts 1.11.0 (Helm chart argo-rollouts 2.44.1), values for scripts/vm-k8s-rollouts.sh (OP05). Chart and version are
+# pinned by SHA-256 in that script and in scripts/vm-rollouts-check.sh; nothing here is applied by Argo CD (platform pieces
+# are installed by a script the owner runs, like Gitea and Kyverno).
+#   helm upgrade --install argo-rollouts <chart 2.44.1> -n argo-rollouts -f deploy/platform/argo-rollouts/values.yaml
+# One node, 15 GB for everything: one controller replica (no leader election needed), no dashboard, no notifications.
+installCRDs: true
+keepCRDs: true # `helm uninstall` keeps the CRDs, so a removal never deletes the Rollouts of prod with them
+clusterInstall: true # the controller watches the namespaces of the environments, a namespaced install would need one per env
+
+controller:
+  replicas: 1
+  priorityClassName: taxfiller-platform
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 192Mi }
+  logging:
+    level: info
+    format: json
+  # Metrics stay off until the monitoring stack is installed (Y12); then set metrics.enabled and
+  # metrics.serviceMonitor.enabled to true and re-run the installer.
+  metrics:
+    enabled: false
+    serviceMonitor:
+      enabled: false
+
+dashboard:
+  enabled: false # `kubectl argo rollouts dashboard` runs on the owner's machine when wanted
+
+notifications:
+  configmap:
+    create: false
+  secret:
+    create: false

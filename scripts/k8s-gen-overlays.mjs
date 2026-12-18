@@ -7,6 +7,12 @@
 // apps overlay pins those images by digest (`name@sha256:...`) through a kustomize `images` block.
 // Without the file the prod output is the same as before. See deploy/k8s/releases/README.md.
 //
+// Canary (OP05, opt-in, off): an environment with `canary: ['bff']` (and `canaryPrometheus: true` for the Prometheus
+// analysis) also gets apps/canary.yaml, see scripts/lib/k8s-canary.mjs and runbook section 11. Without it nothing changes.
+//   node scripts/k8s-gen-overlays.mjs --canary-preview <dir> [--canary-services bff] [--canary-prometheus]
+// writes the prod overlay with the canary switched on into <dir>/deploy/k8s/overlays/prod (outside the repository, for
+// the offline check scripts/vm-rollouts-check.sh); it never touches the committed files.
+//
 // Why a generator: the base manifests name their namespaces and the host in many config values
 // (service URLs, the OIDC issuer, Kong's upstreams). Kustomize cannot rewrite text inside a value,
 // so each overlay carries explicit patches for them; `kubectl kustomize` plus a leftover scan
@@ -14,6 +20,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { canaryServices, canaryYaml, hpaTarget } from './lib/k8s-canary.mjs';
 import { POLICY_FILE, loadCallMap, networkPolicies } from './lib/service-calls.mjs';
 import {
   DEV_CONF,
@@ -153,6 +160,10 @@ export const ENVS = {
     policyMode: 'Enforce',
     quota: { cpu: '4', memory: '8Gi', limitMemory: '22Gi', pods: 50 },
     ha: true,
+    // OP05: services released as a canary by Argo Rollouts (needs the controller: scripts/vm-k8s-rollouts.sh, runbook 11).
+    // Empty = every service is a plain Deployment. Only profiled stateless services are accepted (scripts/lib/k8s-canary.mjs).
+    canary: [],
+    canaryPrometheus: false, // add the Prometheus analysis; only after the monitoring stack (Y12) and BFF metrics exist
     adminAllow: ADMIN_ALLOW,
     // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
     // old one until the owner has copied the data (docs/operations/runbook.md, section 7) and sets `cutover: true`:
@@ -520,7 +531,7 @@ spec:
     )
     .join('---\n');
 
-const hpaYaml = () =>
+const hpaYaml = (env) =>
   scaled
     .map(
       (n) => `apiVersion: autoscaling/v2
@@ -530,7 +541,7 @@ metadata:
   # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
-  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ${n} }
+  scaleTargetRef: { apiVersion: ${hpaTarget(env, n).apiVersion}, kind: ${hpaTarget(env, n).kind}, name: ${n} }
   minReplicas: 2
   maxReplicas: 3
   metrics:
@@ -541,6 +552,7 @@ spec:
     .join('---\n');
 
 const MAIL_CHECK_FILE = 'mail-sandbox-check.yaml';
+const CANARY_FILE = 'canary.yaml';
 
 const secret = (key) =>
   `{ secretKeyRef: { name: mail-check-credentials, key: ${key}, optional: true } }`;
@@ -606,6 +618,7 @@ spec:
 function appsKustomization(env, app, data) {
   const extra = [
     ...(env.ha ? ['pdb.yaml', 'hpa.yaml'] : []),
+    ...(canaryServices(env, names).length ? [CANARY_FILE] : []),
     ...(env.mailCheck ? [MAIL_CHECK_FILE] : []),
   ];
   const files = ['namespace.yaml', 'certificate.yaml', 'quota.yaml', 'limitrange.yaml', ...extra];
@@ -783,7 +796,10 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
   };
   if (env.ha) {
     out['apps/pdb.yaml'] = pdbYaml();
-    out['apps/hpa.yaml'] = hpaYaml();
+    out['apps/hpa.yaml'] = hpaYaml(e);
+  }
+  if (canaryServices(e, names).length) {
+    out[`apps/${CANARY_FILE}`] = `${header(name)}${canaryYaml(e, app, names)}`;
   }
   return out;
 }
@@ -816,7 +832,7 @@ function contractFiles() {
 // namespace: each source in deploy/platform/kyverno/policy-src becomes an Audit policy for the namespaces that only
 // report and a policy named <name>-enforce (Deny) for the namespaces of the environments with `policyMode: 'Enforce'`.
 // A source with the marker "# @@AUDIT_ONLY@@" (image signatures) stays Audit for all of them. local-vm (namespaces
-// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02) and renovate (OP06) are platform pieces we own: they only report.
+// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02), renovate (OP06) and argo-rollouts (OP05) are platform pieces we own: they only report.
 // Output: deploy/platform/kyverno/policies (generated, do not edit).
 const KYVERNO_DIR = 'deploy/platform/kyverno';
 const KYVERNO_EXTRA_AUDIT = [
@@ -828,6 +844,7 @@ const KYVERNO_EXTRA_AUDIT = [
   'cnpg-system',
   'uptime-kuma',
   'renovate',
+  'argo-rollouts', // OP05
 ];
 
 const envNamespaces = (n) => [`taxfiller-${n}`, `taxfiller-${n}-data`];
@@ -894,7 +911,38 @@ function kyvernoFiles() {
   return out;
 }
 
+/** The value after `flag` in `argv`, or undefined. */
+const argAfter = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
+
+/** The prod environment with the canary switched on by the command line of --canary-preview, or null without that flag. */
+export function canaryPreviewEnv(argv, base = ENVS.prod) {
+  if (!argv.includes('--canary-preview')) return null;
+  const list = (argAfter(argv, '--canary-services') ?? 'bff').split(',').filter(Boolean);
+  return { ...base, canary: list, canaryPrometheus: argv.includes('--canary-prometheus') };
+}
+
+/** Writes the prod overlay with canary into `dir` (never inside the repository); returns the files written. */
+function writeCanaryPreview(dir, env) {
+  const out = path.resolve(dir);
+  if (out === root || out.startsWith(root + path.sep)) {
+    throw new Error('--canary-preview needs a folder outside the repository');
+  }
+  const written = Object.entries(files('prod', env, loadReleaseDigests()));
+  for (const [rel, content] of written) {
+    const file = path.join(out, 'deploy/k8s/overlays/prod', rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+  return written.length;
+}
+
 function main() {
+  const previewEnv = canaryPreviewEnv(process.argv);
+  if (previewEnv) {
+    const dir = argAfter(process.argv, '--canary-preview');
+    console.log(`canary preview: ${writeCanaryPreview(dir, previewEnv)} files in ${dir}`);
+    return;
+  }
   const releases = loadReleaseDigests();
   let stale = 0;
   for (const [name, env] of Object.entries(ENVS)) {

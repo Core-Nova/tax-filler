@@ -19,6 +19,7 @@ deploy/platform/priorityclasses   cluster-wide priorities (applied by script, no
 deploy/platform/monitoring    Prometheus, Grafana (grafana.taxfiller.localhost), monitors, alerts, dashboards (Y12): written and checked offline, NOT installed; Loki, Alloy and Tempo values (Y13, OP04)
 deploy/platform/uptime-kuma  Uptime Kuma: uptime checks, public status page https://status.taxfiller.localhost (OP02): written and checked offline, NOT installed (`scripts/vm-k8s-uptime.sh`)
 deploy/platform/renovate     self-hosted Renovate, weekly CronJob against the local Gitea (OP06); rules in the root renovate.json: written and checked offline, NOT installed (`scripts/vm-k8s-renovate.sh`)
+deploy/platform/argo-rollouts  Argo Rollouts controller (OP05): canary releases with automatic rollback for a service listed in an environment's `canary` set (empty everywhere): written and checked offline, NOT installed (`scripts/vm-k8s-rollouts.sh`)
 deploy/platform/cnpg          CloudNativePG for prod (Y09): operator and plugin values, monitoring, restore template; the cluster itself is base/data-cnpg: written and checked offline, NOT installed
 Restore rehearsal and PITR test (Y10, no cluster needed): `pnpm restore:rehearse`, see docs/operations/backup-restore.md
 
@@ -77,7 +78,7 @@ stores answer. Data Applications never prune.
   `deploy/argocd/admin.env` (copied from the Secret `argocd/argocd-initial-admin-secret`).
 - Applications: `taxfiller-<env>-apps` and `taxfiller-<env>-data`. The project `taxfiller` may only
   touch the six `taxfiller-*` namespaces and the Namespace kind; Secrets are blacklisted (outside git).
-- `replicas` are ignored in the diff, so `pnpm k8s:park` and the prod HPA are not reverted by selfHeal.
+- `replicas` are ignored in the diff (Deployments, StatefulSets and, for canaries, Rollouts), so `pnpm k8s:park` and the prod HPA are not reverted by selfHeal.
 - Dev: sync by hand in the UI or `kubectl -n argocd patch app taxfiller-dev-data ...`; run
   `scripts/vm-k8s-env-secrets.sh dev` first. A failed sync of a revision is not retried until the
   next commit (or a hard refresh: annotate the Application `argocd.argoproj.io/refresh=hard`).

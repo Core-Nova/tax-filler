@@ -21,7 +21,7 @@ spec:
   matchConstraints:
     namespaceSelector:
       matchExpressions:
-        - { key: kubernetes.io/metadata.name, operator: In, values: [taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate] }
+        - { key: kubernetes.io/metadata.name, operator: In, values: [taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, argo-rollouts] }
     resourceRules:
       - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
   variables:
@@ -34,7 +34,7 @@ spec:
         'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
         'registry.k8s.io/kube-state-metrics/kube-state-metrics:', 'ghcr.io/cloudnative-pg/',
         'docker.io/grafana/loki:', 'docker.io/grafana/alloy:', 'docker.io/grafana/tempo:',
-        'docker.io/louislam/uptime-kuma:', 'ghcr.io/renovatebot/renovate:']
+        'docker.io/louislam/uptime-kuma:', 'ghcr.io/renovatebot/renovate:', 'quay.io/argoproj/argo-rollouts:']
     - name: foreign
       expression: 'variables.containers.filter(c, !variables.allowed.exists(p, c.image.startsWith(p)))'
   validations:
@@ -79,7 +79,7 @@ spec:
         'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
         'registry.k8s.io/kube-state-metrics/kube-state-metrics:', 'ghcr.io/cloudnative-pg/',
         'docker.io/grafana/loki:', 'docker.io/grafana/alloy:', 'docker.io/grafana/tempo:',
-        'docker.io/louislam/uptime-kuma:', 'ghcr.io/renovatebot/renovate:']
+        'docker.io/louislam/uptime-kuma:', 'ghcr.io/renovatebot/renovate:', 'quay.io/argoproj/argo-rollouts:']
     - name: foreign
       expression: 'variables.containers.filter(c, !variables.allowed.exists(p, c.image.startsWith(p)))'
   validations:

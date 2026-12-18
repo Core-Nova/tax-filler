@@ -1,0 +1,7 @@
+# Our own manifests for Argo Rollouts (OP05): the namespace. The controller and its CRDs come from the pinned Helm chart
+# (scripts/vm-k8s-rollouts.sh). The per-service Rollouts, Services and AnalysisTemplates are GENERATED into
+# deploy/k8s/overlays/<env>/apps/canary.yaml by scripts/k8s-gen-overlays.mjs when an environment lists a service in `canary`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml

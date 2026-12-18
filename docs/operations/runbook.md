@@ -87,6 +87,9 @@ Environments: `local-vm` (namespaces `taxfiller`, `taxfiller-data`, host `taxfil
    and, if pods are not Ready, `pnpm vm vm-k8s-diag.sh` (state, events and logs of pods that are not Ready). Whether k3s
    and the registry container (`localhost:5000`) always come back by themselves after a reboot is **unverified**.
 
+6. Owner-run installs of platform pieces (none runs by itself): `vm-k8s-uptime.sh` (6.5), `vm-k8s-renovate.sh` (6.6), `vm-k8s-cnpg.sh`
+   (7.2), and `vm-k8s-rollouts.sh` for canary releases with automatic rollback (OP05, section 11; off by default).
+
 ### 1.3 Check health
 
 ```powershell
@@ -1217,3 +1220,130 @@ date: plain PostgreSQL StatefulSet `postgres` (no CloudNativePG), Prometheus not
 After a drill: `pnpm k8s:smoke` (or `pnpm e2e` against the environment) must pass, and `kubectl -n <ns> get pods` must show no pod in
 `CrashLoopBackOff`. Unverified until run: that the services reconnect to a restarted database and to NATS without a restart of their
 own, and how long the ingress keeps sending requests to a terminating pod (the pod drill measures exactly that).
+
+## 11. Canary releases (OP05)
+
+[deploy/platform/argo-rollouts/README.md](../../deploy/platform/argo-rollouts/README.md) has the design. **Written and validated
+offline; not installed, and off for every environment** (no committed overlay lists a service in `canary`; prod is unchanged).
+A canary replaces the all-at-once rolling update of one service by steps (25 %, 50 %, 100 %) with a health analysis between them; a
+failed analysis aborts the release and the service goes back to the stable version without anyone acting. One service is
+prepared: the BFF in prod (2 to 3 replicas), because it is stateless and the first service whose bad release a person would notice.
+
+### 11.1 Install the controller (owner, once)
+
+```powershell
+pnpm k8s:mem                              # the controller asks for 64 Mi (limit 192 Mi)
+pnpm vm vm-rollouts-check.sh              # offline: helm template, kubeconform, canary render, Kyverno CLI
+pnpm vm vm-k8s-rollouts.sh --plugin       # chart 2.44.1 (SHA-256 checked), CRDs, kubectl plugin v1.11.0 (SHA-256 checked)
+```
+
+The CRDs must exist before a commit that enables a canary reaches Argo CD, or the sync of `taxfiller-prod-apps` fails on the
+unknown kind `Rollout`. The controller is a platform piece (not managed by Argo CD), like Kyverno and Gitea. The plugin runs in
+the VM: `wsl -d Ubuntu-24.04 -- kubectl argo rollouts ...`.
+
+### 11.2 Enable it for a service
+
+1. In `scripts/k8s-gen-overlays.mjs` set `canary: ['bff']` in `ENVS.prod` (and `canaryPrometheus: true` only after 11.7). Only services with
+   a profile in `scripts/lib/k8s-canary.mjs` are accepted; anything else, a duplicate, or an environment without `ha` and 2
+   replicas is refused by `pnpm k8s:gen`.
+2. `pnpm k8s:gen`, `pnpm k8s:render`; the diff is `apps/canary.yaml`, its line in `apps/kustomization.yaml` and the `scaleTargetRef` of
+   that service in `apps/hpa.yaml`. Look at it before committing. Preview without touching the repository:
+   `node scripts/k8s-gen-overlays.mjs --canary-preview <folder outside the repo>`.
+3. Commit; sync with the owner's go-ahead (2.3). **First sync = adoption**, not a canary: the Rollout creates its own ReplicaSet from
+   the Deployment's template and brings it to full size, then (`scaleDown: onsuccess`) the Deployment goes to 0. For a short time
+   both run, so twice the pods of that service exist (a BFF pod asks 128 Mi; check the namespace quota with `pnpm k8s:mem` first).
+   Do it outside business hours and watch it (11.3).
+4. From then on a release is unchanged for the person releasing: change the image digest in `deploy/k8s/releases/prod.json`
+   (3.1 and `deploy/k8s/releases/README.md`), commit, sync. The changed pod template of the Deployment starts the canary.
+
+### 11.3 Watch a rollout
+
+```powershell
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts get rollout bff -n taxfiller-prod --watch    # steps, weights, ReplicaSets, AnalysisRuns
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts list rollouts -n taxfiller-prod
+wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-prod get analysisrun            # one per analysis step; Successful, Failed, Error
+wsl -d Ubuntu-24.04 -- kubectl -n argocd get application taxfiller-prod-apps
+```
+
+A normal release takes about 7 minutes: 25 % for 2 minutes, an analysis of about 2 minutes (8 probes 15 s apart), 50 % for 2
+minutes, a second analysis, then 100 %. In Argo CD the Application shows `Progressing` or `Suspended` while the Rollout is paused
+or analysing and `Healthy` at the end; the sync operation can stay `Running` that long (the later sync waves wait for the Rollout).
+Weights are replica-based: the BFF is called by Kong through the Service `bff`, which selects stable and canary pods alike, so with
+2 or 3 replicas "25 %" is one pod (about a third to a half of the requests). The analysis probes `bff-canary`, which sees canary
+pods only.
+
+### 11.4 Automatic rollback
+
+An analysis step fails when a probe of `/api/v1/health` does not answer `status: UP` twice, or a probe gets a non-2xx answer or
+a timeout twice in a row (`failureLimit: 1`, `consecutiveErrorLimit: 2` in the template `bff-canary-probe`). Then the Rollout is
+**aborted**: its canary weight goes back to 0, the stable ReplicaSet keeps all the traffic, the canary pods are scaled down, and the Rollout shows `Degraded` (message: the failed AnalysisRun). A pod that never becomes ready aborts the same way after
+`progressDeadlineSeconds` (10 minutes). Persons keep being served by the stable version during all of it, because the stable pods
+were never removed (`maxUnavailable: 0`).
+
+What an abort does **not** do: it does not change git. The Deployment template in git still names the bad image, so Argo CD keeps
+the Rollout `Degraded` and the next sync would try it again. Fix it in git: revert the release (3.1 step 1: the previous digest in
+`releases/prod.json`). The Rollout sees the template return to the stable hash and becomes `Healthy` without another canary.
+
+### 11.5 Manual control
+
+```powershell
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts promote bff -n taxfiller-prod          # skip the current pause, go to the next step
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts promote bff -n taxfiller-prod --full   # skip all steps and analyses: only for a fix you trust
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts abort bff -n taxfiller-prod            # stop now, traffic back to stable (same as a failed analysis)
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts retry rollout bff -n taxfiller-prod    # run an aborted release again from step 1
+wsl -d Ubuntu-24.04 -- kubectl argo rollouts restart bff -n taxfiller-prod          # new pods of the same image, as a canary
+```
+
+Manual `abort` is also the answer to "this release looks wrong although the probes pass": watch the logs and Grafana during the pauses
+(6.2, 6.4). Retrying a release that aborted on a real defect only repeats the abort.
+
+### 11.6 Switch it off for a service
+
+Removing a service from `canary` deletes the Rollout, and with `scaleDown: onsuccess` the Deployment is still at **0 replicas**; Argo
+CD ignores `/spec/replicas`, so it will not bring it back. In this order: (1) `kubectl -n taxfiller-prod scale deployment bff --replicas=2`
+(the old pods start next to the Rollout's, same Service); (2) remove the name from `canary`, `pnpm k8s:gen`, `pnpm k8s:render`, commit,
+sync: the Rollout and the canary Services and templates are pruned, the HPA targets the Deployment again; (3) check
+`kubectl -n taxfiller-prod get deploy,pods -l app=bff`. Whether the controller scales a Deployment down again while a
+Rollout still exists is **unverified**; if it does, scale after step 2.
+
+### 11.7 Prometheus analysis (target, not working yet)
+
+`canaryPrometheus: true` adds `bff-canary-prometheus` to both analysis steps: success rate at least 0.99 and p95 latency at most
+0.5 s of the canary pods over 2 minutes, from `http://monitoring-prometheus.monitoring.svc:9090`. It needs the monitoring stack
+(Y12, 6.2) installed **and** a `/metrics` endpoint of the BFF with the names `http_server_requests_seconds_count` and
+`_bucket` and a `status` label (the ServiceMonitor `taxfiller-bff` already waits for it). Until both exist the queries return no
+series, which the conditions treat as a pass: do not switch it on before then, the probe template is the only real gate.
+
+### 11.8 Interaction with the rest, and limits
+
+- **`pnpm k8s:park` / `k8s:unpark`** act on Deployments and StatefulSets only. The Deployment of a canaried service is at 0 already
+  (skipped, nothing recorded), so parking prod leaves the Rollout's pods running; scale them by hand
+  (`kubectl -n taxfiller-prod scale rollout bff --replicas=0`, and back to 2 after unparking; **unverified** that the HPA leaves it
+  alone at 0, as it does for Deployments). Parking is not meant for prod.
+- **Zero-downtime test (Y15, `pnpm rollout:test taxfiller-prod`)** restarts Deployments with `kubectl rollout restart`; the driver
+  skips a Deployment at 0 replicas, so the BFF is **not** exercised. To test it, run the walk and restart the Rollout meanwhile:
+  `ROLLOUT_ONLY="client" pnpm rollout:test taxfiller-prod` with `kubectl argo rollouts restart bff -n taxfiller-prod` started a minute
+  later (the driver and `docs/testing/zero-downtime.md` are not changed by OP05). A canary must show no failed request: the
+  stable pods stay until the end, `preStop` sleep and `maxUnavailable: 0` still apply.
+- **Stateful services and database migrations.** Two versions of a canaried service run at the same time, against the same
+  database, Redis and NATS. Do **not** canary a service that owns a database schema (every Kotlin service), a StatefulSet, or whose new version
+  changes what the old one reads. The generator refuses them. For a service with a profile (the BFF: sessions in Redis, no SQL) every
+  release must be readable by the previous one: keep session and cache formats backward compatible for one release, add event
+  fields as optional, and make the API additive (the client checks the build version, so a request from a new client may reach an old
+  pod). Migrations of other services follow the expand and contract rule of 3.4: the expand step (new nullable column or table, old
+  code still works) ships a release earlier, the contract step (drop, rename, make mandatory) a release after nothing old runs.
+- **NetworkPolicy**: the namespace denies ingress; `allow-rollouts-analysis-to-bff` admits the controller's probes. A canary service
+  added later needs its own profile and policy (the generator emits both from the profile).
+- **PodDisruptionBudget** `minAvailable: 1` stays and counts stable and canary pods together; the generator test and
+  `vm-rollouts-check.sh` fail if it stops selecting the Rollout's pods or leaves no pod to remove.
+- **Limits**: replica weights are coarse with 2 to 3 replicas (no ingress or mesh traffic split); one analysis metric source works
+  today (the probes); no notification on an abort (the controller's notifications are off): look at `get rollout` or the
+  `Degraded` Application; a canary release takes about 7 minutes, an emergency fix may use `promote --full`.
+
+### 11.9 Unverified until the first live rollout
+
+Check these on the first canary, outside business hours, and write the result here: the adoption (11.2 step 3) leaves the BFF
+serving; the `web` provider reads `status` from the health JSON (`jsonPath`) and compares it with `UP`; the stable and canary
+Services get their selectors and Argo CD does not report them out of sync (otherwise add `ignoreDifferences` on `/spec/selector` for
+`bff-stable` and `bff-canary` in the ApplicationSet); a deliberately broken release (an image that fails its readiness probe, or one
+whose `/api/v1/health` answers 503) is aborted and prod keeps answering; how Argo CD shows the Application while paused; 11.6.

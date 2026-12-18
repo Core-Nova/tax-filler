@@ -27,7 +27,7 @@ spec:
   matchConstraints:
     namespaceSelector:
       matchExpressions:
-        - { key: kubernetes.io/metadata.name, operator: In, values: [taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, taxfiller-staging, taxfiller-staging-data, taxfiller-prod, taxfiller-prod-data] }
+        - { key: kubernetes.io/metadata.name, operator: In, values: [taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, argo-rollouts, taxfiller-staging, taxfiller-staging-data, taxfiller-prod, taxfiller-prod-data] }
     resourceRules:
       - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
   matchImageReferences:

@@ -6,7 +6,8 @@
 # services retry until the databases answer.
 # dev is manual (sync = false) to save memory; staging is automatic but parked at 0 replicas
 # (pnpm k8s:park staging). replicas are ignored in the diff so parking and the prod HPA are not
-# reverted by selfHeal.
+# reverted by selfHeal. The Rollout stable/canary Services carry no selector in git: Argo Rollouts sets it and Argo CD does not
+# treat a field it does not manage as drift (runbook section 11 has the fallback if it does).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -53,6 +54,10 @@ spec:
       ignoreDifferences:
         - { group: apps, kind: Deployment, jsonPointers: [/spec/replicas] }
         - { group: apps, kind: StatefulSet, jsonPointers: [/spec/replicas] }
+        # OP05 (canary releases, off by default): the HPA scales the Rollout, and Argo Rollouts scales the referenced
+        # Deployment to 0 when the Rollout is healthy (workloadRef scaleDown); neither may be reverted by selfHeal. Harmless
+        # while no Rollout exists. The Rollout kinds have built-in health checks in Argo CD (Paused shows as Suspended).
+        - { group: argoproj.io, kind: Rollout, jsonPointers: [/spec/replicas] }
   templatePatch: |
     {{- if eq .auto "true" }}
     spec:
