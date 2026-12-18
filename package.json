@@ -55,6 +55,8 @@
     "lint:python": "node scripts/run.mjs python-lint && node scripts/run.mjs python-shape",
     "test": "pnpm test:ts && pnpm test:kotlin && pnpm test:python",
     "e2e": "pnpm --filter @taxfiller/e2e test",
+    "load": "k6 run --summary-export perf/results/last-summary.json perf/peak.js",
+    "load:peak": "k6 run -e LOAD_PROFILE=peak --summary-export perf/results/last-summary.json perf/peak.js",
     "rollout:test": "pnpm --filter @taxfiller/e2e rollout",
     "check:secrets": "node scripts/check-secrets.mjs",
     "flags:check": "node --test scripts/check-flags.test.mjs && node scripts/check-flags.mjs",

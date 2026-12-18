@@ -1,0 +1,43 @@
+/* global __ENV */
+// Everything the script reads from the environment, in one place. No secret is stored: the test
+// accounts are created by setup() through the public register route, with the e2e password.
+
+export const BASE = (__ENV.LOAD_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
+export const MAILPIT = (__ENV.LOAD_MAILPIT_URL || 'http://localhost:8025').replace(/\/+$/, '');
+export const PROFILE = __ENV.LOAD_PROFILE || 'smoke';
+// Same throw-away password as packages/e2e (fixtures.ts); only ever used for accounts made by this run.
+export const PASSWORD = __ENV.LOAD_PASSWORD || 'correct horse battery';
+// Accounts made in setup(). The BFF allows 30 registrations per 5 minutes per address, so keep it under that.
+export const POOL_SIZE = Number(__ENV.LOAD_POOL || 12);
+
+/**
+ * Ramp stages are a fraction of the journey rates, which are journeys started per second at the top of the
+ * profile (see README "Model"). `peak` is the assumed end-of-March load scaled down to 1/10 for one developer machine;
+ * `smoke` is a short low-rate check that the script and the stack work.
+ */
+const PROFILES = {
+  smoke: {
+    ramp: [
+      { duration: '20s', fraction: 0.5 },
+      { duration: '60s', fraction: 1 },
+      { duration: '20s', fraction: 0 },
+    ],
+    // Journeys per second at the top of the ramp, by journey.
+    rate: { signin: 0.4, questionnaire: 1, upload: 0.4, review: 0.4 },
+  },
+  peak: {
+    ramp: [
+      { duration: '2m', fraction: 0.2 },
+      { duration: '3m', fraction: 1 },
+      { duration: '10m', fraction: 1 },
+      { duration: '1m', fraction: 0 },
+    ],
+    rate: { signin: 0.1, questionnaire: 0.5, upload: 0.2, review: 0.2 },
+  },
+};
+
+export function profile() {
+  const p = PROFILES[PROFILE];
+  if (!p) throw new Error(`LOAD_PROFILE must be one of ${Object.keys(PROFILES).join(', ')}`);
+  return p;
+}
