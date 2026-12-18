@@ -1,0 +1,48 @@
+package bg.taxfiller.audit
+
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+
+/** Y12: `/actuator/prometheus` from libs/web, without a token, tagged with the service, ids never in a tag. */
+@SpringBootTest(properties = ["taxfiller.audit.nats.enabled=false", "taxfiller.audit.jobs.enabled=false"])
+@AutoConfigureObservability(tracing = false)
+@AutoConfigureMockMvc
+@Import(TestBeans::class)
+class MetricsEndpointTest {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
+    }
+
+    @Autowired lateinit var mvc: MockMvc
+
+    @Test
+    fun `the scrape answers without a token and holds no id`() {
+        val subject = someone()
+        mvc.get("/v1/audit/subjects/$subject/records")
+        mvc.get("/version").andExpect { status { isOk() } }
+        val body =
+            mvc
+                .get("/actuator/prometheus")
+                .andExpect {
+                    status { isOk() }
+                    content { contentTypeCompatibleWith("text/plain") }
+                }.andReturn()
+                .response.contentAsString
+        assertTrue(Regex("""jvm_memory_used_bytes\{[^}]*service="audit-service"""").containsMatchIn(body))
+        assertTrue(Regex("""http_server_requests_seconds_count\{[^}]*uri="/version"""").containsMatchIn(body))
+        assertTrue(body.contains("le=\"1.5\""), "SLO buckets for the latency alert")
+        assertFalse(body.contains(subject), "no id in any tag")
+    }
+}

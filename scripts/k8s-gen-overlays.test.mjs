@@ -54,6 +54,34 @@ test('an unknown service or a tag instead of a digest is refused', () => {
   }
 });
 
+test('Y12: Prometheus may scrape each Spring service on its own port only, and the committed policies are current', async () => {
+  const { SCRAPE_POLICY_FILE, metricsScrapePolicy, springScrapeTargets } =
+    await import('./k8s-gen-overlays.mjs');
+  const { loadCallMap } = await import('./lib/service-calls.mjs');
+  const { readFileSync } = await import('node:fs');
+  const apps = springScrapeTargets();
+  assert.ok(apps.includes('tax-engine') && apps.includes('billing-service') && apps.length >= 13);
+  assert.ok(!apps.includes('bff') && !apps.includes('document-service'));
+  const services = loadCallMap().services;
+  const yaml = metricsScrapePolicy(apps, services);
+  assert.equal(readFileSync(join(import.meta.dirname, '..', SCRAPE_POLICY_FILE), 'utf8'), yaml);
+  const docs = yaml.split('\n---\n').slice(1);
+  assert.equal(docs.length, apps.length);
+  for (const [i, app] of apps.entries()) {
+    assert.match(docs[i], new RegExp(`matchLabels: \\{ app: ${app} \\}`));
+    assert.match(
+      docs[i],
+      /kubernetes\.io\/metadata\.name: monitoring \} \}\n {10}podSelector: \{ matchLabels: \{ app\.kubernetes\.io\/name: prometheus/,
+    );
+    assert.match(
+      docs[i],
+      new RegExp(`port: ${services[app].port} \\}\\n$|port: ${services[app].port} \\}$`),
+    );
+    assert.equal(docs[i].match(/port: \d+/g).length, 1, `${app}: one port`);
+  }
+  assert.throws(() => metricsScrapePolicy(['no-such-service'], services), /no port/);
+});
+
 test('every scanner country has its worker manifest, image stage and build entry (CY14)', () => {
   assert.deepEqual(checkScanWorkers(), []);
   assert.deepEqual(SCAN_COUNTRIES, ['BG']);
@@ -104,7 +132,7 @@ test('a policy source becomes an Audit copy and a Deny copy for the enforced nam
   assert.match(audit, /validationActions: \[Audit\]/);
   assert.match(
     audit,
-    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, argo-rollouts\]/,
+    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, argo-rollouts, glitchtip\]/,
   );
   assert.match(enforce, /name: tf-example-enforce\n/);
   assert.match(enforce, /validationActions: \[Deny\]/);
@@ -133,4 +161,19 @@ test('U14: only staging carries the mail sandbox CronJob, and it is suspended', 
   assert.match(y, /suspend: true/);
   assert.match(y, /concurrencyPolicy: Forbid/);
   assert.doesNotMatch(y, /value: /); // no literal values: every setting comes from the optional Secret
+});
+
+test('OP01: the BFF gets the GlitchTip DSN only from an optional Secret key, and no environment turns it on yet', async () => {
+  const { ENVS, ERROR_TRACKING_KEY, errorTrackingPatch, files } =
+    await import('./k8s-gen-overlays.mjs');
+  for (const [n, env] of Object.entries(ENVS)) {
+    assert.equal(errorTrackingPatch(env), '', `${n} must not report errors yet`);
+    assert.doesNotMatch(files(n, env)['apps/kustomization.yaml'], /ERROR_TRACKING/);
+  }
+  const patch = errorTrackingPatch({ ...ENVS.prod, errorTracking: true });
+  assert.match(patch, /target: \{ kind: Deployment, name: bff \}/);
+  assert.match(patch, /"name": "ERROR_TRACKING_DSN"/);
+  assert.match(patch, new RegExp(`"key": "${ERROR_TRACKING_KEY}"`));
+  assert.match(patch, /"optional": true/);
+  assert.doesNotMatch(patch, /"value": "http/); // never a literal DSN
 });

@@ -1,1 +1,2 @@
-org.springframework.boot.env.EnvironmentPostProcessor=bg.taxfiller.web.tracing.TracingEnvironment
+org.springframework.boot.env.EnvironmentPostProcessor=bg.taxfiller.web.tracing.TracingEnvironment,\
+  bg.taxfiller.web.metrics.MetricsEnvironment

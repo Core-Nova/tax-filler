@@ -2,10 +2,14 @@
 # exist (an environment that is parked, a service that does not expose metrics yet) is simply absent or `up == 0`.
 # The alerts do NOT depend on `up` for "service down" (they use kube-state-metrics), so a service without a metrics
 # endpoint is not reported as down by a failed scrape. Missing endpoints today: see README "Services without metrics".
+# The `app` list of taxfiller-spring-services is read by scripts/k8s-gen-overlays.mjs (NetworkPolicies): after a change
+# run `pnpm k8s:gen`.
 #
-# Spring Boot services (Kotlin): needs management.endpoints.web.exposure.include=health,info,prometheus and
-# io.micrometer:micrometer-registry-prometheus in the service (not there yet), the path open to the monitoring namespace
-# only (security filter and NetworkPolicy), see README.
+# Spring Boot services (Kotlin): libs/web gives every service /actuator/prometheus on its `http` port (the registry, the
+# exposure and the tag guard, bg.taxfiller.web.metrics), without a token like the health checks. Kong and the ingress route
+# no /actuator path; the NetworkPolicies allow-scrape-<app> (generated from the list below by scripts/k8s-gen-overlays.mjs)
+# admit the Prometheus pods of this namespace. The services tag their own series `service` too; the relabeled one from the
+# Kubernetes label wins and the copy (exported_service) is dropped. See README "What a service's metrics may carry".
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -41,6 +45,8 @@ spec:
       relabelings:
         - { sourceLabels: [__meta_kubernetes_service_label_app], targetLabel: service }
         - { sourceLabels: [__meta_kubernetes_namespace], targetLabel: environment }
+      metricRelabelings:
+        - { action: labeldrop, regex: exported_service }
 ---
 # The BFF (Node): no metrics endpoint yet; when it gets one on /metrics of its HTTP port this picks it up.
 apiVersion: monitoring.coreos.com/v1

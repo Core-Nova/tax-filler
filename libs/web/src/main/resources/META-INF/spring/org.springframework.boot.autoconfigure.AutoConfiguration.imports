@@ -1,3 +1,4 @@
 bg.taxfiller.web.WebAutoConfiguration
 bg.taxfiller.web.OpenApiDocsConfiguration
 bg.taxfiller.web.tracing.TracingAutoConfiguration
+bg.taxfiller.web.metrics.MetricsAutoConfiguration

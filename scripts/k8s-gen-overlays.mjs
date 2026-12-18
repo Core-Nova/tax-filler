@@ -20,8 +20,9 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseAllDocuments } from 'yaml';
 import { canaryServices, canaryYaml, hpaTarget } from './lib/k8s-canary.mjs';
-import { POLICY_FILE, loadCallMap, networkPolicies } from './lib/service-calls.mjs';
+import { CALL_MAP, POLICY_FILE, loadCallMap, networkPolicies } from './lib/service-calls.mjs';
 import {
   DEV_CONF,
   K8S_CONF,
@@ -164,6 +165,9 @@ export const ENVS = {
     // Empty = every service is a plain Deployment. Only profiled stateless services are accepted (scripts/lib/k8s-canary.mjs).
     canary: [],
     canaryPrometheus: false, // add the Prometheus analysis; only after the monitoring stack (Y12) and BFF metrics exist
+    // OP01: the BFF may report unexpected errors to GlitchTip (deploy/platform/glitchtip, runbook 6.8). true only adds the
+    // optional Secret key below to the BFF; reports still need that key in app-secrets.env and the flag ops.error_reporting.
+    errorTracking: false,
     adminAllow: ADMIN_ALLOW,
     // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
     // old one until the owner has copied the data (docs/operations/runbook.md, section 7) and sets `cutover: true`:
@@ -615,6 +619,24 @@ spec:
 `;
 }
 
+// OP01: the DSN of the BFF's error reports (GlitchTip) comes only from the optional key BFF_ERROR_TRACKING_DSN of the
+// Secret app-credentials, and only in an environment with `errorTracking: true` (none today). Without the key the
+// variable stays unset and the BFF starts no reporter. The BFF's egress is not restricted by a NetworkPolicy, so no
+// egress rule is needed; the glitchtip namespace admits the BFF pods (deploy/platform/glitchtip/networkpolicy.yaml).
+export const ERROR_TRACKING_KEY = 'BFF_ERROR_TRACKING_DSN';
+export function errorTrackingPatch(env) {
+  if (!env.errorTracking) return '';
+  const dsn = {
+    name: 'ERROR_TRACKING_DSN',
+    valueFrom: {
+      secretKeyRef: { name: 'app-credentials', key: ERROR_TRACKING_KEY, optional: true },
+    },
+  };
+  return jsonPatch({ kind: 'Deployment', name: 'bff' }, [
+    { op: 'add', path: '/spec/template/spec/containers/0/env/-', value: dsn },
+  ]);
+}
+
 function appsKustomization(env, app, data) {
   const extra = [
     ...(env.ha ? ['pdb.yaml', 'hpa.yaml'] : []),
@@ -641,7 +663,7 @@ configMapGenerator:
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
+${configPatches(env, app, data)}${errorTrackingPatch(env)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 /** Resources and patches for the CloudNativePG cluster of an environment (Y09), or empty strings without `env.cnpg`. */
@@ -832,7 +854,7 @@ function contractFiles() {
 // namespace: each source in deploy/platform/kyverno/policy-src becomes an Audit policy for the namespaces that only
 // report and a policy named <name>-enforce (Deny) for the namespaces of the environments with `policyMode: 'Enforce'`.
 // A source with the marker "# @@AUDIT_ONLY@@" (image signatures) stays Audit for all of them. local-vm (namespaces
-// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02), renovate (OP06) and argo-rollouts (OP05) are platform pieces we own: they only report.
+// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02), renovate (OP06), argo-rollouts (OP05) and glitchtip (OP01) are platform pieces we own: they only report.
 // Output: deploy/platform/kyverno/policies (generated, do not edit).
 const KYVERNO_DIR = 'deploy/platform/kyverno';
 const KYVERNO_EXTRA_AUDIT = [
@@ -845,6 +867,7 @@ const KYVERNO_EXTRA_AUDIT = [
   'uptime-kuma',
   'renovate',
   'argo-rollouts', // OP05
+  'glitchtip', // OP01
 ];
 
 const envNamespaces = (n) => [`taxfiller-${n}`, `taxfiller-${n}-data`];
@@ -936,6 +959,73 @@ function writeCanaryPreview(dir, env) {
   return written.length;
 }
 
+// Y12: Prometheus (namespace `monitoring`, pods labelled app.kubernetes.io/name=prometheus by the operator) scrapes
+// /actuator/prometheus of the Kotlin services on their `http` port. The app namespace denies all ingress
+// (service-calls.yaml), so one policy per scraped app admits those pods on that app's port and nothing else. The apps are
+// the ServiceMonitor `taxfiller-spring-services` of monitors.yaml, the ports come from the call map; an app without a
+// port stops the generator. The endpoint has no token (libs/web METRICS_PATH); Kong and the ingress route no /actuator.
+export const MONITORS_FILE = 'deploy/platform/monitoring/monitors.yaml';
+export const SCRAPE_POLICY_FILE = 'deploy/k8s/base/apps/policies/metrics-scrape.yaml';
+const SPRING_MONITOR = 'taxfiller-spring-services';
+
+/** The `app` values the Spring ServiceMonitor selects, sorted. */
+export function springScrapeTargets(rootDir = root) {
+  const docs = parseAllDocuments(readFileSync(path.join(rootDir, MONITORS_FILE), 'utf8')).map(
+    (d) => d.toJS() ?? {},
+  );
+  const monitor = docs.find(
+    (d) => d.kind === 'ServiceMonitor' && d.metadata?.name === SPRING_MONITOR,
+  );
+  const expr = monitor?.spec?.selector?.matchExpressions?.find(
+    (e) => e.key === 'app' && e.operator === 'In',
+  );
+  if (!expr)
+    throw new Error(`${MONITORS_FILE}: no ServiceMonitor ${SPRING_MONITOR} selecting app In [...]`);
+  return [...expr.values].sort();
+}
+
+/** The NetworkPolicies admitting Prometheus to each scraped app's port (`services`: the call map's services). */
+export function metricsScrapePolicy(apps, services) {
+  const missing = apps.filter((a) => !services[a]?.port);
+  if (missing.length)
+    throw new Error(`${CALL_MAP}: no port for scraped app(s) ${missing.join(', ')}`);
+  const out = [
+    `# Generated by scripts/k8s-gen-overlays.mjs from ${MONITORS_FILE} and ${CALL_MAP} (Y12). Do not edit.`,
+    '# Prometheus in the namespace monitoring may read /actuator/prometheus of each Kotlin service, on its own port only.',
+  ];
+  for (const app of apps) {
+    out.push(
+      '---',
+      'apiVersion: networking.k8s.io/v1',
+      'kind: NetworkPolicy',
+      'metadata:',
+      `  name: allow-scrape-${app}`,
+      '  namespace: taxfiller',
+      'spec:',
+      '  podSelector:',
+      `    matchLabels: { app: ${app} }`,
+      '  policyTypes: [Ingress]',
+      '  ingress:',
+      '    - from:',
+      '        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }',
+      '          podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }',
+      '      ports:',
+      `        - { protocol: TCP, port: ${services[app].port} }`,
+    );
+  }
+  return out.join('\n') + '\n';
+}
+
+/** Files made from the monitoring definitions: the scrape NetworkPolicies (Y12). */
+function monitoringFiles() {
+  return {
+    [SCRAPE_POLICY_FILE]: metricsScrapePolicy(
+      springScrapeTargets(root),
+      loadCallMap(root).services,
+    ),
+  };
+}
+
 function main() {
   const previewEnv = canaryPreviewEnv(process.argv);
   if (previewEnv) {
@@ -956,6 +1046,9 @@ function main() {
     if (emit(`${KYVERNO_DIR}/${rel}`, content)) stale++;
   }
   for (const [rel, content] of Object.entries(contractFiles())) {
+    if (emit(rel, content)) stale++;
+  }
+  for (const [rel, content] of Object.entries(monitoringFiles())) {
     if (emit(rel, content)) stale++;
   }
   if (checkOnly && stale) {

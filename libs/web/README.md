@@ -14,6 +14,15 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   in `taxfiller-logback.xml` carries `[traceId,spanId]`. The tracing dependencies come from the `taxfiller.spring-service`
   convention plugin. Rules: [docs/engineering/tracing.md](../../docs/engineering/tracing.md). Tests: `TracingTest`,
   `TracingContextTest`.
+- Metrics (Y12, `metrics/`): every service serves `/actuator/prometheus` on the port of its health checks, without a
+  token (`METRICS_PATH`, public in the bearer filter whatever `public-paths` says). `MetricsEnvironment` adds
+  `prometheus` to the service's `management.endpoints.web.exposure.include` (nothing else), the common tag `service` and
+  SLO buckets on `http.server.requests`; `taxfiller.metrics.prometheus.enabled=false` opts out. `MetricTagGuard` (a
+  `MeterFilter` on every registry) keeps `uri` to route templates or fixed words, `method` to HTTP methods, and replaces
+  any tag value that looks like an e-mail address, a UUID or a long number. The registry
+  (`micrometer-registry-prometheus`, BOM version) is a runtime dependency of this library. Rules and the scrape set-up:
+  [deploy/platform/monitoring/README.md](../../deploy/platform/monitoring/README.md). Tests: `MetricsEndpointTest`,
+  `MetricTagGuardTest`.
 - Authorization (PV06, `authz/`): `RequiresInterceptor` enforces `@Requires` on controller methods with the service's
   `PolicyDecider` bean (each service wires `CataloguePolicyDecider` in its config; without it an annotated endpoint fails
   closed with 500) through `PermissionGuard` (also used directly by service code). The caller comes from a

@@ -65,7 +65,8 @@ spec:
             description: 'pnpm k8s:mem, pnpm k8s:park <env> for an environment you do not need, check the free space of drive C:.'
     - name: taxfiller.red
       rules:
-        # Spring Boot services; waits for micrometer-registry-prometheus and /actuator/prometheus (README).
+        # Spring Boot services: /actuator/prometheus from libs/web (README, "What is scraped"); `uri` is a route template
+        # or a fixed word (NOT_FOUND, UNKNOWN), never a raw path.
         - alert: TaxfillerHigh5xxRate
           expr: |
             (
@@ -79,7 +80,8 @@ spec:
             summary: '{{ $labels.service }} ({{ $labels.environment }}): {{ $value | humanizePercentage }} of requests fail with 5xx'
             description: 'Logs of the service, then the ones it calls. No personal data is in the logs by rule.'
             runbook: 'docs/operations/runbook.md#6-read-alerts'
-        # Needs management.metrics.distribution.percentiles-histogram.http.server.requests=true (buckets).
+        # Buckets: libs/web sets SLO bounds on http.server.requests (0.05, 0.1, 0.25, 0.5, 1, 1.5, 2.5, 5 s; 1.5 is this
+        # threshold), so the p95 is interpolated within a known bucket without a full percentile histogram.
         - alert: TaxfillerHighLatencyP95
           expr: |
             histogram_quantile(0.95,

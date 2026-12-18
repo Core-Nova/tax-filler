@@ -4,3 +4,4 @@ namespace: taxfiller
 resources:
   - networkpolicy.yaml
   - service-calls.yaml # generated from contracts/service-calls.yaml (P06)
+  - metrics-scrape.yaml # generated from deploy/platform/monitoring/monitors.yaml (Y12)

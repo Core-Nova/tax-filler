@@ -40,8 +40,14 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import java.time.Clock
 
-/** The one path every service answers without a token besides its health checks. */
+/** A path every service answers without a token, like its health checks and [METRICS_PATH]. */
 const val VERSION_PATH = "/version"
+
+/**
+ * The Prometheus scrape (Y12, bg.taxfiller.web.metrics): no token, like the health checks, whatever `public-paths` says.
+ * Kong and the ingress route no `/actuator` path; the NetworkPolicy admits only Prometheus besides the service's callers.
+ */
+const val METRICS_PATH = "/actuator/prometheus"
 
 @ConfigurationProperties("taxfiller.security")
 data class SecurityProperties(
@@ -92,7 +98,7 @@ class WebAutoConfiguration {
         props: SecurityProperties,
         mapper: ObjectMapper,
     ): FilterRegistrationBean<BearerAuthFilter> =
-        FilterRegistrationBean(BearerAuthFilter(verifier, props.publicPaths + VERSION_PATH, mapper)).apply {
+        FilterRegistrationBean(BearerAuthFilter(verifier, props.publicPaths + VERSION_PATH + METRICS_PATH, mapper)).apply {
             order = Ordered.HIGHEST_PRECEDENCE + 10
         }
 

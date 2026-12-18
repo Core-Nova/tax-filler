@@ -36,3 +36,5 @@ flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", versio
 testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
 testcontainers-junit = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version = "1.5.6" }
+# /actuator/prometheus of every Spring service (libs/web, Y12); the version comes from the Spring Boot BOM
+micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
