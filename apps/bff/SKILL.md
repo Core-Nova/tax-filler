@@ -249,6 +249,20 @@ frame-ancestors 'none'` (PDFs and images: `frame-ancestors` only), no-referrer, 
 - Backward compatibility: old mobile app versions live for months. Additive
   changes only within a version; the BFF absorbs downstream changes.
 
+## Error reports (OP01)
+
+Unexpected errors (the error handler's 500 and a crash through `uncaughtExceptionMonitor`) go to the self-hosted GlitchTip
+([ADR 0005](../../docs/adr/0005-error-tracking.md), [deploy/platform/glitchtip](../../deploy/platform/glitchtip/README.md));
+never 4xx, validation problems or 502/504 of a downstream service. Two switches: `ERROR_TRACKING_DSN` (empty by default:
+`buildErrorReporter` in `src/errorReporting.ts` returns `NO_ERROR_REPORTER` and nothing is initialised) and the flag
+`ops.error_reporting` (off), read through the flag client at every report. `services/errorReporting.ts` builds the event
+field by field (route template, method, request id, error class, message, stack frames below `apps/bff/`; no URL, header,
+cookie, body, user or breadcrumb), `services/errorScrubber.ts` masks message, tags and extras with the log patterns
+(`deploy/platform/monitoring/log-patterns.json`, same semantics as `scripts/log-pii-patterns.mjs`) plus its own rules and
+drops the event if anything still matches or scrubbing throws; `clients/errorTracker.ts` posts it to the store endpoint
+(2 s timeout, dropped on failure; no `@sentry/node`, see the ADR). `report` never throws or rejects, and the error handler
+does not wait for it. Tests: `test/errorReporting.test.ts`.
+
 ## Client version (PV16)
 
 `clientVersion.ts` (onRequest hook, registered when the flag service exists) compares `X-Client-Version`

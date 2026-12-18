@@ -1,0 +1,18 @@
+# The PostgreSQL data (events, issues, accounts) and GlitchTip's own uploads (source maps, later). Both on local-path.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: glitchtip-postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: glitchtip-uploads
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: { requests: { storage: 1Gi } }

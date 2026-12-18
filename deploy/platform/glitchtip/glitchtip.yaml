@@ -1,0 +1,89 @@
+# GlitchTip 7 in all-in-one mode (GLITCHTIP_EMBED_WORKER: the web process also runs the task worker), one pod.
+# No Valkey/Redis: with VALKEY_URL empty GlitchTip keeps its task queue, cache and sessions in PostgreSQL (documented
+# since 6.x), which saves a pod. The image runs as uid 5000 [verify at install] and migrates the database on start.
+# Registration and organisation creation are closed: the installer creates the only account with manage.py.
+# Secrets (SECRET_KEY, DATABASE_URL) come from `glitchtip-secrets`, made by scripts/vm-k8s-glitchtip.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: glitchtip
+  labels: { app: glitchtip }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: glitchtip }
+  template:
+    metadata:
+      labels: { app: glitchtip }
+    spec:
+      priorityClassName: taxfiller-platform
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 5000
+        runAsGroup: 5000
+        fsGroup: 5000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: glitchtip
+          image: docker.io/glitchtip/glitchtip:7.0.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PORT, value: '8000' }
+            - { name: GLITCHTIP_DOMAIN, value: 'https://errors.taxfiller.localhost' }
+            # the BFF posts to the Service inside the cluster; the browser uses the Ingress host
+            - name: ALLOWED_HOSTS
+              value: errors.taxfiller.localhost,glitchtip.glitchtip.svc,glitchtip.glitchtip.svc.cluster.local
+            - { name: GLITCHTIP_EMBED_WORKER, value: 'True' }
+            - { name: VALKEY_URL, value: '' }
+            - { name: ENABLE_USER_REGISTRATION, value: 'False' }
+            - { name: ENABLE_ORGANIZATION_CREATION, value: 'False' }
+            # data minimisation: events are deleted after 30 days
+            - { name: GLITCHTIP_MAX_EVENT_LIFE_DAYS, value: '30' }
+            # no mail account exists yet (same as Uptime Kuma and Alertmanager): mails go to the pod log
+            - { name: EMAIL_URL, value: 'consolemail://' }
+            - { name: DEFAULT_FROM_EMAIL, value: 'glitchtip@taxfiller.localhost' }
+            - name: SECRET_KEY
+              valueFrom: { secretKeyRef: { name: glitchtip-secrets, key: SECRET_KEY } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: glitchtip-secrets, key: DATABASE_URL } }
+          ports:
+            - { name: http, containerPort: 8000 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 30
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: uploads, mountPath: /code/uploads }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: glitchtip-uploads }
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: glitchtip
+  labels: { app: glitchtip }
+spec:
+  selector: { app: glitchtip }
+  ports:
+    - { name: http, port: 80, targetPort: http }

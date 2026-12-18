@@ -38,6 +38,13 @@ export class ClientFlagService {
     };
   }
 
+  /** A server-side boolean flag for everyone (not sent to the client); false when the flag is not in the registry. */
+  async enabled(key: string): Promise<boolean> {
+    const flag = this.store.current().flags.find((f) => f.definition.key === key);
+    if (!flag || flag.definition.type !== 'boolean') return false;
+    return this.client.getBooleanValue(key, flag.definition.default === true, { roles: [] });
+  }
+
   /** A server-side variant flag for everyone (not sent to the client); null when the flag is not in the registry. */
   async variant(key: string): Promise<string | null> {
     const flag = this.store.current().flags.find((f) => f.definition.key === key);

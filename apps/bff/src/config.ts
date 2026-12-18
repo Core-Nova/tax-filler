@@ -112,6 +112,17 @@ const Schema = z.object({
   SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
   SESSION_MAX_HOURS: z.coerce.number().int().positive().default(12),
   LOG_LEVEL: z.string().default('info'),
+  /**
+   * OP01: GlitchTip DSN for reports of unexpected errors. Empty (the default): no reporter is created and no network
+   * call is made. Set, reports are still sent only while the flag `ops.error_reporting` is on. From a Secret only.
+   */
+  ERROR_TRACKING_DSN: z.string().default(''),
+  /** Deadline of one report; a slower GlitchTip drops the report. */
+  ERROR_TRACKING_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
+  /** Reports per minute per process; the rest are dropped. */
+  ERROR_TRACKING_MAX_PER_MINUTE: z.coerce.number().int().positive().default(30),
+  /** Path of the shared redaction patterns (deploy/platform/monitoring/log-patterns.json) when not at its place. */
+  ERROR_TRACKING_PATTERNS_PATH: z.string().optional(),
 });
 
 export type Config = z.infer<typeof Schema>;

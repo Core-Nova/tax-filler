@@ -1,0 +1,45 @@
+# Ingress of the glitchtip namespace: nothing by default; the database only from GlitchTip; GlitchTip only from
+# ingress-nginx (the UI at errors.taxfiller.localhost) and from the BFF pods of the app namespaces (error reports to the
+# Service). Egress stays open (GlitchTip sends no mail yet; DNS and PostgreSQL are all it needs). The BFF's own egress
+# is not restricted by any policy today (deploy/k8s/base/apps/policies/networkpolicy.yaml), so nothing is needed there.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-glitchtip-to-postgres
+spec:
+  podSelector:
+    matchLabels: { app: glitchtip-postgres }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: glitchtip } }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-and-bff-to-glitchtip
+spec:
+  podSelector:
+    matchLabels: { app: glitchtip }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+          podSelector: { matchLabels: { app: bff } }
+      ports:
+        - { protocol: TCP, port: 8000 }

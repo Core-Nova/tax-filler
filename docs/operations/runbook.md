@@ -88,7 +88,8 @@ Environments: `local-vm` (namespaces `taxfiller`, `taxfiller-data`, host `taxfil
    and the registry container (`localhost:5000`) always come back by themselves after a reboot is **unverified**.
 
 6. Owner-run installs of platform pieces (none runs by itself): `vm-k8s-uptime.sh` (6.5), `vm-k8s-renovate.sh` (6.6), `vm-k8s-cnpg.sh`
-   (7.2), and `vm-k8s-rollouts.sh` for canary releases with automatic rollback (OP05, section 11; off by default).
+   (7.2), `vm-k8s-rollouts.sh` for canary releases with automatic rollback (OP05, section 11; off by default), and
+   `vm-k8s-glitchtip.sh` for error tracking (OP01, 6.7; the BFF reports nothing until the DSN and the flag are set).
 
 ### 1.3 Check health
 
@@ -681,6 +682,40 @@ pnpm vm vm-k8s-renovate.sh                    # Secret from the git-ignored reno
 pnpm vm vm-k8s-renovate.sh --run-once         # one Job now, follows the log
 pnpm vm vm-k8s-renovate.sh --enable           # weekly, Monday 03:00
 ```
+
+### 6.7 Error tracking: GlitchTip (OP01)
+
+[deploy/platform/glitchtip/README.md](../../deploy/platform/glitchtip/README.md) has the design, [ADR 0005](../adr/0005-error-tracking.md)
+what is sent and how it is scrubbed. **Written and validated offline; not installed.** Only the BFF reports so far: its
+unexpected 500s and crashes, never 4xx, scrubbed with the log patterns before they leave the pod.
+
+**Install** (owner):
+
+```powershell
+pnpm k8s:mem                                  # about 350 Mi requested
+pnpm vm vm-glitchtip-check.sh                 # kustomize, kubeconform, secret checks, Kyverno CLI
+pnpm vm vm-k8s-glitchtip.sh                   # deploy/platform/glitchtip/glitchtip.env (git-ignored), Secret, workload, account, Ingress
+```
+
+UI: https://errors.taxfiller.localhost (address allow list as the admin panel; login in `glitchtip.env`).
+
+**Turning the BFF's reports on** for one environment (all three are needed; each alone sends nothing):
+
+1. In GlitchTip: organisation, project `bff`, copy the DSN and replace its host with the Service:
+   `http://<key>@glitchtip.glitchtip.svc/<project id>`.
+2. Add `BFF_ERROR_TRACKING_DSN=<that DSN>` to the environment's git-ignored `app-secrets.env`, set `errorTracking: true`
+   for the environment in `scripts/k8s-gen-overlays.mjs`, run `pnpm k8s:gen` and `pnpm k8s:render`, commit, sync and
+   deploy as usual (section 2). The BFF reads the optional key as `ERROR_TRACKING_DSN`.
+3. Turn `ops.error_reporting` on for the environment in the admin panel (Flags). Turning it off stops reports within the
+   flag refresh (30 s) without a deploy.
+
+Egress: no NetworkPolicy limits the BFF's egress today; the glitchtip namespace admits only ingress-nginx and pods labelled
+`app: bff` of the app namespaces. If an egress policy for the BFF is added, it must allow TCP 8000 to the glitchtip namespace.
+
+**Checks after turning it on:** a test error in GlitchTip shows only the fields listed in ADR 0005; the BFF logs
+`error report dropped` with a reason (`rate`, `scrub`, `send`, `error`) and nothing else when a report is lost. Search the
+stored events for the patterns now and then (Issues, search `@`, `BG`, `eyJ`); a hit means a rule is missing: turn the flag
+off, delete the events, add the rule.
 
 ### 6.3 Symptoms and first checks
 

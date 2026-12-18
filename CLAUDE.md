@@ -46,7 +46,8 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
   there). URLs (TLS from the local CA, `curl --ssl-no-revoke --cacert deploy/k8s/local-ca.crt`):
   `https://git.taxfiller.localhost`, `https://argocd.taxfiller.localhost`,
   `https://headlamp.taxfiller.localhost`, `https://status.taxfiller.localhost` (status page, OP02, not installed), `https://admin.taxfiller.localhost` (admin panel; per
-  environment `admin.<env host>`, address allow list in prod); app environments `taxfiller.localhost` (overlays/local-vm,
+  environment `admin.<env host>`, address allow list in prod), `https://errors.taxfiller.localhost` (GlitchTip error
+  tracking, OP01; not installed); app environments `taxfiller.localhost` (overlays/local-vm,
   by hand), `prod.taxfiller.localhost` (Argo CD, 2 replicas), `staging.` (parked) and `dev.`
   (manual sync). Commands: `pnpm git:sync` (main to Gitea), `pnpm k8s:park|unpark <env>`,
   `pnpm k8s:mem`, `pnpm k8s:gen` + `pnpm k8s:render` (overlays are generated: edit

@@ -93,6 +93,7 @@ import {
   startTelemetry,
   telemetrySettings,
 } from './telemetry.js';
+import { ERROR_REPORTING_FLAG, buildErrorReporter } from './errorReporting.js';
 
 const config = loadConfig();
 // C20: OpenTelemetry traces only when OTEL_EXPORTER_OTLP_ENDPOINT (or ..._TRACES_ENDPOINT) is set
@@ -102,6 +103,15 @@ configureTelemetry(tracing);
 configureDownstream(downstreamSettings(config, (entry) => console.warn(JSON.stringify(entry))));
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
 const flags = await buildClientFlagService(config, (message) => console.warn(message));
+// OP01: GlitchTip reports only with ERROR_TRACKING_DSN set (empty by default) and while ops.error_reporting is on
+const errorReporter = buildErrorReporter(config, {
+  enabled: () => flags.enabled(ERROR_REPORTING_FLAG),
+  log: (entry) => console.warn(JSON.stringify(entry)),
+});
+// a crash is reported on a best-effort basis: the monitor does not change Node's behaviour (the process still exits)
+process.on('uncaughtExceptionMonitor', (error) => {
+  errorReporter.report(error, { kind: 'unhandled' }).catch(() => undefined);
+});
 const finishFiling = new HttpFinishFilingClient(config.FILING_URL);
 const submission = new HttpSubmissionClient(config.SUBMISSION_URL);
 const refreshLock = new RedisRefreshLock(redis);
@@ -168,6 +178,7 @@ const managedClients = new HttpIdentityManagedClientsClient(config.IDENTITY_INTE
 const app = await buildApp({
   config,
   store,
+  errorReporter,
   refresher: new SingleFlightSessionRefresher(new RedisSessionStore(redis), {
     idleSeconds: config.SESSION_IDLE_MINUTES * 60,
     lock: refreshLock,

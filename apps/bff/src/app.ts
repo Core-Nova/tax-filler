@@ -65,6 +65,7 @@ import type { PortalService } from './services/portal.js';
 import { tierOf } from './services/tierClaims.js';
 import { acceptsBearer, bearerClients } from './bearerPolicy.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
+import { type ErrorReporter, NO_ERROR_REPORTER } from './services/errorReporting.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -142,6 +143,8 @@ export interface Deps {
   now?: () => number;
   /** Limit for the filing-service lookup when listing documents (default 2000 ms). */
   proposalTimeoutMs?: number;
+  /** OP01: reports the error handler's unexpected 500s to GlitchTip; the no-op reporter when absent. */
+  errorReporter?: ErrorReporter;
 }
 
 const LOGIN_COOKIE = 'tf_login';
@@ -197,6 +200,25 @@ function problem(
     });
 }
 
+/**
+ * OP01: hands an unexpected error to the reporter without waiting: the response never depends on it. Only the route
+ * template, the method and the request id go with it (never the URL, headers, cookies, body or user).
+ */
+function reportUnexpected(reporter: ErrorReporter, err: unknown, req: FastifyRequest): void {
+  try {
+    Promise.resolve(
+      reporter.report(err, {
+        kind: 'request',
+        route: req.routeOptions.url ?? 'unmatched',
+        method: req.method,
+        requestId: req.id,
+      }),
+    ).catch(() => undefined);
+  } catch {
+    // a reporter that throws (or rejects, above) changes nothing for the caller and is never an unhandled rejection
+  }
+}
+
 function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
@@ -210,6 +232,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   const cookieName = sessionCookieName(config);
   const idleSeconds = config.SESSION_IDLE_MINUTES * 60;
   const maxMs = config.SESSION_MAX_HOURS * 3600 * 1000;
+  const errorReporter = deps.errorReporter ?? NO_ERROR_REPORTER;
 
   const app = Fastify({
     logger: {
@@ -957,6 +980,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       return problem(req, reply, status, 'malformed_request', 'The request could not be read');
     }
     req.log.error({ err: (err as Error).message }, 'unexpected error');
+    reportUnexpected(errorReporter, err, req);
     return problem(req, reply, 500, 'internal_error', 'Something went wrong');
   });
 

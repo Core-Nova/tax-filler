@@ -828,3 +828,14 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # OP01: the BFF reports unexpected errors (its 500s and crashes, never 4xx) to the self-hosted GlitchTip, scrubbed with
+  # the log redaction patterns (deploy/platform/glitchtip, ADR 0005). Needs ERROR_TRACKING_DSN as well: without it
+  # nothing is initialised whatever this flag says. Server side only.
+  ops.error_reporting:
+    description: The BFF sends scrubbed reports of unexpected errors to GlitchTip when a DSN is configured
+    owner: platform
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

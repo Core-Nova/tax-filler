@@ -1,0 +1,79 @@
+# GlitchTip's own small PostgreSQL (one pod, one volume). Not the CloudNativePG cluster of Y09: that one holds the tax
+# data of prod, lives in taxfiller-prod-data (managed by Argo CD) and is not installed; error reports are kept apart from
+# tax data on purpose (separate credentials, separate volume, removable together with this namespace).
+# postgres:17-alpine runs as uid 70; PGDATA is a sub-folder so the volume's lost+found does not bother initdb.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: glitchtip-postgres
+  labels: { app: glitchtip-postgres }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: glitchtip-postgres }
+  template:
+    metadata:
+      labels: { app: glitchtip-postgres }
+    spec:
+      priorityClassName: taxfiller-platform
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:17.6-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: POSTGRES_USER, value: glitchtip }
+            - { name: POSTGRES_DB, value: glitchtip }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: glitchtip-secrets, key: POSTGRES_PASSWORD } }
+          args: ['-c', 'shared_buffers=32MB', '-c', 'max_connections=40']
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          startupProbe:
+            exec: { command: [pg_isready, -U, glitchtip, -d, glitchtip] }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec: { command: [pg_isready, -U, glitchtip, -d, glitchtip] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: [pg_isready, -U, glitchtip, -d, glitchtip] }
+            periodSeconds: 30
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: glitchtip-postgres }
+        - name: run
+          emptyDir: { sizeLimit: 8Mi }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: glitchtip-postgres
+  labels: { app: glitchtip-postgres }
+spec:
+  selector: { app: glitchtip-postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }

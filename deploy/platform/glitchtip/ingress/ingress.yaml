@@ -1,0 +1,26 @@
+# errors.taxfiller.localhost: the GlitchTip UI and its API, behind the GlitchTip login (registration closed; the only
+# account is created by the installer before this Ingress exists) and the same address allow list as the admin panel
+# (ADMIN_ALLOW in scripts/k8s-gen-overlays.mjs, status-admin.taxfiller.localhost). Narrow both together.
+# The BFF does not come through here: it posts to the Service glitchtip.glitchtip.svc inside the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: glitchtip
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/allowlist-source-range: '127.0.0.0/8,10.42.0.0/16,172.16.0.0/12'
+    nginx.ingress.kubernetes.io/proxy-body-size: 2m
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [errors.taxfiller.localhost]
+      secretName: glitchtip-tls
+  rules:
+    - host: errors.taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /,
+              pathType: Prefix,
+              backend: { service: { name: glitchtip, port: { number: 80 } } },
+            }

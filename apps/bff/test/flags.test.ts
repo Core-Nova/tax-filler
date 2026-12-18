@@ -158,3 +158,23 @@ describe('GET /api/v1/flags with targeting', () => {
     expect((await get()).json().flags['documents.qr_handoff']).toBe(true);
   });
 });
+
+describe('server-side boolean flags (OP01)', () => {
+  const reporting = registry.find('ops.error_reporting') as FlagDefinition;
+
+  it('ops.error_reporting is registered, server side and off by default', async () => {
+    expect(reporting).toMatchObject({ type: 'boolean', default: false, client: false });
+    const flags = new ClientFlagService(store, await createFlagClient(store, 'bff-test'));
+    expect(await flags.enabled('ops.error_reporting')).toBe(false);
+    expect((await get()).json().flags['ops.error_reporting']).toBeUndefined();
+  });
+
+  it('follows an everyone override and is false for unknown or variant flags', async () => {
+    snapshot = snapshotOf(8, reporting, rule({ everyone: true }));
+    await store.refresh();
+    const flags = new ClientFlagService(store, await createFlagClient(store, 'bff-test'));
+    expect(await flags.enabled('ops.error_reporting')).toBe(true);
+    expect(await flags.enabled('no.such_flag')).toBe(false);
+    expect(await flags.enabled('client.min_version_web')).toBe(false);
+  });
+});

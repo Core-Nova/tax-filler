@@ -39,6 +39,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Architecture decision records](adr/README.md): why the main choices were made, starting with [one React Native codebase for phone and web](adr/0001-one-react-native-codebase.md)
 - [ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation](adr/0003-rest-bff-vs-graphql.md): proposed; keep REST, pilot GraphQL read-only behind a flag, confirmed or reversed by GQ06
 - [ADR 0004: Server stubs generated from the contracts](adr/0004-generated-server-stubs.md): accepted; in-repo generator, one endpoint interface per operation, pilot in tax-engine (C17)
+- [ADR 0005: Error tracking with a self-hosted GlitchTip, scrubbed at the source](adr/0005-error-tracking.md): accepted; BFF first behind `ops.error_reporting`, minimal sender with the log patterns (OP01)
 
 ## Main folders
 
@@ -129,6 +130,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Uptime Kuma: status page and uptime checks (OP02)](../deploy/platform/uptime-kuma/README.md)
 - [Renovate: self-hosted dependency updates against Gitea (OP06)](../deploy/platform/renovate/README.md)
 - [Argo Rollouts: canary releases with automatic rollback (OP05)](../deploy/platform/argo-rollouts/README.md)
+- [GlitchTip: self-hosted error tracking (OP01)](../deploy/platform/glitchtip/README.md)
 - [CloudNativePG: prod database cluster, WAL archive, nightly backups (Y09)](../deploy/platform/cnpg/README.md)
 - [Milestone 2 check: employee journey on phone and desktop (J19)](testing/milestone-2-check.md)
 - [Zero-downtime deploy test: the app keeps answering while every Deployment restarts (Y15)](testing/zero-downtime.md)

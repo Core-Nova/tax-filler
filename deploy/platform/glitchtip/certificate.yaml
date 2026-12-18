@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: glitchtip-tls
+spec:
+  secretName: glitchtip-tls
+  commonName: errors.taxfiller.localhost
+  dnsNames: [errors.taxfiller.localhost]
+  duration: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

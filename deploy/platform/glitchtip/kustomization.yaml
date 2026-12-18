@@ -1,0 +1,14 @@
+# GlitchTip (OP01): self-hosted, Sentry-compatible error tracking. Written and checked offline, NOT installed.
+# This folder is the workload; the Ingress is in ingress/ because the installer creates the first (and only) account
+# before it exposes anything. The Secret `glitchtip-secrets` is made by scripts/vm-k8s-glitchtip.sh from the git-ignored
+# glitchtip.env (template: glitchtip.env.example); nothing secret is in git. README.md in this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: glitchtip
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - postgres.yaml
+  - glitchtip.yaml
+  - certificate.yaml
+  - networkpolicy.yaml
