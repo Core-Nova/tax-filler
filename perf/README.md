@@ -23,6 +23,21 @@ minutes per address, so keep it under that), `LOAD_PASSWORD` (default: the throw
 The summary of the last run is written to `perf/results/last-summary.json` (git-ignored). Locally the BFF is
 the entry point (:8080); there is no separate gateway process in the dev stack.
 
+## Hot paths (TP04h)
+
+Two more scripts for paths `peak.js` does not drive (it signs in with the cookie session through the BFF; sign-in, answers and
+upload are already in its journeys). They send real requests, so run them by hand against a stack you own (never production),
+with synthetic accounts only. Same budgets as above (p95 under 400 ms, under 1% failed), as k6 thresholds: a miss exits non-zero.
+They are not part of `pnpm test` or CI; `pnpm perf:inspect` checks the syntax of every script here (peak.js included) and sends nothing.
+
+| Script             | Path (contract)                                                     | Environment                                                           |
+| ------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `token-refresh.js` | `POST /oauth2/token`, refresh grant (identity.yaml), bearer clients | `LOAD_BASE_URL` (the gateway), `LOAD_CLIENT_ID`, `LOAD_REFRESH_TOKEN` |
+| `firm-search.js`   | `GET /api/firm/v1/search` (bff-firm.yaml), accountant bearer token  | `LOAD_BASE_URL`, `LOAD_ACCESS_TOKEN`, `LOAD_QUERIES` (optional)       |
+
+A script stops before its first request when a required variable is missing; tokens come from the environment only. The
+offline route check that does run by default is `scripts/kong-routes-smoke.test.mjs` (`pnpm gateway:check`).
+
 ## Model
 
 Assumptions (not measured; change them in `lib/config.js` and here together):

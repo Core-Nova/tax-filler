@@ -71,7 +71,7 @@ tests limits or the edge refusals; use the Docker mode or `pnpm gateway:e2e`.
 
 ## Tests
 
-- `pnpm gateway:check` (part of `pnpm lint`): parses `kong.yml`, checks the upstream and path allow list, the bearer and
+- `pnpm gateway:check` (part of `pnpm lint`; includes `scripts/kong-routes-smoke.test.mjs`, TP04h: every route against the contracts, the service folders and the public list): parses `kong.yml`, checks the upstream and path allow list, the bearer and
   cookie routes, the limit scopes, security headers, size limits, CORS, that no secret is in the file, the key block writer and the compose entry.
 - `scripts/vm-sse-check.sh` (`SSE_TOKEN=<member token> pnpm vm vm-sse-check.sh`): in the cluster, checks that the event stream reaches the client unbuffered through ingress-nginx (`taxfiller-events` Ingress) and Kong; needs a BFF image with the stream route deployed.
 - `pnpm gateway:e2e` with `KONG_E2E=1` (needs the Linux host): `scripts/kong-e2e.test.mjs` starts stub upstreams and Kong

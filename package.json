@@ -45,7 +45,7 @@
     "logging:check": "node scripts/log-pii-patterns.mjs --check && node --test scripts/log-pii-patterns.test.mjs && node scripts/lib/linux-host.mjs vm-logging-check.sh",
     "git:sync": "node scripts/git-sync.mjs",
     "migrations:check": "node --test scripts/check-migrations.test.mjs && node scripts/check-migrations.mjs",
-    "lint": "pnpm gateway:check && pnpm legal:check && pnpm migrations:check && pnpm contracts:check && pnpm config:check && pnpm rulepacks:check && pnpm rulepacks:golden && pnpm authz:check && pnpm --filter @taxfiller/api-types check && pnpm lint:ts && pnpm lint:format",
+    "lint": "pnpm gateway:check && pnpm legal:check && pnpm migrations:check && pnpm contracts:check && pnpm config:check && pnpm rulepacks:check && pnpm rulepacks:golden && pnpm authz:check && pnpm --filter @taxfiller/api-types check && pnpm lint:ts && pnpm lint:format && pnpm test:quality",
     "lint:ts": "eslint .",
     "lint:suppress-update": "eslint . --prune-suppressions",
     "lint:format": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
@@ -82,7 +82,8 @@
     "scan:test": "node --test scripts/scan-policy.test.mjs scripts/scan-targets.test.mjs",
     "new:service": "node scripts/new-service.mjs",
     "ci:affected": "node scripts/ci-affected.mjs",
-    "gateway:check": "node --test scripts/kong-config.test.mjs scripts/web-headers.test.mjs",
+    "gateway:check": "node --test scripts/kong-config.test.mjs scripts/kong-routes-smoke.test.mjs scripts/web-headers.test.mjs",
+    "perf:inspect": "node scripts/perf-inspect.mjs",
     "gateway:keys": "node scripts/kong-keys.mjs",
     "keys:status": "node --test scripts/keys-status.test.mjs && node scripts/keys-status.mjs",
     "gateway:up": "node scripts/infra.mjs gateway-up",
@@ -91,6 +92,7 @@
     "legal:cookies": "node scripts/legal-cookies.mjs",
     "legal:check": "node --test scripts/legal-cookies.test.mjs && node scripts/legal-cookies.mjs --check",
     "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs",
+    "test:quality": "node --test scripts/test-quality.test.mjs && node scripts/test-quality.mjs",
     "test:inventory": "node --test scripts/test-inventory.test.mjs && node scripts/test-inventory.mjs"
   },
   "devDependencies": {

@@ -68,4 +68,5 @@ request, never by hand on a running node.
   expired, wrong-audience, wrong-key, unknown-`kid`, `alg=none`, HS256 and tampered tokens get 401, cookie requests pass
   through, `/login` 5 a minute and `/api` 300 a minute give 429 (`Retry-After` on `/login`), a bearer subject at its limit does not block another subject, security headers, `X-Request-Id` and `traceparent` pass-through, 413 on oversized bodies, CORS preflight.
 - The e2e also checks the three webhook rewrites, POST only, the size limits, and that the event stream delivers frames one by one (stub upstream streams a frame a second) for bearer and cookie callers. `scripts/vm-sse-check.sh` is the in-cluster version.
+- k6 scripts for the hot paths are in [perf/](../../perf/README.md) (peak journeys, token refresh, firm search); run by hand, not in CI.
 - Not covered yet: k6 limits per scope, the staging port scan, Redis-down behaviour, HSTS (ingress-nginx's).

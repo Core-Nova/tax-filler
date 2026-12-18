@@ -41,3 +41,10 @@ export function profile() {
   if (!p) throw new Error(`LOAD_PROFILE must be one of ${Object.keys(PROFILES).join(', ')}`);
   return p;
 }
+
+/** Fails the run before the first request when a variable a script needs is missing. */
+export function requireEnv(...names) {
+  const missing = names.filter((n) => !__ENV[n]);
+  if (missing.length)
+    throw new Error(`${missing.join(', ')} required (see perf/README.md, "Hot paths")`);
+}
