@@ -69,13 +69,17 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
     )
     assert {"file_id", "kind", "labelled_by"} <= _columns(conninfo, schema, "sort_example")
     assert {"firm_id", "kind", "keyword", "weight"} <= _columns(conninfo, schema, "sort_keyword")
-    assert _version(conninfo, schema) == ["0007"]
+    # AF41 (0008): the normalised bank statement of a firm file
+    assert {"file_id", "iban", "statement", "transactions"} <= _columns(
+        conninfo, schema, "bank_statement"
+    )
+    assert _version(conninfo, schema) == ["0008"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0007"]
+    assert _version(conninfo, schema) == ["0008"]
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -89,7 +93,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0007"]
+    assert _version(conninfo, schema) == ["0008"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(f'select count(*) from "{schema}".document').fetchone()[0] == 1
         assert c.execute(f'select count(*) from "{schema}".schema_migrations').fetchone()[0] == 2

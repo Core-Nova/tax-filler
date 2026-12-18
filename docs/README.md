@@ -131,4 +131,5 @@ Tax law, one folder per country ([layout](../skills/tax-law/README.md); engineer
 [deadlines and penalties](../skills/tax-law/bg/deadlines-and-penalties/SKILL.md) ·
 [NRA filing channels](../skills/tax-law/bg/nra-filing-channels/SKILL.md) ·
 [social security](../skills/tax-law/bg/social-security-self-insured/SKILL.md) ·
-[accountant workflows](../skills/tax-law/bg/accountant-workflows/SKILL.md)
+[accountant workflows](../skills/tax-law/bg/accountant-workflows/SKILL.md) ·
+[bookkeeping bridges](../skills/tax-law/bg/bookkeeping-bridges/SKILL.md)

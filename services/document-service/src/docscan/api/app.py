@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from docscan.firm.config import FileAccessDeps, build_file_service
 from docscan.firm.controller import router as files_router
 from docscan.firm.sort_controller import router as sort_router
+from docscan.firm.statement_controller import router as statement_router
 from docscan.flags import FlagStore
 from docscan.malware import ClamdScanner, MalwareGate
 
@@ -109,6 +110,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app.include_router(version_router)
     app.include_router(sort_router)  # before files_router: /v1/files/sort-queue is not a file id
     app.include_router(files_router)
+    app.include_router(statement_router)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

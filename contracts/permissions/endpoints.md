@@ -417,6 +417,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/files/{fileId}/transitions` | `job.write` | not compared |
 | GET | `/v1/files/{fileId}/history` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
 | GET | `/v1/files/{fileId}/content` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
+| GET | `/v1/files/{fileId}/statement` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/v1/users/me/export` | `account.export` (in person) | not compared |

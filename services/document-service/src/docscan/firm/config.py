@@ -20,6 +20,8 @@ from .repository import AccessRepository, FileRepository, FirmDatabase
 from .service import FileService
 from .sort_repository import SortRepository
 from .sorting import SortingService
+from .statement import StatementService
+from .statement_repository import StatementRepository
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,10 @@ def build_file_service(
         settings, firm_db, access, storage, (deps.flags, bus, None)
     )
     service.sorting.files = service
+    service.statements = StatementService(
+        settings, StatementRepository(firm_db), access, (storage, deps.flags, bus)
+    )
+    service.statements.files = service
     return service
 
 

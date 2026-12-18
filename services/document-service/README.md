@@ -267,7 +267,7 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
 
 ## Database migrations
 
-Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0007_firm_document_sorting.py`; `0004` and `0007` have forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
+Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0008_bank_statement_import.py`; `0004`, `0007` and `0008` have forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
 `docscan.migrations.runner.upgrade` at start of the API and the worker, under a PostgreSQL advisory lock, in the
 schema named by `DOCUMENT_DB_SCHEMA`. A database made by the earlier home-grown runner (it has `schema_migrations`
 but no `alembic_version`) is stamped at the matching revision instead of being recreated; `schema_migrations` is
@@ -275,3 +275,7 @@ left in place because the previous release still reads it (drop it in a later re
 comment). New revision: add `versions/NNNN_name.py` with `down_revision` set to the last one. Releases follow
 expand then contract (code guidelines section 8); `pnpm migrations:check` enforces the marker. Tests:
 `tests/service/test_migrations.py` (empty schema, repeat, stamping), on the local PostgreSQL.
+
+## Bank statement import (AF41)
+
+Flag `firm.bank_import` (off): camt.053 and MT940 files in a firm's bank statements folder are parsed, reconciled and served at `GET /v1/files/{id}/statement`. Details in [SKILL.md](SKILL.md#bank-statement-import-af41-phase-1-flag-firmbank_import).

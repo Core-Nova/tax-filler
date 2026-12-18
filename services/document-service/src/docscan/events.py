@@ -85,6 +85,8 @@ EVENT_VERSIONS: dict[str, int] = {
     "document.received": 1,
     "document.sorted": 1,
     "document.to_sort": 1,
+    "document.statement_imported": 1,
+    "document.statement_refused": 1,
     "notify.requested": 1,
     "work.job.planned.v1": 1,
     "work.time_entry.changed.v1": 1,

@@ -20,6 +20,7 @@ BUCKETS = 100
 # The flags document-service reads, with their registry defaults.
 FIRM_FILES = "firm.files"
 FIRM_DOCUMENT_SORTING = "firm.document_sorting"  # AF12; targeting key is the firm
+FIRM_BANK_IMPORT = "firm.bank_import"  # AF41; targeting key is the firm
 BARCODES = "document.barcodes"  # K09; targeting key is the document id
 MALWARE_SCAN = "document.malware_scan"  # P08; targeting key is the document or firm file id
 TAXPAYER_ACCESS = "accountant.taxpayer_access"  # AC01; targeting key is the taxpayer (sub)
@@ -27,6 +28,7 @@ TAXPAYER_KEYS = "privacy.taxpayer_keys"  # AC09; targeting key is the taxpayer
 CODE_DEFAULTS: dict[str, bool] = {
     FIRM_FILES: False,
     FIRM_DOCUMENT_SORTING: False,
+    FIRM_BANK_IMPORT: False,
     BARCODES: False,
     MALWARE_SCAN: False,
     TAXPAYER_ACCESS: False,

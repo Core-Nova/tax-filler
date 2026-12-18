@@ -40,6 +40,15 @@ info:
     `not_found`. A file uploaded for a request item publishes `document.received` (ids only). With the flag off for
     the firm, every `/v1/files` route answers 404.
 
+    **Bank statement import (AF41, flag `firm.bank_import`, needs `firm.files`).** A firm file of kind `bank_statements`
+    may be a camt.053 (ISO 20022 XML) or MT940 (SWIFT text) file. `complete` parses it with deterministic parsers (no
+    DOCTYPE or entity is ever read: billion laughs and XXE are refused), normalises it and requires opening balance plus
+    the transactions to equal the closing balance; otherwise the file is `rejected` (422) with a reason code
+    (`statement_malformed`, `statement_forbidden_xml`, `statement_balance_mismatch` and so on) and its bytes are deleted.
+    `GET /v1/files/{fileId}/statement` serves the result. Events: `document.statement_imported` and
+    `document.statement_refused`, ids, format, counts and the code only. Off, such a file is refused as an unsupported
+    content type and the route answers 404.
+
     **Document sorting (AF12, flag `firm.document_sorting`, needs `firm.files`).** A file that arrives without a kind
     is read (text layer, else local Tesseract; no LLM, no cloud OCR) and sorted by declarative template rules per kind:
     invoice, credit and debit note, bank statement, payroll sheet, contract, NRA letter. At or above the confidence
@@ -577,6 +586,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/statement:
+    get:
+      operationId: fileStatement
+      summary: The normalised bank statement of a firm file (AF41, flag `firm.bank_import`)
+      description: |
+        A firm file of kind `bank_statements` uploaded as camt.053 (XML) or MT940 (text) is read at `complete` into one
+        statement model per statement in the file; each reconciles (opening balance plus the signed transactions equals
+        the closing balance) or the whole file is refused. Money is a decimal string, never a float; nothing is converted.
+        `Cache-Control: private, no-store`. 404 while the flag is off for the firm, for a portal contact, for a file that
+        holds no statement (a PDF, another kind) and for one in the bin.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      responses:
+        '200':
+          description: The statement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileStatement' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /health/live:
     get:
       operationId: live
@@ -976,6 +1008,42 @@ components:
           type: array
           items: { type: string, description: Changed field name }
         note: { type: string, maxLength: 500 }
+    FileStatement:
+      type: object
+      required: [fileId, importedAt, format, parserVersion, statements]
+      properties:
+        fileId: { type: string, format: uuid }
+        importedAt: { type: string, format: date-time }
+        format: { type: string, enum: [camt.053, mt940] }
+        parserVersion: { type: string, example: '1' }
+        statements:
+          type: array
+          items: { $ref: '#/components/schemas/BankStatement' }
+    BankStatement:
+      type: object
+      required: [iban, currency, periodFrom, periodTo, openingBalance, closingBalance, transactions]
+      properties:
+        statementId: { type: string, maxLength: 35, description: The bank's statement id or reference, if the file has one }
+        iban: { type: string, description: The account, checksum-valid IBAN }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        periodFrom: { type: string, format: date }
+        periodTo: { type: string, format: date }
+        openingBalance: { type: string, description: 'Decimal string, negative for a debit balance', example: '1250.40' }
+        closingBalance: { type: string, description: 'Decimal string; opening plus the transactions', example: '1190.15' }
+        transactions:
+          type: array
+          items: { $ref: '#/components/schemas/BankTransaction' }
+    BankTransaction:
+      type: object
+      required: [bookingDate, amount, currency]
+      properties:
+        bookingDate: { type: string, format: date }
+        valueDate: { type: string, format: date }
+        amount: { type: string, description: 'Decimal string, credit positive, debit negative', example: '-60.25' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        counterpartyName: { type: string, maxLength: 140 }
+        counterpartyIban: { type: string, description: Only when checksum-valid }
+        reference: { type: string, maxLength: 35 }
     FileKind:
       type: string
       description: The kind of a firm file, its folder under the year
@@ -1189,3 +1257,5 @@ x-events:
     reason: unknown_document | rejected_by_checks | unreadable | object_missing | processing_error | malware_detected
   document.deleted: { documentId: uuid, ownerId: string, caseId: string, taxYear: integer, actorId: string }
   document.received: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', requestItemId: uuid, clientId: uuid }
+  document.statement_imported: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', clientId: uuid, format: camt.053 | mt940, statementCount: integer, transactionCount: integer }
+  document.statement_refused: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', clientId: uuid, reason: statement_* code }

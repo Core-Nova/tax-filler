@@ -51,6 +51,7 @@ the closest Bulgarian equivalent to the German refund case.
 | Contributions for the self-insured | `bg-social-security-self-insured` |
 | EGN, EIK, IBAN checksums | `bg-identifiers-and-validation` |
 | What an accounting practice does for clients (VAT, payroll, ГФО, corporate tax, NSI, Intrastat), its calendar and firm roles | `bg-accountant-workflows` ([SKILL](../accountant-workflows/SKILL.md)) |
+| Accounting programs, bank statement formats (MT940, camt.053) and SAF-T for the NRA from 2026 | `bg-bookkeeping-bridges` ([SKILL](../bookkeeping-bridges/SKILL.md)) |
 
 ## Rules for anyone encoding tax logic
 

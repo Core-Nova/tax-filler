@@ -19,6 +19,7 @@ from docscan.api.logs import ctx
 from docscan.api.problems import ProblemError, not_found
 from docscan.api.storage import ObjectMissingError, Storage
 from docscan.api.uploads import UploadInspector
+from docscan.bankstatement import StatementError, StatementFile
 from docscan.records import (
     decode_cursor,
     encode_cursor,
@@ -34,7 +35,8 @@ from .model import BOOKED, FILES, RECEIVED, REJECTED, TO_SORT, UPLOADING, Activi
 from .repository import FileRepository
 from .sort_model import Arrival
 from .sorting import SortingService
-from .upload import creation_problem, inspect
+from .statement import StatementService
+from .upload import creation_problem, inspect, inspect_statement, is_statement_type
 
 log = logging.getLogger("docscan.firm.files")
 RECEIVED_NAMESPACE = uuid.UUID("6f1c3c52-3f0e-4b8e-9a43-2f3d1c7a9e51")
@@ -73,6 +75,7 @@ class FileService:
         )
         self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
         self.sorting: SortingService | None = None  # AF12, flag firm.document_sorting (config)
+        self.statements: StatementService | None = None  # AF41, flag firm.bank_import (config)
 
     # ---------------------------------------------------------------- reading
     def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
@@ -149,7 +152,7 @@ class FileService:
         firm = self.access.firm_of(principal)
         target = {"client": body["clientId"], "entity": body.get("entityId")}
         self.access.require(principal, UPLOAD, target)
-        problem = creation_problem(self.uploads, body)
+        problem = creation_problem(self.uploads, body, self._statements_on(firm))
         if problem is not None:
             raise problem
         request_hash = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
@@ -166,6 +169,9 @@ class FileService:
             row = self._insert(principal, firm, body)
             self.files.remember(firm, key, request_hash, str(row["id"]))
         return self._ticket(principal, row)
+
+    def _statements_on(self, firm: str) -> bool:
+        return self.statements is not None and self.statements.enabled_for(firm)
 
     def _insert(self, principal: Principal, firm: str, body: dict[str, Any]) -> dict[str, Any]:
         contact = is_contact(principal)
@@ -216,6 +222,8 @@ class FileService:
             raise ProblemError(422, row["failure_reason"] or "rejected", "File rejected")
         if row["status"] != UPLOADING:
             return await to_thread.run_sync(self.view, principal, row)
+        if is_statement_type(row["content_type"]):
+            return await self._complete_statement(principal, row)
         pages, problem = await to_thread.run_sync(inspect, self.uploads, row)
         if problem is not None:
             await to_thread.run_sync(self._reject, principal, row, problem.code)
@@ -233,6 +241,41 @@ class FileService:
         if self.sorting is not None:
             await self.sorting.announce(arrival, principal.audit_actor)
         return await to_thread.run_sync(self.view, principal, done)
+
+    async def _complete_statement(
+        self, principal: Principal, row: dict[str, Any]
+    ) -> dict[str, Any]:
+        """AF41: a camt.053 or MT940 file is checked (size, malware), parsed and reconciled; a file
+        that fails any step is ``rejected`` with the reason code and its bytes are deleted."""
+        statements = self.statements
+        if statements is None or not statements.enabled_for(str(row["firm_id"])):
+            problem = ProblemError(422, "unsupported_content_type", "Only PDF, JPEG and PNG")
+            await to_thread.run_sync(self._reject, principal, row, problem.code)
+            raise problem
+        refused = await to_thread.run_sync(inspect_statement, self.uploads, row)
+        if refused is not None:
+            await to_thread.run_sync(self._reject, principal, row, refused.code)
+            raise ProblemError(refused.status, refused.code, refused.message)
+        try:
+            parsed = await to_thread.run_sync(statements.import_file, row)
+        except StatementError as exc:
+            await to_thread.run_sync(self._reject, principal, row, exc.code)
+            await statements.announce_refused(row, exc.code, principal.audit_actor)
+            raise ProblemError(422, exc.code, "The statement file was refused") from None
+        await self._publish_received(principal, row)
+        changes = self._statement_changes(row, parsed)
+        lines = [Activity(principal.audit_actor, "transition", UPLOADING, RECEIVED)]
+        done = await to_thread.run_sync(self._save, row, changes, lines)
+        await self._announce(principal, done)
+        await statements.announce_imported(row, parsed, principal.audit_actor)
+        return await to_thread.run_sync(self.view, principal, done)
+
+    @staticmethod
+    def _statement_changes(row: dict[str, Any], parsed: StatementFile) -> dict[str, Any]:
+        changes: dict[str, Any] = {"status": RECEIVED}
+        if row.get("period") is None and len(parsed.statements) == 1:
+            changes["period"] = f"{parsed.statements[0].period_to:%Y-%m}"
+        return changes
 
     async def _sort_on_arrival(self, row: dict[str, Any]) -> Arrival | None:
         """AF12: a file that came without a kind is sorted by the template rules (None: off)."""

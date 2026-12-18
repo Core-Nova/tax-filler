@@ -336,6 +336,14 @@ flags:
   # uploaded as a firm file of kind bank_statements into one reconciled statement model (opening + transactions = closing,
   # else the file is refused with a reason), served by GET /v1/files/{id}/statement. Off, such a file is refused as an
   # unsupported type and the statement route answers 404. Needs `firm.files`. Targeting key is the firm (token `ws`).
+  firm.bank_import:
+    description: document-service imports bank statement files (camt.053, MT940) uploaded to a firm's bank statements folder into a reconciled statement model
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Documents (K09): document-service reads barcodes and QR codes of uploaded pages before OCR. Off, the step does not
   # run and no result has a barcode field. Targeting key is the document id.
   document.barcodes:

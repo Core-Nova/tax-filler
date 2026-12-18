@@ -448,7 +448,7 @@ async def test_migrations_are_idempotent(comps):
     comps.db.migrate()
     comps.db.migrate()
     with comps.db.pool.connection() as c:
-        assert c.execute("select version_num from alembic_version").fetchone()["version_num"] == "0007"
+        assert c.execute("select version_num from alembic_version").fetchone()["version_num"] == "0008"
 
 
 # ------------------------------------------------------------------------- stuck documents
