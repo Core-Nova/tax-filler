@@ -8,7 +8,12 @@ import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { setConsentAcceptanceRequired } from '../model/consentGate';
-import { type ConsentPurpose, pendingAcceptance, purposeName, versionLabel } from '../model/consents';
+import {
+  type ConsentPurpose,
+  pendingAcceptance,
+  purposeName,
+  versionLabel,
+} from '../model/consents';
 
 type Load = { status: 'loading' } | { status: 'ready'; pending: ConsentPurpose[] };
 
