@@ -1,20 +1,37 @@
+import type { FirmScreen } from '@taxfiller/api-types';
 import { type Href, useRouter } from 'expo-router';
 import { useCallback } from 'react';
+import { useFlag } from '../../flags/useFlag';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
-import { useLoad } from '../hooks/useLoad';
+import { type Load, useLoad } from '../hooks/useLoad';
 import { useLiveRefresh } from '../hooks/FirmLive';
+import { useToday } from '../hooks/useToday';
 import { useI18n } from '../../../providers';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { TodayView } from './TodayView';
 
-/** The Today tab. */
+/** The Today tab: read through GraphQL while flag `bff.graphql` is on (GQ04), else through REST. */
 export function TodayScreen() {
+  return useFlag('bff.graphql') ? <GraphqlToday /> : <RestToday />;
+}
+
+function RestToday() {
   const { api } = useFirm();
-  const router = useRouter();
   const { lang } = useI18n();
-  const copyOf = useCopy();
   const { state, reload } = useLoad(() => api.today(), lang);
+  return <TodayLoaded state={state} reload={reload} />;
+}
+
+function GraphqlToday() {
+  const { lang } = useI18n();
+  const { state, reload } = useToday(lang);
+  return <TodayLoaded state={state} reload={reload} />;
+}
+
+function TodayLoaded({ state, reload }: { state: Load<FirmScreen>; reload: () => void }) {
+  const router = useRouter();
+  const copyOf = useCopy();
   useLiveRefresh(reload, ['job', 'triage-item', 'approval', 'deadline', 'timesheet', 'invoice']);
   const open = useCallback(
     (type: string, id: string) => router.push(`/firm/record/${type}/${id}` as Href),

@@ -17,6 +17,7 @@ import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance
 import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
 import { clientInfo } from './features/update/model/clientInfo';
+import { GraphqlProvider } from './graphql/GraphqlProvider';
 import { createNativeSignIn } from './features/auth/nativeSignIn';
 import type { TokenSession } from './features/auth/model/tokenSession';
 import { loadFlags } from './features/flags/api/loadFlags';
@@ -294,7 +295,11 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThemeContext.Provider value={theme}>
         <I18nContext.Provider value={i18n}>
           <UpdateContext.Provider value={updateRequired}>
-            <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+            <AuthContext.Provider value={auth}>
+              <GraphqlProvider baseUrl={BFF_URL} bearer={native}>
+                {children}
+              </GraphqlProvider>
+            </AuthContext.Provider>
           </UpdateContext.Provider>
         </I18nContext.Provider>
       </ThemeContext.Provider>

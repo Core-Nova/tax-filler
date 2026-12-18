@@ -1,0 +1,188 @@
+// Typed GraphQL operations for the client (GQ04), generated from contracts/graphql.
+// Usage: node scripts/graphql-codegen.mjs           writes src/graphql/generated.ts
+//        node scripts/graphql-codegen.mjs --check   fails when the file is out of date (also a test)
+//
+// A small script instead of GraphQL Code Generator: the pilot has two read-only operations without variables, and the
+// codegen packages pull in a large tree for it. The file holds, per operation: the result type, the document (a
+// TypedDocumentNode), its persisted id and a tree of type names. The id is the one the BFF's allow list holds
+// (contracts/graphql/persisted-operations.json, from `pnpm --filter @taxfiller/bff graphql:gen`); the script fails
+// when the two differ, so the client cannot send an id the BFF does not know.
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  Kind,
+  buildSchema,
+  getNamedType,
+  isEnumType,
+  isListType,
+  isNonNullType,
+  isObjectType,
+  parse,
+  print,
+} from 'graphql';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CONTRACTS = resolve(HERE, '../../../contracts/graphql');
+export const OUT_FILE = resolve(HERE, '../src/graphql/generated.ts');
+
+const SCALARS = {
+  ID: 'string',
+  String: 'string',
+  Int: 'number',
+  Float: 'number',
+  Boolean: 'boolean',
+};
+
+const readText = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+
+/** The TypeScript type of a GraphQL type; [selection] is the sub-selection of an object type. */
+function tsType(schema, type, selection) {
+  if (isNonNullType(type)) return tsInner(schema, type.ofType, selection);
+  return `${tsInner(schema, type, selection)} | null`;
+}
+
+function tsInner(schema, type, selection) {
+  if (isListType(type)) return `Array<${tsType(schema, type.ofType, selection)}>`;
+  const named = getNamedType(type);
+  if (isEnumType(named))
+    return named
+      .getValues()
+      .map((v) => JSON.stringify(v.name))
+      .join(' | ');
+  if (isObjectType(named)) return tsObject(schema, named, selection);
+  const scalar = SCALARS[named.name] ?? 'unknown';
+  return scalar;
+}
+
+function tsObject(schema, objectType, selection) {
+  const fields = objectType.getFields();
+  const members = selection.selections.map((s) => {
+    if (s.kind !== Kind.FIELD) throw new Error('fragments are not supported by this generator');
+    const name = s.name.value;
+    const sub = s.selectionSet;
+    return `${name}: ${tsType(schema, fields[name].type, sub)};`;
+  });
+  return `{ __typename?: ${JSON.stringify(objectType.name)}; ${members.join(' ')} }`;
+}
+
+/** The tree of type names of an operation's result: where the client must put `__typename` (the BFF sends none). */
+function typenameTree(objectType, selection) {
+  const fields = {};
+  for (const s of selection.selections) {
+    const named = getNamedType(objectType.getFields()[s.name.value].type);
+    if (isObjectType(named) && s.selectionSet)
+      fields[s.name.value] = typenameTree(named, s.selectionSet);
+  }
+  return { type: objectType.name, fields };
+}
+
+const operationId = (document) => createHash('sha256').update(document, 'utf8').digest('hex');
+
+function operationsOf(schema) {
+  const dir = resolve(CONTRACTS, 'operations');
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.graphql'))
+    .sort()
+    .map((file) => {
+      const ast = parse(readText(resolve(dir, file)));
+      const [def, ...rest] = ast.definitions;
+      if (
+        !def ||
+        rest.length > 0 ||
+        def.kind !== Kind.OPERATION_DEFINITION ||
+        def.operation !== 'query'
+      ) {
+        throw new Error(`${file}: one query per file`);
+      }
+      if ((def.variableDefinitions ?? []).length > 0) {
+        throw new Error(`${file}: variables are not supported by this generator yet`);
+      }
+      const name = def.name.value;
+      const data = tsObject(schema, schema.getQueryType(), def.selectionSet);
+      return {
+        name,
+        id: operationId(print(ast)),
+        data,
+        tree: typenameTree(schema.getQueryType(), def.selectionSet),
+        ast: parse(print(ast), { noLocation: true }),
+      };
+    });
+}
+
+/** The ids the BFF accepts must be the ids computed here. */
+function checkManifest(operations) {
+  const manifest = JSON.parse(readText(resolve(CONTRACTS, 'persisted-operations.json')));
+  const ours = Object.fromEntries(operations.map((o) => [o.id, o.name]));
+  const theirs = Object.fromEntries(Object.entries(manifest).map(([id, m]) => [id, m.name]));
+  if (JSON.stringify(ours) !== JSON.stringify(theirs)) {
+    throw new Error(
+      'contracts/graphql/persisted-operations.json differs from the operations; run `pnpm --filter @taxfiller/bff graphql:gen` first',
+    );
+  }
+}
+
+function render(operations) {
+  const parts = [
+    '// Generated by `pnpm --filter @taxfiller/client graphql:gen` from contracts/graphql. Do not edit.',
+    "import type { TypedDocumentNode } from '@urql/core';",
+    '',
+    '/** Where `__typename` goes in a result: the type of this object and of the object fields below it. */',
+    'export interface TypenameNode {',
+    '  type: string;',
+    '  fields: Record<string, TypenameNode>;',
+    '}',
+    '',
+  ];
+  for (const o of operations) {
+    parts.push(
+      `export type ${o.name}Query = ${o.data};`,
+      `export const ${o.name}Document = ${JSON.stringify(o.ast)} as unknown as TypedDocumentNode<${o.name}Query, Record<string, never>>;`,
+      '',
+    );
+  }
+  const ids = operations.map((o) => `${o.name}: ${JSON.stringify(o.id)}`).join(', ');
+  const trees = operations.map((o) => `${o.name}: ${JSON.stringify(o.tree)}`).join(', ');
+  parts.push(
+    '/** The id of each operation (SHA-256 of its printed document): the only thing sent in place of the query text. */',
+    `export const PERSISTED_IDS = { ${ids} } as const;`,
+    '',
+    `export const TYPENAME_TREES: Record<string, TypenameNode> = { ${trees} };`,
+    '',
+  );
+  return parts.join('\n');
+}
+
+export async function generate() {
+  const schema = buildSchema(readText(resolve(CONTRACTS, 'schema.graphql')));
+  const operations = operationsOf(schema);
+  checkManifest(operations);
+  const prettier = await import('prettier');
+  const options = await prettier.resolveConfig(OUT_FILE);
+  return prettier.format(render(operations), { ...options, parser: 'typescript' });
+}
+
+async function main(check) {
+  const text = await generate();
+  if (!check) {
+    writeFileSync(OUT_FILE, text);
+    return;
+  }
+  let current = '';
+  try {
+    current = readText(OUT_FILE);
+  } catch {
+    // missing: stale
+  }
+  if (current !== text) {
+    console.error(
+      'Out of date (run pnpm --filter @taxfiller/client graphql:gen): src/graphql/generated.ts',
+    );
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  await main(process.argv.includes('--check'));
+}
