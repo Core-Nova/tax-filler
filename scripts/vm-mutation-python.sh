@@ -27,8 +27,8 @@ export UV_PROJECT_ENVIRONMENT="$WORK/venv"
 uv sync --frozen --quiet
 rm -rf mutants
 uv run mutmut run "$@" || true
-uv run mutmut results --all true > "$WORK/results.txt" || true
-grep -v -E ': (killed|timeout)' "$WORK/results.txt" > "$WORK/survivors.txt" || true
+uv run mutmut results --all true >"$WORK/results.txt" || true
+grep -v -E ': (killed|timeout)' "$WORK/results.txt" >"$WORK/survivors.txt" || true
 killed=$(grep -c -E ': (killed|timeout)' "$WORK/results.txt" || true)
 total=$(grep -c ': ' "$WORK/results.txt" || true)
 echo "survivors and other non-killed mutants: $WORK/survivors.txt"
