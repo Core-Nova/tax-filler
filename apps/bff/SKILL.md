@@ -644,6 +644,13 @@ added when the list does not answer or lacks the line: the file then goes to sor
 
 ## A person's own notifications (O06)
 
+**E-mail per category (U11).** `GET` and `PUT /api/v1/notifications/email-preferences` (person routes only, not under `/api/firm`) pass to
+notification-service `/v1/email-preferences` with the caller's own token; the body is `{settings: [{category, enabled}]}` (1 to 8,
+strict zod in `schemas/emailPreferences.ts`, a malformed one is 400 before the service). The service's 404 (flag
+`notifications.email_unsubscribe` off, a server-side flag the client never sees) and its 400 `setting_locked`/`unknown_category` are relayed
+unchanged. The one-click unsubscribe link is served by notification-service itself (`/v1/email/unsubscribe/{token}`), not by the BFF.
+Tests: `test/notificationsAccount.test.ts`, `test/contract/emailPreferencesContract.test.ts`.
+
 `/api/v1/notifications/preferences` (GET, PUT), `/devices` (GET, POST), `/devices/{id}` (DELETE), `/inbox` (GET) and
 `/inbox/{id}/read` (POST): the same pass-through as the firm's `/api/firm/v1/notifications/...` (`routes/notificationRoutes.ts`,
 shared), but open to any signed-in person with no firm gate: the caller's own token goes to notification-service, which answers for

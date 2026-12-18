@@ -14,10 +14,11 @@ belongs in the BFF. Configuration, key rotation, local run and tests: [README.md
 ## Responsibilities
 
 - TLS (1.2+) and HSTS are ingress-nginx's; Kong sits behind it and adds the other security headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` on every response, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on `/api` (JSON only; identity pages keep their own).
-- Route by path, matched on a boundary. Only two upstreams are public:
+- Route by path, matched on a boundary. Only two upstreams are public (plus the webhook and unsubscribe routes below):
   - `/api` → bff
   - `/login`, `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` → identity-service (OIDC endpoints). There is no `/auth` route: sign-in is OIDC (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/jwks`). `/authz/check`, `/users`, `/admin`, `/delegations`, `/v1/internal/...` (services only, tested in `scripts/kong-config.test.mjs`) and the rest of identity are internal and answer 404 at the edge.
   - Provider webhooks (POST only, no token, no CORS; the service verifies the provider's HMAC): `/webhooks/mail/<token>` → conversation-service, `/webhooks/payments/<provider>` → billing-service, `/webhooks/esign/<proposal id>` → practice-service. The route rewrites the path onto the service's own (`request-transformer`, the only rewriting at the edge). Limits: 1 MB (mail), 64 KB (others), 600 a minute per IP, fail open (the signature protects). Other `/webhooks` paths are 404.
+  - One-click unsubscribe from e-mail (U11, GET and POST, no token, no CORS, no rewrite): `/v1/email/unsubscribe/<token>` → notification-service (route `email-unsubscribe`; the signed token is the proof, checked by the service, which answers 404 while the flag `notifications.email_unsubscribe` is off). 4 KB, 600 a minute per IP, fail open. Other `/v1` paths are 404.
   - `/api/firm/v1/events` (SSE) is its own service entity (`bff-events`, read timeout one hour) with `response_buffering: false`; ingress-nginx has its own Ingress for it (`proxy-buffering: off`, timeouts of an hour). Same plugins and limits as the `/api` routes.
 - Bearer requests to `/api` (an `Authorization: Bearer` header) are verified with identity's public keys: signature by `kid`
   (RS256 only, so `alg=none` and HS256 fail), `exp`, and `aud=taxfiller-api`; 401 before the BFF. Claims pass through

@@ -65,6 +65,7 @@ test('no contract path of another service is reachable at the edge, apart from t
   for (const name of Object.keys(contracts).filter((n) => !BFF_CONTRACTS.includes(n))) {
     for (const { path } of operations(name)) {
       if (name === 'identity' && OIDC_PUBLIC.test(path)) continue; // the public OIDC and login pages, routed on purpose
+      if (name === 'notification' && path === '/v1/email/unsubscribe/{token}') continue; // the signed one-click link (U11), routed on purpose
       for (const r of edge) {
         assert.ok(!matches(r, sample(path)), `${name} ${path} is open through ${r.name}`);
       }
@@ -172,12 +173,13 @@ test('no route is without a check: bearer routes verify the token, the rest are 
       `${path}: no security statement`,
     );
   }
-  // Everything else without a token is public by design: OIDC, login, and the three signed webhooks.
+  // Everything else without a token is public by design: OIDC, login, the three signed webhooks and the signed unsubscribe link (U11).
   const publicRoutes = routes
     .filter((r) => hostOf(r.service) !== 'bff')
     .map((r) => r.name)
     .sort();
   assert.deepEqual(publicRoutes, [
+    'email-unsubscribe',
     'identity-login',
     'identity-oidc',
     'webhook-esign',

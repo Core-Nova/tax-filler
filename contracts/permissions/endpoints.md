@@ -307,6 +307,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
 | GET | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/notifications/email-preferences` | `account.manage` (in person) | not compared |
+| PUT | `/api/v1/notifications/email-preferences` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/notifications/controls` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/controls/urgent-only` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/controls/mutes` | `account.manage` (in person) | not compared |

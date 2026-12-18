@@ -160,6 +160,13 @@ values and re-applies the Secret (it used to leave an existing Secret alone), `s
 same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity, the BFF and
 notification-service stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
 
+One-click unsubscribe from e-mail (U11, flag `notifications.email_unsubscribe`, off): the key `NOTIFICATION_UNSUBSCRIBE_SECRET` of
+`app-credentials` (optional, in `overlays/<env>/app-secrets.env`, 32 or more random bytes in base64, a different value in every environment) is the HMAC key of the
+signed link; notification-service reads it as `NOTIFICATION_UNSUBSCRIBE_SECRET` and adds no `List-Unsubscribe` header without it. The link is
+`NOTIFICATION_PUBLIC_BASE_URL` (the environment's `https://<host>`, set by the generator in the ConfigMap) plus `/v1/email/unsubscribe/<token>`; Kong
+routes it (route `email-unsubscribe`, no sign-in, 600 a minute per IP). Changing the key makes links already sent answer 400 `invalid_token`.
+`scripts/vm-k8s-env-secrets.sh <env>` adds the key before the flag is turned on.
+
 Sign in with Google (GS14, [ADR 0002](../docs/adr/0002-google-sign-in-through-identity-service.md)) is off in every
 environment: `IDENTITY_FLAGS_ENABLED` and `GOOGLE_CLIENT_ID` are empty in `base/apps/identity-service/deployment.yaml`.
 To turn it on in one environment the owner needs a Google Cloud project with an OAuth client of type "Web application"

@@ -3157,6 +3157,56 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/email-preferences:
+    get:
+      tags: [notifications]
+      operationId: getAccountEmailPreferences
+      summary: My e-mail per category (U11)
+      description: |
+        notification-service `GET /v1/email-preferences` with the caller's own token. `security` and `transactional` are
+        never optional (always on); `reminders` and `digest` can be switched off. 404 `not_found` while the flag
+        `notifications.email_unsubscribe` is off (the app then shows no e-mail section).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The categories
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountEmailPreferences' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [notifications]
+      operationId: updateAccountEmailPreferences
+      summary: Switch optional e-mail categories on or off (U11)
+      description: Categories left out stay as they are. An unknown category or one that is not optional is 400 `validation_failed` from notification-service, relayed unchanged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountEmailPreferencesUpdate' }
+      responses:
+        '200':
+          description: The categories after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountEmailPreferences' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/notifications/controls:
     get:
       tags: [notifications]
@@ -5169,6 +5219,33 @@ components:
         enabled: { type: boolean }
         start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Europe/Sofia }
         end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+    AccountEmailPreferences:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [category, optional, enabled]
+            properties:
+              category: { type: string, enum: [security, transactional, reminders, digest] }
+              optional: { type: boolean, description: 'false: always sent, cannot be switched off' }
+              enabled: { type: boolean }
+    AccountEmailPreferencesUpdate:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: object
+            required: [category, enabled]
+            properties:
+              category: { type: string }
+              enabled: { type: boolean }
     AccountNotificationPreferences:
       type: object
       required: [locale, timeZone, quietHours, notifications]

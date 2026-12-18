@@ -29,6 +29,9 @@ export type Me = Schemas['Me'];
 /** A person's own notification settings, push devices and in-app notices (`/api/v1/notifications`, O06). */
 export type AccountNotificationPreferences = Schemas['AccountNotificationPreferences'];
 export type AccountNotificationPreferencesUpdate = Schemas['AccountNotificationPreferencesUpdate'];
+/** E-mail per category and its change (`/api/v1/notifications/email-preferences`, U11). */
+export type AccountEmailPreferences = Schemas['AccountEmailPreferences'];
+export type AccountEmailPreferencesUpdate = Schemas['AccountEmailPreferencesUpdate'];
 export type AccountNotificationDevice = Schemas['AccountNotificationDevice'];
 export type AccountNotificationDevices = Schemas['AccountNotificationDevices'];
 export type AccountNotificationControls = Schemas['AccountNotificationControls'];

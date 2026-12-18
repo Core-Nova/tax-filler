@@ -115,4 +115,32 @@ describe("a person's own notification settings, devices and inbox (O06)", () => 
     ctx.upstream.answers['notification GET /v1/notifications/preferences'] = 'throw';
     expect((await get(`${base}/preferences`)).statusCode).toBe(502);
   });
+
+  it('passes the e-mail preferences with the own token, refuses a malformed change and relays 404', async () => {
+    ctx = await firmApp(personToken);
+    const categories = [{ category: 'reminders', optional: true, enabled: true }];
+    ctx.upstream.answers['notification GET /v1/email-preferences'] = {
+      status: 200,
+      body: { categories },
+    };
+    expect((await get(`${base}/email-preferences`)).json()).toEqual({ categories });
+    expect(ctx.upstream.seen[0]).toMatchObject({ service: 'notification', token: personToken });
+    const change = { settings: [{ category: 'reminders', enabled: false }] };
+    expect((await send('PUT', `${base}/email-preferences`, change)).statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'PUT',
+      path: '/v1/email-preferences',
+      body: change,
+    });
+    const seen = ctx.upstream.seen.length;
+    for (const body of [{}, { settings: [] }, { settings: [{ category: 'x' }] }, { a: 1 }]) {
+      expect((await send('PUT', `${base}/email-preferences`, body)).statusCode).toBe(400);
+    }
+    expect(ctx.upstream.seen).toHaveLength(seen);
+    ctx.upstream.answers['notification GET /v1/email-preferences'] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    expect((await get(`${base}/email-preferences`)).statusCode).toBe(404);
+  });
 });

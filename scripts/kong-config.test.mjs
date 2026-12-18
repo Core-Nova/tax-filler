@@ -39,6 +39,7 @@ test('the upstreams are the bff, identity-service and the three services that ta
     'http://billing-service.taxfiller.svc:8096',
     'http://conversation-service.taxfiller.svc:8093',
     'http://identity-service.taxfiller.svc:8081',
+    'http://notification-service.taxfiller.svc:8086', // the one-click unsubscribe link (U11)
     'http://practice-service.taxfiller.svc:8091',
   ]);
 });
@@ -55,6 +56,7 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/api/graphql$',
     '~/api/graphql$',
     '~/login(/|$)',
+    '~/v1/email/unsubscribe/(?<token>[A-Za-z0-9_.-]{1,512})$',
     '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
     '~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$',
     '~/webhooks/payments/(?<provider>[a-z][a-z0-9-]{1,30})$',
@@ -324,6 +326,23 @@ test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the pro
     assert.equal(cfg('rate-limiting', name).limit_by, 'ip');
     assert.equal(cfg('rate-limiting', name).fault_tolerant, true);
   }
+});
+
+test('U11: the one-click unsubscribe link: GET and POST, no token, no rewrite, no CORS, limited per IP', () => {
+  const r = routes.find((x) => x.name === 'email-unsubscribe');
+  assert.deepEqual(r.methods, ['GET', 'POST']);
+  assert.equal(r.service, 'notification');
+  const re = new RegExp('^' + r.paths[0].slice(1));
+  const token = 'YWNjb3VudHxyZW1pbmRlcnN8MTc.c2lnbmF0dXJl-_';
+  assert.ok(re.test(`/v1/email/unsubscribe/${token}`));
+  assert.ok(!re.test(`/v1/email/unsubscribe/${token}/x`) && !re.test('/v1/email/unsubscribe/'));
+  assert.ok(!re.test('/v1/email-preferences') && !re.test(`/x/v1/email/unsubscribe/${token}`));
+  assert.equal(plugin(r, 'jwt'), undefined, 'the signed link is the proof');
+  assert.equal(plugin(r, 'cors'), undefined);
+  assert.equal(plugin(r, 'request-transformer'), undefined);
+  assert.equal(cfg('request-size-limiting', r.name).allowed_payload_size, 4);
+  assert.equal(cfg('rate-limiting', r.name).limit_by, 'ip');
+  assert.equal(cfg('rate-limiting', r.name).fault_tolerant, true);
 });
 
 test('the generated overlays carry their own web origin', () => {

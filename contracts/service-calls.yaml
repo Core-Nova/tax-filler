@@ -261,6 +261,7 @@ calls:
   - { id: edge-esign, from: kong, to: practice-service, auth: edge, route: 'POST /webhooks/esign (provider signature)' }
   - { id: edge-mail, from: kong, to: conversation-service, auth: edge, route: 'POST /webhooks/mail (provider signature)' }
   - { id: edge-payments, from: kong, to: billing-service, auth: edge, route: 'POST /webhooks/payments (provider signature)' }
+  - { id: edge-unsubscribe, from: kong, to: notification-service, auth: edge, route: 'GET, POST /v1/email/unsubscribe/* (signed link)' }
 
 # Clients of the services that call outside the cluster (providers), not another service: they are not hops of this map.
 external:

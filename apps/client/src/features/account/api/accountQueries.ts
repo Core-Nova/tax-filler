@@ -27,3 +27,11 @@ export const signInMethodsQuery = (api: Requester) =>
     queryFn: () => apiGet(api, '/api/v1/account/sign-in-methods'),
     staleTime: STALE_MS.live,
   });
+
+/** `GET /api/v1/notifications/email-preferences`: e-mail per category (U11); 404 while the flag is off. */
+export const emailPreferencesQuery = (api: Requester) =>
+  queryOptions({
+    queryKey: queryKeys.account.emailPreferences(),
+    queryFn: () => apiGet(api, '/api/v1/notifications/email-preferences'),
+    staleTime: STALE_MS.live,
+  });

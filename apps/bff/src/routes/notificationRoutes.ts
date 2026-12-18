@@ -10,6 +10,7 @@ import {
   RecordIdParams,
   UrgentOnlyBody,
 } from '../schemas/firm.js';
+import { EmailPreferencesBody } from '../schemas/emailPreferences.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { upstreamOr502 } from './firmContext.js';
 import { invalid, problem } from './problem.js';
@@ -89,6 +90,27 @@ function registerFirmDefaultRoutes(app: FastifyInstance, send: Send, base: strin
 }
 
 /**
+ * The person's e-mail per category (U11): reminders and the digest can be switched off, security and transactional mail
+ * cannot. notification-service answers 404 while the flag `notifications.email_unsubscribe` is off; that is relayed.
+ */
+function registerEmailPreferenceRoutes(app: FastifyInstance, send: Send, base: string): void {
+  app.get(`${base}/email-preferences`, async (req, reply) =>
+    send(req, reply, { method: 'GET', path: '/v1/email-preferences', headers: {} }),
+  );
+
+  app.put(`${base}/email-preferences`, async (req, reply) => {
+    const body = EmailPreferencesBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, {
+      method: 'PUT',
+      path: '/v1/email-preferences',
+      body: body.data,
+      headers: {},
+    });
+  });
+}
+
+/**
  * The signed-in person's own notification settings, devices and in-app notices (AF19, AF20, O06): passed to
  * notification-service with the caller's token under [base] (`/api/firm/v1/notifications` for a firm member,
  * `/api/v1/notifications` for any signed-in person). The service answers for the caller only; nothing here names
@@ -117,6 +139,7 @@ export function registerNotificationRoutes(
   });
 
   registerControlRoutes(app, send, base);
+  if (!base.startsWith('/api/firm/')) registerEmailPreferenceRoutes(app, send, base);
   if (base.startsWith('/api/firm/')) registerFirmDefaultRoutes(app, send, base);
 
   app.get(`${base}/devices`, async (req, reply) =>

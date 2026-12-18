@@ -707,6 +707,13 @@ on `/updated-terms` (`UpdatedTermsScreen`: the new versions, a tick box, "Про
 they accept. A failed check lets the person through. Copy in `i18n/consentMessages.ts`; test `test/consents.test.tsx`.
 The web app has no pages for the legal texts yet, so neither screen links to them.
 
+E-mail preferences (U11): the account screen has an "Имейл" / "E-mail" section (`EmailPreferencesSection`, `useEmailPreferences`) fed by
+`GET|PUT /api/v1/notifications/email-preferences`: one button-switch per optional category (reminders, daily summary; state in the
+label), security and service mail shown as fixed with the reason; a change is saved at once and confirmed through `useAnnounce`
+(live region). The flag `notifications.email_unsubscribe` is server-side only (`client: false`), so the section hides itself when the
+BFF answers 404 (or 403). No landing page in the app: the one-click unsubscribe link is served by notification-service. Copy in
+`i18n/notificationMessages.ts` (`emailPrefs.*`); tests in `test/account.test.tsx`.
+
 "Стани счетоводител" / "Become an accountant" (N01, flag `accountant.network`): route `/account/accountant`
 (`features/accountantProfile`), opened from a button on the account screen that exists only with the flag on (off, the
 route goes back to `/account`). Shows where the request stands (waiting, verified, rejected, suspended) and, with no

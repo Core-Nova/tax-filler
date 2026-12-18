@@ -9,6 +9,7 @@ import { isAccountantTier } from '../../accountantWorkspace/model/accountantWork
 import { useAccountTier } from '../hooks/useAccountTier';
 import { useConsents } from '../hooks/useConsents';
 import { useDataExport } from '../hooks/useDataExport';
+import { useEmailPreferences } from '../hooks/useEmailPreferences';
 import { useEmailChange } from '../hooks/useEmailChange';
 import { usePasswordChange } from '../hooks/usePasswordChange';
 import { useSessions } from '../hooks/useSessions';
@@ -167,6 +168,7 @@ function SignedInAccount() {
   const { notice, dismiss } = useGoogleNotice();
   const data = useDataExport();
   const consents = useConsents();
+  const emailPrefs = useEmailPreferences();
   const deletion = useAccountDeletion(afterDeletion);
   const changes = useAccountChanges(useCallback(() => router.push('/forgot-password'), [router]));
   const network = useFlag('accountant.network');
@@ -215,6 +217,13 @@ function SignedInAccount() {
         error: consents.error,
         onDecide: (purpose, decision) => void consents.decide(purpose, decision),
         onRetry: consents.reload,
+      }}
+      emailPrefs={{
+        state: emailPrefs.state,
+        busy: emailPrefs.busy,
+        error: emailPrefs.error,
+        onToggle: (category, enabled) => void emailPrefs.toggle(category, enabled),
+        onRetry: emailPrefs.reload,
       }}
       deletion={{
         step: deletion.step,

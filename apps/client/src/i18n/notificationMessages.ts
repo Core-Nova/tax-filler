@@ -63,6 +63,26 @@ export const notificationMessages = {
     'account.notifications.intro':
       'Какво да ти съобщаваме и къде: в приложението, на телефона или по имейл.',
     'account.notifications.open': 'Настройки на известията',
+    'emailPrefs.title': 'Имейл',
+    'emailPrefs.intro':
+      'Кои имейли да получаваш. Имейлите за сигурност и за услугата винаги се изпращат.',
+    'emailPrefs.loadFailed': 'Не успяхме да заредим настройките за имейл.',
+    'emailPrefs.saved': 'Настройките за имейл са запазени.',
+    'emailPrefs.on': 'Включено',
+    'emailPrefs.off': 'Изключено',
+    'emailPrefs.turnOff': 'Изключи',
+    'emailPrefs.turnOn': 'Включи',
+    'emailPrefs.fixed': 'Винаги се изпраща. Не може да се изключи.',
+    'emailPrefs.security': 'Сигурност',
+    'emailPrefs.security.hint':
+      'Потвърждение на адреса, смяна на парола, нов вход, промяна на втория фактор.',
+    'emailPrefs.transactional': 'За услугата',
+    'emailPrefs.transactional.hint':
+      'Съобщения за твоите декларации и за плащания, които не можем да пропуснем.',
+    'emailPrefs.reminders': 'Напомняния',
+    'emailPrefs.reminders.hint': 'Напомняния за срокове и за недовършени стъпки.',
+    'emailPrefs.digest': 'Дневен преглед',
+    'emailPrefs.digest.hint': 'Един имейл на ден вместо отделни съобщения.',
   },
   en: {
     'notif.title': 'Notifications',
@@ -124,5 +144,24 @@ export const notificationMessages = {
     'account.notifications.intro':
       'What we tell you about and where: in the app, on your phone or by e-mail.',
     'account.notifications.open': 'Notification settings',
+    'emailPrefs.title': 'E-mail',
+    'emailPrefs.intro': 'Which e-mails you get. Security and service e-mails are always sent.',
+    'emailPrefs.loadFailed': 'We could not load your e-mail settings.',
+    'emailPrefs.saved': 'E-mail settings saved.',
+    'emailPrefs.on': 'On',
+    'emailPrefs.off': 'Off',
+    'emailPrefs.turnOff': 'Turn off',
+    'emailPrefs.turnOn': 'Turn on',
+    'emailPrefs.fixed': 'Always sent. It cannot be turned off.',
+    'emailPrefs.security': 'Security',
+    'emailPrefs.security.hint':
+      'Address check, password change, new sign-in, second factor change.',
+    'emailPrefs.transactional': 'Service',
+    'emailPrefs.transactional.hint':
+      'Messages about your returns and payments that we cannot skip.',
+    'emailPrefs.reminders': 'Reminders',
+    'emailPrefs.reminders.hint': 'Reminders about deadlines and unfinished steps.',
+    'emailPrefs.digest': 'Daily summary',
+    'emailPrefs.digest.hint': 'One e-mail a day instead of separate messages.',
   },
 };

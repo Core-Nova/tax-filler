@@ -2091,6 +2091,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/email-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My e-mail per category (U11)
+         * @description notification-service `GET /v1/email-preferences` with the caller's own token. `security` and `transactional` are
+         *     never optional (always on); `reminders` and `digest` can be switched off. 404 `not_found` while the flag
+         *     `notifications.email_unsubscribe` is off (the app then shows no e-mail section).
+         */
+        get: operations["getAccountEmailPreferences"];
+        /**
+         * Switch optional e-mail categories on or off (U11)
+         * @description Categories left out stay as they are. An unknown category or one that is not optional is 400 `validation_failed` from notification-service, relayed unchanged.
+         */
+        put: operations["updateAccountEmailPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/controls": {
         parameters: {
             query?: never;
@@ -3534,6 +3560,21 @@ export interface components {
             /** @description Europe/Sofia */
             start?: string;
             end?: string;
+        };
+        AccountEmailPreferences: {
+            categories: {
+                /** @enum {string} */
+                category: "security" | "transactional" | "reminders" | "digest";
+                /** @description false: always sent, cannot be switched off */
+                optional: boolean;
+                enabled: boolean;
+            }[];
+        };
+        AccountEmailPreferencesUpdate: {
+            settings: {
+                category: string;
+                enabled: boolean;
+            }[];
         };
         AccountNotificationPreferences: {
             /** @enum {string} */
@@ -8686,6 +8727,65 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountEmailPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The categories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountEmailPreferences"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    updateAccountEmailPreferences: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountEmailPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The categories after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountEmailPreferences"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

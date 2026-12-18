@@ -329,3 +329,51 @@ describe('notification settings link (O06)', () => {
     for (const key of keys) expect(Object.keys(messages.en)).toContain(key);
   });
 });
+
+describe('U11: e-mail preferences', () => {
+  const PREFS = {
+    categories: [
+      { category: 'security', optional: false, enabled: true },
+      { category: 'transactional', optional: false, enabled: true },
+      { category: 'reminders', optional: true, enabled: true },
+      { category: 'digest', optional: true, enabled: false },
+    ],
+  };
+
+  it('shows a switch for what can be turned off and the fixed mail with a reason, and saves a change', async () => {
+    replies['GET /api/v1/notifications/email-preferences'] = { status: 200, body: PREFS };
+    replies['PUT /api/v1/notifications/email-preferences'] = {
+      status: 200,
+      body: {
+        categories: PREFS.categories.map((c) =>
+          c.category === 'reminders' ? { ...c, enabled: false } : c,
+        ),
+      },
+    };
+    await open();
+    await waitFor(() => expect(screen.getByTestId('email-pref-reminders-toggle')).toBeTruthy());
+    expect(screen.queryByTestId('email-pref-security-toggle')).toBeNull();
+    expect(text('email-pref-security-fixed')).toBe(messages.bg['emailPrefs.fixed']);
+    expect(
+      screen.getByTestId('email-prefs-section').querySelector('[role="heading"]'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByTestId('email-pref-reminders-toggle'));
+    await waitFor(() =>
+      expect(seen('PUT', '/api/v1/notifications/email-preferences')).toHaveLength(1),
+    );
+    const put = seen('PUT', '/api/v1/notifications/email-preferences')[0]!;
+    expect(put.body).toEqual({ settings: [{ category: 'reminders', enabled: false }] });
+    expect(put.csrf).toBe('csrf-1');
+    await waitFor(() =>
+      expect(text('email-pref-reminders-toggle')).toContain(messages.bg['emailPrefs.off']),
+    );
+  });
+
+  it('shows no e-mail section while the service flag is off (404)', async () => {
+    await open();
+    await waitFor(() =>
+      expect(seen('GET', '/api/v1/notifications/email-preferences').length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByTestId('email-prefs-section')).toBeNull();
+  });
+});

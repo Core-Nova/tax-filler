@@ -19,6 +19,8 @@ data:
   MAIL_PORT: '1025'
   MAIL_FROM: Tax Filler <no-reply@taxfiller.localhost>
   NOTIFICATION_LINK_HOSTS: taxfiller.localhost,admin.taxfiller.localhost
+  # U11: the one-click unsubscribe link in e-mail is <this>/v1/email/unsubscribe/<token>; Kong routes it (route email-unsubscribe)
+  NOTIFICATION_PUBLIC_BASE_URL: https://taxfiller.localhost
   # M14: GET /v1/users/me/export verifies the caller's token against identity's keys
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
@@ -71,6 +73,12 @@ spec:
             - name: NOTIFICATION_SERVICE_CLIENT_SECRET # the same value as identity-service; the development one stops the start
               valueFrom:
                 { secretKeyRef: { name: app-credentials, key: NOTIFICATION_SERVICE_CLIENT_SECRET } }
+            - name: NOTIFICATION_UNSUBSCRIBE_SECRET # U11, one per environment; absent: no List-Unsubscribe header, the links do not work
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: NOTIFICATION_UNSUBSCRIBE_SECRET, optional: true },
+                }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:
             preStop:

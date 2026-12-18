@@ -13,6 +13,10 @@ import {
 } from './EmailChangeSection';
 import type { EmailConfirmState } from '../hooks/useEmailChange';
 import { ThemeSection } from '../../settings/components/ThemeSection';
+import {
+  EmailPreferencesSection,
+  type EmailPreferencesSectionProps,
+} from './EmailPreferencesSection';
 import { ExportSection } from './ExportSection';
 import type { GoogleNotice } from '../model/signIn';
 import { GoogleNoticeBanner } from './GoogleNoticeBanner';
@@ -46,6 +50,8 @@ export interface AccountViewProps {
   /** The one-time result of linking Google, from the return address. */
   notice: { value: GoogleNotice | undefined; onDismiss: () => void };
   data: { state: ExportState; onStart: () => void };
+  /** E-mail per category (U11); the section hides itself while the flag is off. */
+  emailPrefs?: EmailPreferencesSectionProps | undefined;
   /** What was accepted and when (D15). */
   consents: ConsentsSectionProps;
   deletion: DeleteSectionProps;
@@ -109,6 +115,7 @@ export function AccountView({
   notice,
   data,
   consents,
+  emailPrefs,
   deletion,
   onHome,
   onDataAccess,
@@ -138,6 +145,7 @@ export function AccountView({
         <ExportSection {...data} />
         <ThemeSection />
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
+        {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />
         {tier ? <TierSection {...tier} /> : null}
         {onWorkspace ? (

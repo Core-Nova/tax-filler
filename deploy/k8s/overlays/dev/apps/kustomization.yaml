@@ -288,6 +288,11 @@ patches:
           "op": "replace",
           "path": "/data/NOTIFICATION_LINK_HOSTS",
           "value": "dev.taxfiller.localhost,admin.dev.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NOTIFICATION_PUBLIC_BASE_URL",
+          "value": "https://dev.taxfiller.localhost"
         }
       ]
   - target: { kind: ConfigMap, name: identity-service-config }
