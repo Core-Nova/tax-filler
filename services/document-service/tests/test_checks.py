@@ -42,6 +42,17 @@ def test_tolerance_is_honoured():
     assert run_checks(template(tol=0.01), fields)[0].status == "failed"
 
 
+def test_an_equality_that_holds_only_within_tolerance_passes_but_does_not_corroborate():
+    # Q11a: a row read without its cents (66466.00 for 66466.47) passed a tolerance of 1 and was
+    # then reported with high confidence
+    fields = {"a": fr("a", "66466.00"), "b": fr("b", "66465.47")}
+    out = run_checks(template(tol=1), fields)
+    assert out[0].status == "passed" and not out[0].corroborating
+    assert corroborated_fields(out) == set()
+    fields = {"a": fr("a", "66466.47"), "b": fr("b", "66465.47")}
+    assert corroborated_fields(run_checks(template(tol=1), fields)) == {"a", "b"}
+
+
 def test_missing_or_non_numeric_value_skips_instead_of_failing():
     out = run_checks(template(), {"a": fr("a", "10.00")})
     assert out[0].status == "skipped"

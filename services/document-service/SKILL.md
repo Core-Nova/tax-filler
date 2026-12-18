@@ -119,8 +119,10 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
    it. Confidence 1.0 for characters.
 3. **Preprocess (image path):** page contour detection and 4-point perspective
    warp; deskew (Hough / projection profile); orientation via Tesseract OSD;
-   illumination normalisation; adaptive (Sauvola) binarisation; upscale to
-   ~300 DPI equivalent.
+   illumination normalisation; deblur (Q11a, `imaging.deblur`: the edge spread of strong strokes is estimated, and a
+   page well above that of a sharp print, 1.22 px against about 0.85 px, is deconvolved with Richardson-Lucy and a
+   Gaussian of the extra spread, 60 iterations per pixel of it, at most 150; slightly soft phone photos stay under the
+   line); adaptive (Sauvola) binarisation; upscale to ~300 DPI equivalent.
 4. **OCR:** Tesseract `-l` with the adapter's languages (BG `bul+eng`), page segmentation mode chosen by template
    hint after classification (first pass PSM 3; field re-reads PSM 7 with a
    character whitelist, e.g. digits and comma for amounts).
@@ -142,10 +144,18 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
    best ≥ threshold and margin over second ≥ delta; else `unknown`.
 6. **Extract:** per template field — locate the anchor label, take the value from
    the declared relative region, apply regex and type parsing. Tables: detect
-   ruling lines or column x-positions from the header row.
+   ruling lines or column x-positions from the header row. Q11a, OCR path only: a `checkbox` whose text is not a box
+   (an empty `[ ]` often reads as "1", "|1" or "(1") is read from the pixels left of its label (`docscan/checkbox.py`:
+   two bracket stems with inward serifs, not joined; ink in the middle band = ticked; undecided = missing; confidence
+   factor 0.85, and 0.85 again when empty). An identifier or IBAN whose long label (20+ letters) is not found within the
+   template's edit budget (№ reads as "Ne", "Me" or "Ke", "ЛНЧ" as "НЧ") may take 1 more edit per 10 letters, but the
+   value is kept only when its checksum passes, with factor 0.85 and a check `anchor: relaxed`. An identifier that
+   passes its checksum is not re-read (the re-read could not change it).
 7. **Validate:** type checks, the adapter's identifier checksums (BG: `bg-identifiers-and-validation`) with
    single-substitution repair, template-declared arithmetic rules, cross-page
-   consistency. Field confidence = OCR confidence × validation factor.
+   consistency. Field confidence = OCR confidence × validation factor. An equality check corroborates its fields (lets
+   them reach high confidence on the OCR path) only when both sides are equal to the cent; one that holds only within its
+   tolerance passes but confirms nothing (Q11a: a row read without its cents passed `tolerance: 1`).
 8. **Publish:** `document.extracted` with `doc_type`, `template_version`,
    `fields[{key, value, raw, confidence, page, bbox, checks[]}]`.
 
@@ -525,27 +535,36 @@ numbers of valid checksum form, IBANs use the reserved `TEST` bank code.
   Report by hand: `uv run python -m docscan_bg.samples --full --out DIR` then
   `uv run python -m docscan.golden --dir DIR` (per layout and per capture condition; `--json` for all of it).
 
-Measured on the full set (2026-12-18, Windows host, Tesseract 5.4; field accuracy = field-level exact match over all
-pages of the layout, PDFs and images together):
+Measured on the full set, seed 2026 (2026-12-18, Windows host, Tesseract 5.4; field accuracy = field-level exact
+match over all pages of the layout, PDFs and images together). Before = the untuned scanner of Q11; after = Q11a
+(deblur, check boxes from the pixels, relaxed identifier labels, exact corroboration):
 
-| Layout | Pages | Classification | Field accuracy | Wrong value, high confidence |
+| Layout | Pages | Classification before → after | Field accuracy before → after | Wrong value, high confidence |
 | --- | --- | --- | --- | --- |
-| `sb_45_1/label_value` | 32 | 96.9% | 90.7% | 0 |
-| `sb_45_1/stacked_table` | 32 | 100% | 92.6% | 0 |
-| `sb_45_5/standard` | 32 | 96.9% | 96.9% | 0 |
-| `smetka_izplateni_sumi/standard` | 32 | 96.9% | 94.2% | 0 |
-| `invoice/standard` | 32 | 100% | 96.6% | 0 |
-| `bank_statement/standard` | 32 | 100% | 94.9% | 0 |
-| `payroll/standard` | 32 | 100% | 96.1% | 0 |
-| `nra_income_statement/standard` | 32 | 96.9% | 94.0% | 0 |
+| `sb_45_1/label_value` | 32 | 96.9% → 100% | 90.7% → 99.4% | 0 |
+| `sb_45_1/stacked_table` | 32 | 100% → 100% | 92.6% → 99.4% | 0 |
+| `sb_45_5/standard` | 32 | 96.9% → 100% | 96.9% → 100% | 0 |
+| `smetka_izplateni_sumi/standard` | 32 | 96.9% → 96.9% | 94.2% → 96.2% | 0 |
+| `invoice/standard` | 32 | 100% → 100% | 96.6% → 98.8% | 0 |
+| `bank_statement/standard` | 32 | 100% → 100% | 94.9% → 96.5% | 0 |
+| `payroll/standard` | 32 | 100% → 100% | 96.1% → 100% | 0 |
+| `nra_income_statement/standard` | 32 | 96.9% → 100% | 94.0% → 97.4% | 0 |
 | unknown (prose, rental) | 16 | 100% `unknown` | – | 0 |
 
-Overall 272 pages: classification 98.5%, false identification 0%, fields 94.4%, **0 wrong values with high confidence
-of 1415 high-confidence fields**. Text-layer PDFs: 100% fields in every print style. Clean images 98.3%, degraded
-89.6%. Weak spots (not tuned yet): blur σ 1.8 (fields 13.7%, 3 of 8 pages fall to `unknown`), strong shadow (77.8%, 1
-page `unknown`), blur σ 1.2 (81.8%); by field, the `main_employer` box of СБ 45/1 is often missed on images (also clean
-ones), then the person's ЕГН/ЛНЧ on СБ 45/1, the IBAN and the supplier's VAT number. `sb_45_1` is under the 92% photo
-target on images. The floors in `tests/test_golden_full.py` sit just under these numbers (regression guard).
+Overall 272 pages after Q11a: classification 99.6% (98.5% before), false identification 0%, fields 98.3% (94.4%), **0
+wrong values with high confidence of 1441 high-confidence fields**. Text-layer PDFs: 100% fields in every print style.
+Clean images 99.6% (98.3%), degraded 96.8% (89.6%). `sb_45_1` on degraded images 99.1% (86.2%), clean images 99.4%
+(94.0%): over the 92% photo target. Blur σ 1.8: 84.2% of fields (13.7%), all 8 pages classified (5 of 8); blur σ 1.2
+98.9% (81.8%). Left: strong shadow (81.5%, one `smetka_izplateni_sumi` page `unknown`), JPEG q20 (95.2%), an ЕГН label
+read in Latin letters ("ECH/NH/NHY/Cn."), amounts whose thousands group OCR splits ("44 076,66" read as 44).
+
+Not tuned on: the fast set (seed 42) went from 94.4% to 99.1% on degraded images (95.6% to 99.3% overall, 0 wrong
+values with high confidence), and a fresh full set, seed 11, generated once at the end, from 93.5% to 97.8% of fields
+(classification 97.4% to 99.3%; degraded images 87.8% to 95.7%; `sb_45_1` degraded 84.7% to 97.6%; blur σ 1.8 5.4% to
+85.9%). Seed 11 also showed the one wrong value with high confidence that the exact-corroboration rule removes (it was
+there before Q11a too): 1 → 0. Run time: the full suite takes about 90 s (70 s before); deblurring adds about 1 to 1.5 s
+to a blurred page, nothing to the others. The floors in `tests/test_golden_full.py` sit a little under the seed-2026
+numbers (regression guard), with Q11a's own floors for degraded images, `sb_45_1` and blur.
 
 ## Rules
 

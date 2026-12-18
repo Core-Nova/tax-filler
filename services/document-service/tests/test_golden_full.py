@@ -1,8 +1,8 @@
 """Integration (Q11): the full synthetic golden set, at least 30 pages per supported layout.
 
 Deselected by default (about 1.5 min); run with ``uv run pytest -m golden_full``. Expected values
-come from the generator's inputs. The floors below sit under the accuracy measured on 2026-12-18
-(SKILL.md, "Quality targets"); they guard against regressions, they are not the launch targets.
+come from the generator's inputs. The floors below sit a little under the accuracy measured after
+Q11a on 2026-12-18 (SKILL.md, "Quality targets"); they guard against regressions.
 """
 
 import json
@@ -54,5 +54,23 @@ def test_text_layer_pdfs_are_exact_in_every_print_style(golden_full_report):
 @pytest.mark.parametrize("key", LAYOUT_KEYS)
 def test_layout_accuracy_does_not_regress(golden_full_report, key):
     s = golden_full_report["by_layout"][key]
-    assert s["classification_accuracy"] >= 0.93, golden.format_report(golden_full_report)
-    assert s["field_accuracy"] >= 0.88, golden.format_report(golden_full_report)
+    assert s["classification_accuracy"] >= 0.95, golden.format_report(golden_full_report)
+    assert s["field_accuracy"] >= 0.94, golden.format_report(golden_full_report)
+
+
+def test_degraded_photos_meet_the_photo_target(golden_full_report):
+    """Q11a: SKILL.md targets 92% of fields on phone photos; measured 96.8% overall and 99.1% on
+    sb_45_1 (86.2% before)."""
+    report = golden.format_report(golden_full_report)
+    assert golden_full_report["by_group"]["degraded_image"]["field_accuracy"] >= 0.95, report
+    sb_45_1 = golden_full_report["by_doc_type"]["sb_45_1"]
+    assert sb_45_1["degraded_image"]["field_accuracy"] >= 0.96, report
+    assert sb_45_1["clean_image"]["field_accuracy"] >= 0.97, report
+
+
+def test_out_of_focus_photos_are_read(golden_full_report):
+    """Q11a: blur of sigma 1.8 read 13.7% of fields before deconvolution, 84.2% after."""
+    by_variant = golden_full_report["by_variant"]
+    assert by_variant["blur_strong"]["classification_accuracy"] >= 0.87  # 7 of 8 pages
+    assert by_variant["blur_strong"]["field_accuracy"] >= 0.78
+    assert by_variant["blur"]["field_accuracy"] >= 0.95

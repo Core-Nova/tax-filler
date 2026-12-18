@@ -72,12 +72,15 @@ class Match:
     end: int  # one past the last matched word
 
 
-def find_in_lines(lines: list[list[Word]], phrase: str, max_distance: int = 2) -> list[Match]:
-    """All non-overlapping occurrences of ``phrase`` within single lines, in reading order."""
+def find_in_lines(
+    lines: list[list[Word]], phrase: str, max_distance: int = 2, slack: int = 0
+) -> list[Match]:
+    """All non-overlapping occurrences of ``phrase`` within single lines, in reading order.
+    ``slack`` edits are allowed on top of the budget (callers that verify what they find)."""
     target = normalise(phrase)
     if not target:
         return []
-    allowed = budget(len(target), max_distance)
+    allowed = budget(len(target), max_distance) + slack
     ntok = max(1, len(phrase.split()))
     found: list[Match] = []
     for li, line in enumerate(lines):

@@ -78,11 +78,12 @@ def run_checks(template: Template, fields: dict[str, FieldResult]) -> list[Check
             )
             continue
         status = "passed" if ok else "failed"
+        # Q11a: an equality that holds only within its tolerance does not confirm the digits the
+        # tolerance covers (a row read without its cents still passes a tolerance of 1)
+        exact = corroborating and left == right
         outcomes.append(
-            CheckOutcome(
-                chk.name, status, names, chk.on_fail, corroborating, f"{left:f}", f"{right:f}",
-            )
-        )  # fmt: skip
+            CheckOutcome(chk.name, status, names, chk.on_fail, exact, f"{left:f}", f"{right:f}")
+        )
         for n in names:
             f = fields[n]
             f.checks.append({"name": chk.name, "status": status})

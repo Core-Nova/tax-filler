@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 import cv2
 import numpy as np
 import pypdfium2 as pdfium
 
-from . import barcodes, imaging, ocr, textlayer
+from . import barcodes, checkbox, imaging, ocr, textlayer
 from .adapters import current_adapter
 from .checks import CheckOutcome, corroborated_fields, run_checks
 from .classify import UNKNOWN, Classification, classify
@@ -236,12 +237,13 @@ def scan(
 
     by_key = {(t.doc_type, t.layout): t for t in tpls}
     reread = _make_reread(prepared) if source == "ocr" else None
+    read_box = partial(_read_box, prepared) if source == "ocr" else None
     best = None
     for cand in cls.candidates(cls.doc_type):
         if best is not None and cand.score < cls.score - LAYOUT_TRY_WINDOW:
             break
         tpl = by_key[(cand.doc_type, cand.layout)]
-        res = extract(tpl, pages, reread=reread)
+        res = extract(tpl, pages, reread=reread, read_box=read_box)
         outcomes = run_checks(tpl, res.fields)
         q = _quality(res, outcomes)
         if best is None or q < best[0]:
@@ -281,3 +283,10 @@ def _make_reread(prepared: list[np.ndarray]):
         return ocr.ocr_region(prepared[page], bbox, hints, page)
 
     return reread
+
+
+def _read_box(
+    prepared: list[np.ndarray], page: int, label: tuple[float, float, float, float]
+) -> bool | None:
+    """A check box left of its label, from the pixels of a prepared page (docscan.checkbox)."""
+    return checkbox.read_box_left_of(prepared[page], label) if page < len(prepared) else None

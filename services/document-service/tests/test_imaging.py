@@ -3,6 +3,7 @@ import pytest
 
 from docscan import imaging
 from docscan_bg.samples import (
+    blur,
     make_document,
     perspective,
     render_image,
@@ -99,3 +100,36 @@ def test_preprocess_is_pure_and_deterministic(page):
     assert a.ndim == 2 and a.shape[1] >= 2400
     binary = imaging.preprocess(photo, binarise=True)
     assert set(np.unique(binary)) <= {0, 255}
+
+
+# ------------------------------------------------------------------ Q11a: out-of-focus pages
+
+
+def test_blur_estimate_grows_with_the_blur(page):
+    sharp = imaging.estimate_blur(page)
+    soft = imaging.estimate_blur(blur(page, 1.2))
+    softer = imaging.estimate_blur(blur(page, 1.8))
+    assert 0.6 < sharp < imaging.BLUR_MIN_SPREAD < soft < softer
+    assert imaging.estimate_blur(np.full((200, 200), 255, np.uint8)) == 0.0  # no edges at all
+
+
+def test_sharp_and_slightly_soft_photos_are_left_as_they_are(page):
+    out, sigma = imaging.deblur(page)
+    assert sigma == 0.0 and out is page
+    _, sigma = imaging.deblur(blur(page, 0.6))
+    assert sigma == 0.0
+
+
+def test_an_out_of_focus_page_is_deconvolved_and_comes_out_sharper(page):
+    soft = blur(page, 1.8)
+    out, sigma = imaging.deblur(soft)
+    assert 1.2 < sigma < 2.0
+    assert out.shape == soft.shape and out.dtype == np.uint8
+    assert imaging.estimate_blur(out) < imaging.estimate_blur(soft) - 0.3
+
+
+def test_deblur_is_deterministic(page):
+    soft = blur(page, 1.4)
+    a, _ = imaging.deblur(soft)
+    b, _ = imaging.deblur(soft)
+    assert np.array_equal(a, b)

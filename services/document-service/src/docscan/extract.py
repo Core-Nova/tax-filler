@@ -35,6 +35,16 @@ _BOX_RE = re.compile(r"[\[\(I|l]\s*([XxХх×✓✔☑]?)\s*[\]\)I|l]")
 _NUMERIC_CHARS = frozenset("0123456789,.-/")
 
 Reread = Callable[[int, tuple[float, float, float, float], OcrHints], list[Word]]
+# Reads a check box from the page pixels left of its label (page, label bbox): True marked, False
+# empty, None not found (docscan.checkbox).
+BoxReader = Callable[[int, tuple[float, float, float, float]], bool | None]
+F_BOX_PIXELS = 0.85  # a box read from the pixels, not the text
+# Identifier anchors: a long label whose № OCR reads as "Ne", "Me" or "Ke" and that loses a letter
+# besides is over the template's edit budget; a value whose checksum passes may then sit after a
+# label this many edits further off (per 10 normalised characters).
+ID_ANCHOR_EXTRA_PER_10 = 1
+ID_ANCHOR_MIN_LENGTH = 20
+F_RELAXED_ANCHOR = 0.85
 
 
 @dataclass
@@ -158,13 +168,26 @@ def region_words(
     return []
 
 
+def anchor_slack(phrase: str) -> int:
+    """Extra edits a long identifier anchor may take (ID_ANCHOR_EXTRA_PER_10)."""
+    n = len(normalise(phrase))
+    return n // 10 * ID_ANCHOR_EXTRA_PER_10 if n >= ID_ANCHOR_MIN_LENGTH else 0
+
+
 def find_anchor(
-    spec: FieldSpec, page_lines: list[list[list[Word]]], max_distance: int = 2
+    spec: FieldSpec,
+    page_lines: list[list[list[Word]]],
+    max_distance: int = 2,
+    relaxed: bool = False,
 ) -> tuple[int, Match] | None:
+    """The anchor's match (page index, match); ``relaxed`` adds ``anchor_slack`` edits."""
     found: list[tuple[int, Match]] = []
     for pi, lines in enumerate(page_lines):
         for phrase in spec.anchors:
-            found.extend((pi, m) for m in find_in_lines(lines, phrase, max_distance))
+            slack = anchor_slack(phrase) if relaxed else 0
+            if relaxed and not slack:
+                continue
+            found.extend((pi, m) for m in find_in_lines(lines, phrase, max_distance, slack))
     if not found:
         return None
     found.sort(key=lambda t: (t[0], t[1].line, t[1].start))
@@ -423,14 +446,18 @@ def _apply_reread(
 
 
 def extract(
-    template: Template, pages: list[PageWords], *, reread: Reread | None = None
+    template: Template,
+    pages: list[PageWords],
+    *,
+    reread: Reread | None = None,
+    read_box: BoxReader | None = None,
 ) -> ExtractResult:
     page_lines = [group_lines(p.words) for p in pages]
     max_d = template.classify.max_edit_distance
     results: dict[str, FieldResult] = {}
     missing: list[str] = []
     for key, spec in template.fields.items():
-        res = _extract_field(spec, pages, page_lines, max_d, reread)
+        res = _extract_field(spec, pages, page_lines, max_d, _Readers(reread, read_box))
         if res is None:
             missing.append(key)
         else:
@@ -442,26 +469,69 @@ def extract(
     )
 
 
+@dataclass(frozen=True)
+class _Readers:
+    """What the OCR path can look at again: a region (re-read) and a check box (pixels)."""
+
+    reread: Reread | None = None
+    read_box: BoxReader | None = None
+
+
+def _verifiable(spec: FieldSpec) -> bool:
+    """Types whose value carries its own check (a checksum or mod-97)."""
+    return spec.type in current_adapter().identifiers or spec.type == "iban"
+
+
+def _box_from_pixels(m: Match, page: int, read_box: BoxReader) -> _Parsed | None:
+    """A check box the text did not show as one, read from the pixels left of its label."""
+    label = union_bbox(list(m.words))
+    if label is None:
+        return None
+    marked = read_box(page, label)
+    if marked is None:
+        return None
+    raw = "[X]" if marked else "[ ]"
+    conf = sorted(w.conf for w in m.words)[len(m.words) // 2]  # the label's median, not its worst
+    where = Word(raw, conf, m.words[0].page, *label)  # the box sits at the label's left edge
+    p = _Parsed(marked, raw, [where], factor=F_BOX_PIXELS)
+    if not marked:
+        p.factor *= F_EMPTY_BOX
+    p.checks.append({"name": "box_pixels", "status": "read"})
+    return p
+
+
 def _extract_field(
     spec: FieldSpec,
     pages: list[PageWords],
     page_lines: list[list[list[Word]]],
     max_d: int,
-    reread: Reread | None,
+    readers: _Readers,
 ) -> FieldResult | None:
+    relaxed = False
     hit = find_anchor(spec, page_lines, max_d)
+    if hit is None and _verifiable(spec):
+        hit = find_anchor(spec, page_lines, max_d, relaxed=True)
+        relaxed = True
     if hit is None:
         return None
     pi, m = hit
+    page_no = pages[pi].number
     words = region_words(spec, page_lines[pi], m, max_d)
     p = parse_value(spec, words)
+    if p is None and spec.type == "checkbox" and readers.read_box is not None:
+        p = _box_from_pixels(m, page_no, readers.read_box)
     if p is None or not p.words:
         return None
+    if relaxed:
+        if not p.valid:
+            return None  # a label that far off counts only when the value proves itself
+        p.factor *= F_RELAXED_ANCHOR
+        p.checks.append({"name": "anchor", "status": "relaxed"})
     conf = round(_base_conf(p.words) * p.factor, 4)
-    page_no = pages[pi].number
-    needs = not p.valid or p.repaired or conf < 0.9
-    if reread is not None and spec.ocr is not None and needs and spec.type != "text":
-        p, conf = _apply_reread(spec, p, conf, page_no, reread)
+    # an identifier that passes its check keeps its reading whatever a re-read says (_apply_reread)
+    needs = not p.valid if _verifiable(spec) else p.repaired or conf < 0.9 or not p.valid
+    if readers.reread is not None and spec.ocr is not None and needs and spec.type != "text":
+        p, conf = _apply_reread(spec, p, conf, page_no, readers.reread)
         conf = round(conf, 4)
     return FieldResult(
         key=spec.key,

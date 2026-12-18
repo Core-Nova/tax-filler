@@ -11,6 +11,14 @@ TARGET_DPI = 300
 MIN_PAGE_AREA = 0.20  # a page quad must cover this share of the frame
 FULL_FRAME_AREA = 0.97  # above this the page already fills the frame: no warp needed
 PAGE_RATIO = (1.2, 1.65)  # long side / short side of a page quad (A4 is 1.414)
+# Out-of-focus pages (Q11a): edge spread (px, estimate_blur) of a sharp print, the spread from which
+# a page is deconvolved (phone photos with slight blur and noise stay under it), and the
+# Richardson-Lucy iterations per pixel of extra blur.
+SHARP_SPREAD = 0.85
+BLUR_MIN_SPREAD = 1.22
+DEBLUR_ITERATIONS_PER_PX = 60
+DEBLUR_MAX_ITERATIONS = 150
+MIN_EDGE_PIXELS = 200
 
 
 def to_gray(img: np.ndarray) -> np.ndarray:
@@ -134,6 +142,46 @@ def normalise_illumination(gray: np.ndarray) -> np.ndarray:
     return out
 
 
+def estimate_blur(gray: np.ndarray) -> float:
+    """Edge spread in pixels of ``gray`` (0.0 when the page has too few edges to tell).
+
+    A step edge blurred by a Gaussian of sigma s has a peak gradient of height / (s * sqrt(2 pi));
+    the estimate is the median of local contrast (7 x 7 range) over that peak, taken on the Canny
+    edges of strong strokes. A sharp print rendered at 150 dpi reads about 0.85 px."""
+    g = gray.astype(np.float32)
+    gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, scale=1 / 8)
+    gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, scale=1 / 8)
+    mag = np.sqrt(gx * gx + gy * gy)
+    k = np.ones((7, 7), np.uint8)
+    contrast = cv2.dilate(gray, k).astype(np.float32) - cv2.erode(gray, k).astype(np.float32)
+    sel = (cv2.Canny(gray, 60, 150) > 0) & (contrast > 60) & (mag > 4)
+    if int(np.count_nonzero(sel)) < MIN_EDGE_PIXELS:
+        return 0.0
+    return float(np.median(contrast[sel] / (np.sqrt(2 * np.pi) * mag[sel])))
+
+
+def deconvolve(gray: np.ndarray, sigma: float, iterations: int) -> np.ndarray:
+    """Richardson-Lucy deconvolution with a Gaussian point spread function of ``sigma`` px."""
+    img = gray.astype(np.float32) / 255.0 + 1e-3
+    est = img.copy()
+    for _ in range(iterations):
+        ratio = img / (cv2.GaussianBlur(est, (0, 0), sigma) + 1e-6)
+        est = np.clip(est * cv2.GaussianBlur(ratio, (0, 0), sigma), 0.0, 1.2)
+    return np.clip(est * 255.0, 0, 255).astype(np.uint8)
+
+
+def deblur(gray: np.ndarray) -> tuple[np.ndarray, float]:
+    """Sharpen an out-of-focus page (Q11a): when the edge spread is well above that of a sharp
+    print, deconvolve with the extra blur (spreads add in quadrature). Returns the image and the
+    sigma used (0.0: left as it was). Run before upscaling, at the capture's own resolution."""
+    spread = estimate_blur(gray)
+    if spread < BLUR_MIN_SPREAD:
+        return gray, 0.0
+    sigma = float(np.sqrt(spread * spread - SHARP_SPREAD * SHARP_SPREAD))
+    iterations = min(round(DEBLUR_ITERATIONS_PER_PX * sigma), DEBLUR_MAX_ITERATIONS)
+    return deconvolve(gray, sigma, iterations), round(sigma, 2)
+
+
 def binarise_sauvola(gray: np.ndarray, window: int = 41, k: float = 0.2) -> np.ndarray:
     """Sauvola adaptive threshold (ink = 0, paper = 255)."""
     window |= 1
@@ -158,11 +206,13 @@ def upscale_to_dpi(img: np.ndarray, target_dpi: int = TARGET_DPI, max_scale: flo
 def preprocess(
     img: np.ndarray, *, binarise: bool = False, target_dpi: int = TARGET_DPI
 ) -> np.ndarray:
-    """Full chain: page warp, grayscale, deskew, illumination, upscale, optional binarisation."""
+    """Full chain: page warp, grayscale, deskew, illumination, deblur, upscale, optional
+    binarisation."""
     quad = find_page_quad(img)
     page = warp_to_page(img, quad) if quad is not None else img
     gray = to_gray(page)
     gray, _ = deskew(gray)
     gray = normalise_illumination(gray)
+    gray, _ = deblur(gray)
     gray, _ = upscale_to_dpi(gray, target_dpi)
     return binarise_sauvola(gray) if binarise else gray

@@ -1,10 +1,12 @@
 import random
+from functools import partial
 
 import pytest
 
 from docscan.extract import (
     VERIFIED_CAP,
     FieldResult,
+    anchor_slack,
     cap_unverified,
     extract,
     find_anchor,
@@ -390,3 +392,99 @@ def test_grid_cell_that_is_empty_gives_nothing_and_a_later_header_is_ignored():
     # no header above the row: nothing
     missing = spec(anchors=("Данък",), region="grid", column=("401",), max_gap=0.05, type="money")
     assert region_words(missing, lines, hit[1]) == []
+
+
+# --------------------------------------------------------------------------- Q11a: degraded photos
+
+PID_LABEL = "ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП"
+
+
+def _pid_template():
+    return parse_template(
+        {
+            **GOOD,
+            "fields": {"pid": {"anchor": PID_LABEL, "type": "egn", "region": "right_of"}},
+            "checks": [],
+        }
+    )
+
+
+def _pid_line(value: str) -> list:
+    # № read as "Ме" and "ЛНЧ" as "НЧ": three edits, one over the budget of a long label
+    tokens = ["ЕГН/ЛН/НЧ/Сл.", "Ме", "от", "регистъра", "на", "НАП:"]
+    return [word(t, 0.05 + 0.09 * i, 0.2, 0.08) for i, t in enumerate(tokens)] + [
+        word(value, 0.7, 0.2, 0.15, conf=0.92)
+    ]
+
+
+def test_long_identifier_label_takes_one_more_edit_when_the_checksum_passes():
+    lines = [_pid_line(EGN)]
+    assert find_anchor(_pid_template().fields["pid"], [group_lines(lines[0])]) is None
+    res = extract(_pid_template(), [PageWords(0, lines[0])])
+    f = res.fields["pid"]
+    assert f.value == EGN
+    assert {"name": "anchor", "status": "relaxed"} in f.checks
+    assert f.confidence < 0.9  # found under a label that far off: never high confidence
+
+
+def test_relaxed_label_is_ignored_when_the_value_fails_its_checksum():
+    res = extract(_pid_template(), [PageWords(0, _pid_line("8001010009"))])
+    assert "pid" not in res.fields and res.missing == ["pid"]
+
+
+def test_relaxed_matching_never_applies_to_short_labels_or_other_types():
+    assert anchor_slack("ЕГН") == 0 and anchor_slack(PID_LABEL) == 2
+    money = parse_template(
+        {**GOOD, "fields": {"m": {"anchor": PID_LABEL, "type": "money"}}, "checks": []}
+    )
+    ws = [*_pid_line("x")[:-1], word("10,50", 0.7, 0.2, 0.1)]
+    assert "m" not in extract(money, [PageWords(0, ws)]).fields
+
+
+BOX_LABEL = "Работодател по основно трудово правоотношение"
+
+
+def _box_template():
+    return parse_template(
+        {
+            **GOOD,
+            "fields": {"main": {"anchor": BOX_LABEL, "type": "checkbox", "region": "same_line"}},
+            "checks": [],
+        }
+    )
+
+
+def _box_line(box: str) -> list:
+    tokens = [box, *BOX_LABEL.split()]
+    return [word(t, 0.05 + 0.1 * i, 0.3, 0.08, conf=0.95) for i, t in enumerate(tokens)]
+
+
+def _box_reader(calls: list, answer, page, label):
+    calls.append(label)
+    if answer == "fail":
+        raise AssertionError("not needed")
+    return answer
+
+
+def test_an_empty_box_that_ocr_reads_as_1_is_read_from_the_pixels():
+    calls: list = []
+    read_box = partial(_box_reader, calls, False)
+    res = extract(_box_template(), [PageWords(0, _box_line("1"))], read_box=read_box)
+    f = res.fields["main"]
+    assert f.value is False and f.raw == "[ ]"
+    assert {"name": "box_pixels", "status": "read"} in f.checks
+    assert f.confidence < 0.9
+    assert len(calls) == 1 and calls[0][0] == pytest.approx(0.15)  # the label's left edge
+
+
+def test_box_pixels_are_not_consulted_when_the_text_shows_the_box():
+    read_box = partial(_box_reader, [], "fail")
+    res = extract(_box_template(), [PageWords(0, _box_line("[X]"))], read_box=read_box)
+    assert res.fields["main"].value is True
+
+
+def test_a_box_the_pixels_cannot_decide_stays_missing():
+    read_box = partial(_box_reader, [], None)
+    res = extract(_box_template(), [PageWords(0, _box_line("1"))], read_box=read_box)
+    assert res.missing == ["main"]
+    assert "main" in extract(_box_template(), [PageWords(0, _box_line("1"))]).missing
