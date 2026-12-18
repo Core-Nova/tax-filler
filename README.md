@@ -72,6 +72,14 @@ prefixed with its name. Open http://localhost:8082 when the web app says it is r
 Options: `-- --only identity,tax-engine,filing,bff,web` (just these), `-- --no-build` (reuse the last build),
 `-- --e2e` (raise identity's password-reset limit for repeated end-to-end runs).
 
+**From a clean checkout to a smoke result in one command:** `pnpm stack:smoke` checks the tools (and says how to fix
+what is missing), runs `pnpm install --frozen-lockfile` when `node_modules` is missing or older than the lock file,
+`pnpm infra:up`, starts the stack as `dev:stack -- --e2e --logs`, waits for the BFF, identity, the web app (8082) and
+every service's health, runs the `@smoke` suite and the log audit, and stops only what it started. Options:
+`-- --keep` (leave the stack running), `--skip-install`, `--no-build`, `--timeout <seconds>`. It stops with exit 3 if
+a stack port is already in use (another stack is running; it is left alone). Exit: the smoke result, 4 for a log-audit
+finding, 2 for a missing tool, 5 if a service did not come up.
+
 To work on one part, start the rest with `dev:stack --only …` and run that part by hand, with the command in its
 README (table below).
 
