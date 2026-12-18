@@ -12,7 +12,7 @@
     "visual:update": "node scripts/run-visual.mjs --update-snapshots",
     "test:cluster": "node scripts/run-cluster.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test tests/a11y-baseline.test.ts",
+    "test:unit": "node --test tests/a11y-baseline.test.ts tests/privacy-checks.test.ts",
     "a11y:baseline": "node scripts/a11y-baseline.mjs",
     "test:rollout": "node scripts/run-cluster.mjs -c playwright.rollout.config.ts",
     "rollout": "node scripts/run-rollout.mjs",
