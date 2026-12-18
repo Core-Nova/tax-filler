@@ -63,6 +63,8 @@ tags:
     description: "A prospect in the firm's pipeline (flag `firm.crm`): new, contacted, proposal sent, won or lost. Won makes a client group."
   - name: related-people
     description: "A link from a client group or its contact to another client group or contact, with a relation (flag `firm.crm`)."
+  - name: branding
+    description: "How the firm's client portal looks (AF27, flag `firm.portal_branding`): display name, accent colour, logo."
   - name: ops
     description: Health and build identity
 security:
@@ -2610,6 +2612,117 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firm-branding:
+    get:
+      tags: [branding]
+      operationId: getFirmBranding
+      summary: "The firm's portal branding (flag `firm.portal_branding`; off: 404)"
+      description: |
+        What the caller's firm set for its client portal; `version` 0 and every value null when nothing is set yet.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The branding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branding' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [branding]
+      operationId: updateFirmBranding
+      summary: Set the display name and the accent colour (flag `firm.portal_branding`)
+      description: |
+        Replaces both values (null or absent clears one; the logo is left alone). The accent colour is the background
+        of the portal header and buttons: the service picks white or near-black (`#111111`) text, whichever contrasts
+        more, and refuses a colour neither reaches WCAG AA 4.5:1 on with 400 `validation_failed`, code `low_contrast`
+        on `accentColour`. Colours are stored in lower case.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandingUpdate' }
+      responses:
+        '200':
+          description: The branding after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branding' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firm-branding/logo:
+    put:
+      tags: [branding]
+      operationId: uploadFirmBrandingLogo
+      summary: Set the portal logo, a PNG or JPEG (flag `firm.portal_branding`)
+      description: |
+        `data` is the file as base64, at most 100 KB decoded. PNG and JPEG only (no SVG: it can carry scripts); the
+        type is read from the bytes and must match `contentType` (400 `type_mismatch` on `data`), a PNG at most 2048
+        pixels a side (`too_large`), another type is `unsupported_type` on `contentType`. Kept in practice-service with
+        its SHA-256.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandingLogoUpload' }
+      responses:
+        '200':
+          description: The branding with the new logo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branding' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [branding]
+      operationId: deleteFirmBrandingLogo
+      summary: Remove the portal logo (flag `firm.portal_branding`)
+      x-permission: firm.manage
+      responses:
+        '200':
+          description: The branding without a logo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branding' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/public/branding/{firmId}:
+    get:
+      tags: [branding]
+      operationId: getPublicBranding
+      summary: "A firm's portal branding, read without a token (the BFF, for the portal and the invitation landing)"
+      description: |
+        The firm's public face only (name, colour, logo; nothing about its clients). 404 alike for an unknown firm, a
+        firm that set nothing, and a firm with `firm.practice` or `firm.portal_branding` off. `Cache-Control: public,
+        max-age=300`.
+      security: []
+      x-permission: none
+      x-permission-reason: "a firm's public face (name, colour, logo) for its portal and invitation landing; no client data"
+      parameters:
+        - name: firmId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The branding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branding' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /actuator/health/liveness:
     get:
       tags: [ops]
@@ -2724,6 +2837,40 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    BrandingUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName: { type: [string, 'null'], maxLength: 80, description: 'The name the firm''s clients see; blank clears it' }
+        accentColour: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$', example: '#1f5f8b' }
+    BrandingLogoUpload:
+      type: object
+      additionalProperties: false
+      required: [contentType, data]
+      properties:
+        contentType: { type: string, enum: [image/png, image/jpeg] }
+        data: { type: string, format: byte, maxLength: 140000, description: 'The file as base64, at most 100 KB decoded' }
+    BrandingLogo:
+      type: object
+      required: [contentType, data, sha256]
+      properties:
+        contentType: { type: string, enum: [image/png, image/jpeg] }
+        data: { type: string, format: byte }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+    Branding:
+      type: object
+      required: [version]
+      properties:
+        displayName: { type: [string, 'null'] }
+        accentColour: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+        onAccentColour:
+          type: [string, 'null']
+          enum: ['#ffffff', '#111111', null]
+          description: The text colour on the accent, chosen for WCAG AA (4.5:1); null with no accent
+        logo:
+          oneOf: [{ $ref: '#/components/schemas/BrandingLogo' }, { type: 'null' }]
+        version: { type: integer, minimum: 0, description: 0 while nothing is set }
+        updatedAt: { type: [string, 'null'], format: date-time }
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]

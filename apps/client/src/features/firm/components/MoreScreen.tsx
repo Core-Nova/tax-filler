@@ -9,9 +9,10 @@ import { BillingSettingsCard } from './BillingSettingsCard';
 import { FirmMailCard } from './FirmMailCard';
 import { FirmFrame } from './FirmParts';
 import { MoreView, SettingsCard } from './MoreView';
+import { PortalBrandingCard } from './PortalBrandingCard';
 
 function FirmSettingsSection() {
-  const { api } = useFirm();
+  const { api, me } = useFirm();
   const { lang } = useI18n();
   const { state, reload } = useLoad(() => api.firm(), lang);
   return (
@@ -19,6 +20,7 @@ function FirmSettingsSection() {
       <SettingsCard settings={state} onRetry={reload} />
       <BillingSettingsCard />
       <FirmMailCard />
+      {can(me, 'firm.manage') ? <PortalBrandingCard /> : null}
     </>
   );
 }

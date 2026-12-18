@@ -26,8 +26,9 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
-    # the e-signature provider's callback carries no token; its X-Signature is verified instead
-    public-paths: /actuator/health/**,/actuator/info,/v1/proposals/*/sign-callback
+    # the e-signature provider's callback carries no token; its X-Signature is verified instead. AF27: a firm's portal
+    # branding (/v1/public/branding/{firmId}) is read by the BFF for the invitation landing before anyone signs in.
+    public-paths: /actuator/health/**,/actuator/info,/v1/proposals/*/sign-callback,/v1/public/**
   practice:
     nats-url: ${NATS_URL:nats://localhost:4222}
     # identity-service makes and mails the portal invitations (POST /v1/contact-invites, as the calling member)

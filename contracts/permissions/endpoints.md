@@ -29,6 +29,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/planner` | `job.read` | not compared |
 | GET | `/api/firm/v1/reports/{name}` | `report.read` | not compared |
 | GET | `/api/firm/v1/reports/{name}/export` | `report.read` | not compared |
+| GET | `/api/firm/v1/branding` | `firm.read` | not compared |
+| PUT | `/api/firm/v1/branding` | `firm.manage` | not compared |
+| PUT | `/api/firm/v1/branding/logo` | `firm.manage` | not compared |
+| DELETE | `/api/firm/v1/branding/logo` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
@@ -142,6 +146,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/{records}/{id}/history` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}/bulk` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/portal/v1/home` | `portal.read` | not compared |
+| GET | `/api/portal/v1/branding` | `portal.read` | not compared |
 | GET | `/api/portal/v1/entities` | `portal.read` | not compared |
 | GET | `/api/portal/v1/requests` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload` | `portal.upload` | not compared |
@@ -301,6 +306,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/delegations/invitations/accept` | `grant.accept` (in person) | not compared |
 | POST | `/api/v1/firm-invitations/accept` | `firm.join` (in person) | not compared |
 | POST | `/api/v1/portal-invitations/accept` | `firm.join` (in person) | not compared |
+| GET | `/api/v1/portal-branding/{firmId}` | none (anonymous: a firm's public face (name, colour, logo) for its invitation landing; no client data) | not compared |
 | GET | `/api/v1/me/firms` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/active-firm` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/workspaces` | `account.manage` (in person) | not compared |
@@ -827,6 +833,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/related-people/{id}` | `client.write` | @Requires |
 | POST | `/v1/related-people/{id}/transitions` | `client.write` | @Requires |
 | GET | `/v1/related-people/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/firm-branding` | `firm.read` | @Requires |
+| PUT | `/v1/firm-branding` | `firm.manage` | @Requires |
+| PUT | `/v1/firm-branding/logo` | `firm.manage` | @Requires |
+| DELETE | `/v1/firm-branding/logo` | `firm.manage` | @Requires |
+| GET | `/v1/public/branding/{firmId}` | none (a firm's public face (name, colour, logo) for its portal and invitation landing; no client data) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 

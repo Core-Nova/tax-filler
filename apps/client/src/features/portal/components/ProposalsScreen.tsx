@@ -7,6 +7,7 @@ import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../firm/hooks/useCopy';
+import { usePortal } from '../hooks/PortalProvider';
 import { useProposal, useProposalList } from '../hooks/useProposals';
 import { canAccept, proposalRow, type ProposalRow } from '../model/proposals';
 import type { PortalProposal } from '../api/proposalsApi';
@@ -45,7 +46,9 @@ export function ProposalsScreen() {
   const { lang } = useI18n();
   const copyOf = useCopy();
   const colors = useColors();
-  const list = useProposalList();
+  // AF27: the proposals of the client group of the entity chosen in the header
+  const { client } = usePortal();
+  const list = useProposalList(client);
   const items = list.data?.items ?? [];
   return (
     <FirmFrame title={copyOf('portal.tab.proposals')}>

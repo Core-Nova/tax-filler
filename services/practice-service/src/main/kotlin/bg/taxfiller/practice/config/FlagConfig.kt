@@ -137,7 +137,7 @@ class FlagConfig {
                     .addInterceptor(PracticeFlagGate(flags))
                     .addPathPatterns("/v1/**")
                     // AF14: service routes carry no firm in their token; they check the request's firm themselves
-                    .excludePathPatterns(SIGN_CALLBACK, "/v1/internal/**")
+                    .excludePathPatterns(SIGN_CALLBACK, "/v1/internal/**", PUBLIC)
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }
@@ -166,5 +166,8 @@ class FlagConfig {
 
     private companion object {
         const val SIGN_CALLBACK = "/v1/proposals/*/sign-callback"
+
+        /** AF27: tokenless reads (a firm's branding); the service asks the named firm's flags itself. */
+        const val PUBLIC = "/v1/public/**"
     }
 }

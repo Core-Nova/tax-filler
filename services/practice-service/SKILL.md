@@ -198,3 +198,25 @@ Off, the new routes are 404, sending freezes nothing and the sweep skips the fir
   (`HttpEngagementFees`), so a signed proposal reaches billing through its engagements. A scheduled-invoice generator is a
   separate item.
 - Tests: `ProposalFlowTest`, `ProposalFlowOffTest`.
+
+## Portal branding (AF27, flag `firm.portal_branding`, default off)
+
+One row per firm in `firm_branding` (V8, forced RLS on `firm_id`): `displayName` (≤ 80), `accentColour` (`#rrggbb`, kept
+in lower case) with the `onAccentColour` the service picks, and a logo. Code: `BrandingController`, `BrandingService`,
+`JdbcBrandingStore`, `model/Branding.kt` (`AccentContrast`, `LogoRules`), `BrandingConfig`.
+
+- `GET /v1/firm-branding` (`firm.read`), `PUT /v1/firm-branding` (`firm.manage`; both values replaced, null clears),
+  `PUT|DELETE /v1/firm-branding/logo` (`firm.manage`). Off: 404 (checked in the service, after `PracticeFlagGate`).
+- **Contrast.** The accent is the background of the portal header and buttons: the text colour is white or `#111111`,
+  whichever contrasts more (WCAG 2.2 relative luminance); a colour on which neither reaches AA 4.5:1 (a narrow band of mid
+  tones, e.g. `#777777`) is 400 `validation_failed`, `low_contrast` on `accentColour`.
+- **Logo.** JSON `{contentType, data}` (base64). PNG or JPEG only (no SVG: scripts), at most 100 KB decoded, the type read
+  from the magic bytes (`type_mismatch`), a PNG at most 2048 px a side from its IHDR (`too_large`); another type is
+  `unsupported_type` on `contentType`. Bytes and SHA-256 stay in this service (no object store needed for 100 KB).
+- **Tokenless read** `GET /v1/public/branding/{firmId}` (`@NoPermission`, `public-paths` `/v1/public/**`, excluded from
+  `PracticeFlagGate`): binds the firm of the path, checks `firm.practice` and `firm.portal_branding` for it, and answers 404
+  alike for an unknown firm, a firm that set nothing and a firm with a flag off. `Cache-Control: public, max-age=300`.
+  The BFF uses it for the portal header and the invitation landing. A firm's public face only: no client data.
+- No events; who changed it last is on the row (`updated_by`), the decision record has the rest.
+- Tests: `BrandingTest` (contrast for every grey, AA pick, refusals, logo checks, permission, tokenless read and RLS),
+  `BrandingFlagOffTest`.

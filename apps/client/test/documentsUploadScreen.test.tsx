@@ -7,6 +7,8 @@ import * as io from '../src/documents/io';
 import { MAX_UPLOAD_BYTES } from '../src/documents/logic';
 import { errorText } from '../src/i18n/messages';
 import { setUploadQueue } from '../src/features/documents/hooks/uploadQueueInstance';
+import { PlatformProvider } from '../src/platform';
+import { createFakePlatform, type FakePlatform } from '../src/platform/testing';
 import { renderDom } from './dom';
 import {
   CASE,
@@ -23,8 +25,9 @@ import {
 } from './uploadFixtures';
 
 /**
- * L13: the documents page, one tile at a time (the capture sheet's file input path): what the person is told when picking
- * or sending a file goes wrong, and that the file is never lost without a word. Real `Api`, real `uploadDocument`.
+ * L13 / L13a: the documents page, one tile at a time (the capture sheet's file input path): what the person is told when
+ * picking or sending a file goes wrong, and that the file is never lost without a word. The file goes through the upload
+ * queue, so a failed row keeps it with Try again (when a second try can help) and Cancel. Real `Api`, real queue.
  */
 
 vi.mock('expo-router', () => ({
@@ -48,6 +51,7 @@ const required = [{ docType: 'payslip', required: true, title: { bg: 'Фиш', e
 const failedDoc = { documentId: 'old-1', status: 'failed', docType: 'payslip' };
 
 let bff: ReturnType<typeof fakeBff>;
+let platform: FakePlatform;
 
 function picked(name: string, type = 'application/pdf', size = 1000): PickedFile {
   return { name, type, size, blob: new Blob(['x']) };
@@ -61,7 +65,12 @@ function mount(routes: Record<string, Reply | Reply[]> = {}, documents: unknown[
     ...routes,
   });
   vi.stubGlobal('fetch', bff.fetchImpl);
-  return renderDom(<DocumentsScreen />);
+  platform = createFakePlatform();
+  return renderDom(
+    <PlatformProvider adapters={platform}>
+      <DocumentsScreen />
+    </PlatformProvider>,
+  );
 }
 
 async function openSheet() {
@@ -74,7 +83,12 @@ async function chooseFile(file: PickedFile | null) {
   fireEvent.click(screen.getByTestId('capture-choose'));
 }
 
-const banner = () => screen.queryByTestId('documents-error')?.textContent;
+/** The reason on the newest failed row of the tile uploads (what the person is told), or undefined. */
+const banner = () => {
+  const alerts = document.querySelectorAll('[data-testid^="drop-row-"] [role="alert"]');
+  return alerts[alerts.length - 1]?.textContent?.split(': ').slice(1).join(': ');
+};
+const has = (id: string) => screen.queryByTestId(id) !== null;
 const tile = () => screen.getByTestId(TILE).getAttribute('aria-label') ?? '';
 
 /** Waits for the newest transfer to start and finishes it with a 200. */
@@ -144,7 +158,7 @@ describe('the server refuses', () => {
     ['422 unreadable_file', 422, 'unreadable_file', 'Файлът не може да се прочете.'],
   ];
   for (const [name, status, code, words] of refusals) {
-    it(`${name} on registering: the page says why, nothing is sent to the object store, the tile is still open`, async () => {
+    it(`${name} on registering: the row says why and offers no Try again, nothing is sent to the object store`, async () => {
       mount({ [CREATE]: problem(status, code) });
       await openSheet();
       await chooseFile(picked('a.pdf'));
@@ -152,11 +166,13 @@ describe('the server refuses', () => {
       expect(FakeXhr.all).toHaveLength(0);
       expect(tile()).toContain('нужен');
       expect(bff.count(CREATE)).toBe(1); // not repeated
+      expect(has('drop-retry-1')).toBe(false);
+      expect(screen.getByTestId('drop-cancel-1').textContent).toBe('Махни');
     });
   }
 
   for (const code of ['malware_detected', 'polyglot_file', 'active_content']) {
-    it(`${code} on complete: a specific text, and the person can choose another file`, async () => {
+    it(`${code} on complete: a specific text, no Try again, and the person can choose another file`, async () => {
       mount({ [CREATE]: ticket('d1'), [completeOf('d1')]: problem(422, code) });
       await openSheet();
       await chooseFile(picked('a.pdf'));
@@ -164,10 +180,11 @@ describe('the server refuses', () => {
       await waitFor(() => expect(banner()).toBe(errorText('bg', code)));
       expect(banner()).not.toBe(errorText('bg', 'generic'));
       expect(tile()).toContain('нужен');
+      expect(has('drop-retry-1')).toBe(false);
     });
   }
 
-  it('a file the server already has (409): a plain message, no crash, the tile can be used again', async () => {
+  it('a file the server already has (409): a plain message, the file is kept and Try again sends it', async () => {
     mount({
       [CREATE]: [problem(409, 'document_exists'), ticket('d2')],
       [completeOf('d2')]: { status: 200, body: {} },
@@ -175,31 +192,51 @@ describe('the server refuses', () => {
     await openSheet();
     await chooseFile(picked('same.pdf'));
     await waitFor(() => expect(banner()).toBe('Нещо се обърка. Опитай отново.'));
-    await openSheet();
-    await chooseFile(picked('same.pdf'));
+    fireEvent.click(screen.getByTestId('drop-retry-1'));
     await sendOk();
-    await waitFor(() => expect(banner()).toBeUndefined());
-    expect(bff.count(completeOf('d2'))).toBe(1);
+    await waitFor(() => expect(bff.count(completeOf('d2'))).toBe(1));
+    expect(banner()).toBeUndefined();
   });
 });
 
 describe('the connection fails', () => {
-  it('offline when the file is sent: "No connection", the tile is open again, and a second try works', async () => {
+  it('the request layer gives up offline: the file waits, says "no connection" and goes by itself', async () => {
     mount({
       [CREATE]: ['offline', 'offline', 'offline', ticket('d1')],
       [completeOf('d1')]: { status: 200, body: {} },
     });
     await openSheet();
     await chooseFile(picked('a.pdf'));
-    await waitFor(() => expect(banner()).toBe('Няма връзка. Опитай отново.'));
-    expect(tile()).toContain('нужен');
-    await openSheet();
-    await chooseFile(picked('a.pdf'));
+    await waitFor(() =>
+      expect(screen.getByTestId('drop-row-1').textContent).toContain(
+        'няма връзка, пробваме пак (опит 1)',
+      ),
+    );
+    expect(tile()).toContain('качва се');
     await sendOk();
-    await waitFor(() => expect(banner()).toBeUndefined());
+    await waitFor(() => expect(bff.count(completeOf('d1'))).toBe(1));
+    expect(banner()).toBeUndefined();
   });
 
-  it('the PUT drops half way: "upload did not work", and choosing the file again sends it from zero', async () => {
+  it('the device is offline: "No connection" at once, nothing is called, the file stays and Try again works once back online', async () => {
+    mount({
+      [CREATE]: ticket('d1'),
+      [completeOf('d1')]: { status: 200, body: {} },
+    });
+    platform.next.online = false;
+    await openSheet();
+    await chooseFile(picked('a.pdf'));
+    await waitFor(() => expect(banner()).toBe('Няма връзка. Опитай отново.'));
+    expect(bff.count(CREATE)).toBe(0);
+    expect(tile()).toContain('нужен');
+    platform.next.online = true;
+    fireEvent.click(screen.getByTestId('drop-retry-1'));
+    await sendOk();
+    await waitFor(() => expect(bff.count(completeOf('d1'))).toBe(1));
+    expect(banner()).toBeUndefined();
+  });
+
+  it('the PUT drops half way: the row keeps the file, says "no connection" and sends it again from zero', async () => {
     mount({
       [CREATE]: [ticket('d1'), ticket('d2')],
       [completeOf('d2')]: { status: 200, body: {} },
@@ -210,17 +247,17 @@ describe('the connection fails', () => {
     act(() => transfer(0).progress(50, 100));
     await waitFor(() => expect(tile()).toContain('качва се 50%'));
     act(() => transfer(0).dropConnection());
-    await waitFor(() => expect(banner()).toBe('Качването не успя. Опитай отново.'));
-    expect(tile()).toContain('нужен');
+    await waitFor(() =>
+      expect(screen.getByTestId('drop-row-1').textContent).toContain('няма връзка, пробваме пак'),
+    );
     expect(bff.count(completeOf('d1'))).toBe(0);
-    await openSheet();
-    await chooseFile(picked('a.pdf'));
-    await sendOk();
+    await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
+    act(() => transfer(1).respond(200));
     await waitFor(() => expect(bff.count(completeOf('d2'))).toBe(1));
     expect(banner()).toBeUndefined();
   });
 
-  it('complete fails after a good PUT: the page says so and the tile is open for another go', async () => {
+  it('complete fails after a good PUT: the row says so, keeps the file, and Try again sends it from zero', async () => {
     mount({
       [CREATE]: [ticket('d1'), ticket('d2')],
       [completeOf('d1')]: problem(422, 'size_mismatch'),
@@ -230,8 +267,8 @@ describe('the connection fails', () => {
     await chooseFile(picked('a.pdf'));
     await sendOk();
     await waitFor(() => expect(banner()).toBe('Файлът не се качи докрай. Опитай отново.'));
-    await openSheet();
-    await chooseFile(picked('a.pdf'));
+    expect(tile()).toContain('нужен');
+    fireEvent.click(screen.getByTestId('drop-retry-1'));
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
     act(() => transfer(1).respond(200));
     await waitFor(() => expect(bff.count(completeOf('d2'))).toBe(1));
@@ -240,7 +277,7 @@ describe('the connection fails', () => {
 });
 
 describe('the session ends', () => {
-  it('a 401 on registering: a general message, and the same file goes through after signing in again', async () => {
+  it('a 401 on registering: a general message, the file is kept and goes through with Try again', async () => {
     mount({
       [CREATE]: [problem(401, 'unauthorized'), ticket('d1')],
       [completeOf('d1')]: { status: 200, body: {} },
@@ -248,10 +285,26 @@ describe('the session ends', () => {
     await openSheet();
     await chooseFile(picked('a.pdf'));
     await waitFor(() => expect(banner()).toBe('Нещо се обърка. Опитай отново.'));
+    fireEvent.click(screen.getByTestId('drop-retry-1'));
+    await sendOk();
+    await waitFor(() => expect(bff.count(completeOf('d1'))).toBe(1));
+    expect(banner()).toBeUndefined();
+  });
+});
+
+describe('cancelling', () => {
+  it('Cancel on a file that is travelling stops it, takes the row off and opens the tile again', async () => {
+    mount({ [CREATE]: ticket('d1'), [completeOf('d1')]: { status: 200, body: {} } });
     await openSheet();
     await chooseFile(picked('a.pdf'));
-    await sendOk();
-    await waitFor(() => expect(banner()).toBeUndefined());
+    await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
+    act(() => transfer(0).progress(30, 100));
+    await waitFor(() => expect(screen.getByTestId('drop-progress-1')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('drop-cancel-1'));
+    await waitFor(() => expect(has('drop-row-1')).toBe(false));
+    expect(FakeXhr.all[0]?.aborted).toBe(true);
+    expect(tile()).toContain('нужен');
+    expect(bff.count(completeOf('d1'))).toBe(0);
   });
 });
 

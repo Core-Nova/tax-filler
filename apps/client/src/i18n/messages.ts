@@ -39,6 +39,7 @@ import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
 import { portalMessages } from './portalMessages';
 import { paymentMethodMessages } from './paymentMethodMessages';
+import { brandingMessages } from './brandingMessages';
 import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
@@ -310,6 +311,7 @@ export const messages = {
     ...firmRecordsMessages.bg,
     ...portalMessages.bg,
     ...paymentMethodMessages.bg,
+    ...brandingMessages.bg,
     ...workspaceMessages.bg,
     ...accountantWorkspaceMessages.bg,
     ...uploadQueueMessages.bg,
@@ -579,6 +581,7 @@ export const messages = {
     ...firmRecordsMessages.en,
     ...portalMessages.en,
     ...paymentMethodMessages.en,
+    ...brandingMessages.en,
     ...workspaceMessages.en,
     ...accountantWorkspaceMessages.en,
     ...uploadQueueMessages.en,

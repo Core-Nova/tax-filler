@@ -2392,6 +2392,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal-branding/{firmId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A firm's portal branding for the invitation landing, without a session (AF27)
+         * @description practice-service's tokenless `GET /v1/public/branding/{firmId}`, for the portal invitation landing before the
+         *     person signs in (the firm id comes with the invitation link as `firm`). The firm's public face only: display
+         *     name, accent colour with its AA text colour, logo as a `data:` address. 404 alike for an unknown firm, one that set
+         *     nothing and one with `firm.portal_branding` off. `Cache-Control: public, max-age=300`.
+         */
+        get: operations["publicPortalBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/firms": {
         parameters: {
             query?: never;
@@ -3111,6 +3134,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description AF27 (the same shape as bff-firm.yaml `PortalBranding`): every field absent when the firm did not set it;
+         *     `onAccentColour` reaches WCAG AA (4.5:1) on `accentColour` and the two come together; `logo` is a `data:` address
+         *     of a PNG or JPEG, never SVG.
+         */
+        PortalBranding: {
+            displayName?: string;
+            accentColour?: string;
+            /** @enum {string} */
+            onAccentColour?: "#ffffff" | "#111111";
+            logo?: string;
+        };
         /** @description How many other devices were signed out by an account change (G17a). */
         EndedCount: {
             ended: number;
@@ -9002,6 +9037,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    publicPortalBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                firmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalBranding"];
+                };
+            };
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

@@ -19,6 +19,12 @@ export interface DropItem {
   code?: string;
   /** Automatic repeats made so far (0 on the first try). */
   attempt?: number;
+  /** Why the last automatic repeat happened (shown in the row while it waits). */
+  reason?: 'network' | 'busy';
+  /** A file given to a document tile: the tile's type ('other' when none); absent for the drop area. */
+  slot?: string;
+  /** The unreadable document a good new file replaces (tile path). */
+  replaceId?: string;
   /** What the queue needs to send the file again after a reload (metadata only). */
   type?: string;
   size?: number;
@@ -70,6 +76,17 @@ export function dropReducer(items: DropItem[], action: DropAction): DropItem[] {
     case 'clear':
       return items.filter((i) => i.state === 'waiting' || i.state === 'uploading');
   }
+}
+
+/** The tiles that have a file on its way (waiting, repeating or sending), with the percent of each. */
+export function uploadingTiles(items: DropItem[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const i of items) {
+    if (i.slot !== undefined && (i.state === 'waiting' || i.state === 'uploading')) {
+      out[i.slot] = i.percent;
+    }
+  }
+  return out;
 }
 
 export interface DropSummary {

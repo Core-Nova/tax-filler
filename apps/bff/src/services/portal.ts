@@ -7,6 +7,7 @@ import {
   type PortalAccess,
   type PortalAccessStore,
   type PortalAccount,
+  type PortalBranding,
   type PortalClaims,
   type PortalEntity,
   type PortalHome,
@@ -15,6 +16,7 @@ import {
 } from '../models/portal.js';
 import type { FirmService, Language } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
+import { brandingOf, pageInView, type PortalView } from './portalView.js';
 import { withLabels } from './records.js';
 
 /** Who asks: the contact's own token and claims, their active accesses in the firm, and the label language. */
@@ -158,8 +160,11 @@ export class PortalService {
     return ok(res.status) ? { ...res, body: withLabels(res.body, type, caller.language) } : res;
   }
 
-  /** To-dos: `pay` from billing-service (the other kinds come when their services serve contacts). */
-  async home(caller: PortalCaller): Promise<PortalHome> {
+  /**
+   * To-dos: `pay` from billing-service (the other kinds come when their services serve contacts), of the client group
+   * and entity chosen in the portal header when [view] names them (AF27).
+   */
+  async home(caller: PortalCaller, view: PortalView = {}): Promise<PortalHome> {
     try {
       const res = await this.labelled(
         'billing',
@@ -167,7 +172,7 @@ export class PortalService {
         { method: 'GET', path: `/v1/portal/invoices?limit=${HOME_INVOICE_LIMIT}`, headers: {} },
         'invoices',
       );
-      if (ok(res.status)) return { todos: payTodos(res.body) };
+      if (ok(res.status)) return { todos: payTodos(pageInView(res.body, view)) };
       if (refusal(res.status)) return { todos: [] };
     } catch {
       // timeout or refused connection: the section is partial
@@ -359,9 +364,36 @@ export class PortalService {
     return this.call('practice', caller, { method: 'POST', path, headers: {}, body: { reason } });
   }
 
-  invoices(caller: PortalCaller, page: string): Promise<UpstreamResponse> {
+  /** The invoices billing-service shows the contact, narrowed to the chosen client group and entity (AF27). */
+  async invoices(
+    caller: PortalCaller,
+    page: string,
+    view: PortalView = {},
+  ): Promise<UpstreamResponse> {
     const path = `/v1/portal/invoices${page ? `?${page}` : ''}`;
-    return this.labelled('billing', caller, { method: 'GET', path, headers: {} }, 'invoices');
+    const res = await this.labelled(
+      'billing',
+      caller,
+      { method: 'GET', path, headers: {} },
+      'invoices',
+    );
+    return ok(res.status) ? { ...res, body: pageInView(res.body, view) } : res;
+  }
+
+  /**
+   * AF27: the firm's portal branding (practice-service's tokenless read; 404 while the firm has none or the flag is
+   * off). The firm is the token's for the portal, the link's for the invitation landing.
+   */
+  async branding(firmId: string): Promise<PortalOutcome<PortalBranding>> {
+    const path = `/v1/public/branding/${encodeURIComponent(firmId)}`;
+    const res = await this.upstream.call('practice', '', {
+      method: 'GET',
+      path,
+      headers: {},
+      timeoutMs: this.options.timeoutMs,
+    });
+    if (!ok(res.status)) return { ok: false, response: res };
+    return { ok: true, value: brandingOf(res.body) };
   }
 
   invoice(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
@@ -473,8 +505,15 @@ export class PortalService {
     return this.call('conversation', caller, { method: 'PUT', path, headers: {}, body });
   }
 
-  documents(caller: PortalCaller, clientId: string, page: string): Promise<UpstreamResponse> {
-    const path = `/v1/files?client=${clientId}${page ? `&${page}` : ''}`;
+  /** The shared files of the client group; `entity` (AF27) narrows them in document-service, which decides access. */
+  documents(
+    caller: PortalCaller,
+    clientId: string,
+    page: string,
+    entity?: string,
+  ): Promise<UpstreamResponse> {
+    const narrowed = entity ? `&entity=${encodeURIComponent(entity)}` : '';
+    const path = `/v1/files?client=${clientId}${narrowed}${page ? `&${page}` : ''}`;
     return this.labelled('document', caller, { method: 'GET', path, headers: {} }, 'files');
   }
 

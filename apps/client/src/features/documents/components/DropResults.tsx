@@ -3,23 +3,11 @@ import { LinkButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { isFinalCode } from '../model/uploadErrors';
 import { type DropItem, summarize } from '../model/dropQueue';
 import { UploadProgressBar } from './UploadProgressBar';
 
 const MARK = { waiting: '…', uploading: '↑', done: '✓', failed: '⚠' } as const;
-
-/** Failures a second try cannot mend: the file itself is wrong or gone (the person chooses another). */
-const NOT_RETRYABLE = new Set([
-  'unsupported_content_type',
-  'file_too_large',
-  'unreadable_file',
-  'file_gone',
-  'unsupported_file_type',
-  'too_many_pages',
-  'malware_detected',
-  'polyglot_file',
-  'active_content',
-]);
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
@@ -28,7 +16,8 @@ type Handlers = { onRetry: (id: number) => void; onCancel: (id: number) => void 
 /** What the row says in words: a file waiting for another try says so. */
 function wordsFor(item: DropItem, t: Translate): string {
   if (item.state === 'waiting' && (item.attempt ?? 0) > 0) {
-    return fill(t('drop.retrying'), { attempt: item.attempt ?? 0 });
+    const key = item.reason ? (`drop.retrying.${item.reason}` as const) : 'drop.retrying';
+    return fill(t(key), { attempt: item.attempt ?? 0 });
   }
   return fill(t(`drop.${item.state}`), { percent: item.percent });
 }
@@ -44,7 +33,7 @@ function RowActions({ item, onRetry, onCancel }: { item: DropItem } & Handlers) 
   if (item.state === 'done') return null;
   return (
     <View style={{ flexDirection: 'row', gap: space.lg }}>
-      {item.state === 'failed' && !NOT_RETRYABLE.has(item.code ?? '') ? (
+      {item.state === 'failed' && !isFinalCode(item.code) ? (
         <LinkButton
           testID={`drop-retry-${item.id}`}
           label={t('drop.retry')}

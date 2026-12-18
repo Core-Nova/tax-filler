@@ -9,6 +9,7 @@ import { HomeScreen } from '../src/features/portal/components/HomeScreen';
 import { InvoiceScreen, InvoicesScreen } from '../src/features/portal/components/InvoicesScreen';
 import { MessagesScreen } from '../src/features/portal/components/MessagesScreen';
 import { PortalEntry } from '../src/features/portal/components/PortalEntry';
+import { errorText } from '../src/i18n/messages';
 import { openCheckout } from '../src/features/portal/model/open';
 import { createFakePlatform, fakeFile } from '../src/platform/testing';
 import { renderDom } from './dom';
@@ -296,15 +297,68 @@ describe('Documents', () => {
       entity('Sample Trade', CLIENT_A),
       entity('Other Ltd', CLIENT_B),
     ]);
-    await waitFor(() => expect(documents).toHaveBeenCalledWith(CLIENT_A));
+    await waitFor(() => expect(documents).toHaveBeenCalledWith(CLIENT_A, null, undefined));
     click(`switch-${CLIENT_B}`);
-    await waitFor(() => expect(documents).toHaveBeenCalledWith(CLIENT_B));
+    await waitFor(() => expect(documents).toHaveBeenCalledWith(CLIENT_B, null, undefined));
   });
 
   it('asks to choose a client when the BFF says client_required', async () => {
     const documents = vi.fn().mockRejectedValue(new ApiError(400, 'client_required'));
     renderPortal(<DocumentsScreen />, fakePortalApi({ documents, home: ok({ todos: [] }) }));
     await waitFor(() => dom.getByTestId('client-required'));
+  });
+});
+
+describe('Documents: why an upload failed (L13a)', () => {
+  it('a failed upload shows the reason with the queue texts: a server refusal that no new try mends is "refused", and the next file is a new upload', async () => {
+    const { api, platform } = setup({
+      uploadTarget: vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(422, 'malware_detected'))
+        .mockResolvedValue({ uploadUrl: 'https://s.test/p', expiresAt: 'x', fileId: 'file-1' }),
+    });
+    platform.next.pickedFile = fakeFile('s.pdf', 'abc');
+    await waitFor(() => dom.getByTestId('file-item-1'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-refused-item-1'));
+    expect(text('upload-refused-item-1')).toBe(errorText('bg', 'malware_detected'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-done-item-1'));
+    const keys = vi.mocked(api.uploadTarget).mock.calls.map((c) => c[2]);
+    expect(keys[0]).not.toBe(keys[1]); // a refused file does not keep its key
+  });
+
+  it('a connection failure says so and keeps the key; a plain failure keeps the portal text', async () => {
+    const { api, platform } = setup({
+      uploadTarget: vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(0, 'network'))
+        .mockResolvedValue({ uploadUrl: 'https://s.test/p', expiresAt: 'x', fileId: 'file-1' }),
+    });
+    platform.next.pickedFile = fakeFile('s.pdf', 'abc');
+    await waitFor(() => dom.getByTestId('file-item-1'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-failed-item-1'));
+    expect(text('upload-failed-item-1')).toBe(errorText('bg', 'network'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-done-item-1'));
+    const keys = vi.mocked(api.uploadTarget).mock.calls.map((c) => c[2]);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('when the device is offline nothing is sent: "No connection", and the same file goes once back online', async () => {
+    const { api, platform } = setup();
+    platform.next.pickedFile = fakeFile('s.pdf', 'abc');
+    platform.next.online = false;
+    await waitFor(() => dom.getByTestId('file-item-1'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-failed-item-1'));
+    expect(text('upload-failed-item-1')).toBe(errorText('bg', 'network'));
+    expect(api.uploadTarget).not.toHaveBeenCalled();
+    platform.next.online = true;
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-done-item-1'));
+    expect(api.uploadTarget).toHaveBeenCalledTimes(1);
   });
 });
 

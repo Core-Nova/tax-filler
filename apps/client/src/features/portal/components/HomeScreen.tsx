@@ -13,11 +13,13 @@ import { PortalGate } from './PortalParts';
 
 /** The Home tab: the to-do list. Paying opens the invoice, uploading opens Documents, approving answers at once. */
 export function HomeScreen() {
-  const { api } = usePortal();
+  const { api, view } = usePortal();
   const router = useRouter();
   const { lang } = useI18n();
   const copyOf = useCopy();
-  const { state, reload } = useLoad(() => api.home(), lang);
+  // AF27: the to-dos of the entity chosen in the header
+  const key = `${lang}|${view.client ?? ''}|${view.entity ?? ''}`;
+  const { state, reload } = useLoad(() => api.home(view), key);
   const [busy, setBusy] = useState<string | null>(null);
 
   const approve = useCallback(

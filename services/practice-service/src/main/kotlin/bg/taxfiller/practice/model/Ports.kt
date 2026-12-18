@@ -63,5 +63,8 @@ fun interface FeatureFlags {
 
         /** On for a firm, a client group that becomes former loses every portal access at once (AF28). */
         const val DATA_PROTECTION = "firm.data_protection"
+
+        /** On for a firm, its portal shows the firm's display name, logo and accent colour (AF27). */
+        const val PORTAL_BRANDING = "firm.portal_branding"
     }
 }

@@ -101,6 +101,7 @@ describe('GET /api/v1/flags without admin-service', () => {
         'accountant.workspace_clients': false,
         'accountant.client_approval_link': false,
         'bff.graphql': false,
+        'portal.entity_switcher': false,
       },
       revision: -1,
     });

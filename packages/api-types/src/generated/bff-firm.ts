@@ -94,6 +94,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's portal branding (AF27)
+         * @description practice-service's `GET /v1/firm-branding` (flag `firm.portal_branding`, 404 while off). `version` 0 while nothing is set.
+         */
+        get: operations["firmBranding"];
+        /**
+         * Sets the display name and the accent colour of the portal (AF27)
+         * @description practice-service's `PUT /v1/firm-branding`: both values replaced (null clears one). A colour on which neither white
+         *     nor near-black text reaches WCAG AA 4.5:1 is 400 `validation_failed` with code `low_contrast` on `accentColour`.
+         */
+        put: operations["firmSetBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the portal logo, a PNG or JPEG of at most 100 KB (AF27)
+         * @description practice-service's `PUT /v1/firm-branding/logo`. The type is read from the bytes (`type_mismatch`), a PNG is at
+         *     most 2048 pixels a side (`too_large`); SVG and other types are refused (`unsupported_type`).
+         */
+        put: operations["firmSetBrandingLogo"];
+        post?: never;
+        /** Removes the portal logo (AF27) */
+        delete: operations["firmDeleteBrandingLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/capacity/settings": {
         parameters: {
             query?: never;
@@ -1777,8 +1824,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** To-dos: sign, approve, power of attorney, meetings, requested items, pay */
+        /**
+         * To-dos: sign, approve, power of attorney, meetings, requested items, pay
+         * @description AF27: `client` and `entity` narrow the to-dos to the entity chosen in the portal header.
+         */
         get: operations["portalHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's portal branding: display name, accent colour, logo (AF27)
+         * @description practice-service's tokenless `GET /v1/public/branding/{firmId}` for the firm of the contact's token. 404 while the
+         *     firm has `firm.portal_branding` off or set nothing; the portal then looks as before.
+         */
+        get: operations["portalBranding"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2096,7 +2167,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Invoices addressed to the contact entities */
+        /**
+         * Invoices addressed to the contact entities
+         * @description billing-service's portal list. AF27: `client` and `entity` keep the invoices of the chosen client group and entity
+         *     (an invoice without an entity is the whole group's and stays); the page keeps billing's cursor, so a page may hold
+         *     fewer items than `limit`.
+         */
         get: operations["portalListInvoices"];
         put?: never;
         post?: never;
@@ -2315,7 +2391,7 @@ export interface paths {
         };
         /**
          * Documents the firm shared with the contact
-         * @description The client group's files shared with the contact and their own uploads (document-service).
+         * @description The client group's files shared with the contact and their own uploads (document-service); `entity` (AF27) is passed on as document-service's filter.
          */
         get: operations["portalListDocuments"];
         put?: never;
@@ -3126,6 +3202,51 @@ export interface components {
             todos: components["schemas"]["PortalTodo"][];
             partial?: components["schemas"]["Partial"];
         };
+        /**
+         * @description AF27: how the firm's portal looks. Every field is absent when the firm did not set it. `onAccentColour` is the
+         *     text colour practice-service chose so that text on `accentColour` reaches WCAG AA (4.5:1); the two come together
+         *     or not at all. `logo` is a `data:` address of a PNG or JPEG (at most 100 KB), never SVG.
+         */
+        PortalBranding: {
+            /** @example Example Books */
+            displayName?: string;
+            /** @example #1f5f8b */
+            accentColour?: string;
+            /** @enum {string} */
+            onAccentColour?: "#ffffff" | "#111111";
+            logo?: string;
+        };
+        FirmBrandingUpdate: {
+            displayName?: string | null;
+            /** @example #1f5f8b */
+            accentColour?: string | null;
+        };
+        FirmBrandingLogoUpload: {
+            /** @enum {string} */
+            contentType: "image/png" | "image/jpeg";
+            /**
+             * Format: byte
+             * @description The file as base64
+             */
+            data: string;
+        };
+        /** @description practice-service's `Branding` (AF27), passed on as it is. */
+        FirmBranding: {
+            displayName?: string | null;
+            accentColour?: string | null;
+            /** @enum {string|null} */
+            onAccentColour?: "#ffffff" | "#111111" | null;
+            logo?: {
+                /** @enum {string} */
+                contentType: "image/png" | "image/jpeg";
+                /** Format: byte */
+                data: string;
+                sha256: string;
+            } | null;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
         PortalEntity: {
             /** Format: uuid */
             id: string;
@@ -3720,6 +3841,8 @@ export interface components {
         AcceptLanguage: "bg" | "en";
         /** @description The record type (see the list in the API description) */
         Records: components["schemas"]["RecordType"];
+        /** @description AF27: the entity chosen in the portal header (an `id` from `GET /api/portal/v1/entities`); narrows the answer, the services decide access */
+        PortalEntityFilter: string;
         /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
         PortalClient: string;
         /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
@@ -3892,6 +4015,112 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmBranding"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSetBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmBrandingUpdate"];
+            };
+        };
+        responses: {
+            /** @description The branding after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmBranding"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSetBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmBrandingLogoUpload"];
+            };
+        };
+        responses: {
+            /** @description The branding with the logo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmBranding"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmDeleteBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding without a logo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmBranding"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -7565,7 +7794,12 @@ export interface operations {
     };
     portalHome: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF27: the entity chosen in the portal header (an `id` from `GET /api/portal/v1/entities`); narrows the answer, the services decide access */
+                entity?: components["parameters"]["PortalEntityFilter"];
+            };
             header?: {
                 /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
                 "Accept-Language"?: components["parameters"]["AcceptLanguage"];
@@ -7587,6 +7821,30 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalBranding"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
         };
     };
     portalEntities: {
@@ -8221,6 +8479,10 @@ export interface operations {
     portalListInvoices: {
         parameters: {
             query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF27: the entity chosen in the portal header (an `id` from `GET /api/portal/v1/entities`); narrows the answer, the services decide access */
+                entity?: components["parameters"]["PortalEntityFilter"];
                 /** @description The `nextCursor` of the previous page (opaque) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -8629,6 +8891,8 @@ export interface operations {
             query?: {
                 /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
                 client?: components["parameters"]["PortalClient"];
+                /** @description AF27: the entity chosen in the portal header (an `id` from `GET /api/portal/v1/entities`); narrows the answer, the services decide access */
+                entity?: components["parameters"]["PortalEntityFilter"];
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description The `nextCursor` of the previous page (opaque) */

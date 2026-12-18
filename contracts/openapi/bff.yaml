@@ -3571,6 +3571,32 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/portal-branding/{firmId}:
+    get:
+      tags: [firm]
+      operationId: publicPortalBranding
+      summary: "A firm's portal branding for the invitation landing, without a session (AF27)"
+      description: |
+        practice-service's tokenless `GET /v1/public/branding/{firmId}`, for the portal invitation landing before the
+        person signs in (the firm id comes with the invitation link as `firm`). The firm's public face only: display
+        name, accent colour with its AA text colour, logo as a `data:` address. 404 alike for an unknown firm, one that set
+        nothing and one with `firm.portal_branding` off. `Cache-Control: public, max-age=300`.
+      security: []
+      x-permission: none
+      x-permission-reason: "anonymous: a firm's public face (name, colour, logo) for its invitation landing; no client data"
+      parameters:
+        - name: firmId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The branding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalBranding' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/me/firms:
     get:
       tags: [firm]
@@ -4737,6 +4763,17 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    PortalBranding:
+      type: object
+      description: |
+        AF27 (the same shape as bff-firm.yaml `PortalBranding`): every field absent when the firm did not set it;
+        `onAccentColour` reaches WCAG AA (4.5:1) on `accentColour` and the two come together; `logo` is a `data:` address
+        of a PNG or JPEG, never SVG.
+      properties:
+        displayName: { type: string, maxLength: 80 }
+        accentColour: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        onAccentColour: { type: string, enum: ['#ffffff', '#111111'] }
+        logo: { type: string, pattern: '^data:image/(png|jpeg);base64,', maxLength: 140100 }
     EndedCount:
       type: object
       description: How many other devices were signed out by an account change (G17a).

@@ -34,7 +34,7 @@ interface Call {
 }
 
 function recorder(calls: Call[]): Uploader {
-  return (_api, _case, f, signal, progress) =>
+  return (_api, _case, f, { signal }, progress) =>
     new Promise((ok, fail) => {
       calls.push({ name: f.name, signal, progress, ok: () => ok('doc'), fail });
     });

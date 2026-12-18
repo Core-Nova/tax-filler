@@ -7,8 +7,9 @@ import {
   CompleteUploadBody,
   DocumentQuery,
   FeedbackBody,
+  HomeQuery,
+  InvoiceQuery,
   MessageBody,
-  PageQuery,
   PortalIdParams,
   PortalItemParams,
   UploadBody,
@@ -20,6 +21,7 @@ import {
   type PortalService,
 } from '../services/portal.js';
 import { registerPortalBookingRoutes } from './booking.js';
+import { registerPortalBrandingRoutes } from './portalBranding.js';
 import { upstreamOr502 } from './firmContext.js';
 import { portalCallerOf, portalGate } from './portalContext.js';
 import { registerPaymentMethodRoutes } from './portalPayments.js';
@@ -97,9 +99,12 @@ function registerNotOffered(app: FastifyInstance) {
 }
 
 function registerHomeRoutes(app: FastifyInstance, portal: PortalService) {
-  app.get('/api/portal/v1/home', async (req, reply) =>
-    reply.code(200).send(await portal.home(portalCallerOf(req))),
-  );
+  // AF27: `client` and `entity` narrow the to-dos to the entity chosen in the portal header
+  app.get('/api/portal/v1/home', async (req, reply) => {
+    const query = HomeQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    return reply.code(200).send(await portal.home(portalCallerOf(req), query.data));
+  });
 
   app.get('/api/portal/v1/entities', async (req, reply) => {
     try {
@@ -199,10 +204,11 @@ function registerFeedbackRoutes(app: FastifyInstance, portal: PortalService) {
 
 function registerInvoiceRoutes(app: FastifyInstance, portal: PortalService) {
   app.get('/api/portal/v1/invoices', async (req, reply) => {
-    const query = PageQuery.safeParse(req.query);
+    const query = InvoiceQuery.safeParse(req.query);
     if (!query.success) return invalid(req, reply);
+    const view = { client: query.data.client, entity: query.data.entity };
     return upstreamOr502(req, reply, () =>
-      portal.invoices(portalCallerOf(req), pageOf(query.data)),
+      portal.invoices(portalCallerOf(req), pageOf(query.data), view),
     );
   });
 
@@ -257,7 +263,7 @@ function registerConversationRoutes(app: FastifyInstance, portal: PortalService)
     const clientId = clientOr(req, reply, query.data.client);
     if (!clientId) return reply;
     return upstreamOr502(req, reply, () =>
-      portal.documents(portalCallerOf(req), clientId, pageOf(query.data)),
+      portal.documents(portalCallerOf(req), clientId, pageOf(query.data), query.data.entity),
     );
   });
 }
@@ -276,5 +282,6 @@ export function registerPortalRoutes(app: FastifyInstance, portal: PortalService
   registerConversationRoutes(app, portal);
   registerFeedbackRoutes(app, portal);
   registerPortalBookingRoutes(app, portal);
+  registerPortalBrandingRoutes(app, portal);
   registerNotOffered(app);
 }

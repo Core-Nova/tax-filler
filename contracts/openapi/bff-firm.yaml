@@ -179,6 +179,87 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/branding:
+    get:
+      tags: [firm-records]
+      operationId: firmBranding
+      summary: "The firm's portal branding (AF27)"
+      description: practice-service's `GET /v1/firm-branding` (flag `firm.portal_branding`, 404 while off). `version` 0 while nothing is set.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The branding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmBranding' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: firmSetBranding
+      summary: 'Sets the display name and the accent colour of the portal (AF27)'
+      description: |
+        practice-service's `PUT /v1/firm-branding`: both values replaced (null clears one). A colour on which neither white
+        nor near-black text reaches WCAG AA 4.5:1 is 400 `validation_failed` with code `low_contrast` on `accentColour`.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmBrandingUpdate' }
+      responses:
+        '200':
+          description: The branding after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmBranding' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/branding/logo:
+    put:
+      tags: [firm-records]
+      operationId: firmSetBrandingLogo
+      summary: 'Sets the portal logo, a PNG or JPEG of at most 100 KB (AF27)'
+      description: |
+        practice-service's `PUT /v1/firm-branding/logo`. The type is read from the bytes (`type_mismatch`), a PNG is at
+        most 2048 pixels a side (`too_large`); SVG and other types are refused (`unsupported_type`).
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmBrandingLogoUpload' }
+      responses:
+        '200':
+          description: The branding with the logo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmBranding' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [firm-records]
+      operationId: firmDeleteBrandingLogo
+      summary: 'Removes the portal logo (AF27)'
+      x-permission: firm.manage
+      responses:
+        '200':
+          description: The branding without a logo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmBranding' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/capacity/settings:
     get:
       tags: [firm-records]
@@ -2855,9 +2936,12 @@ paths:
       tags: [portal]
       operationId: portalHome
       summary: 'To-dos: sign, approve, power of attorney, meetings, requested items, pay'
+      description: 'AF27: `client` and `entity` narrow the to-dos to the entity chosen in the portal header.'
       x-permission: portal.read
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/PortalEntityFilter'
       responses:
         '200':
           description: The home screen
@@ -2867,6 +2951,25 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/branding:
+    get:
+      tags: [portal]
+      operationId: portalBranding
+      summary: "The firm's portal branding: display name, accent colour, logo (AF27)"
+      description: |
+        practice-service's tokenless `GET /v1/public/branding/{firmId}` for the firm of the contact's token. 404 while the
+        firm has `firm.portal_branding` off or set nothing; the portal then looks as before.
+      x-permission: portal.read
+      responses:
+        '200':
+          description: The branding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalBranding' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/portal/v1/entities:
     get:
       tags: [portal]
@@ -3329,8 +3432,14 @@ paths:
       tags: [portal]
       operationId: portalListInvoices
       summary: 'Invoices addressed to the contact entities'
+      description: |
+        billing-service's portal list. AF27: `client` and `entity` keep the invoices of the chosen client group and entity
+        (an invoice without an entity is the whole group's and stays); the page keeps billing's cursor, so a page may hold
+        fewer items than `limit`.
       x-permission: portal.read
       parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/PortalEntityFilter'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3608,10 +3717,11 @@ paths:
       tags: [portal]
       operationId: portalListDocuments
       summary: 'Documents the firm shared with the contact'
-      description: The client group's files shared with the contact and their own uploads (document-service).
+      description: The client group's files shared with the contact and their own uploads (document-service); `entity` (AF27) is passed on as document-service's filter.
       x-permission: portal.read
       parameters:
         - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/PortalEntityFilter'
         - $ref: '#/components/parameters/Query'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -3747,6 +3857,12 @@ components:
       required: true
       description: The record type (see the list in the API description)
       schema: { $ref: '#/components/schemas/RecordType' }
+    PortalEntityFilter:
+      name: entity
+      in: query
+      required: false
+      description: 'AF27: the entity chosen in the portal header (an `id` from `GET /api/portal/v1/entities`); narrows the answer, the services decide access'
+      schema: { type: string, format: uuid }
     PortalClient:
       name: client
       in: query
@@ -4676,6 +4792,49 @@ components:
           type: array
           items: { $ref: '#/components/schemas/PortalTodo' }
         partial: { $ref: '#/components/schemas/Partial' }
+    PortalBranding:
+      type: object
+      description: |
+        AF27: how the firm's portal looks. Every field is absent when the firm did not set it. `onAccentColour` is the
+        text colour practice-service chose so that text on `accentColour` reaches WCAG AA (4.5:1); the two come together
+        or not at all. `logo` is a `data:` address of a PNG or JPEG (at most 100 KB), never SVG.
+      properties:
+        displayName: { type: string, maxLength: 80, example: Example Books }
+        accentColour: { type: string, pattern: '^#[0-9a-f]{6}$', example: '#1f5f8b' }
+        onAccentColour: { type: string, enum: ['#ffffff', '#111111'] }
+        logo: { type: string, pattern: '^data:image/(png|jpeg);base64,', maxLength: 140100 }
+    FirmBrandingUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName: { type: [string, 'null'], maxLength: 80 }
+        accentColour: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$', example: '#1f5f8b' }
+    FirmBrandingLogoUpload:
+      type: object
+      additionalProperties: false
+      required: [contentType, data]
+      properties:
+        contentType: { type: string, enum: [image/png, image/jpeg] }
+        data: { type: string, format: byte, maxLength: 140000, description: The file as base64 }
+    FirmBranding:
+      type: object
+      description: practice-service's `Branding` (AF27), passed on as it is.
+      required: [version]
+      properties:
+        displayName: { type: [string, 'null'] }
+        accentColour: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+        onAccentColour: { type: [string, 'null'], enum: ['#ffffff', '#111111', null] }
+        logo:
+          oneOf:
+            - type: object
+              required: [contentType, data, sha256]
+              properties:
+                contentType: { type: string, enum: [image/png, image/jpeg] }
+                data: { type: string, format: byte }
+                sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+            - type: 'null'
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, 'null'], format: date-time }
     PortalEntity:
       type: object
       required: [id, name, clientId]

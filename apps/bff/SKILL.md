@@ -616,6 +616,18 @@ added when the list does not answer or lacks the line: the file then goes to sor
   from document-service with the contact's token and refuses with 404 unless it is a `portal` upload of this contact
   (`uploadedBy` = token `sub`) for this client group, request and item; then it calls `POST /v1/files/{id}/complete`
   and passes the answer on. document-service publishes `document.received`; work-service files it against the item.
+- **Entity switcher (AF27).** `home` and `invoices` take `client` and `entity` and keep only the records of that client
+  group and entity (`services/portalView.ts`, a view filter: an invoice without an entity is the group's and stays; the
+  page keeps billing's cursor, so it may hold fewer than `limit`); `documents` passes `entity` to document-service's
+  `GET /v1/files`. No new access rule: the services have already decided what the contact may read.
+- **Branding (AF27, flag `firm.portal_branding` in practice-service).** `GET /api/portal/v1/branding` (the token's firm)
+  and, without a session for the invitation landing, `GET /api/v1/portal-branding/{firmId}` (`routes/portalBranding.ts`,
+  registered in `app.ts` outside the portal gate; bff.yaml) call practice-service's tokenless
+  `GET /v1/public/branding/{firmId}` and answer `PortalBranding`: the colour pair only when well formed and the text
+  colour is one practice-service picks, the logo as a PNG or JPEG `data:` address, never SVG; 404 passes on. The firm sets
+  it at `GET|PUT /api/firm/v1/branding` and `PUT|DELETE /api/firm/v1/branding/logo` (`routes/firmBranding.ts`, strict
+  zod bodies, PNG/JPEG base64 only; practice-service decides `firm.read`/`firm.manage` and refuses `low_contrast`).
+  Tests: `test/portalBranding.test.ts`.
 - **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.
 

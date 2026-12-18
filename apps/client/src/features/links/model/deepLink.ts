@@ -15,6 +15,7 @@ export const APP_SCHEME = 'taxfiller:';
 const MAX_LENGTH = 2048;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const CODE = /^[A-Za-z0-9][A-Za-z0-9_.~-]{5,199}$/;
+const FIRM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Parts {
   segments: string[];
@@ -99,9 +100,12 @@ function firmRoute(rest: string[], query: URLSearchParams): string | null {
 function portalRoute(rest: string[], query: URLSearchParams): string | null {
   if (rest[0] === 'invitations') {
     // A portal invitation: the person is no contact yet, so it opens its own page (not the gated portal area).
+    // AF27: `firm` (a uuid) lets the landing show the firm's branding before the person signs in
     const code = query.get('code');
+    const firm = query.get('firm');
+    const branded = firm && FIRM_ID.test(firm) ? `&firm=${firm}` : '';
     return rest.length === 2 && rest[1] === 'accept' && valid(code ?? undefined, CODE)
-      ? `/join-portal?code=${encodeURIComponent(code as string)}`
+      ? `/join-portal?code=${encodeURIComponent(code as string)}${branded}`
       : null;
   }
   const [area, id, ...extra] = rest;

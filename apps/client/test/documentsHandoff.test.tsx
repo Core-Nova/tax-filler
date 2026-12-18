@@ -5,6 +5,8 @@ import DocumentsScreen from '../src/app/documents/index';
 import { handoffCodeFrom, redeemHandoffCase } from '../src/documents/handoff';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { ApiError } from '../src/api/client';
+import { PlatformProvider } from '../src/platform';
+import { createFakePlatform } from '../src/platform/testing';
 import { renderDom } from './dom';
 
 const params = vi.hoisted(() => ({ current: {} as Record<string, string> }));
@@ -56,7 +58,11 @@ const called = (key: string) => calls.filter((c) => c.key === key);
 describe('the /documents?handoff= link (QR hand-off, phone side)', () => {
   it("trades the code in the body for the case and opens that case's upload", async () => {
     setFlagOverride('documents.qr_handoff', true);
-    renderDom(<DocumentsScreen />);
+    renderDom(
+      <PlatformProvider adapters={createFakePlatform()}>
+        <DocumentsScreen />
+      </PlatformProvider>,
+    );
     await waitFor(() => expect(screen.getByTestId('documents-handoff')).toBeTruthy());
     await waitFor(() => expect(called(`GET /api/v1/cases/${HANDED}/documents`)).toHaveLength(1));
     const [redeemed] = called('POST /api/v1/handoff/redeem');
@@ -69,7 +75,11 @@ describe('the /documents?handoff= link (QR hand-off, phone side)', () => {
   it("shows why a code does not work and falls back to the person's own return", async () => {
     setFlagOverride('documents.qr_handoff', true);
     replies['POST /api/v1/handoff/redeem'] = { status: 404, body: { code: 'handoff_not_found' } };
-    renderDom(<DocumentsScreen />);
+    renderDom(
+      <PlatformProvider adapters={createFakePlatform()}>
+        <DocumentsScreen />
+      </PlatformProvider>,
+    );
     await waitFor(() => expect(screen.getByTestId('documents-error')).toBeTruthy());
     expect(screen.getByTestId('documents-error').textContent).toContain('Този код не работи');
     await waitFor(() => expect(called(`GET /api/v1/cases/${OWN}/documents`)).toHaveLength(1));
@@ -77,7 +87,11 @@ describe('the /documents?handoff= link (QR hand-off, phone side)', () => {
 
   it('ignores the code while the flag is off', async () => {
     setFlagOverride('documents.qr_handoff', false);
-    renderDom(<DocumentsScreen />);
+    renderDom(
+      <PlatformProvider adapters={createFakePlatform()}>
+        <DocumentsScreen />
+      </PlatformProvider>,
+    );
     await waitFor(() => expect(called(`GET /api/v1/cases/${OWN}/documents`)).toHaveLength(1));
     expect(called('POST /api/v1/handoff/redeem')).toHaveLength(0);
     expect(screen.queryByTestId('documents-handoff')).toBeNull();

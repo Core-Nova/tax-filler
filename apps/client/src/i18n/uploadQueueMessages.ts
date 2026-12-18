@@ -5,6 +5,8 @@
 export const uploadQueueMessages = {
   bg: {
     'drop.retrying': 'връзката прекъсна, пробваме пак (опит {attempt})',
+    'drop.retrying.network': 'няма връзка, пробваме пак (опит {attempt})',
+    'drop.retrying.busy': 'сървърът е зает, пробваме пак (опит {attempt})',
     'drop.retry': 'Опитай пак',
     'drop.cancel': 'Откажи',
     'drop.remove': 'Махни',
@@ -17,6 +19,8 @@ export const uploadQueueMessages = {
   },
   en: {
     'drop.retrying': 'the connection dropped, trying again (attempt {attempt})',
+    'drop.retrying.network': 'no connection, trying again (attempt {attempt})',
+    'drop.retrying.busy': 'the server is busy, trying again (attempt {attempt})',
     'drop.retry': 'Try again',
     'drop.cancel': 'Cancel',
     'drop.remove': 'Remove',

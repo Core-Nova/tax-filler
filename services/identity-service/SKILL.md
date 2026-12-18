@@ -769,7 +769,8 @@ the BFF's), no consent screen.
   their 10 minutes at services that do not look it up). A client can revoke only its own tokens (Spring).
 - Tests: `NativeClientTest` (sign-in without a secret, PKCE required and S256 only, exact redirect URIs, verifier and
   single use, rotation and reuse, another client cannot use or revoke the app's tokens, revocation ends the session,
-  confidential clients still need their secret, https drops http redirect URIs).
+  confidential clients still need their secret, https drops http redirect URIs). Re-checked for MB03 (2026-12-18):
+  nothing missing on this side.
 
 ## Web hardening: headers, CORS, cookie (D19)
 

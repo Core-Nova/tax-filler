@@ -1425,6 +1425,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/firm-branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's portal branding (flag `firm.portal_branding`; off: 404)
+         * @description What the caller's firm set for its client portal; `version` 0 and every value null when nothing is set yet.
+         */
+        get: operations["getFirmBranding"];
+        /**
+         * Set the display name and the accent colour (flag `firm.portal_branding`)
+         * @description Replaces both values (null or absent clears one; the logo is left alone). The accent colour is the background
+         *     of the portal header and buttons: the service picks white or near-black (`#111111`) text, whichever contrasts
+         *     more, and refuses a colour neither reaches WCAG AA 4.5:1 on with 400 `validation_failed`, code `low_contrast`
+         *     on `accentColour`. Colours are stored in lower case.
+         */
+        put: operations["updateFirmBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firm-branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the portal logo, a PNG or JPEG (flag `firm.portal_branding`)
+         * @description `data` is the file as base64, at most 100 KB decoded. PNG and JPEG only (no SVG: it can carry scripts); the
+         *     type is read from the bytes and must match `contentType` (400 `type_mismatch` on `data`), a PNG at most 2048
+         *     pixels a side (`too_large`), another type is `unsupported_type` on `contentType`. Kept in practice-service with
+         *     its SHA-256.
+         */
+        put: operations["uploadFirmBrandingLogo"];
+        post?: never;
+        /** Remove the portal logo (flag `firm.portal_branding`) */
+        delete: operations["deleteFirmBrandingLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/branding/{firmId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A firm's portal branding, read without a token (the BFF, for the portal and the invitation landing)
+         * @description The firm's public face only (name, colour, logo; nothing about its clients). 404 alike for an unknown firm, a
+         *     firm that set nothing, and a firm with `firm.practice` or `firm.portal_branding` off. `Cache-Control: public,
+         *     max-age=300`.
+         */
+        get: operations["getPublicBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/actuator/health/liveness": {
         parameters: {
             query?: never;
@@ -1463,6 +1536,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BrandingUpdate: {
+            /** @description The name the firm's clients see; blank clears it */
+            displayName?: string | null;
+            /** @example #1f5f8b */
+            accentColour?: string | null;
+        };
+        BrandingLogoUpload: {
+            /** @enum {string} */
+            contentType: "image/png" | "image/jpeg";
+            /**
+             * Format: byte
+             * @description The file as base64, at most 100 KB decoded
+             */
+            data: string;
+        };
+        BrandingLogo: {
+            /** @enum {string} */
+            contentType: "image/png" | "image/jpeg";
+            /** Format: byte */
+            data: string;
+            sha256: string;
+        };
+        Branding: {
+            displayName?: string | null;
+            accentColour?: string | null;
+            /**
+             * @description The text colour on the accent, chosen for WCAG AA (4.5:1); null with no accent
+             * @enum {string|null}
+             */
+            onAccentColour?: "#ffffff" | "#111111" | null;
+            logo?: components["schemas"]["BrandingLogo"] | null;
+            /** @description 0 while nothing is set */
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
         VersionInfo: {
             /** @example practice-service */
             service: string;
@@ -5816,6 +5925,136 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updateFirmBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingUpdate"];
+            };
+        };
+        responses: {
+            /** @description The branding after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    uploadFirmBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingLogoUpload"];
+            };
+        };
+        responses: {
+            /** @description The branding with the new logo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteFirmBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding without a logo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPublicBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                firmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
     healthLive: {

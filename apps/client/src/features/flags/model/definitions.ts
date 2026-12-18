@@ -58,6 +58,13 @@ export const FLAG_DEFINITIONS = {
       'The read-only GraphQL pilot at /api/graphql for the Home and firm Today screens; off, the route answers 404',
     removeBy: '2027-06-30',
   },
+  'portal.entity_switcher': {
+    default: false,
+    owner: 'client',
+    description:
+      'The entity switcher in the client portal header; every portal screen follows the chosen entity',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

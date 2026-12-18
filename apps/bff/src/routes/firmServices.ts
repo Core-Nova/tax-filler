@@ -8,6 +8,7 @@ import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerBookingRoutes } from './booking.js';
 import { registerCalendarRoutes } from './calendar.js';
 import { registerCapacitySettingsRoutes } from './capacitySettings.js';
+import { registerFirmBrandingRoutes } from './firmBranding.js';
 import { registerPlannerRoutes } from './planner.js';
 import { registerTimeTrackingRoutes } from './timeTracking.js';
 import { registerDataProtectionRoutes } from './dataProtection.js';
@@ -90,6 +91,7 @@ export function registerFirmServiceRoutes(
   registerPenaltyRoute(app, records, today);
   registerHandBackRoute(app, records);
   registerCapacitySettingsRoutes(app, records);
+  registerFirmBrandingRoutes(app, records);
   registerPlannerRoutes(app, records);
   registerTimeTrackingRoutes(app, records);
   registerCalendarRoutes(app, records);

@@ -24,6 +24,14 @@ export function isRetryable(e: unknown): boolean {
   return false;
 }
 
+/** Why a failure is repeated: the connection is gone (no answer) or the server is busy (5xx, 429). */
+export type RetryReason = 'network' | 'busy';
+
+export function retryReason(e: unknown): RetryReason {
+  const status = e instanceof ApiError || e instanceof UploadTransferError ? e.status : 0;
+  return status === 0 ? 'network' : 'busy';
+}
+
 /**
  * Exponential backoff with jitter: the wait for repeat number `attempt` (from 1) is between half
  * of and the whole of `min(max, base * 2^(attempt-1))`. `random` is in [0, 1).

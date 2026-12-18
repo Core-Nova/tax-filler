@@ -1,14 +1,17 @@
 import { View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
-import { useColors } from '../../../providers';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ChipButton } from '../../firm/components/FirmParts';
 import { useCopy } from '../../firm/hooks/useCopy';
 import type { UploadState } from '../hooks/useUpload';
+import { uploadLine } from '../model/uploadLine';
 import { type Checklist, type ChecklistLine, lineDetail } from '../model/requests';
 
 export interface ChecklistUpload {
   states: Record<string, UploadState>;
+  /** Why an item failed or was refused (an error code), by item id. */
+  reasons?: Record<string, string>;
   canCamera: boolean;
   canFile: boolean;
   onCamera: (requestId: string, itemId: string) => void;
@@ -26,6 +29,7 @@ function LineRow({
 }) {
   const colors = useColors();
   const copyOf = useCopy();
+  const { errorText } = useI18n();
   const state = upload.states[line.id];
   const busy = state === 'uploading';
   const detail = lineDetail(line);
@@ -50,7 +54,7 @@ function LineRow({
           color={state === 'uploading' ? colors.text : colors.error}
           accessibilityRole={state === 'uploading' ? 'text' : 'alert'}
         >
-          {copyOf(`portal.upload.${state}`)}
+          {uploadLine(state, upload.reasons?.[line.id], { copy: copyOf, error: errorText })}
         </Text>
       ) : null}
       {!line.received ? (

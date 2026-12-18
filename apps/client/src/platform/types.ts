@@ -95,6 +95,11 @@ export interface PickFileOptions {
 
 export interface Files {
   readonly available: boolean;
+  /**
+   * False when the device says it has no connection, so a send can say "No connection" without calling
+   * the API. Absent where the platform cannot tell (native: no network module is installed): then true.
+   */
+  isOnline?(): boolean;
   /** Null when the user cancels. On the web call it from a tap handler. */
   pickFile(options?: PickFileOptions): Promise<PickedFile | null>;
   /** Several files in one go (AF11 bulk upload); absent where the system picker takes one at a time. */

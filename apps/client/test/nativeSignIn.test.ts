@@ -353,3 +353,43 @@ describe('the native OAuth adapter (expo-auth-session replaced)', () => {
     );
   });
 });
+
+describe('MB03: renewal limits and logs', () => {
+  it('a second 401 after the renewal is not renewed again', async () => {
+    const { api, seen, bearer } = bearerApi(['stale', 'also-stale']);
+    expect(await api.me()).toBeNull();
+    expect(bearer.renew).toHaveBeenCalledTimes(1);
+    expect(seen.map((s) => s.auth)).toEqual(['Bearer stale', 'Bearer also-stale']);
+  });
+
+  it('no token, code or verifier reaches the console in any path', async () => {
+    const levels = ['log', 'info', 'warn', 'error', 'debug'] as const;
+    const spies = levels.map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined),
+    );
+    try {
+      const { identity, session, advance } = setup();
+      await session.signIn();
+      advance(11 * MINUTE);
+      identity.refreshFails = new Error('offline');
+      await session.accessToken().catch(() => null);
+      identity.refreshFails = new OAuthRejected('invalid_grant');
+      await session.accessToken();
+      identity.refreshFails = null;
+      await session.signIn();
+      identity.revokeFails = true;
+      await session.signOut();
+      const adapter = fakeModule({ type: 'success', params: { code: 'c1' } }).oauth;
+      await adapter.authorize(settings);
+      await adapter.refresh(settings, 'r1').catch(() => null);
+      await adapter.revoke(settings, 'r1');
+      const { api } = bearerApi(['stale', 'good']);
+      await api.me();
+      const printed = spies.flatMap((spy) => spy.mock.calls.flat().map((arg) => String(arg)));
+      for (const secret of ['access-', 'refresh-', 'code-1', 'verifier', 'r1', 'stale', 'good'])
+        expect(printed.filter((line) => line.includes(secret))).toEqual([]);
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
+  });
+});

@@ -78,6 +78,7 @@ export function saveBlobInBrowser(name: string, blob: Blob): Promise<boolean> {
 export function createWebFiles(): Files {
   return {
     available: typeof document !== 'undefined',
+    isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
     pickFile: (options: PickFileOptions = {}) => chooseWithInput(options.accept ?? [], false),
     pickFiles: (options: PickFileOptions = {}) => chooseManyWithInput(options.accept ?? []),
     saveBlob: saveBlobInBrowser,

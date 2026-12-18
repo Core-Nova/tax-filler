@@ -24,6 +24,8 @@ export function serializeQueue(items: DropItem[]): string {
       state: i.state,
       code: i.code,
       attempt: i.attempt,
+      slot: i.slot,
+      replaceId: i.replaceId,
     }));
   return JSON.stringify(kept);
 }
@@ -43,6 +45,8 @@ function asItem(raw: unknown): DropItem | null {
     ...(typeof r.caseId === 'string' ? { caseId: r.caseId } : {}),
     ...(typeof r.code === 'string' ? { code: r.code } : {}),
     ...(typeof r.attempt === 'number' ? { attempt: r.attempt } : {}),
+    ...(typeof r.slot === 'string' ? { slot: r.slot } : {}),
+    ...(typeof r.replaceId === 'string' ? { replaceId: r.replaceId } : {}),
   };
 }
 

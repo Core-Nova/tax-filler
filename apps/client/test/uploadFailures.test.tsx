@@ -55,7 +55,7 @@ function mount(
     new UploadQueue({
       store: createMemoryStore(),
       blobs: createBlobHolder(),
-      upload: (a, c, f, signal, onProgress) => sendDocument(a, c, f, { onProgress, signal }),
+      upload: (a, c, f, { signal }, onProgress) => sendDocument(a, c, f, { onProgress, signal }),
       random: () => 0,
     }),
   );
@@ -167,7 +167,7 @@ describe('the connection drops', () => {
     expect(screen.getByTestId('drop-progress-1').getAttribute('aria-valuenow')).toBe('60');
     transfer(0).dropConnection();
     await advance(0);
-    expect(row()).toContain('връзката прекъсна, пробваме пак (опит 1)');
+    expect(row()).toContain('няма връзка, пробваме пак (опит 1)');
     expect(has('drop-cancel-1')).toBe(true); // the file is still in the list and can be cancelled
     await advance(499);
     expect(FakeXhr.all).toHaveLength(1);
@@ -220,7 +220,7 @@ describe('the connection drops', () => {
       [completeOf('d1')]: { status: 200, body: {} },
     });
     await drop(pdf('a.pdf'));
-    expect(row()).toContain('връзката прекъсна, пробваме пак');
+    expect(row()).toContain('няма връзка, пробваме пак');
     // three offline answers use up the request layer's own tries; the queue's next try passes
     await advance(1000);
     transfer(0).respond(200);
@@ -265,7 +265,7 @@ describe('the complete call fails after a good PUT', () => {
     await drop(pdf('a.pdf'));
     transfer(0).respond(200);
     await advance(0);
-    expect(row()).toContain('връзката прекъсна, пробваме пак (опит 1)');
+    expect(row()).toContain('сървърът е зает, пробваме пак (опит 1)');
     await advance(500);
     transfer(1).respond(200);
     await advance(0);

@@ -12,6 +12,8 @@ export type PortalTodo = Schemas['PortalTodo'];
 export type PortalEntity = Schemas['PortalEntity'];
 export type UploadTarget = Schemas['UploadTarget'];
 export type PortalAccount = Schemas['Account'];
+/** AF27: the firm's display name, accent colour (with its AA text colour) and logo as a `data:` address. */
+export type PortalBranding = Schemas['PortalBranding'];
 
 /** What the BFF reads from a portal contact's access token. */
 export interface PortalClaims {

@@ -8,6 +8,7 @@ import { useCopy } from '../../firm/hooks/useCopy';
 import { ChipButton } from '../../firm/components/FirmParts';
 import type { UploadState } from '../hooks/useUpload';
 import { documentRow } from '../model/documents';
+import { uploadLine } from '../model/uploadLine';
 import type { PortalTodo, RecordEnvelope } from '../model/types';
 
 export interface Slot {
@@ -18,6 +19,8 @@ export interface Slot {
 interface UploadProps {
   slots: Slot[];
   states: Record<string, UploadState>;
+  /** Why an item failed or was refused (an error code), by item id. */
+  reasons?: Record<string, string>;
   canCamera: boolean;
   canFile: boolean;
   onCamera: (slot: Slot) => void;
@@ -27,6 +30,7 @@ interface UploadProps {
 function SlotCard({
   slot,
   states,
+  reasons,
   canCamera,
   canFile,
   onCamera,
@@ -34,6 +38,7 @@ function SlotCard({
 }: UploadProps & { slot: Slot }) {
   const colors = useColors();
   const copyOf = useCopy();
+  const { errorText } = useI18n();
   const state = states[slot.itemId];
   const busy = state === 'uploading';
   return (
@@ -48,7 +53,7 @@ function SlotCard({
             }
             accessibilityRole={state === 'failed' || state === 'refused' ? 'alert' : 'text'}
           >
-            {copyOf(`portal.upload.${state}`)}
+            {uploadLine(state, reasons?.[slot.itemId], { copy: copyOf, error: errorText })}
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

@@ -20,7 +20,19 @@ export const PageQuery = z.object({
 
 export const ClientPageQuery = PageQuery.merge(ClientQuery);
 
-export const DocumentQuery = ClientPageQuery.extend({ q: z.string().max(200).optional() });
+/** AF27: `entity`, the entity the contact chose in the portal header; a filter, the services decide access. */
+export const EntityQuery = z.object({ entity: Uuid.optional() });
+
+export const DocumentQuery = ClientPageQuery.extend({ q: z.string().max(200).optional() }).merge(
+  EntityQuery,
+);
+
+/** AF27: the invoices (and the home's `pay` to-dos) of the chosen client group and entity. */
+export const InvoiceQuery = ClientPageQuery.merge(EntityQuery);
+export const HomeQuery = ClientQuery.merge(EntityQuery);
+
+/** AF27: the firm whose branding the invitation landing shows. */
+export const FirmParams = z.object({ firmId: Uuid });
 
 export const UploadBody = z
   .object({

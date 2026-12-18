@@ -46,6 +46,7 @@ import { type ApprovalLinkDeps, registerApprovalLinkRoutes } from './routes/appr
 import { registerCalendarLinkRoute } from './routes/calendar.js';
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
+import { registerPublicBrandingRoute } from './routes/portalBranding.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
 import { registerSecurityHeaders } from './securityHeaders.js';
@@ -361,6 +362,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
   if (deps.approvalLinks) registerApprovalLinkRoutes(app, deps.approvalLinks);
   if (deps.portal) registerPortalRoutes(app, deps.portal);
+  if (deps.portal) registerPublicBrandingRoute(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.flags) registerGraphqlRoute(app, deps);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);

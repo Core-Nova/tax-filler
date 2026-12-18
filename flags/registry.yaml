@@ -753,3 +753,28 @@ flags:
     default: false
     client: true
     removeBy: '2027-06-30'
+
+  # Client portal branding (AF27): practice-service keeps a firm's display name, accent colour (refused unless white or
+  # near-black text on it reaches WCAG AA 4.5:1) and a small PNG or JPEG logo; the portal header and the invitation
+  # landing show them. Off, practice-service's /v1/firm-branding and /v1/public/branding routes answer 404 and the portal
+  # looks as before. Read by practice-service (PRACTICE_FLAGS_ENABLED); the BFF passes the 404 on.
+  # Targeting key is the firm (token `ws`; the firm in the path for the tokenless read).
+  firm.portal_branding:
+    description: A firm's display name, logo and accent colour in its client portal and on the portal invitation landing
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Client portal entity switcher (AF27): a contact with several entities (of one client group or of several groups of
+  # the same firm) picks the current one in the portal header; every portal screen filters by it and the choice is kept
+  # on the device. Off, the portal keeps the older client group chips on Documents and Messages. Client only: the BFF
+  # routes take `client` and `entity` either way and the services decide access.
+  portal.entity_switcher:
+    description: The entity switcher in the client portal header; every portal screen follows the chosen entity
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'

@@ -17,7 +17,7 @@ import type { PickedFile } from '../../../documents/io';
 import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
 import { type DropItem, dropReducer, itemsFor } from './dropQueue';
 import { codeOf } from './uploadErrors';
-import { isRetryable, retryDelay, UPLOAD_RETRY } from './uploadRetry';
+import { isRetryable, retryDelay, retryReason, UPLOAD_RETRY } from './uploadRetry';
 import { QUEUE_KEY, parseQueue, serializeQueue } from './uploadPersist';
 
 /** Sends one file; resolves when the service has the whole file. */
@@ -25,9 +25,19 @@ export type Uploader = (
   api: Api,
   caseId: string,
   file: PickedFile,
-  signal: AbortSignal,
+  job: UploadJob,
   onProgress: (percent: number) => void,
 ) => Promise<unknown>;
+
+/**
+ * What goes with one send: the signal that stops it and, for a file given to a document tile, its
+ * type and the unreadable record it replaces.
+ */
+export interface UploadJob {
+  signal: AbortSignal;
+  docType?: string | undefined;
+  replaceId?: string | undefined;
+}
 
 /** Where the bytes of waiting files are kept: memory only, never written to storage. */
 export interface BlobHolder {
@@ -54,12 +64,20 @@ export interface QueueOptions {
   random?: () => number;
 }
 
+/** Where the files of one call to `add` belong: a tile of the documents page, or the drop area (none). */
+export interface AddTarget {
+  /** The tile's document type ('other' for "add something else"). */
+  slot: string;
+  replaceId?: string;
+}
+
 const NO_CASE = 'generic';
 
 export class UploadQueue {
   private items: DropItem[] = [];
   private nextId = 1;
   private api: Api | undefined;
+  private online: () => boolean = () => true;
   private readonly listeners = new Set<() => void>();
   private readonly idleListeners = new Set<() => void>();
   private readonly running = new Map<number, AbortController>();
@@ -88,8 +106,9 @@ export class UploadQueue {
   // ---- commands ------------------------------------------------------------------------------
 
   /** The session the uploads are made with; the queue keeps it, so it outlives the screen. */
-  attach(api: Api): void {
+  attach(api: Api, online?: () => boolean): void {
     this.api = api;
+    if (online) this.online = online;
     this.pump();
   }
 
@@ -99,13 +118,22 @@ export class UploadQueue {
     return this.ready;
   }
 
-  async add(files: PickedFile[], caseId: string | undefined): Promise<void> {
+  async add(files: PickedFile[], caseId: string | undefined, target?: AddTarget): Promise<void> {
     await this.ready;
     if (files.length === 0) return;
     const rows = itemsFor(files, this.nextId).map((row, i) => {
       if (row.state === 'failed') return row;
       this.options.blobs.set(row.id, files[i] as PickedFile);
-      return caseId ? { ...row, caseId } : { ...row, state: 'failed' as const, code: NO_CASE };
+      const placed: DropItem = target
+        ? {
+            ...row,
+            slot: target.slot,
+            ...(target.replaceId ? { replaceId: target.replaceId } : {}),
+          }
+        : row;
+      return caseId
+        ? { ...placed, caseId }
+        : { ...placed, state: 'failed' as const, code: NO_CASE };
     });
     this.nextId += files.length;
     this.apply({ type: 'add', items: rows });
@@ -120,7 +148,7 @@ export class UploadQueue {
     this.apply({
       type: 'patch',
       id,
-      change: { state: 'waiting', percent: 0, attempt: 0, code: undefined },
+      change: { state: 'waiting', percent: 0, attempt: 0, code: undefined, reason: undefined },
     });
     this.pump();
   }
@@ -201,13 +229,26 @@ export class UploadQueue {
       this.apply({ type: 'state', id, state: 'failed', code: file ? NO_CASE : 'file_gone' });
       return;
     }
+    if (!this.online()) {
+      // no call is made while the platform says there is no connection; the file stays for "Try again"
+      this.apply({ type: 'state', id, state: 'failed', code: 'network' });
+      this.settle();
+      return;
+    }
     const control = new AbortController();
     this.running.set(id, control);
     this.apply({ type: 'state', id, state: 'uploading' });
+    const meta = { docType: item.slot, replaceId: item.replaceId };
     try {
-      await this.options.upload(this.api, item.caseId, file, control.signal, (percent) => {
-        if (this.running.get(id) === control) this.apply({ type: 'progress', id, percent });
-      });
+      await this.options.upload(
+        this.api,
+        item.caseId,
+        file,
+        { signal: control.signal, ...meta },
+        (percent) => {
+          if (this.running.get(id) === control) this.apply({ type: 'progress', id, percent });
+        },
+      );
       this.finish(id, control, { state: 'done' });
     } catch (e) {
       this.fail(item, control, e);
@@ -229,7 +270,11 @@ export class UploadQueue {
     this.running.delete(id);
     const attempt = (this.find(id)?.attempt ?? 0) + 1;
     if (isRetryable(e) && attempt <= UPLOAD_RETRY.maxRetries) {
-      this.apply({ type: 'patch', id, change: { state: 'waiting', percent: 0, attempt } });
+      this.apply({
+        type: 'patch',
+        id,
+        change: { state: 'waiting', percent: 0, attempt, reason: retryReason(e) },
+      });
       this.timers.set(
         id,
         setTimeout(

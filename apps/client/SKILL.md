@@ -145,6 +145,26 @@ TanStack Query (`queryKeys.portal.paymentMethods()`, `attempts(id)`); a 404 (fla
 (`GET`/`PUT /api/firm/v1/billing-settings`, `queryKeys.firmBilling.settings()`); billing's 404 or 403 hides it. Text in
 `i18n/paymentMethodMessages.ts`; tests `test/paymentMethods.test.tsx`.
 
+## Portal entity switcher and firm branding (AF27)
+
+- **Switcher** (client flag `portal.entity_switcher`, default off): `EntityPicker` in `features/portal/components/PortalHeader.tsx`
+  sits above every portal tab (`PortalShell`) when the contact has more than one entity (of one client group or of
+  several groups of the same firm): one chip per entity. `PortalProvider` gives every screen `view` ({client, entity})
+  and `client` follows the chosen entity's group, so Home, Documents, Invoices, Messages, requests, proposals and booking
+  read the same entity. The choice is kept per device (`hooks/useEntityChoice.ts`, `api/entityChoiceStore.ts`: the last
+  20 entity ids, newest first, under `tf.portal.entity` in browser storage or the keystore; ids only). The next visit opens
+  on the newest one the contact still has, else the first. Off, the older client group chips (`EntitySwitcher`) stay.
+- **Branding** (`firm.portal_branding` in practice-service): `BrandBar` shows the firm's name and logo on its accent with
+  the text colour practice-service chose (`model/branding.ts`: the pair is used only when it reaches AA 4.5:1 again on the
+  device, the logo only as a PNG or JPEG `data:` address); nothing when the firm set nothing (404). The invitation
+  landing (`/join-portal?code=&firm=`) shows the same bar and "Invitation from ..." before sign-in
+  (`features/portalInvite/hooks/usePublicBranding.ts`); the link parser keeps `firm` only when it is a uuid. The mail link
+  of identity-service does not carry `firm` yet (see the item's notes).
+- **Firm settings:** `PortalBrandingCard` under More (members with `firm.manage`; hidden while the read is refused): name,
+  colour with the contrast ratio and a header preview (`theme/contrast.ts`; save is off for a colour below AA), logo
+  pick (PNG/JPEG, 100 KB) and removal; refusals show the field code (`low_contrast`, `too_large`, ...). Text:
+  `i18n/brandingMessages.ts`. Tests: `test/portalBranding.test.tsx`.
+
 ## Accountant workspace (AC11)
 
 `src/app/accountant/workspaces.tsx` and `src/features/accountantWorkspace/`; reached from the account screen
@@ -230,7 +250,12 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
 - Needs a development build (Expo Go's `exp://` redirect is not registered). Acting for a client stays a web feature
   (the BFF keeps the acting token per cookie session: 409 `session_required` for a bearer).
 - Tests: `test/nativeSignIn.test.ts` (token storage, renewal and its single flight, refusal and offline, sign-out, the
-  `Api` bearer path, the adapter with expo-auth-session replaced, redirect URI equal to app.json and identity's config).
+  `Api` bearer path, the adapter with expo-auth-session replaced, redirect URI equal to app.json and identity's config;
+  MB03: a second 401 after the renewal is not renewed again, and no token, code or verifier reaches the console on any
+  path).
+- MB03 audit (2026-12-18): the item's scope was built under G10; what runs only on a device (the system browser, the
+  redirect back into the app, expo-secure-store on Keychain / Keystore, a refresh after the app was killed) is covered by
+  unit tests with the Expo modules replaced and stays an owner check on a development build (MB04, MB12).
 
 ## Security on device
 
@@ -634,7 +659,17 @@ hook `useLinkApproval.ts`, `components/LinkApprovalScreen.tsx`, `components/Appr
 
 ## Tests
 
-- Unit: question renderer and validation (Jest + React Native Testing Library).
+- Unit and component: question renderer, validation and components, with vitest and `@testing-library/react` on
+  react-native-web (jsdom). This is the standard; shared primitives are in `test/primitives.test.tsx`, `buttons.test.tsx`,
+  `answerTile.test.tsx`, `documentTile.test.tsx`. Accessible names on every screen component and `src/components` are
+  enforced by `test/a11yAudit.test.ts` (R08).
+- Native renderer (G14 spike, 2026-12-18): **not adopted**. `@testing-library/react-native` 14.1.1 with `test-renderer`
+  1.3.1 installs, but React Native 0.88 no longer ships its jest setup (`@react-native/jest-preset` is not installed) and
+  its sources are Flow-typed CommonJS. Vitest inlines modules through its own transform, yet the `require()` calls inside
+  react-native go to Node and are never transformed (`SyntaxError: Unexpected token 'typeof'` even with a Flow-strip
+  plugin). Running it needs Jest with `babel-jest`, the RN preset and the native module mocks as a second toolchain, which
+  is not worth it while Maestro covers native paths. Revisit if `@react-native/jest-preset` gets a vitest-compatible
+  setup. No `test:native` script exists.
 - Web end-to-end: Playwright against the web build — the main E2E suite.
 - Native end-to-end: Maestro flows on iOS simulator and Android emulator for the
   paths web cannot cover (camera, biometrics, push, deep links).

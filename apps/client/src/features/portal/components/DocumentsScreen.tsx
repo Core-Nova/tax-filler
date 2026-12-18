@@ -17,13 +17,14 @@ import { EntitySwitcher, PortalGate } from './PortalParts';
 
 /** The Documents tab: the list from the firm, and uploads to the requested items through the camera or the files adapter. */
 export function DocumentsScreen() {
-  const { api, client } = usePortal();
+  const { api, client, view } = usePortal();
   const { lang } = useI18n();
   const copyOf = useCopy();
   const platform = usePlatform();
-  const key = `${lang}|${client ?? ''}`;
-  const docs = useLoad(() => api.documents(client), key);
-  const home = useLoad(() => api.home(), lang);
+  // AF27: the files and to-dos of the entity chosen in the header
+  const key = `${lang}|${client ?? ''}|${view.entity ?? ''}`;
+  const docs = useLoad(() => api.documents(client, null, view.entity), key);
+  const home = useLoad(() => api.home(view), key);
   const requests = usePortalRequests();
   const { reload: reloadRequests } = requests;
   const { reload: reloadDocs } = docs;
@@ -64,6 +65,7 @@ export function DocumentsScreen() {
   );
   const checklistUpload = {
     states: upload.states,
+    reasons: upload.reasons,
     canCamera: platform.camera.available,
     canFile: platform.files.available,
     onCamera: (requestId: string, itemId: string) =>
@@ -91,6 +93,7 @@ export function DocumentsScreen() {
             }
             slots={home.state.status === 'ready' ? uploadSlots(home.state.data) : []}
             states={upload.states}
+            reasons={upload.reasons}
             canCamera={platform.camera.available}
             canFile={platform.files.available}
             onCamera={onCamera}

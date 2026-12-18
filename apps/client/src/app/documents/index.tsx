@@ -9,7 +9,7 @@ import { HandoffPanel } from '../../documents/HandoffPanel';
 import { handoffCodeFrom, redeemHandoffCase } from '../../documents/handoff';
 import { useFlag } from '../../features/flags/useFlag';
 import { usePlatform } from '../../platform';
-import { type PickedFile, canPickFiles, sessionMemory, uploadDocument } from '../../documents/io';
+import { type PickedFile, canPickFiles, sessionMemory } from '../../documents/io';
 import {
   POLL_INTERVAL_MS,
   type Tile,
@@ -23,6 +23,8 @@ import {
 import type { DocumentsResponse } from '../../documents/types';
 import { useAuth, useColors, useI18n } from '../../providers';
 import { DocumentDropZone } from '../../features/documents/components/DocumentDropZone';
+import { DropResults } from '../../features/documents/components/DropResults';
+import { useDropUpload } from '../../features/documents/hooks/useDropUpload';
 import { DocumentGroups } from '../../features/documents/components/DocumentGroups';
 import { DocumentRequestsSection } from '../../features/documentRequests/components/DocumentRequestsSection';
 import {
@@ -31,6 +33,7 @@ import {
 } from '../../features/documents/components/DocumentsStates';
 import { useScrollToFocus } from '../../features/documents/hooks/useScrollToFocus';
 import { tileGroups } from '../../features/documents/model/groups';
+import { uploadingTiles } from '../../features/documents/model/dropQueue';
 import { codeOf } from '../../features/documents/model/uploadErrors';
 import { breakpoints, space } from '../../theme/tokens';
 
@@ -64,7 +67,6 @@ export default function DocumentsScreen() {
   const [handedOff, setHandedOff] = useState(false);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [data, setData] = useState<DocumentsResponse | null>(null);
-  const [uploads, setUploads] = useState<Record<string, number>>({});
   const [target, setTarget] = useState<Target | null>(null);
   const [banner, setBanner] = useState<string | undefined>(undefined);
   // what was done to a repeatable document ("Removed ..."), read out politely
@@ -74,7 +76,7 @@ export default function DocumentsScreen() {
   // bumps on every fresh list, so the document requests (N12) show what was received
   const [revision, setRevision] = useState(0);
   const caseId = useRef<string | undefined>(undefined);
-
+  const getCaseId = useCallback(() => caseId.current, []);
   const refresh = useCallback(
     async (silent = false) => {
       try {
@@ -91,6 +93,14 @@ export default function DocumentsScreen() {
     },
     [api, userId],
   );
+
+  // files given to a tile travel through the app's upload queue: the row keeps the file, its progress, Cancel and Try again
+  const tileUploads = useDropUpload({
+    api,
+    caseId: getCaseId,
+    onUploaded: () => void refresh(true),
+    scope: 'tile',
+  });
 
   useEffect(() => {
     if (state.status === 'signedOut') {
@@ -134,24 +144,14 @@ export default function DocumentsScreen() {
   const { scrollRef, spots } = useScrollToFocus(focus, load.status === 'ready');
 
   async function onFile(file: PickedFile, docType: string | undefined) {
-    const id = caseId.current;
-    const replace = target?.failedId;
-    if (!id) return;
-    const key = docType ?? 'other';
+    const replaceId = target?.failedId;
+    if (!caseId.current) return;
     setTarget(null);
     setBanner(undefined);
-    setUploads((u) => ({ ...u, [key]: 0 }));
-    try {
-      await uploadDocument(api, id, file, docType, (pct) =>
-        setUploads((u) => ({ ...u, [key]: pct })),
-      );
-      if (replace) await api.deleteDocument(id, replace).catch(() => undefined);
-      await refresh(true);
-    } catch (e) {
-      setBanner(codeOf(e));
-    } finally {
-      setUploads((u) => Object.fromEntries(Object.entries(u).filter(([k]) => k !== key)));
-    }
+    await tileUploads.add([file], {
+      slot: docType ?? 'other',
+      ...(replaceId ? { replaceId } : {}),
+    });
   }
 
   function onTyped() {
@@ -210,7 +210,7 @@ export default function DocumentsScreen() {
   }
 
   const tiles = buildTiles(data.required, data.documents, {
-    uploading: uploads,
+    uploading: uploadingTiles(tileUploads.items),
     now: Date.now(),
     firstSeen: sessionMemory.firstSeen,
     retriedAt: sessionMemory.retriedAt,
@@ -267,12 +267,15 @@ export default function DocumentsScreen() {
           )
         ) : null}
         {canPickFiles && wide ? (
-          <DocumentDropZone
-            api={api}
-            caseId={() => caseId.current}
-            onUploaded={() => void refresh(true)}
-          />
+          <DocumentDropZone api={api} caseId={() => caseId.current} onUploaded={() => undefined} />
         ) : null}
+        <DropResults
+          items={tileUploads.items}
+          overall={tileUploads.overall}
+          onClear={tileUploads.clear}
+          onRetry={tileUploads.retry}
+          onCancel={tileUploads.cancel}
+        />
         {handedOff ? (
           <Text aria-live="polite" color={colors.textSecondary} testID="documents-handoff">
             {t('documents.handoff.done')}

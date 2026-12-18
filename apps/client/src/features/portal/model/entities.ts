@@ -24,3 +24,43 @@ export function groupLabel(entities: PortalEntity[], clientId: string): string {
     .map((e) => e.name)
     .join(', ');
 }
+
+/** Entity ids remembered on the device, newest first (AF27); a few, so a person in several portals keeps each choice. */
+export const RECENT_ENTITY_LIMIT = 20;
+
+/** Storage key of the remembered entity ids (ids only: no names, nothing personal). */
+export const ENTITY_CHOICE_KEY = 'tf.portal.entity';
+
+/** More than one entity: the header switcher shows (AF27). */
+export function needsEntityChoice(entities: PortalEntity[]): boolean {
+  return entities.length > 1;
+}
+
+/** The current entity: the most recently chosen one the contact still has, else the first. */
+export function currentEntity(
+  entities: PortalEntity[],
+  recent: readonly string[],
+): PortalEntity | undefined {
+  for (const id of recent) {
+    const found = entities.find((e) => e.id === id);
+    if (found) return found;
+  }
+  return entities[0];
+}
+
+/** The remembered ids after choosing [id]: it goes first, a repeat is dropped, the oldest fall off. */
+export function rememberEntity(recent: readonly string[], id: string): string[] {
+  return [id, ...recent.filter((r) => r !== id)].slice(0, RECENT_ENTITY_LIMIT);
+}
+
+/** The stored list, or none when it is missing or not a list of strings. */
+export function parseRecentEntities(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    return value.filter((v): v is string => typeof v === 'string').slice(0, RECENT_ENTITY_LIMIT);
+  } catch {
+    return [];
+  }
+}

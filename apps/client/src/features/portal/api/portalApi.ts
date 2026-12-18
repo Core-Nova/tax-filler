@@ -5,8 +5,10 @@ import type {
   PortalFeedback,
   PortalFeedbackPrompt,
   PortalAccount,
+  PortalBranding,
   PortalEntity,
   PortalHome,
+  PortalView,
   RecordEnvelope,
   RecordPage,
   UploadRequest,
@@ -21,10 +23,13 @@ export interface UploadSlot {
 
 /** What the portal screens need from the BFF portal module (`/api/portal/v1`); tests pass a fake. */
 export interface PortalApi {
-  home(): Promise<PortalHome>;
+  /** The to-dos; [view] narrows them to the client group and entity chosen in the header (AF27). */
+  home(view?: PortalView): Promise<PortalHome>;
   entities(): Promise<PortalEntity[]>;
   account(): Promise<PortalAccount>;
-  documents(client?: string, cursor?: string | null): Promise<RecordPage>;
+  /** AF27: the firm's branding; rejects with 404 while the firm has none (or the flag is off). */
+  branding(): Promise<PortalBranding>;
+  documents(client?: string, cursor?: string | null, entity?: string): Promise<RecordPage>;
   /** Registers the file and returns where to PUT the bytes. */
   uploadTarget(
     slot: UploadSlot,
@@ -43,7 +48,7 @@ export interface PortalApi {
     client?: string,
     threadId?: string,
   ): Promise<RecordEnvelope>;
-  invoices(cursor?: string | null): Promise<RecordPage>;
+  invoices(cursor?: string | null, view?: PortalView): Promise<RecordPage>;
   invoice(id: string): Promise<RecordEnvelope>;
   pay(id: string): Promise<CheckoutLink>;
   approve(id: string): Promise<RecordEnvelope>;
@@ -58,9 +63,10 @@ export interface PortalApi {
 const BASE = '/api/portal/v1';
 const seg = encodeURIComponent;
 
-function queryOf(client?: string, cursor?: string | null): string {
+function queryOf(client?: string, cursor?: string | null, entity?: string): string {
   const query = new URLSearchParams();
   if (client) query.set('client', client);
+  if (entity) query.set('entity', entity);
   if (cursor) query.set('cursor', cursor);
   const text = query.toString();
   return text ? `?${text}` : '';
@@ -77,8 +83,12 @@ export class HttpPortalApi implements PortalApi {
     return this.api.request<T>('GET', `${BASE}${path}`, undefined, { language: this.language() });
   }
 
-  home() {
-    return this.read<PortalHome>('/home');
+  home(view?: PortalView) {
+    return this.read<PortalHome>(`/home${queryOf(view?.client, undefined, view?.entity)}`);
+  }
+
+  branding() {
+    return this.read<PortalBranding>('/branding');
   }
 
   entities() {
@@ -89,8 +99,8 @@ export class HttpPortalApi implements PortalApi {
     return this.read<PortalAccount>('/account');
   }
 
-  documents(client?: string, cursor?: string | null) {
-    return this.read<RecordPage>(`/documents${queryOf(client, cursor)}`);
+  documents(client?: string, cursor?: string | null, entity?: string) {
+    return this.read<RecordPage>(`/documents${queryOf(client, cursor, entity)}`);
   }
 
   uploadTarget(slot: UploadSlot, file: UploadRequest, key: string, client?: string) {
@@ -135,8 +145,8 @@ export class HttpPortalApi implements PortalApi {
     );
   }
 
-  invoices(cursor?: string | null) {
-    return this.read<RecordPage>(`/invoices${queryOf(undefined, cursor)}`);
+  invoices(cursor?: string | null, view?: PortalView) {
+    return this.read<RecordPage>(`/invoices${queryOf(view?.client, cursor, view?.entity)}`);
   }
 
   invoice(id: string) {

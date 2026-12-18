@@ -13,11 +13,13 @@ import { PortalGate } from './PortalParts';
 
 /** The Invoices tab. */
 export function InvoicesScreen() {
-  const { api } = usePortal();
+  const { api, view } = usePortal();
   const router = useRouter();
   const { lang } = useI18n();
   const copyOf = useCopy();
-  const { state, reload } = useLoad(() => api.invoices(), lang);
+  // AF27: the invoices of the entity chosen in the header
+  const key = `${lang}|${view.client ?? ''}|${view.entity ?? ''}`;
+  const { state, reload } = useLoad(() => api.invoices(null, view), key);
   return (
     <FirmFrame title={copyOf('portal.tab.invoices')}>
       <PortalGate load={state} name="invoices" onRetry={reload}>

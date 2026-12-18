@@ -19,3 +19,11 @@ export type PortalFeedback = Schemas['PortalFeedback'];
 export type PortalFeedbackPrompt = Schemas['PortalFeedbackPrompt'];
 /** AF05: whether the contact the client deals with is away today, until when and who replies. */
 export type PortalAway = Schemas['PortalAway'];
+/** AF27: the firm's display name, accent colour with its AA text colour, and logo (a `data:` address). */
+export type PortalBranding = Schemas['PortalBranding'];
+
+/** AF27: the client group and entity chosen in the portal header; absent: everything the contact may see. */
+export interface PortalView {
+  client?: string | undefined;
+  entity?: string | undefined;
+}

@@ -1,4 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
+import { useCallback } from 'react';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { useColors } from '../../../providers';
@@ -8,8 +9,10 @@ import { hiddenTabOptions } from '../../firm/components/hiddenTab';
 import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { PortalProvider, useHttpPortalApi } from '../hooks/PortalProvider';
+import { useBranding } from '../hooks/useBranding';
 import { usePortalAccess } from '../hooks/usePortalAccess';
 import type { PortalApi } from '../api/portalApi';
+import { PortalHeader } from './PortalHeader';
 
 const TABS = [
   { name: 'index', title: 'portal.tab.home' },
@@ -39,13 +42,20 @@ function PortalTabs() {
   );
 }
 
-/** The entities of the contact (switcher); when they cannot be read the tabs still work with one client group. */
+/**
+ * The entities of the contact (switcher); when they cannot be read the tabs still work with one client group. AF27:
+ * the firm's branding and the entity switcher sit above every tab.
+ */
 function WithEntities({ api }: { api: PortalApi }) {
   const { state } = useLoad(() => api.entities());
+  const branding = useBranding(useCallback(() => api.branding(), [api]));
   if (state.status === 'loading') return <Spinner />;
   return (
     <PortalProvider api={api} entities={state.status === 'ready' ? state.data : []}>
-      <PortalTabs />
+      <View style={{ flex: 1 }}>
+        <PortalHeader branding={branding} />
+        <PortalTabs />
+      </View>
     </PortalProvider>
   );
 }

@@ -29,6 +29,8 @@ export interface FakePlatform extends PlatformAdapters {
     pickedFile: PickedFile | null;
     /** What `pickFiles` hands over (AF11 bulk upload). */
     pickedFiles: PickedFile[];
+    /** What `isOnline` says (default true). */
+    online: boolean;
     /** What `downscaleImage` hands back; null means "nothing to shrink". */
     downscaled: PickedFile | null;
     photo: PickedFile | null;
@@ -48,6 +50,7 @@ export function fakeFile(name = 'doc.pdf', content = 'x', type = 'application/pd
 function createFakeFiles(calls: string[], next: FakePlatform['next']): Files {
   const files: Files = {
     available: true,
+    isOnline: () => next.online,
     pickFile: () => {
       calls.push('files.pickFile');
       return Promise.resolve(next.pickedFile);
@@ -103,6 +106,7 @@ export function createFakePlatform(): FakePlatform {
   const next: FakePlatform['next'] = {
     pickedFile: null,
     pickedFiles: [],
+    online: true,
     downscaled: null,
     photo: null,
     biometricOk: true,
