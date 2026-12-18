@@ -5,7 +5,7 @@ export function UserMenu() {
   const me = useMe();
   const { logout } = useSessionState();
   return (
-    <div className="row" aria-label="Signed-in user">
+    <div className="row" role="group" aria-label="Signed-in user">
       <span className="muted" title={me.user.id}>
         {me.user.id}
       </span>

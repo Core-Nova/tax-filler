@@ -45,9 +45,9 @@ export function FlagDrawer({ item, onClose, onSaved }: FlagDrawerProps) {
 
   return (
     <div className="backdrop drawer-backdrop">
-      <aside className="drawer" role="dialog" aria-label={`Flag ${flag.key}`}>
+      <div className="drawer" role="dialog" aria-label={`Flag ${flag.key}`}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h1 style={{ fontSize: 18 }}>{flag.key}</h1>
+          <h2 style={{ fontSize: 18 }}>{flag.key}</h2>
           <button type="button" className="btn" onClick={onClose}>
             Close
           </button>
@@ -66,7 +66,7 @@ export function FlagDrawer({ item, onClose, onSaved }: FlagDrawerProps) {
           Save
         </button>
         <FlagHistory flagKey={flag.key} version={version} />
-      </aside>
+      </div>
       {confirming ? (
         <ConfirmDialog
           title={`Change ${flag.key}?`}

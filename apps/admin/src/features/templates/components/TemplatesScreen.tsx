@@ -17,7 +17,9 @@ function TemplateTable(props: {
             <th scope="col">Template</th>
             <th scope="col">Category</th>
             <th scope="col">Languages</th>
-            <th scope="col" />
+            <th scope="col">
+              <span className="visually-hidden">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
