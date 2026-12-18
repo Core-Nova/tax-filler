@@ -1,13 +1,12 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.ApprovalLinkNotifier
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.NotifyApprovalLinkNotifier
 import bg.taxfiller.identity.entity.ApprovalLinkEntity
+import bg.taxfiller.identity.event.NotifyApprovalLinkNotifier
 import bg.taxfiller.identity.model.ApprovalToken
 import bg.taxfiller.identity.repository.ApprovalLinkRepository
 import bg.taxfiller.identity.repository.JdbcApprovalLinkRepository
 import bg.taxfiller.identity.repository.ManagedClientRepository
+import bg.taxfiller.identity.service.ApprovalLinkNotifier
 import bg.taxfiller.identity.service.ApprovalLinkStores
 import bg.taxfiller.identity.service.ApprovalTokenIssuer
 import bg.taxfiller.identity.service.SecretCipher

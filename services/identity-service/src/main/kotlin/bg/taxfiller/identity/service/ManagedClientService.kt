@@ -1,7 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.ClientClaimNotifier
-import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.entity.ManagedClientEntity
 import bg.taxfiller.identity.entity.NewClientClaimEntity
 import bg.taxfiller.identity.entity.NewManagedClientEntity

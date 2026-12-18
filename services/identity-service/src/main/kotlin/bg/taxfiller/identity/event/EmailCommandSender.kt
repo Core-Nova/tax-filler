@@ -1,5 +1,6 @@
-package bg.taxfiller.identity
+package bg.taxfiller.identity.event
 
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.EmailRecipient
 import bg.taxfiller.messaging.EmailRequested

@@ -1,8 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
-import bg.taxfiller.identity.UserService
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.entity.ManagedClientEntity
 import bg.taxfiller.identity.event.GrantEventRecorder
 import bg.taxfiller.identity.event.TaxpayerEventRecorder
@@ -20,6 +18,7 @@ import bg.taxfiller.identity.model.SignUpConsentRecorder
 import bg.taxfiller.identity.repository.ClientClaimRepository
 import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.ManagedClientRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException

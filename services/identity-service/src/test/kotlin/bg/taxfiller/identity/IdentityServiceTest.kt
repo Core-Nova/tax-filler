@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TokenVerifier
 import com.fasterxml.jackson.databind.ObjectMapper

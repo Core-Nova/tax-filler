@@ -1,8 +1,8 @@
 package bg.taxfiller.identity.controller
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.config.AdminClientRequest
 import bg.taxfiller.identity.config.GoogleLoginSession
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.service.ExternalSignInAvailability
 import bg.taxfiller.identity.service.ExternalSignInService

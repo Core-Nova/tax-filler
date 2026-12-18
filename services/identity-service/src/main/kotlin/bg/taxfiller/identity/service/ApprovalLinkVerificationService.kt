@@ -1,6 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.entity.ApprovalLinkEntity
 import bg.taxfiller.identity.model.ApprovalCodeOutcome
 import bg.taxfiller.identity.model.ApprovalCodes

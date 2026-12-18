@@ -1,7 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.event.GrantEventRecorder
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.EmailHashes
@@ -9,6 +8,7 @@ import bg.taxfiller.identity.model.GrantStatus
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.slf4j.LoggerFactory

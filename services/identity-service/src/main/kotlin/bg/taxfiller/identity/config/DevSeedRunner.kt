@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.service.DevSeedService
 import bg.taxfiller.identity.service.SeedAccount
 import bg.taxfiller.security.Role

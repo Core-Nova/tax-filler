@@ -1,6 +1,9 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.event.LoginAttemptListener
+import bg.taxfiller.identity.event.NotifyPasswordResetNotifier
 import bg.taxfiller.identity.model.OneTimeTokens
+import bg.taxfiller.identity.service.UserService
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.EmailRequested
 import bg.taxfiller.messaging.NotifyContract

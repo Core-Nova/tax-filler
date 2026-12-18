@@ -1,6 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.Base32
 import bg.taxfiller.identity.model.MfaRequirement
 import bg.taxfiller.identity.model.StaffRoles

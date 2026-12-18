@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.repository.AuthorizationSessionRepository
 import bg.taxfiller.identity.service.KeyedSecretCipher
 import bg.taxfiller.identity.service.SecretCipher

@@ -1,7 +1,6 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.EmailCommandSender
-import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.event.NotifyBreakGlassNotifier
 import bg.taxfiller.identity.model.BreakGlassSession
 import bg.taxfiller.identity.model.BreakGlassToken
 import bg.taxfiller.identity.service.BreakGlassNotifier
@@ -20,8 +19,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters
 import java.time.Clock
 import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -61,31 +58,6 @@ class JwtBreakGlassTokenIssuer(
                 ).build()
         val jwt = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
         return BreakGlassToken(jwt.tokenValue, expires)
-    }
-}
-
-/** Mail to the user whose data was opened: the day (Sofia time) and a link to "who accessed my data". */
-class NotifyBreakGlassNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
-    private val props: IdentityProperties,
-) : BreakGlassNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "break-glass notice")
-
-    override fun opened(
-        userId: UUID,
-        email: String,
-        at: Instant,
-    ) {
-        val day = at.atZone(ZoneId.of(SOFIA)).toLocalDate().toString()
-        val link = "${props.publicBaseUrl}${props.breakGlass.activityPath}"
-        sender.requestAfterCommit(TEMPLATE, userId, email, mapOf("date" to day, "link" to link), REASON)
-    }
-
-    companion object {
-        const val TEMPLATE = "break_glass_opened"
-        const val REASON = "breakglass.opened"
-        const val SOFIA = "Europe/Sofia"
     }
 }
 

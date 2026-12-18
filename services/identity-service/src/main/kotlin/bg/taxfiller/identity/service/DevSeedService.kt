@@ -1,7 +1,7 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.repository.AdminUserRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.security.Role
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service

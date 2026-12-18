@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.UserService
 import bg.taxfiller.identity.entity.AdminUserEntity
 import bg.taxfiller.identity.model.AdminUser
 import bg.taxfiller.identity.model.Caller

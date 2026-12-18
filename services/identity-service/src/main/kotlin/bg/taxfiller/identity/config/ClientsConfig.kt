@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.security.Scopes
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

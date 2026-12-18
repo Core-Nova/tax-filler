@@ -1,8 +1,7 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.UserRepository
-import bg.taxfiller.identity.UserService
 import bg.taxfiller.identity.repository.PasswordResetRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException

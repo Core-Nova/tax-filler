@@ -7,7 +7,6 @@ import bg.taxfiller.flags.model.FlagState
 import bg.taxfiller.flags.provider.TaxfillerFlagProvider
 import bg.taxfiller.flags.registry.FlagRegistry
 import bg.taxfiller.flags.store.FlagSnapshotStore
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.FeatureFlags
 import dev.openfeature.sdk.ImmutableContext
 import org.springframework.context.annotation.Bean

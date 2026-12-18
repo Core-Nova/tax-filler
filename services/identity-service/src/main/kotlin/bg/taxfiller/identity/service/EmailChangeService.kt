@@ -1,11 +1,11 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.entity.EmailChangeEntity
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.repository.EmailChangeRepository
 import bg.taxfiller.identity.repository.PasswordResetRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException

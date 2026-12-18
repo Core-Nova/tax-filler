@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.FirmRoleRules
@@ -8,6 +7,7 @@ import bg.taxfiller.identity.model.GranteeKind
 import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.repository.ActiveFirmRepository
 import bg.taxfiller.identity.repository.MembershipRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.web.ForbiddenException

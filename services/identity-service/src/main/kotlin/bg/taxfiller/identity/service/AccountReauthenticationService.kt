@@ -1,7 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.ExternalIdentity
 import bg.taxfiller.identity.model.ExternalProvider
 import bg.taxfiller.identity.model.LinkStart
@@ -14,6 +13,7 @@ import bg.taxfiller.identity.model.ReauthStartResult
 import bg.taxfiller.identity.model.Reauthenticate
 import bg.taxfiller.identity.repository.ExternalIdentityRepository
 import bg.taxfiller.identity.repository.ReauthenticationRepository
+import bg.taxfiller.identity.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional

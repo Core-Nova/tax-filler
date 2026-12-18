@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.CustodianOutcome
 import bg.taxfiller.identity.model.CustodianTerms

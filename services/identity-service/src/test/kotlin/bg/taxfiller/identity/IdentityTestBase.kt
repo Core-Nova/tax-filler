@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.repository.WorkspaceRepository
 import bg.taxfiller.security.Role

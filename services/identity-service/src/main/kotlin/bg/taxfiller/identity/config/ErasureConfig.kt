@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.event.ErasureConfirmationConsumer
 import bg.taxfiller.identity.event.ErasureConfirmationListener
 import bg.taxfiller.identity.event.OutboxUserEventRecorder

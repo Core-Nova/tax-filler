@@ -1,0 +1,83 @@
+package bg.taxfiller.identity.service
+
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * Asks for a verification email. identity-service does not send email itself: notification-service
+ * owns templates and the SMTP provider (see `contracts/events/notify.md`).
+ */
+interface VerificationNotifier {
+    fun requestVerification(
+        userId: UUID,
+        email: String,
+        link: String,
+        reason: String,
+    )
+}
+
+/**
+ * Asks for the password-reset email (template `password_reset`, param `link`) through the same after-commit
+ * command publisher as the verification email.
+ */
+interface PasswordResetNotifier {
+    fun requestReset(
+        userId: UUID,
+        email: String,
+        link: String,
+    )
+}
+
+/**
+ * Asks for the invitation e-mail to an accountant (template `delegation_invitation`, params `link` and `date`, the last
+ * day the code works). The invited person may have no account yet, so the message is filed under the inviting client's
+ * id ([clientUserId]); the address is used to deliver only, as for every e-mail.
+ */
+interface DelegationInvitationNotifier {
+    fun requestInvitation(
+        clientUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: LocalDate,
+    )
+}
+
+/**
+ * Asks for the invitation e-mail to join a firm (template `firm_invitation`, params `link` and `date`, the last day the
+ * code works, AX04). The invited person may have no account yet, so the message is filed under the inviting member's
+ * account id ([inviterUserId]); the address is used to deliver only.
+ */
+interface FirmInvitationNotifier {
+    fun requestInvitation(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: LocalDate,
+    )
+}
+
+/**
+ * Asks for the invitation e-mail to a firm's client portal (template `portal_invitation`, params `link` and `date`, the
+ * last day the code works). Filed under the inviting member's account id, as the firm invitation is.
+ */
+interface PortalInvitationNotifier {
+    fun requestInvitation(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: LocalDate,
+    )
+}
+
+/**
+ * Asks for the claim link to a managed client (AC06, template `client_claim_invitation`, params `link` and `date`, the
+ * last day the code works). Filed under the inviting workspace member's account id: the client has no account yet.
+ */
+interface ClientClaimNotifier {
+    fun requestClaim(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: LocalDate,
+    )
+}

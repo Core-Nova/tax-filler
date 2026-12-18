@@ -1,5 +1,12 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.service.ApprovalLinkNotifier
+import bg.taxfiller.identity.service.ClientClaimNotifier
+import bg.taxfiller.identity.service.DelegationInvitationNotifier
+import bg.taxfiller.identity.service.FirmInvitationNotifier
+import bg.taxfiller.identity.service.PasswordResetNotifier
+import bg.taxfiller.identity.service.PortalInvitationNotifier
+import bg.taxfiller.identity.service.VerificationNotifier
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean

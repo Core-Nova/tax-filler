@@ -23,7 +23,7 @@ enum class PageLang(
  */
 @Component
 class PageLanguages(
-    props: bg.taxfiller.identity.IdentityProperties,
+    props: bg.taxfiller.identity.config.IdentityProperties,
 ) {
     private val default = PageLang.of(props.defaultLocale) ?: PageLang.BG
 

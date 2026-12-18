@@ -1,8 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.DelegationInvitationNotifier
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.DelegationInvitation
 import bg.taxfiller.identity.model.EmailHashes
 import bg.taxfiller.identity.model.GrantTerms
@@ -10,6 +8,7 @@ import bg.taxfiller.identity.model.InvitationRequest
 import bg.taxfiller.identity.model.NewInvitation
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException

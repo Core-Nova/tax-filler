@@ -1,8 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRecord
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.identity.model.ExternalIdentity
@@ -13,7 +11,9 @@ import bg.taxfiller.identity.model.ExternalSignInOutcome
 import bg.taxfiller.identity.model.FeatureFlags
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.model.StaffRoles
+import bg.taxfiller.identity.model.UserRecord
 import bg.taxfiller.identity.repository.ExternalIdentityRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.messaging.LoginFailureReason
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service

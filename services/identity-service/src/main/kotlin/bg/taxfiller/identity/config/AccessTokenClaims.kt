@@ -1,10 +1,9 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.StaffRoles
 import bg.taxfiller.identity.repository.AccountTierRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.identity.service.FirmService
 import bg.taxfiller.identity.service.WorkspaceService
 import bg.taxfiller.security.Scopes

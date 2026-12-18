@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.DevSeedRunner
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.service.DevSeedService
 import bg.taxfiller.security.Role
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder

@@ -1,9 +1,8 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.UserRepository
-import bg.taxfiller.identity.UserService
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.repository.PasswordResetRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.web.ProblemException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus

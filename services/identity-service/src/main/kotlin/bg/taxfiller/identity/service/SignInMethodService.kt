@@ -1,14 +1,14 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.TokenTimes
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.ExternalProvider
 import bg.taxfiller.identity.model.LinkStart
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.model.SignInMethods
 import bg.taxfiller.identity.model.StaffRoles
+import bg.taxfiller.identity.model.TokenTimes
 import bg.taxfiller.identity.repository.ExternalIdentityRepository
+import bg.taxfiller.identity.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional

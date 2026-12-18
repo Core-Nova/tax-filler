@@ -224,6 +224,23 @@ outcome=refused:staff_role_required`); the old codes `support_or_admin_required`
   accounts.
 - Never log tokens, codes or full email addresses.
 
+## Code layout (W09)
+
+Package `bg.taxfiller.identity` holds only `IdentityApplication`; everything else sits in a layer (code guideline 1):
+
+| Package                                | Holds                                                                                                                                                                                                                                                      |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controller/`                          | REST controllers and the server-rendered pages (`UserController`: `POST /v1/users`, `/v1/users/verify`, `GET /v1/users/me`)                                                                                                                                |
+| `service/`                             | business rules (`UserService`: sign-up, verification, the `me` profile) and the ports they need: the mail notifiers (`VerificationNotifier`, `PasswordResetNotifier`, the invitation and claim notifiers, `ApprovalLinkNotifier`, `SecurityNotifier`, ...) |
+| `repository/`                          | SQL only (`UserRepository`: accounts, roles, one-time tokens)                                                                                                                                                                                              |
+| `entity/`, `dto/`, `model/`, `mapper/` | rows, request and response shapes (`UserDtos`), domain types (`UserRecord`, `UserProfile`, `TokenTimes`, `NO_PASSWORD`), pure mappers (`UserMapper`)                                                                                                       |
+| `event/`                               | outbox recorders, JetStream consumers, the e-mail command publishers (`EmailCommandSender`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)                                                                          |
+| `config/`                              | `IdentityProperties`, wiring (`NotifyConfig`, ...) and the security set-up: `SecurityConfig` (both filter chains, unchanged), `PasswordSignIn` (`DatabaseUserDetailsService`, `AccountStateAfterPassword`), `TokenAudienceValidators`                      |
+
+`ArchitectureTest` enforces the layer rules (freeze store empty), that nothing but `IdentityApplication` sits in the root,
+that `@RestController`, `@Service` and `@Repository` classes sit in their layer, and that only `repository/` (and the
+wiring in `config/`) touches JDBC.
+
 ## Tests
 
 - Property tests on the authorization matrix: for random (role, delegation state,

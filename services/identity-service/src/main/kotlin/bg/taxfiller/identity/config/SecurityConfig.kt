@@ -1,56 +1,23 @@
-package bg.taxfiller.identity
+package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.config.AdminClientGuardFilter
-import bg.taxfiller.identity.config.BrowserSessionGuards
-import bg.taxfiller.identity.config.DelegationExchangeConverter
-import bg.taxfiller.identity.config.DelegationExchangeProvider
-import bg.taxfiller.identity.config.GoogleGateFilter
-import bg.taxfiller.identity.config.GoogleLogin
-import bg.taxfiller.identity.config.LoginFailureRedirect
-import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
-import bg.taxfiller.identity.config.MfaGateFilter
-import bg.taxfiller.identity.config.MfaLoginSession
-import bg.taxfiller.identity.config.PublicClientRequestConverter
-import bg.taxfiller.identity.config.PublicClientRequestProvider
-import bg.taxfiller.identity.config.SecurityHeaders
-import bg.taxfiller.identity.config.TokenExchangeTools
-import bg.taxfiller.identity.event.UserEventRecorder
-import bg.taxfiller.messaging.LoginFailureReason
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.web.VERSION_PATH
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.SecurityContext
-import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.context.event.EventListener
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
-import org.springframework.security.authentication.DisabledException
-import org.springframework.security.authentication.LockedException
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider
-import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent
-import org.springframework.security.authentication.event.AuthenticationFailureDisabledEvent
-import org.springframework.security.authentication.event.AuthenticationFailureLockedEvent
-import org.springframework.security.authentication.event.AuthenticationSuccessEvent
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
-import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.core.userdetails.User
-import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.security.core.userdetails.UserDetailsChecker
-import org.springframework.security.core.userdetails.UserDetailsService
-import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
-import org.springframework.security.oauth2.core.OAuth2Error
-import org.springframework.security.oauth2.core.OAuth2TokenValidator
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
-import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
@@ -65,10 +32,6 @@ import org.springframework.security.web.authentication.preauth.AbstractPreAuthen
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
-import org.springframework.stereotype.Component
-import java.time.Duration
-import java.time.Instant
-import java.util.UUID
 
 @Configuration
 class SecurityConfig(
@@ -235,137 +198,4 @@ class SecurityConfig(
 
     @Bean
     fun authorizationServerSettings(): AuthorizationServerSettings = AuthorizationServerSettings.builder().issuer(props.issuer).build()
-}
-
-/**
- * Runs after the password matched: a locked account, then an unverified one, is refused. The sign-in page words a lock
- * like a wrong password ([LoginFailureRedirect]); only the unverified hint is shown, to someone who knows the password.
- */
-class AccountStateAfterPassword : UserDetailsChecker {
-    override fun check(user: UserDetails) {
-        if (!user.isAccountNonLocked) throw LockedException("locked")
-        if (!user.isEnabled) throw DisabledException("unverified")
-    }
-}
-
-/**
- * Looks an account up by the email typed into the sign-in form. The principal name is the user id,
- * never the email, so tokens carry an id as subject. An account without a password (made through Google) gets an
- * Argon2 hash of a random secret instead of its marker, so it costs the same check as any other and nothing matches it.
- */
-@Component
-class DatabaseUserDetailsService(
-    private val users: UserRepository,
-    private val encoder: PasswordEncoder,
-) : UserDetailsService {
-    private val unusableHash by lazy { encoder.encode(UUID.randomUUID().toString()) }
-
-    override fun loadUserByUsername(username: String): UserDetails {
-        val user = users.findByEmail(username.trim()) ?: throw UsernameNotFoundException("unknown account")
-        val locked = user.isLocked(Instant.now())
-        return User
-            .withUsername(user.id.toString())
-            .password(if (user.hasPassword) user.passwordHash else unusableHash)
-            .disabled(!user.emailVerified)
-            .accountLocked(locked)
-            .authorities(users.roles(user.id).map { SimpleGrantedAuthority("ROLE_${it.name}") })
-            .build()
-    }
-}
-
-/**
- * Counts failed sign-ins per account and locks it for a while after too many, and announces each failure
- * (`user.login_failed`, outbox) with the account id when there is one and a reason code, never the typed address.
- */
-@Component
-class LoginAttemptListener(
-    private val users: UserRepository,
-    private val events: UserEventRecorder,
-) {
-    private val log = LoggerFactory.getLogger(LoginAttemptListener::class.java)
-
-    @EventListener
-    fun onFailure(event: AuthenticationFailureBadCredentialsEvent) {
-        val typed = event.authentication.name ?: return
-        val user = users.findByEmail(typed.trim())
-        // a wrong password during a lock does not stretch it: the lock runs 15 minutes from the fifth failure
-        if (user != null && !user.isLocked(Instant.now())) users.recordFailedLogin(user.id, MAX_FAILURES, LOCK_FOR)
-        announce(user?.id, LoginFailureReason.BAD_CREDENTIALS)
-    }
-
-    @EventListener
-    fun onLocked(event: AuthenticationFailureLockedEvent) {
-        announce(
-            event.authentication.name
-                ?.let { users.findByEmail(it.trim()) }
-                ?.id,
-            LoginFailureReason.LOCKED,
-        )
-    }
-
-    @EventListener
-    fun onUnverified(event: AuthenticationFailureDisabledEvent) {
-        announce(
-            event.authentication.name
-                ?.let { users.findByEmail(it.trim()) }
-                ?.id,
-            LoginFailureReason.UNVERIFIED,
-        )
-    }
-
-    /**
-     * Only an accepted password of the sign-in form clears the count. Every call with a bearer token (JWT, the BFF's calls),
-     * every client authentication at the token endpoint and every Google sign-in publishes this event too; letting them clear
-     * it would lift a lock with the owner's next API call, and make the five wrong deletion confirmations never add up.
-     */
-    @EventListener
-    fun onSuccess(event: AuthenticationSuccessEvent) {
-        if (event.authentication !is UsernamePasswordAuthenticationToken) return
-        val id = runCatching { UUID.fromString(event.authentication.name) }.getOrNull() ?: return
-        users.resetFailedLogins(id)
-    }
-
-    /** A lost announcement must not turn a failed sign-in into a server error. */
-    private fun announce(
-        userId: UUID?,
-        reason: String,
-    ) {
-        try {
-            events.loginFailed(userId, reason)
-        } catch (e: Exception) {
-            log.warn("login.failed not recorded reason={} error={}", reason, e.javaClass.simpleName)
-        }
-    }
-
-    companion object {
-        const val MAX_FAILURES = 5
-        val LOCK_FOR: Duration = Duration.ofMinutes(15)
-    }
-}
-
-/** Accepts only a token whose `aud` names one of [accepted] (P06: a machine token for another service is refused). */
-class AudienceRequired(
-    private val accepted: Set<String>,
-) : OAuth2TokenValidator<Jwt> {
-    override fun validate(token: Jwt): OAuth2TokenValidatorResult =
-        if (token.audience.orEmpty().any { it in accepted }) {
-            OAuth2TokenValidatorResult.success()
-        } else {
-            OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token", "This token is not for this service", null))
-        }
-}
-
-/** identity-service's own audience: the `aud` of a machine token fetched for it (scope contact-points:read, P06). */
-const val OWN_AUDIENCE = "identity-service"
-
-/** Refuses a token whose audience is [audience] (AC07: the approval token is for filing-service only). */
-class ApprovalAudienceRefused(
-    private val audience: String,
-) : OAuth2TokenValidator<Jwt> {
-    override fun validate(token: Jwt): OAuth2TokenValidatorResult =
-        if (audience in token.audience.orEmpty()) {
-            OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token", "This token is not for this service", null))
-        } else {
-            OAuth2TokenValidatorResult.success()
-        }
 }

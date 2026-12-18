@@ -1,6 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.repository.AccountErasureRepository
 import bg.taxfiller.identity.repository.AuthorizationSessionRepository
 import bg.taxfiller.web.ConflictException

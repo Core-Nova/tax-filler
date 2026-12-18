@@ -64,7 +64,7 @@ class JdbcTaxpayerRepository(
         )
 
     companion object {
-        /** Run by [bg.taxfiller.identity.UserRepository] with every new account (parameter: the account id). */
+        /** Run by [UserRepository] with every new account (parameter: the account id). */
         const val INSERT_SELF_SQL = "insert into taxpayer (id, kind, owner_user_id) values (?, 'self', ?) on conflict do nothing"
     }
 }

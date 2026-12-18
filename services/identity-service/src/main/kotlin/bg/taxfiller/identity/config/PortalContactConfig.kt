@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.event.PortalAccessConsumer
 import bg.taxfiller.identity.event.PortalAccessListener
 import bg.taxfiller.identity.service.PortalContactService

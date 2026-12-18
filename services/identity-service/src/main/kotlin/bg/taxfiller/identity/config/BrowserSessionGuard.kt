@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.BrowserSignIn
 import bg.taxfiller.identity.service.BrowserSessionPolicy
 import bg.taxfiller.identity.service.RecentSignIn
@@ -202,7 +201,7 @@ class BrowserSessionGuardFilter(
     }
 }
 
-/** The three parts of identity's single sign-on guard, for [bg.taxfiller.identity.SecurityConfig]. */
+/** The three parts of identity's single sign-on guard, for [SecurityConfig]. */
 @Component
 class BrowserSessionGuards(
     private val policy: BrowserSessionPolicy,

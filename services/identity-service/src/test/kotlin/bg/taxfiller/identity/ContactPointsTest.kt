@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.ClientsConfig
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.security.Role
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent

@@ -1,5 +1,7 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.config.IdentityProperties
+import bg.taxfiller.identity.event.NotifyVerificationNotifier
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.EmailRequested
 import bg.taxfiller.messaging.NotifyContract

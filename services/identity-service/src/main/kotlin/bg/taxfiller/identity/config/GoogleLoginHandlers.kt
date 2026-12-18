@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.ExternalIdentity
 import bg.taxfiller.identity.model.ExternalLinkOutcome
 import bg.taxfiller.identity.model.ExternalProvider

@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.config.SigningKeyConfig
 import bg.taxfiller.identity.config.SpringTransactionRunner
 import bg.taxfiller.identity.model.RotationPolicy

@@ -1,8 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.FirmInvitationNotifier
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.event.FirmEventRecorder
 import bg.taxfiller.identity.model.EmailHashes
 import bg.taxfiller.identity.model.FirmCaller
@@ -14,6 +12,7 @@ import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.repository.ActiveFirmRepository
 import bg.taxfiller.identity.repository.FirmInvitationRepository
 import bg.taxfiller.identity.repository.MembershipRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException

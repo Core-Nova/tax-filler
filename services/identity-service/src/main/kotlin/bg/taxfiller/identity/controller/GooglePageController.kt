@@ -1,9 +1,9 @@
 package bg.taxfiller.identity.controller
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.config.ExternalSignIn
 import bg.taxfiller.identity.config.GoogleGateFilter
 import bg.taxfiller.identity.config.GoogleLoginSession
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.config.MfaLoginSession
 import bg.taxfiller.identity.model.ExternalRefusal
 import bg.taxfiller.identity.model.PendingExternal

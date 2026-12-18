@@ -1,6 +1,5 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.FeatureFlags
 import bg.taxfiller.identity.service.ExternalSignInAvailability
 import jakarta.servlet.http.HttpServletRequest

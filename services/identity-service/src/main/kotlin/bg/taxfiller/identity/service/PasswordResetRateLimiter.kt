@@ -1,6 +1,6 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.repository.PasswordResetRepository
 import org.springframework.stereotype.Service

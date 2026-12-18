@@ -50,6 +50,8 @@ open KEK-rotation point: "Signing keys" in [SKILL.md](SKILL.md). Defaults are de
 
 ## Quality gates
 
-ArchUnit freeze store in `src/test/resources/archunit_store`; no detekt baseline needed.
+ArchUnit freeze store in `src/test/resources/archunit_store` (empty: no known violations); no detekt baseline needed.
+Code layout (controller, service, repository, entity, dto, model, mapper, event, config; only `IdentityApplication` in
+the package root): "Code layout" in [SKILL.md](SKILL.md).
 Uses [libs/security](../../libs/security/README.md), [libs/web](../../libs/web/README.md),
 [libs/common](../../libs/common/README.md).

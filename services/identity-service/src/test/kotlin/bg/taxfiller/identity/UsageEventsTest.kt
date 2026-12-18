@@ -5,6 +5,7 @@ import bg.taxfiller.identity.model.Base32
 import bg.taxfiller.identity.model.Totp
 import bg.taxfiller.identity.service.SecondFactorService
 import bg.taxfiller.identity.service.TotpEnrolmentService
+import bg.taxfiller.identity.service.UserService
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxStore

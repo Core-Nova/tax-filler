@@ -1,9 +1,8 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.model.Reauthenticate
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.identity.service.ExternalSignInService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse

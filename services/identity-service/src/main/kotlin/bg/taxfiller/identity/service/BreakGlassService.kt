@@ -1,13 +1,13 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.model.BreakGlassSession
 import bg.taxfiller.identity.model.BreakGlassStatus
 import bg.taxfiller.identity.model.BreakGlassToken
 import bg.taxfiller.identity.model.Caller
 import bg.taxfiller.identity.model.NewBreakGlassRequest
 import bg.taxfiller.identity.repository.BreakGlassRepository
+import bg.taxfiller.identity.repository.UserRepository
 import bg.taxfiller.security.Roles
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ForbiddenException

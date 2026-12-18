@@ -1,8 +1,7 @@
 package bg.taxfiller.identity.config
 
-import bg.taxfiller.identity.IdentityProperties
-import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.StaffRoles
+import bg.taxfiller.identity.repository.UserRepository
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
