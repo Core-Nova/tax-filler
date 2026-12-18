@@ -42,28 +42,33 @@ def problem_response(
     return JSONResponse(body, status_code=status, media_type=PROBLEM_JSON)
 
 
+async def _problem(request: Request, e: ProblemError) -> JSONResponse:
+    return problem_response(request, e.status, e.code, e.title, e.detail, extra=e.extra)
+
+
+async def _validation(request: Request, e: RequestValidationError) -> JSONResponse:
+    # field names and codes only; never echo submitted values
+    errors = [
+        {"field": ".".join(str(p) for p in err["loc"][1:]), "code": err["type"]}
+        for err in e.errors()
+    ]
+    return problem_response(
+        request, 400, "validation_failed", "Some fields are not valid", errors=errors
+    )
+
+
+async def _http(request: Request, e: StarletteHTTPException) -> JSONResponse:
+    code = {404: "not_found", 405: "method_not_allowed"}.get(e.status_code, "http_error")
+    return problem_response(request, e.status_code, code, "Request failed")
+
+
+async def _unexpected(request: Request, e: Exception) -> JSONResponse:
+    log.error("unexpected error", exc_info=e)
+    return problem_response(request, 500, "internal_error", "Something went wrong")
+
+
 def install_handlers(app: FastAPI) -> None:
-    @app.exception_handler(ProblemError)
-    async def _problem(request: Request, e: ProblemError):
-        return problem_response(request, e.status, e.code, e.title, e.detail, extra=e.extra)
-
-    @app.exception_handler(RequestValidationError)
-    async def _validation(request: Request, e: RequestValidationError):
-        # field names and codes only; never echo submitted values
-        errors = [
-            {"field": ".".join(str(p) for p in err["loc"][1:]), "code": err["type"]}
-            for err in e.errors()
-        ]
-        return problem_response(
-            request, 400, "validation_failed", "Some fields are not valid", errors=errors
-        )
-
-    @app.exception_handler(StarletteHTTPException)
-    async def _http(request: Request, e: StarletteHTTPException):
-        code = {404: "not_found", 405: "method_not_allowed"}.get(e.status_code, "http_error")
-        return problem_response(request, e.status_code, code, "Request failed")
-
-    @app.exception_handler(Exception)
-    async def _unexpected(request: Request, e: Exception):
-        log.error("unexpected error", exc_info=e)
-        return problem_response(request, 500, "internal_error", "Something went wrong")
+    app.add_exception_handler(ProblemError, _problem)  # type: ignore[arg-type]
+    app.add_exception_handler(RequestValidationError, _validation)  # type: ignore[arg-type]
+    app.add_exception_handler(StarletteHTTPException, _http)  # type: ignore[arg-type]
+    app.add_exception_handler(Exception, _unexpected)

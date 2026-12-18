@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -63,11 +64,12 @@ def fixture_expected() -> dict[str, dict]:
     return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in FIXTURES.glob("*.json")}
 
 
+def _copy_into(tmp_path: Path, name: str) -> Path:
+    dst = tmp_path / name
+    shutil.copy(FIXTURES / name, dst)
+    return dst
+
+
 @pytest.fixture
 def copy_fixture(tmp_path):
-    def _copy(name: str) -> Path:
-        dst = tmp_path / name
-        shutil.copy(FIXTURES / name, dst)
-        return dst
-
-    return _copy
+    return partial(_copy_into, tmp_path)

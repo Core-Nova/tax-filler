@@ -252,14 +252,39 @@ async def test_complete_is_idempotent(client, comps, token, sample):
 
 
 # ------------------------------------------------------------------------- worker
+class _Counting:
+    """Wraps the scan function and records every call."""
+
+    def __init__(self, real):
+        self.real = real
+        self.calls: list[int] = []
+
+    def __call__(self, *a, **kw):
+        self.calls.append(1)
+        return self.real(*a, **kw)
+
+
+class _Flaky:
+    """Fails the first two calls, then delegates."""
+
+    def __init__(self, real):
+        self.real = real
+        self.attempts: list[int] = []
+
+    def __call__(self, *a, **kw):
+        self.attempts.append(1)
+        if len(self.attempts) < 3:
+            raise RuntimeError("engine hiccup")
+        return self.real(*a, **kw)
+
+
+def _broken(*a, **kw):
+    raise RuntimeError("always")
+
+
 async def test_redelivery_is_idempotent(client, comps, worker, token, sample, monkeypatch):
-    calls = []
-    real = worker.scan_fn
-
-    def counting(*a, **kw):
-        calls.append(1)
-        return real(*a, **kw)
-
+    counting = _Counting(worker.scan_fn)
+    calls = counting.calls
     worker.scan_fn = counting
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
@@ -288,15 +313,8 @@ async def test_redelivery_is_idempotent(client, comps, worker, token, sample, mo
 
 
 async def test_transient_failure_is_retried_with_backoff(client, comps, worker, token, sample):
-    attempts = []
-    real = worker.scan_fn
-
-    def flaky(*a, **kw):
-        attempts.append(1)
-        if len(attempts) < 3:
-            raise RuntimeError("engine hiccup")
-        return real(*a, **kw)
-
+    flaky = _Flaky(worker.scan_fn)
+    attempts = flaky.attempts
     worker.scan_fn = flaky
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
@@ -310,10 +328,7 @@ async def test_transient_failure_is_retried_with_backoff(client, comps, worker, 
 
 
 async def test_gives_up_after_max_deliveries(client, comps, worker, token, sample):
-    def broken(*a, **kw):
-        raise RuntimeError("always")
-
-    worker.scan_fn = broken
+    worker.scan_fn = _broken
     object.__setattr__(worker.s, "max_deliveries", 3)
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)

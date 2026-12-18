@@ -8,6 +8,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
 import httpx
 import jwt
@@ -61,12 +62,13 @@ def make_token(key, sub: str = "user-1", **overrides) -> str:
     return jwt.encode(claims, key, algorithm="RS256", headers={"typ": "at+jwt"})
 
 
+def _signed(rsa_key, sub: str = "user-1", **overrides) -> str:
+    return make_token(rsa_key, sub, **overrides)
+
+
 @pytest.fixture
 def token(rsa_key) -> Callable[..., str]:
-    def _t(sub: str = "user-1", **overrides) -> str:
-        return make_token(rsa_key, sub, **overrides)
-
-    return _t
+    return partial(_signed, rsa_key)
 
 
 def auth(tok: str) -> dict[str, str]:

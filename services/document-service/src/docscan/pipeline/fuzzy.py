@@ -86,31 +86,43 @@ def find_in_lines(
     for li, line in enumerate(lines):
         normed = [(i, normalise(w.text)) for i, w in enumerate(line)]
         normed = [(i, n) for i, n in normed if n]
-        cands: list[tuple[int, int, int, int]] = []  # (dist, -span, start, end)
-        for s in range(len(normed)):
-            joined = ""
-            for e in range(s, min(len(normed), s + ntok + 2)):
-                joined += normed[e][1]
-                if len(joined) > len(target) + allowed:
-                    break
-                if abs(len(joined) - len(target)) > allowed:
-                    continue
-                d = distance(joined, target, allowed)
-                if d <= allowed:
-                    cands.append((d, -(e - s), s, e))
-        cands.sort()
-        used: set[int] = set()
-        picked: list[tuple[int, int, int]] = []
-        for d, _neg, s, e in cands:
-            span = set(range(s, e + 1))
-            if span & used:
-                continue
-            used |= span
-            picked.append((s, e, d))
-        for s, e, d in sorted(picked):
+        cands = _candidates([n for _, n in normed], target, allowed, ntok)
+        for s, e, d in sorted(_pick_non_overlapping(cands)):
             ws = tuple(line[normed[k][0]] for k in range(s, e + 1))
             found.append(Match(ws, d, li, normed[s][0], normed[e][0] + 1))
     return found
+
+
+def _candidates(
+    tokens: list[str], target: str, allowed: int, ntok: int
+) -> list[tuple[int, int, int, int]]:
+    """Every token window within the edit budget as (dist, -span, start, end), best first."""
+    cands: list[tuple[int, int, int, int]] = []
+    for s in range(len(tokens)):
+        joined = ""
+        for e in range(s, min(len(tokens), s + ntok + 2)):
+            joined += tokens[e]
+            if len(joined) > len(target) + allowed:
+                break
+            if abs(len(joined) - len(target)) > allowed:
+                continue
+            d = distance(joined, target, allowed)
+            if d <= allowed:
+                cands.append((d, -(e - s), s, e))
+    cands.sort()
+    return cands
+
+
+def _pick_non_overlapping(cands: list[tuple[int, int, int, int]]) -> list[tuple[int, int, int]]:
+    used: set[int] = set()
+    picked: list[tuple[int, int, int]] = []
+    for d, _neg, s, e in cands:
+        span = set(range(s, e + 1))
+        if span & used:
+            continue
+        used |= span
+        picked.append((s, e, d))
+    return picked
 
 
 def contains_phrase(lines: list[list[Word]], phrase: str, max_distance: int = 2) -> Match | None:

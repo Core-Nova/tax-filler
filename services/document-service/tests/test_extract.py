@@ -294,6 +294,12 @@ def test_confidence_is_min_word_confidence_times_validation_factor():
     assert extract(t, [PageWords(0, bad)]).fields["egn"].confidence < 0.4
 
 
+def _reread_recording(calls: list, page, bbox, hints: OcrHints):
+    calls.append(bbox)
+    y = bbox[1] + 0.001
+    return [word(EGN, 0.3, y, conf=0.9)] if y < 0.2 else [word("18,50", 0.3, y, conf=0.9)]
+
+
 def test_reread_fixes_an_invalid_id_and_flags_disagreeing_amounts():
     t = parse_template(
         {
@@ -307,14 +313,9 @@ def test_reread_fixes_an_invalid_id_and_flags_disagreeing_amounts():
     )
     ws = [word("ЕГН", 0.1, 0.1, 0.05), word("8001010009", 0.3, 0.1, conf=0.5),
           word("Сума", 0.1, 0.3, 0.05), word("10,50", 0.3, 0.3, conf=0.6)]  # fmt: skip
-    calls = []
+    calls: list = []
 
-    def reread(page, bbox, hints: OcrHints):
-        calls.append(bbox)
-        y = bbox[1] + 0.001
-        return [word(EGN, 0.3, y, conf=0.9)] if y < 0.2 else [word("18,50", 0.3, y, conf=0.9)]
-
-    res = extract(t, [PageWords(0, ws)], reread=reread)
+    res = extract(t, [PageWords(0, ws)], reread=partial(_reread_recording, calls))
     assert res.fields["egn"].value == EGN and res.fields["egn"].confidence <= 0.85
     assert any(c["name"] == "reread" for c in res.fields["egn"].checks)
     assert res.fields["m"].value == "10.50"  # the original read is kept...

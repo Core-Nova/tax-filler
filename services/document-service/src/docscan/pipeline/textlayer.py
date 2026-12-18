@@ -15,28 +15,29 @@ MAX_GARBLED_RATIO = 0.05  # share of words with replacement chars or unmapped gl
 
 
 def extract_pages(pdf_bytes: bytes, max_pages: int = 30) -> list[PageWords]:
-    pages: list[PageWords] = []
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
-        for index, page in enumerate(pdf.pages[:max_pages]):
-            width, height = float(page.width), float(page.height)
-            words: list[Word] = []
-            for raw in page.extract_words(x_tolerance=1.5, y_tolerance=2, keep_blank_chars=False):
-                text = unicodedata.normalize("NFC", raw["text"]).strip()
-                if not text:
-                    continue
-                words.append(
-                    Word(
-                        text=text,
-                        conf=1.0,
-                        page=index,
-                        x0=_clamp(raw["x0"] / width),
-                        y0=_clamp(raw["top"] / height),
-                        x1=_clamp(raw["x1"] / width),
-                        y1=_clamp(raw["bottom"] / height),
-                    )
-                )
-            pages.append(PageWords(number=index, words=words, source="text_layer"))
-    return pages
+        return [_page_words(page, index) for index, page in enumerate(pdf.pages[:max_pages])]
+
+
+def _page_words(page, index: int) -> PageWords:
+    width, height = float(page.width), float(page.height)
+    words: list[Word] = []
+    for raw in page.extract_words(x_tolerance=1.5, y_tolerance=2, keep_blank_chars=False):
+        text = unicodedata.normalize("NFC", raw["text"]).strip()
+        if not text:
+            continue
+        words.append(
+            Word(
+                text=text,
+                conf=1.0,
+                page=index,
+                x0=_clamp(raw["x0"] / width),
+                y0=_clamp(raw["top"] / height),
+                x1=_clamp(raw["x1"] / width),
+                y1=_clamp(raw["bottom"] / height),
+            )
+        )
+    return PageWords(number=index, words=words, source="text_layer")
 
 
 def page_count(pdf_bytes: bytes) -> int:
@@ -54,14 +55,9 @@ def has_usable_text_layer(pages: list[PageWords]) -> bool:
     if garbled / len(words) > MAX_GARBLED_RATIO:
         return False
     adapter = current_adapter()
-    letters = known = 0
-    for w in words:
-        for ch in w.text:
-            if ch.isalpha():
-                letters += 1
-                if adapter.is_known_letter(ch):
-                    known += 1
-    return letters > 0 and known / letters >= adapter.min_script_ratio
+    letters = [ch for w in words for ch in w.text if ch.isalpha()]
+    known = sum(1 for ch in letters if adapter.is_known_letter(ch))
+    return len(letters) > 0 and known / len(letters) >= adapter.min_script_ratio
 
 
 def _clamp(v: float) -> float:

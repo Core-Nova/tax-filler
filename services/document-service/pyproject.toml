@@ -85,15 +85,12 @@ max-nested-blocks = 3
 
 [tool.ruff.lint.per-file-ignores]
 # Baseline for the code guidelines: files that already break PLR0913 or PLR1702 (18 violations,
-# 2026-11-16; 17 after W11, paths moved with the files). The list may only shrink; never add a file here.
+# 2026-11-16; 17 after W11, paths moved with the files; the PLR1702 entries are gone, W14). The list may only shrink; never add a file here.
 "src/docscan/repositories/db.py" = ["PLR0913"]
 "src/docscan/api/problems.py" = ["PLR0913"]
 "src/docscan/services/documents.py" = ["PLR0913"]
-"src/docscan/pipeline/checks.py" = ["PLR1702"]
-"src/docscan/pipeline/fuzzy.py" = ["PLR1702"]
 "src/docscan_bg/samples.py" = ["PLR0913"]
 "src/docscan/pipeline/templates.py" = ["PLR0913"]
-"src/docscan/pipeline/textlayer.py" = ["PLR1702"]
 "src/docscan/events/worker.py" = ["PLR0913"]
 "tests/conftest.py" = ["PLR0913"]
 "tests/service/test_flow.py" = ["PLR0913"]

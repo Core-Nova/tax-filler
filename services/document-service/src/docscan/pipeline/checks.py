@@ -40,56 +40,59 @@ def run_checks(template: Template, fields: dict[str, FieldResult]) -> list[Check
     """Evaluate every check; flag involved fields (confidence x0.6, a failed entry in checks[])."""
     outcomes: list[CheckOutcome] = []
     for chk in template.checks:
-        names = chk.expr.names
-        corroborating = chk.expr.op == "=="
-        if chk.when is not None and not _ticked(fields.get(chk.when)):
-            outcomes.append(
-                CheckOutcome(
-                    chk.name, "skipped", names, chk.on_fail, corroborating,
-                    message=f"applies only when {chk.when} is ticked",
-                )
-            )  # fmt: skip
-            continue
-        values: dict[str, Decimal] = {}
-        for n in names:
-            f = fields.get(n)
-            try:
-                if f is None or not isinstance(f.value, str):
-                    raise InvalidOperation
-                values[n] = Decimal(f.value)
-            except InvalidOperation:
-                break
-        if len(values) != len(names):
-            outcomes.append(
-                CheckOutcome(
-                    chk.name, "skipped", names, chk.on_fail, corroborating,
-                    message="a field used by this check has no value",
-                )
-            )  # fmt: skip
-            continue
-        try:
-            left, right = chk.expr.sides(values)
-            ok = chk.expr.evaluate(values, chk.tolerance)
-        except ExprError as exc:
-            outcomes.append(
-                CheckOutcome(
-                    chk.name, "skipped", names, chk.on_fail, corroborating, message=str(exc)
-                )
-            )
-            continue
-        status = "passed" if ok else "failed"
-        # Q11a: an equality that holds only within its tolerance does not confirm the digits the
-        # tolerance covers (a row read without its cents still passes a tolerance of 1)
-        exact = corroborating and left == right
-        outcomes.append(
-            CheckOutcome(chk.name, status, names, chk.on_fail, exact, f"{left:f}", f"{right:f}")
-        )
-        for n in names:
-            f = fields[n]
-            f.checks.append({"name": chk.name, "status": status})
-            if not ok:
-                f.confidence = round(f.confidence * F_CHECK_FAILED, 4)
+        outcome = _evaluate(chk, fields)
+        outcomes.append(outcome)
+        if outcome.status != "skipped":
+            _flag_fields(chk, outcome, fields)
     return outcomes
+
+
+def _skipped(chk, message: str) -> CheckOutcome:
+    return CheckOutcome(
+        chk.name, "skipped", chk.expr.names, chk.on_fail, chk.expr.op == "==", message=message
+    )
+
+
+def _numeric_values(names, fields: dict[str, FieldResult]) -> dict[str, Decimal]:
+    """The decimal value of each named field, up to the first one that has none."""
+    values: dict[str, Decimal] = {}
+    for n in names:
+        f = fields.get(n)
+        try:
+            if f is None or not isinstance(f.value, str):
+                raise InvalidOperation
+            values[n] = Decimal(f.value)
+        except InvalidOperation:
+            break
+    return values
+
+
+def _evaluate(chk, fields: dict[str, FieldResult]) -> CheckOutcome:
+    names = chk.expr.names
+    corroborating = chk.expr.op == "=="
+    if chk.when is not None and not _ticked(fields.get(chk.when)):
+        return _skipped(chk, f"applies only when {chk.when} is ticked")
+    values = _numeric_values(names, fields)
+    if len(values) != len(names):
+        return _skipped(chk, "a field used by this check has no value")
+    try:
+        left, right = chk.expr.sides(values)
+        ok = chk.expr.evaluate(values, chk.tolerance)
+    except ExprError as exc:
+        return _skipped(chk, str(exc))
+    status = "passed" if ok else "failed"
+    # Q11a: an equality that holds only within its tolerance does not confirm the digits the
+    # tolerance covers (a row read without its cents still passes a tolerance of 1)
+    exact = corroborating and left == right
+    return CheckOutcome(chk.name, status, names, chk.on_fail, exact, f"{left:f}", f"{right:f}")
+
+
+def _flag_fields(chk, outcome: CheckOutcome, fields: dict[str, FieldResult]) -> None:
+    for n in chk.expr.names:
+        f = fields[n]
+        f.checks.append({"name": chk.name, "status": outcome.status})
+        if outcome.status == "failed":
+            f.confidence = round(f.confidence * F_CHECK_FAILED, 4)
 
 
 def _ticked(f: FieldResult | None) -> bool:
