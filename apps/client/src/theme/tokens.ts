@@ -139,7 +139,10 @@ export type TypeVariant = keyof typeof type;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { card: 16, input: 12, tile: 12, pill: 999 } as const;
+export const radius = { xs: 4, card: 16, input: 12, tile: 12, pill: 999 } as const;
+
+/** Border widths: a hairline divider, the resting and the emphasised outline of a field or tile, a highlight frame. */
+export const stroke = { hairline: 1, regular: 1.5, strong: 2, frame: 3 } as const;
 
 export const size = {
   /** Hard floor for any tap target (HIG 44 pt); `touchTarget` is the comfortable default. */

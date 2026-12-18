@@ -23,7 +23,7 @@ import type { Proposal, ProposalField } from '../../../documents/types';
 import { currencyLabel, localText } from '../../../interview/logic';
 import type { LocalText } from '../../../interview/types';
 import { useAuth, useColors, useI18n } from '../../../providers';
-import { breakpoints, fixed, radius, size, space } from '../../../theme/tokens';
+import { breakpoints, fixed, radius, size, space, stroke } from '../../../theme/tokens';
 
 type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
 
@@ -177,7 +177,7 @@ export default function CheckValuesScreen() {
             gap: space.md,
             padding: space.lg,
             borderRadius: radius.card,
-            borderWidth: 1.5,
+            borderWidth: stroke.regular,
             borderColor: colors.warning,
             backgroundColor: colors.surface,
           }}
@@ -367,7 +367,7 @@ function PageImage({
         width: '100%',
         borderRadius: radius.input,
         overflow: 'hidden',
-        borderWidth: 1.5,
+        borderWidth: stroke.regular,
         borderColor: colors.border,
         // the page is shown as it is, in the same colours in light and dark themes
         backgroundColor: fixed.scanPage,
@@ -406,9 +406,9 @@ function PageImage({
                 top: outline.top,
                 width: outline.width,
                 height: outline.height,
-                borderWidth: 3,
+                borderWidth: stroke.frame,
                 borderColor: colors.brand,
-                borderRadius: 4,
+                borderRadius: radius.xs,
                 backgroundColor: fixed.scanHighlight,
               }}
             />

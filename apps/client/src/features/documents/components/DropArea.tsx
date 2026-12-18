@@ -2,7 +2,7 @@ import type { ComponentRef, RefObject } from 'react';
 import { View } from 'react-native';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
-import { radius, space } from '../../../theme/tokens';
+import { radius, space, stroke } from '../../../theme/tokens';
 
 /**
  * The large drop area: files can be dropped on it, and the real "choose from your computer"
@@ -34,7 +34,7 @@ export function DropArea({
         gap: space.md,
         padding: space.xl,
         borderRadius: radius.card,
-        borderWidth: 2,
+        borderWidth: stroke.strong,
         borderStyle: 'dashed',
         borderColor: dragging ? colors.brand : colors.outline,
         backgroundColor: over ? colors.brandTint : colors.surface,

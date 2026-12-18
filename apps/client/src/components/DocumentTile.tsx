@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import type { TileState } from '../documents/types';
 import { useColors } from '../providers';
-import { radius, size, space } from '../theme/tokens';
+import { radius, size, space, stroke } from '../theme/tokens';
 import { Text, Tap } from './ui';
 
 const ICON: Record<TileState, string> = {
@@ -71,7 +71,7 @@ export function DocumentTile({
         paddingHorizontal: space.lg,
         paddingVertical: space.md,
         backgroundColor: pressed ? colors.brandTint : colors.surface,
-        borderWidth: highlighted ? 2 : 1.5,
+        borderWidth: highlighted ? stroke.strong : stroke.regular,
         borderColor: highlighted ? colors.brand : colors.border,
       })}
     >

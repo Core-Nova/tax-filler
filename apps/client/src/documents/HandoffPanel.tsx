@@ -3,7 +3,7 @@ import { ActivityIndicator, Text as RNText, View } from 'react-native';
 import type { Api } from '../api/client';
 import { LinkButton, SecondaryButton, Text } from '../components/ui';
 import { useColors, useI18n } from '../providers';
-import { fixed, radius, size, space } from '../theme/tokens';
+import { fixed, radius, size, space, stroke, type } from '../theme/tokens';
 import { clock, createPanel } from './handoffPanelModel';
 import { type Qr, encodeQr } from './qr';
 import { fill } from './logic';
@@ -96,7 +96,7 @@ export function HandoffPanel({
         gap: space.md,
         padding: space.lg,
         borderRadius: radius.card,
-        borderWidth: 1,
+        borderWidth: stroke.hairline,
         borderColor: colors.border,
         backgroundColor: colors.surface,
         maxWidth: size.contentWidth,
@@ -140,7 +140,12 @@ export function HandoffPanel({
           <RNText
             selectable
             testID="handoff-link"
-            style={{ color: colors.text, fontSize: 13, lineHeight: 18 }}
+            style={{
+              color: colors.text,
+              fontFamily: type.caption.fontFamily,
+              fontSize: type.caption.fontSize,
+              lineHeight: type.caption.lineHeight,
+            }}
           >
             {state.link}
           </RNText>

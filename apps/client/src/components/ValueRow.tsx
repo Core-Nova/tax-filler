@@ -1,6 +1,6 @@
 import { TextInput, View } from 'react-native';
 import { useColors, useI18n } from '../providers';
-import { radius, size, space, type } from '../theme/tokens';
+import { radius, size, space, stroke, type } from '../theme/tokens';
 import { Text } from './ui';
 
 /**
@@ -53,7 +53,7 @@ export function ValueRow({
               flex: 1,
               minHeight: size.input,
               borderRadius: radius.input,
-              borderWidth: selected || error || amber ? 2 : 1.5,
+              borderWidth: selected || error || amber ? stroke.strong : stroke.regular,
               borderColor: error
                 ? colors.error
                 : amber
