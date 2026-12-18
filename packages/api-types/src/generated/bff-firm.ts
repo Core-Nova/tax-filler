@@ -1226,6 +1226,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/files/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The normalised bank statement of a firm file (AF41, flag `firm.bank_import`) */
+        get: operations["getFirmFileStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/files/{id}/statement/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bank statement of a firm file as CSV for a bookkeeping program (AF41, flag `firm.bookkeeping_bridges`) */
+        get: operations["exportFirmFileStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/bookkeeping/files-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A client's firm documents index as CSV for a bookkeeping program (AF41, flag `firm.bookkeeping_bridges`) */
+        get: operations["exportFirmFilesIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/bookkeeping/saft-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which NRA SAF-T phase applies to an entity and its first monthly period (AF41, flag `firm.bookkeeping_bridges`) */
+        post: operations["checkFirmSaftReadiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/timesheets/{memberId}/{week}": {
         parameters: {
             query?: never;
@@ -2543,6 +2611,147 @@ export interface components {
             /** Format: date-time */
             since?: string;
         } | null;
+        FileStatement: {
+            /** Format: uuid */
+            fileId: string;
+            /** Format: date-time */
+            importedAt: string;
+            /** @enum {string} */
+            format: "camt.053" | "mt940";
+            /** @example 1 */
+            parserVersion: string;
+            statements: components["schemas"]["BankStatement"][];
+        };
+        BankStatement: {
+            /** @description The bank's statement id or reference, if the file has one */
+            statementId?: string;
+            /** @description The account, checksum-valid IBAN */
+            iban: string;
+            currency: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /**
+             * @description Decimal string, negative for a debit balance
+             * @example 1250.40
+             */
+            openingBalance: string;
+            /**
+             * @description Decimal string; opening plus the transactions
+             * @example 1190.15
+             */
+            closingBalance: string;
+            transactions: components["schemas"]["BankTransaction"][];
+        };
+        BankTransaction: {
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            valueDate?: string;
+            /**
+             * @description Decimal string, credit positive, debit negative
+             * @example -60.25
+             */
+            amount: string;
+            currency: string;
+            counterpartyName?: string;
+            /** @description Only when checksum-valid */
+            counterpartyIban?: string;
+            reference?: string;
+        };
+        SaftReadinessRequest: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string;
+            /**
+             * @description Accounting Act (art. 19) class at the phase's cut-off date
+             * @enum {string}
+             */
+            sizeClass: "micro" | "small" | "medium" | "large";
+            vatRegistered?: boolean;
+            /**
+             * @description Decimal string in `currency`, at the cut-off
+             * @example 1250000.00
+             */
+            netSalesRevenue?: string;
+            /**
+             * @description Decimal string in `currency`: taxes and social security contributions, at the cut-off
+             * @example 82000.00
+             */
+            taxesAndContributions?: string;
+            /** @description Currency of the amounts; must be the table's (BGN in the 2026 table) */
+            currency?: string;
+            /**
+             * Format: date
+             * @description Which edition of the table (default: today)
+             */
+            asOf?: string;
+        };
+        SaftPhase: {
+            /** @example wave_1 */
+            key: string;
+            /** @description By language: bg, en */
+            title: {
+                [key: string]: string;
+            };
+            /**
+             * @description First monthly reporting period
+             * @example 2026-01
+             */
+            firstPeriod: string;
+            /** @description Not confirmed by two sources; check on nra.bg before relying on it */
+            verify: boolean;
+            /**
+             * Format: date
+             * @description The date the size class and figures are taken at
+             */
+            cutOff?: string;
+            sources: string[];
+        };
+        SaftCandidate: {
+            /** @example 2029-01 */
+            firstPeriod: string;
+            /** @description What the source says, by language */
+            says: {
+                [key: string]: string;
+            };
+            /** Format: uri */
+            source: string;
+            /** @constant */
+            verify: true;
+        };
+        SaftReadiness: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string | null;
+            /** Format: date */
+            asOf: string;
+            /**
+             * @description Country and edition year of the table
+             * @example BG-2026
+             */
+            table: string;
+            /**
+             * @description Currency of the table's thresholds
+             * @example BGN
+             */
+            currency: string;
+            /** @enum {string} */
+            status: "phase_found" | "facts_missing" | "undetermined";
+            phase?: components["schemas"]["SaftPhase"];
+            missing?: ("vatRegistered" | "netSalesRevenue" | "taxesAndContributions")[];
+            couldBe?: components["schemas"]["SaftPhase"];
+            /**
+             * @description Undetermined: the latest first period any source gives
+             * @example 2030-01
+             */
+            noLaterThan?: string;
+            verify?: boolean;
+            candidates?: components["schemas"]["SaftCandidate"][];
+        };
         /**
          * @description Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
          *     of its type); `version` goes back in `If-Match`; `links` are relative paths.
@@ -6676,6 +6885,128 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmFileStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileStatement"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    exportFirmFileStatement: {
+        parameters: {
+            query?: {
+                delimiter?: "comma" | "semicolon";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file (attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    exportFirmFilesIndex: {
+        parameters: {
+            query: {
+                client: string;
+                entity?: string;
+                year?: number;
+                delimiter?: "comma" | "semicolon";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file (attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    checkFirmSaftReadiness: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaftReadinessRequest"];
+            };
+        };
+        responses: {
+            /** @description The assessment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaftReadiness"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

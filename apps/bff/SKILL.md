@@ -745,3 +745,14 @@ GraphQL Yoga at `GET|POST /api/graphql`, registered with the flag service and an
 - **Tests:** `graphql.test.ts` (flag off, REST parity for Home and Today, refusals, CSRF, read-only, spans and logs),
   `graphqlLimits.test.ts` (depth, cost, persisted only, introspection, generated files). `vitest.config.ts` makes the
   tests load the same graphql build as Node (two copies would break `instanceof GraphQLError`).
+
+## Bank statement and bookkeeping bridges (AF41 firm slice, `routes/firmBridges.ts`)
+
+- Four routes under `/api/firm/v1`, passed to document-service with the member's token (`bff-document`, no new call
+  edge): `GET /files/{id}/statement`, `GET /files/{id}/statement/export?delimiter=`, `GET /bookkeeping/files-index?client=&entity=&year=&delimiter=`
+  and `POST /bookkeeping/saft-readiness`. The service decides `client.read`, the flags `firm.bank_import` and
+  `firm.bookkeeping_bridges` (404 while off) and writes the decision record; its problems come back unchanged.
+- The BFF bounds the request (ids, `delimiter` comma or semicolon, year 2000 to 2100, a strict SAF-T body with decimal
+  strings) and drops other query parameters. CSV answers are sent as attachments with `Cache-Control: private, no-store`;
+  the `X-Export-Layout` header is not forwarded (the layout is in the file's header row). Nothing of a statement or of the
+  facts is logged. Contract: `contracts/openapi/bff-firm.yaml`. Tests: `test/firmBridges.test.ts`.

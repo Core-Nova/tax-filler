@@ -1160,3 +1160,17 @@ Rule: any non-essential code (analytics, third-party requests) must ask `isAllow
 `features/cookieConsent` first. It answers false without a stored decision, after "Откажи", and when
 `CONSENT_POLICY_VERSION` has changed; a new purpose goes in `CONSENT_PURPOSES`, gets a `docs/legal/cookies.yaml` entry
 and bumps the version. `COOKIE_NOTICE_HREF` stays null until the legal pages exist (V08).
+
+## Bank statement view and bookkeeping bridges (AF41 firm slice)
+
+- Client flags `firm.bank_import` and `firm.bookkeeping_bridges` (both default off, now `client: true`; the BFF evaluates
+  them per user, document-service still decides per firm and answers 404, which the screens show as a note).
+- `StatementPanel` (`features/firm/components`): under a firm file of kind `bank_statements` (flag `firm.bank_import`) a
+  "Statement" chip in `FileRowTools` opens period, opening and closing balance and the transactions per statement, amounts
+  through `formatMoney`; with `firm.bookkeeping_bridges` also "Export CSV" (comma, or semicolon for Excel), saved through the
+  platform's `saveBlob`. `BridgesCard` on the client file (`ClientFile`, absent while `firm.bookkeeping_bridges` is off):
+  the documents index as CSV and the SAF-T readiness form (size class, VAT, two optional amounts, currency BGN or EUR);
+  the answer shows the phase or the missing facts or the source candidates and, whenever a date is unconfirmed, the
+  `[verify]` caveat text ("check nra.bg"), plus "engineering reference, not legal advice". Facts are typed per check and
+  never stored. Text: `i18n/bookkeepingBridgeMessages.ts`; model: `model/bridges.ts`. Tests: `test/bookkeepingBridges.test.tsx`.
+- Not built: uploading a camt.053 or MT940 file from the client (the upload picker still accepts PDF, JPEG and PNG only).

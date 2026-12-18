@@ -103,6 +103,8 @@ describe('GET /api/v1/flags without admin-service', () => {
         'bff.graphql': false,
         'portal.entity_switcher': false,
         'firm.workspace_frame': false,
+        'firm.bank_import': false,
+        'firm.bookkeeping_bridges': false,
       },
       revision: -1,
     });

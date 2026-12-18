@@ -72,6 +72,20 @@ export const FLAG_DEFINITIONS = {
       'The firm workspace frame on the web from 1024 px: a grouped sidebar, a top bar with search and the main area; off, the plain side tab bar',
     removeBy: '2027-12-31',
   },
+  'firm.bank_import': {
+    default: false,
+    owner: 'firm',
+    description:
+      "document-service imports bank statement files (camt.053, MT940) uploaded to a firm's bank statements folder into a reconciled statement model",
+    removeBy: '2027-12-31',
+  },
+  'firm.bookkeeping_bridges': {
+    default: false,
+    owner: 'firm',
+    description:
+      "document-service exports bank statements and a client's documents index as neutral CSV for bookkeeping programs and checks which NRA SAF-T phase applies to an entity",
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

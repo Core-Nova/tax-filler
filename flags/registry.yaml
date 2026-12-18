@@ -462,13 +462,13 @@ flags:
   # Bookkeeping bridges (AF41, phase 1): document-service reads a bank statement file (camt.053 XML or MT940 text)
   # uploaded as a firm file of kind bank_statements into one reconciled statement model (opening + transactions = closing,
   # else the file is refused with a reason), served by GET /v1/files/{id}/statement. Off, such a file is refused as an
-  # unsupported type and the statement route answers 404. Needs `firm.files`. Targeting key is the firm (token `ws`).
+  # unsupported type and the statement route answers 404. Needs `firm.files`. Targeting key is the firm (token `ws`). Also read by the client (AF41 firm slice): the bank statement view and its export button show only while it is on; the service still answers 404 when it is off for the firm.
   firm.bank_import:
     description: document-service imports bank statement files (camt.053, MT940) uploaded to a firm's bank statements folder into a reconciled statement model
     owner: firm
     type: boolean
     default: false
-    client: false
+    client: true
     removeBy: '2027-12-31'
 
   # Firm workspace (AF11): the daily purge of the bin. A firm file stays in the bin for 30 days (`BIN_RETENTION_DAYS`); then,
@@ -741,13 +741,13 @@ flags:
   # index as neutral, documented CSV layouts (`taxfiller.bank-statement.v1`, `taxfiller.file-index.v1`; no vendor format is
   # documented with a source, see skills/tax-law/bg/bookkeeping-bridges) and answers a SAF-T readiness check from the NRA
   # roll-out table kept as data per year (`docscan/saft/tables/<CC>/<year>.yaml`, dates `[verify]`). Off, the routes answer
-  # 404. Needs `firm.files`; the statement export also `firm.bank_import`. Targeting key is the firm (token `ws`).
+  # 404. Needs `firm.files`; the statement export also `firm.bank_import`. Targeting key is the firm (token `ws`). Also read by the client (AF41 firm slice): the export button and the SAF-T readiness panel show only while it is on.
   firm.bookkeeping_bridges:
     description: document-service exports bank statements and a client's documents index as neutral CSV for bookkeeping programs and checks which NRA SAF-T phase applies to an entity
     owner: firm
     type: boolean
     default: false
-    client: false
+    client: true
     removeBy: '2027-12-31'
 
   # GraphQL pilot (ADR 0003, GQ02 to GQ05): GraphQL Yoga in the BFF at /api/graphql, read-only, serving the taxpayer Home

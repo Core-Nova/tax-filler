@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Field, Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
+import { useFlag } from '../../flags/useFlag';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
@@ -29,6 +30,7 @@ import { useDragSource } from './dragDrop';
 import { Caption, ChoiceRow } from './FileParts';
 import { ChipButton } from './FirmParts';
 import type { ListContext } from './RecordSections';
+import { StatementPanel } from './StatementPanel';
 
 /** The line under a file in the bin or the archive: until when a rule keeps it (and that the rule is unconfirmed). */
 export function RetentionLine({ record }: { record: RecordEnvelope }) {
@@ -225,10 +227,10 @@ export function DownloadButton({
   );
 }
 
-type OpenPanel = 'versions' | 'move' | null;
+type OpenPanel = 'versions' | 'move' | 'statement' | null;
 
 /** The state update that opens a panel, or closes it when it is the open one. */
-function toggled(what: 'versions' | 'move'): (open: OpenPanel) => OpenPanel {
+function toggled(what: 'versions' | 'move' | 'statement'): (open: OpenPanel) => OpenPanel {
   return (open) => (open === what ? null : what);
 }
 
@@ -248,7 +250,9 @@ export function FileRowTools({
 }) {
   const copyOf = useCopy();
   const { api } = useFirm();
-  const [open, setOpen] = useState<'versions' | 'move' | null>(null);
+  const [open, setOpen] = useState<OpenPanel>(null);
+  const importOn = useFlag('firm.bank_import');
+  const isStatement = (record.data as { kind?: string }).kind === 'bank_statements';
   const may = record.actions.some((a) => a.key === 'edit');
   const archived = docStatusOf(record) === 'archived';
   if (bin) {
@@ -271,6 +275,14 @@ export function FileRowTools({
       <RetentionLine record={record} />
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', alignItems: 'center' }}>
         <DownloadButton record={record} ctx={ctx} />
+        {importOn && isStatement ? (
+          <ChipButton
+            testID={`file-statement-${record.id}`}
+            label={copyOf('firm.bridge.statement')}
+            selected={open === 'statement'}
+            onPress={() => setOpen(toggled('statement'))}
+          />
+        ) : null}
         <ChipButton
           testID={`file-versions-${record.id}`}
           label={`${copyOf('firm.doc.versions')} (${revisionOf(record)})`}
@@ -304,6 +316,7 @@ export function FileRowTools({
         ) : null}
       </View>
       {open === 'versions' ? <VersionsPanel record={record} ctx={ctx} /> : null}
+      {open === 'statement' ? <StatementPanel fileId={record.id} /> : null}
       {open === 'move' ? (
         <MovePanel record={record} ctx={ctx} onClose={() => setOpen(null)} />
       ) : null}

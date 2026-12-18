@@ -102,6 +102,13 @@ export type AmlFileData = Compliance['schemas']['AmlFileData'];
 export type FileData = Document['schemas']['FileData'];
 export type FileFolder = Document['schemas']['Folder'];
 export type FileKind = Document['schemas']['FileKind'];
+/** AF41: a bank statement read from a firm file, and the SAF-T readiness check (flags firm.bank_import, firm.bookkeeping_bridges). */
+export type FileStatement = Firm['FileStatement'];
+export type BankStatement = Firm['BankStatement'];
+export type BankTransaction = Firm['BankTransaction'];
+export type SaftReadinessRequest = Firm['SaftReadinessRequest'];
+export type SaftReadiness = Firm['SaftReadiness'];
+export type SaftPhase = Firm['SaftPhase'];
 export type NraLetterData = Work['schemas']['NraLetterData'];
 export type IntakeFormData = Practice['schemas']['IntakeFormData'];
 export type InvoiceData = Billing['schemas']['InvoiceData'];

@@ -9,6 +9,7 @@ import type {
   ChecklistItem,
   ClientExport,
   ClientOffboarding,
+  FileStatement,
   FirmComment,
   FirmCommentPage,
   FirmMe,
@@ -29,6 +30,8 @@ import type {
   RecordEnvelope,
   RecordPage,
   RecordType,
+  SaftReadiness,
+  SaftReadinessRequest,
   TransitionRequest,
 } from '@taxfiller/api-types';
 import type { FilingAuthority } from '../model/authorities';
@@ -189,6 +192,17 @@ export interface FirmApi {
   markFilesVisited(clientId: string, entityId?: string): Promise<{ visitedAt: string }>;
   /** The bytes of a file (or of one of its versions) for the person's device (AF11). */
   downloadFile(id: string, version?: number): Promise<{ blob: Blob; fileName: string }>;
+  /** The bank statement of a firm file (`GET /files/{id}/statement`, AF41, flag `firm.bank_import`: 404 while off or for another file). */
+  fileStatement(id: string): Promise<FileStatement>;
+  /** The statement as CSV for a bookkeeping program (`GET /files/{id}/statement/export`, flag `firm.bookkeeping_bridges`). */
+  exportStatement(id: string, delimiter?: CsvDelimiter): Promise<{ blob: Blob; fileName: string }>;
+  /** A client's documents index as CSV (`GET /bookkeeping/files-index`, flag `firm.bookkeeping_bridges`). */
+  exportFilesIndex(
+    clientId: string,
+    delimiter?: CsvDelimiter,
+  ): Promise<{ blob: Blob; fileName: string }>;
+  /** The SAF-T readiness of an entity from facts the member enters (`POST /bookkeeping/saft-readiness`, AF41). */
+  saftReadiness(body: SaftReadinessRequest): Promise<SaftReadiness>;
   /** One member's week (`GET /timesheets/{memberId}/{week}`). */
   timesheet(memberId: string, week: string): Promise<RecordEnvelope>;
   timesheetAction(
@@ -286,6 +300,8 @@ export interface FileUploadTarget {
   method?: string;
   headers?: Record<string, string>;
 }
+
+export type CsvDelimiter = 'comma' | 'semicolon';
 
 export type TimesheetAction = 'submit' | 'approve' | 'sendback';
 
@@ -596,6 +612,35 @@ export class HttpFirmApi implements FirmApi {
         ? `${BASE}/files/${seg(id)}/content`
         : `${BASE}/files/${seg(id)}/versions/${version}/content`;
     return this.api.downloadBlob(path, 'document');
+  }
+
+  fileStatement(id: string) {
+    return this.read<FileStatement>(`/files/${seg(id)}/statement`);
+  }
+
+  exportStatement(id: string, delimiter?: CsvDelimiter) {
+    const query = delimiter ? `?delimiter=${delimiter}` : '';
+    return this.api.downloadBlob(
+      `${BASE}/files/${seg(id)}/statement/export${query}`,
+      'statement.csv',
+      {
+        language: this.language(),
+      },
+    );
+  }
+
+  exportFilesIndex(clientId: string, delimiter?: CsvDelimiter) {
+    const query = new URLSearchParams({ client: clientId });
+    if (delimiter) query.set('delimiter', delimiter);
+    return this.api.downloadBlob(`${BASE}/bookkeeping/files-index?${query}`, 'files-index.csv', {
+      language: this.language(),
+    });
+  }
+
+  saftReadiness(body: SaftReadinessRequest) {
+    return this.api.request<SaftReadiness>('POST', `${BASE}/bookkeeping/saft-readiness`, body, {
+      language: this.language(),
+    });
   }
 
   timesheet(memberId: string, week: string) {

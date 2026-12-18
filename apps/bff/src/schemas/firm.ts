@@ -372,3 +372,34 @@ export const PenaltyQuery = z.object({
     .transform((c) => c.toUpperCase())
     .default('BG'),
 });
+
+/** AF41: `?delimiter=` of a bookkeeping CSV (document-service default: comma). */
+const CsvDelimiter = z.enum(['comma', 'semicolon']);
+export const StatementExportQuery = z.object({ delimiter: CsvDelimiter.optional() });
+
+/** AF41: the documents index of one client, narrowed by entity or folder year. */
+export const FilesIndexQuery = z.object({
+  client: Uuid,
+  entity: Uuid.optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  delimiter: CsvDelimiter.optional(),
+});
+
+const Amount = z.string().regex(/^\d{1,15}(\.\d{1,2})?$/);
+
+/** AF41: the facts of a SAF-T readiness check; the service decides the rest (nothing is stored). */
+export const SaftReadinessBody = z
+  .object({
+    clientId: Uuid,
+    entityId: Uuid.optional(),
+    sizeClass: z.enum(['micro', 'small', 'medium', 'large']),
+    vatRegistered: z.boolean().optional(),
+    netSalesRevenue: Amount.optional(),
+    taxesAndContributions: Amount.optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    asOf: IsoDate.optional(),
+  })
+  .strict();

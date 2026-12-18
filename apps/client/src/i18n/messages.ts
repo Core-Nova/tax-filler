@@ -29,6 +29,7 @@ import { firmPlannerMessages } from './firmPlannerMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { firmInboxMessages } from './firmInboxMessages';
 import { firmMailMessages } from './firmMailMessages';
+import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
 import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
 import { buttonMessages } from './buttonMessages';
@@ -308,6 +309,7 @@ export const messages = {
     ...firmInboxMessages.bg,
     ...firmMailMessages.bg,
     ...firmStoreMessages.bg,
+    ...bookkeepingBridgeMessages.bg,
     ...firmTimerMessages.bg,
     ...workspaceFrameMessages.bg,
     ...areaTabsMessages.bg,
@@ -584,6 +586,7 @@ export const messages = {
     ...firmInboxMessages.en,
     ...firmMailMessages.en,
     ...firmStoreMessages.en,
+    ...bookkeepingBridgeMessages.en,
     ...firmTimerMessages.en,
     ...workspaceFrameMessages.en,
     ...areaTabsMessages.en,

@@ -39,6 +39,7 @@ import { envelopesOf } from '../model/screens';
 import { CallNoticeLine, Caption, ChoiceRow, MultiChoiceRow, Section } from './FileParts';
 import { ReferralCard, RelatedPeopleCard } from './CrmCards';
 import { AuthoritiesCard } from './AuthoritiesCard';
+import { BridgesCard } from './BridgesCard';
 import { PortalAccessCard } from './PortalAccessCard';
 import { ChipButton } from './FirmParts';
 
@@ -419,6 +420,7 @@ export function ClientFile({
       <ContactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
       <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
       <AuthoritiesCard clientId={clientId} screen={screen} entityId={entityId} />
+      <BridgesCard clientId={clientId} entityId={entityId} />
       <ReferralCard clientId={clientId} />
       <RelatedPeopleCard clientId={clientId} />
     </View>
