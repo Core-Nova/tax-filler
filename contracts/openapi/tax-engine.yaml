@@ -1223,9 +1223,8 @@ components:
       properties:
         packVersion: { type: [string, 'null'] }
         answers:
-          type: object
+          allOf: [{ $ref: '#/components/schemas/AnswerMap' }]
           description: Answers by question key; only those that still apply are used
-          additionalProperties: true
         items:
           type: array
           items: { $ref: '#/components/schemas/CaseItem' }
@@ -1634,13 +1633,24 @@ components:
         outcomes:
           type: array
           items: { $ref: '#/components/schemas/Outcome' }
+    AnswerValue:
+      description: |
+        A stored answer; its JSON type follows the question type: text (SINGLE, COUNTRY, TEXT, DATE and money as a
+        decimal string), an integer (NUMBER, PERCENT) or an array of text (MULTI).
+      oneOf:
+        - { type: string }
+        - { type: integer }
+        - { type: array, items: { type: string } }
+    AnswerMap:
+      type: object
+      description: Answers by question key
+      additionalProperties: { $ref: '#/components/schemas/AnswerValue' }
     NextRequest:
       type: object
       properties:
         answers:
-          type: object
+          allOf: [{ $ref: '#/components/schemas/AnswerMap' }]
           description: Stored answers by question key (strings, arrays of strings, integers, decimal strings)
-          additionalProperties: true
         at:
           type: [string, 'null']
           description: Question key to revisit
@@ -1653,8 +1663,7 @@ components:
       properties:
         fromYear: { type: integer, description: The tax year the answers are of; must be the map's `from` year }
         answers:
-          type: object
-          additionalProperties: true
+          allOf: [{ $ref: '#/components/schemas/AnswerMap' }]
           description: Last year's answers by last year's question key; JSON types as in `interview/next`
     CarryOverSuggestion:
       type: object
@@ -1733,10 +1742,8 @@ components:
           description: Question format version (1). A client that supports less shows "update the app".
         blockStart: { type: boolean }
         page:
-          description: Only with `view=block` while a question is shown; omitted otherwise
-          oneOf:
-            - { $ref: '#/components/schemas/BlockPage' }
-            - { type: 'null' }
+          description: Only with `view=block` while a question is shown; omitted otherwise (never null)
+          allOf: [{ $ref: '#/components/schemas/BlockPage' }]
         outcome:
           oneOf:
             - { $ref: '#/components/schemas/Outcome' }
@@ -1757,15 +1764,13 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Question' }
         values:
-          type: object
+          allOf: [{ $ref: '#/components/schemas/AnswerMap' }]
           description: Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent.
-          additionalProperties: true
     RequiredDocumentsRequest:
       type: object
       properties:
         answers:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/AnswerMap'
     RequiredDocument:
       type: object
       required: [docType, required, title, help, because]

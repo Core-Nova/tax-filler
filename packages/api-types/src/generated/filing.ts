@@ -843,9 +843,7 @@ export interface components {
             preparationId: string | null;
             result: null | components["schemas"]["LinkResult"];
             /** @description The main form's rows of the stored result (`code`, `formRow`, `label`, `value`) */
-            formRows: {
-                [key: string]: unknown;
-            }[];
+            formRows: components["schemas"]["FormRow"][];
         };
         /** @description Headline values of the stored result, decimal strings; `result` below zero is a refund */
         LinkResult: {
@@ -920,9 +918,7 @@ export interface components {
                     reason?: string;
                     questionKey?: string | null;
                 } | null;
-                answers: {
-                    [key: string]: unknown;
-                };
+                answers: components["schemas"]["AnswerMap"];
                 details?: {
                     firstName?: string | null;
                     middleName?: string | null;
@@ -948,9 +944,7 @@ export interface components {
                     source?: "SCANNED" | "TYPED";
                     /** Format: date-time */
                     confirmedAt?: string;
-                    fields?: {
-                        [key: string]: unknown;
-                    };
+                    fields?: components["schemas"]["StoredValueMap"];
                 }[];
                 computation?: {
                     caseVersion?: number;
@@ -1254,20 +1248,124 @@ export interface components {
              * @description The answer; its JSON type follows the question type (string, array of strings, integer, decimal
              *     string for money). Must not be null.
              */
-            value: unknown;
+            value: components["schemas"]["AnswerValue"];
+        };
+        /**
+         * @description A stored answer; its JSON type follows the question type: text (SINGLE, COUNTRY, TEXT, DATE and money as a
+         *     decimal string), an integer (NUMBER, PERCENT) or an array of text (MULTI).
+         */
+        AnswerValue: string | number | string[];
+        /** @description Answers by question key */
+        AnswerMap: {
+            [key: string]: components["schemas"]["AnswerValue"];
+        };
+        /**
+         * @description A client that meets a value it does not know renders a TEXT field and sends the raw string.
+         * @enum {string}
+         */
+        QuestionType: "SINGLE" | "MULTI" | "MONEY" | "NUMBER" | "PERCENT" | "COUNTRY" | "TEXT" | "DATE";
+        /**
+         * @description Condition language for "ask this when": `{eq:[key,value]}`, `{in:[key,[values]]}`,
+         *     `{includes:[key,value]}`, `{answered:key}`, `{not:cond}`, `{all:[conds]}`, `{any:[conds]}`.
+         *     Present on questions and outcomes in the full pack (`GET /questions`); the step's `question` and
+         *     `outcome` are the pack's objects as they are, so they carry `when` too (clients ignore it).
+         */
+        Condition: {
+            [key: string]: unknown;
+        };
+        Option: {
+            value: string;
+            label: components["schemas"]["LocalText"];
+            /** @description Picking it clears the others on a multi-choice question ("None of these") */
+            exclusive?: boolean;
+        };
+        Question: {
+            key: string;
+            block: string;
+            type: components["schemas"]["QuestionType"];
+            text: components["schemas"]["LocalText"];
+            help?: components["schemas"]["LocalText"];
+            /** @description Only SINGLE and MULTI have options (at least two) */
+            options?: components["schemas"]["Option"][];
+            when?: components["schemas"]["Condition"];
+            /** @description Bound for MONEY, NUMBER, PERCENT */
+            min?: number;
+            max?: number;
+            /** @description For TEXT, default 500 */
+            maxLength?: number;
+            placeholder?: components["schemas"]["LocalText"];
+            guide?: components["schemas"]["LocalText"];
+        };
+        Outcome: {
+            key: string;
+            when?: components["schemas"]["Condition"];
+            needsReturn: boolean;
+            /**
+             * @description Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+             *     `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
+             *     outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
+             *     any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
+             *     A client that meets a value it does not know shows the generic stop screen.
+             * @enum {string}
+             */
+            reason: "noReturn" | "notCovered" | "handoff";
+            title: components["schemas"]["LocalText"];
+            text: components["schemas"]["LocalText"];
+            /** @description The rule is marked [verify]; the app adds the not-legal-advice line. */
+            verify?: boolean;
+        };
+        Progress: {
+            answered: number;
+            total: number;
+        };
+        BlockState: {
+            key: string;
+            title: components["schemas"]["LocalText"];
+            /** @enum {string} */
+            state: "done" | "current" | "todo";
+            guide?: components["schemas"]["LocalText"];
+        };
+        InterviewStep: {
+            /** @description The next question, or null when the interview is complete */
+            question: components["schemas"]["Question"] | null;
+            done: boolean;
+            /** @description Key of the last applicable, answered question before `question` (Back target) */
+            previous: string | null;
+            progress: components["schemas"]["Progress"];
+            blocks: components["schemas"]["BlockState"][];
+            /** @description Stored answers that no longer apply because an earlier answer changed (keys the pack no longer declares are not listed) */
+            obsolete: string[];
+            packVersion: string;
+            /** @description SHA-256 of the rule pack files, as in the computation */
+            packChecksum: string;
+            /** @description Question format version (1). A client that supports less shows "update the app". */
+            schemaVersion: number;
+            blockStart: boolean;
+            /** @description Only with `view=block` while a question is shown; omitted otherwise (never null) */
+            page?: components["schemas"]["BlockPage"];
+            /** @description End-of-interview screen. Null while a question is shown. Serialized as null, not omitted. */
+            outcome?: components["schemas"]["Outcome"] | null;
+            /**
+             * @description Only with `outcome`: key of the question that decided it, the last answered question (in pack order)
+             *     that the outcome's `when` reads. "Change my answer" goes back to it (`?at=<key>`). Omitted without an outcome.
+             */
+            outcomeQuestion?: string;
+        };
+        /** @description Every applicable question of one block, in pack order. filing-service adds `values` to the engine's page. */
+        BlockPage: {
+            block: string;
+            questions: components["schemas"]["Question"][];
+            /** @description Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent. */
+            values: components["schemas"]["AnswerMap"];
         };
         InterviewResponse: {
             case: components["schemas"]["Case"];
-            /** @description tax-engine `InterviewStep`, unchanged (see tax-engine.yaml); `outcome.reason` and `outcomeQuestion` come through */
-            step: {
-                [key: string]: unknown;
-            };
+            /** @description tax-engine `InterviewStep`, unchanged (the same schema in tax-engine.yaml); `outcome.reason` and `outcomeQuestion` come through */
+            step: components["schemas"]["InterviewStep"];
             /** @description Stored answer to the question being asked, when the user revisits it; else null */
-            currentValue?: unknown;
+            currentValue?: components["schemas"]["AnswerValue"] | null;
             /** @description All stored answers by question key */
-            answers: {
-                [key: string]: unknown;
-            };
+            answers: components["schemas"]["AnswerMap"];
         };
         /** @description tax-engine `RequiredDocument`, unchanged */
         RequiredDocument: {
@@ -1313,19 +1411,75 @@ export interface components {
             /** @enum {string} */
             source: "SCANNED" | "TYPED";
             /** @description Stored values by field key, in the stored form (money as decimal text) */
-            values: {
-                [key: string]: unknown;
-            };
+            values: components["schemas"]["StoredValueMap"];
         };
         /**
          * @description Today one kind: `{"code":"year_mismatch","documentYear":2022,"caseYear":2026}` when the document's
          *     tax year differs from the case's. Empty for `TYPED`.
          */
-        Warnings: ({
+        Warnings: components["schemas"]["Warning"][];
+        /**
+         * @description One warning on a proposal. Today one kind, `year_mismatch` with `documentYear` and `caseYear`
+         *     (filing-service `Proposals.warningsFor`); a reader ignores a code it does not know.
+         */
+        Warning: {
+            /** @example year_mismatch */
             code: string;
+            documentYear?: number;
+            caseYear?: number;
         } & {
             [key: string]: unknown;
-        })[];
+        };
+        /** @description The outcome of one template check on a field (document-service `checks.run_checks`; skipped checks leave no entry) */
+        FieldCheck: {
+            name: string;
+            /** @enum {string} */
+            status: "passed" | "failed";
+        };
+        /**
+         * @description A value typed or confirmed for one field, by the field's type: text (text, money as a decimal string, date,
+         *     year, eik, egn, iban, choice), a boolean (checkbox) or an integer (year). Null or blank means "nothing typed"
+         *     for an optional field.
+         */
+        FieldInput: string | boolean | number | null;
+        /** @description Field key (A-Z a-z 0-9 _ . -, up to 60) to the value */
+        FieldInputMap: {
+            [key: string]: components["schemas"]["FieldInput"];
+        };
+        /** @description A stored field value in its stored form (checkbox a boolean, everything else text; money as decimal text) */
+        StoredFieldValue: string | boolean;
+        /** @description Stored values by field key */
+        StoredValueMap: {
+            [key: string]: components["schemas"]["StoredFieldValue"];
+        };
+        DocumentFieldOption: {
+            value: string;
+            label: components["schemas"]["LocalText"];
+        };
+        DocumentField: {
+            key: string;
+            label: components["schemas"]["LocalText"];
+            /** @enum {string} */
+            type: "text" | "money" | "date" | "year" | "eik" | "egn" | "iban" | "checkbox" | "choice";
+            required: boolean;
+            /** @description Only for `choice`, the allowed values, each with a label in both languages */
+            options?: components["schemas"]["DocumentFieldOption"][];
+        };
+        DocumentFields: {
+            docType: string;
+            /** @description True when document-service has a scanner template for this type */
+            scanned: boolean;
+            fields: components["schemas"]["DocumentField"][];
+        };
+        /** @description A row of the main form from the stored result (tax-engine `FormRow`, `refs` left out here) */
+        FormRow: {
+            /** @description Stable code from the year's form.yaml, such as `main.IV.tax_due` */
+            code: string;
+            formRow?: string | null;
+            label: components["schemas"]["LocalText"];
+            /** @description A decimal amount with 2 places */
+            value: string;
+        };
         ProposalField: {
             key: string;
             label: components["schemas"]["LocalText"];
@@ -1333,15 +1487,13 @@ export interface components {
             type: string;
             required: boolean;
             /** @description The scanner's value; absent when not found */
-            value?: unknown;
+            value?: string | boolean;
             confidence: number;
             /** @description Zero-based */
             page?: number;
             /** @description x0, y0, x1, y1 relative to the page image (0..1) */
             bbox?: number[];
-            checks?: {
-                [key: string]: unknown;
-            }[];
+            checks?: components["schemas"]["FieldCheck"][];
         };
         Proposal: {
             /** Format: uuid */
@@ -1359,7 +1511,7 @@ export interface components {
         ConfirmRequest: {
             /** @description Field key to confirmed value (blank values of optional fields are skipped) */
             fields?: {
-                [key: string]: unknown;
+                [key: string]: components["schemas"]["FieldInput"];
             };
         };
         ManualRequest: {
@@ -1381,7 +1533,7 @@ export interface components {
             email?: string | null;
             /** @description Computation inputs by key; counts as integers, amounts as decimal strings or numbers */
             details?: {
-                [key: string]: unknown;
+                [key: string]: string | number;
             };
             /** @enum {string|null} */
             taxResidence?: "BG" | "EU_EEA" | null;
@@ -1842,9 +1994,7 @@ export interface operations {
                     "application/json": {
                         case: components["schemas"]["Case"];
                         /** @description All stored answers by question key */
-                        answers: {
-                            [key: string]: unknown;
-                        };
+                        answers: components["schemas"]["AnswerMap"];
                     };
                 };
             };
@@ -2059,15 +2209,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description See tax-engine.yaml `DocumentFields` */
+            /** @description tax-engine `DocumentFields`, unchanged */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DocumentFields"];
                 };
             };
             401: components["responses"]["Problem"];

@@ -847,7 +847,7 @@ paths:
           description: The values were removed; the case with its new version (filing.yaml `Case`)
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/Case' }
         '204': { description: Deleted (nothing was stored in filing-service) }
         '409':
           description: "`case_changed`"
@@ -973,7 +973,7 @@ paths:
                 fields:
                   type: object
                   description: Field key (A-Z a-z 0-9 _ . -, up to 60) to the confirmed value
-                  additionalProperties: true
+                  allOf: [{ $ref: '#/components/schemas/FieldInputMap' }]
       responses:
         '200':
           description: Stored items and the case with its new version
@@ -1007,10 +1007,10 @@ paths:
         - { name: docType, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
       responses:
         '200':
-          description: See tax-engine.yaml `DocumentFields`
+          description: tax-engine `DocumentFields`, relayed by filing-service
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/DocumentFields' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
@@ -1035,7 +1035,7 @@ paths:
           description: The stored values (filing.yaml `DocumentValues`)
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/DocumentValues' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
@@ -1061,9 +1061,7 @@ paths:
               required: [docType, fields]
               properties:
                 docType: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
-                fields:
-                  type: object
-                  additionalProperties: true
+                fields: { $ref: '#/components/schemas/FieldInputMap' }
       responses:
         '200':
           description: Stored items and the case with its new version
@@ -1105,10 +1103,10 @@ paths:
           schema: { type: string, enum: [egn] }
       responses:
         '200':
-          description: The details (shape `DetailsResponse` in filing.yaml)
+          description: The details (`DetailsResponse`, as filing-service sends it)
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: '#/components/schemas/DetailsResponse' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1131,13 +1129,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, description: "`PutDetailsRequest` in filing.yaml" }
+            schema: { $ref: '#/components/schemas/PutDetailsRequest' }
       responses:
         '200':
           description: The saved details and the case
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: '#/components/schemas/DetailsResponse' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
@@ -2284,7 +2282,7 @@ paths:
           description: filing `listCases`, as filing answers it
           content:
             application/json:
-              schema: { type: array, items: { type: object, additionalProperties: true } }
+              schema: { type: array, items: { $ref: '#/components/schemas/Case' } }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2309,7 +2307,7 @@ paths:
           description: filing `Case`
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2359,7 +2357,13 @@ paths:
           description: filing `listCaseDocuments` (`documents`), never field values
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/CaseDocument' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -4236,7 +4240,7 @@ paths:
           description: The bound return
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/LinkCase' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
@@ -4822,7 +4826,7 @@ components:
       required: [case, answers]
       properties:
         case: { type: [object, 'null'], additionalProperties: true, description: filing `Case` }
-        answers: { type: object, additionalProperties: true, description: All stored answers by question key }
+        answers: { allOf: [{ $ref: '#/components/schemas/AnswerMap' }], description: All stored answers by question key }
     AdminAccountant:
       type: object
       description: identity `AdminAccountant` (N01)
@@ -5792,22 +5796,273 @@ components:
       properties:
         case: { $ref: '#/components/schemas/Case' }
         preparation: { $ref: '#/components/schemas/Preparation' }
+    AnswerValue:
+      description: |
+        A stored answer; its JSON type follows the question type: text (SINGLE, COUNTRY, TEXT, DATE and money as a
+        decimal string), an integer (NUMBER, PERCENT) or an array of text (MULTI).
+      oneOf:
+        - { type: string }
+        - { type: integer }
+        - { type: array, items: { type: string } }
+    AnswerMap:
+      type: object
+      description: Answers by question key
+      additionalProperties: { $ref: '#/components/schemas/AnswerValue' }
+    QuestionType:
+      type: string
+      description: |
+        A client that meets a value it does not know renders a TEXT field and sends the raw string.
+      enum: [SINGLE, MULTI, MONEY, NUMBER, PERCENT, COUNTRY, TEXT, DATE]
+    Condition:
+      type: object
+      description: |
+        Condition language for "ask this when": `{eq:[key,value]}`, `{in:[key,[values]]}`,
+        `{includes:[key,value]}`, `{answered:key}`, `{not:cond}`, `{all:[conds]}`, `{any:[conds]}`.
+        Present on questions and outcomes in the full pack (`GET /questions`); the step's `question` and
+        `outcome` are the pack's objects as they are, so they carry `when` too (clients ignore it).
+      additionalProperties: true
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string }
+        label: { $ref: '#/components/schemas/LocalText' }
+        exclusive:
+          type: boolean
+          description: Picking it clears the others on a multi-choice question ("None of these")
+    Question:
+      type: object
+      required: [key, block, type, text]
+      properties:
+        key: { type: string }
+        block: { type: string }
+        type: { $ref: '#/components/schemas/QuestionType' }
+        text: { $ref: '#/components/schemas/LocalText' }
+        help: { $ref: '#/components/schemas/LocalText' }
+        options:
+          type: array
+          description: Only SINGLE and MULTI have options (at least two)
+          items: { $ref: '#/components/schemas/Option' }
+        when: { $ref: '#/components/schemas/Condition' }
+        min: { type: number, description: "Bound for MONEY, NUMBER, PERCENT" }
+        max: { type: number }
+        maxLength: { type: integer, description: 'For TEXT, default 500' }
+        placeholder: { $ref: '#/components/schemas/LocalText' }
+        guide: { $ref: '#/components/schemas/LocalText' }
+    Outcome:
+      type: object
+      required: [key, needsReturn, reason, title, text]
+      properties:
+        key: { type: string }
+        when: { $ref: '#/components/schemas/Condition' }
+        needsReturn: { type: boolean }
+        reason:
+          type: string
+          enum: [noReturn, notCovered, handoff]
+          description: |
+            Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+            `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
+            outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
+            any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
+            A client that meets a value it does not know shows the generic stop screen.
+        title: { $ref: '#/components/schemas/LocalText' }
+        text: { $ref: '#/components/schemas/LocalText' }
+        verify:
+          type: boolean
+          description: The rule is marked [verify]; the app adds the not-legal-advice line.
+    Progress:
+      type: object
+      required: [answered, total]
+      properties:
+        answered: { type: integer }
+        total: { type: integer }
+    BlockState:
+      type: object
+      required: [key, title, state]
+      properties:
+        key: { type: string }
+        title: { $ref: '#/components/schemas/LocalText' }
+        state: { type: string, enum: [done, current, todo] }
+        guide: { $ref: '#/components/schemas/LocalText' }
+    InterviewStep:
+      type: object
+      required: [question, done, previous, progress, blocks, obsolete, packVersion, packChecksum, schemaVersion, blockStart]
+      properties:
+        question:
+          oneOf:
+            - { $ref: '#/components/schemas/Question' }
+            - { type: 'null' }
+          description: The next question, or null when the interview is complete
+        done: { type: boolean }
+        previous:
+          type: [string, 'null']
+          description: Key of the last applicable, answered question before `question` (Back target)
+        progress: { $ref: '#/components/schemas/Progress' }
+        blocks:
+          type: array
+          items: { $ref: '#/components/schemas/BlockState' }
+        obsolete:
+          type: array
+          description: Stored answers that no longer apply because an earlier answer changed (keys the pack no longer declares are not listed)
+          items: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string, description: 'SHA-256 of the rule pack files, as in the computation' }
+        schemaVersion:
+          type: integer
+          description: Question format version (1). A client that supports less shows "update the app".
+        blockStart: { type: boolean }
+        page:
+          description: Only with `view=block` while a question is shown; omitted otherwise (never null)
+          allOf: [{ $ref: '#/components/schemas/BlockPage' }]
+        outcome:
+          oneOf:
+            - { $ref: '#/components/schemas/Outcome' }
+            - { type: 'null' }
+          description: End-of-interview screen. Null while a question is shown. Serialized as null, not omitted.
+        outcomeQuestion:
+          type: string
+          description: |
+            Only with `outcome`: key of the question that decided it, the last answered question (in pack order)
+            that the outcome's `when` reads. "Change my answer" goes back to it (`?at=<key>`). Omitted without an outcome.
+    BlockPage:
+      type: object
+      description: Every applicable question of one block, in pack order. filing-service adds `values` to the engine's page.
+      required: [block, questions, values]
+      properties:
+        block: { type: string }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/Question' }
+        values:
+          allOf: [{ $ref: '#/components/schemas/AnswerMap' }]
+          description: Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent.
+    PutDetailsRequest:
+      type: object
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        egn: { type: [string, 'null'], description: "ЕГН or ЛНЧ; the masked value from a GET keeps the stored one" }
+        iban: { type: [string, 'null'], description: Bulgarian IBAN }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        details:
+          type: object
+          description: Computation inputs by key; counts as integers, amounts as decimal strings or numbers
+          additionalProperties:
+            oneOf: [{ type: string }, { type: number }]
+        taxResidence: { type: [string, 'null'], enum: [BG, EU_EEA, null] }
+        children:
+          type: [array, 'null']
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Child' }
+        spouse: { oneOf: [{ $ref: '#/components/schemas/Spouse' }, { type: 'null' }] }
+        repairedHome: { oneOf: [{ $ref: '#/components/schemas/HomeAddress' }, { type: 'null' }] }
+    Spouse:
+      type: object
+      description: |
+        The spouse for the young-family relief (чл. 22а), Appendix 10 Part V т. 3 and т. 6 (DX12b). The personal number is
+        masked when shown unless revealed. Whether the spouse claims the relief is the answer L7B, not a field here.
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        personalId: { type: [string, 'null'], description: ЕГН or ЛНЧ }
+        loanSignedBy: { type: [string, 'null'], enum: [self, spouse, both, null], description: Who signed the mortgage contract (т. 3) }
+    HomeAddress:
+      type: object
+      description: The address of the repaired home (чл. 22е), Appendix 10 Part VIII т. 3.1 to 3.5 (DX12b); one per return.
+      properties:
+        region: { type: [string, 'null'], description: Област (т. 3.1) }
+        municipality: { type: [string, 'null'], description: Община (т. 3.2) }
+        settlement: { type: [string, 'null'], description: Town or village (т. 3.3) }
+        postcode: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
+        street: { type: [string, 'null'], description: 'Street, number, block, entrance, flat (т. 3.5)' }
+    Child:
+      type: object
+      description: One child of forms 2005 and 2006 (Part II т. 1 to 7). Personal numbers are masked when shown unless revealed.
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        personalId: { type: [string, 'null'], description: ЕГН or ЛНЧ }
+        birthDate: { type: [string, 'null'], format: date }
+        residence: { type: [string, 'null'], enum: [BG, EU_EEA, null] }
+        role:
+          type: [string, 'null']
+          enum: [parent, foster_parent, guardian, relative_family, parent_after_divorce, parent_unmarried, null]
+          description: The declarant's role on 31 December, form Part II т. 1 to 6
+        notInStateCare: { type: [boolean, 'null'], description: Statement т. 6.8 }
+        disabled: { type: [boolean, 'null'], description: 50% or more disability; the child is on form 2006 too }
+        disabilityDecision:
+          type: [object, 'null']
+          properties:
+            number: { type: [string, 'null'] }
+            date: { type: [string, 'null'], format: date }
+            validUntil: { type: [string, 'null'], format: date }
+        otherParent:
+          type: [object, 'null']
+          properties:
+            firstName: { type: [string, 'null'] }
+            middleName: { type: [string, 'null'] }
+            lastName: { type: [string, 'null'] }
+            personalId: { type: [string, 'null'] }
+    DetailsFields:
+      type: object
+      required: [details]
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        egn: { type: [string, 'null'] }
+        iban: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        details:
+          type: object
+          description: Keys as in PutDetailsRequest; every value is text ("2", "150.50")
+          additionalProperties: { type: string }
+        taxResidence: { type: [string, 'null'] }
+        children:
+          type: array
+          description: The children of forms 2005 and 2006; personal numbers masked like `egn` unless revealed
+          items: { $ref: '#/components/schemas/Child' }
+        spouse:
+          oneOf: [{ $ref: '#/components/schemas/Spouse' }, { type: 'null' }]
+          description: The spouse of Appendix 10 Part V; the personal number masked like `egn` unless revealed
+        repairedHome: { oneOf: [{ $ref: '#/components/schemas/HomeAddress' }, { type: 'null' }] }
+    DetailsResponse:
+      type: object
+      required: [case, stored]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        stored:
+          allOf: [{ $ref: '#/components/schemas/DetailsFields' }]
+          description: What is saved; the personal number is masked unless revealed
+        suggested:
+          oneOf: [{ $ref: '#/components/schemas/DetailsFields' }, { type: 'null' }]
+          description: From confirmed documents, only while nothing is stored
     InterviewResponse:
       type: object
       required: [case, step, answers]
       properties:
         case: { $ref: '#/components/schemas/Case' }
         step:
-          type: object
+          allOf: [{ $ref: '#/components/schemas/InterviewStep' }]
           description: |
-            tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md.
+            tax-engine `InterviewStep` unchanged (the same schema in tax-engine.yaml), rules in contracts/questions/README.md.
             At the end of an interview `step.outcome` carries `reason` (`noReturn`, `notCovered`, `handoff`) and
             `step.outcomeQuestion` names the question that decided it; the BFF passes both through untouched.
-          additionalProperties: true
-        currentValue: { description: "Stored answer of the question being revisited, else null" }
+        currentValue:
+          description: Stored answer of the question being revisited, else null
+          oneOf:
+            - { $ref: '#/components/schemas/AnswerValue' }
+            - { type: 'null' }
         answers:
-          type: object
-          additionalProperties: true
+          allOf: [{ $ref: '#/components/schemas/AnswerMap' }]
+          description: All stored answers by question key
     RequiredDocument:
       type: object
       required: [docType, required, because]
@@ -5846,9 +6101,9 @@ components:
         layout: { type: [string, 'null'] }
         fields:
           type: array
-          items: { type: object, additionalProperties: true }
+          items: { $ref: '#/components/schemas/Field' }
         missingRequired: { type: array, items: { type: string } }
-        checks: { type: array, items: { type: object } }
+        checks: { type: array, items: { $ref: '#/components/schemas/Check' } }
         source: { type: string, enum: [SCANNED, TYPED], description: Only in the page list }
         proposalStatus: { type: string, enum: [proposed, confirmed, failed], description: Only in the page list }
         confirmed: { type: boolean, description: Scanned and confirmed; only in the page list }
@@ -5857,7 +6112,180 @@ components:
         warnings:
           type: array
           description: The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any
-          items: { type: object, additionalProperties: true }
+          items: { $ref: '#/components/schemas/Warning' }
+    Warning:
+      type: object
+      description: |
+        One warning on a proposal. Today one kind, `year_mismatch` with `documentYear` and `caseYear`
+        (filing-service `Proposals.warningsFor`); a reader ignores a code it does not know.
+      required: [code]
+      properties:
+        code: { type: string, examples: [year_mismatch] }
+        documentYear: { type: integer }
+        caseYear: { type: integer }
+      additionalProperties: true
+    Warnings:
+      type: array
+      description: |
+        Today one kind: `{"code":"year_mismatch","documentYear":2022,"caseYear":2026}` when the document's
+        tax year differs from the case's. Empty for `TYPED`.
+      items: { $ref: '#/components/schemas/Warning' }
+    FieldCheck:
+      type: object
+      description: The outcome of one template check on a field (document-service `checks.run_checks`; skipped checks leave no entry)
+      required: [name, status]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [passed, failed] }
+    FieldInput:
+      description: |
+        A value typed or confirmed for one field, by the field's type: text (text, money as a decimal string, date,
+        year, eik, egn, iban, choice), a boolean (checkbox) or an integer (year). Null or blank means "nothing typed"
+        for an optional field.
+      oneOf:
+        - { type: string }
+        - { type: boolean }
+        - { type: integer }
+        - { type: 'null' }
+    FieldInputMap:
+      type: object
+      description: Field key (A-Z a-z 0-9 _ . -, up to 60) to the value
+      additionalProperties: { $ref: '#/components/schemas/FieldInput' }
+    StoredFieldValue:
+      description: A stored field value in its stored form (checkbox a boolean, everything else text; money as decimal text)
+      oneOf:
+        - { type: string }
+        - { type: boolean }
+    StoredValueMap:
+      type: object
+      description: Stored values by field key
+      additionalProperties: { $ref: '#/components/schemas/StoredFieldValue' }
+    DocumentFieldOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string }
+        label: { $ref: '#/components/schemas/LocalText' }
+    DocumentField:
+      type: object
+      required: [key, label, type, required]
+      properties:
+        key: { type: string }
+        label: { $ref: '#/components/schemas/LocalText' }
+        type: { type: string, enum: [text, money, date, year, eik, egn, iban, checkbox, choice] }
+        required: { type: boolean }
+        options:
+          type: array
+          description: "Only for `choice`, the allowed values, each with a label in both languages"
+          items: { $ref: '#/components/schemas/DocumentFieldOption' }
+    DocumentFields:
+      type: object
+      required: [docType, scanned, fields]
+      properties:
+        docType: { type: string }
+        scanned:
+          type: boolean
+          description: True when document-service has a scanner template for this type
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/DocumentField' }
+    FormRow:
+      type: object
+      description: A row of the main form from the stored result (tax-engine `FormRow`, `refs` left out here)
+      required: [code, label, value]
+      properties:
+        code: { type: string, description: "Stable code from the year's form.yaml, such as `main.IV.tax_due`" }
+        formRow: { type: [string, 'null'] }
+        label: { $ref: '#/components/schemas/LocalText' }
+        value: { type: string, pattern: '^-?[0-9]+\.[0-9]{2}$', description: A decimal amount with 2 places }
+    LinkCase:
+      type: object
+      required: [caseId, taxYear, country, currency, version, status, preparedAt, preparationId, result, formRows]
+      properties:
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        country: { type: string }
+        currency: { type: string }
+        version: { type: integer }
+        status: { type: string }
+        preparedAt: { type: [string, 'null'], format: date-time }
+        preparationId: { type: [string, 'null'], format: uuid }
+        result:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/LinkResult' }
+        formRows:
+          type: array
+          description: The main form's rows of the stored result (`code`, `formRow`, `label`, `value`)
+          items: { $ref: '#/components/schemas/FormRow' }
+    LinkResult:
+      type: object
+      description: Headline values of the stored result, decimal strings; `result` below zero is a refund
+      properties:
+        totalBase: { type: [string, 'null'] }
+        taxableBase: { type: [string, 'null'] }
+        taxDue: { type: [string, 'null'] }
+        withheld: { type: [string, 'null'] }
+        credits: { type: [string, 'null'] }
+        advancePaid: { type: [string, 'null'] }
+        result: { type: [string, 'null'] }
+    DocumentValues:
+      type: object
+      required: [documentId, docType, source, values]
+      properties:
+        documentId: { type: string, format: uuid }
+        docType: { type: string }
+        source: { type: string, enum: [SCANNED, TYPED] }
+        values: { allOf: [{ $ref: '#/components/schemas/StoredValueMap' }], description: "Stored values by field key, in the stored form (money as decimal text)" }
+    CaseDocument:
+      type: object
+      required: [documentId, source, status, warnings, at]
+      properties:
+        documentId: { type: string, format: uuid }
+        docType: { type: string }
+        source: { type: string, enum: [SCANNED, TYPED] }
+        status: { type: string, enum: [proposed, confirmed, failed] }
+        warnings: { $ref: '#/components/schemas/Warnings' }
+        at: { type: string, format: date-time, description: When the entry last changed }
+        label:
+          type: string
+          maxLength: 80
+          description: |
+            A short name for the document, the stored value of its type's `labelField` ("Acme Ltd"). The only
+            field value the list carries; absent when the type has none or it is not filled in (J08).
+    Field:
+      type: object
+      required: [key, value, confidence]
+      properties:
+        key: { type: string }
+        type: { type: string }
+        value: { type: [string, boolean, 'null'] }
+        raw: { type: [string, 'null'] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        page: { type: [integer, 'null'], description: Zero-based }
+        bbox:
+          type: [array, 'null']
+          description: x0, y0, x1, y1 relative to the page image (0..1)
+          items: { type: number }
+          minItems: 4
+          maxItems: 4
+        checks: { type: array, items: { $ref: '#/components/schemas/FieldCheck' } }
+        source:
+          type: string
+          enum: [barcode]
+          description: Present only on a field read from a barcode or QR code (flag `document.barcodes`, K09); absent on text-layer and OCR fields. Key `barcode.<kind>.<field>`.
+    Check:
+      type: object
+      description: One template check over the extracted fields (document-service `CheckOutcome.to_dict`)
+      required: [name, status, fields, on_fail, message]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [passed, failed, skipped] }
+        fields: { type: array, items: { type: string }, description: Keys of the fields the check reads }
+        on_fail: { type: string, enum: [flag, reject] }
+        left: { type: [string, 'null'], description: "The left side as a decimal, when the check ran" }
+        right: { type: [string, 'null'] }
+        message: { type: string, description: Why it was skipped; empty otherwise }
     DocumentsPage:
       type: object
       required: [required, documents]
@@ -5911,14 +6339,13 @@ components:
               label: { type: object, additionalProperties: { type: string } }
               type: { type: string }
               required: { type: boolean }
-              value: {}
+              value:
+                oneOf: [{ type: string }, { type: boolean }]
               confidence: { type: number }
               page: { type: integer }
               bbox: { type: array, items: { type: number }, minItems: 4, maxItems: 4 }
-              checks: { type: array, items: { type: object } }
-        warnings:
-          type: array
-          items: { type: object, additionalProperties: true }
+              checks: { type: array, items: { $ref: '#/components/schemas/FieldCheck' } }
+        warnings: { $ref: '#/components/schemas/Warnings' }
     Items:
       type: object
       required: [case, documentId, docType, source, items]

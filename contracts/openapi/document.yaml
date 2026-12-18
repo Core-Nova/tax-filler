@@ -1511,7 +1511,26 @@ components:
           description: Present when status is done or needs_review. Proposals, never confirmed.
           items: { $ref: '#/components/schemas/Field' }
         missingRequired: { type: array, items: { type: string } }
-        checks: { type: array, items: { type: object } }
+        checks: { type: array, items: { $ref: '#/components/schemas/Check' } }
+    Check:
+      type: object
+      description: One template check over the extracted fields (document-service `CheckOutcome.to_dict`)
+      required: [name, status, fields, on_fail, message]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [passed, failed, skipped] }
+        fields: { type: array, items: { type: string }, description: Keys of the fields the check reads }
+        on_fail: { type: string, enum: [flag, reject] }
+        left: { type: [string, 'null'], description: "The left side as a decimal, when the check ran" }
+        right: { type: [string, 'null'] }
+        message: { type: string, description: Why it was skipped; empty otherwise }
+    FieldCheck:
+      type: object
+      description: The outcome of one check on a field the check reads; skipped checks leave no entry
+      required: [name, status]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [passed, failed] }
     LockReason:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
@@ -2122,7 +2141,7 @@ components:
           items: { type: number }
           minItems: 4
           maxItems: 4
-        checks: { type: array, items: { type: object } }
+        checks: { type: array, items: { $ref: '#/components/schemas/FieldCheck' } }
         source:
           type: string
           enum: [barcode]

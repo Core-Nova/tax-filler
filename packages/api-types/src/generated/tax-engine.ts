@@ -939,9 +939,7 @@ export interface components {
         CaseInput: {
             packVersion?: string | null;
             /** @description Answers by question key; only those that still apply are used */
-            answers?: {
-                [key: string]: unknown;
-            };
+            answers?: components["schemas"]["AnswerMap"];
             items?: components["schemas"]["CaseItem"][];
             /** @description Values the questionnaire does not collect (children.count, relief.*, advance.freelance, selfinsured.months), as strings */
             details?: {
@@ -1297,11 +1295,18 @@ export interface components {
             questions: components["schemas"]["Question"][];
             outcomes: components["schemas"]["Outcome"][];
         };
+        /**
+         * @description A stored answer; its JSON type follows the question type: text (SINGLE, COUNTRY, TEXT, DATE and money as a
+         *     decimal string), an integer (NUMBER, PERCENT) or an array of text (MULTI).
+         */
+        AnswerValue: string | number | string[];
+        /** @description Answers by question key */
+        AnswerMap: {
+            [key: string]: components["schemas"]["AnswerValue"];
+        };
         NextRequest: {
             /** @description Stored answers by question key (strings, arrays of strings, integers, decimal strings) */
-            answers?: {
-                [key: string]: unknown;
-            };
+            answers?: components["schemas"]["AnswerMap"];
             /** @description Question key to revisit */
             at?: string | null;
             /** @description `block` adds `page` to the step; any other value is ignored */
@@ -1311,9 +1316,7 @@ export interface components {
             /** @description The tax year the answers are of; must be the map's `from` year */
             fromYear: number;
             /** @description Last year's answers by last year's question key; JSON types as in `interview/next` */
-            answers?: {
-                [key: string]: unknown;
-            };
+            answers?: components["schemas"]["AnswerMap"];
         };
         CarryOverSuggestion: {
             /** @description This year's question key */
@@ -1378,8 +1381,8 @@ export interface components {
             /** @description Question format version (1). A client that supports less shows "update the app". */
             schemaVersion: number;
             blockStart: boolean;
-            /** @description Only with `view=block` while a question is shown; omitted otherwise */
-            page?: components["schemas"]["BlockPage"] | null;
+            /** @description Only with `view=block` while a question is shown; omitted otherwise (never null) */
+            page?: components["schemas"]["BlockPage"];
             /** @description End-of-interview screen. Null while a question is shown. Serialized as null, not omitted. */
             outcome?: components["schemas"]["Outcome"] | null;
             /**
@@ -1393,14 +1396,10 @@ export interface components {
             block: string;
             questions: components["schemas"]["Question"][];
             /** @description Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent. */
-            values?: {
-                [key: string]: unknown;
-            };
+            values?: components["schemas"]["AnswerMap"];
         };
         RequiredDocumentsRequest: {
-            answers?: {
-                [key: string]: unknown;
-            };
+            answers?: components["schemas"]["AnswerMap"];
         };
         RequiredDocument: {
             docType: string;

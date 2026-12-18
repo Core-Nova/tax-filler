@@ -963,7 +963,28 @@ export interface components {
             /** @description Present when status is done or needs_review. Proposals, never confirmed. */
             fields?: components["schemas"]["Field"][];
             missingRequired?: string[];
-            checks?: Record<string, unknown>[];
+            checks?: components["schemas"]["Check"][];
+        };
+        /** @description One template check over the extracted fields (document-service `CheckOutcome.to_dict`) */
+        Check: {
+            name: string;
+            /** @enum {string} */
+            status: "passed" | "failed" | "skipped";
+            /** @description Keys of the fields the check reads */
+            fields: string[];
+            /** @enum {string} */
+            on_fail: "flag" | "reject";
+            /** @description The left side as a decimal, when the check ran */
+            left?: string | null;
+            right?: string | null;
+            /** @description Why it was skipped; empty otherwise */
+            message: string;
+        };
+        /** @description The outcome of one check on a field the check reads; skipped checks leave no entry */
+        FieldCheck: {
+            name: string;
+            /** @enum {string} */
+            status: "passed" | "failed";
         };
         /**
          * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
@@ -1670,7 +1691,7 @@ export interface components {
             page?: number | null;
             /** @description x0, y0, x1, y1 relative to the page image (0..1) */
             bbox?: number[] | null;
-            checks?: Record<string, unknown>[];
+            checks?: components["schemas"]["FieldCheck"][];
             /**
              * @description Present only on a field read from a barcode or QR code (flag `document.barcodes`, K09); absent on text-layer and OCR fields. Key `barcode.<kind>.<field>`.
              * @enum {string}

@@ -3215,9 +3215,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** @description All stored answers by question key */
-            answers: {
-                [key: string]: unknown;
-            };
+            answers: components["schemas"]["AnswerMap"];
         };
         /** @description identity `AdminAccountant` (N01) */
         AdminAccountant: {
@@ -4112,21 +4110,236 @@ export interface components {
             case: components["schemas"]["Case"];
             preparation: components["schemas"]["Preparation"];
         };
+        /**
+         * @description A stored answer; its JSON type follows the question type: text (SINGLE, COUNTRY, TEXT, DATE and money as a
+         *     decimal string), an integer (NUMBER, PERCENT) or an array of text (MULTI).
+         */
+        AnswerValue: string | number | string[];
+        /** @description Answers by question key */
+        AnswerMap: {
+            [key: string]: components["schemas"]["AnswerValue"];
+        };
+        /**
+         * @description A client that meets a value it does not know renders a TEXT field and sends the raw string.
+         * @enum {string}
+         */
+        QuestionType: "SINGLE" | "MULTI" | "MONEY" | "NUMBER" | "PERCENT" | "COUNTRY" | "TEXT" | "DATE";
+        /**
+         * @description Condition language for "ask this when": `{eq:[key,value]}`, `{in:[key,[values]]}`,
+         *     `{includes:[key,value]}`, `{answered:key}`, `{not:cond}`, `{all:[conds]}`, `{any:[conds]}`.
+         *     Present on questions and outcomes in the full pack (`GET /questions`); the step's `question` and
+         *     `outcome` are the pack's objects as they are, so they carry `when` too (clients ignore it).
+         */
+        Condition: {
+            [key: string]: unknown;
+        };
+        Option: {
+            value: string;
+            label: components["schemas"]["LocalText"];
+            /** @description Picking it clears the others on a multi-choice question ("None of these") */
+            exclusive?: boolean;
+        };
+        Question: {
+            key: string;
+            block: string;
+            type: components["schemas"]["QuestionType"];
+            text: components["schemas"]["LocalText"];
+            help?: components["schemas"]["LocalText"];
+            /** @description Only SINGLE and MULTI have options (at least two) */
+            options?: components["schemas"]["Option"][];
+            when?: components["schemas"]["Condition"];
+            /** @description Bound for MONEY, NUMBER, PERCENT */
+            min?: number;
+            max?: number;
+            /** @description For TEXT, default 500 */
+            maxLength?: number;
+            placeholder?: components["schemas"]["LocalText"];
+            guide?: components["schemas"]["LocalText"];
+        };
+        Outcome: {
+            key: string;
+            when?: components["schemas"]["Condition"];
+            needsReturn: boolean;
+            /**
+             * @description Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+             *     `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
+             *     outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
+             *     any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
+             *     A client that meets a value it does not know shows the generic stop screen.
+             * @enum {string}
+             */
+            reason: "noReturn" | "notCovered" | "handoff";
+            title: components["schemas"]["LocalText"];
+            text: components["schemas"]["LocalText"];
+            /** @description The rule is marked [verify]; the app adds the not-legal-advice line. */
+            verify?: boolean;
+        };
+        Progress: {
+            answered: number;
+            total: number;
+        };
+        BlockState: {
+            key: string;
+            title: components["schemas"]["LocalText"];
+            /** @enum {string} */
+            state: "done" | "current" | "todo";
+            guide?: components["schemas"]["LocalText"];
+        };
+        InterviewStep: {
+            /** @description The next question, or null when the interview is complete */
+            question: components["schemas"]["Question"] | null;
+            done: boolean;
+            /** @description Key of the last applicable, answered question before `question` (Back target) */
+            previous: string | null;
+            progress: components["schemas"]["Progress"];
+            blocks: components["schemas"]["BlockState"][];
+            /** @description Stored answers that no longer apply because an earlier answer changed (keys the pack no longer declares are not listed) */
+            obsolete: string[];
+            packVersion: string;
+            /** @description SHA-256 of the rule pack files, as in the computation */
+            packChecksum: string;
+            /** @description Question format version (1). A client that supports less shows "update the app". */
+            schemaVersion: number;
+            blockStart: boolean;
+            /** @description Only with `view=block` while a question is shown; omitted otherwise (never null) */
+            page?: components["schemas"]["BlockPage"];
+            /** @description End-of-interview screen. Null while a question is shown. Serialized as null, not omitted. */
+            outcome?: components["schemas"]["Outcome"] | null;
+            /**
+             * @description Only with `outcome`: key of the question that decided it, the last answered question (in pack order)
+             *     that the outcome's `when` reads. "Change my answer" goes back to it (`?at=<key>`). Omitted without an outcome.
+             */
+            outcomeQuestion?: string;
+        };
+        /** @description Every applicable question of one block, in pack order. filing-service adds `values` to the engine's page. */
+        BlockPage: {
+            block: string;
+            questions: components["schemas"]["Question"][];
+            /** @description Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent. */
+            values: components["schemas"]["AnswerMap"];
+        };
+        PutDetailsRequest: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            /** @description ЕГН or ЛНЧ; the masked value from a GET keeps the stored one */
+            egn?: string | null;
+            /** @description Bulgarian IBAN */
+            iban?: string | null;
+            address?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            /** @description Computation inputs by key; counts as integers, amounts as decimal strings or numbers */
+            details?: {
+                [key: string]: string | number;
+            };
+            /** @enum {string|null} */
+            taxResidence?: "BG" | "EU_EEA" | null;
+            children?: components["schemas"]["Child"][] | null;
+            spouse?: components["schemas"]["Spouse"] | null;
+            repairedHome?: components["schemas"]["HomeAddress"] | null;
+        };
+        /**
+         * @description The spouse for the young-family relief (чл. 22а), Appendix 10 Part V т. 3 and т. 6 (DX12b). The personal number is
+         *     masked when shown unless revealed. Whether the spouse claims the relief is the answer L7B, not a field here.
+         */
+        Spouse: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            /** @description ЕГН or ЛНЧ */
+            personalId?: string | null;
+            /**
+             * @description Who signed the mortgage contract (т. 3)
+             * @enum {string|null}
+             */
+            loanSignedBy?: "self" | "spouse" | "both" | null;
+        };
+        /** @description The address of the repaired home (чл. 22е), Appendix 10 Part VIII т. 3.1 to 3.5 (DX12b); one per return. */
+        HomeAddress: {
+            /** @description Област (т. 3.1) */
+            region?: string | null;
+            /** @description Община (т. 3.2) */
+            municipality?: string | null;
+            /** @description Town or village (т. 3.3) */
+            settlement?: string | null;
+            postcode?: string | null;
+            /** @description Street, number, block, entrance, flat (т. 3.5) */
+            street?: string | null;
+        };
+        /** @description One child of forms 2005 and 2006 (Part II т. 1 to 7). Personal numbers are masked when shown unless revealed. */
+        Child: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            /** @description ЕГН or ЛНЧ */
+            personalId?: string | null;
+            /** Format: date */
+            birthDate?: string | null;
+            /** @enum {string|null} */
+            residence?: "BG" | "EU_EEA" | null;
+            /**
+             * @description The declarant's role on 31 December, form Part II т. 1 to 6
+             * @enum {string|null}
+             */
+            role?: "parent" | "foster_parent" | "guardian" | "relative_family" | "parent_after_divorce" | "parent_unmarried" | null;
+            /** @description Statement т. 6.8 */
+            notInStateCare?: boolean | null;
+            /** @description 50% or more disability; the child is on form 2006 too */
+            disabled?: boolean | null;
+            disabilityDecision?: {
+                number?: string | null;
+                /** Format: date */
+                date?: string | null;
+                /** Format: date */
+                validUntil?: string | null;
+            } | null;
+            otherParent?: {
+                firstName?: string | null;
+                middleName?: string | null;
+                lastName?: string | null;
+                personalId?: string | null;
+            } | null;
+        };
+        DetailsFields: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            egn?: string | null;
+            iban?: string | null;
+            address?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            /** @description Keys as in PutDetailsRequest; every value is text ("2", "150.50") */
+            details: {
+                [key: string]: string;
+            };
+            taxResidence?: string | null;
+            /** @description The children of forms 2005 and 2006; personal numbers masked like `egn` unless revealed */
+            children?: components["schemas"]["Child"][];
+            /** @description The spouse of Appendix 10 Part V; the personal number masked like `egn` unless revealed */
+            spouse?: components["schemas"]["Spouse"] | null;
+            repairedHome?: components["schemas"]["HomeAddress"] | null;
+        };
+        DetailsResponse: {
+            case: components["schemas"]["Case"];
+            /** @description What is saved; the personal number is masked unless revealed */
+            stored: components["schemas"]["DetailsFields"];
+            /** @description From confirmed documents, only while nothing is stored */
+            suggested?: components["schemas"]["DetailsFields"] | null;
+        };
         InterviewResponse: {
             case: components["schemas"]["Case"];
             /**
-             * @description tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md.
+             * @description tax-engine `InterviewStep` unchanged (the same schema in tax-engine.yaml), rules in contracts/questions/README.md.
              *     At the end of an interview `step.outcome` carries `reason` (`noReturn`, `notCovered`, `handoff`) and
              *     `step.outcomeQuestion` names the question that decided it; the BFF passes both through untouched.
              */
-            step: {
-                [key: string]: unknown;
-            };
+            step: components["schemas"]["InterviewStep"];
             /** @description Stored answer of the question being revisited, else null */
-            currentValue?: unknown;
-            answers: {
-                [key: string]: unknown;
-            };
+            currentValue?: components["schemas"]["AnswerValue"] | null;
+            /** @description All stored answers by question key */
+            answers: components["schemas"]["AnswerMap"];
         };
         RequiredDocument: {
             docType: string;
@@ -4166,11 +4379,9 @@ export interface components {
             updatedAt?: string;
             attempts?: number;
             layout?: string | null;
-            fields?: {
-                [key: string]: unknown;
-            }[];
+            fields?: components["schemas"]["Field"][];
             missingRequired?: string[];
-            checks?: Record<string, unknown>[];
+            checks?: components["schemas"]["Check"][];
             /**
              * @description Only in the page list
              * @enum {string}
@@ -4188,9 +4399,161 @@ export interface components {
             /** @description Short name from the type's labelField (an employer or recipient name), when filled in; only in the page list (J08) */
             label?: string;
             /** @description The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any */
-            warnings?: {
-                [key: string]: unknown;
-            }[];
+            warnings?: components["schemas"]["Warning"][];
+        };
+        /**
+         * @description One warning on a proposal. Today one kind, `year_mismatch` with `documentYear` and `caseYear`
+         *     (filing-service `Proposals.warningsFor`); a reader ignores a code it does not know.
+         */
+        Warning: {
+            /** @example year_mismatch */
+            code: string;
+            documentYear?: number;
+            caseYear?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * @description Today one kind: `{"code":"year_mismatch","documentYear":2022,"caseYear":2026}` when the document's
+         *     tax year differs from the case's. Empty for `TYPED`.
+         */
+        Warnings: components["schemas"]["Warning"][];
+        /** @description The outcome of one template check on a field (document-service `checks.run_checks`; skipped checks leave no entry) */
+        FieldCheck: {
+            name: string;
+            /** @enum {string} */
+            status: "passed" | "failed";
+        };
+        /**
+         * @description A value typed or confirmed for one field, by the field's type: text (text, money as a decimal string, date,
+         *     year, eik, egn, iban, choice), a boolean (checkbox) or an integer (year). Null or blank means "nothing typed"
+         *     for an optional field.
+         */
+        FieldInput: string | boolean | number | null;
+        /** @description Field key (A-Z a-z 0-9 _ . -, up to 60) to the value */
+        FieldInputMap: {
+            [key: string]: components["schemas"]["FieldInput"];
+        };
+        /** @description A stored field value in its stored form (checkbox a boolean, everything else text; money as decimal text) */
+        StoredFieldValue: string | boolean;
+        /** @description Stored values by field key */
+        StoredValueMap: {
+            [key: string]: components["schemas"]["StoredFieldValue"];
+        };
+        DocumentFieldOption: {
+            value: string;
+            label: components["schemas"]["LocalText"];
+        };
+        DocumentField: {
+            key: string;
+            label: components["schemas"]["LocalText"];
+            /** @enum {string} */
+            type: "text" | "money" | "date" | "year" | "eik" | "egn" | "iban" | "checkbox" | "choice";
+            required: boolean;
+            /** @description Only for `choice`, the allowed values, each with a label in both languages */
+            options?: components["schemas"]["DocumentFieldOption"][];
+        };
+        DocumentFields: {
+            docType: string;
+            /** @description True when document-service has a scanner template for this type */
+            scanned: boolean;
+            fields: components["schemas"]["DocumentField"][];
+        };
+        /** @description A row of the main form from the stored result (tax-engine `FormRow`, `refs` left out here) */
+        FormRow: {
+            /** @description Stable code from the year's form.yaml, such as `main.IV.tax_due` */
+            code: string;
+            formRow?: string | null;
+            label: components["schemas"]["LocalText"];
+            /** @description A decimal amount with 2 places */
+            value: string;
+        };
+        LinkCase: {
+            /** Format: uuid */
+            caseId: string;
+            taxYear: number;
+            country: string;
+            currency: string;
+            version: number;
+            status: string;
+            /** Format: date-time */
+            preparedAt: string | null;
+            /** Format: uuid */
+            preparationId: string | null;
+            result: null | components["schemas"]["LinkResult"];
+            /** @description The main form's rows of the stored result (`code`, `formRow`, `label`, `value`) */
+            formRows: components["schemas"]["FormRow"][];
+        };
+        /** @description Headline values of the stored result, decimal strings; `result` below zero is a refund */
+        LinkResult: {
+            totalBase?: string | null;
+            taxableBase?: string | null;
+            taxDue?: string | null;
+            withheld?: string | null;
+            credits?: string | null;
+            advancePaid?: string | null;
+            result?: string | null;
+        };
+        DocumentValues: {
+            /** Format: uuid */
+            documentId: string;
+            docType: string;
+            /** @enum {string} */
+            source: "SCANNED" | "TYPED";
+            /** @description Stored values by field key, in the stored form (money as decimal text) */
+            values: components["schemas"]["StoredValueMap"];
+        };
+        CaseDocument: {
+            /** Format: uuid */
+            documentId: string;
+            docType?: string;
+            /** @enum {string} */
+            source: "SCANNED" | "TYPED";
+            /** @enum {string} */
+            status: "proposed" | "confirmed" | "failed";
+            warnings: components["schemas"]["Warnings"];
+            /**
+             * Format: date-time
+             * @description When the entry last changed
+             */
+            at: string;
+            /**
+             * @description A short name for the document, the stored value of its type's `labelField` ("Acme Ltd"). The only
+             *     field value the list carries; absent when the type has none or it is not filled in (J08).
+             */
+            label?: string;
+        };
+        Field: {
+            key: string;
+            type?: string;
+            value: string | boolean | null;
+            raw?: string | null;
+            confidence: number;
+            /** @description Zero-based */
+            page?: number | null;
+            /** @description x0, y0, x1, y1 relative to the page image (0..1) */
+            bbox?: number[] | null;
+            checks?: components["schemas"]["FieldCheck"][];
+            /**
+             * @description Present only on a field read from a barcode or QR code (flag `document.barcodes`, K09); absent on text-layer and OCR fields. Key `barcode.<kind>.<field>`.
+             * @enum {string}
+             */
+            source?: "barcode";
+        };
+        /** @description One template check over the extracted fields (document-service `CheckOutcome.to_dict`) */
+        Check: {
+            name: string;
+            /** @enum {string} */
+            status: "passed" | "failed" | "skipped";
+            /** @description Keys of the fields the check reads */
+            fields: string[];
+            /** @enum {string} */
+            on_fail: "flag" | "reject";
+            /** @description The left side as a decimal, when the check ran */
+            left?: string | null;
+            right?: string | null;
+            /** @description Why it was skipped; empty otherwise */
+            message: string;
         };
         DocumentsPage: {
             required: components["schemas"]["RequiredDocument"][];
@@ -4240,15 +4603,13 @@ export interface components {
                 };
                 type: string;
                 required: boolean;
-                value?: unknown;
+                value?: string | boolean;
                 confidence: number;
                 page?: number;
                 bbox?: number[];
-                checks?: Record<string, unknown>[];
+                checks?: components["schemas"]["FieldCheck"][];
             }[];
-            warnings: {
-                [key: string]: unknown;
-            }[];
+            warnings: components["schemas"]["Warnings"];
         };
         Items: {
             case: components["schemas"]["Case"];
@@ -5396,9 +5757,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Case"];
                 };
             };
             /** @description Deleted (nothing was stored in filing-service) */
@@ -5580,9 +5939,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @description Field key (A-Z a-z 0-9 _ . -, up to 60) to the confirmed value */
-                    fields: {
-                        [key: string]: unknown;
-                    };
+                    fields: components["schemas"]["FieldInputMap"];
                 };
             };
         };
@@ -5634,15 +5991,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description See tax-engine.yaml `DocumentFields` */
+            /** @description tax-engine `DocumentFields`, relayed by filing-service */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DocumentFields"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -5679,9 +6034,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DocumentValues"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -5712,9 +6065,7 @@ export interface operations {
             content: {
                 "application/json": {
                     docType: string;
-                    fields: {
-                        [key: string]: unknown;
-                    };
+                    fields: components["schemas"]["FieldInputMap"];
                 };
             };
         };
@@ -5767,13 +6118,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The details (shape `DetailsResponse` in filing.yaml) */
+            /** @description The details (`DetailsResponse`, as filing-service sends it) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, unknown>;
+                    "application/json": components["schemas"]["DetailsResponse"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -5803,7 +6154,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, unknown>;
+                "application/json": components["schemas"]["PutDetailsRequest"];
             };
         };
         responses: {
@@ -5813,7 +6164,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, unknown>;
+                    "application/json": components["schemas"]["DetailsResponse"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -7195,9 +7546,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["Case"][];
                 };
             };
             401: components["responses"]["Problem"];
@@ -7226,9 +7575,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Case"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -7287,7 +7634,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        documents: components["schemas"]["CaseDocument"][];
                     };
                 };
             };
@@ -9357,9 +9704,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["LinkCase"];
                 };
             };
             401: components["responses"]["Problem"];
