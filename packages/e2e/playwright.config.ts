@@ -30,7 +30,13 @@ export default defineConfig({
     ignoreHTTPSErrors: IS_CLUSTER,
   },
   projects: [
-    { name: 'mobile', use: { viewport: { width: 375, height: 812 } } },
+    {
+      name: 'mobile',
+      use: { viewport: { width: 375, height: 812 } },
+      // Z06: the admin panel is a desktop tool; its journeys (tag @admin, tests/admin) run in the desktop project only
+      testIgnore: '**/admin/**',
+      grepInvert: /@admin/,
+    },
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
   ],
 });

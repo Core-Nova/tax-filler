@@ -148,6 +148,39 @@ The journeys walk one question per screen, so `fixtures.ts` pins the client flag
 `pick` and `proceed` pass the section-break screen between blocks ("Готово с „…“", J12) on their own;
 after a reload call `passSectionBreak`, because which breaks were seen is kept in memory only.
 
+## Admin panel journeys (X20, Z06)
+
+`tests/admin/`, tag `@admin`, **desktop project only** (Z06): `playwright.config.ts` gives the `mobile` project
+`testIgnore: '**/admin/**'` and `grepInvert: /@admin/`, so nothing is skipped inside a test and the phone run never opens the panel.
+The panel is on its own origin (`ADMIN_URL` in `tests/env.ts`: `http://localhost:8088`, `https://admin.taxfiller.localhost` in the
+cluster, `E2E_ADMIN_URL` to change it). Staff sign in in the browser with password and second factor (`tests/admin/staff.ts`).
+
+| Spec                    | Journey                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `admin-flags.spec.ts`   | ADMIN signs in, opens Feature flags, switches `documents.qr_handoff` (client flag, default off) on for everyone with Save and the confirm dialog; a taxpayer in another context gets `true` from `GET /api/v1/flags` (polled, the BFF refreshes every 30 s) and the documents page offers "Continue on your phone". The earlier rule is written back in `finally` and in `afterAll`. |
+| `admin-roles.spec.ts`   | SUPPORT: no Flags (or Email, Audit, System) link, `/flags` shows "Not available", the flags API answers 401 or 403. ANALYST: no Users link, `/users` shows "Not available", the users and flags API are refused; Reports and Usage show metrics and totals only, no e-mail address.                                                                                                  |
+| `admin-screens.spec.ts` | The X18 screens for ADMIN: Email templates (list, preview with subject, sandboxed frame and plain text), Audit (table with rows), System (environment, versions table, flags summary).                                                                                                                                                                                               |
+
+Staff accounts: nothing is made by the suite. identity-service's `dev` profile seeds `admin@`, `support@` and `analyst@example.test`
+with random passwords into the git-ignored `dev-admins.env` (`DevSeedRunner`), so `pnpm dev:stack` already has all three (no change in
+`scripts/dev-stack.mjs` was needed). The first browser sign-in of an account enrols its second factor and keeps the secret in the temp
+folder (`taxfiller-e2e-<role>-totp.txt`, the admin file is the one `tests/firm/identity.ts` uses); `E2E_ADMIN_TOTP_SECRET`,
+`E2E_SUPPORT_TOTP_SECRET` and `E2E_ANALYST_TOTP_SECRET` override it. An account enrolled by hand has a secret the suite cannot know.
+Each file signs in once per role (`beforeAll`) because a time step of a code is usable once; it can wait up to 31 s for the next step.
+
+**Status: written without a running stack, not run yet.** It type-checks and lints; selectors and the 401/403 status codes come from
+`apps/admin` and `apps/bff` and are unconfirmed against a live run.
+
+```bash
+# stack: pnpm dev:stack -- --e2e  (identity must run with the admin redirect of the panel origin, the same value in the shell of the tests:)
+#   ADMIN_REDIRECT_URI=http://localhost:8088/api/admin/auth/callback
+# notification-service with NOTIFICATION_FLAGS_ENABLED=admin.email_templates (else the Email templates screen says 404)
+pnpm --filter @taxfiller/admin dev                         # the panel on :8088, /api proxied to the BFF on :8080
+pnpm --filter @taxfiller/client web                        # the taxpayer app on :8082
+pnpm --filter @taxfiller/e2e exec playwright test --project=desktop tests/admin
+pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admin
+```
+
 ## Desktop, keyboard, layout and accessibility specs
 
 - `keyboard.spec.ts` (Z02, desktop project): Tab order on Home and on a question, Space ticks a multi-choice answer,

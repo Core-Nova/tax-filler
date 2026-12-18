@@ -29,6 +29,15 @@ export const MAILPIT_URL = IS_CLUSTER
   ? `http://localhost:${MAILPIT_PORT}`
   : 'http://localhost:8025';
 
+/**
+ * The admin panel (X20): `pnpm --filter @taxfiller/admin dev` on 8088 locally, `admin.<host>` in the cluster.
+ * E2E_ADMIN_URL points a run at another admin origin.
+ */
+export const ADMIN_URL = (
+  process.env.E2E_ADMIN_URL ??
+  (IS_CLUSTER ? CLUSTER_ORIGIN.replace('://', '://admin.') : 'http://localhost:8088')
+).replace(/\/+$/, '');
+
 export const SESSION_COOKIE = IS_CLUSTER ? '__Host-tf_session' : 'tf_session';
 
 /** Matches any URL on the app origin. */
