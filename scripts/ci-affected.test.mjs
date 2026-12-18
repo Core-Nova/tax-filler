@@ -204,6 +204,7 @@ test('a docs-only change runs only the docs check', () => {
     flags: false,
     scripts: false,
     shell: false,
+    filelint: true,
     docs: true,
   });
 });
@@ -258,8 +259,19 @@ test('shell lint runs only when a shell script or its rules change (CE07)', () =
   assert.equal(affected('.github/workflows/ci.yml').shell, true);
 });
 
+test('file linters run only when a Dockerfile, YAML, markdown file or their rules change (CE08)', () => {
+  assert.equal(affected('services/svc-a/Dockerfile').filelint, true);
+  assert.equal(affected('deploy/k8s/base/app.yaml').filelint, true);
+  assert.equal(affected('docs/README.md').filelint, true);
+  assert.equal(affected('.yamllint.yaml').filelint, true);
+  assert.equal(affected('scripts/lint-k8s.mjs').filelint, true);
+  assert.equal(affected('scripts/lint-baselines/md.json').filelint, true);
+  assert.equal(affected('scripts/check-flags.mjs').filelint, false);
+  assert.equal(affected('apps/bff/src/index.ts').filelint, false);
+});
+
 test('files that no job cares about produce an empty matrix', () => {
-  const result = affected('deploy/k8s/base/app.yaml', 'LICENSE');
+  const result = affected('LICENSE');
   assert.deepEqual(result, {
     kotlin: [],
     ts: [],
@@ -271,6 +283,7 @@ test('files that no job cares about produce an empty matrix', () => {
     flags: false,
     scripts: false,
     shell: false,
+    filelint: false,
     docs: false,
   });
 });

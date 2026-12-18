@@ -101,11 +101,11 @@ folder has none.
 
 ### Docker, Kubernetes, YAML, GitHub Actions and Markdown
 
-| Rule                                                                                       | Status         |
-| ------------------------------------------------------------------------------------------ | -------------- |
-| Manifests render and validate (`pnpm k8s:render`, `pnpm k8s:check`, kubeconform in the VM) | in force       |
-| hadolint, kube-linter, yamllint, actionlint, markdownlint                                  | planned (CE08) |
-| Markdown links resolve (`pnpm docs:check`)                                                 | in force       |
+| Rule                                                                                                                                                  | Status                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Manifests render and validate (`pnpm k8s:render`, `pnpm k8s:check`, kubeconform in the VM)                                                            | in force                                                                                                    |
+| hadolint, kube-linter, yamllint, actionlint, markdownlint (`pnpm lint:docker`, `lint:k8s`, `lint:workflows`, `lint:md`; not yet in `pnpm lint`, CE10) | wrappers in place; tools not installed and baselines not generated yet (owner steps in `scripts/README.md`) |
+| Markdown links resolve (`pnpm docs:check`)                                                                                                            | in force                                                                                                    |
 
 ## 4. How a rule becomes "in force"
 

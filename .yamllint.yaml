@@ -1,0 +1,21 @@
+# yamllint (pnpm lint:k8s, CE08). Layout is prettier's job (pnpm lint:format); yamllint looks for mistakes:
+# duplicate keys, bad indentation of sequences, trailing spaces, tabs. Existing findings: scripts/lint-baselines/yamllint.json.
+extends: default
+ignore: |
+  node_modules/
+  deploy/**/*.env
+rules:
+  line-length: disable
+  document-start: disable
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  truthy:
+    check-keys: false # GitHub Actions uses `on:`
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent
+  braces:
+    max-spaces-inside: 1
+  brackets:
+    max-spaces-inside: 1

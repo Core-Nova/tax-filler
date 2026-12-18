@@ -1,0 +1,11 @@
+# kube-linter (pnpm lint:k8s, CE08), run on deploy/k8s/base. Findings that exist today are in
+# scripts/lint-baselines/kube-linter.json. Default checks stay on; only checks that do not fit are switched off.
+checks:
+  addAllBuiltIn: false
+  doNotAutoAddDefaults: false
+  exclude:
+    # Resource requests/limits are set by the environment overlays (scripts/k8s-gen-overlays.mjs), not the base.
+    - unset-cpu-requirements
+    - unset-memory-requirements
+    # Service accounts are per-environment concerns of the overlays.
+    - default-service-account

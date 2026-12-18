@@ -63,6 +63,11 @@ const FILE_RULES = [
   { re: /^scripts\/(?!ci-affected)/, set: ['scripts'] },
   // CE07: shellcheck and shfmt run when a shell script or their rules change
   { re: /\.sh$|^\.gitattributes$|^scripts\/(lint-shell|shell-baseline)/, set: ['shell'] },
+  // CE08: hadolint, kube-linter, yamllint, actionlint and markdownlint run when their inputs or rules change
+  {
+    re: /(^|\/)Dockerfile[\w.-]*$|\.(ya?ml|md)$|^\.(hadolint|yamllint|kube-linter|markdownlint)|^scripts\/(lint-(docker|k8s|workflows|md|files)|lib\/file-lint|lint-baselines\/|vm-lint-tools)/,
+    set: ['filelint'],
+  },
   { re: /^scripts\/check-docs/, set: ['docs'] },
   { re: /^scripts\/check-flags/, set: ['flags'] },
   { re: /^scripts\/check-code-shape\.py$/, set: ['allPython'] },
@@ -392,6 +397,7 @@ function newState() {
     docs: false,
     scripts: false,
     shell: false,
+    filelint: false,
     kotlin: new Set(),
     ts: new Set(),
     python: new Set(),
@@ -419,6 +425,7 @@ function attribute(file, model, state) {
 function applyFile(file, model, state) {
   if (/\.md$/.test(file)) {
     state.docs = true; // prose never builds anything
+    state.filelint = true; // CE08: markdownlint
     return;
   }
   for (const rule of FILE_RULES) {
@@ -499,6 +506,7 @@ export function computeAffected(root, files) {
     flags: everything || state.flags,
     scripts: everything || state.scripts,
     shell: everything || state.shell,
+    filelint: everything || state.filelint,
     docs: everything || state.docs,
   };
 }

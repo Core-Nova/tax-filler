@@ -1,0 +1,16 @@
+# hadolint (pnpm lint:docker, CE08). Findings that exist today are in scripts/lint-baselines/docker.json.
+failure-threshold: warning
+# Only registries we pull from on purpose.
+trustedRegistries:
+  - docker.io
+  - ghcr.io
+  - gcr.io
+  - registry.k8s.io
+  - quay.io
+  - localhost:5000
+ignored:
+  # DL3008/DL3018 (pin apt/apk package versions) and DL3059 (merge consecutive RUN) would force Dockerfile
+  # changes for little gain: base images are pinned by tag and rebuilt by the scanner jobs.
+  - DL3008
+  - DL3018
+  - DL3059

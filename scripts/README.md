@@ -72,3 +72,18 @@ Index of every document: [docs/README.md](../docs/README.md).
 ## Shell scripts (CE07)
 
 `pnpm lint:shell` runs shellcheck (warnings and above) and shfmt on every tracked `*.sh` on the Linux host (the VM on Windows; install with `sudo apt-get install -y shellcheck shfmt`), and checks LF endings and `set -euo pipefail` (`set -eu` for `#!/bin/sh`) in the first 25 lines. It fails with an install hint when the tools are missing. `scripts/shell-baseline.json` lists scripts that still lack strict mode on purpose (they count failures and keep going); the list only shrinks. Format with `shfmt -w <file>`.
+
+## Dockerfiles, Kubernetes, YAML, workflows and Markdown (CE08)
+
+One command per tool family, each compares its findings with a baseline in `scripts/lint-baselines/<name>.json` (counts per file; absent means none; it only shrinks). Env files (`*.env`) are never linted. Missing tool: the command exits 2 with `tool not installed: <tool> (run pnpm vm vm-lint-tools-install.sh)`. None of them is in `pnpm lint` yet (CE10); `scripts/ci-affected.mjs` already reports `filelint` when a Dockerfile, YAML or Markdown file or their rules change; the CI job that uses it is added once the tools have run and the baselines are committed.
+
+| Command               | Tool and config                                                                                                    | Runs where                        | Baseline                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ----------------------------------- |
+| `pnpm lint:docker`    | hadolint 2.12.0, `.hadolint.yaml`                                                                                  | Linux host (`pnpm vm` mechanism)  | `docker.json`                       |
+| `pnpm lint:k8s`       | yamllint 1.35.1 (`.yamllint.yaml`), kube-linter 0.7.2 (`.kube-linter.yaml`) beside kubeconform (`pnpm k8s:render`) | Linux host                        | `yamllint.json`, `kube-linter.json` |
+| `pnpm lint:workflows` | actionlint 1.7.7                                                                                                   | Linux host                        | `workflows.json`                    |
+| `pnpm lint:md`        | markdownlint-cli2 (root devDependency), `.markdownlint-cli2.jsonc`                                                 | this machine (the VM has no node) | `md.json`                           |
+
+Generated overlays (`deploy/k8s/overlays/*`, `scripts/k8s-gen-overlays.mjs`) are fixed in the generator, never by hand; until then their findings stay in the baselines. `--update` rewrites a baseline from the current findings (use it once, and after burning findings down). Node tests with canned tool output: `pnpm lint:files:test`.
+
+Owner steps to switch it on: (1) `pnpm vm vm-lint-tools-install.sh` (pinned versions into `~/.local/bin`; re-verify the kube-linter hash noted in the script); (2) `pnpm add -D -w markdownlint-cli2` and commit the lock file; (3) `pnpm lint:docker -- --update`, same for `lint:k8s`, `lint:workflows`, `lint:md`, review and commit `scripts/lint-baselines/`; (4) run the four commands without `--update`.
