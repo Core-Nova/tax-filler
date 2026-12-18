@@ -90,7 +90,8 @@
     "ci:test": "node --test scripts/ci-affected.test.mjs",
     "legal:cookies": "node scripts/legal-cookies.mjs",
     "legal:check": "node --test scripts/legal-cookies.test.mjs && node scripts/legal-cookies.mjs --check",
-    "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs"
+    "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs",
+    "test:inventory": "node --test scripts/test-inventory.test.mjs && node scripts/test-inventory.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.12.0",
