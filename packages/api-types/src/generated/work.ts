@@ -1448,6 +1448,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calendar of a range of days, layers merged (AF16)
+         * @description Behind the flag `firm.calendar` (404 while it is off for the firm). `from` and `to` are days (ISO, inclusive, in Europe/Sofia),
+         *     at most 62 days apart (400 `validation_failed`: `to` `before_from` or `too_long`, a missing or malformed day `required`
+         *     or `invalid`). `scope=firm` (default) is the firm's calendar, `scope=me` what concerns the caller: meetings they organise or
+         *     are invited to, deadlines of jobs they prepare or review, their own absences. `layers` is a comma list of `meetings`,
+         *     `deadlines`, `absences` (default all; another word is 400). Meetings are placed on their day in their own time zone.
+         *     A restricted client's meetings and deadlines are left out for a member who is not assigned to it. Items are sorted by
+         *     day, then start time.
+         */
+        get: operations["getCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calendar/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book a meeting (AF16)
+         * @description Behind `firm.calendar`. The caller is the organiser. `title` 1 to 200 characters (sealed: never in an event or a log), `start`
+         *     and `end` instants (`end` after `start`, at most 14 days apart), `timeZone` an IANA zone (default Europe/Sofia), `location`
+         *     up to 200, `videoUrl` an `https` URL without credentials, `reminders` minutes before the start (at most five, 0 to 10080).
+         *     `attendees` are the firm's active members (`kind: member`) and portal contacts of `clientId` (`kind: contact`, which needs
+         *     `clientId`); the organiser is not listed. Each attendee is mailed an `.ics` invitation (`METHOD:REQUEST`, UID the meeting id,
+         *     `SEQUENCE` 0) by notification-service with one-click accept and decline links. 400 `validation_failed` names the field and a
+         *     code (`invalid`, `before_start`, `too_long`, `too_many`, `out_of_range`, `not_member`, `not_contact`, `client_required`,
+         *     `invalid_kind`).
+         */
+        post: operations["createCalendarMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calendar/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One meeting (AF16)
+         * @description Behind `firm.calendar`. 404 for another firm's meeting or one of a restricted client the caller is not assigned to.
+         *     `myResponse` is the caller's answer (`accepted` for the organiser; absent when they are neither).
+         */
+        get: operations["getCalendarMeeting"];
+        /**
+         * Change a meeting (AF16)
+         * @description Behind `firm.calendar`. Replaces the whole meeting (same body as booking it); only the organiser or a partner (`firm.manage`,
+         *     else 403 `not_organiser`). A cancelled meeting is 409 `cancelled`. A change of title, time, zone, place or link raises
+         *     `sequence` and mails everyone a new `.ics`; a change of time asks everyone to answer again; people added are invited and
+         *     people taken off get `METHOD:CANCEL`. Reminders and attendees alone leave `sequence` as it was.
+         */
+        put: operations["replaceCalendarMeeting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calendar/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a meeting (AF16)
+         * @description Behind `firm.calendar`. Organiser or partner. The meeting stays with `status: cancelled` and a raised `sequence`; every attendee
+         *     is mailed `METHOD:CANCEL`. Cancelling again changes and sends nothing.
+         */
+        post: operations["cancelCalendarMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calendar/meetings/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The caller's own answer to an invitation (AF16)
+         * @description Behind `firm.calendar`. `accepted`, `declined` or `tentative` (else 400); the caller must be invited (404 otherwise); a
+         *     cancelled meeting is 409 `cancelled`.
+         */
+        post: operations["answerCalendarMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calendar/rsvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the answer of a one-click link (AF16)
+         * @description Public: no token, the signed link is the proof (HMAC-SHA256 with a rotatable key, bound to one meeting, one invited account
+         *     and one answer, expiring a day after the meeting ends, single use). The firm's flag `firm.calendar` is checked for the firm in
+         *     the token (404 while off). 400 `link_invalid` (malformed, unknown key or wrong signature), 410 `link_expired`, 410
+         *     `link_superseded` (the meeting changed since, the newer invitation has newer links, or the person was taken off), 409
+         *     `link_used` (a replay changes nothing), 409 `meeting_cancelled`. Answers by e-mail (iTIP `REPLY`) are not read: that needs
+         *     the inbound mail of AF14.
+         */
+        post: operations["answerCalendarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2230,6 +2378,131 @@ export interface components {
             requestId?: string;
             stepsAdded: number;
             missing: string[];
+        };
+        MeetingBody: {
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            /**
+             * @description An IANA zone; Europe/Sofia when left out
+             * @example Europe/Sofia
+             */
+            timeZone?: string;
+            location?: string;
+            /** @description An `https` URL without credentials */
+            videoUrl?: string;
+            /** Format: uuid */
+            clientId?: string;
+            attendees?: components["schemas"]["MeetingAttendeeRef"][];
+            /** @description Minutes before the start */
+            reminders?: number[];
+        };
+        MeetingAttendeeRef: {
+            accountId: string;
+            /** @enum {string} */
+            kind: "member" | "contact";
+        };
+        MeetingResponseBody: {
+            /** @enum {string} */
+            response: "accepted" | "declined" | "tentative";
+        };
+        RsvpBody: {
+            token: string;
+        };
+        RsvpResult: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            response: "accepted" | "declined" | "tentative";
+        };
+        MeetingAttendee: {
+            accountId: string;
+            /** @enum {string} */
+            kind: "member" | "contact";
+            /** @enum {string} */
+            response: "needs_action" | "accepted" | "declined" | "tentative";
+            /** Format: date-time */
+            respondedAt?: string;
+        };
+        CalendarMeeting: {
+            /**
+             * Format: uuid
+             * @description Also the UID of the invitation (`<id>@calendar.taxfiller`)
+             */
+            id: string;
+            organiserId: string;
+            /** Format: uuid */
+            clientId?: string;
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            timeZone: string;
+            location?: string;
+            videoUrl?: string;
+            reminders: number[];
+            /** @enum {string} */
+            status: "scheduled" | "cancelled";
+            /** @description The invitation's SEQUENCE; rises when its time, zone, title, place or link change */
+            sequence: number;
+            version: number;
+            attendees: components["schemas"]["MeetingAttendee"][];
+            /** @enum {string} */
+            myResponse?: "needs_action" | "accepted" | "declined" | "tentative";
+        };
+        CalendarItem: {
+            /** @enum {string} */
+            layer: "meetings" | "deadlines" | "absences";
+            /** @description The meeting, deadline or absence id */
+            id: string;
+            /**
+             * Format: date
+             * @description The day it falls on (a meeting's day in its own zone; a deadline's due date; an absence's first day)
+             */
+            date: string;
+            /** Format: date */
+            endDate?: string;
+            /**
+             * Format: date-time
+             * @description Meetings
+             */
+            start?: string;
+            /**
+             * Format: date-time
+             * @description Meetings
+             */
+            end?: string;
+            /** @description Meetings */
+            timeZone?: string;
+            /** @description Meetings and deadlines */
+            title?: string;
+            /** @description A meeting's (`scheduled`, `cancelled`) or a deadline's (`upcoming`, `met`, `missed`) */
+            status?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** @description Absences, the account that is away */
+            memberId?: string;
+            /** @description Meetings */
+            organiserId?: string;
+            /** @description Meetings, the viewer's own answer */
+            response?: string;
+            /** @description Meetings */
+            hasVideo?: boolean;
+            /** @description Deadlines */
+            ruleKey?: string;
+        };
+        CalendarView: {
+            /** @enum {string} */
+            scope: "firm" | "me";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            layers: ("meetings" | "deadlines" | "absences")[];
+            items: components["schemas"]["CalendarItem"][];
         };
     };
     responses: {
@@ -5466,6 +5739,203 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCalendar: {
+        parameters: {
+            query: {
+                scope?: "firm" | "me";
+                from: string;
+                to: string;
+                layers?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCalendarMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingBody"];
+            };
+        };
+        responses: {
+            /** @description Booked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarMeeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCalendarMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarMeeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceCalendarMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingBody"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarMeeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelCalendarMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarMeeting"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    answerCalendarMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingResponseBody"];
+            };
+        };
+        responses: {
+            /** @description Answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarMeeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    answerCalendarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RsvpBody"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Problem"];
         };
     };
 }

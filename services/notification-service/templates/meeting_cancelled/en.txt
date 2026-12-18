@@ -1,0 +1,5 @@
+Hello,
+
+the meeting scheduled for {{date}} is cancelled. The attached file (.ics) removes it from your calendar.
+
+{{link}}

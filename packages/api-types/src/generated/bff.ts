@@ -2635,6 +2635,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calendar/rsvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the answer of a meeting invitation's one-click link (AF16, public)
+         * @description The web page `/calendar/respond?token=...` sends the signed token from the mailed link in this body. No session, no
+         *     CSRF token, rate limited per address (30 per 5 minutes, 429 `rate_limited` with `Retry-After`). Relayed to work-service
+         *     `POST /v1/calendar/rsvp`: 400 `link_invalid`, 404 (flag `firm.calendar` off for the token's firm), 409 `link_used` or
+         *     `meeting_cancelled`, 410 `link_expired` or `link_superseded`.
+         */
+        post: operations["answerMeetingLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-links/open": {
         parameters: {
             query?: never;
@@ -8884,6 +8907,42 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    answerMeetingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        meetingId: string;
+                        /** @enum {string} */
+                        response: "accepted" | "declined" | "tentative";
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     openApprovalLinkPage: {

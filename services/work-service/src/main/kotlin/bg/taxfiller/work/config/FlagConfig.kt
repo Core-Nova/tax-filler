@@ -101,6 +101,8 @@ class FlagConfig {
                 registry
                     .addInterceptor(WorkFlagGate(flags))
                     .addPathPatterns("/v1/**")
+                    // the calendar's answer link has no session: its flag is checked for the token's firm (CalendarConfig)
+                    .excludePathPatterns("/v1/calendar/rsvp")
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }

@@ -42,6 +42,7 @@ import {
   registerAccountantWorkspaceRoutes,
 } from './routes/accountantWorkspaces.js';
 import { type ApprovalLinkDeps, registerApprovalLinkRoutes } from './routes/approvalLinks.js';
+import { registerCalendarLinkRoute } from './routes/calendar.js';
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
@@ -150,6 +151,8 @@ const ANONYMOUS_POSTS = new Set([
   '/api/v1/approval-links/verify',
   '/api/v1/approval-links/decision',
   '/api/v1/estimate',
+  // AF16: the answer link of a meeting invitation; the signed token in the body is the proof
+  '/api/v1/calendar/rsvp',
 ]);
 
 /** A case answer with the pack's languages in its jurisdiction (CY17); anything else, and any failure, as it was. */
@@ -339,6 +342,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.firm) registerFirmRoutes(app, deps.firm);
+  if (deps.firm) registerCalendarLinkRoute(app, deps.firm.records);
   if (deps.notifications) registerAccountNotificationRoutes(app, deps.notifications);
   const renewSession = sessionRenewer(refresher, store, renewTokens, idleSeconds);
   if (deps.firmInvite) registerFirmInviteRoutes(app, deps.firmInvite, renewSession);

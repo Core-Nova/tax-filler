@@ -11,6 +11,15 @@ data class EmailRequest(
     val email: String,
     val params: Map<String, String>,
     val reason: String,
+    /** Files that go with the mail (AF16: the `.ics` of a meeting). Never logged or stored. */
+    val attachments: List<EmailAttachment> = emptyList(),
+)
+
+/** A text file attached to an e-mail: [contentType] carries its parameters (`text/calendar; method=REQUEST; charset=UTF-8`). */
+data class EmailAttachment(
+    val filename: String,
+    val contentType: String,
+    val content: String,
 )
 
 /** What leaves the service through an [bg.taxfiller.notification.client.EmailSender]. */
@@ -22,6 +31,7 @@ data class OutgoingEmail(
     val category: EmailCategory = EmailCategory.TRANSACTIONAL,
     /** Extra message headers, such as `List-Unsubscribe`. */
     val headers: Map<String, String> = emptyMap(),
+    val attachments: List<EmailAttachment> = emptyList(),
 )
 
 /** Lifecycle of one message in the log. `sent`, `refused`, `dead`, `suppressed` and `unsubscribed` are final. */

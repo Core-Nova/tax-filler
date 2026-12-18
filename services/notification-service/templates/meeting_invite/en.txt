@@ -1,0 +1,9 @@
+Hello,
+
+you are invited to a meeting on {{date}}. The time, the place and the video link are in the attached invitation file (.ics), which you can add to your calendar.
+
+Accept: {{accept_link}}
+
+Decline: {{decline_link}}
+
+Meeting details: {{link}}

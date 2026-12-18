@@ -590,6 +590,12 @@ channels:
       Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/NotifyRequested' }
+  notifyCalendarInvite:
+    address: notify.calendar_invite.requested
+    description: |
+      Command: work-service asks notification-service to mail one person an `.ics` invitation, an update or a cancellation of a meeting (AF16, flag `firm.calendar`). Handled by notification-service (flag `firm.notifications`; durable `notification-calendar-invite`): it resolves the recipient's address from identity at send time (never in the command), picks the template `meeting_invite` or `meeting_cancelled` in the language of the recipient's preferences, builds the iCalendar object (RFC 5545: UID the meeting id, SEQUENCE, TZID Europe/Sofia with VTIMEZONE, ORGANIZER, ATTENDEE with RSVP, VALARM reminders) and attaches it as `invite.ics` (`text/calendar; method=REQUEST|CANCEL`). Idempotent by `messageId`. The title is sealed in work-service; it travels in this command only (24 h stream retention) so the mail can show it, and is never logged or put in an event. Answers by e-mail (iTIP REPLY) are not read (needs AF14); the accept and decline links in the mail carry a signed token. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/NotifyCalendarInvite' }
   workCreateFromTemplate:
     address: work.create_from_template
     description: |
@@ -1647,6 +1653,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
     title: notification-service consumes notify.requested (AX11, durable `notification-notify-requested`; tolerant reader; gated by the flag `firm.notifications`)
+  work-service_sendNotifyCalendarInvite:
+    action: send
+    channel: { $ref: '#/channels/notifyCalendarInvite' }
+    title: work-service asks for an invitation, update or cancellation of a meeting (AF16, outbox, stream NOTIFY; Nats-Msg-Id = messageId)
+  notification-service_receiveNotifyCalendarInvite:
+    action: receive
+    channel: { $ref: '#/channels/notifyCalendarInvite' }
+    title: notification-service consumes notify.calendar_invite.requested (AF16; durable `notification-calendar-invite`; flag `firm.notifications`)
   automations_sendWorkCreateFromTemplate:
     action: send
     channel: { $ref: '#/channels/workCreateFromTemplate' }
@@ -2044,6 +2058,11 @@ components:
       name: notify.requested
       summary: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."
       payload: { $ref: '#/components/schemas/NotifyRequested' }
+    NotifyCalendarInvite:
+      x-schema-version: 1
+      name: notify.calendar_invite.requested
+      summary: "Command: mail one person the .ics invitation, update or cancellation of a meeting (AF16). Handled by notification-service; the address is resolved at send time."
+      payload: { $ref: '#/components/schemas/NotifyCalendarInvite' }
     WorkCreateFromTemplate:
       x-schema-version: 1
       name: work.create_from_template
@@ -3140,6 +3159,37 @@ components:
         eventKey: { type: string, description: Notification key, a template or rule code }
         recipientIds: { type: array, items: { type: string, format: uuid } }
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
+    NotifyCalendarInvite:
+      type: object
+      description: "Command: work-service asks notification-service to mail one person an `.ics` invitation, an update or a cancellation of a meeting (AF16, flag `firm.calendar`). Handled by notification-service (flag `firm.notifications`; durable `notification-calendar-invite`): it resolves the recipient's address from identity at send time (never in the command), picks the template `meeting_invite` or `meeting_cancelled` in the language of the recipient's preferences, builds the iCalendar object (RFC 5545: UID the meeting id, SEQUENCE, TZID Europe/Sofia with VTIMEZONE, ORGANIZER, ATTENDEE with RSVP, VALARM reminders) and attaches it as `invite.ics` (`text/calendar; method=REQUEST|CANCEL`). Idempotent by `messageId`. The title is sealed in work-service; it travels in this command only (24 h stream retention) so the mail can show it, and is never logged or put in an event. Answers by e-mail (iTIP REPLY) are not read (needs AF14); the accept and decline links in the mail carry a signed token. schemaVersion 1."
+      required: [messageId, firmId, meetingId, recipientId, method, sequence, title, start, end, timeZone, organiserId, attendees, viewLink]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        messageId: { type: string, pattern: '^mi-[0-9a-f]{32}$', description: 'Also the Nats-Msg-Id header; derived from meeting, recipient, version and method, so a resend publishes nothing twice' }
+        firmId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid, description: 'The UID of the iCalendar object is `<meetingId>@calendar.taxfiller`' }
+        recipientId: { type: string, description: 'Token sub of the person to mail (member or portal contact)' }
+        method: { type: string, enum: [REQUEST, CANCEL] }
+        sequence: { type: integer, minimum: 0 }
+        title: { type: string, maxLength: 200, description: 'Sealed in work-service; only in this command, never logged' }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        timeZone: { type: string, description: IANA zone, example: Europe/Sofia }
+        location: { type: [string, 'null'] }
+        videoUrl: { type: [string, 'null'], description: https only }
+        organiserId: { type: string }
+        attendees:
+          type: array
+          items:
+            type: object
+            required: [id, response]
+            properties:
+              id: { type: string }
+              response: { type: string, enum: [needs_action, accepted, declined, tentative] }
+        reminders: { type: array, items: { type: integer }, description: Minutes before the start }
+        viewLink: { type: string }
+        acceptLink: { type: [string, 'null'], description: 'Signed one-click link (not on CANCEL)' }
+        declineLink: { type: [string, 'null'] }
     WorkCreateTask:
       type: object
       description: "Command: make a task for a record of another service, with the task id the asker chose. Handled by work-service. Built (AX08). No text: the title stays with the source record."

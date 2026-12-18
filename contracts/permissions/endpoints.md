@@ -32,6 +32,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/calendar` | `job.read` | not compared |
+| POST | `/api/firm/v1/calendar/meetings` | `meeting.write` | not compared |
+| GET | `/api/firm/v1/calendar/meetings/{id}` | `job.read` | not compared |
+| PUT | `/api/firm/v1/calendar/meetings/{id}` | `meeting.write` | not compared |
+| POST | `/api/firm/v1/calendar/meetings/{id}/cancel` | `meeting.write` | not compared |
+| POST | `/api/firm/v1/calendar/meetings/{id}/response` | `job.read` | not compared |
 | GET | `/api/firm/v1/search` | `firm.read`; insights-service filters every hit by firm and the client_access projection. | not compared |
 | GET | `/api/firm/v1/clients/{id}/overview` | `client.read` | not compared |
 | GET | `/api/firm/v1/entities/{id}/filing-authority` | `client.read` | not compared |
@@ -270,6 +276,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
 | POST | `/api/v1/cases/{id}/approval-link` | `client.invite`; decided by identity-service on the own token: a member of the solo workspace (`owner`, `preparer`) | not compared |
 | GET | `/api/v1/cases/{id}/approval-links` | `workspace.read`; decided by identity-service on the own token | not compared |
+| POST | `/api/v1/calendar/rsvp` | none (anonymous: relays to work-service, where the signed link token mailed to the invited person is the proof) | not compared |
 | POST | `/api/v1/approval-links/open` | none (anonymous: relays to identity-service, where the mailed link token is the proof) | not compared |
 | POST | `/api/v1/approval-links/code` | none (anonymous: the link token is the proof; the code goes only to the client's own address) | not compared |
 | POST | `/api/v1/approval-links/verify` | none (anonymous: the link token and the mailed code are the two proofs) | not compared |
@@ -902,5 +909,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/templates/{id}/render` | `firm.read` | @Requires |
 | POST | `/v1/jobs/{jobId}/templates/{templateId}/render` | `job.read` | @Requires |
 | POST | `/v1/jobs/{jobId}/templates/{templateId}/apply` | `job.write` | @Requires |
+| GET | `/v1/calendar` | `job.read` | @Requires |
+| POST | `/v1/calendar/meetings` | `meeting.write` | @Requires |
+| GET | `/v1/calendar/meetings/{id}` | `job.read` | @Requires |
+| PUT | `/v1/calendar/meetings/{id}` | `meeting.write` | @Requires |
+| POST | `/v1/calendar/meetings/{id}/cancel` | `meeting.write` | @Requires |
+| POST | `/v1/calendar/meetings/{id}/response` | `job.read` | @Requires |
+| POST | `/v1/calendar/rsvp` | none (anonymous: the signed link token mailed to the invited person is the proof; it records one answer for one meeting) | @NoPermission |
 
 Back to [permissions](README.md).

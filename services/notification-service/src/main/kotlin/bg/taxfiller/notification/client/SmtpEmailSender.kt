@@ -1,6 +1,7 @@
 package bg.taxfiller.notification.client
 
 import bg.taxfiller.notification.model.OutgoingEmail
+import org.springframework.core.io.ByteArrayResource
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.MimeMessageHelper
 
@@ -16,6 +17,13 @@ class SmtpEmailSender(
             setTo(email.to)
             setSubject(email.subject)
             setText(email.text, email.html)
+            email.attachments.forEach {
+                addAttachment(
+                    it.filename,
+                    ByteArrayResource(it.content.toByteArray(Charsets.UTF_8)),
+                    it.contentType,
+                )
+            }
         }
         email.headers.forEach { (name, value) -> message.setHeader(name, value) }
         mailSender.send(message)

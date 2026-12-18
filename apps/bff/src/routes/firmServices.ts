@@ -5,6 +5,7 @@ import { AccessLogQuery, PenaltyQuery } from '../schemas/firm.js';
 import { penaltyView } from '../services/penalties.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
+import { registerCalendarRoutes } from './calendar.js';
 import { registerCapacitySettingsRoutes } from './capacitySettings.js';
 import { registerHandBackRoute } from './handBack.js';
 import { registerNotificationRoutes } from './notificationRoutes.js';
@@ -81,4 +82,5 @@ export function registerFirmServiceRoutes(
   registerPenaltyRoute(app, records, today);
   registerHandBackRoute(app, records);
   registerCapacitySettingsRoutes(app, records);
+  registerCalendarRoutes(app, records);
 }

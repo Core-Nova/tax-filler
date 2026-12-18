@@ -1,0 +1,8 @@
+category: transactional
+params:
+  date:
+    kind: date
+    sample: '2027-01-12'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/firm/calendar

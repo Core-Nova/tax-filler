@@ -18,7 +18,14 @@ class EmailComposer(
         val locale = TemplateLocale.fromCode(request.locale) ?: throw RefusedException(RefusalCode.UNSUPPORTED_LOCALE)
         if (!RECIPIENT.matches(request.email)) throw RefusedException(RefusalCode.INVALID_RECIPIENT)
         val rendered = renderer.render(template, locale, validator.validate(template, request.params))
-        return OutgoingEmail(request.email, rendered.subject, rendered.html, rendered.text, template.category)
+        return OutgoingEmail(
+            request.email,
+            rendered.subject,
+            rendered.html,
+            rendered.text,
+            template.category,
+            attachments = request.attachments,
+        )
     }
 
     private companion object {

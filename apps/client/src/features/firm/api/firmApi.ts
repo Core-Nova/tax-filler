@@ -28,6 +28,13 @@ import type {
   TransitionRequest,
 } from '@taxfiller/api-types';
 import type { FilingAuthority } from '../model/authorities';
+import type {
+  CalendarMeeting,
+  CalendarQuery,
+  CalendarView,
+  MeetingAnswer,
+  MeetingBody,
+} from '../model/calendar';
 import { type Api, ApiError } from '../../../api/client';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import type { Outcome, Patch } from '../../records';
@@ -134,6 +141,14 @@ export interface FirmApi {
     name: string,
     params?: ReportExportParams,
   ): Promise<{ text: string; fileName: string }>;
+  /** The calendar of a range, layers merged (`GET /calendar`, AF16, flag `firm.calendar`: 404 while it is off). */
+  calendar(query: CalendarQuery): Promise<CalendarView>;
+  calendarMeeting(id: string): Promise<CalendarMeeting>;
+  /** Books a meeting (no id) or replaces one (its organiser or a partner); invitations go out by e-mail. */
+  saveMeeting(id: string | null, body: MeetingBody): Promise<CalendarMeeting>;
+  cancelMeeting(id: string): Promise<CalendarMeeting>;
+  /** The caller's own answer to an invitation. */
+  answerMeeting(id: string, response: MeetingAnswer): Promise<CalendarMeeting>;
   capacitySettings(): Promise<CapacitySettings>;
   /** The firm's default weekly hours (a number), or one member's own (a number, or null to take them away). */
   setCapacityHours(memberId: string | null, weeklyHours: number | null): Promise<void>;
@@ -389,10 +404,41 @@ export class HttpFirmApi implements FirmApi {
     );
   }
 
+  calendar(query: CalendarQuery) {
+    const params = new URLSearchParams({
+      from: query.from,
+      to: query.to,
+      scope: query.scope,
+      layers: query.layers.join(','),
+    });
+    return this.read<CalendarView>(`/calendar?${params}`);
+  }
 
+  calendarMeeting(id: string) {
+    return this.read<CalendarMeeting>(`/calendar/meetings/${seg(id)}`);
+  }
 
+  saveMeeting(id: string | null, body: MeetingBody) {
+    return id
+      ? this.api.request<CalendarMeeting>('PUT', `${BASE}/calendar/meetings/${seg(id)}`, body)
+      : this.api.request<CalendarMeeting>('POST', `${BASE}/calendar/meetings`, body);
+  }
 
+  cancelMeeting(id: string) {
+    return this.api.request<CalendarMeeting>(
+      'POST',
+      `${BASE}/calendar/meetings/${seg(id)}/cancel`,
+      {},
+    );
+  }
 
+  answerMeeting(id: string, response: MeetingAnswer) {
+    return this.api.request<CalendarMeeting>(
+      'POST',
+      `${BASE}/calendar/meetings/${seg(id)}/response`,
+      { response },
+    );
+  }
 
   capacitySettings() {
     return this.read<CapacitySettings>('/capacity/settings');

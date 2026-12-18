@@ -280,6 +280,30 @@ The threshold list is `taxfiller.work.budget.alert-percents`. Not built: a budge
 job to another person is the existing bulk `assign` of jobs (AF04 rules). Tests `CapacitySettingsTest`,
 `CapacitySettingsFlagOffTest`, `BudgetAlertTest`.
 
+## Calendar (AF16, flag `firm.calendar`)
+
+Meetings with colleagues and client contacts live here, in their own tables (`calendar_meeting`, `calendar_attendee`,
+`calendar_reminder_sent`, `calendar_rsvp_use`; migration V16, forced row-level security) and not in the `meeting` record
+kind, which stays the client's booking of a slot. No new service: the data is the firm's work, the guards and the outbox
+are already here, and a separate service would only have copied the firm tables.
+
+- Routes under `/v1/calendar`: the merged view (`GET`, `scope=firm|me`, `layers`, at most 62 days; meetings, deadlines
+  from the `deadline` records, absences from the member projection), meeting create, read, replace, cancel, the caller's own
+  answer, and the public `POST /v1/calendar/rsvp`. Permissions reuse `job.read` and `meeting.write`; changing or cancelling
+  is the organiser's or `firm.manage`'s. Restricted clients' meetings and deadlines are hidden from members not assigned.
+- Time is stored as UTC with the IANA zone (default Europe/Sofia). The title is sealed: it is in no event and no log.
+- Invitations: every attendee gets `notify.calendar_invite.requested` through the outbox (method REQUEST or CANCEL).
+  `sequence` rises only when the title, time, zone, place or link change (so mailed links stay good for people who are
+  still invited); a time change resets all answers. notification-service builds the `.ics` and resolves the address.
+- Answer links: HMAC-SHA256 tokens (`WORK_CALENDAR_RSVP_KEYS`, `id:secret,...`, the first signs, all verify, so keys rotate),
+  bound to one meeting, one account, one answer and one sequence, valid until a day after the meeting ends, single use
+  (`calendar_rsvp_use`). Errors: `link_invalid` 400, `link_expired` 410, `link_superseded` 410, `link_used` 409,
+  `meeting_cancelled` 409. Answers by e-mail (iTIP REPLY) are not read; that needs the inbound mail of AF14.
+- Reminders: `MeetingReminderScheduler` (`taxfiller.work.calendar.reminder-interval-ms`) sends `notify.requested`
+  (`work.meeting.reminder`, `work.meeting.reminder_contact`, ref `meetingId`), once per meeting time and minutes; a moved
+  meeting is reminded again. Declined attendees are skipped.
+- Later, not built: two-way sync with Google and Microsoft 365.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

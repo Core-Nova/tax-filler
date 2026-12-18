@@ -119,3 +119,7 @@ taxfiller:
     # with the flag notifications.account_events (NOTIFICATION_FLAGS_ENABLED).
     account-events:
       enabled: ${NOTIFICATION_ACCOUNT_EVENTS_ENABLED:true}
+    # AF16: meeting invitations, updates and cancellations with an .ics (work-service's notify.calendar_invite.requested
+    # on the NOTIFY stream; durable notification-calendar-invite). A mail goes out only with the flag firm.notifications.
+    calendar-invites:
+      enabled: ${NOTIFICATION_CALENDAR_INVITES_ENABLED:true}

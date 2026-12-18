@@ -45,6 +45,8 @@ class TemplateContentTest {
                 "return_awaiting_approval",
                 "client_approval_request",
                 "approval_code",
+                "meeting_invite",
+                "meeting_cancelled",
             )
     }
 

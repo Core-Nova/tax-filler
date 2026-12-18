@@ -259,6 +259,14 @@ minimum, override the flag in admin-service with one of the registry's `variants
   a successful exchange; switching clients drops the previous acting token.
 - Resilience tests with downstream faults injected (timeouts, 5xx).
 
+## Firm calendar (AF16)
+
+`src/routes/calendar.ts`: `/api/firm/v1/calendar` (view: `from`, `to`, `scope`, `layers`) and `/calendar/meetings[/{id}[/cancel|/response]]`
+pass to work-service with the member's token (it decides, and answers 404 while `firm.calendar` is off). The one anonymous
+route is `POST /api/v1/calendar/rsvp`: the signed token from the mailed accept or decline link in the body, no session,
+no CSRF token (listed in `ANONYMOUS_POSTS` and the CSRF test), no token upstream, rate limited per address (30 per 5
+minutes). Tests: `test/firmCalendar.test.ts`.
+
 ## Account and privacy routes (M13, M14)
 
 `POST /api/v1/auth/logout` ends identity's session of that sign-in too (`AccountService.endSignIn`, by the `sid` the callback

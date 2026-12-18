@@ -676,3 +676,13 @@ language. Tests: `test/notificationSettings.test.tsx`, `test/pushAndLinks.test.t
 ## Documents: the store (AF11)
 
 `features/firm/components/DocumentsScreen.tsx` (members, `/firm/documents`): three views (`DocumentViews.tsx`: by folder, by month, new since my last visit with a "Mark as seen" button; leaving a client marks it seen) and a filter on the document status (new, processed, archive). Under each file (`FileRowTools.tsx`): download (`platform.files.saveBlob`, web only), versions (list, download an old one, upload a new one), "Move to…" (kind, year, period; the keyboard and phone way to re-file) and, on the web, a drag handle: drop the file on a folder chip (`FolderChip`) to move it; share with the client or keep internal; archive; to the bin. The bin (`doc-bin`) lists what was deleted with "Restore" and, where a retention rule applies, until when the file is kept (`data.retention`, marked when the rule is unconfirmed). Bulk upload (`BulkUploadBox`, `hooks/useBulkUpload.ts`, `platform.files.pickFiles`): each file its own record, one line per file, a refused or failed file does not stop the rest. Model `model/documentStore.ts`, API `FirmApi.restoreFile|fileVersions|startFileVersion|completeFileVersion|markFilesVisited|downloadFile`, texts `i18n/firmStoreMessages.ts`. Tests: `test/documentStore.test.tsx`.
+
+## Firm calendar (AF16)
+
+The Calendar tab (`CalendarScreen`) reads `GET /api/firm/v1/calendar`; when that fails (flag `firm.calendar` off: 404) it
+shows the plain planner agenda as before. With the flag on, `CalendarBoard` shows a week of seven days or an agenda, a
+firm or personal scope, and switchable layers (meetings, deadlines, absences; at least one stays on). Every control is a
+button with its state, so the board works by keyboard. A meeting opens in `MeetingPanel` (answer accepted, maybe or declined,
+change, cancel); the form takes Sofia wall-clock times (`model/calendar.ts` converts) and checks them before sending.
+`/calendar/respond?token=` (`features/calendarLink`) is the public page of the mailed links: it posts the token once and says
+what was recorded. Text: `i18n/firmCalendarMessages.ts`. Tests: `test/firmCalendar.test.tsx`.

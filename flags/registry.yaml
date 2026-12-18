@@ -255,6 +255,14 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  firm.calendar:
+    description: Firm calendar - meetings with invitations (.ics), accept and decline links and reminders, merged with deadlines and absences
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF37): the firm inbox tools. On for a firm: triage items can wait on the client, assignment is
   # limited to active members, the firm sets a first-reply time and overdue items are flagged and listed, and the app
   # shows the filters, snooze picker, internal notes and canned replies. Read by conversation-service

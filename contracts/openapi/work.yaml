@@ -93,6 +93,8 @@ tags:
     description: Capacity
   - name: absence-cover
     description: Absence cover (AF05)
+  - name: calendar
+    description: Firm calendar - meetings, invitations and the merged view (AF16, behind firm.calendar)
   - name: automations
     description: Automation rules
   - name: ops
@@ -3735,6 +3737,275 @@ paths:
           $ref: "#/components/responses/Conflict"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/calendar:
+    get:
+      tags:
+        - calendar
+      operationId: getCalendar
+      summary: The calendar of a range of days, layers merged (AF16)
+      description: |
+        Behind the flag `firm.calendar` (404 while it is off for the firm). `from` and `to` are days (ISO, inclusive, in Europe/Sofia),
+        at most 62 days apart (400 `validation_failed`: `to` `before_from` or `too_long`, a missing or malformed day `required`
+        or `invalid`). `scope=firm` (default) is the firm's calendar, `scope=me` what concerns the caller: meetings they organise or
+        are invited to, deadlines of jobs they prepare or review, their own absences. `layers` is a comma list of `meetings`,
+        `deadlines`, `absences` (default all; another word is 400). Meetings are placed on their day in their own time zone.
+        A restricted client's meetings and deadlines are left out for a member who is not assigned to it. Items are sorted by
+        day, then start time.
+      x-permission: job.read
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [firm, me]
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: layers
+          in: query
+          schema:
+            type: string
+            example: meetings,deadlines
+      responses:
+        "200":
+          description: The calendar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarView"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/calendar/meetings:
+    post:
+      tags:
+        - calendar
+      operationId: createCalendarMeeting
+      summary: Book a meeting (AF16)
+      description: |
+        Behind `firm.calendar`. The caller is the organiser. `title` 1 to 200 characters (sealed: never in an event or a log), `start`
+        and `end` instants (`end` after `start`, at most 14 days apart), `timeZone` an IANA zone (default Europe/Sofia), `location`
+        up to 200, `videoUrl` an `https` URL without credentials, `reminders` minutes before the start (at most five, 0 to 10080).
+        `attendees` are the firm's active members (`kind: member`) and portal contacts of `clientId` (`kind: contact`, which needs
+        `clientId`); the organiser is not listed. Each attendee is mailed an `.ics` invitation (`METHOD:REQUEST`, UID the meeting id,
+        `SEQUENCE` 0) by notification-service with one-click accept and decline links. 400 `validation_failed` names the field and a
+        code (`invalid`, `before_start`, `too_long`, `too_many`, `out_of_range`, `not_member`, `not_contact`, `client_required`,
+        `invalid_kind`).
+      x-permission: meeting.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingBody"
+      responses:
+        "201":
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarMeeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/calendar/meetings/{id}:
+    get:
+      tags:
+        - calendar
+      operationId: getCalendarMeeting
+      summary: One meeting (AF16)
+      description: |
+        Behind `firm.calendar`. 404 for another firm's meeting or one of a restricted client the caller is not assigned to.
+        `myResponse` is the caller's answer (`accepted` for the organiser; absent when they are neither).
+      x-permission: job.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The meeting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarMeeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - calendar
+      operationId: replaceCalendarMeeting
+      summary: Change a meeting (AF16)
+      description: |
+        Behind `firm.calendar`. Replaces the whole meeting (same body as booking it); only the organiser or a partner (`firm.manage`,
+        else 403 `not_organiser`). A cancelled meeting is 409 `cancelled`. A change of title, time, zone, place or link raises
+        `sequence` and mails everyone a new `.ics`; a change of time asks everyone to answer again; people added are invited and
+        people taken off get `METHOD:CANCEL`. Reminders and attendees alone leave `sequence` as it was.
+      x-permission: meeting.write
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingBody"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarMeeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/calendar/meetings/{id}/cancel:
+    post:
+      tags:
+        - calendar
+      operationId: cancelCalendarMeeting
+      summary: Cancel a meeting (AF16)
+      description: |
+        Behind `firm.calendar`. Organiser or partner. The meeting stays with `status: cancelled` and a raised `sequence`; every attendee
+        is mailed `METHOD:CANCEL`. Cancelling again changes and sends nothing.
+      x-permission: meeting.write
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarMeeting"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/calendar/meetings/{id}/response:
+    post:
+      tags:
+        - calendar
+      operationId: answerCalendarMeeting
+      summary: The caller's own answer to an invitation (AF16)
+      description: |
+        Behind `firm.calendar`. `accepted`, `declined` or `tentative` (else 400); the caller must be invited (404 otherwise); a
+        cancelled meeting is 409 `cancelled`.
+      x-permission: job.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingResponseBody"
+      responses:
+        "200":
+          description: Answered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarMeeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/calendar/rsvp:
+    post:
+      tags:
+        - calendar
+      operationId: answerCalendarLink
+      summary: Record the answer of a one-click link (AF16)
+      description: |
+        Public: no token, the signed link is the proof (HMAC-SHA256 with a rotatable key, bound to one meeting, one invited account
+        and one answer, expiring a day after the meeting ends, single use). The firm's flag `firm.calendar` is checked for the firm in
+        the token (404 while off). 400 `link_invalid` (malformed, unknown key or wrong signature), 410 `link_expired`, 410
+        `link_superseded` (the meeting changed since, the newer invitation has newer links, or the person was taken off), 409
+        `link_used` (a replay changes nothing), 409 `meeting_cancelled`. Answers by e-mail (iTIP `REPLY`) are not read: that needs
+        the inbound mail of AF14.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the signed link token mailed to the invited person is the proof; it records one answer for one meeting'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RsvpBody"
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RsvpResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Problem"
+
 components:
   securitySchemes:
     bearer:
@@ -5486,3 +5757,212 @@ components:
           type: array
           items:
             type: string
+    MeetingBody:
+      type: object
+      required: [title, start, end]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          description: An IANA zone; Europe/Sofia when left out
+          example: Europe/Sofia
+        location:
+          type: string
+          maxLength: 200
+        videoUrl:
+          type: string
+          maxLength: 2000
+          description: An `https` URL without credentials
+        clientId:
+          type: string
+          format: uuid
+        attendees:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/MeetingAttendeeRef"
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: Minutes before the start
+    MeetingAttendeeRef:
+      type: object
+      required: [accountId, kind]
+      properties:
+        accountId:
+          type: string
+        kind:
+          type: string
+          enum: [member, contact]
+    MeetingResponseBody:
+      type: object
+      required: [response]
+      properties:
+        response:
+          type: string
+          enum: [accepted, declined, tentative]
+    RsvpBody:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 1024
+    RsvpResult:
+      type: object
+      required: [meetingId, response]
+      properties:
+        meetingId:
+          type: string
+          format: uuid
+        response:
+          type: string
+          enum: [accepted, declined, tentative]
+    MeetingAttendee:
+      type: object
+      required: [accountId, kind, response]
+      properties:
+        accountId:
+          type: string
+        kind:
+          type: string
+          enum: [member, contact]
+        response:
+          type: string
+          enum: [needs_action, accepted, declined, tentative]
+        respondedAt:
+          type: string
+          format: date-time
+    CalendarMeeting:
+      type: object
+      required: [id, organiserId, title, start, end, timeZone, reminders, status, sequence, version, attendees]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Also the UID of the invitation (`<id>@calendar.taxfiller`)
+        organiserId:
+          type: string
+        clientId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        location:
+          type: string
+        videoUrl:
+          type: string
+        reminders:
+          type: array
+          items:
+            type: integer
+        status:
+          type: string
+          enum: [scheduled, cancelled]
+        sequence:
+          type: integer
+          description: The invitation's SEQUENCE; rises when its time, zone, title, place or link change
+        version:
+          type: integer
+        attendees:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingAttendee"
+        myResponse:
+          type: string
+          enum: [needs_action, accepted, declined, tentative]
+    CalendarItem:
+      type: object
+      required: [layer, id, date]
+      properties:
+        layer:
+          type: string
+          enum: [meetings, deadlines, absences]
+        id:
+          type: string
+          description: The meeting, deadline or absence id
+        date:
+          type: string
+          format: date
+          description: The day it falls on (a meeting's day in its own zone; a deadline's due date; an absence's first day)
+        endDate:
+          type: string
+          format: date
+        start:
+          type: string
+          format: date-time
+          description: Meetings
+        end:
+          type: string
+          format: date-time
+          description: Meetings
+        timeZone:
+          type: string
+          description: Meetings
+        title:
+          type: string
+          description: Meetings and deadlines
+        status:
+          type: string
+          description: A meeting's (`scheduled`, `cancelled`) or a deadline's (`upcoming`, `met`, `missed`)
+        clientId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          description: Absences, the account that is away
+        organiserId:
+          type: string
+          description: Meetings
+        response:
+          type: string
+          description: Meetings, the viewer's own answer
+        hasVideo:
+          type: boolean
+          description: Meetings
+        ruleKey:
+          type: string
+          description: Deadlines
+    CalendarView:
+      type: object
+      required: [scope, from, to, layers, items]
+      properties:
+        scope:
+          type: string
+          enum: [firm, me]
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        layers:
+          type: array
+          items:
+            type: string
+            enum: [meetings, deadlines, absences]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarItem"

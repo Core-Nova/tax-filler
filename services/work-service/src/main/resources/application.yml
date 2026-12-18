@@ -26,7 +26,8 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
-    public-paths: /actuator/health/**,/actuator/info
+    # /v1/calendar/rsvp: the one-click answer link of a meeting invitation (AF16); its signed token is the proof
+    public-paths: /actuator/health/**,/actuator/info,/v1/calendar/rsvp
   work:
     nats-url: ${NATS_URL:nats://localhost:4222}
     # the durable consumers: identity member events, practice access and proposal events, work.create_from_template, work.create_task
@@ -45,6 +46,13 @@ taxfiller:
       '2026': EUR
     capacity:
       hours-per-day: ${WORK_CAPACITY_HOURS_PER_DAY:8}
+    # AF16 (flag firm.calendar): the firm calendar. rsvp-keys: `id:secret,id2:secret2` (at least 16 characters each; the first
+    # signs the one-click accept and decline links of invitations, all verify, so a key can be rotated); no key: no links.
+    # web-base: the web app the links in mail point to.
+    calendar:
+      rsvp-keys: ${WORK_CALENDAR_RSVP_KEYS:}
+      web-base: ${WORK_WEB_BASE:http://localhost:8082}
+      reminder-interval-ms: 60000
     automations:
       # fires automation runs that wait for their day (afterDays, repeatEveryDays)
       sweep-enabled: ${WORK_AUTOMATIONS_SWEEP_ENABLED:true}

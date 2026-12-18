@@ -22,6 +22,7 @@ import { authorityMessages } from './authorityMessages';
 import { crmMessages } from './crmMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
+import { firmCalendarMessages } from './firmCalendarMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { firmInboxMessages } from './firmInboxMessages';
 import { firmStoreMessages } from './firmStoreMessages';
@@ -282,6 +283,7 @@ export const messages = {
     ...recordMessages.bg,
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
+    ...firmCalendarMessages.bg,
     ...templateLibraryMessages.bg,
     ...firmInboxMessages.bg,
     ...firmStoreMessages.bg,
@@ -541,6 +543,7 @@ export const messages = {
     ...recordMessages.en,
     ...firmMessages.en,
     ...firmWorkMessages.en,
+    ...firmCalendarMessages.en,
     ...templateLibraryMessages.en,
     ...firmInboxMessages.en,
     ...firmStoreMessages.en,

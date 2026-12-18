@@ -234,6 +234,133 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/calendar:
+    get:
+      tags: [firm-records]
+      operationId: firmCalendar
+      summary: "The calendar of a range of days, layers merged (AF16, flag firm.calendar; 404 while off)"
+      x-permission: job.read
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: scope, in: query, schema: { type: string, enum: [firm, me] } }
+        - { name: layers, in: query, schema: { type: string, example: 'meetings,deadlines' } }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/calendar/meetings:
+    post:
+      tags: [firm-records]
+      operationId: firmCreateMeeting
+      summary: "Books a meeting and mails the invitations (AF16)"
+      x-permission: meeting.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmMeetingBody' }
+      responses:
+        '201':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/calendar/meetings/{id}:
+    get:
+      tags: [firm-records]
+      operationId: firmGetMeeting
+      summary: "One meeting (AF16)"
+      x-permission: job.read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: firmChangeMeeting
+      summary: "Changes a meeting; its organiser or a partner (AF16)"
+      x-permission: meeting.write
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmMeetingBody' }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/calendar/meetings/{id}/cancel:
+    post:
+      tags: [firm-records]
+      operationId: firmCancelMeeting
+      summary: "Cancels a meeting; its organiser or a partner (AF16)"
+      x-permission: meeting.write
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/calendar/meetings/{id}/response:
+    post:
+      tags: [firm-records]
+      operationId: firmAnswerMeeting
+      summary: "The caller's own answer to an invitation (AF16)"
+      x-permission: job.read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmMeetingResponse' }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/search:
     get:
       tags: [firm-screens]
@@ -3587,6 +3714,38 @@ components:
       required: [weeklyHours]
       properties:
         weeklyHours: { type: [number, 'null'], minimum: 0, maximum: 80, description: 'Null takes a member''s own hours away; the firm default needs a number' }
+    FirmMeetingBody:
+      type: object
+      additionalProperties: false
+      required: [title, start, end]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        timeZone: { type: string, maxLength: 64 }
+        location: { type: string, maxLength: 200 }
+        videoUrl: { type: string, maxLength: 2000, description: 'https only; the service validates it' }
+        clientId: { type: string, format: uuid }
+        attendees:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [accountId, kind]
+            properties:
+              accountId: { type: string }
+              kind: { type: string, enum: [member, contact] }
+        reminders:
+          type: array
+          maxItems: 5
+          items: { type: integer, minimum: 0, maximum: 10080 }
+    FirmMeetingResponse:
+      type: object
+      additionalProperties: false
+      required: [response]
+      properties:
+        response: { type: string, enum: [accepted, declined, tentative] }
     FirmHandBack:
       type: object
       required: [summary, partial]

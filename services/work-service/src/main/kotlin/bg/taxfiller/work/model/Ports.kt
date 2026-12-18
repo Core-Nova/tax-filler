@@ -55,6 +55,9 @@ fun interface FeatureFlags {
          * client" kept by the arrivals, and the portal's request list. Off, requests work as before (by hand).
          */
         const val DOCUMENT_REQUESTS = "firm.document_requests"
+
+        /** The firm calendar (AF16): meetings with invitations and reminders, and the merged calendar view; off, its routes answer 404 and nothing is sent. */
+        const val CALENDAR = "firm.calendar"
     }
 }
 

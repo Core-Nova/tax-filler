@@ -3893,6 +3893,45 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/calendar/rsvp:
+    post:
+      tags: [cases]
+      operationId: answerMeetingLink
+      summary: Record the answer of a meeting invitation's one-click link (AF16, public)
+      description: |
+        The web page `/calendar/respond?token=...` sends the signed token from the mailed link in this body. No session, no
+        CSRF token, rate limited per address (30 per 5 minutes, 429 `rate_limited` with `Retry-After`). Relayed to work-service
+        `POST /v1/calendar/rsvp`: 400 `link_invalid`, 404 (flag `firm.calendar` off for the token's firm), 409 `link_used` or
+        `meeting_cancelled`, 410 `link_expired` or `link_superseded`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: relays to work-service, where the signed link token mailed to the invited person is the proof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 1024 }
+      responses:
+        '200':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meetingId, response]
+                properties:
+                  meetingId: { type: string, format: uuid }
+                  response: { type: string, enum: [accepted, declined, tentative] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /api/v1/approval-links/open:
     post:
       tags: [cases]

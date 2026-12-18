@@ -35,6 +35,8 @@ const NO_CSRF: Record<string, string> = {
   'POST /api/v1/auth/password-reset/requests': 'anonymous: the same answer for every address',
   'POST /api/v1/auth/password-reset/confirm': 'anonymous: the one-time reset token is the proof',
   'POST /api/v1/estimate': 'anonymous estimate: no session, nothing stored',
+  'POST /api/v1/calendar/rsvp':
+    'anonymous: the signed link token of a meeting invitation is the proof',
 };
 
 const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

@@ -71,6 +71,35 @@ in a template or in `reason`.
 | `client_approval_request` | `link`, `date` | identity-service, `POST /v1/workspaces/{id}/clients/{taxpayerId}/approval-links` (AC07, flag `accountant.client_approval_link`): to the managed client's contact address, link to `<web app>/approve/<token>` (7 days, single use, bound to one version of the return, a newer link revokes it), `date` the last day it works; `recipient.userId` is the managed taxpayer's id (no account); `reason` `approval_link.sent`; category `transactional`; no amounts, name or return content |
 | `approval_code` | `code` | identity-service, `POST /v1/approval-links/code` (AC07): the 6-digit code the link page asks for, to the same address; valid 10 minutes, at most one a minute and five per link; `recipient.userId` the managed taxpayer's id; `reason` `approval_link.code`; category `security` |
 
+## Attachments and meeting invitations (AF16)
+
+The mail request inside notification-service has `attachments` (additive, default none): `filename`, `contentType` and
+`content` as text, attached as they are. Only notification-service itself sets it (the meeting invitation below); the
+command `notify.email.requested` of other services does not offer it. Nothing personal or tax related goes in an attachment.
+
+The command `notify.calendar_invite.requested` (stream NOTIFY, schema in `contracts/asyncapi/events.yaml`) is sent by
+work-service (flag `firm.calendar`) for each person of a meeting: `method` `REQUEST` (invitation or update) or `CANCEL`.
+notification-service (flag `firm.notifications`, durable `notification-calendar-invite`) looks the address up in identity
+at send time (never stored, never in the command), uses the template `meeting_invite` or `meeting_cancelled` in the
+language of the person's preferences and attaches `invite.ics` (`text/calendar; method=REQUEST|CANCEL; charset=UTF-8`).
+The iCalendar object follows RFC 5545: `UID` `<meetingId>@calendar.taxfiller`, `SEQUENCE` (raised by work-service on a
+change of title, time, zone, place or link), `DTSTART;TZID=Europe/Sofia` with a generated `VTIMEZONE`, `ORGANIZER`,
+`ATTENDEE;RSVP=TRUE` with `PARTSTAT`, `VALARM` per reminder, lines folded at 75 octets and text escaped.
+Idempotent by `messageId` (`mi-` and 32 hex characters of a digest of meeting, person, version and method).
+
+| `template` | Params | Used by |
+| --- | --- | --- |
+| `meeting_invite` | `date`, `link`, `accept_link`, `decline_link` | notification-service, from `notify.calendar_invite.requested` (`REQUEST`); `date` the start in the meeting's zone; `accept_link` and `decline_link` the one-click answer links (signed, single use, valid until a day after the meeting; the page asks nothing and posts the token to work-service); `reason` `calendar.invited`; category `transactional` |
+| `meeting_cancelled` | `date`, `link` | the same (`CANCEL`); `reason` `calendar.cancelled` |
+
+The title of a meeting is sealed in work-service. It travels only in this command (24 hours of stream retention) so the
+mail can show it; it is never logged and never in an event. Answers by e-mail (an iTIP `REPLY` from the mail client) are
+not read: that needs the inbound mail of AF14. Until then a calendar program's Accept button does not update the meeting;
+the links in the mail do.
+
+Reminders are not mail of their own: work-service sends `notify.requested` with the keys `work.meeting.reminder` (members)
+and `work.meeting.reminder_contact` (portal contacts), refs `meetingId` only.
+
 ## Outcomes
 
 | Case | Result | Message log status |

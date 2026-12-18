@@ -250,6 +250,15 @@ the token in memory until 30 s before it expires and replaces it once after a 40
 
 Tests: `RecipientDirectoryTest` (HTTP, token, wiring), `RecipientDeliveryTest` (notice and digest while identity is away).
 
+## Meeting invitations (AF16)
+
+`notify.calendar_invite.requested` (from work-service, flag `firm.calendar` there and `firm.notifications` here; durable
+`notification-calendar-invite`) makes one mail per person: template `meeting_invite` or `meeting_cancelled`, locale from the
+person's preferences, address from identity at send time, and an attachment `invite.ics` built by `IcsWriter` (RFC 5545:
+UID, SEQUENCE, VTIMEZONE for Europe/Sofia, ORGANIZER, ATTENDEE with RSVP, VALARM, folded and escaped lines). The mail request
+model got `attachments` (additive). The reminders of meetings use the catalogue keys `work.meeting.reminder` and
+`work.meeting.reminder_contact`. Details: `contracts/events/notify.md`.
+
 ## Preferences per person (AF20)
 
 The firm routes (`firm-defaults`, `controls/...`) are behind `firm.notifications` (404 while it is off for the firm); a person's own
