@@ -8,6 +8,7 @@ resources:
   - certificate.yaml
   - quota.yaml
   - limitrange.yaml
+  - mail-sandbox-check.yaml
 labels:
   - pairs: { taxfiller.io/env: staging }
 replicas:

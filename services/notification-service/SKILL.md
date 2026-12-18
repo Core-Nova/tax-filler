@@ -361,6 +361,10 @@ enabled)`; an absent row is on. Security and transactional answer 400 `setting_l
   and carries no unsubscribe header yet.
 - No client screen and no link in the template footer yet.
 
+## E-mail in production (U14)
+
+Sending subdomain, SPF, DKIM, DMARC ramp, bounce handling and the owner's checklist are in [docs/operations/email-production.md](../../docs/operations/email-production.md); the weekly staging check is `scripts/mail-sandbox-check.mjs` (suspended CronJob, staging overlay only). The check needs a staging-only trigger for a synthetic message that does not exist yet.
+
 ## Triggers
 
 | Event                                                                                                                             | Message                                               | Channel                 |

@@ -122,3 +122,15 @@ test('an audit-only policy stays Audit in every namespace, enforced ones include
   assert.match(copies[0], /taxfiller-prod-data/);
   assert.doesNotMatch(copies[0], /Deny|-enforce|@@/);
 });
+
+test('U14: only staging carries the mail sandbox CronJob, and it is suspended', async () => {
+  const { ENVS, files, mailCheckYaml } = await import('./k8s-gen-overlays.mjs');
+  assert.ok(files('staging', ENVS.staging)['apps/mail-sandbox-check.yaml']);
+  for (const n of ['dev', 'prod']) {
+    assert.equal(files(n, ENVS[n])['apps/mail-sandbox-check.yaml'], undefined);
+  }
+  const y = mailCheckYaml('taxfiller-staging');
+  assert.match(y, /suspend: true/);
+  assert.match(y, /concurrencyPolicy: Forbid/);
+  assert.doesNotMatch(y, /value: /); // no literal values: every setting comes from the optional Secret
+});

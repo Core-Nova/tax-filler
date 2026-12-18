@@ -142,6 +142,7 @@ export const ENVS = {
     psa: { enforce: 'restricted', warn: 'restricted', audit: 'restricted' },
     policyMode: 'Enforce',
     quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
+    mailCheck: true, // U14: suspended weekly CronJob, staging only
   },
   prod: {
     // taxfiller.localhost is still served by overlays/local-vm; prod takes it over when that is retired.
@@ -539,8 +540,73 @@ spec:
     )
     .join('---\n');
 
+const MAIL_CHECK_FILE = 'mail-sandbox-check.yaml';
+
+/**
+ * U14: weekly sandbox check of the e-mail path (scripts/mail-sandbox-check.mjs, docs/operations/email-production.md
+ * section 8). Suspended until the owner has created the Secret `mail-check-credentials` and runs
+ * `kubectl -n taxfiller-staging patch cronjob mail-sandbox-check -p '{"spec":{"suspend":false}}'`.
+ * The image is built from scripts/mail-sandbox-check/Dockerfile; the secret is optional so the manifest applies without it.
+ */
+export function mailCheckYaml(app) {
+  const secret = (key) =>
+    `{ secretKeyRef: { name: mail-check-credentials, key: ${key}, optional: true } }`;
+  return `apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mail-sandbox-check
+  namespace: ${app}
+  labels: { app: mail-sandbox-check }
+spec:
+  schedule: '17 5 * * 1' # Mondays 05:17 UTC
+  timeZone: Etc/UTC
+  suspend: true # the owner sets the secrets, then unsuspends (runbook section 8)
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: { app: mail-sandbox-check }
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: mail-sandbox-check
+              image: localhost:5000/taxfiller/mail-sandbox-check:dev
+              imagePullPolicy: Always
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                - { name: MAIL_CHECK_TRIGGER_URL, valueFrom: ${secret('MAIL_CHECK_TRIGGER_URL')} }
+                - { name: MAIL_CHECK_TRIGGER_TOKEN, valueFrom: ${secret('MAIL_CHECK_TRIGGER_TOKEN')} }
+                - { name: MAIL_CHECK_INBOX_URL, valueFrom: ${secret('MAIL_CHECK_INBOX_URL')} }
+                - { name: MAIL_CHECK_INBOX_TOKEN, valueFrom: ${secret('MAIL_CHECK_INBOX_TOKEN')} }
+                - { name: MAIL_CHECK_RECIPIENT, valueFrom: ${secret('MAIL_CHECK_RECIPIENT')} }
+                - { name: MAIL_CHECK_FROM_DOMAIN, valueFrom: ${secret('MAIL_CHECK_FROM_DOMAIN')} }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { cpu: 100m, memory: 64Mi }
+`;
+}
+
 function appsKustomization(env, app, data) {
-  const extra = env.ha ? ['pdb.yaml', 'hpa.yaml'] : [];
+  const extra = [
+    ...(env.ha ? ['pdb.yaml', 'hpa.yaml'] : []),
+    ...(env.mailCheck ? [MAIL_CHECK_FILE] : []),
+  ];
   const files = ['namespace.yaml', 'certificate.yaml', 'quota.yaml', 'limitrange.yaml', ...extra];
   const waves = names.map((n) => annotate('Deployment', n, DEPLOYMENTS[n])).join('');
   const priority = smPatch('Deployment', {
@@ -699,6 +765,9 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
     'nats-secrets.env.example': secretsExample(natsUsers(loadCatalogue(root))),
     'apps/kustomization.yaml': appsKustomization(e, app, data),
     'apps/kong.yml': `# Generated from base/apps/kong/kong.yml for ${name}. Do not edit.\n${kong}`,
+    ...(env.mailCheck
+      ? { [`apps/${MAIL_CHECK_FILE}`]: `${header(name)}${mailCheckYaml(app)}` }
+      : {}),
     'apps/namespace.yaml': namespaceYaml(app, e, 'apps'),
     'apps/certificate.yaml': certificateYaml(e),
     'apps/quota.yaml': quotaYaml(env.quota),
