@@ -78,3 +78,6 @@ gradle.lockfile
 # backup and restore rehearsal output (dumps, object mirrors, role hashes): never commit
 /backups/
 packages/e2e/rollout-results/
+
+# review reports written by /review (RA04): local only
+/docs/reviews/

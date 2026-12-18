@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taxfiller.local/schemas/review-report.schema.json",
+  "title": "Review report (RA05)",
+  "description": "One merged report of /review: a summary and findings by severity. No personal data in any string (checked by scripts/review-report.test.mjs).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["folder", "date", "summary", "findings"],
+  "properties": {
+    "folder": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Folder reviewed, repository-relative, with /"
+    },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "counts", "agents"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["blocker", "critical", "major", "minor", "info"],
+          "properties": {
+            "blocker": { "type": "integer", "minimum": 0 },
+            "critical": { "type": "integer", "minimum": 0 },
+            "major": { "type": "integer", "minimum": 0 },
+            "minor": { "type": "integer", "minimum": 0 },
+            "info": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "file", "line", "ruleId", "message", "suggestedFix", "agent"],
+      "properties": {
+        "severity": { "enum": ["blocker", "critical", "major", "minor", "info"] },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repository-relative path with /"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "1-based; 0 when the finding concerns the whole file"
+        },
+        "ruleId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Tool rule (detekt:LongMethod, ruff:PLR0913, eslint:max-depth, shellcheck:SC2086, test-quality:fixture) or a project rule (CG-layers, NN-money-decimal)"
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "suggestedFix": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the agent that raised it"
+        },
+        "escalatedFrom": {
+          "type": "string",
+          "description": "Agent whose finding this one refines (RA06)"
+        }
+      }
+    }
+  }
+}

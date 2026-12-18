@@ -16,6 +16,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Service configuration schema](engineering/configuration.md): every service's environment variables, checked against application.yml and the deployment (F02)
 - [Tracing](engineering/tracing.md): OpenTelemetry traces of the services and the BFF, off unless an OTLP endpoint is set; local collector and Jaeger (compose profile `tracing`); what a span may carry (C20)
 - [Coding excellence](engineering/coding-excellence.md): shared rules, rules per service type and per language, each marked in force or planned (CE01)
+- [Review agents](engineering/review-agents.md): roster of review agents with folders, models, tools and skills, how `/review` picks them, escalation to Sonnet, the report format ([JSON Schema](engineering/review-report.schema.json)), cost (RA01, RA05)
 - [Service types](engineering/service-types.yaml): the type of every app, service, lib and package: REST service, gateway, BFF, rules engine, worker, client app, library, scripts; `pnpm docs:check` refuses a folder with no type (CE02)
 - [Adding a country](engineering/adding-a-country.md): adapter module, pack, services' configuration, scanner worker, flag (CY22)
 - [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
