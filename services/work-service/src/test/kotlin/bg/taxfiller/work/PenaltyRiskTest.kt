@@ -15,13 +15,17 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
 
 /** The risk score (AF42): the formula, the pack's fine on generated deadlines, `sort=risk` and the flag. */
 class PenaltyRiskTest : WorkTestBase() {
     @Autowired lateinit var rulePacks: FakeDeadlineSource
 
-    private val today: LocalDate = LocalDate.now()
+    @Autowired lateinit var clock: Clock
+
+    /** The day the service counts from: its clock is UTC, so the host zone (Europe/Sofia) differs for two hours at night. */
+    private val today: LocalDate get() = LocalDate.now(clock)
 
     @Test
     fun `the score is the fine upper bound over the days left plus one, zero when met or without an amount`() {

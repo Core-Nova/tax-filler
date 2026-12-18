@@ -25,6 +25,9 @@ import java.util.UUID
 class ProposalFlowTest : PracticeTestBase() {
     @Autowired lateinit var sweep: ProposalSweepService
 
+    /** Validity is checked against the service clock (UTC), not the host zone: a day before it lapses in both zones. */
+    @Autowired lateinit var clock: java.time.Clock
+
     private val sofia = ZoneId.of("Europe/Sofia")
 
     private inner class Setup {
@@ -189,13 +192,14 @@ class ProposalFlowTest : PracticeTestBase() {
     @Test
     fun `a lapsed validity refuses the acceptance and the sweep expires the proposal`() {
         val s = Setup()
-        val past = draft(s, LocalDate.now().minusDays(1))
+        val yesterday = LocalDate.now(clock).minusDays(1)
+        val past = draft(s, yesterday)
         past.body!!["errors"][0]["code"].asText() shouldBe "in_past"
         val proposal = s.sent()
         inFirm(s.firm) {
             jdbc
                 .sql("update proposal set data = jsonb_set(data, '{validUntil}', to_jsonb(?::text)) where id = ?")
-                .params(LocalDate.now().minusDays(1).toString(), UUID.fromString(proposal.id))
+                .params(yesterday.toString(), UUID.fromString(proposal.id))
                 .update()
         }
         accept(s, proposal.id, proposal.body!!["data"]["contentHash"].asText()).code shouldBe "proposal_expired"
