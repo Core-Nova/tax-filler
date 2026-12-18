@@ -5892,39 +5892,6 @@ components:
                 total: { type: integer }
             - { type: 'null' }
         missingCount: { type: integer, minimum: 0 }
-        returns:
-          type: array
-          description: >-
-            The person's own returns (corrections excluded), one entry per case, in the order filing-service lists them.
-            `status` is the case status; `reason` says why the return is in it, as a stable code the client turns into a
-            sentence (G16). Codes for the latest return use what Home already read (open questions, missing documents
-            or details); other returns are described by their status alone. No amounts and no text.
-          items:
-            type: object
-            required: [caseId, status, reason]
-            properties:
-              caseId: { type: string, format: uuid }
-              status: { type: string, enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filed, abandoned] }
-              reason:
-                type: object
-                required: [code]
-                properties:
-                  code:
-                    type: string
-                    enum:
-                      - questions_open
-                      - documents_missing
-                      - details_missing
-                      - ready_to_review
-                      - in_progress
-                      - sent_back
-                      - review_pending
-                      - prepared_waiting
-                      - awaiting_approval
-                      - approved_to_file
-                      - filed
-                      - abandoned
-                  count: { type: integer, minimum: 1, description: 'How many documents or details are missing (`documents_missing`, `details_missing`)' }
         next:
           type: object
           required: [screen]

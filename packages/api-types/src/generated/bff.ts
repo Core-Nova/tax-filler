@@ -4187,19 +4187,6 @@ export interface components {
                 total: number;
             } | null;
             missingCount: number;
-            /** @description The person's own returns (corrections excluded), one entry per case, in the order filing-service lists them. `status` is the case status; `reason` says why the return is in it, as a stable code the client turns into a sentence (G16). Codes for the latest return use what Home already read (open questions, missing documents or details); other returns are described by their status alone. No amounts and no text. */
-            returns?: {
-                /** Format: uuid */
-                caseId: string;
-                /** @enum {string} */
-                status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "filed" | "abandoned";
-                reason: {
-                    /** @enum {string} */
-                    code: "questions_open" | "documents_missing" | "details_missing" | "ready_to_review" | "in_progress" | "sent_back" | "review_pending" | "prepared_waiting" | "awaiting_approval" | "approved_to_file" | "filed" | "abandoned";
-                    /** @description How many documents or details are missing (`documents_missing`, `details_missing`) */
-                    count?: number;
-                };
-            }[];
             next: {
                 /** @enum {string} */
                 screen: "interview" | "documents" | "details" | "review" | "prepared";
