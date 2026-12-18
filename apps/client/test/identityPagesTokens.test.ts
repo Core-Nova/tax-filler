@@ -55,14 +55,13 @@ describe('identity-service pages follow the client tokens', () => {
     });
 
     it(`${scheme} text pairs reach WCAG AA`, () => {
-      const v = (n: string) => vars[n]!;
-      expect(contrast(v('ink'), v('surface'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v('ink'), v('bg'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v('slate'), v('surface'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v('brand'), v('surface'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v('on-brand'), v('brand'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v('on-brand'), v('brand-pressed'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v('outline'), v('surface'))).toBeGreaterThanOrEqual(3);
+      expect(contrast(vars['ink']!, vars['surface']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars['ink']!, vars['bg']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars['slate']!, vars['surface']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars['brand']!, vars['surface']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars['on-brand']!, vars['brand']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars['on-brand']!, vars['brand-pressed']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars['outline']!, vars['surface']!)).toBeGreaterThanOrEqual(3);
     });
   }
 

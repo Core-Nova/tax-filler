@@ -74,6 +74,7 @@ describe('next question after an answer', () => {
     await screen.findByText('Q2');
     // let the sign-in settle and the load effect run
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(1));
+    // test-quality: allow-sleep proving that no late request or loading frame comes needs a short quiet window
     await new Promise((r) => setTimeout(r, 50));
     expect(seen).not.toContain('loading');
     expect(stepCalls).toEqual([]);
