@@ -100,7 +100,11 @@ class AdminApiTest : IdentityTestBase() {
         val (id, email) = createUser()
         jdbc.sql("update app_user set status = 'deletion_requested' where id = ?").param(id).update()
         search(support, Role.ADMIN, email).andExpect { jsonPath("$.users[0].status") { value("deletion_requested") } }
-        jdbc.sql("update app_user set status = 'active', locked_until = now() + interval '10 minutes' where id = ?").param(id).update()
+        // the lock is measured against the shared test clock, which other test classes move: not against the database's now()
+        jdbc
+            .sql("update app_user set status = 'active', locked_until = ? where id = ?")
+            .params(java.sql.Timestamp.from(clock.instant().plusSeconds(600)), id)
+            .update()
         search(support, Role.ADMIN, email).andExpect { jsonPath("$.users[0].status") { value("locked") } }
     }
 
@@ -208,7 +212,10 @@ class AdminApiTest : IdentityTestBase() {
     fun `unlock also clears the automatic lock after failed sign-ins`() {
         val (support, _) = createUser(Role.SUPPORT)
         val (target, email) = createUser()
-        jdbc.sql("update app_user set failed_logins = 5, locked_until = now() + interval '15 minutes' where id = ?").param(target).update()
+        jdbc
+            .sql("update app_user set failed_logins = 5, locked_until = ? where id = ?")
+            .params(java.sql.Timestamp.from(clock.instant().plusSeconds(900)), target)
+            .update()
         search(support, Role.SUPPORT, email).andExpect { jsonPath("$.users[0].status") { value("locked") } }
         act("/v1/admin/users/$target/unlock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
         search(support, Role.SUPPORT, email).andExpect { jsonPath("$.users[0].status") { value("active") } }

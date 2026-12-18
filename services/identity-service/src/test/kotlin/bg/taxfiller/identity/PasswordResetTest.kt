@@ -258,7 +258,10 @@ class PasswordResetTest : IdentityTestBase() {
         repeat(LoginAttemptListener.MAX_FAILURES) {
             jdbc.sql("update app_user set failed_logins = failed_logins + 1 where id = ?").param(id).update()
         }
-        jdbc.sql("update app_user set locked_until = now() + interval '15 minutes' where id = ?").param(id).update()
+        jdbc
+            .sql("update app_user set locked_until = ? where id = ?")
+            .params(java.sql.Timestamp.from(clock.instant().plusSeconds(900)), id)
+            .update()
         requestReset(email)
 
         confirm(resets.tokenFor(email)).andExpect { status { isNoContent() } }

@@ -124,7 +124,10 @@ class ContactPointsTest : IdentityTestBase() {
     @Test
     fun `failed sign-ins by someone else do not cut an account off from its notices`() {
         val (id, email) = createUser()
-        jdbc.sql("update app_user set locked_until = now() + interval '10 minutes' where id = ?").param(id).update()
+        jdbc
+            .sql("update app_user set locked_until = ? where id = ?")
+            .params(java.sql.Timestamp.from(clock.instant().plusSeconds(600)), id)
+            .update()
         body(lookup(id)) shouldContain email
     }
 
