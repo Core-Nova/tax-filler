@@ -4,6 +4,10 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## Unreleased
+
+- Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
+
 ## 2026.0.23
 
 - `deadlines.yaml` (AF42): every deadline now names a penalty entry. New entries `advance_tax_late` and `no_activity_declaration_late`; `annual_return_sole_trader` uses `annual_return_late` (ЗДДФЛ чл. 80), `advance_tax_quarterly` uses `advance_tax_late`. New optional `interest` on a penalty: the late-payment interest basis (ДОПК чл. 175). `vat_return_late` has the range of ЗДДС чл. 179, ал. 1 (500 to 10 000 лв, converted to 255.65 to 5 112.92 EUR with `convertedFrom`). Source: the 2015 text of the article as quoted at https://trudipravo.bg/izbrani-statii/novite-administrativnonakazatelni-razporedbi-na-zdds-2015/ (secondary, not the act in force). No amount was found for КСО чл. 355, ЗКПО чл. 261 and Закон за счетоводството чл. 74 (searches of lex.bg-indexed pages and minfin.bg returned no text of the fine); they stay empty and `verify: true`. Every penalty stays `verify: true`. No question, number, form row or golden result changed.
