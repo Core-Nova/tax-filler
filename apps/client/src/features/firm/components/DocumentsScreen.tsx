@@ -2,7 +2,9 @@ import { shrinkForUpload } from '../../../documents/downscale';
 import type { RecordEnvelope } from '@taxfiller/api-types';
 import { type ComponentProps, type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -121,7 +123,10 @@ function UploadBox({
         <Text testID="upload-working">{copyOf('firm.doc.working', { name: state.name })}</Text>
       ) : null}
       {state.kind === 'done' ? (
-        <Text testID="upload-done">{copyOf('firm.doc.done', { name: state.name })}</Text>
+        <>
+          <Text testID="upload-done">{copyOf('firm.doc.done', { name: state.name })}</Text>
+          <Announcement message={copyOf('firm.doc.done', { name: state.name })} />
+        </>
       ) : null}
       {state.kind === 'refused' ? (
         <Text testID="upload-refused" color={colors.error} accessibilityRole="alert">
@@ -393,11 +398,12 @@ function FileRowExtra({
     <View style={{ gap: space.sm }}>
       <FileRowTools record={record} ctx={ctx} bin={bin || fileRow(record).inBin} />
       {!bin && !fileRow(record).inBin && record.status.key !== 'booked' ? (
-        <ChipButton
+        <DangerAction
+          compact
           testID={`file-bin-${record.id}`}
           label={copyOf('firm.doc.toBin')}
           disabled={ctx.busy}
-          onPress={() => void ctx.writes.remove(record)}
+          onConfirm={() => void ctx.writes.remove(record)}
         />
       ) : null}
     </View>

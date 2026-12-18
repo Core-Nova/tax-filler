@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -126,41 +127,20 @@ export function CreditBox({
 }) {
   const copyOf = useCopy();
   const action = record.actions.find((a) => a.key === 'credit');
-  const [reason, setReason] = useState('');
-  const [shown, setShown] = useState(false);
-  const [open, setOpen] = useState(false);
   if (!action) return null;
   return (
     <View style={{ gap: space.sm }} testID={`credit-${record.id}`}>
-      <ChipButton
+      <DangerAction
+        compact
         testID={`credit-toggle-${record.id}`}
+        confirmTestID={`credit-confirm-${record.id}`}
         label={action.label ?? copyOf('firm.bill.credit')}
-        selected={open}
-        onPress={() => setOpen((o) => !o)}
+        confirmLabel={copyOf('firm.bill.creditConfirm')}
+        reasonRequired
+        reasonLabel={copyOf('firm.bill.creditReason')}
+        busy={ctx.busy}
+        onConfirm={(reason) => void ctx.writes.move(record, action, { reason })}
       />
-      {open ? (
-        <>
-          <Field
-            testID={`credit-reason-${record.id}`}
-            label={copyOf('firm.bill.creditReason')}
-            value={reason}
-            onChangeText={setReason}
-            {...(shown && reason.trim() === ''
-              ? { error: copyOf('firm.bill.creditReasonMissing') }
-              : {})}
-          />
-          <PrimaryButton
-            testID={`credit-confirm-${record.id}`}
-            label={copyOf('firm.bill.creditConfirm')}
-            loading={ctx.busy}
-            onPress={() => {
-              setShown(true);
-              if (reason.trim() === '') return;
-              void ctx.writes.move(record, action, { reason: reason.trim().slice(0, 500) });
-            }}
-          />
-        </>
-      ) : null}
     </View>
   );
 }

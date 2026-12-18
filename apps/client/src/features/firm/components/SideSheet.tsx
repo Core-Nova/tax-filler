@@ -74,6 +74,11 @@ function useFocusReturn() {
  * The right side sheet over the wide frame's main area (AF45): title, Close, tabs and a scrolling body. Esc and Close
  * shut it, focus goes to Close on open (and again when `focusKey` changes) and back to the opener on close. It is not
  * modal: the list behind stays usable. Not used on a phone, where the same tabs are a full screen.
+ *
+ * Why no focus trap (AF47): it is a `complementary` landmark, not a dialog. The person works the list and the record side
+ * by side (open the next row, copy a value), so Tab must be able to leave it and `aria-modal` must not hide the list from
+ * screen readers. What a dialog needs is kept: Esc closes, focus moves in on open (and when the record changes), and goes
+ * back to the element that opened it. Modal pieces (palette, help, shortcuts, drawers) do trap.
  */
 export function SideSheet({
   testID,

@@ -4,6 +4,7 @@ import { usePlatform } from '../../../platform';
 import { useFlag } from '../../flags/useFlag';
 import { type EnableResult, enablePush } from '../../push/pushRegistration';
 import { ScrollView, View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -249,11 +250,12 @@ function Devices() {
           <Text variant="caption" color={colors.textSecondary}>
             {copyOf('firm.notif.lastSeen', { at: momentText(d.lastSeenAt) })}
           </Text>
-          <ChipButton
+          <DangerAction
+            compact
             testID={`device-remove-${d.id}`}
             label={copyOf('firm.notif.removeDevice')}
             disabled={calls.busy}
-            onPress={() => void calls.run(() => api.removeDevice(d.id))}
+            onConfirm={() => void calls.run(() => api.removeDevice(d.id))}
           />
         </View>
       ))}

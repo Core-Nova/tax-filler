@@ -34,7 +34,7 @@ function TemplateCard({
   manage: boolean;
   busy: boolean;
   onEdit: (record: RecordEnvelope) => void;
-  onMove: (record: RecordEnvelope, action: RecordAction) => void;
+  onMove: (record: RecordEnvelope, action: RecordAction, input?: Record<string, string>) => void;
 }) {
   const copyOf = useCopy();
   const colors = useColors();

@@ -1,6 +1,7 @@
 import type { FirmScreen, RecordEnvelope } from '@taxfiller/api-types';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -210,11 +211,12 @@ function FactsCard({
         <View key={fact.id} testID={`fact-${fact.id}`} style={{ gap: space.xs }}>
           <Text>{String((fact.data as { text?: string }).text ?? '')}</Text>
           {fact.actions.some((a) => a.kind === 'delete') ? (
-            <ChipButton
+            <DangerAction
+              compact
               testID={`fact-unpin-${fact.id}`}
               label={copyOf('firm.file.unpin')}
               disabled={calls.busy}
-              onPress={() => void writes.remove(fact)}
+              onConfirm={() => void writes.remove(fact)}
             />
           ) : null}
         </View>
@@ -275,11 +277,12 @@ function ContactRoles({
             color={colors.textSecondary}
           >{`${copyOf(`firm.file.role.${r.role}`)} · ${r.entityId ? entityName(r.entityId) : copyOf('firm.file.wholeGroup')}`}</Text>
           {roles.length > 1 ? (
-            <ChipButton
+            <DangerAction
+              compact
               testID={`role-remove-${contact.id}-${i}`}
               label={copyOf('firm.file.roleRemove')}
               disabled={busy}
-              onPress={() => onSave(contact, withoutRole(roles, i))}
+              onConfirm={() => onSave(contact, withoutRole(roles, i))}
             />
           ) : null}
         </View>

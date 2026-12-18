@@ -8,6 +8,7 @@ import {
 } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
+import { MainLandmark, SkipToMain } from '../../../components/SkipToMain';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useAuth, useColors } from '../../../providers';
@@ -127,12 +128,15 @@ function FirmBody() {
     );
   }
   return (
-    <SearchHost>
-      <View style={{ flex: 1 }}>
-        <RunningTimerBar />
-        {tabs}
-      </View>
-    </SearchHost>
+    <View style={{ flex: 1 }}>
+      <SkipToMain />
+      <SearchHost>
+        <View style={{ flex: 1 }}>
+          <RunningTimerBar />
+          <MainLandmark>{tabs}</MainLandmark>
+        </View>
+      </SearchHost>
+    </View>
   );
 }
 

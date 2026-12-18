@@ -2,6 +2,7 @@ import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ChipButton } from '../../firm/components/FirmParts';
@@ -121,9 +122,12 @@ export function NotificationSettingsView({
             onPress={() => settings.dirty && void settings.save()}
           />
           {settings.saved === 'done' ? (
-            <Text color={colors.success} aria-live="polite" testID="notif-saved">
-              {t('notif.saved')}
-            </Text>
+            <>
+              <Text color={colors.success} testID="notif-saved">
+                {t('notif.saved')}
+              </Text>
+              <Announcement message={t('notif.saved')} />
+            </>
           ) : null}
           {settings.saved === 'invalid' ? (
             <Text color={colors.error} accessibilityRole="alert" testID="notif-save-invalid">

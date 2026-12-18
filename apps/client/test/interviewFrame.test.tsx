@@ -100,7 +100,8 @@ describe('side panel', () => {
     const out = html(<SidePanel estimate={estimate} currency="EUR" loaded help="Because." />);
     expect(out.indexOf('estimate-banner')).toBeGreaterThan(-1);
     expect(out.indexOf('estimate-banner')).toBeLessThan(out.indexOf('panel-help'));
-    expect(out).not.toContain('aria-live');
+    // the app-wide announcer (AF47) is the one live region Providers adds after the page
+    expect(out.replace(/<div[^>]*data-testid="announcer".*$/, '')).not.toContain('aria-live');
     expect(out).toContain('role="complementary"');
     expect(out).toContain('Because.');
   });

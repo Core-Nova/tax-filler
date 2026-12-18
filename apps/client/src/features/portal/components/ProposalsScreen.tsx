@@ -191,7 +191,7 @@ export function ProposalScreen({ id }: { id: string }) {
       ) : null}
       {proposal && row ? (
         <View style={{ gap: space.lg }}>
-          <Text variant="title" accessibilityRole="header">
+          <Text variant="title" accessibilityRole="header" aria-level={2}>
             {row.title}
           </Text>
           <Text variant="label" testID="proposal-status">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { ApiError } from '../../../api/client';
 import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
@@ -197,9 +198,14 @@ function ErasurePanel({
         />
       ) : null}
       {done ? (
-        <Text testID={`ret-done-${entityId}`} color={colors.success}>
-          {copyOf('firm.ret.done', { n: String(done.files), date: done.at.slice(0, 10) })}
-        </Text>
+        <>
+          <Text testID={`ret-done-${entityId}`} color={colors.success}>
+            {copyOf('firm.ret.done', { n: String(done.files), date: done.at.slice(0, 10) })}
+          </Text>
+          <Announcement
+            message={copyOf('firm.ret.done', { n: String(done.files), date: done.at.slice(0, 10) })}
+          />
+        </>
       ) : null}
       {problem ? (
         <Text testID={`ret-run-problem-${entityId}`} color={colors.error} accessibilityRole="alert">

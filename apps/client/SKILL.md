@@ -1024,3 +1024,66 @@ Not changed, for the owner:
   taxpayer list stays closed. Palette entries for pages with a G-letter show `G T` and so on (`PaletteEntry.hint`)
   on the web only; on a phone the same palette shows no hints. Text: `firm.shortcuts.*` in `i18n/paletteMessages.ts`.
   Tests: `test/firmShortcuts.test.tsx`.
+
+## Accessibility baseline for the firm and the portal (AF47)
+
+What every firm and portal page promises, on the web and on a phone; the rules are tested in `test/a11yFirmPortal.test.tsx`
+(jsdom) and `test/contrast.test.ts`, and checked with axe in `packages/e2e/tests/firm/accessibility-baseline.spec.ts`.
+
+- **Dialogs and sheets.** Modal ones close on Esc and give focus back to the element that opened them: the help sheet, the
+  stage drawer, the capture sheet and the shortcuts list are react-native-web `Modal`s (it traps Tab, closes on Esc through
+  `onRequestClose`, restores focus); every `<Modal>` also carries `accessibilityViewIsModal` (native), checked over the
+  sources. The palette (`SearchHost`, not a `Modal`) traps Tab itself (`web/focusTrap.ts`: `useFocusTrap`, `trapTarget`),
+  closes on Esc and returns focus (AF46). `SideSheet` (records, updates) is **non-modal on purpose**: a `complementary`
+  landmark beside a list the person keeps working in; it has Esc, focus in and focus back, but no trap and no `aria-modal`
+  (the reason is in its doc comment, and a test pins it).
+- **Skip link.** `SkipToMain` (`components/SkipToMain.tsx`, test id `skip-to-main`) is the first tab stop of the wide frame,
+  the narrow firm layout and the portal shell, hidden until focused; it focuses `MainLandmark` (`#main-content`,
+  `role="main"`, `tabIndex -1`) around the tabs. Web only; the questionnaire keeps its own (`frame.skip`).
+- **Live region.** `AnnouncerProvider` (in `Providers`) renders one visually hidden polite status region;
+  `useAnnounce()` speaks a message, `<Announcement message={...} />` speaks when its text appears or changes (the same text
+  twice is spoken twice). Wired to: record saved/done, capacity saved, portal branding saved, portal invitation sent, retention
+  erased, upload done, template-library seed, notification settings saved, portal feedback thanks. Those texts lost their
+  `alert` role (a confirmation is polite, an error stays an alert). The save indicator keeps its own region.
+- **Headings.** `Text` with `accessibilityRole="header"` and no `aria-level` is an h1 for the page-title variants (`title`,
+  `question`, `questionLarge`, `greeting`) and an h2 otherwise (`headingLevel`); react-native-web would draw every one as an
+  h1. `FirmFrame` gives each firm and portal page its one h1 (`firm-title`); panels, planner members, dialogs and sheets are
+  h2 (`aria-level={2}`). The portal brand bar is a `banner`, not a header.
+- **Language.** `Providers` sets `document.documentElement.lang` to the chosen language (`web/documentLanguage.ts`); the static
+  page (`+html.tsx`) starts as `bg`, the default.
+- **Enter on a row.** Rows are `Tap`s with role button, which react-native-web draws as a real `<button>`: Enter clicks it.
+  **Fixed:** a `Tap` with `role="link"` (the sidebar items, `LinkButton`) is a `div`, and the browser sends no click for Enter
+  there, so Enter did nothing; `Tap` now opens it on Enter (`enterOnLink`, not on key repeat). A test fails on a bare
+  `Pressable` or an `onClick` in the firm and portal sources.
+- **Contrast.** The primary button (`onBrand` on `brand`, and on `brandPressed`) and the brand text of the secondary button and
+  links are at least 4.5:1 in both themes (`contrast.test.ts`); the tokens already passed, none changed.
+- **Native.** Dialogs have `role="dialog"` and `accessibilityViewIsModal`; titles are headers; the live region is
+  `accessibilityLiveRegion="polite"`. Owner checks with TalkBack and VoiceOver stay in the R08 list.
+- **Still open (gaps).** Not every confirmation text of the client is on the announcer yet (the taxpayer screens keep their own
+  live regions and alerts); the axe spec was written without a running stack and **has not been run**.
+
+## Button hierarchy (AF48)
+
+- Variants (`components/ui.tsx`, `components/buttons.tsx`), each marked `data-variant` on the web: `primary` (`PrimaryButton`),
+  `secondary` (`SecondaryButton`, the row `ChipButton`), `tertiary` (`LinkButton`: cancel, navigation) and `danger`
+  (`DangerButton`: red outline, never filled, so never the primary). One primary per area; `Area` (`data-area`,
+  `kind="row"` for a list row) is the unit. `Section` (card of a firm screen), `RowCard`, the confirm dialog and the record
+  footer are areas; a row holds no primary at all.
+- Destructive actions (`components/destructive.ts`: remove, revoke, withdraw, write off, credit, deactivate, delete, void, or
+  the envelope kind `delete`) are danger and always confirmed. `DangerAction` (`components/ConfirmDialog.tsx`) is the
+  button and its in-place `ConfirmDialog` (`role="alertdialog"`, confirm is a danger button, Cancel a link;
+  `reasonRequired` holds the confirm until a reason is typed). The action runs only from the confirm. Test ids: trigger
+  `<id>`, dialog `confirm-<id>`, buttons `confirm-<id>-yes` and `-no`, reason `confirm-<id>-reason`.
+- Record footer (`ActionBar`, area `record-footer`; sheet and full screen share it): the first non-destructive transition is
+  the one primary (the next step); Edit and the other actions are secondary; destructive ones open `ActionForm`, which is
+  then a confirm dialog (a write-off always asks for a `reason` input, sent with the move). `MoveButtons` on a row: secondary
+  chips, destructive moves red with confirm (a write-off with a reason; `onMove` gets the optional `input`).
+- Applied to: team (deactivate with handover, invite and absence removal), credit note, document to bin, unpin fact, role and
+  related-client removal, device removal, portal access removal, capacity override, saved payment method, withdrawing a
+  document request, revoking a delegation (own confirm, now danger). Text: `i18n/buttonMessages.ts`.
+- Tests: `test/buttonHierarchy.test.tsx` with `test/support/buttonHierarchy.ts` (`hierarchyProblems`: two primaries in one
+  area or a primary in a row; `dangerWithoutConfirm`: presses every danger trigger and reports those that open no dialog).
+  Add a new screen to the last `describe` there.
+- Gaps: the record footer is the bottom of the panel, not pinned in `SideSheet` (a layout change in a shared file); the taxpayer
+  flows (account deletion, children, repeater tiles, tier downgrade) keep their own confirms and are not on `DangerAction`; a
+  reason typed in a removal confirm is not stored for the plain removals (only write-off and credit send one).

@@ -116,7 +116,7 @@ function Register({ kind }: { kind: 'poa' | 'kep' }) {
             record={row.record}
             busy={calls.busy}
             label={(a) => a.label ?? copyOf(`firm.reg.move.${a.key}`)}
-            onMove={(r, a) => void writes.move(r, a)}
+            onMove={(r, a, input) => void writes.move(r, a, input)}
           />
         </View>
       ))}

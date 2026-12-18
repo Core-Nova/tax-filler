@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { Card, Field, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import { DangerAction } from '../../../components/ConfirmDialog';
+import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCapacitySettings } from '../hooks/useCapacitySettings';
@@ -50,18 +52,21 @@ function HoursRow({
         onPress={submit}
       />
       {removable ? (
-        <SecondaryButton
+        <DangerAction
           testID={`${testID}-remove`}
           label={copyOf('firm.capacity.remove')}
-          onPress={remove}
+          onConfirm={remove}
         />
       ) : null}
-      {note === 'saved' || note === 'failed' ? (
-        <Text
-          color={note === 'saved' ? colors.textSecondary : colors.error}
-          accessibilityRole="alert"
-        >
-          {copyOf(note === 'saved' ? 'firm.capacity.saved' : 'firm.reports.exportFailed')}
+      {note === 'saved' ? (
+        <>
+          <Text color={colors.textSecondary}>{copyOf('firm.capacity.saved')}</Text>
+          <Announcement message={copyOf('firm.capacity.saved')} />
+        </>
+      ) : null}
+      {note === 'failed' ? (
+        <Text color={colors.error} accessibilityRole="alert">
+          {copyOf('firm.reports.exportFailed')}
         </Text>
       ) : null}
     </View>
@@ -80,7 +85,7 @@ export function CapacitySettings({ people }: { people: MemberName[] }) {
   return (
     <Card>
       <View style={{ gap: space.md }} testID="capacity-settings">
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="title" accessibilityRole="header" aria-level={2}>
           {copyOf('firm.capacity.title')}
         </Text>
         <HoursRow

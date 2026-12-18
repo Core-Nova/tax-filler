@@ -5,9 +5,14 @@ import { Tap, Text } from '../../../components/ui';
 import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { useFocusTrap } from '../../../web/focusTrap';
 import { useCopy } from '../hooks/useCopy';
 import { type PaletteGroup, remember } from '../model/palette';
 import { SearchOverlay } from './SearchOverlay';
+
+const DIALOG_ID = 'search-dialog';
+const findDialog = () =>
+  typeof document === 'undefined' ? null : document.getElementById(DIALOG_ID);
 
 const isSearchKey = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
 
@@ -59,6 +64,7 @@ export function SearchHost({
   const close = useCallback(() => setOpen(false), []);
   const picked = useCallback((id: string) => setRecents((r) => remember(r, id)), []);
   useFocusReturn(open);
+  useFocusTrap(findDialog, open); // the palette is modal (aria-modal): Tab stays inside until Esc
   useKeydown((e) => {
     if (isSearchKey(e)) {
       consume(e);
@@ -99,6 +105,7 @@ export function SearchHost({
       {open ? (
         <View
           testID="search-overlay"
+          nativeID={DIALOG_ID}
           role="dialog"
           aria-modal
           accessibilityLabel={copyOf('firm.palette.title')}

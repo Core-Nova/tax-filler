@@ -75,7 +75,7 @@ function ServicesTab({ manage }: { manage: boolean }) {
                 record={service}
                 busy={calls.busy}
                 label={moveLabel(copyOf)}
-                onMove={(r, a) => void writes.move(r, a)}
+                onMove={(r, a, input) => void writes.move(r, a, input)}
               />
             ) : null}
           </View>
@@ -201,7 +201,7 @@ function ProposalsTab() {
               record={p}
               busy={calls.busy}
               label={moveLabel(copyOf)}
-              onMove={(r, a) => void writes.move(r, a)}
+              onMove={(r, a, input) => void writes.move(r, a, input)}
             />
           </View>
         );

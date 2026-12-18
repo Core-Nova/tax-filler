@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -160,9 +161,12 @@ export function PortalBrandingView({
           </Text>
         ) : null}
         {saved && !shown ? (
-          <Text testID="brand-saved" variant="caption" accessibilityRole="alert">
-            {copyOf('firm.brand.saved')}
-          </Text>
+          <>
+            <Text testID="brand-saved" variant="caption">
+              {copyOf('firm.brand.saved')}
+            </Text>
+            <Announcement message={copyOf('firm.brand.saved')} />
+          </>
         ) : null}
       </View>
     </Card>

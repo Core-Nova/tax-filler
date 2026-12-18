@@ -1,6 +1,7 @@
 import type { HistoryLine, RecordAction, RecordEnvelope } from '@taxfiller/api-types';
 import { View } from 'react-native';
 import { Card, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import type { Language } from '../../../i18n/messages';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -82,9 +83,14 @@ export function RecordPanel(props: RecordPanelProps) {
           </View>
         ) : null}
         {panel.done && panel.mode === 'view' ? (
-          <Text color={colors.success} testID="record-done">
-            {copy(language, panel.done === 'saved' ? 'record.saved' : 'record.done')}
-          </Text>
+          <>
+            <Text color={colors.success} testID="record-done">
+              {copy(language, panel.done === 'saved' ? 'record.saved' : 'record.done')}
+            </Text>
+            <Announcement
+              message={copy(language, panel.done === 'saved' ? 'record.saved' : 'record.done')}
+            />
+          </>
         ) : null}
         {panel.mode === 'view' ? (
           <ActionBar

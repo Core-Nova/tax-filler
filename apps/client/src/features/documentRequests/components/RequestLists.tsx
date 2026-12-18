@@ -1,5 +1,6 @@
 import type { DocumentRequest } from '@taxfiller/api-types';
 import { View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Card, LinkButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -76,7 +77,6 @@ export function SentRequestList({
   onWithdraw: (requestId: string) => void;
 }) {
   const { t } = useI18n();
-  const colors = useColors();
   const open = requests.filter((r) => r.status === 'open');
   if (open.length === 0) return null;
   return (
@@ -92,12 +92,11 @@ export function SentRequestList({
                 {`${titleOf(i.docType)}: ${t(STATUS_KEYS[i.status])}`}
               </Text>
             ))}
-            <LinkButton
+            <DangerAction
+              compact
               testID={`requests-withdraw-${r.id}`}
               label={t('requests.sent.withdraw')}
-              onPress={() => onWithdraw(r.id)}
-              align="flex-start"
-              color={colors.error}
+              onConfirm={() => onWithdraw(r.id)}
             />
           </View>
         ))}

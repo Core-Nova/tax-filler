@@ -31,6 +31,7 @@ import { firmInboxMessages } from './firmInboxMessages';
 import { firmMailMessages } from './firmMailMessages';
 import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
+import { buttonMessages } from './buttonMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { workspaceFrameMessages } from './workspaceFrameMessages';
 import { paletteMessages } from './paletteMessages';
@@ -309,6 +310,7 @@ export const messages = {
     ...workspaceFrameMessages.bg,
     ...paletteMessages.bg,
     ...recordSheetMessages.bg,
+    ...buttonMessages.bg,
     ...firmPhoneMessages.bg,
     ...jobRequestMessages.bg,
     ...firmFileMessages.bg,
@@ -582,6 +584,7 @@ export const messages = {
     ...workspaceFrameMessages.en,
     ...paletteMessages.en,
     ...recordSheetMessages.en,
+    ...buttonMessages.en,
     ...firmPhoneMessages.en,
     ...jobRequestMessages.en,
     ...firmFileMessages.en,

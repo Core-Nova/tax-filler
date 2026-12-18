@@ -24,7 +24,13 @@ export function StageDrawer({
   const colors = useColors();
   const { t } = useI18n();
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      accessibilityViewIsModal
+    >
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View
           testID="stage-drawer"

@@ -178,6 +178,7 @@ describe('document requests on the documents screen (N12)', () => {
     render();
     await waitFor(() => expect(screen.getByTestId('requests-withdraw-r1')).toBeTruthy());
     fireEvent.click(screen.getByTestId('requests-withdraw-r1'));
+    fireEvent.click(screen.getByTestId('confirm-requests-withdraw-r1-yes'));
     fireEvent.click(await screen.findByTestId('requests-ask-open'));
     await waitFor(() =>
       expect(screen.getByTestId('requests-ask-error').textContent).toContain('оттегли'),

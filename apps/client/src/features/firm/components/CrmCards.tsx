@@ -1,6 +1,7 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -25,7 +26,6 @@ import {
 } from '../model/crm';
 import { can } from '../model/more';
 import { CallNoticeLine, Caption, ChoiceRow, Section } from './FileParts';
-import { ChipButton } from './FirmParts';
 
 const keep = (p: { status: number }): CallNotice => ({
   key:
@@ -154,11 +154,12 @@ export function RelatedPeopleCard({ clientId }: { clientId: string }) {
               </Text>
             ) : null}
             {link.actions.some((a) => a.kind === 'delete') ? (
-              <ChipButton
+              <DangerAction
+                compact
                 testID={`related-remove-${link.id}`}
                 label={copyOf('firm.related.remove')}
                 disabled={calls.busy}
-                onPress={() => void writes.remove(link)}
+                onConfirm={() => void writes.remove(link)}
               />
             ) : null}
           </View>

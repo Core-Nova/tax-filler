@@ -21,6 +21,38 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColors } from '../providers';
 import { type TypeVariant, breakpoints, radius, size, space, type } from '../theme/tokens';
 
+/** `data-variant` of the shared buttons (AF48; see components/buttons.tsx): tests count the primaries of an area. */
+const MARK_PRIMARY = { dataSet: { variant: 'primary' } } as Record<string, unknown>;
+const MARK_SECONDARY = { dataSet: { variant: 'secondary' } } as Record<string, unknown>;
+const MARK_TERTIARY = { dataSet: { variant: 'tertiary' } } as Record<string, unknown>;
+
+/** The variants of a page title: a header in one of them is the page's h1 unless it says otherwise. */
+const PAGE_TITLE_VARIANTS: readonly TypeVariant[] = [
+  'title',
+  'question',
+  'questionLarge',
+  'greeting',
+];
+
+/**
+ * Heading level on web for a header without an explicit `aria-level` (AF47): a page title variant is the h1, every
+ * smaller one (a panel's label or answer text) is an h2. react-native-web would make every header an h1.
+ */
+export function headingLevel(variant: TypeVariant, level: number | undefined): number {
+  return level ?? (PAGE_TITLE_VARIANTS.includes(variant) ? 1 : 2);
+}
+
+/** `aria-level` for a header (none for an h1, which is what react-native-web draws by default), nothing otherwise. */
+function headingLevelProps(
+  variant: TypeVariant,
+  role: string | undefined,
+  level: number | undefined,
+) {
+  if (role !== 'header') return {};
+  const resolved = headingLevel(variant, level);
+  return resolved === 1 ? {} : { 'aria-level': resolved };
+}
+
 export function Text({
   variant = 'body',
   color,
@@ -41,8 +73,9 @@ export function Text({
   nativeID?: string;
 }) {
   const colors = useColors();
+  const level = headingLevelProps(variant, rest.accessibilityRole, rest['aria-level']);
   return (
-    <RNText {...rest} style={[type[variant], { color: color ?? colors.text }, style]}>
+    <RNText {...rest} {...level} style={[type[variant], { color: color ?? colors.text }, style]}>
       {children}
     </RNText>
   );
@@ -58,10 +91,28 @@ export const minTap = { minHeight: size.minTapTarget, minWidth: size.minTapTarge
 /** What a ref to a `Tap` points at. */
 export type TapRef = React.ComponentRef<typeof Pressable>;
 
+/**
+ * Enter on a focused link (web, AF47). A `role="link"` that is not a real anchor gets no click from the browser on Enter,
+ * and react-native-web leaves it to that click, so the key would do nothing; buttons are real `<button>`s and need none.
+ */
+function enterOnLink(props: PressableProps): PressableProps['onKeyDown'] {
+  const isLink = props.accessibilityRole === 'link' || props.role === 'link';
+  if (!isLink || Platform.OS !== 'web' || !props.onPress) return undefined;
+  const { onPress, disabled } = props;
+  return (event) => {
+    const e = event as unknown as KeyboardEvent; // react-native-web hands over the DOM event
+    if (e.key !== 'Enter' || e.repeat || disabled || e.target !== e.currentTarget) return;
+    e.preventDefault();
+    onPress(event as unknown as Parameters<NonNullable<PressableProps['onPress']>>[0]);
+  };
+}
+
 export function Tap({ style, ...rest }: PressableProps & { ref?: React.Ref<TapRef> }) {
+  const onKeyDown = enterOnLink(rest);
   return (
     <Pressable
       {...rest}
+      {...(onKeyDown ? { onKeyDown } : {})}
       style={(state) => [minTap, typeof style === 'function' ? style(state) : style]}
     />
   );
@@ -187,6 +238,7 @@ export function PrimaryButton({
       aria-describedby={describedBy}
       disabled={inactive}
       onPress={onPress}
+      {...MARK_PRIMARY}
       style={({ pressed }) => ({
         minHeight: size.primaryButton,
         borderRadius: radius.pill,
@@ -232,6 +284,7 @@ export function LinkButton({
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
+      {...MARK_TERTIARY}
       style={{ minHeight: size.touchTarget, justifyContent: 'center', alignItems: align }}
     >
       <Text variant="label" color={color ?? colors.brand}>
@@ -328,6 +381,7 @@ export function SecondaryButton({
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
+      {...MARK_SECONDARY}
       style={({ pressed }) => ({
         minHeight: size.primaryButton,
         borderRadius: radius.pill,

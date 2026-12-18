@@ -194,6 +194,7 @@ describe('Portal access in the client file', () => {
     );
     await settle();
     click('portal-remove-a1');
+    click('confirm-portal-remove-a1-yes');
     await waitFor(() =>
       expect(transition).toHaveBeenCalledWith('portal-access', 'a1', 4, { to: 'removed' }),
     );

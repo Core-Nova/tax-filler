@@ -173,6 +173,7 @@ describe('Team (AF03, AF05)', () => {
     );
     await settle();
     click('absence-remove-a1');
+    click('confirm-absence-remove-a1-yes');
     await waitFor(() => expect(remove).toHaveBeenCalledWith('absences', 'a1', 3));
   });
 });
@@ -495,6 +496,7 @@ describe('Client file facts and contacts (AF39)', () => {
     );
     await settle();
     click('fact-unpin-f1');
+    click('confirm-fact-unpin-f1-yes');
     await waitFor(() => expect(remove).toHaveBeenCalledWith('facts', 'f1', 3));
     click('role-pick-approver');
     click('role-entity-e2');
@@ -510,6 +512,7 @@ describe('Client file facts and contacts (AF39)', () => {
     );
     await settle();
     click('role-remove-p1-1');
+    click('confirm-role-remove-p1-1-yes');
     await waitFor(() =>
       expect(edit).toHaveBeenCalledWith(
         'contacts',

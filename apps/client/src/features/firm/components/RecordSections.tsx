@@ -171,7 +171,7 @@ function RecordRow({
         record={visible}
         busy={ctx.busy}
         label={(a) => a.label ?? a.key}
-        onMove={(r, a) => void ctx.writes.move(r, a)}
+        onMove={(r, a, input) => void ctx.writes.move(r, a, input)}
       />
       {extra}
       {onOpen ? (

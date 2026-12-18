@@ -171,6 +171,7 @@ describe('Documents (AF11)', () => {
     );
     await waitFor(() => dom.getByTestId('file-bin-f1'));
     click('file-bin-f1');
+    click('confirm-file-bin-f1-yes');
     await waitFor(() => expect(remove).toHaveBeenCalledWith('files', 'f1', 3));
     await settle();
     click('doc-bin');
@@ -410,7 +411,7 @@ describe('Invoices and extra work (AF23)', () => {
     click('credit-toggle-v1');
     click('credit-confirm-v1');
     expect(transition).not.toHaveBeenCalled();
-    type('credit-reason-v1', 'Billed twice');
+    type('confirm-credit-toggle-v1-reason', 'Billed twice');
     click('credit-confirm-v1');
     await waitFor(() =>
       expect(transition).toHaveBeenCalledWith('invoices', 'v1', 3, {
@@ -800,6 +801,7 @@ describe('Notification settings (AF19, AF20)', () => {
     expect(text('notif-notice')).toContain('не е приета');
     await waitFor(() => dom.getByTestId('device-d1'));
     click('device-remove-d1');
+    click('confirm-device-remove-d1-yes');
     await waitFor(() => expect(removeDevice).toHaveBeenCalledWith('d1'));
     await waitFor(() => dom.getByTestId('notice-n1'));
     click('notice-read-n1');

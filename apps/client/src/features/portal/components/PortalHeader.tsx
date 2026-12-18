@@ -24,7 +24,7 @@ export function BrandBar({ branding }: { branding: PortalBranding | null }) {
   return (
     <View
       testID="portal-brand"
-      accessibilityRole="header"
+      role="banner"
       style={{
         flexDirection: 'row',
         alignItems: 'center',

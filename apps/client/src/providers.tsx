@@ -28,6 +28,8 @@ import { type ThemeMode, resolveScheme } from './theme/themeMode';
 import { loadThemeMode, saveThemeMode } from './theme/themePreference';
 import { applyColorScheme } from './web/colorScheme';
 import { applyFocusRing } from './web/focusRing';
+import { applyDocumentLanguage } from './web/documentLanguage';
+import { AnnouncerProvider } from './components/announcer';
 
 // ---- theme -------------------------------------------------------------------------------
 
@@ -243,6 +245,9 @@ export function Providers({ children }: { children: ReactNode }) {
     [lang, packUi, selectCountry],
   );
 
+  // the page language follows the chosen language (AF47): screen readers pick their voice from <html lang>
+  useEffect(() => applyDocumentLanguage(lang), [lang]);
+
   // False once the provider unmounts: answers that arrive later are dropped, not applied.
   const active = useRef(false);
   useEffect(() => {
@@ -297,7 +302,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <UpdateContext.Provider value={updateRequired}>
             <AuthContext.Provider value={auth}>
               <GraphqlProvider baseUrl={BFF_URL} bearer={native}>
-                {children}
+                <AnnouncerProvider>{children}</AnnouncerProvider>
               </GraphqlProvider>
             </AuthContext.Provider>
           </UpdateContext.Provider>

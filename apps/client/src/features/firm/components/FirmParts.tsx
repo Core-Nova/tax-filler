@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { Area } from '../../../components/buttons';
 import { Card, PrimaryButton, Screen, Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, size, space } from '../../../theme/tokens';
@@ -21,7 +22,7 @@ export function FirmFrame({
 }) {
   return (
     <Screen wide>
-      <Text variant="title" accessibilityRole="header" testID="firm-title">
+      <Text variant="title" accessibilityRole="header" aria-level={1} testID="firm-title">
         {title}
       </Text>
       {header}
@@ -81,6 +82,9 @@ export function PartialNote({ onRetry, name }: { onRetry: () => void; name: stri
   );
 }
 
+/** `data-variant` of a row button (AF48): the chip is the small secondary. */
+const MARK_SECONDARY_CHIP = { dataSet: { variant: 'secondary' } } as Record<string, unknown>;
+
 /** A small outlined button for the actions of a row. */
 export function ChipButton({
   label,
@@ -107,6 +111,7 @@ export function ChipButton({
       accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
+      {...MARK_SECONDARY_CHIP}
       style={{
         minHeight: size.touchTarget,
         paddingHorizontal: space.lg,
@@ -159,20 +164,22 @@ export function RowCard({
     </View>
   );
   return (
-    <Card>
-      {onOpen ? (
-        <Tap
-          testID={`row-${row.id}`}
-          accessibilityRole="button"
-          accessibilityLabel={rowLabel(row)}
-          onPress={onOpen}
-        >
-          {body}
-        </Tap>
-      ) : (
-        <View testID={`row-${row.id}`}>{body}</View>
-      )}
-      {footer}
-    </Card>
+    <Area name="row" kind="row">
+      <Card>
+        {onOpen ? (
+          <Tap
+            testID={`row-${row.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={rowLabel(row)}
+            onPress={onOpen}
+          >
+            {body}
+          </Tap>
+        ) : (
+          <View testID={`row-${row.id}`}>{body}</View>
+        )}
+        {footer}
+      </Card>
+    </Area>
   );
 }

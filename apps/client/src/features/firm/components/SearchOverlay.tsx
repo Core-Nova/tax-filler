@@ -96,7 +96,7 @@ export function SearchOverlay({
   }, true);
   return (
     <Screen wide onBack={back}>
-      <Text variant="title" accessibilityRole="header" testID="search-title">
+      <Text variant="title" accessibilityRole="header" aria-level={2} testID="search-title">
         {copyOf('firm.palette.title')}
       </Text>
       <Field

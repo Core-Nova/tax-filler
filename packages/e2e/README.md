@@ -164,6 +164,7 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
 - `accessibility.spec.ts` and `firm/accessibility-firm.spec.ts` (Q04, both projects): axe-core through
   `@axe-core/playwright` (pinned to an exact version) with the tags wcag2a, wcag2aa, wcag21a, wcag21aa and wcag22aa and
   **no rule switched off** (`a11y.ts`). A new violation fails the spec; fix the screen, do not exclude the rule.
+- `firm/accessibility-baseline.spec.ts` (AF47, both projects, tag `@a11y`: `playwright test --grep @a11y`): axe on every main firm screen (Today, Inbox, Clients, Calendar, More, Pipelines, Documents, Billing, Time, Reports, Team) and portal tab, with one visible h1, `<html lang>`, one main landmark, the skip link as first Tab stop landing on the main content, and (desktop) the palette trapping Tab and closing on Esc and the record sheet closing on Esc with focus back on the row. **Written without a running stack and not run yet**; it type-checks and lints.
 - `google-sign-in.spec.ts` (GS13 and GS08, desktop project): Sign in with Google against the mock OpenID provider of the dev
   stack (container `mock-oidc`, `infra/mock-oidc/config.json`, issuer `http://localhost:8189/google`; the stack runs with
   `identity.google_sign_in` on). New person with terms, returning person, a matching address needing the password once,

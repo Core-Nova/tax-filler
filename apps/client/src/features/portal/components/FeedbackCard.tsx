@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Announcement } from '../../../components/announcer';
 import { Card, Field, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -47,6 +48,7 @@ export function FeedbackCard() {
             <Text variant="caption" color={colors.textSecondary} testID="feedback-thanks">
               {copyOf('portal.feedback.thanks', { date: until })}
             </Text>
+            <Announcement message={copyOf('portal.feedback.thanks', { date: until })} />
             <Field
               testID="feedback-comment"
               label={copyOf('portal.feedback.comment')}

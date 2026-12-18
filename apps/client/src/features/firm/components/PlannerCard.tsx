@@ -62,7 +62,7 @@ function MemberBlock({
   const others = people.filter((person) => person.id !== member.memberId);
   return (
     <View style={{ gap: space.sm }} testID={`planner-member-${member.memberId}`}>
-      <Text variant="title" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header" aria-level={2}>
         {name}
       </Text>
       {/* a11y-ok: the percentage text carries the meaning, colour is extra */}
@@ -94,7 +94,7 @@ export function PlannerCard({ people, canMove }: { people: MemberName[]; canMove
   return (
     <Card>
       <View style={{ gap: space.md }} testID="planner-card">
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="title" accessibilityRole="header" aria-level={2}>
           {copyOf('firm.planner.title')}
         </Text>
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
@@ -123,7 +123,7 @@ export function PlannerCard({ people, canMove }: { people: MemberName[]; canMove
         ))}
         {state.plan.unassigned.length > 0 ? (
           <View style={{ gap: space.sm }} testID="planner-unassigned">
-            <Text variant="title" accessibilityRole="header">
+            <Text variant="title" accessibilityRole="header" aria-level={2}>
               {copyOf('firm.planner.unassigned')}
             </Text>
             {state.plan.unassigned.map((item) => (

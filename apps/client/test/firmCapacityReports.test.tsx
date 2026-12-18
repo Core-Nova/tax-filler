@@ -139,6 +139,7 @@ describe('Reports: export and weekly hours', () => {
     await waitFor(() => expect(setCapacityHours).toHaveBeenCalledWith(null, 37.5));
     await waitFor(() => dom.getByTestId('capacity-m1-remove'));
     click('capacity-m1-remove');
+    click('confirm-capacity-m1-remove-yes');
     await waitFor(() => expect(setCapacityHours).toHaveBeenCalledWith('m1', null));
   });
 

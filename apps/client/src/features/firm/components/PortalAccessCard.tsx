@@ -1,7 +1,9 @@
 import type { FirmScreen, RecordEnvelope } from '@taxfiller/api-types';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { PrimaryButton, Text } from '../../../components/ui';
+import { Announcement } from '../../../components/announcer';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { FirmApi } from '../api/firmApi';
@@ -92,11 +94,12 @@ function AccessActions({
         />
       ) : null}
       {moveOf(access, 'remove') ? (
-        <ChipButton
+        <DangerAction
+          compact
           testID={`portal-remove-${access.id}`}
           label={copyOf('firm.portal.remove')}
           disabled={calls.busy}
-          onPress={() => onMove('remove')}
+          onConfirm={() => onMove('remove')}
         />
       ) : null}
       {moveOf(access, 'reinvite') ? (
@@ -108,9 +111,12 @@ function AccessActions({
         />
       ) : null}
       {sent ? (
-        <Text color={colors.success} accessibilityRole="alert" testID={`portal-sent-${access.id}`}>
-          {copyOf('firm.portal.sent')}
-        </Text>
+        <>
+          <Text color={colors.success} testID={`portal-sent-${access.id}`}>
+            {copyOf('firm.portal.sent')}
+          </Text>
+          <Announcement message={copyOf('firm.portal.sent')} />
+        </>
       ) : null}
     </View>
   );

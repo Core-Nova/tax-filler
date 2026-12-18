@@ -14,7 +14,7 @@ html { background-color: ${palette.light.background}; color-scheme: light dark; 
 @media (prefers-color-scheme: dark) { html { background-color: ${palette.dark.background}; } }
 ${printCss()}`;
   return (
-    <html lang="en">
+    <html lang="bg">
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />

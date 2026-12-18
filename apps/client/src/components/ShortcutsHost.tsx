@@ -47,7 +47,13 @@ export function ShortcutsDialog({
   const { t } = useI18n();
   useFocusReturn(visible);
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      accessibilityViewIsModal
+    >
       <View
         {...printHide}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg }}

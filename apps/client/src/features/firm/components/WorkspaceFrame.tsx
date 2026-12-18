@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ShortcutsDialog } from '../../../components/ShortcutsHost';
+import { MainLandmark, SkipToMain } from '../../../components/SkipToMain';
 import { useKeydown } from '../../../interview/keyboard';
 import { FIRM_SHORTCUT_ROWS } from '../model/shortcuts';
 import { useFirm } from '../hooks/FirmProvider';
@@ -73,6 +74,7 @@ export function WorkspaceFrame({
   const keys = useFrameShortcuts(onNavigate, sheet !== null);
   return (
     <View style={{ flex: 1, flexDirection: 'row' }} testID="workspace-frame">
+      <SkipToMain />
       <WorkspaceSidebar pathname={pathname} onNavigate={onNavigate} />
       <SheetFrameContext.Provider value>
         <View style={{ flex: 1 }}>
@@ -87,7 +89,7 @@ export function WorkspaceFrame({
               />
             }
           >
-            {children}
+            <MainLandmark>{children}</MainLandmark>
           </SearchHost>
           {sheet ? (
             <RecordSheet target={sheet} onClose={onCloseSheet} commentSignal={keys.commentSignal} />

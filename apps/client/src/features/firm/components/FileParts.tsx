@@ -1,6 +1,9 @@
 import type { RecordAction, RecordEnvelope } from '@taxfiller/api-types';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { View } from 'react-native';
+import { Area } from '../../../components/buttons';
+import { DangerAction } from '../../../components/ConfirmDialog';
+import { isDestructiveAction, needsReason } from '../../../components/destructive';
 import { Card, LinkButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -27,19 +30,21 @@ export function Section({
 }) {
   const colors = useColors();
   return (
-    <Card>
-      <View style={{ gap: space.sm }} testID={id}>
-        <Text variant="answer" accessibilityRole="header" aria-level={2}>
-          {title}
-        </Text>
-        {note ? (
-          <Text variant="caption" color={colors.textSecondary}>
-            {note}
+    <Area name={id}>
+      <Card>
+        <View style={{ gap: space.sm }} testID={id}>
+          <Text variant="answer" accessibilityRole="header" aria-level={2}>
+            {title}
           </Text>
-        ) : null}
-        {failed && onRetry ? <PartialNote name={id} onRetry={onRetry} /> : children}
-      </View>
-    </Card>
+          {note ? (
+            <Text variant="caption" color={colors.textSecondary}>
+              {note}
+            </Text>
+          ) : null}
+          {failed && onRetry ? <PartialNote name={id} onRetry={onRetry} /> : children}
+        </View>
+      </Card>
+    </Area>
   );
 }
 
@@ -152,8 +157,9 @@ export function Caption({ text }: { text: string }) {
 }
 
 /**
- * The server's moves of a record that need no input as buttons on its row; the server lists only what this member may
- * do now, so a record without moves shows none.
+ * The server's moves of a record that need no input as buttons on its row (AF48: secondary buttons; a destructive move
+ * is red and asks first, a write-off also for a reason); the server lists only what this member may do now, so a
+ * record without moves shows none.
  */
 export function MoveButtons({
   record,
@@ -164,23 +170,49 @@ export function MoveButtons({
   record: RecordEnvelope;
   label: (action: RecordAction) => string;
   busy: boolean;
-  onMove: (record: RecordEnvelope, action: RecordAction) => void;
+  onMove: (record: RecordEnvelope, action: RecordAction, input?: Record<string, string>) => void;
 }) {
-  const moves = plainMoves(record);
+  const copyOf = useCopy();
+  const moves = rowMoves(record);
   if (moves.length === 0) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-      {moves.map((action) => (
-        <ChipButton
-          key={action.key}
-          testID={`move-${record.id}-${action.key}`}
-          label={label(action)}
-          disabled={busy}
-          onPress={() => onMove(record, action)}
-        />
-      ))}
+      {moves.map((action) =>
+        isDestructiveAction(action) ? (
+          <DangerAction
+            key={action.key}
+            compact
+            testID={`move-${record.id}-${action.key}`}
+            label={label(action)}
+            disabled={busy}
+            busy={busy}
+            message={copyOf('firm.move.confirm', { action: label(action) })}
+            reasonRequired={needsReason(action)}
+            onConfirm={(reason) => onMove(record, action, reason ? { reason } : undefined)}
+          />
+        ) : (
+          <ChipButton
+            key={action.key}
+            testID={`move-${record.id}-${action.key}`}
+            label={label(action)}
+            disabled={busy}
+            onPress={() => onMove(record, action)}
+          />
+        ),
+      )}
     </View>
   );
+}
+
+/** The moves a row shows: those without input, and a write-off, which asks only for its reason in the confirm step. */
+export function rowMoves(record: RecordEnvelope): RecordAction[] {
+  const reasonOnly = record.actions.filter(
+    (a) =>
+      a.kind === 'transition' &&
+      needsReason(a) &&
+      (a.input ?? []).every((name) => name === 'reason'),
+  );
+  return [...plainMoves(record), ...reasonOnly.filter((a) => (a.input ?? []).length > 0)];
 }
 
 /** A form's `set(patch)`: merges a partial change into the state of the form. */

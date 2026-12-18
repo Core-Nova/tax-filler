@@ -1,6 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
+import { MainLandmark, SkipToMain } from '../../../components/SkipToMain';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
@@ -53,8 +54,11 @@ function WithEntities({ api }: { api: PortalApi }) {
   return (
     <PortalProvider api={api} entities={state.status === 'ready' ? state.data : []}>
       <View style={{ flex: 1 }}>
+        <SkipToMain />
         <PortalHeader branding={branding} />
-        <PortalTabs />
+        <MainLandmark>
+          <PortalTabs />
+        </MainLandmark>
       </View>
     </PortalProvider>
   );

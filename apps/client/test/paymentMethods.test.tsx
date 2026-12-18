@@ -157,6 +157,7 @@ describe('Account: saved payment methods (AF40)', () => {
     await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('https://pay.example.test/s/1'));
     expect(save).toHaveBeenCalledWith(CLIENT_A, 'direct_debit');
     click(`method-remove-${card.id}`);
+    click(`confirm-method-remove-${card.id}-yes`);
     await waitFor(() => expect(remove).toHaveBeenCalledWith(card.id));
     await waitFor(() => expect(list.mock.calls.length).toBeGreaterThanOrEqual(3));
   });

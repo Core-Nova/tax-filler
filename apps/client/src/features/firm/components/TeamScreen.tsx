@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -110,7 +111,6 @@ function MemberLine({
   const copyOf = useCopy();
   const colors = useColors();
   const { lang } = useI18n();
-  const [handing, setHanding] = useState(false);
   const [target, setTarget] = useState('');
   const cover = rows.find((m) => m.id === row.coverId);
   const deactivate = row.actions.find((a) => a.key === 'deactivate');
@@ -140,35 +140,28 @@ function MemberLine({
           onPress={() => onMove(row, reactivate.key)}
         />
       ) : null}
-      {manage && deactivate && !handing ? (
-        <ChipButton
+      {manage && deactivate ? (
+        <DangerAction
+          compact
           testID={`deactivate-${row.id}`}
+          confirmTestID={`deactivate-confirm-${row.id}`}
           label={copyOf('firm.team.deactivate')}
+          confirmLabel={copyOf('firm.team.deactivateConfirm')}
+          message={copyOf('firm.team.handover')}
           disabled={busy}
-          onPress={() => setHanding(true)}
-        />
-      ) : null}
-      {manage && deactivate && handing ? (
-        <View style={{ gap: space.sm }} testID={`handover-${row.id}`}>
-          <Caption text={copyOf('firm.team.handover')} />
-          <ChoiceRow
-            id={`handover-to-${row.id}`}
-            choices={handoverOptions(rows, row.id).map((m) => ({ value: m.id, label: m.name }))}
-            value={target}
-            onChange={setTarget}
-            none={copyOf('firm.team.handoverNone')}
-          />
-          <PrimaryButton
-            testID={`deactivate-confirm-${row.id}`}
-            label={copyOf('firm.team.deactivateConfirm')}
-            loading={busy}
-            onPress={() => {
-              onMove(row, deactivate.key, target || undefined);
-              setHanding(false);
-            }}
-          />
-          <LinkButton label={copyOf('firm.review.cancel')} onPress={() => setHanding(false)} />
-        </View>
+          busy={busy}
+          onConfirm={() => onMove(row, deactivate.key, target || undefined)}
+        >
+          <View style={{ gap: space.sm }} testID={`handover-${row.id}`}>
+            <ChoiceRow
+              id={`handover-to-${row.id}`}
+              choices={handoverOptions(rows, row.id).map((m) => ({ value: m.id, label: m.name }))}
+              value={target}
+              onChange={setTarget}
+              none={copyOf('firm.team.handoverNone')}
+            />
+          </View>
+        </DangerAction>
       ) : null}
     </View>
   );
@@ -280,11 +273,12 @@ function InvitesSection({
               {copyOf('firm.team.expires', { date: formatDate(d.expiresAt ?? '', lang) })}
             </Text>
             {invite.actions.some((a) => a.kind === 'delete') ? (
-              <ChipButton
+              <DangerAction
+                compact
                 testID={`invite-cancel-${invite.id}`}
                 label={copyOf('firm.team.invite.cancel')}
                 disabled={calls.busy}
-                onPress={() => void writes.remove(invite)}
+                onConfirm={() => void writes.remove(invite)}
               />
             ) : null}
           </View>
@@ -341,11 +335,12 @@ function AbsencesSection({
               </Text>
             ) : null}
             {a.removable && record ? (
-              <ChipButton
+              <DangerAction
+                compact
                 testID={`absence-remove-${a.id}`}
                 label={copyOf('firm.team.absence.remove')}
                 disabled={calls.busy}
-                onPress={() => void writes.remove(record)}
+                onConfirm={() => void writes.remove(record)}
               />
             ) : null}
           </View>

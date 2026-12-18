@@ -1,5 +1,6 @@
 import { View } from 'react-native';
-import { Card, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import { DangerAction } from '../../../components/ConfirmDialog';
+import { Card, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../firm/hooks/useCopy';
@@ -37,12 +38,12 @@ function MethodLine({
         </Text>
       ) : null}
       {busy ? null : (
-        <LinkButton
+        <DangerAction
+          compact
           testID={`method-remove-${row.id}`}
           label={copyOf('portal.methods.remove')}
           accessibilityLabel={copyOf('portal.methods.removeNamed', { name: title })}
-          align="flex-start"
-          onPress={onRemove}
+          onConfirm={onRemove}
         />
       )}
     </View>

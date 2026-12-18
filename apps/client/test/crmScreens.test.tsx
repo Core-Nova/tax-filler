@@ -199,6 +199,7 @@ describe('Client file referral and related people (AF39)', () => {
     await waitFor(() => dom.getByText(/Съпруг\(а\), Other Family/));
     expect(dom.getByText(/Дете, Скрит клиент/)).toBeTruthy();
     click(`related-remove-${link.id}`);
+    click(`confirm-related-remove-${link.id}-yes`);
     await waitFor(() => expect(remove).toHaveBeenCalledWith('related-people', link.id, 3));
     await settle();
     click(`related-target-${other.id}`);

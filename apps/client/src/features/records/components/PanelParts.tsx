@@ -1,5 +1,8 @@
 import type { HistoryLine, RecordEnvelope } from '@taxfiller/api-types';
 import { View } from 'react-native';
+import { Area, DangerButton } from '../../../components/buttons';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { isDestructiveAction, needsReason } from '../../../components/destructive';
 import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import type { Language } from '../../../i18n/messages';
 import { useColors } from '../../../providers';
@@ -65,7 +68,11 @@ export function LockBanner({
   );
 }
 
-/** Edit and the server's actions as buttons; `onStart` opens the input or confirmation step. */
+/**
+ * The footer of a record (AF48): Edit and the server's actions. The first allowed move (a transition) is the one
+ * primary, the next step; Edit and the other actions are secondary; a destructive action is red and opens its confirm
+ * step. `onStart` opens the input or confirmation step.
+ */
 export function ActionBar({
   buttons,
   canEdit,
@@ -79,28 +86,54 @@ export function ActionBar({
   onEdit: () => void;
   onStart: (button: ActionButton) => void;
 }) {
+  const next = nextStep(buttons);
   return (
-    <View style={{ gap: space.sm }} testID="record-actions">
-      {canEdit ? (
-        <SecondaryButton
-          testID="record-edit-button"
-          label={copy(language, 'record.edit')}
-          onPress={onEdit}
-        />
-      ) : null}
-      {buttons.map((b) => (
-        <SecondaryButton
-          key={b.key}
-          testID={`action-${b.key}`}
-          label={b.label ?? copyOrUndefined(language, b.labelKey) ?? b.key}
-          onPress={() => onStart(b)}
-        />
-      ))}
-    </View>
+    <Area name="record-footer" testID="record-actions">
+      <View style={{ gap: space.sm }}>
+        {canEdit ? (
+          <SecondaryButton
+            testID="record-edit-button"
+            label={copy(language, 'record.edit')}
+            onPress={onEdit}
+          />
+        ) : null}
+        {buttons.map((b) => (
+          <ActionTrigger
+            key={b.key}
+            button={b}
+            primary={b === next}
+            language={language}
+            onStart={onStart}
+          />
+        ))}
+      </View>
+    </Area>
   );
 }
 
-/** Collects what an action asks for (a comment, a number) and confirms it; a delete just confirms. */
+/** The one next step of a record: its first transition that is not destructive; none when there is none. */
+export function nextStep(buttons: ActionButton[]): ActionButton | undefined {
+  return buttons.find((b) => b.kind === 'transition' && !isDestructiveAction(b));
+}
+
+function ActionTrigger({
+  button,
+  primary,
+  language,
+  onStart,
+}: {
+  button: ActionButton;
+  primary: boolean;
+  language: Language;
+  onStart: (button: ActionButton) => void;
+}) {
+  const label = button.label ?? copyOrUndefined(language, button.labelKey) ?? button.key;
+  const props = { testID: `action-${button.key}`, label, onPress: () => onStart(button) };
+  if (isDestructiveAction(button)) return <DangerButton {...props} />;
+  return primary ? <PrimaryButton {...props} /> : <SecondaryButton {...props} />;
+}
+
+/** Collects what an action asks for (a comment, a number) and confirms it; a destructive one asks in the confirm step. */
 export function ActionForm({
   button,
   inputs,
@@ -119,29 +152,45 @@ export function ActionForm({
   onCancel: () => void;
 }) {
   const label = button.label ?? copyOrUndefined(language, button.labelKey) ?? button.key;
-  const missing = button.input.some((name) => !(inputs[name] ?? '').trim());
+  const names = inputNames(button);
+  const missing = names.some((name) => !(inputs[name] ?? '').trim());
+  const fields = names.map((name) => (
+    <Field
+      key={name}
+      testID={`input-${name}`}
+      label={copyOrUndefined(language, `record.input.${name}`) ?? name}
+      value={inputs[name] ?? ''}
+      onChangeText={(text) => onInput(name, text)}
+      multiline={name === 'comment'}
+    />
+  ));
+  if (isDestructiveAction(button)) {
+    return (
+      <ConfirmDialog
+        testID="record-action-form"
+        confirmTestID="action-confirm"
+        cancelTestID="action-cancel"
+        title={label}
+        message={copy(language, 'record.confirm.body')}
+        confirmLabel={label}
+        busy={busy}
+        disabled={missing}
+        onConfirm={onRun}
+        onCancel={onCancel}
+      >
+        {fields}
+      </ConfirmDialog>
+    );
+  }
   return (
     <View style={{ gap: space.md }} testID="record-action-form">
       <Text variant="label" accessibilityRole="header" aria-level={3}>
         {label}
       </Text>
-      {button.input.map((name) => (
-        <Field
-          key={name}
-          testID={`input-${name}`}
-          label={copyOrUndefined(language, `record.input.${name}`) ?? name}
-          value={inputs[name] ?? ''}
-          onChangeText={(text) => onInput(name, text)}
-          multiline={name === 'comment'}
-        />
-      ))}
+      {fields}
       <PrimaryButton
         testID="action-confirm"
-        label={
-          button.input.length || button.kind !== 'delete'
-            ? label
-            : copy(language, 'record.input.confirm')
-        }
+        label={label}
         loading={busy}
         disabled={missing}
         onPress={onRun}
@@ -153,6 +202,12 @@ export function ActionForm({
       />
     </View>
   );
+}
+
+/** What the action asks for: the server's inputs, and a reason for a write-off whatever the server lists. */
+export function inputNames(button: ActionButton): string[] {
+  if (needsReason(button) && !button.input.includes('reason')) return [...button.input, 'reason'];
+  return button.input;
 }
 
 function fieldName(fields: FieldSpec[], key: string, language: Language): string {

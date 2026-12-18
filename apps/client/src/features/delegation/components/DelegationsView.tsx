@@ -1,12 +1,6 @@
 import { ActivityIndicator, View } from 'react-native';
-import {
-  Card,
-  LinkButton,
-  PrimaryButton,
-  Screen,
-  SecondaryButton,
-  Text,
-} from '../../../components/ui';
+import { DangerButton } from '../../../components/buttons';
+import { Card, LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -82,7 +76,7 @@ function RevokeControls({ grant, manager }: { grant: Grant; manager: DelegationM
   const ref = clientRef(grant.accountantUserId);
   if (manager.confirming !== grant.id) {
     return (
-      <SecondaryButton
+      <DangerButton
         testID={`grant-revoke-${grant.id}`}
         label={t('delegation.grants.revoke')}
         onPress={() => manager.askRevoke(grant.id)}
@@ -92,12 +86,13 @@ function RevokeControls({ grant, manager }: { grant: Grant; manager: DelegationM
   return (
     <View
       style={{ gap: space.sm }}
+      role="alertdialog"
       accessibilityLabel={fill(t('delegation.grants.revokeLabel'), { ref })}
     >
       <Text color={colors.error} accessibilityRole="alert" testID={`grant-confirm-${grant.id}`}>
         {t('delegation.grants.confirm')}
       </Text>
-      <PrimaryButton
+      <DangerButton
         testID={`grant-revoke-yes-${grant.id}`}
         label={t('delegation.grants.confirmYes')}
         loading={manager.busy}

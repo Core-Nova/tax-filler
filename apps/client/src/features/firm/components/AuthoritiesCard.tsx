@@ -57,7 +57,11 @@ function PowerRow({
   entity: string;
   mayWrite: boolean;
   calls: ReturnType<typeof useCalls>;
-  onMove: (record: RecordEnvelope, action: RecordEnvelope['actions'][number]) => void;
+  onMove: (
+    record: RecordEnvelope,
+    action: RecordEnvelope['actions'][number],
+    input?: Record<string, string>,
+  ) => void;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -288,7 +292,7 @@ export function AuthoritiesCard({
           entity={entityTitle(entities, row.entityId)}
           mayWrite={mayWrite}
           calls={calls}
-          onMove={(record, action) => void writes.move(record, action)}
+          onMove={(record, action, input) => void writes.move(record, action, input)}
         />
       ))}
       {mayWrite ? (
