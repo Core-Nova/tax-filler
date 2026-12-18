@@ -173,6 +173,23 @@ from bff.yaml instead (packages/api-types), so what it sends fails `tsc` when it
   `onRequest` hook (`apps/bff/src/routes/deprecation.ts`). Mark the operation `deprecated: true` in the contract in the
   same change and keep it for at least one release cycle of the mobile app (months).
 
+## GraphQL (GQ05)
+
+[graphql/](graphql/schema.graphql) holds the SDL of the BFF's read-only pilot (ADR 0003), the operations the client may
+send (`operations/`), the generated allow list (`persisted-operations.json`) and `fields.yaml`, which names the REST
+route behind every root field. `pnpm contracts:check` (so `pnpm lint`) runs `scripts/graphql-contract.mjs`:
+
+- **Breaking changes**: the schema is compared with the one at the latest release tag `v*` (the base of
+  `pnpm contracts:diff`) using graphql-js `findBreakingChanges`; a removed field or type, a changed type or a new
+  required argument fails. With no tag it prints why and passes. `node scripts/graphql-contract.mjs <ref>` compares
+  with another tag or commit.
+- **Operations**: every file in `operations/` is one query named as the file and validates against the schema.
+- **Persisted operations**: `pnpm --filter @taxfiller/bff graphql:gen --check` must pass (run `graphql:gen` after changing
+  the schema or an operation).
+- **Field map**: every root field has an entry in `fields.yaml` and every route it names exists in a contract.
+  [permissions/endpoints.md](permissions/endpoints.md) then lists each operation with the fields it reads, the route
+  behind them and that route's permission, so the matrix shows what a GraphQL call can reach.
+
 ## Lint
 
 ```

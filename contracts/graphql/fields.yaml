@@ -1,0 +1,15 @@
+# What a GraphQL root field reaches (GQ05). Every field of the root types in schema.graphql has one entry, `Type.field`,
+# naming the REST route (`METHOD /path` as written in contracts/openapi/*.yaml) whose BFF service function answers it,
+# with the caller's token. The endpoint matrix (contracts/permissions/endpoints.md) takes the permission from that
+# route; GraphQL decides no access of its own. `pnpm contracts:check` fails for a root field without an entry, an entry
+# for no field, and a route that is not in a contract. Edit together with apps/bff/src/graphql/resolvers.ts.
+Query.me:
+  route: GET /api/v1/me
+Query.home:
+  route: GET /api/v1/home
+Query.cases:
+  route: GET /api/v1/cases
+Query.portalHome:
+  route: GET /api/portal/v1/home
+Query.firmToday:
+  route: GET /api/firm/v1/today

@@ -7,6 +7,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import {
+  fieldMapProblems,
+  matrixSection as graphqlSection,
+  readFieldMap,
+  readOperations,
+} from './graphql-contract.mjs';
 import { kotlinEndpoints, normalizePath } from './kotlin-endpoints.mjs';
 
 export const CATALOGUE = 'contracts/permissions/catalogue.yaml';
@@ -233,7 +239,7 @@ function matrixSection(name, doc, catalogue, seen, pendingKeys) {
 }
 
 /** The whole endpoints.md text. */
-export function renderMatrix(contracts, catalogue) {
+export function renderMatrix(contracts, catalogue, extra = []) {
   const head = [
     '# Endpoint permissions',
     '',
@@ -251,7 +257,25 @@ export function renderMatrix(contracts, catalogue) {
   const body = contracts.flatMap((c) =>
     matrixSection(c.name, c.doc, catalogue, c.seen, c.pendingKeys),
   );
-  return [...head, ...body, 'Back to [permissions](README.md).', ''].join('\n');
+  return [...head, ...body, ...extra, 'Back to [permissions](README.md).', ''].join('\n');
+}
+
+/** The GraphQL operations: problems of the declared field map and the matrix section (GQ05). */
+function graphqlMatrix(root, contracts, catalogue) {
+  const sdl = readFileSync(join(root, 'contracts/graphql/schema.graphql'), 'utf8').replace(
+    /\r\n/g,
+    '\n',
+  );
+  const map = readFieldMap(root);
+  const byRoute = new Map(
+    contracts.flatMap((c) => operations(c.doc).map((e) => [`${e.method} ${e.path}`, e])),
+  );
+  const problems = fieldMapProblems(sdl, map, new Set(byRoute.keys())).map(
+    (p) => `contracts/graphql/${p}`,
+  );
+  const cells = new Map([...byRoute].map(([k, e]) => [k, permissionCell(e, catalogue)]));
+  const section = graphqlSection(readOperations(root), map, (route) => cells.get(route) ?? '?');
+  return { problems, section };
 }
 
 /** Problems and the matrix text for every contract under contracts/openapi. */
@@ -279,5 +303,9 @@ export function permissionMatrix(root) {
     );
     return { name, doc, seen: result.seen, pendingKeys: result.pendingKeys };
   });
-  return { problems, matrix: renderMatrix(contracts, catalogue) };
+  const gql = graphqlMatrix(root, contracts, catalogue);
+  return {
+    problems: [...problems, ...gql.problems],
+    matrix: renderMatrix(contracts, catalogue, gql.section),
+  };
 }
