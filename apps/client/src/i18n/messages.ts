@@ -44,6 +44,7 @@ import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
 import { captureMessages } from './captureMessages';
 import { uploadQueueMessages } from './uploadQueueMessages';
+import { themeMessages } from './themeMessages';
 import { workspaceMessages } from './workspaceMessages';
 
 export const messages = {
@@ -314,6 +315,7 @@ export const messages = {
     ...captureMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
+    ...themeMessages.bg,
   },
   en: {
     'app.name': 'Danak',
@@ -581,6 +583,7 @@ export const messages = {
     ...captureMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,
+    ...themeMessages.en,
   },
 } as const;
 

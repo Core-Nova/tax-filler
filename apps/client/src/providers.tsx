@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { Platform, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
 import { createQueryClient } from './api/query/queryClient';
 import { jurisdictionsQuery } from './features/home/api/homeQueries';
@@ -22,13 +22,59 @@ import type { TokenSession } from './features/auth/model/tokenSession';
 import { loadFlags } from './features/flags/api/loadFlags';
 import { type PackUiMessages, packUiText } from './i18n/countryUi';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
-import { type Colors, palette } from './theme/tokens';
+import { type ColorScheme, type Colors, palette } from './theme/tokens';
+import { type ThemeMode, resolveScheme } from './theme/themeMode';
+import { loadThemeMode, saveThemeMode } from './theme/themePreference';
+import { applyColorScheme } from './web/colorScheme';
 import { applyFocusRing } from './web/focusRing';
 
 // ---- theme -------------------------------------------------------------------------------
 
-const ThemeContext = createContext<Colors>(palette.light);
-export const useColors = () => useContext(ThemeContext);
+interface Theme {
+  colors: Colors;
+  /** The scheme in use now: the person's choice, or the device's. */
+  scheme: ColorScheme;
+  /** The person's choice (System, Light or Dark). */
+  mode: ThemeMode;
+  setMode: (mode: ThemeMode) => void;
+}
+const ThemeContext = createContext<Theme>({
+  colors: palette.light,
+  scheme: 'light',
+  mode: 'system',
+  setMode: () => undefined,
+});
+export const useColors = () => useContext(ThemeContext).colors;
+/** The scheme, the person's choice and the way to change it; every colour read through `useColors` follows at once. */
+export const useTheme = () => useContext(ThemeContext);
+
+/**
+ * Follows the device's setting unless the person chose Light or Dark; the choice is kept in the app's storage. The phone's own
+ * parts (keyboard, system dialogs) and the browser's (scrollbars, form controls) are told the scheme as well.
+ */
+function useThemeState(): Theme {
+  const system = useColorScheme();
+  const [mode, setModeState] = useState<ThemeMode>('system');
+  const chosen = useRef(false);
+  useEffect(() => {
+    void loadThemeMode().then((saved) => {
+      if (!chosen.current) setModeState(saved);
+    });
+  }, []);
+  const scheme = resolveScheme(mode, system);
+  const colors = palette[scheme];
+  useEffect(() => {
+    if (Platform.OS !== 'web') Appearance.setColorScheme(mode === 'system' ? 'unspecified' : mode);
+    applyColorScheme(scheme, colors.background);
+    applyFocusRing(colors.brand);
+  }, [mode, scheme, colors.background, colors.brand]);
+  const setMode = useCallback((next: ThemeMode) => {
+    chosen.current = true;
+    setModeState(next);
+    void saveThemeMode(next);
+  }, []);
+  return useMemo(() => ({ colors, scheme, mode, setMode }), [colors, scheme, mode, setMode]);
+}
 
 // ---- language ----------------------------------------------------------------------------
 
@@ -145,9 +191,7 @@ function useDefaultJurisdiction(
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? palette.dark : palette.light;
-  useEffect(() => applyFocusRing(colors.brand), [colors.brand]);
+  const theme = useThemeState();
 
   // one cache of server answers for the whole app; never shared between two Providers (tests render many)
   const [queries] = useState(() => createQueryClient(Platform.OS === 'web'));
@@ -247,7 +291,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queries}>
-      <ThemeContext.Provider value={colors}>
+      <ThemeContext.Provider value={theme}>
         <I18nContext.Provider value={i18n}>
           <UpdateContext.Provider value={updateRequired}>
             <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>

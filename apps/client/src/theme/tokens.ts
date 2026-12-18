@@ -13,7 +13,7 @@ export const named = {
     lilacWash: '#EEF0FD',
     paper: '#FAF9F6',
     white: '#FFFFFF',
-    heather: '#8C90B0',
+    heather: '#898DAD',
     mist: '#E3E5EC',
     sun: '#F4B740',
     sunWash: '#FEF3D6',

@@ -6,9 +6,8 @@ import {
   useFonts,
 } from '@expo-google-fonts/inter';
 import { SourceSerif4_700Bold } from '@expo-google-fonts/source-serif-4';
-import { Stack, useRootNavigationState, useRouter } from 'expo-router';
+import { useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConsentGate } from '../features/account/components/ConsentGate';
@@ -16,6 +15,7 @@ import { ConnectionBanner } from '../features/connection/components/ConnectionBa
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
 import { PlatformProvider } from '../platform';
+import { ThemedStack, ThemedStatusBar } from '../components/ThemedChrome';
 import { Providers, useUpdateRequired } from '../providers';
 
 /** Sends the person to the update screen as soon as the BFF says this version is too old (426). */
@@ -49,12 +49,12 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <PlatformProvider>
         <Providers>
-          <StatusBar style="auto" />
+          <ThemedStatusBar />
           <View style={{ flex: 1 }}>
             <ConnectionBanner />
             <ActingBanner />
             <View style={{ flex: 1 }}>
-              <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
+              <ThemedStack />
             </View>
           </View>
           <UpdateGate />

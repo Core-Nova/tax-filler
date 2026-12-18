@@ -370,13 +370,18 @@ component; `src/theme/tokens.ts` holds the named palette and the semantic tokens
 | `background`                | Paper `#FAF9F6`                    | Night `#12131F`            | page                                             |
 | `surface`                   | White                              | Dusk `#1C1E2E`             | cards, answer tiles, sheets                      |
 | `border`                    | Mist `#E3E5EC`                     | `#2E3150` (our assumption) | dividers, progress track                         |
-| `outline`                   | Heather `#8C90B0`                  | Dim heather `#7C80A0`      | unselected tile and input outlines (>= 3:1)      |
+| `outline`                   | Heather `#898DAD`                  | Dim heather `#7C80A0`      | unselected tile and input outlines (>= 3:1)      |
 | `goodNews` / `goodNewsTint` | Sun `#F4B740` / Sun wash `#FEF3D6` | Sun / Dusk gold `#3A2E12`  | refund / relief highlight                        |
 | `success`                   | Leaf `#15803D`                     | `#4ADE80`                  | done, valid                                      |
 | `warning`                   | Amber `#B45309`                    | `#FB923C`                  | check this value, deferred                       |
 | `error`                     | Brick `#B91C1C`                    | `#F87171`                  | invalid input, failed upload                     |
 
-`test/contrast.test.ts` recomputes the contrast of the design's required pairs from these tokens.
+`test/contrast.test.ts` recomputes the contrast of the design's required pairs from these tokens; `test/themeContrast.test.ts`
+checks every text, UI-part and divider pair the screens combine in both schemes (R07).
+
+Theme (R07): `useTheme()` in `providers.tsx` gives `{ colors, scheme, mode, setMode }`; the mode (System, Light, Dark) is
+saved by `theme/themePreference.ts` (localStorage on the web, the keystore storage on a phone) and shown by
+`features/settings/components/ThemeSection.tsx`. Never call `useColorScheme` in a component: read `useTheme().scheme`.
 
 Rules: brand colour means "tappable or selected" and nothing else; amounts are
 `text`, never green or red ("to pay" / "to get back" in words); state is never

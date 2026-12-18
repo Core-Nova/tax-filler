@@ -1,4 +1,5 @@
-import { View, useColorScheme } from 'react-native';
+import { View } from 'react-native';
+import { useTheme } from '../../../providers';
 import Svg, { ClipPath, Circle, Defs, Ellipse, G, Path } from 'react-native-svg';
 import {
   AVATAR_COLORS,
@@ -25,7 +26,7 @@ export function MaraAvatar({
   label?: string;
   testID?: string;
 }) {
-  const scheme = useColorScheme();
+  const { scheme } = useTheme();
   const c = AVATAR_COLORS[variant ?? variantFor(scheme)];
   const p = AVATAR_PATHS;
   return (

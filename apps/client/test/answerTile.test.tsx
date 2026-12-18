@@ -15,7 +15,7 @@ describe('answer tile look per state', () => {
     expect(a.minHeight).toBe(size.tile);
     expect(a.width).toBe('100%');
     expect(a.borderWidth).toBe(2);
-    expect(a.borderColor).toBe('#8C90B0');
+    expect(a.borderColor).toBe('#898DAD');
     expect(a.borderRadius).toBe(12);
     expect(a.borderRadius).toBe(radius.tile);
     expect(a.backgroundColor).toBe(c.surface);
