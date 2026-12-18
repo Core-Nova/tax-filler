@@ -1,3 +1,4 @@
+import type { FirmClientRail } from '@taxfiller/api-types';
 import { FIRM_ROLES, type FirmRoleName } from '@taxfiller/authz';
 import type { RecordUpstream } from '../clients/records.js';
 import {
@@ -17,6 +18,7 @@ import {
 import type { FirmService, Language } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { fanOut, type PartLogger, type ScreenPart } from './fanOut.js';
+import { railOf, railParts } from './firmRail.js';
 import { statusLabel, withLabels } from './records.js';
 
 /** Who asks: the member's own token and claims, and the language of the labels. */
@@ -360,6 +362,18 @@ export class FirmScreenService {
       listPart('requests', 'work', 'requests', recent, language),
       listPart('invoices', 'billing', 'invoices', recent, language),
     ]);
+  }
+
+  /** The at-a-glance rail of a client page (AF50): the client read decides, a failed part is named in `partial`. */
+  async clientRail(caller: FirmCaller, clientId: string): Promise<ScreenOutcome<FirmClientRail>> {
+    const result = await fanOut(
+      this.upstream,
+      caller.token,
+      railParts(clientId, caller.language),
+      this.options,
+    );
+    if (!result.ok) return result;
+    return { ok: true, value: railOf(clientId, result.sections, result.partial) as FirmClientRail };
   }
 
   /** Global search through insights-service; a failure is an empty result with `partial: [search]`. */

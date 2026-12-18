@@ -11,6 +11,7 @@ import {
   jwt,
   memberToken,
   page,
+  type FakeFirmUpstream,
   type FirmApp,
 } from './firmHarness.js';
 
@@ -413,5 +414,131 @@ describe('composed screens: satisfaction reports (AF43)', () => {
       body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
     };
     expect((await get('/api/firm/v1/reports/satisfaction-by-client')).statusCode).toBe(404);
+  });
+});
+
+const inv = (status: string, total: string, paid?: string) =>
+  envelope('invoice', status, {
+    data: {
+      total: { amount: total, currency: 'EUR' },
+      ...(paid ? { paid: { amount: paid, currency: 'EUR' } } : {}),
+    },
+  });
+const job = (id: string, title: string, status: string, due?: string) =>
+  envelope('job', status, { id, data: { title, ...(due ? { due } : {}) } });
+
+function railAnswers(upstream: FakeFirmUpstream, extra: Record<string, unknown> = {}) {
+  const a = upstream.answers;
+  a[`practice GET /v1/clients/${CLIENT}`] = {
+    status: 200,
+    body: envelope('client', 'client', {
+      id: CLIENT,
+      data: { since: 2024, riskNote: 'cash heavy' },
+    }),
+  };
+  a['practice GET /v1/assignments'] = {
+    status: 200,
+    body: page([
+      envelope('assignment', 'active', {
+        data: { leadId: MEMBER, backupId: null, restricted: true },
+      }),
+    ]),
+  };
+  a['compliance GET /v1/aml-files'] = {
+    status: 200,
+    body: page([
+      envelope('aml-file', 'approved', { data: { rating: 'high', nextReview: '2027-03-01' } }),
+    ]),
+  };
+  a['practice GET /v1/engagements'] = {
+    status: 200,
+    body: page([
+      envelope('engagement', 'active', { data: { fee: { amount: '100.50', currency: 'EUR' } } }),
+      envelope('engagement', 'active', { data: { fee: { amount: '20', currency: 'EUR' } } }),
+      envelope('engagement', 'ended', { data: { fee: { amount: '999.00', currency: 'EUR' } } }),
+    ]),
+  };
+  a['billing GET /v1/invoices'] = {
+    status: 200,
+    body: page([
+      inv('issued', '120.00'),
+      inv('overdue', '50.00', '10.25'),
+      inv('paid', '70.00', '70.00'),
+      inv('draft', '5.00'),
+    ]),
+  };
+  a['work GET /v1/jobs'] = {
+    status: 200,
+    body: page([
+      job('j1', 'E', 'waiting', '2026-12-20'),
+      job('j2', 'A', 'in_progress', '2026-12-10'),
+      job('j3', 'done', 'filed', '2026-12-01'),
+      job('j4', 'none', 'review'),
+      job('j5', 'C', 'review', '2026-12-12'),
+      job('j6', 'D', 'waiting', '2026-12-15'),
+      job('j7', 'F', 'waiting', '2026-12-31'),
+    ]),
+  };
+  Object.assign(a, extra);
+}
+
+describe('client rail (AF50)', () => {
+  it('gathers lead, backup, AML, risk, fee, money owed and the next four jobs in one answer', async () => {
+    ctx = await firmApp();
+    railAnswers(ctx.upstream);
+    const res = await get(`/api/firm/v1/clients/${CLIENT}/rail`);
+    expect(res.statusCode).toBe(200);
+    const rail = res.json();
+    expect(rail).toMatchObject({
+      clientId: CLIENT,
+      status: 'client',
+      since: 2024,
+      leadId: MEMBER,
+      backupId: null,
+      restricted: true,
+      risk: 'high',
+      riskNote: 'cash heavy',
+      aml: { status: 'approved', nextReview: '2027-03-01' },
+      fee: { amount: '120.50', currency: 'EUR' },
+      owed: { amount: '159.75', currency: 'EUR', invoices: 2, overdue: true },
+    });
+    expect(rail.next.map((j: { id: string }) => j.id)).toEqual(['j2', 'j5', 'j6', 'j1']);
+    expect(rail.next[0].stateLabel).toBe('В работа');
+    expect(rail.partial).toBeUndefined();
+    expect(ctx.upstream.seen.every((s) => s.token === memberToken)).toBe(true);
+  });
+
+  it('a part that fails is named in partial and the rest still answers', async () => {
+    ctx = await firmApp();
+    railAnswers(ctx.upstream, {
+      'billing GET /v1/invoices': 'throw',
+      'compliance GET /v1/aml-files': { status: 500, body: {} },
+    });
+    const res = await get(`/api/firm/v1/clients/${CLIENT}/rail`);
+    expect(res.statusCode).toBe(200);
+    const rail = res.json();
+    expect(rail.partial).toEqual(['aml', 'owed']);
+    expect(rail.owed).toBeUndefined();
+    expect(rail.aml).toBeUndefined();
+    expect(rail.risk).toBeUndefined();
+    expect(rail.leadId).toBe(MEMBER);
+  });
+
+  it('nothing owed is 0.00; the client read decides 404 and a bad id', async () => {
+    ctx = await firmApp();
+    railAnswers(ctx.upstream, { 'billing GET /v1/invoices': { status: 200, body: page([]) } });
+    const ok = await get(`/api/firm/v1/clients/${CLIENT}/rail`);
+    expect(ok.json().owed).toMatchObject({ amount: '0.00', invoices: 0, overdue: false });
+    const missing = { type: 'x', title: 'Not found', status: 404, code: 'not_found' };
+    ctx.upstream.answers[`practice GET /v1/clients/${CLIENT}`] = { status: 404, body: missing };
+    const gone = await get(`/api/firm/v1/clients/${CLIENT}/rail`);
+    expect(gone.statusCode).toBe(404);
+    expect(gone.json()).toEqual(missing);
+    expect((await get('/api/firm/v1/clients/nope/rail')).statusCode).toBe(404);
+  });
+
+  it('asks without a session: 401', async () => {
+    ctx = await firmApp();
+    expect((await get(`/api/firm/v1/clients/${CLIENT}/rail`, {})).statusCode).toBe(401);
   });
 });

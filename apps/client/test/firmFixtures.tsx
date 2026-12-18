@@ -56,6 +56,7 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     planner: never(),
     search: never(),
     clientOverview: never(),
+    clientRail: never(),
     filingAuthority: never(),
     list: never(),
     get: never(),

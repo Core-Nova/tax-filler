@@ -843,6 +843,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/rail:
+    get:
+      tags: [firm-screens]
+      operationId: firmClientRail
+      summary: 'The at-a-glance rail of a client page: lead, backup, AML, risk, fee, money owed, next four pieces of work'
+      description: |
+        One call for the rail beside every tab of the client page (AF50). Fans out like the other screens (2 s per call):
+        the client read decides (404 and 403 unchanged), every other part that fails is named in `partial`
+        (`assignment`, `aml`, `fee`, `owed`, `next`) and its fields are absent. Amounts are decimal strings added in whole
+        cents; one currency only (the first one met), another currency's amounts are left out of the sum.
+      x-permission: client.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The rail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientRail' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/events:
     get:
       tags: [firm-screens]
@@ -4768,6 +4792,57 @@ components:
               clientId: { type: string, format: uuid }
               state: { type: string, description: The record's status key }
               stateLabel: { type: string, description: The status in the language asked for }
+        partial: { $ref: '#/components/schemas/Partial' }
+    ClientRail:
+      type: object
+      description: What the rail of a client page shows. Ids and keys only; the client names members from its directory.
+      required: [clientId, status, next]
+      properties:
+        clientId: { type: string, format: uuid }
+        status: { type: string, description: 'The client group''s status key (`prospect`, `client`, `leaving`, `former`); a former client is read-only', example: client }
+        since: { type: integer, example: 2026 }
+        leadId: { type: string, format: uuid, description: Lead member's account id }
+        backupId: { type: [string, 'null'], format: uuid }
+        restricted: { type: boolean }
+        aml:
+          type: object
+          description: The client's AML file; absent when there is none or compliance did not answer
+          required: [status]
+          properties:
+            status: { type: string, description: The file's status key, example: approved }
+            statusLabel: { type: string }
+            nextReview: { type: string, format: date }
+        risk: { type: string, enum: [low, medium, high], description: The AML rating }
+        riskNote: { type: string }
+        fee:
+          type: object
+          description: What the active engagements charge per period, added
+          required: [amount, currency]
+          properties:
+            amount: { type: string, pattern: '^-?[0-9]+\.[0-9]{2}$', example: '240.00' }
+            currency: { type: string, enum: [BGN, EUR] }
+        owed:
+          type: object
+          description: What is still open on issued, part paid and overdue invoices (total less paid)
+          required: [amount, currency, invoices, overdue]
+          properties:
+            amount: { type: string, pattern: '^-?[0-9]+\.[0-9]{2}$', example: '120.00' }
+            currency: { type: string, enum: [BGN, EUR] }
+            invoices: { type: integer, minimum: 0 }
+            overdue: { type: boolean }
+        next:
+          type: array
+          description: The next four open jobs by due date
+          maxItems: 4
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: { type: string, format: uuid }
+              title: { type: string }
+              due: { type: string, format: date }
+              state: { type: string }
+              stateLabel: { type: string }
         partial: { $ref: '#/components/schemas/Partial' }
     Firm:
       type: object

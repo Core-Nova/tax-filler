@@ -57,7 +57,7 @@ GET  /api/admin/audit?staffId&permission&cursor&limit (ADMIN) → audit-service 
 /api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 
-/api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|me|firm → composed (section "Firm workspace")
+/api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
 /api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
@@ -500,6 +500,12 @@ Flag `accountant.client_approval_link`. Code: `routes/approvalLinks.ts`, `servic
   `my-time`, `invoices` (insights counts), `my-jobs`, `my-triage`; triage `new`, `assigned-to-me`, `snoozed`; planner
   `items`, `capacity` (ISO week to its Monday); reports `rows`, `totals`; overview `group`, `entities`, `people`, `facts`,
   `jobs`, `requests`, `invoices`. Search maps insights hit types to record types and answers `{items, partial?}`.
+- **Client rail** (AF50, `GET /api/firm/v1/clients/{id}/rail`, `services/firmRail.ts`, `FirmScreenService.clientRail`): one fan-out
+  (2 s per call) for the at-a-glance rail beside every client tab: practice (client, assignment, engagements), compliance
+  (AML file: status, rating = risk), billing (invoices) and work (jobs). The client read decides (404/403 unchanged); a failed
+  part is named in `partial` (`assignment`, `aml`, `fee`, `owed`, `next`) and its fields are absent. Fee and money owed are
+  decimal strings added in whole cents (BigInt) in the first currency met, never converted; `next` is the four open jobs
+  (not `filed`/`invoiced`) by due date. Ids and keys only: the client names members from its directory. Tests: `firmScreens.test.ts` ("client rail").
 - **Records.** Every `RecordType` goes to its owner (`RECORD_OWNERS`) under `/v1/<type>`; only the contract's list
   filters are passed; `If-Match` (`"7"`, `7`, `W/"7"`) and `Idempotency-Key` (UUID) are checked for shape and passed on,
   bodies as JSON or `application/merge-patch+json`. The answer keeps its status and body: problems unchanged

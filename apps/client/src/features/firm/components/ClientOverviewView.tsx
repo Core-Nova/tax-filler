@@ -1,5 +1,5 @@
 import type { FirmScreen, RecordType } from '@taxfiller/api-types';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { FlatList, View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -52,6 +52,7 @@ export function ClientOverviewView({
   entityId,
   header,
   footer,
+  listRef,
 }: {
   screen: FirmScreen;
   onRetry: () => void;
@@ -60,10 +61,12 @@ export function ClientOverviewView({
   entityId?: string | undefined;
   header?: ReactNode;
   footer?: ReactNode;
+  listRef?: Ref<FlatList>;
 }) {
   const copyOf = useCopy();
   return (
     <FlatList
+      ref={listRef}
       testID="client-sections"
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}

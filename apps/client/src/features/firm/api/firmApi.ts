@@ -5,6 +5,7 @@ import type {
   AmlCheckInput,
   AmlOwnerInput,
   Checklist,
+  FirmClientRail,
   ChecklistItem,
   ClientExport,
   ClientOffboarding,
@@ -117,6 +118,8 @@ export interface FirmApi {
   planner(week?: string): Promise<FirmScreen>;
   search(q: string): Promise<FirmSearchResult>;
   clientOverview(id: string): Promise<FirmScreen>;
+  /** AF50: the at-a-glance rail of a client page, one read. */
+  clientRail(id: string): Promise<FirmClientRail>;
   /** AF33: who may file for an entity at an authority (flag `firm.authorities`; 404 when it is off or the client is hidden). */
   filingAuthority(entityId: string, authority: 'nra' | 'nssi'): Promise<FilingAuthority>;
   list(type: RecordType, params?: ListParams): Promise<RecordPage>;
@@ -369,6 +372,10 @@ export class HttpFirmApi implements FirmApi {
 
   clientOverview(id: string) {
     return this.read<FirmScreen>(`/clients/${seg(id)}/overview`);
+  }
+
+  clientRail(id: string) {
+    return this.read<FirmClientRail>(`/clients/${seg(id)}/rail`);
   }
 
   filingAuthority(entityId: string, authority: 'nra' | 'nssi') {

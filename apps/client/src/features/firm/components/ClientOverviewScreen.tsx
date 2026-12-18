@@ -1,17 +1,20 @@
 import { type Href, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { View } from 'react-native';
-import { LinkButton } from '../../../components/ui';
+import { useCallback, useRef, useState } from 'react';
+import { type FlatList, View } from 'react-native';
+import { LinkButton, PrimaryButton, SecondaryButton } from '../../../components/ui';
 import { useI18n } from '../../../providers';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
+import { useClientRail } from '../hooks/useClientRail';
 import { useLoad } from '../hooks/useLoad';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { envelopesOf } from '../model/screens';
+import { headerButtons } from '../model/rail';
 import { titleOf } from '../model/rows';
 import { can } from '../model/more';
 import { space } from '../../../theme/tokens';
 import { ClientFile } from './ClientFile';
+import { ClientRail, useRailBeside } from './ClientRail';
 import { ChoiceRow } from './FileParts';
 import { ClientOverviewView } from './ClientOverviewView';
 import { FirmFrame, LoadGate } from './FirmParts';
@@ -45,65 +48,130 @@ function DataProtectionLinks({ id }: { id: string }) {
   );
 }
 
-/** The overview of one client; records open the record screen. */
+/** The header: the way back, and at most three buttons (Message, and Request documents as the one primary). */
+function ClientHeader({
+  id,
+  status,
+  onGo,
+}: {
+  id: string;
+  status: string | undefined;
+  onGo: (href: string) => void;
+}) {
+  const router = useRouter();
+  const copyOf = useCopy();
+  return (
+    <View style={{ gap: space.sm }}>
+      <LinkButton
+        testID="client-back"
+        align="flex-start"
+        label={copyOf('firm.back')}
+        onPress={() => router.back()}
+      />
+      <DataProtectionLinks id={id} />
+      <View
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}
+        testID="client-header-buttons"
+      >
+        {headerButtons(id, status).map((b) =>
+          b.primary ? (
+            <PrimaryButton
+              key={b.key}
+              testID={`client-header-${b.key}`}
+              label={copyOf(b.label)}
+              onPress={() => onGo(b.href)}
+            />
+          ) : (
+            <SecondaryButton
+              key={b.key}
+              testID={`client-header-${b.key}`}
+              label={copyOf(b.label)}
+              onPress={() => onGo(b.href)}
+            />
+          ),
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** The overview of one client with its at-a-glance rail (AF50); records open the record screen. */
 export function ClientOverviewScreen({ id }: { id: string }) {
   const { api } = useFirm();
   const router = useRouter();
   const openRecord = useOpenRecord();
   const { lang } = useI18n();
   const copyOf = useCopy();
+  const beside = useRailBeside();
+  const list = useRef<FlatList>(null);
   const [entityId, setEntityId] = useState('');
   const { state, reload } = useLoad(() => api.clientOverview(id), `${lang}:${id}`);
+  const rail = useClientRail(id);
   useLiveRefresh(reload, ['client', 'job', 'request', 'invoice', 'engagement']);
   const open = useCallback(
     (type: string, recordId: string) => openRecord(type, recordId),
     [openRecord],
   );
+  const go = useCallback((href: string) => router.push(href as Href), [router]);
+  const railStatus = rail.state.status === 'ready' ? rail.state.data.status : undefined;
+  const railNode = (
+    <ClientRail
+      clientId={id}
+      load={rail.state}
+      beside={beside}
+      onRetry={rail.reload}
+      onOpen={open}
+      onGo={go}
+      onPerson={() => list.current?.scrollToEnd({ animated: true })}
+    />
+  );
   return (
     <FirmFrame
       title={copyOf('firm.client.title')}
-      header={
-        <>
-          <LinkButton
-            testID="client-back"
-            align="flex-start"
-            label={copyOf('firm.back')}
-            onPress={() => router.back()}
-          />
-          <DataProtectionLinks id={id} />
-        </>
-      }
+      header={<ClientHeader id={id} status={railStatus} onGo={go} />}
     >
       <LoadGate load={state} onRetry={reload}>
         {(screen) => (
-          <ClientOverviewView
-            screen={screen}
-            onRetry={reload}
-            onOpen={open}
-            entityId={entityId || undefined}
-            header={
-              envelopesOf(screen, 'entities').length > 1 ? (
-                <ChoiceRow
-                  id="entity-filter"
-                  choices={envelopesOf(screen, 'entities').map((e) => ({
-                    value: e.id,
-                    label: titleOf(e),
-                  }))}
-                  value={entityId}
-                  onChange={setEntityId}
-                  none={copyOf('firm.file.allEntities')}
-                />
-              ) : null
-            }
-            footer={
-              <ClientFile
-                clientId={id}
+          <View
+            style={{ flex: 1, flexDirection: beside ? 'row' : 'column', gap: space.md }}
+            testID="client-page"
+          >
+            <View style={{ flex: 1 }}>
+              <ClientOverviewView
+                listRef={list}
                 screen={screen}
+                onRetry={reload}
+                onOpen={open}
                 entityId={entityId || undefined}
-                onReload={reload}
+                header={
+                  <View style={{ gap: space.md }}>
+                    {beside ? null : railNode}
+                    {envelopesOf(screen, 'entities').length > 1 ? (
+                      <ChoiceRow
+                        id="entity-filter"
+                        choices={envelopesOf(screen, 'entities').map((e) => ({
+                          value: e.id,
+                          label: titleOf(e),
+                        }))}
+                        value={entityId}
+                        onChange={setEntityId}
+                        none={copyOf('firm.file.allEntities')}
+                      />
+                    ) : null}
+                  </View>
+                }
+                footer={
+                  <ClientFile
+                    clientId={id}
+                    screen={screen}
+                    entityId={entityId || undefined}
+                    onReload={reload}
+                  />
+                }
               />
-            }
-          />
+            </View>
+            {beside ? <View style={{ width: 300 }}>{railNode}</View> : null}
+          </View>
         )}
       </LoadGate>
     </FirmFrame>

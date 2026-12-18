@@ -584,6 +584,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/clients/{id}/rail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The at-a-glance rail of a client page: lead, backup, AML, risk, fee, money owed, next four pieces of work
+         * @description One call for the rail beside every tab of the client page (AF50). Fans out like the other screens (2 s per call):
+         *     the client read decides (404 and 403 unchanged), every other part that fails is named in `partial`
+         *     (`assignment`, `aml`, `fee`, `owed`, `next`) and its fields are absent. Amounts are decimal strings added in whole
+         *     cents; one currency only (the first one met), another currency's amounts are left out of the sum.
+         */
+        get: operations["firmClientRail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/events": {
         parameters: {
             query?: never;
@@ -3151,6 +3174,70 @@ export interface components {
             }[];
             partial?: components["schemas"]["Partial"];
         };
+        /** @description What the rail of a client page shows. Ids and keys only; the client names members from its directory. */
+        ClientRail: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * @description The client group's status key (`prospect`, `client`, `leaving`, `former`); a former client is read-only
+             * @example client
+             */
+            status: string;
+            /** @example 2026 */
+            since?: number;
+            /**
+             * Format: uuid
+             * @description Lead member's account id
+             */
+            leadId?: string;
+            /** Format: uuid */
+            backupId?: string | null;
+            restricted?: boolean;
+            /** @description The client's AML file; absent when there is none or compliance did not answer */
+            aml?: {
+                /**
+                 * @description The file's status key
+                 * @example approved
+                 */
+                status: string;
+                statusLabel?: string;
+                /** Format: date */
+                nextReview?: string;
+            };
+            /**
+             * @description The AML rating
+             * @enum {string}
+             */
+            risk?: "low" | "medium" | "high";
+            riskNote?: string;
+            /** @description What the active engagements charge per period, added */
+            fee?: {
+                /** @example 240.00 */
+                amount: string;
+                /** @enum {string} */
+                currency: "BGN" | "EUR";
+            };
+            /** @description What is still open on issued, part paid and overdue invoices (total less paid) */
+            owed?: {
+                /** @example 120.00 */
+                amount: string;
+                /** @enum {string} */
+                currency: "BGN" | "EUR";
+                invoices: number;
+                overdue: boolean;
+            };
+            /** @description The next four open jobs by due date */
+            next: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                /** Format: date */
+                due?: string;
+                state?: string;
+                stateLabel?: string;
+            }[];
+            partial?: components["schemas"]["Partial"];
+        };
         Firm: {
             /** Format: uuid */
             id: string;
@@ -4913,6 +5000,35 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientRail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRail"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

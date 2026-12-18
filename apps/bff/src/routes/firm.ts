@@ -118,6 +118,12 @@ function registerScreenRoutes(app: FastifyInstance, deps: FirmDeps) {
     if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
     return sendScreen(req, reply, await screens.clientOverview(callerOf(req), params.data.id));
   });
+
+  app.get('/api/firm/v1/clients/:id/rail', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
+    return sendScreen(req, reply, await screens.clientRail(callerOf(req), params.data.id));
+  });
 }
 
 function registerAccountRoutes(app: FastifyInstance, { account }: FirmDeps) {

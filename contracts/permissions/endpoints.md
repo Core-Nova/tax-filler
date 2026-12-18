@@ -77,6 +77,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/search` | `firm.read`; insights-service filters every hit by firm and the client_access projection. | not compared |
 | GET | `/api/firm/v1/clients/{id}/overview` | `client.read` | not compared |
 | GET | `/api/firm/v1/entities/{id}/filing-authority` | `client.read` | not compared |
+| GET | `/api/firm/v1/clients/{id}/rail` | `client.read` | not compared |
 | GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |

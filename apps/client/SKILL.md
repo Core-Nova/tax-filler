@@ -940,7 +940,7 @@ Not changed, for the owner:
   typed text stay; `test/workspaceFrame.test.tsx`). Resizing across 1024 px does remount the navigator.
 - Badges: only Inbox, counting unassigned items (`unassignedCount` over the same `api.triage()` read as the Inbox
   screen, refreshed on live events), spoken as "Inbox, n unassigned"; no badge on a failed read or zero. Text:
-  `i18n/workspaceFrameMessages.ts`. Palette, tabs by address and the client rail are AF46-AF53.
+  `i18n/workspaceFrameMessages.ts`. Palette, tabs by address are AF46-AF53; the client rail is AF50.
 
 ## Records in a side sheet (AF45)
 
@@ -1070,6 +1070,20 @@ What every firm and portal page promises, on the web and on a phone; the rules a
 - **Still open (gaps).** Not every confirmation text of the client is on the announcer yet (the taxpayer screens keep their own
   live regions and alerts); the axe spec was written without a running stack and **has not been run**.
 
+## Client page at a glance (AF50)
+
+`ClientOverviewScreen` reads one BFF route (`api.clientRail(id)` = `GET /api/firm/v1/clients/{id}/rail`, `useClientRail`) and
+shows `ClientRail` (`components/ClientRail.tsx`): lead, backup, AML status, risk, fee, money owed, since; the next four
+open jobs (each opens its record); the quick actions (`model/rail.ts`: write an e-mail, book a meeting, add a task, upload
+documents, log time, one-off invoice, add a person). From 1024 px the rail sits beside the content (300 px); below that,
+on a phone too, it is one summary card at the top of the list with the quick actions behind a "Quick actions" button.
+A quick action opens the existing screen with `?client=<id>` (inbox, calendar, pipelines, documents, time, billing);
+"Add a person" scrolls to the contacts card. Each action needs its permission (`can`), a former client has none. The header
+keeps back, at most three buttons (`headerButtons`: Message, and Request documents as the one primary) and the data-protection
+links. A failed part shows a dash and one "try again" (`partial-rail`); a failed rail leaves the page working. The company
+switcher (`entity-filter`) stays above the content when the group has several. The page has no tabs yet; the rail is
+laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.test.tsx`.
+
 ## Button hierarchy (AF48)
 
 - Variants (`components/ui.tsx`, `components/buttons.tsx`), each marked `data-variant` on the web: `primary` (`PrimaryButton`),
@@ -1121,3 +1135,11 @@ What every firm and portal page promises, on the web and on a phone; the rules a
   Templates); Portal security has none either (links the access log); E-mail inboxes shows the firm address and domain only
   (mailbox rules are in the Inbox); the More tab still shows its own settings section (unchanged).
 - Text: `i18n/areaTabsMessages.ts`. Tests: `test/areaTabs.test.tsx`.
+
+## Cookie consent (V09, flag `legal.consent_banner`, default off)
+
+`features/cookieConsent`. With the flag off nothing is shown, read or stored, and the app sets no non-essential cookie and calls no third party (it has no analytics today). With it on, **the web only** shows `CookieConsent` (mounted in `app/_layout.tsx` below the screens, in the page flow, so it never covers the primary action; a labelled `region`, not a modal, no live region): "Приеми" / "Откажи" are two `SecondaryButton`s of one variant and size (a test compares them), "Настройки" is a quieter link and opens one switch per purpose. Strictly necessary is shown as always on; nothing is pre-ticked; the purposes come from the one list `CONSENT_PURPOSES` in `model/consent.ts` (today `analytics`, which nothing uses yet). Phones have no cookies, so they show nothing and have no row (`applicablePurposes(false)` is empty); add a purpose there only when a native one exists.
+
+The decision is the record `{version, decidedAt, purposes}` in the browser's `localStorage` (key `tf_cookie_consent`, `api/consentStorage.ts`; the web keystore adapter keeps nothing between visits, so it cannot hold it). It has no identifier and nothing is sent to a server (no BFF endpoint: the cookie notice asks for no server-side proof). `decidedAt` comes from an injected `Clock` (`systemClock` by default). Raising `CONSENT_POLICY_VERSION` makes every older record count as no decision, and the banner asks again. The footer link (`CookieSettingsFooter`, web, flag on) and the Account row (`CookieSettingsSection`) reopen the settings, which start from the stored choice; saving withdraws or grants.
+
+**Non-essential code must ask first:** `import { isAllowed } from '../cookieConsent'` and call `isAllowed('analytics')` (synchronous, also outside React) before it stores anything in the browser, sets a cookie, or calls a third party. It is false with no stored decision, after a version change, after "Откажи", and before the stored record has been read. Never read `localStorage` or the record directly. A new purpose goes in `CONSENT_PURPOSES` with its two texts in `i18n/cookieConsentMessages.ts` and, if it sets a cookie, an entry in `docs/legal/cookies.yaml` and a policy-version bump. `COOKIE_NOTICE_HREF` (`model/links.ts`) is where the "Cookie notice" link will point once V08's legal pages exist (TODO(V08)); the banner shows no link until then. Tests: `test/cookieConsent.test.tsx`, `test/a11yCookieConsent.test.tsx`.
