@@ -380,7 +380,11 @@ client. Moving on "as if saved" is therefore not done.
   The old single-key format is read once and removed by the next write. Cap: 200 answers and 64 KB;
   when full the new answer is refused (`QueueFullError`), the person sees the "no connection" text
   and no older answer is dropped. Tests: `test/chunkedStore.test.ts`, `test/offlineQueue.test.ts`.
-  Not done: the chat outbox (`chatOutbox.ts`) still keeps one key per value.
+  The chat outbox (`features/chat/model/chatOutbox.ts`) uses the same `ChunkedText` (same migration, crash safety
+  and diagnostic code): cap 100 messages and 128 KB; when full `add` rejects with `OutboxFullError` and
+  `useChatOutbox` shows the message as not sent (the existing "Retry" / "Remove" bubble, in memory only), never dropping an
+  older one. Test: `test/chatOutboxChunks.test.ts`. `ChunkedText` and `KeyValueStore` stay in `features/questionnaire/model`,
+  where other features already import `KeyValueStore` from; no shared-code folder is named for them.
 - Replay is in order; each answer uses the case version the previous one produced. A 409 on
   replay drops the queued answers of that case, reloads the step and says so
   (`error.case_changed_queued`).

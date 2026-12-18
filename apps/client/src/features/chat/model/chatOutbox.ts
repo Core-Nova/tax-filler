@@ -1,5 +1,10 @@
 import { ApiError } from '../../../api/client';
 import { isRetryable } from '../../questionnaire/model/answerQueue';
+import {
+  ChunkedText,
+  byteLength,
+  type ChunkDiagnostic,
+} from '../../questionnaire/model/chunkedStore';
 import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
 
 /**
@@ -28,6 +33,22 @@ export interface OutboxFlush {
 }
 
 export const OUTBOX_STORAGE_KEY = 'taxfiller.chatOutbox.v1';
+
+/**
+ * Largest outbox kept on the device: 100 messages and 128 KB of serialised text (about 95 chunks). A message is at
+ * most 5000 characters (10 KB in Cyrillic), so the byte cap is the one that binds for long texts. When it is full a
+ * new message is refused (`OutboxFullError`), never an older one dropped.
+ */
+export const MAX_OUTBOX_MESSAGES = 100;
+export const MAX_OUTBOX_BYTES = 128 * 1024;
+
+/** The outbox is full: the message was not stored; the chat shows it as not sent (with "Retry" and "Remove"). */
+export class OutboxFullError extends Error {
+  constructor() {
+    super('chat outbox is full');
+    this.name = 'OutboxFullError';
+  }
+}
 
 function isQueued(x: unknown): x is QueuedMessage {
   const q = x as Partial<QueuedMessage> | null;
@@ -60,11 +81,16 @@ export class ChatOutbox {
   private writes: Promise<void> = Promise.resolve();
   private readonly running = new Map<string, Promise<OutboxFlush>>();
 
-  constructor(private readonly store: KeyValueStore) {}
+  private readonly blob: ChunkedText;
+
+  /** `onDiagnostic` gets a content-free code when the stored outbox could not be read in full. */
+  constructor(store: KeyValueStore, onDiagnostic?: (code: ChunkDiagnostic) => void) {
+    this.blob = new ChunkedText(store, OUTBOX_STORAGE_KEY, { onDiagnostic });
+  }
 
   async all(): Promise<QueuedMessage[]> {
     try {
-      const raw = await this.store.get(OUTBOX_STORAGE_KEY);
+      const raw = await this.blob.read();
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed.filter(isQueued) : [];
     } catch {
@@ -77,8 +103,14 @@ export class ChatOutbox {
     return (await this.all()).filter((q) => q.userId === userId && q.scope === scope);
   }
 
+  /** Adds a message at the end. Rejects with `OutboxFullError` when the cap is reached (nothing is dropped). */
   add(item: QueuedMessage): Promise<void> {
-    return this.update((items) => [...items, item]);
+    return this.update((items) => {
+      const next = [...items, item];
+      if (next.length > MAX_OUTBOX_MESSAGES || byteLength(JSON.stringify(next)) > MAX_OUTBOX_BYTES)
+        throw new OutboxFullError();
+      return next;
+    });
   }
 
   remove(localId: string): Promise<void> {
@@ -106,16 +138,19 @@ export class ChatOutbox {
   }
 
   private update(change: (items: QueuedMessage[]) => QueuedMessage[]): Promise<void> {
-    this.writes = this.writes.then(async () => {
-      const next = change(await this.all());
-      try {
-        if (next.length === 0) await this.store.remove(OUTBOX_STORAGE_KEY);
-        else await this.store.set(OUTBOX_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // storage full or blocked: the message stays on screen as not sent
-      }
-    });
-    return this.writes;
+    const run = this.writes.then(() => this.apply(change));
+    this.writes = run.catch(() => undefined); // one refused change must not stop the next
+    return run;
+  }
+
+  private async apply(change: (items: QueuedMessage[]) => QueuedMessage[]): Promise<void> {
+    const next = change(await this.all());
+    try {
+      if (next.length === 0) await this.blob.clear();
+      else await this.blob.write(JSON.stringify(next));
+    } catch {
+      // storage full or blocked: the message stays on screen as not sent
+    }
   }
 
   private async run(send: SendQueued, userId: string, scope: string): Promise<OutboxFlush> {

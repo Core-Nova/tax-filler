@@ -3,10 +3,12 @@ import { newIdempotencyKey } from '../../../api/retryPolicy';
 import { subscribeOnline } from '../../questionnaire/api/connectivity';
 import { RETRY_EVERY_MS } from '../../questionnaire/model/saveStatus';
 import { getChatOutbox } from '../api/chatOutboxInstance';
-import type { QueuedMessage } from '../model/chatOutbox';
+import { OutboxFullError, type QueuedMessage } from '../model/chatOutbox';
 
 /** Sends one queued message to the server with its kept idempotency key. */
 export type SendBody = (body: string, key: string) => Promise<unknown>;
+
+const failedFull = (item: QueuedMessage): QueuedMessage => ({ ...item, failed: 'outbox_full' });
 
 /**
  * The chat's offline queue for one chat (AF15 on MB06): a written message goes into the queue at once (an optimistic
@@ -15,6 +17,8 @@ export type SendBody = (body: string, key: string) => Promise<unknown>;
  */
 export function useChatOutbox(userId: string, scope: string, send: SendBody, onSent: () => void) {
   const [queued, setQueued] = useState<QueuedMessage[]>([]);
+  // messages the full outbox refused: shown as not sent (Retry / Remove), kept in memory only
+  const [refused, setRefused] = useState<QueuedMessage[]>([]);
   const [inFlight, setInFlight] = useState<string | undefined>(undefined);
   const latest = useRef({ send, onSent });
   latest.current = { send, onSent };
@@ -37,32 +41,53 @@ export function useChatOutbox(userId: string, scope: string, send: SendBody, onS
     if (result.sent > 0) latest.current.onSent();
   }, [userId, scope, refresh]);
 
+  const enqueue = useCallback(
+    async (item: QueuedMessage) => {
+      try {
+        await getChatOutbox().add(item);
+      } catch (e) {
+        if (!(e instanceof OutboxFullError)) throw e;
+        setRefused((prev) => [...prev.filter((q) => q.localId !== item.localId), failedFull(item)]);
+        return;
+      }
+      await refresh();
+      await flush();
+    },
+    [refresh, flush],
+  );
+
   const write = useCallback(
-    async (body: string) => {
-      await getChatOutbox().add({
+    (body: string) =>
+      enqueue({
         localId: newIdempotencyKey(),
         key: newIdempotencyKey(),
         userId,
         scope,
         body,
         createdAt: new Date().toISOString(),
-      });
-      await refresh();
-      await flush();
-    },
-    [userId, scope, refresh, flush],
+      }),
+    [userId, scope, enqueue],
   );
 
   const retry = useCallback(
     async (localId: string) => {
+      const held = refused.find((q) => q.localId === localId);
+      if (held) {
+        setRefused((prev) => prev.filter((q) => q.localId !== localId));
+        const item = { ...held };
+        delete item.failed;
+        await enqueue(item);
+        return;
+      }
       await getChatOutbox().retry(localId);
       await flush();
     },
-    [flush],
+    [refused, enqueue, flush],
   );
 
   const remove = useCallback(
     async (localId: string) => {
+      setRefused((prev) => prev.filter((q) => q.localId !== localId));
       await getChatOutbox().remove(localId);
       await refresh();
     },
@@ -81,5 +106,5 @@ export function useChatOutbox(userId: string, scope: string, send: SendBody, onS
     return () => clearInterval(timer);
   }, [waiting, flush]);
 
-  return { queued, inFlight, write, retry, remove };
+  return { queued: [...queued, ...refused], inFlight, write, retry, remove };
 }

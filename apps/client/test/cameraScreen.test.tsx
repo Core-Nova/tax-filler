@@ -53,7 +53,16 @@ function mount(fake: FakePlatform, props: Partial<Parameters<typeof CameraScreen
   return { done, close, view };
 }
 
-const click = (id: string) => fireEvent.click(screen.getByTestId(id));
+/**
+ * A tap after the screen has settled. The DOM shows a new state at commit, but react-native-web's Pressable takes
+ * its handler and its `disabled` in a passive effect that runs a little later (later still on a busy machine): a click
+ * in between goes to the old handler (a shutter that was disabled, a "done" that still holds the old page list).
+ * Flushing the effects first makes the test tap what the person sees.
+ */
+const click = async (id: string) => {
+  await act(async () => {});
+  fireEvent.click(screen.getByTestId(id));
+};
 const order = () =>
   Array.from(screen.getByTestId('scan-pages').querySelectorAll('[data-testid^="scan-page-"]')).map(
     (e) => e.getAttribute('data-testid'),
@@ -76,7 +85,7 @@ describe('camera permission', () => {
     await screen.findByTestId('scan-permission');
     expect(screen.getByText('Нужен е достъп до камерата')).toBeTruthy();
     fake.next.scannerPermission = 'granted';
-    click('scan-allow');
+    await click('scan-allow');
     await screen.findByTestId('scan-camera');
     expect(fake.calls).toContain('scanner.requestPermission');
   });
@@ -87,11 +96,11 @@ describe('camera permission', () => {
     const { close } = mount(fake);
     await screen.findByTestId('scan-allow');
     fake.next.scannerPermission = 'denied';
-    click('scan-allow');
+    await click('scan-allow');
     await screen.findByTestId('scan-open-settings');
     expect(screen.getByText(/Достъпът до камерата е изключен/)).toBeTruthy();
     expect(screen.queryByTestId('scan-camera')).toBeNull();
-    click('scan-choose-file');
+    await click('scan-choose-file');
     expect(close).toHaveBeenCalled();
   });
 
@@ -104,7 +113,7 @@ describe('camera permission', () => {
     fake.next.scannerPermission = 'denied';
     mount(fake);
     await screen.findByTestId('scan-open-settings');
-    click('scan-open-settings');
+    await click('scan-open-settings');
     expect(open).toHaveBeenCalled();
   });
 });
@@ -123,27 +132,27 @@ describe('taking pages', () => {
       ).not.toBe('true'),
     );
     for (let i = 1; i <= 3; i++) {
-      click('scan-shutter');
+      await click('scan-shutter');
       await waitFor(() => expect(pageCount()).toBe(`Страници: ${i}`));
     }
     expect(fake.calls.filter((c) => c === 'haptics.impact:light')).toHaveLength(3);
     expect(screen.getByLabelText('Страница 2 от 3')).toBeTruthy();
 
     // reorder: select page 3 and move it earlier
-    click('scan-earlier');
+    await click('scan-earlier');
     expect(order()).toEqual(['scan-page-p1', 'scan-page-p3', 'scan-page-p2']);
-    click('scan-later');
+    await click('scan-later');
     expect(order()).toEqual(['scan-page-p1', 'scan-page-p2', 'scan-page-p3']);
 
     // retake page 2: the next shot takes its place and the count stays
-    click('scan-page-p2');
-    click('scan-retake');
+    await click('scan-page-p2');
+    await click('scan-retake');
     expect(screen.getByTestId('scan-hint').textContent).toBe('Снимаш отново страница 2');
-    click('scan-shutter');
+    await click('scan-shutter');
     await waitFor(() => expect(screen.getByTestId('scan-hint').textContent).not.toMatch(/отново/));
     expect(pageCount()).toBe('Страници: 3');
 
-    click('scan-delete');
+    await click('scan-delete');
     await waitFor(() => expect(pageCount()).toBe('Страници: 2'));
   });
 
@@ -161,9 +170,9 @@ describe('taking pages', () => {
     await waitFor(() =>
       expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
     );
-    click('scan-shutter');
+    await click('scan-shutter');
     await waitFor(() => expect(pageCount()).toBe('Страници: 1'));
-    click('scan-done');
+    await click('scan-done');
     await waitFor(() => expect(done).toHaveBeenCalled());
     await waitFor(() => expect(uploaded).toHaveLength(1));
     expect(uploaded[0]).toMatch(/^scan-.*\.jpg:image\/jpeg$/);
@@ -178,10 +187,10 @@ describe('taking pages', () => {
       expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
     );
     for (let i = 1; i <= 2; i++) {
-      click('scan-shutter');
+      await click('scan-shutter');
       await waitFor(() => expect(pageCount()).toBe(`Страници: ${i}`));
     }
-    click('scan-done');
+    await click('scan-done');
     await waitFor(() => expect(done).toHaveBeenCalled());
     await waitFor(() => expect(uploaded).toHaveLength(1));
     expect(uploaded[0]).toMatch(/^scan-.*\.pdf:application\/pdf$/);
@@ -195,9 +204,9 @@ describe('taking pages', () => {
     await waitFor(() =>
       expect(screen.getByTestId('scan-shutter').getAttribute('aria-disabled')).not.toBe('true'),
     );
-    click('scan-shutter');
+    await click('scan-shutter');
     await waitFor(() => expect(pageCount()).toBe('Страници: 1'));
-    click('scan-done');
+    await click('scan-done');
     expect((await screen.findByTestId('scan-error')).textContent).toBe(
       'Не успях да подготвя файла. Опитай пак.',
     );
@@ -207,7 +216,7 @@ describe('taking pages', () => {
   it('closes from the close link', async () => {
     const { close } = mount(createFakePlatform());
     await screen.findByTestId('scan-camera');
-    click('scan-close');
+    await click('scan-close');
     expect(close).toHaveBeenCalled();
   });
 });
@@ -219,7 +228,7 @@ describe('the system scanner', () => {
     fake.next.systemScan = { pages: ['file:///s1.jpg', 'file:///s2.jpg'] };
     mount(fake);
     await screen.findByTestId('scan-camera');
-    click('scan-system');
+    await click('scan-system');
     await waitFor(() => expect(pageCount()).toBe('Страници: 2'));
     expect(fake.calls).toContain('scanner.scanWithSystem');
   });
@@ -229,7 +238,7 @@ describe('the system scanner', () => {
     fake.next.systemScanAvailable = true;
     mount(fake);
     await screen.findByTestId('scan-camera');
-    click('scan-system');
+    await click('scan-system');
     await waitFor(() => expect(fake.calls).toContain('scanner.scanWithSystem'));
     expect(pageCount()).toBe('Страници: 0');
   });
@@ -285,7 +294,7 @@ describe('edge detection', () => {
     });
     expect(screen.getByTestId('scan-outline')).toBeTruthy();
     expect(screen.getByTestId('scan-hint').textContent).toBe('Задръж неподвижно');
-    fireEvent.click(screen.getByTestId('scan-auto'));
+    await click('scan-auto');
     expect(screen.getByTestId('scan-auto').textContent).toBe('Автоматично снимане: изключено');
     expect(screen.getByTestId('scan-hint').textContent).toBe(
       'Насочи камерата към документа и натисни бутона',
@@ -320,10 +329,10 @@ describe('the entry in the add-a-document sheet', () => {
     expect(dialog.getAttribute('aria-label')).toBe('Договор');
   });
 
-  it('opens the camera from its button', () => {
+  it('opens the camera from its button', async () => {
     const open = vi.fn();
     sheet(open);
-    fireEvent.click(screen.getByTestId('capture-scan'));
+    await click('capture-scan');
     expect(open).toHaveBeenCalled();
   });
 });
