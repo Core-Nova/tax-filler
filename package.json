@@ -59,6 +59,7 @@
     "lint:k8s": "node scripts/lint-k8s.mjs",
     "lint:workflows": "node scripts/lint-workflows.mjs",
     "lint:md": "node scripts/lint-md.mjs",
+    "lint:other": "node --test scripts/lint-other.test.mjs && node scripts/lint-other.mjs",
     "lint:files:test": "node --test scripts/lint-files.test.mjs",
     "lint:python": "node scripts/run.mjs python-lint && node scripts/run.mjs python-shape && node scripts/check-python-baseline.mjs",
     "layers:check": "node scripts/check-layers.mjs",

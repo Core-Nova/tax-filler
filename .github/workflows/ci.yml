@@ -36,7 +36,7 @@ jobs:
       docs: ${{ steps.affected.outputs.docs }}
       shell: ${{ steps.affected.outputs.shell }}
       semgrep: ${{ steps.affected.outputs.semgrep }}
-      filelint: ${{ steps.affected.outputs.filelint }} # CE08 jobs are not wired yet; the output is ready
+      filelint: ${{ steps.affected.outputs.filelint }} # CE08: job filelint
     steps:
       - uses: actions/checkout@v4
         with:
@@ -260,6 +260,28 @@ jobs:
       - run: sudo apt-get install -y shfmt # shellcheck is preinstalled on the runner
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint:shell
+
+  # CE08: hadolint, kube-linter, yamllint, actionlint, markdownlint against scripts/lint-baselines.
+  # Advisory until the owner has installed the tools once, committed the baselines and added markdownlint-cli2:
+  # then remove continue-on-error.
+  filelint:
+    name: file lint (docker, k8s, yaml, workflows, md)
+    needs: changes
+    if: needs.changes.outputs.filelint == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/vm-lint-tools-install.sh
+      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: node scripts/lint-other.mjs --strict
 
   docs:
     name: docs check
