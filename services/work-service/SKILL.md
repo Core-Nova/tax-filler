@@ -418,6 +418,21 @@ Not built for booking (AF17): a public link for prospects (needs a captcha and r
 
 ## Tests
 
+- Event contract (TP05, `src/test/kotlin/.../contract/EventContractTest.kt`, no Spring context): the `work.*` events, the search feed and notify.requested from `OutboxWorkEventRecorder` are built with a fixed clock and each payload is validated against its schema in `contracts/asyncapi/events.yaml` (after the `schemaVersion` stamp; a field the schema does not declare fails too). `EventSchemaAssert` needs `libs.json.schema.validator`. The repo-level check is `scripts/event-contracts.mjs`.
+
+- Unit tests (TP04b, `src/test/kotlin/bg/taxfiller/work/unit/`, no Spring context and no database): `JobPipelineTest` (allowed
+  moves and guards of the job machine: the preparer never approves, sends back or asks the client, a named reviewer is not
+  the preparer, only the system invoices, filed and invoiced jobs lock, the sole member exception), `OtherMachinesTest`
+  (tasks, timesheets, NRA letters, deadlines, requests, meetings, approvals), `JobRulesTest` (immutable client, entity and
+  preparer, fee and money budget in the year's currency, one job per engagement and period, billing hold, NRA number and
+  time on filing, send-back comment, follow-up events), `TemplateRulesTest`, `RecurrenceAndWeeksTest` (periods, leap
+  years, ISO weeks, the running timer), `RecurringJobGeneratorTest` (a fixed clock, compliance calendar dates or the
+  firm's days, leads, reruns, missing rules), `TimeEntryRulesTest` and `TimesheetRulesTest` (whose time, ISO week, locked
+  weeks, the job's hours in decimals, week follow-up and events), `BudgetAlertsTest`, `CapacityServiceTest` (decimal
+  hours, absences, planned hours, settings), `ChecklistServiceTest`, `RecordViewsTest`. Concrete repositories and
+  services are Mockito mocks, interfaces have small in-memory fakes; `anyK()` and `captureK()` in `UnitFixtures.kt`.
+  SQL, RLS and the HTTP layer stay in the Spring tests below.
+
 `JobTest` (record pattern, access, the pipeline with guards and lock, events, bulk), `TaskTest`, `ChecklistTest`,
 `RequestTest` (items, reminders, job document count), `MeetingTest` (slots booked and freed), `NraLetterTest`,
 `ApprovalTest` (request-approval, the portal answer moving the job, approvals by hand), `TimeTest` (entries,

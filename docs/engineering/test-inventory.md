@@ -11,54 +11,54 @@ contract come from the file path, integration from Testcontainers, `@SpringBootT
 
 | Language | unit | integration | contract | end-to-end | load | accessibility | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Kotlin | 990 | 1524 | 21 | 0 | 0 | 5 | 2540 |
-| TypeScript | 2385 | 0 | 20 | 136 | 0 | 3 | 2544 |
-| JavaScript | 306 | 9 | 34 | 0 | 1 | 0 | 350 |
-| Python | 640 | 0 | 2 | 0 | 0 | 0 | 642 |
-| **total** | **4321** | **1533** | **77** | **136** | **1** | **8** | **6076** |
+| Kotlin | 1705 | 1555 | 42 | 0 | 0 | 6 | 3308 |
+| TypeScript | 2608 | 11 | 46 | 206 | 0 | 43 | 2914 |
+| JavaScript | 396 | 9 | 45 | 0 | 5 | 0 | 455 |
+| Python | 640 | 20 | 22 | 0 | 0 | 0 | 682 |
+| **total** | **5349** | **1595** | **155** | **206** | **5** | **49** | **7359** |
 
 ## Per project and language
 
 | Project | unit | integration | contract | end-to-end | load | accessibility | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| apps/admin (TypeScript) | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
-| apps/bff (TypeScript) | 715 | 0 | 4 | 0 | 0 | 0 | 719 |
-| apps/client (TypeScript) | 1524 | 0 | 16 | 0 | 0 | 3 | 1543 |
+| apps/admin (TypeScript) | 100 | 0 | 0 | 0 | 0 | 11 | 111 |
+| apps/bff (TypeScript) | 757 | 11 | 30 | 0 | 0 | 0 | 798 |
+| apps/client (TypeScript) | 1705 | 0 | 16 | 0 | 0 | 32 | 1753 |
 | jurisdictions/bg (Kotlin) | 333 | 0 | 0 | 0 | 0 | 0 | 333 |
 | jurisdictions/xt (Kotlin) | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | libs/common (Kotlin) | 15 | 0 | 0 | 0 | 0 | 0 | 15 |
 | libs/contract-clients (Kotlin) | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | libs/flags (Kotlin) | 22 | 0 | 0 | 0 | 0 | 0 | 22 |
 | libs/jurisdiction (Kotlin) | 24 | 0 | 0 | 0 | 0 | 0 | 24 |
-| libs/messaging (Kotlin) | 36 | 0 | 0 | 0 | 0 | 0 | 36 |
+| libs/messaging (Kotlin) | 36 | 12 | 0 | 0 | 0 | 0 | 48 |
 | libs/pdf (Kotlin) | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
 | libs/records (Kotlin) | 18 | 0 | 0 | 0 | 0 | 0 | 18 |
 | libs/security (Kotlin) | 85 | 0 | 0 | 0 | 0 | 0 | 85 |
-| libs/testing (Kotlin) | 2 | 0 | 4 | 0 | 0 | 0 | 6 |
+| libs/testing (Kotlin) | 6 | 0 | 4 | 0 | 0 | 0 | 10 |
 | libs/validation (Kotlin) | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
 | libs/web (Kotlin) | 14 | 37 | 0 | 0 | 0 | 0 | 51 |
 | packages/api-types (JavaScript) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
 | packages/authz (TypeScript) | 20 | 0 | 0 | 0 | 0 | 0 | 20 |
-| packages/e2e (TypeScript) | 0 | 0 | 0 | 136 | 0 | 0 | 136 |
+| packages/e2e (TypeScript) | 0 | 0 | 0 | 206 | 0 | 0 | 206 |
 | packages/flags (TypeScript) | 15 | 0 | 0 | 0 | 0 | 0 | 15 |
 | packages/test-data (TypeScript) | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
-| perf (JavaScript) | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| scripts (JavaScript) | 301 | 9 | 34 | 0 | 0 | 0 | 344 |
-| services/admin-service (Kotlin) | 7 | 38 | 0 | 0 | 0 | 0 | 45 |
+| perf (JavaScript) | 0 | 0 | 0 | 0 | 5 | 0 | 5 |
+| scripts (JavaScript) | 391 | 9 | 45 | 0 | 0 | 0 | 445 |
+| services/admin-service (Kotlin) | 7 | 38 | 1 | 0 | 0 | 0 | 46 |
 | services/audit-service (Kotlin) | 16 | 18 | 1 | 0 | 0 | 0 | 35 |
-| services/billing-service (Kotlin) | 7 | 79 | 1 | 0 | 0 | 0 | 87 |
+| services/billing-service (Kotlin) | 16 | 87 | 1 | 0 | 0 | 0 | 104 |
 | services/compliance-service (Kotlin) | 5 | 36 | 1 | 0 | 0 | 0 | 42 |
-| services/conversation-service (Kotlin) | 17 | 104 | 1 | 0 | 0 | 0 | 122 |
-| services/document-service (Python) | 626 | 0 | 2 | 0 | 0 | 0 | 628 |
-| services/filing-service (Kotlin) | 68 | 238 | 1 | 0 | 0 | 3 | 310 |
-| services/identity-service (Kotlin) | 24 | 332 | 1 | 0 | 0 | 0 | 357 |
+| services/conversation-service (Kotlin) | 17 | 108 | 1 | 0 | 0 | 0 | 126 |
+| services/document-service (Python) | 626 | 20 | 22 | 0 | 0 | 0 | 668 |
+| services/filing-service (Kotlin) | 187 | 238 | 5 | 0 | 0 | 3 | 433 |
+| services/identity-service (Kotlin) | 48 | 339 | 6 | 0 | 0 | 0 | 393 |
 | services/insights-service (Kotlin) | 12 | 49 | 1 | 0 | 0 | 0 | 62 |
-| services/notification-service (Kotlin) | 105 | 180 | 0 | 0 | 0 | 0 | 285 |
-| services/practice-service (Kotlin) | 3 | 103 | 1 | 0 | 0 | 0 | 107 |
+| services/notification-service (Kotlin) | 113 | 180 | 1 | 0 | 0 | 0 | 294 |
+| services/practice-service (Kotlin) | 197 | 103 | 6 | 0 | 0 | 0 | 306 |
 | services/submission-service (Kotlin) | 18 | 34 | 1 | 0 | 0 | 0 | 53 |
-| services/tax-engine (Kotlin) | 105 | 105 | 4 | 0 | 0 | 0 | 214 |
-| services/work-service (Kotlin) | 19 | 171 | 1 | 0 | 0 | 2 | 193 |
+| services/tax-engine (Kotlin) | 241 | 105 | 4 | 0 | 0 | 0 | 350 |
+| services/work-service (Kotlin) | 240 | 171 | 6 | 0 | 0 | 3 | 420 |
 | templates/spring-service (Kotlin) | 10 | 0 | 0 | 0 | 0 | 0 | 10 |
 | tests (Python) | 14 | 0 | 0 | 0 | 0 | 0 | 14 |
 | tools (Kotlin) | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| **total** | **4321** | **1533** | **77** | **136** | **1** | **8** | **6076** |
+| **total** | **5349** | **1595** | **155** | **206** | **5** | **49** | **7359** |

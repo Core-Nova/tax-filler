@@ -461,6 +461,8 @@ link and the e-mailed code. Flag `accountant.client_approval_link`, targeted on 
 
 ## Tests
 
+- Event contract (TP05, `src/test/kotlin/.../contract/EventContractTest.kt`, no Spring context): the `case.*`, the usage events and user.erasure_completed from its recorders are built with a fixed clock and each payload is validated against its schema in `contracts/asyncapi/events.yaml` (after the `schemaVersion` stamp; a field the schema does not declare fails too). `EventSchemaAssert` needs `libs.json.schema.validator`. The repo-level check is `scripts/event-contracts.mjs`.
+
 - Unit tests (TP04e, `src/test/kotlin/bg/taxfiller/filing/unit/`, no Spring context and no database): the status tables
   (`CaseTransitionsTest`: allowed, endpoint and drop tables, permissions, data lock, who may tidy), `CaseStatusServiceTest`
   (every refusal and the good move, with the access check and repositories mocked), `InterviewServiceTest` (next step,

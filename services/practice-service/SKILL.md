@@ -126,6 +126,19 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
 
 ## Tests
 
+- Event contract (TP05, `src/test/kotlin/.../contract/EventContractTest.kt`, no Spring context): the `practice.*` events, the search feed and notify.requested from `OutboxPracticeEventRecorder` are built with a fixed clock and each payload is validated against its schema in `contracts/asyncapi/events.yaml` (after the `schemaVersion` stamp; a field the schema does not declare fails too). `EventSchemaAssert` needs `libs.json.schema.validator`. The repo-level check is `scripts/event-contracts.mjs`.
+
+- Unit tests (TP04b, `src/test/kotlin/bg/taxfiller/practice/unit/`, no Spring context and no database): `ClientGroupLifecycleTest`
+  (prospect, client, leaving, former: offboarding asks for the handover date, a former client is locked and taken back,
+  the portal goes with it, lead and restriction shown), `KindsMachinesTest` (every other record type's moves and locks),
+  `AssignmentRulesTest` (one per client group, backup is not the lead, only active members, the access projection and its
+  event), `ChildRecordRulesTest` (entities, contacts, facts and the pin limit), `EngagementRulesTest` (entity, service and fee
+  currency, dates, the period code of the events, activation), `ClientActivationTest`, `PortalAccessRulesTest`,
+  `FeesAndLeadsTest` (decimal fee totals, the lead pipeline), `BrandingRulesTest` (AF27: WCAG contrast of the accent, logo
+  type, size and pixels from the bytes), `BrandingServiceTest`, `MappersTest`. Concrete repositories and services are
+  Mockito mocks, interfaces have small in-memory fakes; `anyK()` and `captureK()` in `UnitFixtures.kt`. SQL, RLS and the
+  HTTP layer stay in the Spring tests below.
+
 `ClientGroupTest`, `ChildRecordsTest`, `AssignmentTest`, `IsolationAndEventsTest` (RLS, member events, relay),
 `ServiceCatalogueTest`, `EngagementTest`, `ProposalTest` (send, callback, signed lock, engagements, RLS of the new
 tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `PortalInviteTest` (who invites, which acceptance counts, the contact's end), `PortalAccessTest` (the decision function's

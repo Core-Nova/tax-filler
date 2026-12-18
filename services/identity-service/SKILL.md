@@ -245,6 +245,10 @@ wiring in `config/`) touches JDBC.
 
 ## Tests
 
+- Unit tests (TP04b, `src/test/kotlin/.../unit/`, no Spring context and no database): `UserAgentSummaryTest`, `OneTimeTokensTest` (token shape, SHA-256 hex, the tier reading of a code), `PasswordResetRateLimiterTest` (both window limits, hashed keys, nothing recorded when refused), `FirmGrantPolicyTest` (who accepts, holds, uses and ends a firm grant). Repositories are Mockito mocks.
+
+- Event contract (TP05, `src/test/kotlin/.../contract/EventContractTest.kt`, no Spring context): the `user.*`, `identity.grant.*`, `identity.taxpayer.*`, `identity.firm.*` and `identity.member.*` from its four outbox recorders are built with a fixed clock and each payload is validated against its schema in `contracts/asyncapi/events.yaml` (after the `schemaVersion` stamp; a field the schema does not declare fails too). `EventSchemaAssert` needs `libs.json.schema.validator`. The repo-level check is `scripts/event-contracts.mjs`.
+
 - Property tests on the authorization matrix: for random (role, delegation state,
   scope, tax year, action) the decision equals a reference table.
 - Revocation: an exchanged token is refused within its lifetime after revocation
