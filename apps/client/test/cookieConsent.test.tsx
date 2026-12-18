@@ -70,18 +70,18 @@ const click = (id: string) => act(async () => void fireEvent.click(screen.getByT
 
 beforeEach(() => {
   resetConsent();
-  setFlagOverride('legal.consent_banner', true);
+  setFlagOverride('cookies.consent_banner', true);
 });
 afterEach(() => {
   cleanup();
-  setFlagOverride('legal.consent_banner', undefined);
+  setFlagOverride('cookies.consent_banner', undefined);
   Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
   resetConsent();
 });
 
 describe('flag off', () => {
   it('renders nothing, reads and stores nothing, and allows nothing', async () => {
-    setFlagOverride('legal.consent_banner', false);
+    setFlagOverride('cookies.consent_banner', false);
     const s = await mount(record());
     await act(async () => undefined);
     expect(screen.queryByTestId('cookie-consent')).toBeNull();

@@ -15,7 +15,7 @@ export function focusCookieSettingsLink(): void {
 
 /**
  * The web footer link "Cookie settings": reopens the settings panel so a choice can be changed or withdrawn as easily
- * as it was given. Only with flag `legal.consent_banner` on, in a browser. V08 puts its own footer on the page; this
+ * as it was given. Only with flag `cookies.consent_banner` on, in a browser. V08 puts its own footer on the page; this
  * link then moves into it.
  */
 export function CookieSettingsFooter() {

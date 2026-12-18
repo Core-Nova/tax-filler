@@ -25,11 +25,11 @@ async function mount() {
 
 beforeEach(() => {
   resetConsent();
-  setFlagOverride('legal.consent_banner', true);
+  setFlagOverride('cookies.consent_banner', true);
 });
 afterEach(() => {
   cleanup();
-  setFlagOverride('legal.consent_banner', undefined);
+  setFlagOverride('cookies.consent_banner', undefined);
   resetConsent();
 });
 

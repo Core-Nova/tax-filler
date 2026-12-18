@@ -24,7 +24,7 @@ import {
 
 /** The switch is on and this target has a purpose to ask about (web today; phones have no cookies, V09). */
 export function useConsentActive(): boolean {
-  const flag = useFlag('legal.consent_banner');
+  const flag = useFlag('cookies.consent_banner');
   return flag && applicablePurposes(Platform.OS === 'web').length > 0;
 }
 

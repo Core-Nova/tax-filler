@@ -140,7 +140,7 @@ function commit(consent: CookieConsentController, purposes: Record<ConsentPurpos
 
 /**
  * The cookie consent (V09), mounted once in the root layout below the screens, so it takes room instead of covering
- * the page. Nothing renders unless flag `legal.consent_banner` is on, the app runs in a browser, and either no current
+ * the page. Nothing renders unless flag `cookies.consent_banner` is on, the app runs in a browser, and either no current
  * decision exists (the banner) or settings were asked for. Not a wall: nothing is blocked and no focus is trapped.
  */
 export function CookieConsent({

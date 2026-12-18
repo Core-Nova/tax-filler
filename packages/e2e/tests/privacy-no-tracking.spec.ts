@@ -18,7 +18,7 @@ import {
 } from './privacy-checks';
 
 /**
- * V10: with the consent switch (flag `legal.consent_banner`) at its default, off, no page of the web app shows the
+ * V10: with the consent switch (flag `cookies.consent_banner`) at its default, off, no page of the web app shows the
  * consent banner, makes a request to a third party, or leaves a cookie or browser storage entry that is not on the list.
  *
  * NOT RUN YET: written in a session that could not start the stack. It type-checks and lints; the first run on the
@@ -36,7 +36,7 @@ import {
  * The flag is pinned to false through the flags snapshot (as the other journeys pin theirs), so a stack that has the
  * switch on does not make this spec fail for the wrong reason. The axe watch of base.ts is off: it is not what is tested.
  */
-test.use({ flags: { ...PINNED_FLAGS, 'legal.consent_banner': false }, a11yAuto: false });
+test.use({ flags: { ...PINNED_FLAGS, 'cookies.consent_banner': false }, a11yAuto: false });
 
 const COOKIES_YAML = fileURLToPath(new URL('../../../docs/legal/cookies.yaml', import.meta.url));
 const FIRST_PARTY = [APP_URL, API_URL, IDENTITY];
@@ -150,7 +150,7 @@ test('signed out: every public page and the identity sign-in page', async ({
     locale: 'bg-BG',
   });
   const page = await context.newPage();
-  await pinFlags(page, { 'legal.consent_banner': false });
+  await pinFlags(page, { 'cookies.consent_banner': false });
   const log = recordRequests(page);
 
   for (const path of [...PUBLIC_PAGES, NOT_FOUND_PAGE]) await visit(page, log, path);
@@ -190,7 +190,7 @@ test('signed in as a firm partner: the firm screens', async ({ browser }, testIn
     locale: 'bg-BG',
   });
   const page = await context.newPage();
-  await pinFlags(page, { 'legal.consent_banner': false });
+  await pinFlags(page, { 'cookies.consent_banner': false });
   await uiSignIn(page, members.partner.account, LOGIN_START_URL, APP_ORIGIN_RE);
   const log = recordRequests(page);
 
