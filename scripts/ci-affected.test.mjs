@@ -205,6 +205,7 @@ test('a docs-only change runs only the docs check', () => {
     scripts: false,
     shell: false,
     filelint: true,
+    semgrep: false,
     docs: true,
   });
 });
@@ -250,6 +251,17 @@ test('scripts changes run the script tests; the CI script and workflow run every
   assert.equal(affected('scripts/ci-affected.mjs').kotlin.length, 9);
 });
 
+test('semgrep runs only when a source file or its configuration changes (CE09)', () => {
+  assert.equal(affected('services/svc-a/src/A.kt').semgrep, true);
+  assert.equal(affected('apps/bff/src/index.ts').semgrep, true);
+  assert.equal(affected('.semgrepignore').semgrep, true);
+  assert.equal(affected('config/security/semgrep-baseline.json').semgrep, true);
+  assert.equal(affected('scripts/scan-semgrep.mjs').semgrep, true);
+  assert.equal(affected('docs/README.md').semgrep, false);
+  assert.equal(affected('deploy/k8s/base/app.yaml').semgrep, false);
+  assert.equal(affected('.github/workflows/ci.yml').semgrep, true);
+});
+
 test('shell lint runs only when a shell script or its rules change (CE07)', () => {
   assert.equal(affected('scripts/vm-check.sh').shell, true);
   assert.equal(affected('infra/postgres/init/01-service-databases.sh').shell, true);
@@ -284,6 +296,7 @@ test('files that no job cares about produce an empty matrix', () => {
     scripts: false,
     shell: false,
     filelint: false,
+    semgrep: false,
     docs: false,
   });
 });

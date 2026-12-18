@@ -35,6 +35,8 @@ jobs:
       scripts: ${{ steps.affected.outputs.scripts }}
       docs: ${{ steps.affected.outputs.docs }}
       shell: ${{ steps.affected.outputs.shell }}
+      semgrep: ${{ steps.affected.outputs.semgrep }}
+      filelint: ${{ steps.affected.outputs.filelint }} # CE08 jobs are not wired yet; the output is ready
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +56,7 @@ jobs:
           esac
           json=$(node scripts/ci-affected.mjs "${args[@]}")
           echo "$json"
-          for key in kotlin ts budget python images deps contracts flags scripts shell docs; do
+          for key in kotlin ts budget python images deps contracts flags scripts shell filelint semgrep docs; do
             echo "$key=$(echo "$json" | jq -c ".$key")" >> "$GITHUB_OUTPUT"
           done
 
@@ -294,6 +296,24 @@ jobs:
         run: |
           chmod +x gradlew
           node scripts/scan.mjs deps
+
+  # CE09: Semgrep open-source packs for Kotlin, TypeScript and Python against config/security/semgrep-baseline.json
+  scan-semgrep:
+    name: scan sources (semgrep)
+    needs: changes
+    if: needs.changes.outputs.semgrep == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/vm-semgrep-install.sh
+      - run: node scripts/scan.mjs semgrep
 
   scan-images:
     name: scan image ${{ matrix.name }}

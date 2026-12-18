@@ -48,3 +48,10 @@ paths = ['''rulepacks/(.+/)?deadlines\.yaml$''', '''DeadlinesTest\.kt$''']
 description = "synthetic secrets in the tests of scripts/check-secrets.mjs"
 targetRules = ["generic-api-key", "aws-access-token", "jwt", "stripe-access-token", "private-key"]
 paths = ['''^scripts/check-secrets\.test\.mjs$''']
+
+# the unsubscribe-link test builds a made-up token (base64 of "account|reminders|17", a dot and the word "signature") to
+# exercise the route pattern; found by the first full-history scan (CE09), commit b52fab5a
+[[allowlists]]
+description = "synthetic unsubscribe token in the Kong configuration test"
+targetRules = ["generic-api-key"]
+paths = ['''^scripts/kong-config\.test\.mjs$''']

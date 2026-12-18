@@ -3,6 +3,8 @@
 // the verdict comes from scripts/scan-policy.mjs and config/security/scan-allowlist.yaml and the reviewed .trivyignore.yaml (Trivy format).
 //   pnpm scan:deps                 osv-scanner over pnpm-lock.yaml, every uv.lock and the Gradle lock files
 //   pnpm scan:secrets [mode]       gitleaks: diff (default) | history | range <git range>
+//   pnpm scan:semgrep [--update]   Semgrep (open-source packs for Kotlin, TypeScript, Python) against its baseline (CE09)
+//   pnpm security:scan             deps, secrets over the full history and semgrep, one after the other (CE09)
 //   pnpm scan:image <name>...      builds the image(s), then Trivy; `--no-build` scans the image that exists;
 //                                  `--all` scans every image, `--changed <base>` the images of the changed projects
 //   pnpm scan:images               lists the images (derived from the Dockerfiles)
@@ -23,6 +25,7 @@ import {
   parseTrivyIgnore,
   shouldFail,
 } from './scan-policy.mjs';
+import { run as runSemgrep } from './scan-semgrep.mjs';
 import { findImage, imageTargets, lockfileTargets } from './scan-targets.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '..', '..');
@@ -131,6 +134,22 @@ function scanImage(argv) {
   return failed > 0 ? 1 : 0;
 }
 
+/** Everything that does not need a built image, one after the other; the status is the worst of them (CE09). */
+function scanAll(argv) {
+  const steps = [
+    ['deps', () => scanDeps(argv)],
+    ['secrets (full history)', () => scanSecrets(['history'])],
+    ['semgrep', () => runSemgrep([])],
+  ];
+  const failed = [];
+  for (const [name, step] of steps) {
+    console.log(`\n== security:scan ${name}`);
+    if (step() !== 0) failed.push(name);
+  }
+  console.log(failed.length ? `security:scan: failed: ${failed.join(', ')}` : 'security:scan: ok');
+  return failed.length ? 1 : 0;
+}
+
 function main(argv) {
   const [command, ...rest] = argv;
   switch (command) {
@@ -138,6 +157,10 @@ function main(argv) {
       return scanDeps(rest);
     case 'secrets':
       return scanSecrets(rest);
+    case 'semgrep':
+      return runSemgrep(rest);
+    case 'all':
+      return scanAll(rest);
     case 'image':
       return scanImage(rest);
     case 'images':
@@ -145,7 +168,7 @@ function main(argv) {
       return 0;
     default:
       console.error(
-        'usage: scan.mjs deps [--no-gradle] | secrets [diff|history|range <r>] | image <name>...|--all|--changed <base> [--no-build] | images',
+        'usage: scan.mjs deps [--no-gradle] | semgrep [--update] | all [--no-gradle] | secrets [diff|history|range <r>] | image <name>...|--all|--changed <base> [--no-build] | images',
       );
       return 2;
   }

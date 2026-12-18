@@ -1,0 +1,32 @@
+[
+  {
+    "rule": "javascript.express.security.audit.xss.direct-response-write.direct-response-write",
+    "path": "apps/bff/src/app.ts",
+    "count": 1,
+    "reason": "False positive: the rule treats every Fastify reply.send as an Express res.send with HTML. Both replies send a JSON object (the BFF serialises it as application/json) and the handoff reply is marked cache-control no-store; no markup is built from request data."
+  },
+  {
+    "rule": "javascript.express.security.audit.xss.direct-response-write.direct-response-write",
+    "path": "apps/bff/src/routes/handoff.ts",
+    "count": 1,
+    "reason": "False positive: the rule treats every Fastify reply.send as an Express res.send with HTML. Both replies send a JSON object (the BFF serialises it as application/json) and the handoff reply is marked cache-control no-store; no markup is built from request data."
+  },
+  {
+    "rule": "kotlin.lang.security.use-of-md5.use-of-md5",
+    "path": "libs/pdf/src/main/kotlin/bg/taxfiller/pdf/PdfAssembly.kt",
+    "count": 1,
+    "reason": "Not a security use: the MD5 digest only fills the /ID entry of the PDF trailer (PDF 1.x identifies a file by an MD5 of its seed) so that the same inputs give a byte-identical PDF. It protects nothing and is never compared as a secret."
+  },
+  {
+    "rule": "typescript.react.security.react-insecure-request.react-insecure-request",
+    "path": "scripts/backup.mjs",
+    "count": 1,
+    "reason": "False positive: a developer script (backup drill) that reads the local SeaweedFS through kubectl port-forward on 127.0.0.1; it is not React code and the traffic never leaves the machine."
+  },
+  {
+    "rule": "python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text",
+    "path": "services/document-service/src/docscan/migrations/runner.py",
+    "count": 3,
+    "reason": "The only interpolated value is the schema name, which comes from service configuration (never from a request) and is double-quoted; every value that can vary at run time is a bound parameter. A schema name cannot be bound, so text() is needed."
+  }
+]

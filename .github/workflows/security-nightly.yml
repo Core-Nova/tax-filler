@@ -47,6 +47,21 @@ jobs:
           chmod +x gradlew
           node scripts/scan.mjs deps
 
+  semgrep:
+    name: scan sources (semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/vm-semgrep-install.sh
+      - run: node scripts/scan.mjs semgrep
+
   scan-images:
     name: scan image ${{ matrix.name }}
     needs: images

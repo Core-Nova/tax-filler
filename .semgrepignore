@@ -1,0 +1,29 @@
+# Paths Semgrep does not scan (CE09, docs/security/scanning.md). Fixtures and test code hold deliberately weak values
+# and are covered by review and the secret scan instead; generated code is checked at its source.
+node_modules/
+build/
+dist/
+.venv/
+.expo/
+.claude/
+
+# tests and fixtures
+tests/
+test/
+__tests__/
+e2e/
+fixtures/
+*.test.ts
+*.test.tsx
+*.test.js
+*.test.mjs
+*.spec.ts
+*.spec.tsx
+*Test.kt
+*Tests.kt
+test_*.py
+*_test.py
+conftest.py
+
+# generated from the contracts (pnpm contracts:check keeps them in step)
+packages/api-types/src/generated/

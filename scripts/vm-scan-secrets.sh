@@ -19,9 +19,21 @@ run() {
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
     "$IMAGE" "$@"
 }
+log="$R/build/scan/gitleaks.log"
+# A history scan that reads no commit is a failed scan, not a clean one (CE09): a git worktree whose .git file points to
+# a Windows path cannot be read from the Linux side, and gitleaks then reports "0 commits scanned" and "no leaks found".
+empty_history() {
+  if grep -q 'not a git repository\|[^0-9]0 commits scanned' "$log"; then
+    echo "gitleaks read no commits (is $R a full clone? a git worktree cannot be scanned from the Linux side)" >&2
+    exit 1
+  fi
+}
 case "$MODE" in
 diff) run git /repo "${common[@]}" --pre-commit ;;
-history) run git /repo "${common[@]}" ;;
+history)
+  run git /repo "${common[@]}" 2>&1 | tee "$log"
+  empty_history
+  ;;
 range) run git /repo "${common[@]}" --log-opts "${2:?usage: vm-scan-secrets.sh range <git range>}" ;;
 *)
   echo "unknown mode $MODE (diff | history | range <git range>)" >&2

@@ -68,6 +68,11 @@ const FILE_RULES = [
     re: /(^|\/)Dockerfile[\w.-]*$|\.(ya?ml|md)$|^\.(hadolint|yamllint|kube-linter|markdownlint)|^scripts\/(lint-(docker|k8s|workflows|md|files)|lib\/file-lint|lint-baselines\/|vm-lint-tools)/,
     set: ['filelint'],
   },
+  // CE09: Semgrep runs when a Kotlin, TypeScript or Python source or the scan's own files change
+  {
+    re: /\.(kt|tsx?|js|mjs|py)$|^\.semgrepignore$|^config\/security\/semgrep|^scripts\/(scan-semgrep|vm-semgrep)/,
+    set: ['semgrep'],
+  },
   { re: /^scripts\/check-docs/, set: ['docs'] },
   { re: /^scripts\/check-flags/, set: ['flags'] },
   { re: /^scripts\/check-code-shape\.py$/, set: ['allPython'] },
@@ -398,6 +403,7 @@ function newState() {
     scripts: false,
     shell: false,
     filelint: false,
+    semgrep: false,
     kotlin: new Set(),
     ts: new Set(),
     python: new Set(),
@@ -507,6 +513,7 @@ export function computeAffected(root, files) {
     scripts: everything || state.scripts,
     shell: everything || state.shell,
     filelint: everything || state.filelint,
+    semgrep: everything || state.semgrep,
     docs: everything || state.docs,
   };
 }

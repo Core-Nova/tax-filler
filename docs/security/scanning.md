@@ -1,6 +1,6 @@
 # Dependency, image and secret scanning (P03)
 
-Three scanners run in CI on every change and once a night, and the same commands run on a developer machine.
+Four scanners run in CI on every change and once a night, and the same commands run on a developer machine.
 Nothing here deploys, pushes or needs a secret.
 
 | What                                                                 | Scanner                                                     | Local command                                              | CI job (`ci.yml`)                                  |
@@ -8,6 +8,10 @@ Nothing here deploys, pushes or needs a secret.
 | npm and pnpm (`pnpm-lock.yaml`), Python (`uv.lock`), Gradle          | osv-scanner (one tool for every ecosystem)                  | `pnpm scan:deps`                                           | `scan-deps`, when a manifest or lock file changed  |
 | Container images, one per Dockerfile and per `worker-<cc>` stage     | Trivy (OS packages and the libraries inside the image)      | `pnpm scan:image <name>` (`--all`, `--changed <base>`)     | `scan-images`, one matrix entry per affected image |
 | Secrets in the diff (pull request) and in the whole history (`main`) | gitleaks, with `.gitleaks.toml`; `pnpm check:secrets` stays | `pnpm scan:secrets [diff \| history \| range <git range>]` | `scan-secrets`, on every run                       |
+| Security patterns in Kotlin, TypeScript and Python sources           | Semgrep (open-source engine and packs, no account)          | `pnpm scan:semgrep [--update]`                             | `scan-semgrep`, when a source file changed (CE09)  |
+
+`pnpm security:scan` runs dependencies, secrets over the full history and Semgrep one after the other (images need a build
+and stay separate). It reports every step and fails when one failed.
 
 `.github/workflows/security-nightly.yml` runs all of it at 03:17 UTC against every image and the full history, because
 new advisories appear without a change to the repository.
@@ -26,6 +30,30 @@ new advisories appear without a change to the repository.
 - Secrets: the allowlist of `.gitleaks.toml` is only for values that are synthetic for good (UUIDs, `dev-` defaults, the
   fake credentials of the checker's own tests, rule-pack deadline keys). A real secret is removed and rotated, and
   the report holds rule, file, line and commit only (`--redact`).
+
+## Semgrep (CE09)
+
+- **Rules**: `p/kotlin`, `p/typescript` and `p/python` of the public registry, fetched anonymously on every run (so rule
+  updates arrive without a change here). No login, no token, `--metrics=off`, no version check; the engine is pinned
+  (`scripts/vm-semgrep-install.sh`, version 1.100.0, a virtualenv in `~/.local/share/taxfiller-semgrep`, PyPI only;
+  `pnpm vm vm-semgrep-install.sh`). It runs on the Linux host like the other scanners (`scripts/vm-semgrep.sh`).
+  The tracked sources are copied to the host's own disk first: scanning through the WSL mount of drive C: took more than
+  ten minutes, the copy about four.
+- **Scope**: tracked `*.kt`, `*.ts`, `*.tsx`, `*.js`, `*.mjs` and `*.py` files, minus `.semgrepignore` (tests, fixtures,
+  generated API types; tests are covered by review and the secret scan).
+- **Baseline**: `config/security/semgrep-baseline.json`, one entry per rule and file with a `count` and a `reason`
+  (no reason fails). More findings than `count` fail, fewer fail too (run `pnpm scan:semgrep -- --update`, which keeps
+  the reasons and leaves new ones empty: write the reason before committing). The baseline only shrinks. Fix a true
+  positive instead of baselining it.
+- **First run (2026-12-18)**: 7 findings in 5 groups, all false positives or accepted by design (Fastify `reply.send`
+  mistaken for Express `res.send`, the MD5 of the PDF trailer `/ID`, a localhost call in a backup script, a configured
+  schema name in `text()`), each with its reason in the baseline.
+- **Known gap**: Semgrep 1.100.0 reports `PartialParsing` warnings on 13 files (newer TypeScript and Kotlin syntax); those
+  files are scanned up to the syntax it cannot read. The count is in the report (`build/scan/semgrep.json`, `errors`); raise
+  the pin when a newer release parses them.
+- **Full history**: a history scan that reads no commit fails (a git worktree cannot be read from the Linux side; scan a
+  full clone). The first full-history scan (443 commits, 2026-12-18) found one made-up token in
+  `scripts/kong-config.test.mjs`, allowed in `.gitleaks.toml`; no real secret.
 
 ## How it works
 
