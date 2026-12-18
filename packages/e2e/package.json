@@ -8,6 +8,8 @@
     "test": "playwright test",
     "smoke": "playwright test --grep @smoke",
     "smoke:pr": "playwright test --grep \"@smoke|@pr\"",
+    "visual": "node scripts/run-visual.mjs",
+    "visual:update": "node scripts/run-visual.mjs --update-snapshots",
     "test:cluster": "node scripts/run-cluster.mjs",
     "typecheck": "tsc --noEmit",
     "test:rollout": "node scripts/run-cluster.mjs -c playwright.rollout.config.ts",

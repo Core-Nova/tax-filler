@@ -56,6 +56,40 @@ Run and passing on the desktop project: `journey-estimate`, `journey-landlord`, 
 `journey-change-after-approval`, `journey-low-confidence`. `journey-unknown-document` skipped itself: the scan worker of the local
 stack did not take the upload (the document stayed "reading"), so journey 5 and the upload smoke test (`documents-desktop.spec.ts`, which failed waiting for "check values") have **not run end to end yet**. Smoke and `@pr` that ran and passed: sign-in, questionnaire and review (both projects), `journey-employee`, `journey-freelancer`, `journey-filing`. The firm Today smoke test (`firm/phone.spec.ts`) did **not** finish within 7 minutes while making its firm, so it is unconfirmed; `accountant-network.spec.ts` was not run in this pass.
 
+## Visual regression baselines (Q05)
+
+`tests/visual/*.spec.ts`, tag `@visual`: `toHaveScreenshot` on the key screens at phone (375 x 812, `mobile`) and desktop
+(1280 x 800, `desktop`) size. `taxpayer.spec.ts`: the identity sign-in page, Home, one questionnaire step, documents, review
+(a civil-contract freelancer, 1 083,00 EUR to pay) and account. `firm.spec.ts`: Today, Inbox and a client page of an accountant,
+and the calendar week (the calendar test skips itself while the stack's `firm.calendar` flag is off, so that baseline
+is not made yet). Synthetic data only, made through the APIs.
+
+```bash
+pnpm --filter @taxfiller/e2e visual           # compare with the baselines (stack running, as for pnpm e2e)
+pnpm --filter @taxfiller/e2e visual:update    # write new baselines
+pnpm --filter @taxfiller/e2e visual -- --project=mobile    # extra arguments go to Playwright
+```
+
+The default run leaves them out: `playwright.config.ts` has `grepInvert: /@visual/`, and `visual` sets `E2E_VISUAL=1`
+(`scripts/run-visual.mjs`), which turns that into `grep: /@visual/`. Smoke and `@pr` runs are unaffected.
+
+How they are kept stable (`tests/visual/support.ts`): the browser clock is fixed to Monday 2026-03-09 09:00 Sofia (`page.clock.setFixedTime`;
+the calendar meeting is made on that day, so the week does not move); `animations: 'disabled'`, the caret hidden, `document.fonts.ready`
+and two animation frames awaited before each shot (the Inter and serif fonts are bundled with the app); text that differs per run
+(the made-up address, times, dates, ids, the firm's name, avatars) is covered with `mask` (magenta boxes in the baselines);
+the tolerance is `maxDiffPixelRatio: 0.01` and is never raised. The checks are soft, so one changed screen does not hide the next.
+If a screen flakes, mask the volatile region or wait for a stable state; do not raise the tolerance.
+
+Baselines live in the default folder, `tests/visual/<spec>-snapshots/<name>-<project>-<platform>.png`, and are committed. **They are
+platform-specific**: the files here are `-win32` (Windows, Chromium); font rasterisation differs on Linux and macOS, so CI on Linux needs
+its own `-linux` set, generated once with `visual:update` inside CI's container (the same image every run) and committed from there.
+Never compare a baseline made on another platform.
+
+When a screen changes on purpose: run `visual`, open the diff in `playwright-report` (expected, actual, diff), check that only the intended
+change shows, run `visual:update` (add `-- <spec file>` for one spec), look at the changed PNGs in the diff of the commit, and commit them
+with the change. When the change is not intended, fix the code, not the baseline. The dev server serves the working copy, so a screen that is being edited
+by someone else shows up as a diff here: wait for their change or update after it.
+
 ## Zero-downtime rollout test (Y15)
 
 `tests/rollout/zero-downtime.spec.ts` has its own config (`playwright.rollout.config.ts`; the normal suite ignores `tests/rollout`) and

@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test';
 import { APP_URL, IS_CLUSTER } from './tests/env';
 
+// Q05: the visual baselines (tag @visual) are platform-specific and run on their own (`pnpm visual`, E2E_VISUAL=1);
+// the default run leaves them out.
+const VISUAL = process.env.E2E_VISUAL === '1';
+
 export default defineConfig({
   testDir: './tests',
   // the zero-downtime test (Y15) has its own config and runs for minutes against a rolling cluster
@@ -10,6 +14,7 @@ export default defineConfig({
   // The cluster rate limits /login to 5 per minute per IP (deploy/k8s kong.yml), so a single
   // worker signs in at a controlled pace; the sign-in fixture waits when the budget is used up.
   workers: IS_CLUSTER ? 1 : 2,
+  ...(VISUAL ? { grep: /@visual/ } : { grepInvert: /@visual/ }),
   retries: 0,
   timeout: IS_CLUSTER ? 240_000 : 60_000,
   expect: { timeout: 10_000 },
