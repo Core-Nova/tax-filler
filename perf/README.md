@@ -89,7 +89,26 @@ conflicts (409, expected, see above). All thresholds passed.
 | upload-put      | 8 ms  |
 | upload-complete | 35 ms |
 
-The peak profile (`pnpm load:peak`) has not been run yet, so no capacity limit is recorded: the smoke rate (at most 2.4
-journeys a second) is far below the A3 peak and says only that the script and stack work. Next step: run
-`pnpm load:peak` with the stack started with `pnpm dev:stack -- --logs` and record the first group that crosses its
-threshold as the limit.
+Peak profile (A3, 1/10 scale), 2026-12-18, `pnpm load:peak`, script from commit 8290d474, repository HEAD dbc0bc1f, same local dev
+stack, 17m14s including setup. At the plateau (3 to 13 minutes) the arrival rate was 0.1 sign-ins, 0.5 questionnaire, 0.2 upload
+and 0.2 review journeys a second, 1.0 journeys a second in all (5 requests a second on average over the run). 734 journeys, 2,911
+requests (2.8 a second), 0 failed requests, 0 rate-limited, 100% of 1,913 checks ok, no dropped iterations, 4 case conflicts
+(409, expected). At most 6 virtual users were busy at once (40 reserved). All thresholds passed.
+
+| Group           | p95   | Slowest request |
+| --------------- | ----- | --------------- |
+| signin          | 54 ms | 126 ms          |
+| home            | 71 ms | 96 ms           |
+| review          | 72 ms | 145 ms          |
+| documents       | 59 ms | 142 ms          |
+| interview       | 17 ms | 62 ms           |
+| answer          | 33 ms | 1.56 s (one)    |
+| case-create     | 28 ms | 31 ms           |
+| upload-create   | 25 ms | 59 ms           |
+| upload-put      | 6 ms  | 12 ms           |
+| upload-complete | 49 ms | 118 ms          |
+
+Limit found: none at 1/10 scale. No group crossed its threshold; the slowest p95 (review, 72 ms; home, 71 ms) is under a fifth of
+the 400 ms budget, and home and review, the slowest groups, were no slower than in the smoke run. The one outlier is a single 1.56 s answer. The real limit, where a group first breaks its
+threshold, lies above this rate; to find it, raise the rates in `lib/config.js` (the `peak` profile) in steps and rerun, and
+record the rate at which the first group crosses. Absolute numbers are for one machine running the whole stack and k6.
