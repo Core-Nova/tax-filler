@@ -26,6 +26,30 @@ export function driftCount(versions: SystemVersions): number {
   return versions.services.filter((s) => s.drift).length;
 }
 
+export interface FlagsSummaryCounts {
+  total: number;
+  on: number;
+  off: number;
+  overridden: number;
+  stale: number;
+}
+
+/** Counts for the flags card: effective value true counts as on (a variant that is set counts as on too). */
+export function flagsSummary(
+  flags: readonly { flag: { removeBy: string; rule?: unknown }; effective: boolean | string }[],
+  today: Date,
+): FlagsSummaryCounts {
+  const day = today.toISOString().slice(0, 10);
+  const on = flags.filter((f) => f.effective !== false && f.effective !== '').length;
+  return {
+    total: flags.length,
+    on,
+    off: flags.length - on,
+    overridden: flags.filter((f) => f.flag.rule != null).length,
+    stale: flags.filter((f) => f.flag.removeBy < day).length,
+  };
+}
+
 const PROBLEMS: Record<string, string> = {
   staff_role_required: 'Only the ADMIN role may see the system versions.',
 };

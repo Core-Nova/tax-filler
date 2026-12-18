@@ -16,6 +16,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | --- | --- | --- | --- |
 | GET | `/v1/audit/me` | `audit.read.own` | @Requires |
 | GET | `/v1/audit/firm` | `audit.read.firm` | @Requires |
+| GET | `/v1/audit/admin` | `audit.read.all` | @Requires |
 | GET | `/v1/audit/chain/{day}` | `audit.read.all` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
@@ -339,6 +340,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/admin/packs/uploads` | `admin.rulepacks.publish` | not compared |
 | POST | `/api/admin/packs/{packId}/status` | `admin.rulepacks.publish` | not compared |
 | POST | `/api/admin/packs/changes/{changeId}/{decision}` | `admin.rulepacks.publish` | not compared |
+| GET | `/api/admin/templates` | `admin.templates.read` | not compared |
+| GET | `/api/admin/templates/{name}/{locale}` | `admin.templates.read` | not compared |
+| POST | `/api/admin/templates/{name}/{locale}/test-send` | `admin.templates.send` | not compared |
+| GET | `/api/admin/audit` | `audit.read.all` | not compared |
 | GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
@@ -716,6 +721,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
 | POST | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
 | POST | `/v1/webhooks/email-events` | none (provider webhook, signature over the exact body checked) | not compared |
+| GET | `/v1/admin/templates` | `admin.templates.read` | not compared |
+| GET | `/v1/admin/templates/{name}/{locale}` | `admin.templates.read` | not compared |
+| POST | `/v1/admin/templates/{name}/{locale}/test-send` | `admin.templates.send` | not compared |
 | GET | `/dev/templates` | none (development preview of template text; dev and local profiles only) | not compared |
 | GET | `/dev/templates/{name}/{locale}` | none (development preview of template text; dev and local profiles only) | not compared |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |

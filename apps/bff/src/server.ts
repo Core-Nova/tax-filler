@@ -44,10 +44,13 @@ import { RedisPortalAccessStore } from './clients/portalAccessStore.js';
 import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpAccountantClient } from './clients/accountants.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
+import { HttpAdminAuditClient } from './clients/adminAudit.js';
 import { HttpAdminPacksClient } from './clients/adminPacks.js';
+import { HttpAdminTemplatesClient } from './clients/adminTemplates.js';
 import { HttpBreakGlassClient, HttpBreakGlassReader } from './clients/breakGlass.js';
 import { RedisBreakGlassStore } from './clients/breakGlassStore.js';
 import { AdminPacksService } from './services/adminPacks.js';
+import { AdminAuditService, AdminTemplatesService } from './services/adminTemplates.js';
 import { BreakGlassService } from './services/breakGlass.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AccountService } from './services/account.js';
@@ -316,6 +319,8 @@ const app = await buildApp({
       new RedisBreakGlassStore(redis),
     ),
     packs: new AdminPacksService(new HttpAdminPacksClient(config.TAX_ENGINE_URL)),
+    templates: new AdminTemplatesService(new HttpAdminTemplatesClient(config.NOTIFICATION_URL)),
+    audit: new AdminAuditService(new HttpAdminAuditClient(config.AUDIT_URL)),
   },
 });
 

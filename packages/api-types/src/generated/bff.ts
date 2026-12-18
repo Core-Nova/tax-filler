@@ -3086,6 +3086,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The e-mail templates with languages, category and sample values (X18)
+         * @description notification-service `GET /v1/admin/templates`, ADMIN only (checked here and again upstream). `sample` values are
+         *     synthetic. 404 `not_found` while the flag `admin.email_templates` is off.
+         */
+        get: operations["adminListEmailTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/templates/{name}/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One template rendered with its sample values (X18)
+         * @description notification-service `GET /v1/admin/templates/{name}/{locale}`. 404 `template_not_found`, `locale_not_found`.
+         */
+        get: operations["adminPreviewEmailTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/templates/{name}/{locale}/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the sample mail to the signed-in admin's own verified address (X18)
+         * @description notification-service `POST /v1/admin/templates/{name}/{locale}/test-send` with the admin's own token; the address is
+         *     the admin's own, never a request field, and is not returned. 409 `no_verified_address`, 429 `rate_limited` (5 an
+         *     hour), 503 `address_unavailable`, 502 `send_failed`.
+         */
+        post: operations["adminTestSendEmailTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What staff did, newest first (X18)
+         * @description audit-service `GET /v1/audit/admin` (`audit.read.all`, ADMIN only). Records allowed to a staff bundle: who
+         *     (opaque id and role), which permission, which kind of resource, when. Codes and ids only, no names. Paged with
+         *     `cursor` and `limit`. `staffId` and `permission` filter.
+         */
+        get: operations["adminListStaffActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/system/versions": {
         parameters: {
             query?: never;
@@ -4800,6 +4885,64 @@ export interface components {
             opensAt?: string | null;
             /** Format: date-time */
             closesAt?: string | null;
+        };
+        AdminTemplateList: {
+            items: components["schemas"]["AdminTemplate"][];
+        };
+        AdminTemplate: {
+            /** @example verify_email */
+            name: string;
+            /** @enum {string} */
+            category: "security" | "transactional" | "reminders" | "digest";
+            locales: ("bg" | "en")[];
+            params: components["schemas"]["AdminTemplateParam"][];
+        };
+        AdminTemplateParam: {
+            name: string;
+            /** @enum {string} */
+            kind: "link" | "first_name" | "date" | "counts" | "code";
+            /** @description The synthetic value the preview uses */
+            sample: string;
+        };
+        AdminTemplatePreview: {
+            name: string;
+            /** @enum {string} */
+            locale: "bg" | "en";
+            subject: string;
+            /** @description The HTML mail; shown in a sandboxed frame */
+            html: string;
+            text: string;
+        };
+        AdminTestSend: {
+            name: string;
+            /** @enum {string} */
+            locale: "bg" | "en";
+            /** @enum {string} */
+            status: "sent";
+        };
+        AdminAuditPage: {
+            items: components["schemas"]["AdminAuditEntry"][];
+            nextCursor: string | null;
+        };
+        AdminAuditEntry: {
+            /** Format: uuid */
+            decisionId: string;
+            /** Format: date-time */
+            time: string;
+            actor: {
+                relationship: string | null;
+                /** @description The staff role (ADMIN */
+                bundle: string | null;
+                /** @description Opaque staff id (token `act.sub` */
+                id: string;
+            };
+            service: string;
+            permission: string;
+            resourceType: string;
+            /** @enum {string} */
+            result: "allow" | "deny";
+            /** Format: uuid */
+            clientId?: string | null;
         };
         SystemVersions: {
             /** @example prod */
@@ -10138,6 +10281,127 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminListEmailTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTemplateList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminPreviewEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                locale: "bg" | "en";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rendered mail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTemplatePreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminTestSendEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                name: string;
+                locale: "bg" | "en";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Handed to the mail provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTestSend"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminListStaffActions: {
+        parameters: {
+            query?: {
+                staffId?: string;
+                permission?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAuditPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };

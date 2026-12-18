@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ComingSoonPage } from '../src/pages/ComingSoonPage';
 import { CSRF, mockFetch, renderApp, signedInAs } from './helpers';
 
 const goTo = vi.hoisted(() => vi.fn());
@@ -31,7 +32,7 @@ describe('navigation by role', () => {
       'Emergency access',
       'Usage',
       'Reports',
-      'Email',
+      'Email templates',
       'System',
       'Rule packs',
       'Audit',
@@ -56,10 +57,26 @@ describe('navigation by role', () => {
     expect(await screen.findByText('Your role cannot open this section.')).toBeTruthy();
   });
 
-  it('shows a short coming-in-phase page for an unbuilt section', async () => {
+  it('opens the built Email templates and Audit sections for an admin', async () => {
     mockFetch(signedInAs('ADMIN'));
     renderApp('/email');
-    expect(await screen.findByText('Coming in phase X17.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Email templates' })).toBeTruthy();
+  });
+
+  it('keeps a coming-in-phase page for a section a later phase builds', () => {
+    render(
+      <ComingSoonPage
+        section={{
+          id: 'x',
+          path: '/x',
+          label: 'Later',
+          roles: ['ADMIN'],
+          comingIn: 'Z99',
+          summary: 'Soon.',
+        }}
+      />,
+    );
+    expect(screen.getByText('Coming in phase Z99.')).toBeTruthy();
   });
 });
 

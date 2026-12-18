@@ -104,6 +104,12 @@ enum class Permission(
     /** Read the version of every service and any drift (no personal data) */
     ADMIN_SYSTEM_VERSIONS("admin.system.versions", Audience.STAFF, false),
 
+    /** List e-mail templates and preview them with sample values (no user data) */
+    ADMIN_TEMPLATES_READ("admin.templates.read", Audience.STAFF, false),
+
+    /** Send a template's sample e-mail to the signed-in admin's own address */
+    ADMIN_TEMPLATES_SEND("admin.templates.send", Audience.STAFF, false),
+
     /** Publish a tax-engine rule pack version */
     ADMIN_RULEPACKS_PUBLISH("admin.rulepacks.publish", Audience.STAFF, false),
 
@@ -531,6 +537,8 @@ object RoleBundles {
                     Permission.ADMIN_USERS_ROLES,
                     Permission.ADMIN_FLAGS_WRITE,
                     Permission.ADMIN_SYSTEM_VERSIONS,
+                    Permission.ADMIN_TEMPLATES_READ,
+                    Permission.ADMIN_TEMPLATES_SEND,
                     Permission.USAGE_READ,
                     Permission.AUDIT_READ_ALL,
                     Permission.BREAKGLASS_APPROVE,

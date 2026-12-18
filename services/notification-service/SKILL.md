@@ -425,3 +425,17 @@ endpoint declares one or the other. Service `MessageLogExportService`,
 read-only `MessageLogExportRepository`, mapper `MessageExportMapper`; test `AccountExportTest`. The k3s
 deployment needs `IDENTITY_JWKS_URI` in its config like the other services (`deploy/k8s/base`). Flow and file:
 [contracts/events/export.md](../../contracts/events/export.md).
+
+## Admin template routes (X18)
+
+`/v1/admin/templates` (list: name, category, languages, params with their synthetic `sample`), `/v1/admin/templates/{name}/{locale}`
+(subject, HTML, text rendered with the samples of `params.yaml`: never a real person's values) and `POST .../test-send`.
+Read is `admin.templates.read`, the send `admin.templates.send`; both are ADMIN in person with a second factor, reached
+through the BFF with the admin's own token. Behind the flag `admin.email_templates` (default off; `NOTIFICATION_FLAGS_ENABLED`
+switches it on): 404 on all three while off (`AdminTemplatesFlagGate`, before the access check). The test send goes only to the
+token's own address: `RecipientDirectory.lookup(sub)` (identity's verified address; none is 409 `no_verified_address`, identity
+away 503 `address_unavailable`), subject prefix `[TEST] `, header `X-Taxfiller-Test: 1`, straight to the `EmailSender` (no
+`message_log` row, no delivery event, no suppression check), at most 5 an hour per admin (429 `rate_limited`, in memory per
+replica), provider failure 502 `send_failed`. The address is never returned, stored or logged (the log has template, language
+and the admin's id). Service `AdminTemplateService`, controller `AdminTemplateController`, mapper `AdminTemplateMapper`;
+test `AdminTemplateApiTest`.

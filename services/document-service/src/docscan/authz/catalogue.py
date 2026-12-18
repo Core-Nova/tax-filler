@@ -205,6 +205,18 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="staff",
         in_person=False,
     ),
+    "admin.templates.read": Permission(
+        key="admin.templates.read",
+        description="List e-mail templates and preview them with sample values (no user data)",
+        audience="staff",
+        in_person=False,
+    ),
+    "admin.templates.send": Permission(
+        key="admin.templates.send",
+        description="Send a template's sample e-mail to the signed-in admin's own address",
+        audience="staff",
+        in_person=False,
+    ),
     "admin.rulepacks.publish": Permission(
         key="admin.rulepacks.publish",
         description="Publish a tax-engine rule pack version",
@@ -522,7 +534,7 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "usage.read", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "admin.templates.read", "admin.templates.send", "usage.read", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(

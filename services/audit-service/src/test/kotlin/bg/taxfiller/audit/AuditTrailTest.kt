@@ -439,6 +439,49 @@ class AuditTrailTest {
     }
 
     @Test
+    fun `X18 the admin list shows what staff did, newest first, filtered by person and permission, for admins only`() {
+        on(freshDay())
+        val staff = someone()
+        val owner = someone()
+        val older =
+            record(
+                staff,
+                relationship = "staff",
+                time = "2026-11-29T08:00:00.000Z",
+            ).copy(bundle = "ADMIN", permission = "admin.flags.write")
+        val newer =
+            record(staff, relationship = "staff", time = "2026-11-29T09:30:00.000Z").copy(bundle = "ADMIN", permission = "admin.users.read")
+        val refusal = record(staff, result = "deny")
+        listOf(older, newer, refusal, record(owner)).forEach { records.append(it) }
+        val admin = "Bearer ${tokens.user(someone(), setOf(Role.TAX_USER, Role.ADMIN))}"
+
+        mvc.get("/v1/audit/admin?staffId=$staff") { header("Authorization", admin) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].decisionId") { value(newer.decisionId) }
+            jsonPath("$.items[1].decisionId") { value(older.decisionId) }
+            jsonPath("$.items[0].actor.bundle") { value("ADMIN") }
+            jsonPath("$.nextCursor") { value(null) }
+        }
+        mvc.get("/v1/audit/admin?staffId=$staff&permission=admin.flags.write") { header("Authorization", admin) }.andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].decisionId") { value(older.decisionId) }
+        }
+        mvc.get("/v1/audit/admin?staffId=$staff&limit=1") { header("Authorization", admin) }.andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.nextCursor") { exists() }
+        }
+        mvc.get("/v1/audit/admin?limit=0") { header("Authorization", admin) }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("invalid_limit") }
+        }
+        val support = "Bearer ${tokens.user(someone(), setOf(Role.TAX_USER, Role.SUPPORT))}"
+        mvc.get("/v1/audit/admin") { header("Authorization", support) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/audit/admin") { header("Authorization", "Bearer ${tokens.user(someone())}") }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/audit/admin").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
     fun `the chain check is for admins, and their read is itself recorded`() {
         val day = freshDay()
         on(day)

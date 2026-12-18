@@ -52,6 +52,8 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
 GET /api/v1/me/tier · POST /api/v1/me/tier/upgrade|downgrade → identity /v1/users/me/tier[/upgrade|/downgrade] (owner in person, AC02)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
+GET  /api/admin/templates, GET /api/admin/templates/{name}/{locale}, POST .../test-send (ADMIN) → notification-service /v1/admin/templates*, with the admin's own token (X18; the test goes to the admin's own address, no address field)
+GET  /api/admin/audit?staffId&permission&cursor&limit (ADMIN) → audit-service /v1/audit/admin, staff actions newest first (X18)
 /api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 

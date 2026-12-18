@@ -107,6 +107,10 @@ tags:
     description: Usage counters (ANALYST, ADMIN)
   - name: admin-system
     description: Versions of the running services and drift (ADMIN)
+  - name: admin-templates
+    description: E-mail templates - list, preview with sample values, test send to the admin's own address (X18, ADMIN)
+  - name: admin-audit
+    description: What staff did, from audit-service (X18, ADMIN)
   - name: admin-packs
     description: The tax-engine pack registry - publish and change the status of rule packs with a second admin (CY07, ADMIN)
 security:
@@ -4590,6 +4594,110 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/templates:
+    get:
+      tags: [admin-templates]
+      operationId: adminListEmailTemplates
+      summary: The e-mail templates with languages, category and sample values (X18)
+      description: |
+        notification-service `GET /v1/admin/templates`, ADMIN only (checked here and again upstream). `sample` values are
+        synthetic. 404 `not_found` while the flag `admin.email_templates` is off.
+      x-permission: admin.templates.read
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: The templates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTemplateList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/templates/{name}/{locale}:
+    get:
+      tags: [admin-templates]
+      operationId: adminPreviewEmailTemplate
+      summary: One template rendered with its sample values (X18)
+      description: notification-service `GET /v1/admin/templates/{name}/{locale}`. 404 `template_not_found`, `locale_not_found`.
+      x-permission: admin.templates.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,64}$' } }
+        - { name: locale, in: path, required: true, schema: { type: string, enum: [bg, en] } }
+      responses:
+        '200':
+          description: The rendered mail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTemplatePreview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/templates/{name}/{locale}/test-send:
+    post:
+      tags: [admin-templates]
+      operationId: adminTestSendEmailTemplate
+      summary: Send the sample mail to the signed-in admin's own verified address (X18)
+      description: |
+        notification-service `POST /v1/admin/templates/{name}/{locale}/test-send` with the admin's own token; the address is
+        the admin's own, never a request field, and is not returned. 409 `no_verified_address`, 429 `rate_limited` (5 an
+        hour), 503 `address_unavailable`, 502 `send_failed`.
+      x-permission: admin.templates.send
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,64}$' } }
+        - { name: locale, in: path, required: true, schema: { type: string, enum: [bg, en] } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: Handed to the mail provider
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTestSend' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/audit:
+    get:
+      tags: [admin-audit]
+      operationId: adminListStaffActions
+      summary: What staff did, newest first (X18)
+      description: |
+        audit-service `GET /v1/audit/admin` (`audit.read.all`, ADMIN only). Records allowed to a staff bundle: who
+        (opaque id and role), which permission, which kind of resource, when. Codes and ids only, no names. Paged with
+        `cursor` and `limit`. `staffId` and `permission` filter.
+      x-permission: audit.read.all
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: staffId, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: permission, in: query, required: false, schema: { type: string, maxLength: 100, pattern: '^[a-zA-Z.]+$' } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAuditPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/admin/system/versions:
     get:
       tags: [admin-system]
@@ -6565,6 +6673,74 @@ components:
         status: { $ref: '#/components/schemas/AdminPackStatus' }
         opensAt: { type: [string, 'null'], format: date-time }
         closesAt: { type: [string, 'null'], format: date-time }
+    AdminTemplateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminTemplate' }
+    AdminTemplate:
+      type: object
+      required: [name, category, locales, params]
+      properties:
+        name: { type: string, example: verify_email }
+        category: { type: string, enum: [security, transactional, reminders, digest] }
+        locales:
+          type: array
+          items: { type: string, enum: [bg, en] }
+        params:
+          type: array
+          items: { $ref: '#/components/schemas/AdminTemplateParam' }
+    AdminTemplateParam:
+      type: object
+      required: [name, kind, sample]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [link, first_name, date, counts, code] }
+        sample: { type: string, description: The synthetic value the preview uses }
+    AdminTemplatePreview:
+      type: object
+      required: [name, locale, subject, html, text]
+      properties:
+        name: { type: string }
+        locale: { type: string, enum: [bg, en] }
+        subject: { type: string }
+        html: { type: string, description: The HTML mail; shown in a sandboxed frame }
+        text: { type: string }
+    AdminTestSend:
+      type: object
+      required: [name, locale, status]
+      properties:
+        name: { type: string }
+        locale: { type: string, enum: [bg, en] }
+        status: { type: string, enum: [sent] }
+    AdminAuditPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminAuditEntry' }
+        nextCursor: { type: [string, 'null'] }
+    AdminAuditEntry:
+      type: object
+      required: [decisionId, time, actor, service, permission, resourceType, result]
+      properties:
+        decisionId: { type: string, format: uuid }
+        time: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [relationship, bundle, id]
+          properties:
+            relationship: { type: [string, 'null'] }
+            bundle: { type: [string, 'null'], description: The staff role (ADMIN, SUPPORT, ANALYST) }
+            id: { type: string, description: Opaque staff id (token `act.sub`, else `sub`) }
+        service: { type: string }
+        permission: { type: string }
+        resourceType: { type: string }
+        result: { type: string, enum: [allow, deny] }
+        clientId: { type: [string, 'null'], format: uuid }
     SystemVersions:
       type: object
       required: [environment, drift, services]

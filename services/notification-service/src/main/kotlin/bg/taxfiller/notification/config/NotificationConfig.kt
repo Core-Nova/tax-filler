@@ -7,11 +7,13 @@ import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.client.LogOnlyEmailSender
 import bg.taxfiller.notification.client.NatsDeliveryEventPublisher
 import bg.taxfiller.notification.client.NoDeliveryEvents
+import bg.taxfiller.notification.client.RecipientDirectory
 import bg.taxfiller.notification.client.RetryingEmailSender
 import bg.taxfiller.notification.client.Sleeper
 import bg.taxfiller.notification.client.SmtpEmailSender
 import bg.taxfiller.notification.event.EmailConsumerLifecycle
 import bg.taxfiller.notification.event.EmailRequestedListener
+import bg.taxfiller.notification.mapper.AdminTemplateMapper
 import bg.taxfiller.notification.mapper.EmailRequestMapper
 import bg.taxfiller.notification.mapper.MessageExportMapper
 import bg.taxfiller.notification.mapper.TemplateSummaryMapper
@@ -21,6 +23,7 @@ import bg.taxfiller.notification.repository.JdbcMessageLogRepository
 import bg.taxfiller.notification.repository.MessageLogExportRepository
 import bg.taxfiller.notification.repository.MessageLogRepository
 import bg.taxfiller.notification.repository.TemplateRepository
+import bg.taxfiller.notification.service.AdminTemplateService
 import bg.taxfiller.notification.service.DispatchEffects
 import bg.taxfiller.notification.service.EmailComposer
 import bg.taxfiller.notification.service.EmailDispatchService
@@ -29,6 +32,7 @@ import bg.taxfiller.notification.service.MessageLogExportService
 import bg.taxfiller.notification.service.ParamValidator
 import bg.taxfiller.notification.service.TemplatePreviewService
 import bg.taxfiller.notification.service.TemplateRenderer
+import bg.taxfiller.notification.service.TestSendEffects
 import bg.taxfiller.security.authz.CataloguePolicyDecider
 import bg.taxfiller.security.authz.PolicyDecider
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -135,6 +139,24 @@ class NotificationConfig {
         validator: ParamValidator,
         renderer: TemplateRenderer,
     ): TemplatePreviewService = TemplatePreviewService(templates, validator, renderer)
+
+    @Bean
+    fun testSendEffects(
+        directory: RecipientDirectory,
+        sender: EmailSender,
+        clock: Clock,
+    ): TestSendEffects = TestSendEffects(directory, sender, clock)
+
+    @Bean
+    fun adminTemplateService(
+        templates: TemplateRepository,
+        validator: ParamValidator,
+        renderer: TemplateRenderer,
+        effects: TestSendEffects,
+    ): AdminTemplateService = AdminTemplateService(templates, validator, renderer, effects)
+
+    @Bean
+    fun adminTemplateMapper(): AdminTemplateMapper = AdminTemplateMapper()
 
     @Bean
     fun templateSummaryMapper(): TemplateSummaryMapper = TemplateSummaryMapper()

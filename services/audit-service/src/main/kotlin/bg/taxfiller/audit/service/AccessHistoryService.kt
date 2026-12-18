@@ -8,6 +8,7 @@ import bg.taxfiller.audit.model.AccessPage
 import bg.taxfiller.audit.repository.AccessQuery
 import bg.taxfiller.audit.repository.DecisionAccessReader
 import bg.taxfiller.audit.repository.FirmAccessQuery
+import bg.taxfiller.audit.repository.StaffActionQuery
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import java.util.UUID
@@ -57,6 +58,29 @@ class AccessHistoryService(
         return pageOf(reader.inFirm(query), size)
     }
 
+    /**
+     * What staff did (X18): every record allowed to a staff bundle, newest first; optionally only one staff member's
+     * (`staffId`) or one permission's. The check (`audit.read.all`, ADMIN) runs before this. Ids are matched as typed:
+     * they are opaque, never shown back except as the stored value.
+     */
+    fun forStaff(
+        page: PageRequest,
+        staffId: String? = null,
+        permission: String? = null,
+    ): AccessPage {
+        val size = limitOf(page.limit)
+        val after = cursorOf(page.cursor)
+        val query =
+            StaffActionQuery(
+                after?.time,
+                after?.decisionId?.let(UUID::fromString),
+                size + 1,
+                staffId?.takeIf { it.length <= MAX_FILTER },
+                permission?.takeIf { it.length <= MAX_FILTER },
+            )
+        return pageOf(reader.staffActions(query), size)
+    }
+
     /** A client filter must be a UUID (records carry nothing else); 400 `invalid_client` otherwise. */
     private fun clientOf(text: String): String =
         runCatching { UUID.fromString(text).toString() }.getOrNull()?.takeIf { it.equals(text, ignoreCase = true) }
@@ -86,5 +110,6 @@ class AccessHistoryService(
     companion object {
         const val DEFAULT_LIMIT = 20
         const val MAX_LIMIT = 100
+        private const val MAX_FILTER = 100
     }
 }

@@ -48,6 +48,21 @@ const versionsApi =
   (url) =>
     url === '/api/admin/system/versions' ? reply : undefined;
 
+const flag = (key: string, effective: boolean, removeBy: string, rule: unknown = null) => ({
+  flag: {
+    key,
+    description: 'd',
+    owner: 'o',
+    type: 'boolean',
+    default: false,
+    client: false,
+    removeBy,
+    variants: [],
+    rule,
+  },
+  effective,
+});
+
 describe('System page', () => {
   it('lists service, version, short commit and built time with the environment', async () => {
     mockFetch(signedInAs('ADMIN'), versionsApi({ status: 200, body: IN_STEP }));
@@ -120,5 +135,28 @@ describe('formatting', () => {
     expect(formatBuiltAt('not a date')).toBe('not a date');
     expect(shortCommit('abcdef0123456')).toBe('abcdef0');
     expect(shortCommit('unknown')).toBe('unknown');
+  });
+
+  it('adds a flags summary from the flag list (counts only)', async () => {
+    mockFetch(signedInAs('ADMIN'), versionsApi({ status: 200, body: IN_STEP }), (url) =>
+      url === '/api/admin/flags'
+        ? {
+            status: 200,
+            body: {
+              environment: 'prod',
+              flags: [
+                flag('a.one', true, '2999-01-01', { everyone: true }),
+                flag('b.two', false, '2999-01-01'),
+                flag('c.old', false, '2020-01-01'),
+              ],
+            },
+          }
+        : undefined,
+    );
+    renderApp('/system');
+    const card = await screen.findByTestId('flags-summary');
+    expect(card.textContent).toContain(
+      '3 flags: 1 on, 2 off, 1 with a rule set here, 1 past their removal date.',
+    );
   });
 });

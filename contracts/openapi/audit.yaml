@@ -14,6 +14,7 @@ info:
       actions are left out.
     - `GET /v1/audit/firm`: the active firm's access log for its partners (AX11): every decision about the firm's
       records (`firmId` is the caller's active firm), by anyone, newest first.
+    - `GET /v1/audit/admin`: what staff did (X18, admin Audit screen): the records allowed to a staff bundle, newest first.
     - `GET /v1/audit/chain/{day}`: recomputes one day's hash chain and says whether it is intact (staff).
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
@@ -107,6 +108,49 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/audit/admin:
+    get:
+      tags: [audit]
+      operationId: listStaffActions
+      summary: What staff did (admins)
+      description: |
+        X18. Every record whose `relationship` is `staff` (an allow to a staff bundle: ADMIN, SUPPORT, ANALYST) by
+        anyone on the platform, newest first (by decision time, then decision id). Refusals have no relationship and
+        are not listed here. `staffId` keeps one staff member's records (the acting id: token `act.sub`, else `sub`),
+        `permission` one catalogue key (`admin.flags.write`). Codes and opaque ids only, never a name or an address.
+        Paging as in `GET /v1/audit/me` (400 `invalid_limit` or `invalid_cursor`). The caller's own read is recorded
+        too (and refused with 503 `audit_unavailable` when that cannot be written).
+      x-permission: audit.read.all
+      parameters:
+        - name: staffId
+          in: query
+          required: false
+          description: Only this staff member's records (opaque id, at most 100 characters)
+          schema: { type: string, maxLength: 100 }
+        - name: permission
+          in: query
+          required: false
+          description: Only this permission's records (catalogue key, at most 100 characters)
+          schema: { type: string, maxLength: 100 }
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page (opaque)
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/audit/chain/{day}:
     get:

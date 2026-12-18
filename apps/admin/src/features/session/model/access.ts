@@ -74,10 +74,10 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'email',
     path: '/email',
-    label: 'Email',
+    label: 'Email templates',
     roles: ['ADMIN'],
-    comingIn: 'X17',
-    summary: 'Email templates and delivery.',
+    summary:
+      'Every email in Bulgarian and English with sample values, and a test send to yourself.',
   },
   {
     id: 'system',
@@ -99,8 +99,7 @@ export const SECTIONS: readonly Section[] = [
     path: '/audit',
     label: 'Audit',
     roles: ['ADMIN'],
-    comingIn: 'X18',
-    summary: 'Who changed what.',
+    summary: 'What staff did: who, which permission, when. Ids and codes only.',
   },
 ];
 

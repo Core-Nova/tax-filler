@@ -351,6 +351,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The e-mail templates with their languages, category and sample values (X18)
+         * @description Admin panel. Every template of the service with its languages, category (`security`, `transactional`,
+         *     `reminders`, `digest`) and parameters; `sample` is the synthetic value the preview uses, never a person's data.
+         *     ADMIN in person with a second factor (`admin.templates.read`). 404 while the flag `admin.email_templates` is off.
+         */
+        get: operations["adminListTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/templates/{name}/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One template rendered with its sample values (X18)
+         * @description Subject, HTML and plain text, rendered like a real mail but with the sample values of `params.yaml`. 404
+         *     `template_not_found` or `locale_not_found`; 404 while the flag `admin.email_templates` is off.
+         */
+        get: operations["adminPreviewTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/templates/{name}/{locale}/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one template's sample mail to the caller's own verified address (X18)
+         * @description The address is the caller's own (token `sub`), looked up through identity-service for this one send; it is not
+         *     a request field and is never returned or logged. The subject starts with `[TEST] ` and the mail carries the header
+         *     `X-Taxfiller-Test: 1`. At most 5 an hour per admin (429 `rate_limited`). 409 `no_verified_address`; 503
+         *     `address_unavailable` (identity away); 502 `send_failed` (provider). `admin.templates.send`, ADMIN in person with
+         *     a second factor. 404 while the flag `admin.email_templates` is off.
+         */
+        post: operations["adminTestSendTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dev/templates": {
         parameters: {
             query?: never;
@@ -616,6 +683,40 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
             }[];
+        };
+        AdminTemplateList: {
+            items: components["schemas"]["AdminTemplate"][];
+        };
+        AdminTemplate: {
+            /** @example verify_email */
+            name: string;
+            /** @enum {string} */
+            category: "security" | "transactional" | "reminders" | "digest";
+            locales: ("bg" | "en")[];
+            params: components["schemas"]["AdminTemplateParam"][];
+        };
+        AdminTemplateParam: {
+            name: string;
+            /** @enum {string} */
+            kind: "link" | "first_name" | "date" | "counts" | "code";
+            /** @description The synthetic value the preview uses */
+            sample: string;
+        };
+        AdminTemplatePreview: {
+            name: string;
+            /** @enum {string} */
+            locale: "bg" | "en";
+            subject: string;
+            /** @description The HTML mail; the admin app shows it in a sandboxed frame */
+            html: string;
+            text: string;
+        };
+        AdminTestSend: {
+            name: string;
+            /** @enum {string} */
+            locale: "bg" | "en";
+            /** @enum {string} */
+            status: "sent";
         };
         TemplateSummary: {
             name: string;
@@ -1223,6 +1324,87 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    adminListTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTemplateList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    adminPreviewTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                locale: "bg" | "en";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rendered mail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTemplatePreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    adminTestSendTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                locale: "bg" | "en";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Handed to the mail provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTestSend"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

@@ -82,8 +82,21 @@ add a chart library or any per-person data here.
 `src/features/system`: model (`system.ts`: row types, built-at and commit formatting, problem text), api
 (`/api/admin/system/versions`), hook (`useSystemVersions`), components (`SystemScreen`, `VersionTable`). ADMIN only.
 Lists service, version, short commit and built time for the environment the BFF runs in; a service on another build
-than most is marked "Drift" in words (not only by colour), an unreachable one "Unreachable". Email templates and Audit
-(the rest of X18) are not built.
+than most is marked "Drift" in words (not only by colour), an unreachable one "Unreachable". X18 adds a feature flags
+card (`FlagsSummary`, counts only: total, on, off, with a rule, past removal date) from the flag list the Flags screen
+already uses; if that call fails the card says so quietly and the versions stay.
+
+## Email templates and Audit (X18)
+
+`src/features/templates` (route `/email`, ADMIN only; the section was "Email"): list of notification-service templates with
+category and languages (`GET /api/admin/templates`), a preview per language (`.../{name}/{locale}`: subject, the HTML in
+`<iframe sandbox="">` with no scripts and no same origin, or the plain text; the sample values are in a table, synthetic
+only) and "Send test to me" (`POST .../test-send`, no body, no address: the mail goes to the signed-in admin's own verified
+address, looked up by notification-service; `ConfirmDialog` first; at most 5 an hour, problem codes in words in
+`model/template.ts`). While the flag `admin.email_templates` is off the service answers 404 and the page says so.
+`src/features/audit` (route `/audit`, ADMIN only): staff actions from audit-service (`GET /api/admin/audit`, newest first,
+filters staff id and permission, "Show older" by cursor); staff shown by opaque id and role only. Reading it is recorded.
+Tests `test/templates.test.tsx`, `test/audit.test.tsx`, `test/system.test.tsx`, `test/shell.test.tsx`.
 
 ## Rule packs (CY07)
 

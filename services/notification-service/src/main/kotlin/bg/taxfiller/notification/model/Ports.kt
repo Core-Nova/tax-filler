@@ -8,6 +8,9 @@ fun interface FeatureFlags {
     ): Boolean
 
     companion object {
+        /** X18: the admin panel's e-mail template list, preview and test send (`/v1/admin/templates`). */
+        const val ADMIN_EMAIL_TEMPLATES = "admin.email_templates"
+
         /** AX11: `notify.requested` handling and the `/v1/notifications` routes. */
         const val NOTIFICATIONS = "firm.notifications"
 

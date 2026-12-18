@@ -43,6 +43,16 @@ class AuditController(
             access.forFirm(FirmClaims.firmClaim(principal) ?: throw NotFoundException(), PageRequest(cursor, limit), clientId),
         )
 
+    /** X18: what staff did, for the admin Audit screen. */
+    @GetMapping("/audit/admin")
+    @Requires("audit.read.all")
+    fun admin(
+        @RequestParam(required = false) cursor: String?,
+        @RequestParam(required = false) limit: String?,
+        @RequestParam(required = false) staffId: String?,
+        @RequestParam(required = false) permission: String?,
+    ): AccessPageDto = mapper.toDto(access.forStaff(PageRequest(cursor, limit), staffId, permission))
+
     @GetMapping("/audit/chain/{day}")
     @Requires("audit.read.all")
     fun chain(

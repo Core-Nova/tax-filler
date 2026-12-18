@@ -76,6 +76,8 @@ tags:
     description: Push devices of the caller
   - name: inbox
     description: In-app notices of the caller
+  - name: admin-templates
+    description: The admin panel's e-mail templates - list, preview, test send (X18, behind the flag `admin.email_templates`)
   - name: email
     description: E-mail preferences and one-click unsubscribe (U11)
   - name: webhooks
@@ -520,6 +522,76 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '413': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /v1/admin/templates:
+    get:
+      tags: [admin-templates]
+      operationId: adminListTemplates
+      summary: The e-mail templates with their languages, category and sample values (X18)
+      description: |
+        Admin panel. Every template of the service with its languages, category (`security`, `transactional`,
+        `reminders`, `digest`) and parameters; `sample` is the synthetic value the preview uses, never a person's data.
+        ADMIN in person with a second factor (`admin.templates.read`). 404 while the flag `admin.email_templates` is off.
+      x-permission: admin.templates.read
+      responses:
+        '200':
+          description: The templates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTemplateList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/admin/templates/{name}/{locale}:
+    get:
+      tags: [admin-templates]
+      operationId: adminPreviewTemplate
+      summary: One template rendered with its sample values (X18)
+      description: |
+        Subject, HTML and plain text, rendered like a real mail but with the sample values of `params.yaml`. 404
+        `template_not_found` or `locale_not_found`; 404 while the flag `admin.email_templates` is off.
+      x-permission: admin.templates.read
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: locale, in: path, required: true, schema: { type: string, enum: [bg, en] } }
+      responses:
+        '200':
+          description: The rendered mail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTemplatePreview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/admin/templates/{name}/{locale}/test-send:
+    post:
+      tags: [admin-templates]
+      operationId: adminTestSendTemplate
+      summary: Send one template's sample mail to the caller's own verified address (X18)
+      description: |
+        The address is the caller's own (token `sub`), looked up through identity-service for this one send; it is not
+        a request field and is never returned or logged. The subject starts with `[TEST] ` and the mail carries the header
+        `X-Taxfiller-Test: 1`. At most 5 an hour per admin (429 `rate_limited`). 409 `no_verified_address`; 503
+        `address_unavailable` (identity away); 502 `send_failed` (provider). `admin.templates.send`, ADMIN in person with
+        a second factor. 404 while the flag `admin.email_templates` is off.
+      x-permission: admin.templates.send
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: locale, in: path, required: true, schema: { type: string, enum: [bg, en] } }
+      responses:
+        '200':
+          description: Handed to the mail provider
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTestSend' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /dev/templates:
     get:
       operationId: listDevTemplates
@@ -822,6 +894,48 @@ components:
               reason: { type: [string, 'null'] }
               requestedAt: { type: string, format: date-time }
               updatedAt: { type: string, format: date-time }
+    AdminTemplateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminTemplate' }
+    AdminTemplate:
+      type: object
+      required: [name, category, locales, params]
+      properties:
+        name: { type: string, example: verify_email }
+        category: { type: string, enum: [security, transactional, reminders, digest] }
+        locales:
+          type: array
+          items: { type: string, enum: [bg, en] }
+        params:
+          type: array
+          items: { $ref: '#/components/schemas/AdminTemplateParam' }
+    AdminTemplateParam:
+      type: object
+      required: [name, kind, sample]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [link, first_name, date, counts, code] }
+        sample: { type: string, description: The synthetic value the preview uses }
+    AdminTemplatePreview:
+      type: object
+      required: [name, locale, subject, html, text]
+      properties:
+        name: { type: string }
+        locale: { type: string, enum: [bg, en] }
+        subject: { type: string }
+        html: { type: string, description: 'The HTML mail; the admin app shows it in a sandboxed frame' }
+        text: { type: string }
+    AdminTestSend:
+      type: object
+      required: [name, locale, status]
+      properties:
+        name: { type: string }
+        locale: { type: string, enum: [bg, en] }
+        status: { type: string, enum: [sent] }
     TemplateSummary:
       type: object
       required: [name, locales, params]

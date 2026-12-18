@@ -5,7 +5,9 @@ import { SessionGate } from '../features/session/components/SessionGate';
 import { SessionProvider, useMe } from '../features/session/hooks/useSession';
 import { SECTIONS, type Section, canUse } from '../features/session/model/access';
 import { AccountantsPage } from '../pages/AccountantsPage';
+import { AuditPage } from '../pages/AuditPage';
 import { ComingSoonPage } from '../pages/ComingSoonPage';
+import { EmailTemplatesPage } from '../pages/EmailTemplatesPage';
 import { EmergencyAccessPage } from '../pages/EmergencyAccessPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
@@ -27,6 +29,8 @@ const PAGES: Record<string, () => ReactElement> = {
   reports: () => <ReportsPage />,
   system: () => <SystemPage />,
   packs: () => <PacksPage />,
+  email: () => <EmailTemplatesPage />,
+  audit: () => <AuditPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

@@ -67,6 +67,10 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
   `partner` firm role holds it; AX11): every record whose `firm_id` is the caller's active firm (`ws` with `ws_roles`; a solo `ws` is 404), by anyone
   (members, portal contacts, staff, services, the partners' own reads), allows and refusals, newest first. Same items
   and paging as `/v1/audit/me`. Another firm role is 403 `permission_missing`, no active firm 404.
+- `GET /v1/audit/admin?cursor=&limit=&staffId=&permission=` (`audit.read.all`, ADMIN; X18): records whose `relationship` is `staff` (an allow to a staff
+  bundle) by anyone, newest first; `staffId` matches the acting id (`actor`, else `subject`), `permission` one catalogue key. Same items
+  and paging as `/v1/audit/me`. Refusals have no relationship and are not listed. Index `decision_record_staff` (V5). The admin
+  panel's Audit screen reads it through the BFF (`/api/admin/audit`). Test `AuditTrailTest` (X18).
 - `GET /v1/audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.
 - The BFF relays the first as `GET /api/v1/account/data-access`.
 - O02: what reaches it for an owner, as the producers make it (a delegate's document read, a staff member on one account,

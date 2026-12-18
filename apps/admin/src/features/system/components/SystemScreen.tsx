@@ -1,5 +1,6 @@
 import { useSystemVersions } from '../hooks/useSystemVersions';
 import { type SystemVersions, driftCount } from '../model/system';
+import { FlagsSummary } from './FlagsSummary';
 import { VersionTable } from './VersionTable';
 
 function DriftNote({ versions }: { versions: SystemVersions }) {
@@ -46,6 +47,7 @@ export function SystemScreen() {
           <VersionTable services={state.data.services} />
         </div>
       ) : null}
+      <FlagsSummary />
     </>
   );
 }

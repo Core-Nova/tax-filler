@@ -124,6 +124,30 @@ class JdbcDecisionRecordRepository(
             ).query { rs, _ -> entity(rs) }
             .list()
 
+    override fun staffActions(query: StaffActionQuery): List<DecisionRecordEntity> =
+        jdbc
+            .sql(
+                """
+                select * from decision_record
+                where relationship = 'staff'
+                  and (?::text is null or coalesce(actor, subject) = ?)
+                  and (?::text is null or permission = ?)
+                  and (?::timestamptz is null or (decided_at, decision_id) < (?::timestamptz, ?::uuid))
+                order by decided_at desc, decision_id desc
+                limit ?
+                """.trimIndent(),
+            ).params(
+                query.staffId,
+                query.staffId,
+                query.permission,
+                query.permission,
+                query.beforeTime?.let(Timestamp::from),
+                query.beforeTime?.let(Timestamp::from),
+                query.beforeId,
+                query.limit,
+            ).query { rs, _ -> entity(rs) }
+            .list()
+
     override fun purgeBefore(cutoff: LocalDate): Long =
         jdbc
             .sql("select purge_decision_records(?)")

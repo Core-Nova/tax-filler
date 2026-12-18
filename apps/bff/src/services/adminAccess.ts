@@ -5,7 +5,8 @@ export const ADMIN_ROLES: readonly RoleName[] = (Object.keys(ROLES) as RoleName[
   (role) => ROLES[role].kind === 'staff',
 );
 
-export type AdminArea = 'flags' | 'users' | 'users.roles' | 'usage' | 'system' | 'packs';
+export type AdminArea =
+  'flags' | 'users' | 'users.roles' | 'usage' | 'system' | 'packs' | 'templates' | 'audit';
 
 /** Which roles may use which area; one table, so the UI, the BFF and the tests agree. */
 const AREA_ROLES: Record<AdminArea, readonly RoleName[]> = {
@@ -15,6 +16,8 @@ const AREA_ROLES: Record<AdminArea, readonly RoleName[]> = {
   usage: ['ADMIN', 'ANALYST'],
   system: ['ADMIN'],
   packs: ['ADMIN'],
+  templates: ['ADMIN'],
+  audit: ['ADMIN'],
 };
 
 export function mayUse(roles: readonly string[], area: AdminArea): boolean {

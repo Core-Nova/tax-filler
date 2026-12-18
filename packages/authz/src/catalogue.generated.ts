@@ -30,6 +30,8 @@ export type Permission =
   | 'breakglass.approve'
   | 'admin.flags.write'
   | 'admin.system.versions'
+  | 'admin.templates.read'
+  | 'admin.templates.send'
   | 'admin.rulepacks.publish'
   | 'usage.read'
   | 'audit.read.all'
@@ -275,6 +277,16 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
   },
   'admin.system.versions': {
     description: 'Read the version of every service and any drift (no personal data)',
+    audience: 'staff',
+    inPerson: false,
+  },
+  'admin.templates.read': {
+    description: 'List e-mail templates and preview them with sample values (no user data)',
+    audience: 'staff',
+    inPerson: false,
+  },
+  'admin.templates.send': {
+    description: "Send a template's sample e-mail to the signed-in admin's own address",
     audience: 'staff',
     inPerson: false,
   },
@@ -556,6 +568,8 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
       'admin.users.roles',
       'admin.flags.write',
       'admin.system.versions',
+      'admin.templates.read',
+      'admin.templates.send',
       'usage.read',
       'audit.read.all',
       'breakglass.approve',

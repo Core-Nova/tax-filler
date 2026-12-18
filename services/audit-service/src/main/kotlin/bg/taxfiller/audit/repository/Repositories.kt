@@ -47,6 +47,17 @@ data class FirmAccessQuery(
     val clientId: String? = null,
 )
 
+/** Position in the newest-first list of staff actions (X18), with optional filters. */
+data class StaffActionQuery(
+    val beforeTime: Instant?,
+    val beforeId: UUID?,
+    val limit: Int,
+    /** Only the records of this staff member (token `sub` or `act.sub`), an opaque id; null for all. */
+    val staffId: String? = null,
+    /** Only records of this catalogue permission (`admin.flags.write`); null for all. */
+    val permission: String? = null,
+)
+
 /**
  * "Who saw my data": records about the person (`subject` or `owner` is them) made by someone else (the acting person,
  * `actor` or else `subject`, is not them), newest first.
@@ -56,6 +67,9 @@ interface DecisionAccessReader {
 
     /** A firm's access log: every record whose `firm_id` is the firm (and `client_id` the client, when asked), by anyone, newest first (AX11, AF28). */
     fun inFirm(query: FirmAccessQuery): List<DecisionRecordEntity>
+
+    /** What staff did (X18): the records allowed to a staff bundle (`relationship` staff), by anyone on the platform, newest first. */
+    fun staffActions(query: StaffActionQuery): List<DecisionRecordEntity>
 }
 
 /** Removes days past the retention period, through the database's own purge function. */

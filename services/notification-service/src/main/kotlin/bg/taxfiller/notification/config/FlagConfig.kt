@@ -82,6 +82,20 @@ class NotificationsFlagGate(
     }
 }
 
+/** `admin.email_templates` off: the admin template routes answer 404, before the access check (X18). */
+class AdminTemplatesFlagGate(
+    private val flags: FeatureFlags,
+) : HandlerInterceptor {
+    override fun preHandle(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        handler: Any,
+    ): Boolean {
+        if (!flags.enabled(FeatureFlags.ADMIN_EMAIL_TEMPLATES, null)) throw NotFoundException()
+        return true
+    }
+}
+
 /** The flag `firm.notifications`: the configured snapshot, the OpenFeature client over it and the route gate. */
 @Configuration
 class FlagConfig {
@@ -108,6 +122,17 @@ class FlagConfig {
                 registry
                     .addInterceptor(NotificationsFlagGate(flags))
                     .addPathPatterns("/v1/notifications/**")
+                    .order(Ordered.HIGHEST_PRECEDENCE)
+            }
+        }
+
+    @Bean
+    fun adminTemplatesFlagGate(flags: FeatureFlags): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry
+                    .addInterceptor(AdminTemplatesFlagGate(flags))
+                    .addPathPatterns("/v1/admin/templates/**", "/v1/admin/templates")
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }
