@@ -22,3 +22,4 @@ playwright/.cache/
 !*.env.example
 *.pem
 *.key
+rollout-results/

@@ -7,7 +7,9 @@
   "scripts": {
     "test": "playwright test",
     "test:cluster": "node scripts/run-cluster.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:rollout": "node scripts/run-cluster.mjs -c playwright.rollout.config.ts",
+    "rollout": "node scripts/run-rollout.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

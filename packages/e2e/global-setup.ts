@@ -2,7 +2,9 @@ import type { ChildProcess } from 'node:child_process';
 import { linuxSpawn, linuxSync } from '../../scripts/lib/linux-host.mjs';
 import { IS_CLUSTER, MAILPIT_PORT, MAILPIT_URL } from './tests/env';
 
-const FORWARD_CMD = `kubectl -n taxfiller-data port-forward svc/mailpit ${MAILPIT_PORT}:8025 --address 0.0.0.0`;
+// E2E_MAILPIT_NS: the data namespace of another environment (taxfiller-prod-data for prod)
+const MAILPIT_NS = process.env.E2E_MAILPIT_NS ?? 'taxfiller-data';
+const FORWARD_CMD = `kubectl -n ${MAILPIT_NS} port-forward svc/mailpit ${MAILPIT_PORT}:8025 --address 0.0.0.0`;
 
 async function reachable(url: string): Promise<boolean> {
   try {

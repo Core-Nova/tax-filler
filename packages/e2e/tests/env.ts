@@ -15,7 +15,9 @@ if (raw !== 'local' && raw !== 'cluster') {
 export const TARGET: Target = raw;
 export const IS_CLUSTER = TARGET === 'cluster';
 
-const CLUSTER_ORIGIN = 'https://taxfiller.localhost';
+// E2E_ROLLOUT_URL points a cluster run at another environment's host (the zero-downtime test, Y15).
+const CLUSTER_ORIGIN =
+  process.env.E2E_ROLLOUT_URL?.replace(/\/+$/, '') ?? 'https://taxfiller.localhost';
 
 export const APP_URL = IS_CLUSTER ? CLUSTER_ORIGIN : 'http://localhost:8082';
 /** The BFF/API base: a separate port locally, the same origin behind the cluster ingress. */

@@ -77,3 +77,4 @@ gradle.lockfile
 
 # backup and restore rehearsal output (dumps, object mirrors, role hashes): never commit
 /backups/
+packages/e2e/rollout-results/

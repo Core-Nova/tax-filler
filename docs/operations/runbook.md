@@ -179,6 +179,13 @@ Hard refresh of a stuck Application:
 Application names are `taxfiller-<env>-apps` and `taxfiller-<env>-data`. Sync waves inside an Application: namespace,
 quota, identity and tax-engine, filing and submission, BFF and client, Kong, ingress, HPA and PDB.
 
+### 2.4 Zero-downtime check of a rollout (Y15)
+
+`pnpm rollout:test [namespace]` restarts every Deployment of the namespace one by one while a synthetic user keeps answering
+questions, and reports every failed request. `kubectl rollout restart` is not reverted by Argo CD (checked on staging, selfHeal on).
+Details, options and results: [docs/testing/zero-downtime.md](../testing/zero-downtime.md). Every application container has a
+5 s `preStop` sleep and every Spring service drains for up to 20 s on SIGTERM; keep both when adding a service.
+
 ## 3. Roll back
 
 Decide first what went wrong: bad code or manifests (3.1, 3.2), a bad rule pack (3.3), a bad migration (3.4), bad data (section 4).

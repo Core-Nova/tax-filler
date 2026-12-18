@@ -15,6 +15,13 @@ pnpm --filter @taxfiller/e2e test:cluster                       # against https:
 pnpm --filter @taxfiller/e2e typecheck
 ```
 
+## Zero-downtime rollout test (Y15)
+
+`tests/rollout/zero-downtime.spec.ts` has its own config (`playwright.rollout.config.ts`; the normal suite ignores `tests/rollout`) and
+needs the cluster: it answers questions for minutes while `scripts/vm-rollout-test.sh` restarts the Deployments. Start both with
+`pnpm rollout:test [namespace]`; `E2E_ROLLOUT_URL` and `E2E_MAILPIT_NS` aim it at another environment. See
+[docs/testing/zero-downtime.md](../../docs/testing/zero-downtime.md). Output goes to `rollout-results/` (git-ignored).
+
 ## Password-reset limit
 
 identity-service allows 10 password-reset requests per client address per hour, and every e2e run comes from the

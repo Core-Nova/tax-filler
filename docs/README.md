@@ -114,6 +114,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Monitoring: Prometheus, Grafana, dashboards, alerts (Y12)](../deploy/platform/monitoring/README.md)
 - [CloudNativePG: prod database cluster, WAL archive, nightly backups (Y09)](../deploy/platform/cnpg/README.md)
 - [Milestone 2 check: employee journey on phone and desktop (J19)](testing/milestone-2-check.md)
+- [Zero-downtime deploy test: the app keeps answering while every Deployment restarts (Y15)](testing/zero-downtime.md)
 
 ## Skills
 

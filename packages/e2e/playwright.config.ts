@@ -3,6 +3,8 @@ import { APP_URL, IS_CLUSTER } from './tests/env';
 
 export default defineConfig({
   testDir: './tests',
+  // the zero-downtime test (Y15) has its own config and runs for minutes against a rolling cluster
+  testIgnore: '**/rollout/**',
   globalSetup: './global-setup.ts',
   fullyParallel: !IS_CLUSTER,
   // The cluster rate limits /login to 5 per minute per IP (deploy/k8s kong.yml), so a single

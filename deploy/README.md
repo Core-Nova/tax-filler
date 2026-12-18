@@ -38,6 +38,8 @@ Platform tools run at priority `taxfiller-platform` 900. Each namespace has a Re
 LimitRange; prod has a PodDisruptionBudget (minAvailable 1) per service; Pod Security Admission is
 `restricted` (enforced in staging and prod, warn/audit in dev). Images are
 `localhost:5000/taxfiller/<name>:dev`, the registry in the VM (`scripts/docker-build-all.sh --push`).
+Rollouts are zero-downtime by configuration (`maxUnavailable: 0`, a 5 s `preStop` sleep, Spring graceful shutdown) and are tested with
+`pnpm rollout:test` ([docs/testing/zero-downtime.md](../docs/testing/zero-downtime.md), Y15).
 
 Secrets are not in git. `scripts/vm-k8s-env-secrets.sh <env>` creates the namespaces and the Secrets
 `data-credentials` and `app-credentials` from random values kept in the git-ignored
