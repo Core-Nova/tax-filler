@@ -69,6 +69,7 @@ export function DangerButton({
       accessibilityRole="button"
       {...(accessibilityLabel ? { accessibilityLabel } : {})}
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
+      aria-busy={Boolean(loading)}
       disabled={inactive}
       onPress={onPress}
       {...variantMark('danger')}

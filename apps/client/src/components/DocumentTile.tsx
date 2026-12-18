@@ -60,6 +60,7 @@ export function DocumentTile({
         busy: state === 'uploading' || state === 'reading' || state === 'slow',
       }}
       aria-disabled={!actionable}
+      aria-busy={state === 'uploading' || state === 'reading' || state === 'slow'}
       disabled={!actionable}
       onPress={onPress}
       style={({ pressed }) => ({

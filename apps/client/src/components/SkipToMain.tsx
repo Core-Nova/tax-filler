@@ -26,6 +26,7 @@ export function SkipToMain() {
     <Tap
       testID="skip-to-main"
       accessibilityRole="link"
+      accessibilityLabel={t('a11y.skipMain')}
       onFocus={() => setShown(true)}
       onBlur={() => setShown(false)}
       onPress={focusMain}

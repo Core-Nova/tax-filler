@@ -234,6 +234,7 @@ export function PrimaryButton({
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
+      aria-busy={Boolean(loading)}
       accessibilityHint={hint}
       aria-describedby={describedBy}
       disabled={inactive}
@@ -371,10 +372,12 @@ export function SecondaryButton({
   onPress,
   testID,
   buttonRef,
+  disabled,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  disabled?: boolean;
   /** Lets a screen move focus to the button after an action (web). */
   buttonRef?: React.Ref<TapRef>;
 }) {
@@ -384,6 +387,8 @@ export function SecondaryButton({
       ref={buttonRef}
       testID={testID}
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
       onPress={onPress}
       {...MARK_SECONDARY}
       style={({ pressed }) => ({
