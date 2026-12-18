@@ -11,6 +11,7 @@ compiler, JUnit 5, Kotest, ktlint, detekt).
 | [messaging](messaging/README.md)               | Event messages, idempotent handling, in-memory bus, NATS JetStream                                                         |
 | [pdf](pdf/README.md)                           | PDF tools for printed forms: bundled Cyrillic fonts, page writer, money layout, document assembly, AcroForm filler (CY15)  |
 | [contract-clients](contract-clients/README.md) | Typed clients of the service-to-service hops, generated from the contracts and the call map (F02)                          |
+| [contract-servers](contract-servers/README.md) | Endpoint interfaces for the services, generated from the contracts; controllers implement them (C17)                       |
 | [flags](flags/README.md)                       | Feature flags through OpenFeature: shared evaluation, registry, snapshot provider                                          |
 | [records](records/README.md)                   | Firm record pattern: envelope, state machine, locks, history, merge patch, If-Match, idempotency, RLS                      |
 | [security](security/README.md)                 | Access-token verification and the `Principal`                                                                              |

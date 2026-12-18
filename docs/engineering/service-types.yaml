@@ -33,6 +33,7 @@ folders:
   services/work-service: REST service
   libs/common: library
   libs/contract-clients: library
+  libs/contract-servers: library
   libs/flags: library
   libs/jurisdiction: library
   libs/messaging: library

@@ -1,0 +1,284 @@
+// GENERATED from contracts/openapi/tax-engine.yaml by scripts/contract-servers.mjs.
+// Do not edit: change the contract and run `pnpm contracts:servers`.
+package bg.taxfiller.contracts.taxengine
+
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.ResponseStatus
+import java.util.UUID
+
+// Not generated (implement these by hand):
+//   GET /actuator/health/liveness (healthLive): outside /v1 (framework or @Unversioned)
+//   GET /version (version): outside /v1 (framework or @Unversioned)
+
+/** `POST /v1/admin/packs/changes/{changeId}/approve` of tax-engine (`approvePackChange`). */
+interface ApprovePackChangeEndpoint {
+    @PostMapping("/admin/packs/changes/{changeId}/approve")
+    fun approvePackChange(
+        @PathVariable("changeId") changeId: UUID,
+    ): PackChange
+}
+
+/** `POST /v1/{country}/{year}/compute` of tax-engine (`compute`). */
+interface ComputeEndpoint {
+    @PostMapping("/{country}/{year}/compute")
+    fun compute(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CaseInput,
+    ): Computation
+}
+
+/** `GET /v1/{country}/{year}/documents/fields/{docType}` of tax-engine (`documentFields`). */
+interface DocumentFieldsEndpoint {
+    @GetMapping("/{country}/{year}/documents/fields/{docType}")
+    fun documentFields(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @PathVariable("docType") docType: String,
+    ): DocumentFields
+}
+
+/** `POST /v1/estimate` of tax-engine (`estimate`). */
+interface EstimateEndpoint {
+    @PostMapping("/estimate")
+    fun estimate(
+        @RequestBody request: EstimateInput,
+    ): EstimateResponse
+}
+
+/** `GET /v1/{country}/{year}/deadlines` of tax-engine (`getDeadlines`). */
+interface GetDeadlinesEndpoint {
+    @GetMapping("/{country}/{year}/deadlines")
+    fun getDeadlines(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): Deadlines
+}
+
+/** `GET /v1/{country}/{year}/details` of tax-engine (`getPackDetails`). */
+interface GetPackDetailsEndpoint {
+    @GetMapping("/{country}/{year}/details")
+    fun getPackDetails(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): PackDetails
+}
+
+/** `GET /v1/{country}/{year}/pack` of tax-engine (`getPackHeader`). */
+interface GetPackHeaderEndpoint {
+    @GetMapping("/{country}/{year}/pack")
+    fun getPackHeader(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): PackHeader
+}
+
+/** `GET /v1/admin/packs` of tax-engine (`getPackRegistry`). */
+interface GetPackRegistryEndpoint {
+    @GetMapping("/admin/packs")
+    fun getPackRegistry(): PackRegistry
+}
+
+/** `GET /v1/{country}/{year}/ui` of tax-engine (`getPackUi`). */
+interface GetPackUiEndpoint {
+    @GetMapping("/{country}/{year}/ui")
+    fun getPackUi(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): PackUi
+}
+
+/** `GET /v1/{country}/{year}/questions` of tax-engine (`getRulePack`). */
+interface GetRulePackEndpoint {
+    @GetMapping("/{country}/{year}/questions")
+    fun getRulePack(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): RulePack
+}
+
+/** `POST /v1/{year}/compute` of tax-engine (`legacyCompute`). */
+interface LegacyComputeEndpoint {
+    @PostMapping("/{year}/compute")
+    fun legacyCompute(
+        @PathVariable("year") year: Int,
+        @RequestBody request: CaseInput,
+    ): ResponseEntity<Computation>
+}
+
+/** `GET /v1/{year}/documents/fields/{docType}` of tax-engine (`legacyDocumentFields`). */
+interface LegacyDocumentFieldsEndpoint {
+    @GetMapping("/{year}/documents/fields/{docType}")
+    fun legacyDocumentFields(
+        @PathVariable("year") year: Int,
+        @PathVariable("docType") docType: String,
+    ): ResponseEntity<DocumentFields>
+}
+
+/** `GET /v1/{year}/deadlines` of tax-engine (`legacyGetDeadlines`). */
+interface LegacyGetDeadlinesEndpoint {
+    @GetMapping("/{year}/deadlines")
+    fun legacyGetDeadlines(
+        @PathVariable("year") year: Int,
+    ): ResponseEntity<Deadlines>
+}
+
+/** `GET /v1/{year}/questions` of tax-engine (`legacyGetRulePack`). */
+interface LegacyGetRulePackEndpoint {
+    @GetMapping("/{year}/questions")
+    fun legacyGetRulePack(
+        @PathVariable("year") year: Int,
+    ): ResponseEntity<RulePack>
+}
+
+/** `POST /v1/{year}/missing` of tax-engine (`legacyMissing`). */
+interface LegacyMissingEndpoint {
+    @PostMapping("/{year}/missing")
+    fun legacyMissing(
+        @PathVariable("year") year: Int,
+        @RequestBody request: CaseInput,
+    ): ResponseEntity<LegacyMissingResponse>
+}
+
+/** `POST /v1/{year}/interview/next` of tax-engine (`legacyNextStep`). */
+interface LegacyNextStepEndpoint {
+    @PostMapping("/{year}/interview/next")
+    fun legacyNextStep(
+        @PathVariable("year") year: Int,
+        @RequestBody request: NextRequest,
+    ): ResponseEntity<InterviewStep>
+}
+
+/** `POST /v1/{year}/documents/required` of tax-engine (`legacyRequiredDocuments`). */
+interface LegacyRequiredDocumentsEndpoint {
+    @PostMapping("/{year}/documents/required")
+    fun legacyRequiredDocuments(
+        @PathVariable("year") year: Int,
+        @RequestBody request: RequiredDocumentsRequest,
+    ): ResponseEntity<LegacyRequiredDocumentsResponse>
+}
+
+/** `POST /v1/{year}/interview/validate` of tax-engine (`legacyValidateAnswer`). */
+interface LegacyValidateAnswerEndpoint {
+    @PostMapping("/{year}/interview/validate")
+    fun legacyValidateAnswer(
+        @PathVariable("year") year: Int,
+        @RequestBody request: ValidateRequest,
+    ): ResponseEntity<ValidateResponse>
+}
+
+/** `POST /v1/{year}/validate` of tax-engine (`legacyValidateCase`). */
+interface LegacyValidateCaseEndpoint {
+    @PostMapping("/{year}/validate")
+    fun legacyValidateCase(
+        @PathVariable("year") year: Int,
+        @RequestBody request: CaseInput,
+    ): ResponseEntity<LegacyValidateCaseResponse>
+}
+
+/** `GET /v1/jurisdictions` of tax-engine (`listJurisdictions`). */
+interface ListJurisdictionsEndpoint {
+    @GetMapping("/jurisdictions")
+    fun listJurisdictions(): Jurisdictions
+}
+
+/** `POST /v1/{country}/{year}/missing` of tax-engine (`missing`). */
+interface MissingEndpoint {
+    @PostMapping("/{country}/{year}/missing")
+    fun missing(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CaseInput,
+    ): MissingResponse
+}
+
+/** `POST /v1/{country}/{year}/interview/next` of tax-engine (`nextStep`). */
+interface NextStepEndpoint {
+    @PostMapping("/{country}/{year}/interview/next")
+    fun nextStep(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: NextRequest,
+    ): InterviewStep
+}
+
+/** `POST /v1/admin/packs/releases` of tax-engine (`publishReleasedPack`). */
+interface PublishReleasedPackEndpoint {
+    @PostMapping("/admin/packs/releases")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun publishReleasedPack(
+        @RequestBody request: PublishReleasedRequest,
+    ): PackChange
+}
+
+/** `POST /v1/admin/packs/uploads` of tax-engine (`publishUploadedPack`). */
+interface PublishUploadedPackEndpoint {
+    @PostMapping("/admin/packs/uploads")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun publishUploadedPack(
+        @RequestBody request: PublishUploadRequest,
+    ): PackChange
+}
+
+/** `POST /v1/admin/packs/changes/{changeId}/reject` of tax-engine (`rejectPackChange`). */
+interface RejectPackChangeEndpoint {
+    @PostMapping("/admin/packs/changes/{changeId}/reject")
+    fun rejectPackChange(
+        @PathVariable("changeId") changeId: UUID,
+    ): PackChange
+}
+
+/** `POST /v1/admin/packs/{packId}/status` of tax-engine (`requestPackStatus`). */
+interface RequestPackStatusEndpoint {
+    @PostMapping("/admin/packs/{packId}/status")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun requestPackStatus(
+        @PathVariable("packId") packId: UUID,
+        @RequestBody request: StatusChangeRequest,
+    ): PackChange
+}
+
+/** `POST /v1/{country}/{year}/documents/required` of tax-engine (`requiredDocuments`). */
+interface RequiredDocumentsEndpoint {
+    @PostMapping("/{country}/{year}/documents/required")
+    fun requiredDocuments(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: RequiredDocumentsRequest,
+    ): RequiredDocumentsResponse
+}
+
+/** `POST /v1/{country}/{year}/carryover` of tax-engine (`suggestCarryOver`). */
+interface SuggestCarryOverEndpoint {
+    @PostMapping("/{country}/{year}/carryover")
+    fun suggestCarryOver(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CarryOverRequest,
+    ): CarryOverResponse
+}
+
+/** `POST /v1/{country}/{year}/interview/validate` of tax-engine (`validateAnswer`). */
+interface ValidateAnswerEndpoint {
+    @PostMapping("/{country}/{year}/interview/validate")
+    fun validateAnswer(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: ValidateRequest,
+    ): ValidateResponse
+}
+
+/** `POST /v1/{country}/{year}/validate` of tax-engine (`validateCase`). */
+interface ValidateCaseEndpoint {
+    @PostMapping("/{country}/{year}/validate")
+    fun validateCase(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CaseInput,
+    ): ValidateCaseResponse
+}

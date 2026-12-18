@@ -8,6 +8,8 @@ dependencies {
     // CY03: the country-neutral adapter interfaces and JurisdictionRegistry. Adapters join as runtimeOnly only
     // (verifyModuleBoundaries refuses any other configuration; ArchitectureTest refuses any use of an adapter package).
     implementation(project(":libs:jurisdiction"))
+    // C17: the generated endpoint interfaces of contracts/openapi/tax-engine.yaml (pilot: PackController, PackUiController)
+    implementation(project(":libs:contract-servers"))
     // CY04: the Bulgarian adapter, found with ServiceLoader (taxfiller.engine.countries / ENGINE_COUNTRIES).
     runtimeOnly(project(":jurisdictions:bg"))
     // CY21: XT, the fictional test country (adapter and pack rulepacks/XT/2026 in its jar), for tests only: XtCountryTest

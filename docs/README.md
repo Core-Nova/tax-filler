@@ -38,6 +38,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 
 - [Architecture decision records](adr/README.md): why the main choices were made, starting with [one React Native codebase for phone and web](adr/0001-one-react-native-codebase.md)
 - [ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation](adr/0003-rest-bff-vs-graphql.md): proposed; keep REST, pilot GraphQL read-only behind a flag, confirmed or reversed by GQ06
+- [ADR 0004: Server stubs generated from the contracts](adr/0004-generated-server-stubs.md): accepted; in-repo generator, one endpoint interface per operation, pilot in tax-engine (C17)
 
 ## Main folders
 
@@ -87,7 +88,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
   [libs/security](../libs/security/README.md) · [libs/validation](../libs/validation/README.md) ·
   [libs/web](../libs/web/README.md) · [libs/flags](../libs/flags/README.md) ·
   [libs/testing](../libs/testing/README.md) · [libs/jurisdiction](../libs/jurisdiction/README.md) · [libs/pdf](../libs/pdf/README.md) ·
-  [libs/contract-clients](../libs/contract-clients/README.md)
+  [libs/contract-clients](../libs/contract-clients/README.md) · [libs/contract-servers](../libs/contract-servers/README.md)
 - Country adapters (CY04): [jurisdictions](../jurisdictions/README.md) · [jurisdictions/bg](../jurisdictions/bg/README.md) · [SKILL](../jurisdictions/bg/SKILL.md) · [jurisdictions/xt](../jurisdictions/xt/README.md) (fictional, tests only, CY21) · [SKILL](../jurisdictions/xt/SKILL.md)
 - [packages/api-types](../packages/api-types/README.md) · [packages/authz](../packages/authz/README.md) · [packages/e2e](../packages/e2e/README.md) · [packages/flags](../packages/flags/README.md) · [packages/test-data](../packages/test-data/README.md)
 

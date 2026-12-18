@@ -84,6 +84,12 @@ Be clear about what exists today:
   holds the request and response data classes and one interface per operation (`pnpm contracts:clients`;
   `pnpm contracts:check` fails on drift and on a hop whose route is not in its target's contract). filing-service's
   tax-engine clients use them; the other hand-written clients move over one by one (the library's README).
+- **Kotlin server stubs are generated too (C17).** For every contract of a Kotlin service,
+  [libs/contract-servers](../libs/contract-servers/README.md) holds one `<OperationId>Endpoint` interface per operation
+  with its Spring Web mapping and the contract's data classes (the clients' own where they have them;
+  `pnpm contracts:servers`). `pnpm contracts:check` fails on drift and when a controller that implements an endpoint
+  declares another route. tax-engine's `PackController` and `PackUiController` are the pilot; why and what is left:
+  [ADR 0004](../docs/adr/0004-generated-server-stubs.md).
 - **What each service serves is compared with its file (AX03).** A `ServedContractTest` in filing, identity,
   submission, tax-engine and audit (springdoc, on the test classpath only, so no environment serves it) and
   `tests/test_served_contract.py` in document-service (FastAPI's own document) compare the operations (method and

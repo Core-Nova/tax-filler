@@ -191,7 +191,8 @@ export function render(targets) {
   return files;
 }
 
-function committed(dir) {
+/** Relative path (`<pkg>/<File>.kt`) → text of the Kotlin files under [dir], one package level deep. */
+export function committed(dir) {
   const files = new Map();
   if (!existsSync(dir)) return files;
   for (const pkg of readdirSync(dir)) {
@@ -206,14 +207,14 @@ function committed(dir) {
 }
 
 /** One line per generated file that is missing, out of date or stale. */
-export function differences(fresh, onDisk) {
+export function differences(fresh, onDisk, outDir = OUT_DIR) {
   const problems = [];
   for (const [name, text] of fresh) {
-    if (!onDisk.has(name)) problems.push(`${OUT_DIR}/${name} is missing`);
-    else if (onDisk.get(name) !== text) problems.push(`${OUT_DIR}/${name} is out of date`);
+    if (!onDisk.has(name)) problems.push(`${outDir}/${name} is missing`);
+    else if (onDisk.get(name) !== text) problems.push(`${outDir}/${name} is out of date`);
   }
   for (const name of onDisk.keys())
-    if (!fresh.has(name)) problems.push(`${OUT_DIR}/${name} is not generated (stale)`);
+    if (!fresh.has(name)) problems.push(`${outDir}/${name} is not generated (stale)`);
   return problems;
 }
 
