@@ -1,4 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../base';
 
 import { expectAccessible } from '../a11y';
 import { APP_ORIGIN_RE, APP_URL, LOGIN_START_URL } from '../env';

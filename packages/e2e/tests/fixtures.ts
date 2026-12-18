@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test';
+import { expect, test as base } from './base';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import {

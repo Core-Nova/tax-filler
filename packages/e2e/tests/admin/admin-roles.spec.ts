@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../base';
 import { ADMIN_URL } from '../env';
 import { callAdmin, sectionsNav, staffSession } from './staff';
 

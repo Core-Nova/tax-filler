@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import { APP_ORIGIN_RE, IS_CLUSTER, SESSION_COOKIE } from './env';
 import { PASSWORD, randomEmail, signIn, tokenFromMail } from './fixtures';
 

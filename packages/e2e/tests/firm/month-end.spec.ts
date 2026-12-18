@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the services' JSON bodies are read field by field in the journey */
-import { type BrowserContext, type Page, expect, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from '../base';
 
 import { APP_ORIGIN_RE, APP_URL, LOGIN_START_URL } from '../env';
 import { type Account, IDENTITY, api, uiSignIn } from './identity';

@@ -1,4 +1,5 @@
-import { type Page, expect, test as base } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test as base } from './base';
 import { BFF, PASSWORD, linkTokenFromMail, randomEmail, signIn, tokenFromMail } from './fixtures';
 import { APP_ORIGIN_RE, LOGIN_START_URL } from './env';
 

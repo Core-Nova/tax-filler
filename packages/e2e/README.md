@@ -197,6 +197,17 @@ pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admi
 - `accessibility.spec.ts` and `firm/accessibility-firm.spec.ts` (Q04, both projects): axe-core through
   `@axe-core/playwright` (pinned to an exact version) with the tags wcag2a, wcag2aa, wcag21a, wcag21aa and wcag22aa and
   **no rule switched off** (`a11y.ts`). A new violation fails the spec; fix the screen, do not exclude the rule.
+- **Axe on every screen with a known-violations baseline (TP09).** `tests/base.ts` is the `test` all specs import
+  (`fixtures.ts` builds on it): an automatic fixture watches every page of the test, also those of
+  `browser.newContext()`, and after each navigation to a new screen (project plus path, ids folded to `:id`) runs axe
+  with the `a11y.ts` tags; when the test ends it fails with the findings that are not in `tests/a11y-baseline.json`
+  (rule id, selector and screen, never page text). `checkA11y(page, name)` (= `expectAccessible`) checks a state that
+  navigation does not reach (open dialog, one question). The baseline only shrinks: the suite never writes to it,
+  `pnpm --filter @taxfiller/e2e a11y:baseline prune` drops fixed entries and lowers `ceiling` (a unit test fails when
+  entries exceed it), and `seed` is accepted once. **Until the first live run is seeded (`"seeded": false`) findings
+  only warn.** Opt out per test with `test.use({ a11yAuto: false })`, per run with `A11Y_AUTO=0`. Not covered: the
+  `chaos`, `rollout`, `limits`, `visual` and `tls` specs (own configs or API only) and `milestone-2.spec.ts` (collects
+  findings itself). Logic tests (no browser): `pnpm --filter @taxfiller/e2e test:unit`.
 - `firm/accessibility-baseline.spec.ts` (AF47, both projects, tag `@a11y`: `playwright test --grep @a11y`): axe on every main firm screen (Today, Inbox, Clients, Calendar, More, Pipelines, Documents, Billing, Time, Reports, Team) and portal tab, with one visible h1, `<html lang>`, one main landmark, the skip link as first Tab stop landing on the main content, and (desktop) the palette trapping Tab and closing on Esc and the record sheet closing on Esc with focus back on the row. **Written without a running stack and not run yet**; it type-checks and lints.
 - `google-sign-in.spec.ts` (GS13 and GS08, desktop project): Sign in with Google against the mock OpenID provider of the dev
   stack (container `mock-oidc`, `infra/mock-oidc/config.json`, issuer `http://localhost:8189/google`; the stack runs with

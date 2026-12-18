@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import { BFF } from './fixtures';
 
 // Journey 1 (testing skill): the anonymous estimate needs no account, and the sign-up that follows asks for no

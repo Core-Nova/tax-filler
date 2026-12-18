@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import { heading, startInterview } from './helpers';
 import {
   EMPLOYEE_INCOME,
