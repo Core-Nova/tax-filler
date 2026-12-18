@@ -3,7 +3,7 @@
 import { once } from 'node:events';
 import { request, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FirmEvent } from '../../src/models/firmEvents.js';
 import { frameOf } from '../../src/services/firmEvents.js';
 import {
@@ -16,8 +16,11 @@ import {
   cookie,
   firmApp,
   jwt,
+  warmUp,
   type FirmApp,
 } from '../firmHarness.js';
+
+beforeAll(warmUp, 30_000);
 
 const event = (over: Partial<FirmEvent> = {}): FirmEvent => ({
   seq: `1000-${KEY}`,
@@ -66,7 +69,7 @@ describe('GET /api/firm/v1/events', () => {
       { cookie },
       (t) => t.includes('job.changed') && t.includes(':hb'),
     );
-    await new Promise((r) => setTimeout(r, 30));
+    await vi.waitFor(() => expect(ctx.hub.size).toBe(1), { timeout: 5000 });
     ctx.hub.publish(event({ firmId: OTHER_FIRM, id: KEY, type: 'invoice.changed' }));
     ctx.hub.publish(event());
     const res = await stream;

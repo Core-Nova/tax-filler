@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { CSRF, CLIENT, JOB, cookie, firmApp, jwt, type FirmApp } from './firmHarness.js';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { CSRF, CLIENT, JOB, cookie, firmApp, jwt, warmUp, type FirmApp } from './firmHarness.js';
 
 let ctx: FirmApp;
+beforeAll(warmUp, 30_000);
 afterEach(async () => ctx?.app.close());
 
 const write = { cookie, 'x-csrf-token': CSRF };

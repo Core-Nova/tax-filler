@@ -182,3 +182,11 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
   });
   return { app, upstream, store, portalAccess, hub, portalHub };
 }
+
+/**
+ * Builds and closes one BFF so the one-time cold start of the process (first module evaluation and GraphQL schema
+ * build, seconds on a loaded machine) is not charged to the first test of a file. Call it from `beforeAll`.
+ */
+export async function warmUp(): Promise<void> {
+  await (await firmApp()).app.close();
+}
