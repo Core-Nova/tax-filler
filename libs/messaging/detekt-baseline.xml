@@ -1,0 +1,11 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>TooGenericExceptionCaught:ConsumerRunner.kt$ConsumerRunner$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Messaging.kt$DurableConsumer$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Messaging.kt$DurableConsumer$t: Exception</ID>
+    <ID>TooGenericExceptionCaught:Outbox.kt$OutboxRelay$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RevokedGrantFeed.kt$RevokedGrantFeed$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

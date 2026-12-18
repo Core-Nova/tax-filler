@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:ReportBuilder.kt$ReportBuilder$fun build( name: ReportName, query: ReportQuery, ): Report</ID>
+    <ID>CyclomaticComplexMethod:ReportDtoMapper.kt$ReportDtoMapper$private fun row(line: Any): Any</ID>
+    <ID>SpreadOperator:InsightsApplication.kt$(*args)</ID>
+  </CurrentIssues>
+</SmellBaseline>

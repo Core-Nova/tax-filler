@@ -4,6 +4,11 @@ build:
   maxIssues: 0
 
 complexity:
+  CognitiveComplexMethod:
+    active: true
+    threshold: 15
+  TooManyFunctions:
+    active: false # counts controller endpoints and test methods; size is held by LongMethod and review
   LongMethod:
     active: true
     threshold: 120
@@ -15,6 +20,17 @@ complexity:
     functionThreshold: 6 # reports 6 or more: at most 5 parameters
     constructorThreshold: 8
     ignoreDefaultParameters: false
+
+# Rule sets of detekt's default config that are switched off: they duplicate ktlint (style, naming of
+# formatting), or ask for documentation noise. Everything else of the default config stays on:
+# complexity, coroutines, empty-blocks, exceptions, performance, potential-bugs.
+naming:
+  MatchingDeclarationName:
+    active: false # several small related types per file are allowed
+style:
+  active: false
+comments:
+  active: false
 
 taxfiller:
   NoLocalFunction:

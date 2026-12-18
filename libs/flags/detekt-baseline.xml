@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>TooGenericExceptionCaught:FlagSnapshotStore.kt$FlagSnapshotStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FlagsChangedSubscriber.kt$FlagsChangedSubscriber$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

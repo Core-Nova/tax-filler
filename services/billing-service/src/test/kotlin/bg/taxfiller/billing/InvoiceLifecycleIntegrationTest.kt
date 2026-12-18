@@ -101,7 +101,7 @@ class InvoiceLifecycleIntegrationTest : BillingTestBase() {
         together(calls)
         firms.forEach { who ->
             val numbers = drafts.getValue(who).map { number(who, it.id) }
-            numbers shouldContainExactlyInAnyOrder (1..4).map { String.format("%010d", it) }
+            numbers shouldContainExactlyInAnyOrder (1..4).map { it.toString().padStart(10, '0') }
         }
         val first = firms[0]
         val toCredit = get("invoices?limit=1", first).body!!["items"][0]["id"].asText()

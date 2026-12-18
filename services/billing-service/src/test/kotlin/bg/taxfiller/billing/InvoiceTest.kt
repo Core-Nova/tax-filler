@@ -219,7 +219,7 @@ class InvoiceTest : BillingTestBase() {
                 .map { draft -> Thread { issue(draft, partner) }.also { it.start() } }
                 .onEach { it.join() }
                 .let { drafts.map { get("invoices/${it.id}", partner).body!!["data"]["number"].asText() } }
-        numbers shouldContainExactlyInAnyOrder (1..8).map { String.format("%010d", it) }
+        numbers shouldContainExactlyInAnyOrder (1..8).map { it.toString().padStart(10, '0') }
     }
 
     @Test

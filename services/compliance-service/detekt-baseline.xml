@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ComplexCondition:RecordQueryService.kt$RecordQueryService$decoded == null || !decoded.startsWith(CURSOR_PREFIX) || offset == null || offset &lt; 0</ID>
+    <ID>SpreadOperator:ComplianceApplication.kt$(*args)</ID>
+    <ID>SwallowedException:JdbcRecordRepository.kt$JdbcRecordRepository$e: DuplicateKeyException</ID>
+    <ID>SwallowedException:RecordDataValidator.kt$RecordDataValidator$e: MismatchedInputException</ID>
+  </CurrentIssues>
+</SmellBaseline>

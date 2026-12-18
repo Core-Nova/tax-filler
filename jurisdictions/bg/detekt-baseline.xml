@@ -1,0 +1,15 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>CognitiveComplexMethod:IncomeBuilder2026.kt$IncomeBuilder2026$private fun payers()</ID>
+    <ID>CognitiveComplexMethod:PropertySales2026.kt$PropertySales2026$private fun property( f: ItemFields, single: Boolean, slots: Slots, )</ID>
+    <ID>SpreadOperator:EmployerAnswers2026.kt$EmployerAnswers2026$("main_employer_answer_conflict", *(listOf("answer:E4") + marked.map { it.ref }).toTypedArray())</ID>
+    <ID>SpreadOperator:EmploymentCertificates2026.kt$EmploymentCertificates2026$("duplicate_employer_income", *refs)</ID>
+    <ID>SpreadOperator:EmploymentCertificates2026.kt$EmploymentCertificates2026$("employer_income_on_main_certificate", *refs)</ID>
+    <ID>SpreadOperator:NraStatement2026.kt$NraStatement2026$(if (agrees) "nra_row_duplicates_document" else "nra_row_amount_differs", *refs)</ID>
+    <ID>SpreadOperator:OwnBusinessIncome2026.kt$OwnBusinessIncome2026$("typed_income_differs", *(listOf("answer:F5") + entries.flatMap { it.refs }).toTypedArray())</ID>
+    <ID>SpreadOperator:PropertySales2026.kt$PropertySales2026$(*keys.toTypedArray())</ID>
+    <ID>SpreadOperator:ReliefApplier2026.kt$ReliefApplier2026$("employer_relief_above_allowed", *employer.refs.toTypedArray())</ID>
+  </CurrentIssues>
+</SmellBaseline>

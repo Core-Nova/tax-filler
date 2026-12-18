@@ -40,10 +40,11 @@ dependencies {
     "detektPlugins"(project(":tools:detekt-rules"))
 }
 
-// Code guidelines: function length, nesting, parameter count, no local functions.
+// Code guidelines: function length, nesting, parameter count, no local functions, plus detekt defaults
+// (cognitive complexity 15, potential-bugs, coroutines, exceptions, performance).
 // Existing violations are frozen in <module>/detekt-baseline.xml; the baseline may only shrink.
 detekt {
-    buildUponDefaultConfig = false // only the guideline rules in config/detekt/detekt.yml are active
+    buildUponDefaultConfig = true // detekt defaults, then the overrides in config/detekt/detekt.yml
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
     baseline = file("detekt-baseline.xml")
     parallel = true

@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>SpreadOperator:NotificationApplication.kt$(*args)</ID>
+    <ID>SwallowedException:TextProviders.kt$HttpTextProvider$e: IOException</ID>
+    <ID>TooGenericExceptionCaught:AdminTemplateService.kt$AdminTemplateService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DeliveryEventPublisher.kt$NatsDeliveryEventPublisher$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DeliveryService.kt$DeliveryService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DigestService.kt$DigestService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EmailConsumerLifecycle.kt$EmailConsumerLifecycle$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EmailDispatchService.kt$EmailDispatchService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EmailDispatchService.kt$EmailDispatchService$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:NotifyRequestedListener.kt$DigestScheduler$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NotifyRequestedListener.kt$PushReceiptScheduler$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RetryingEmailSender.kt$RetryingEmailSender$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

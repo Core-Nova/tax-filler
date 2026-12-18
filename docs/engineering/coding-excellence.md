@@ -60,7 +60,7 @@ folder has none.
 | JDK 21; every compiler warning is an error (`allWarningsAsErrors`)                                                                             | in force       |
 | ktlint on every module                                                                                                                         | in force       |
 | detekt: `LongMethod` 120, `NestedBlockDepth` 4, `LongParameterList` 6 and 8, custom `NoLocalFunction`; `maxIssues: 0`                          | in force       |
-| detekt defaults on top of ours: `CognitiveComplexMethod` 15, potential-bugs, coroutines, exceptions, performance rule sets; warnings as errors | planned (CE04) |
+| detekt defaults on top of ours (`buildUponDefaultConfig`): `CognitiveComplexMethod` 15, potential-bugs, coroutines, exceptions, performance, complexity and empty-blocks rule sets; the `style` and `comments` sets and `TooManyFunctions` are off (ktlint and review cover them); warnings as errors; old findings frozen in each module's `detekt-baseline.xml` (may only shrink) | in force (CE04) |
 | ArchUnit layer test in each service                                                                                                            | in force       |
 | JUnit 5 and Kotest; one contract test for every implementation of an interface                                                                 | in force       |
 

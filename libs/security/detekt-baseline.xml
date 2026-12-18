@@ -2,5 +2,7 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
+    <ID>SwallowedException:ServiceTokens.kt$HttpTokenEndpoint$e: java.io.IOException</ID>
+    <ID>TooGenericExceptionCaught:TokenVerifier.kt$TokenVerifier$e: Exception</ID>
   </CurrentIssues>
 </SmellBaseline>

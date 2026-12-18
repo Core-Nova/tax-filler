@@ -2,7 +2,18 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
+    <ID>CognitiveComplexMethod:Interview.kt$Interview$private fun validate( q: Question, value: Any?, ): Validation</ID>
+    <ID>CyclomaticComplexMethod:Documents.kt$DocumentRules$fun validate(questions: RulePack)</ID>
+    <ID>CyclomaticComplexMethod:Interview.kt$Interview$fun next( answers: Map&lt;String, Any?&gt;, at: String? = null, view: String? = null, ): InterviewStep</ID>
+    <ID>CyclomaticComplexMethod:Interview.kt$Interview$private fun validate( q: Question, value: Any?, ): Validation</ID>
+    <ID>LargeClass:InterviewTest.kt$InterviewTest</ID>
     <ID>NoLocalFunction:InterviewTest.kt$InterviewTest$fun code( key: String, value: Any?, )</ID>
     <ID>NoLocalFunction:InterviewTest.kt$InterviewTest$fun holds( cond: String, answers: Map&lt;String, Any?&gt;, )</ID>
+    <ID>SpreadOperator:EngineApplication.kt$(*args)</ID>
+    <ID>SwallowedException:DeadlinePack.kt$DeadlinePack.Companion$e: DateTimeException</ID>
+    <ID>SwallowedException:LocalTextJson.kt$LocalTextJson.Deserializer$e: IllegalArgumentException</ID>
+    <ID>SwallowedException:PackBundles.kt$PackBundles$e: IllegalArgumentException</ID>
+    <ID>SwallowedException:PackBundles.kt$PackBundles$e: IllegalStateException</ID>
+    <ID>SwallowedException:PackBundles.kt$PackBundles$e: java.util.zip.ZipException</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>CognitiveComplexMethod:RequestRules.kt$RequestRules$override fun saved(change: RecordChange)</ID>
+    <ID>ComplexCondition:RecordQueryService.kt$RecordQueryService$decoded == null || !decoded.startsWith(CURSOR_PREFIX) || offset == null || offset &lt; 0</ID>
+    <ID>SpreadOperator:WorkApplication.kt$(*args)</ID>
+    <ID>SwallowedException:RecordDataValidator.kt$RecordDataValidator$e: MismatchedInputException</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>SpreadOperator:AdminApplication.kt$(*args)</ID>
+    <ID>TooGenericExceptionCaught:NatsFlagChangePublisher.kt$NatsFlagChangePublisher$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:UsageConsumerLifecycle.kt$UsageConsumerLifecycle$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,5 +1,7 @@
 <?xml version="1.0" ?>
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
-  <CurrentIssues></CurrentIssues>
+  <CurrentIssues>
+    <ID>SpreadOperator:SubmissionApplication.kt$(*args)</ID>
+  </CurrentIssues>
 </SmellBaseline>

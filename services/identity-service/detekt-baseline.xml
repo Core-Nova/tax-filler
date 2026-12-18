@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ComplexCondition:AccessTokenClaims.kt$AccessTokenClaims$(adminClient &amp;&amp; (!staff || !usedSecondFactor || viaGoogle)) || (viaGoogle &amp;&amp; staff)</ID>
+    <ID>ComplexCondition:AdminClientGuardFilter.kt$AdminClientGuardFilter$!signedIn || (!viaGoogle &amp;&amp; userId != null &amp;&amp; StaffRoles.hasAny(users.roles(userId)))</ID>
+    <ID>ComplexCondition:CustodianTokenService.kt$CustodianTokenService$personId == null || taxpayer == null || person.actor != null || taxpayer == personId</ID>
+    <ID>ComplexCondition:DelegatedTokenService.kt$DelegatedTokenService$grant == null || holder == null || accountant.actor != null || !holders.isHolder(grant, holder)</ID>
+    <ID>ComplexCondition:MemberService.kt$MemberService$target == null || target.firmId != caller.firmId || !target.isActive || target.id == member.id</ID>
+    <ID>SpreadOperator:IdentityApplication.kt$(*args)</ID>
+    <ID>SwallowedException:ConsentController.kt$ConsentController$e: ConsentRefusedException</ID>
+    <ID>SwallowedException:LegalController.kt$LegalController$e: LegalRefusedException</ID>
+    <ID>TooGenericExceptionCaught:DelegationConfig.kt$GrantExpiryJob$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EmailCommandSender.kt$EmailCommandSender$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ExternalSignInService.kt$ExternalSignInService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:GoogleClientConfig.kt$GoogleClientRegistrations$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LoginAttemptListener.kt$LoginAttemptListener$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SigningKeyConfig.kt$SigningKeyScheduler$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>
