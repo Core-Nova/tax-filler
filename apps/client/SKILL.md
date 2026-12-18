@@ -804,3 +804,17 @@ Account changes (G17a): "Change password" and "Change e-mail" sections on the Ac
 `reauthentication_required` answer opens `ReauthPrompt` and retries. The `?emailChange=<token>` link on `/account`
 confirms once while signed in as the same account, then clears the query. The Appearance section (`ThemeSection`, R07)
 sits after the export section. Copy in `i18n/accountMessages.ts`. Tests `accountChanges.test.tsx`, `themeMode.test.tsx`.
+
+## Desktop pass (R06)
+
+- **Wide layouts.** Taxpayer screens go through `Screen` (capped at `size.phoneColumn` from 600 px), the questionnaire
+  column at `size.contentWidth`; the desktop review uses `size.wideColumn` with two columns, so lines stay under about
+  80 characters at 1280 to 1920 px (`wideLayout.test.tsx`, token arithmetic). The firm frame is unchanged.
+- **Keyboard shortcuts (web).** `src/interview/shortcuts.ts` (`useShortcuts` on `useKeydown`): Alt+→ next, Alt+← back,
+  `/` or Ctrl/Cmd+K search where a screen has one, `?` help, Esc close; `/` and `?` are ignored while typing. The help
+  dialog is `components/ShortcutsHost.tsx`, mounted once in `_layout.tsx`; copy `i18n/shortcutMessages.ts`. The block page
+  has no Alt+arrows yet. Tests `shortcuts.test.tsx`.
+- **Print.** `src/web/print.ts` writes A4 print CSS into the page head (`+html.tsx`) and gives marker props
+  (`printHide`, `printOnly`, `printPage`, `printStack`, `printBreak`). The review has a print-only header (year, "draft,
+  not filed" unless filed) and a web-only Print button. Checked structurally (`printStyles.test.tsx`); a browser print
+  preview is still an owner check.

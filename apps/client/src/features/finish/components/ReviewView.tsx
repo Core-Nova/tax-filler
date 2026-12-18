@@ -11,7 +11,7 @@ import {
   printHide,
   printOnly,
   printPage,
-  printSection,
+  printStack,
   printThePage,
 } from '../../../web/print';
 import { formatMoney } from '../model/money';
@@ -326,11 +326,11 @@ function WarningList({ props }: { props: ReviewViewProps }) {
 function CardList({ props }: { props: ReviewViewProps }) {
   const { review } = props;
   return (
-    <>
+    <View {...printBreak} style={{ gap: space.lg }}>
       {review.cards.map((card) => (
         <CardView key={card.id} card={card} currency={review.case.currency} onEdit={props.onEdit} />
       ))}
-    </>
+    </View>
   );
 }
 
@@ -421,10 +421,12 @@ function PhoneReview({ props }: { props: ReviewViewProps }) {
         </>
       }
     >
-      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
+      <ScrollView {...printPage} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
+        <PrintHeader review={review} />
         <Text variant="question" accessibilityRole="header" testID="review-title">
           {t('review.title')}
         </Text>
+        <PrintButton />
         <ResultCard result={review.result} currency={review.case.currency} />
         <ErrorLine error={props.error} />
         <Notices props={props} />
@@ -453,20 +455,25 @@ function DesktopReview({ props }: { props: ReviewViewProps }) {
       wide
       footer={<LinkButton testID="home" label={t('interview.home')} onPress={props.onHome} />}
     >
-      <View testID="review-desktop" style={{ flex: 1, gap: space.lg }}>
+      <View testID="review-desktop" {...printPage} style={{ flex: 1, gap: space.lg }}>
         <View
           testID="review-band"
           onLayout={(e) => setBandHeight(Math.round(e.nativeEvent.layout.height))}
           style={{ gap: space.sm, paddingRight: BUTTON_WIDTH + space.lg }}
         >
+          <PrintHeader review={review} />
           <Text variant="question" accessibilityRole="header" testID="review-title">
             {t('review.title')}
           </Text>
+          <PrintButton />
           <ResultCard result={review.result} currency={review.case.currency} />
           <VerifyLine review={review} />
         </View>
         <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
-          <View style={{ flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' }}>
+          <View
+            {...printStack}
+            style={{ flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' }}
+          >
             <View testID="review-col-cards" style={{ flex: 1, gap: space.lg }}>
               <CardList props={props} />
             </View>
@@ -479,6 +486,7 @@ function DesktopReview({ props }: { props: ReviewViewProps }) {
         </ScrollView>
         <View
           testID="review-band-button"
+          {...printHide}
           style={{
             position: 'absolute',
             top: 0,

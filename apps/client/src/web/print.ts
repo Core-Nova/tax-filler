@@ -13,6 +13,7 @@ import { palette, space } from '../theme/tokens';
 export const printHide = { dataSet: { print: 'hide' } } as Record<string, unknown>;
 export const printOnly = { dataSet: { print: 'only' } } as Record<string, unknown>;
 export const printSection = { dataSet: { print: 'section' } } as Record<string, unknown>;
+export const printStack = { dataSet: { print: 'stack' } } as Record<string, unknown>;
 export const printBreak = { dataSet: { print: 'break' } } as Record<string, unknown>;
 /** The page body of a printable screen: scroll areas inside it are opened up. */
 export const printPage = { dataSet: { print: 'page' } } as Record<string, unknown>;
@@ -39,7 +40,12 @@ export function printCss(): string {
     overflow: visible !important; position: static !important; }
   [data-print="page"] { display: block !important; width: 100% !important; max-width: none !important;
     padding: 0 !important; }
-  [data-print="page"] [data-print="section"] { break-inside: avoid; page-break-inside: avoid;
+  *:has([data-print="page"]) { height: auto !important; max-height: none !important; overflow: visible !important;
+    position: static !important; display: block !important; }
+  [data-print="stack"] { flex-direction: column !important; }
+  [data-print="stack"] > * { flex: none !important; width: 100% !important; }
+  [data-print="page"] [data-print="section"], [data-print="page"] [data-testid^="card-"],
+  [data-print="page"] [data-testid^="warning-"], [data-print="page"] [data-testid="review-result"] { break-inside: avoid; page-break-inside: avoid;
     margin-bottom: ${space.lg}px; }
   [data-print="break"] { break-before: page; page-break-before: always; }
 }`;
