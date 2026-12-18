@@ -9,7 +9,8 @@ Each record has: status and date, context, decision, consequences, and the alter
 
 ## Records
 
-| No.                                                     | Decision                                     | Status   |
-| ------------------------------------------------------- | -------------------------------------------- | -------- |
-| [0001](0001-one-react-native-codebase.md)               | One React Native codebase for phone and web  | Accepted |
-| [0002](0002-google-sign-in-through-identity-service.md) | Sign in with Google through identity-service | Accepted |
+| No.                                                     | Decision                                            | Status   |
+| ------------------------------------------------------- | --------------------------------------------------- | -------- |
+| [0001](0001-one-react-native-codebase.md)               | One React Native codebase for phone and web         | Accepted |
+| [0002](0002-google-sign-in-through-identity-service.md) | Sign in with Google through identity-service        | Accepted |
+| [0003](0003-rest-bff-vs-graphql.md)                     | REST BFF, GraphQL in the BFF, or gateway federation | Proposed |

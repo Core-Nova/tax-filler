@@ -28,6 +28,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 ## Decisions
 
 - [Architecture decision records](adr/README.md): why the main choices were made, starting with [one React Native codebase for phone and web](adr/0001-one-react-native-codebase.md)
+- [ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation](adr/0003-rest-bff-vs-graphql.md): proposed; keep REST, pilot GraphQL read-only behind a flag, confirmed or reversed by GQ06
 
 ## Main folders
 
