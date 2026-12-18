@@ -58,8 +58,8 @@ function allowsNull(doc, schema) {
   );
 }
 
-function isObjectSchema(schema) {
-  if (schema.allOf) return true;
+function isObjectSchema(schema, doc) {
+  if (schema.allOf) return !doc || Object.keys(flatten(doc, schema).properties).length > 0;
   const types = typeList(schema).filter((t) => t !== 'null');
   return (types.includes('object') || (!types.length && schema.properties)) && !!schema.properties;
 }
@@ -110,7 +110,8 @@ export class KotlinModel {
     if (schema.$ref) return this.refType(refName(schema.$ref));
     const branches = schema.oneOf ?? schema.anyOf;
     if (branches) return this.branchType(branches, hint);
-    if (isObjectSchema(schema)) return this.register(hint, schema, hint);
+    if (isObjectSchema(schema, this.doc)) return this.register(hint, schema, hint);
+    if (schema.allOf) return this.allOfType(schema, hint);
     const types = typeList(schema).filter((t) => t !== 'null');
     if (types.includes('array')) return `List<${this.typeOf(schema.items, `${hint}Item`)}>`;
     if (types.includes('object') || (!types.length && schema.additionalProperties))
@@ -126,9 +127,14 @@ export class KotlinModel {
   refType(name) {
     const target = this.doc.components.schemas[name];
     if (!target) throw new Error(`${this.contractFile}: no schema ${name}`);
-    return isObjectSchema(target)
+    return isObjectSchema(target, this.doc)
       ? this.register(pascal(name), target, name)
       : this.typeOf(target, pascal(name));
+  }
+
+  /** An allOf that adds no properties (a map or free object wrapped for a description): its one part, else a free map. */
+  allOfType(schema, hint) {
+    return schema.allOf.length === 1 ? this.typeOf(schema.allOf[0], hint) : 'Map<String, Any?>';
   }
 
   branchType(branches, hint) {

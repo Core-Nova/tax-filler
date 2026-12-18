@@ -3,8 +3,35 @@
 package bg.taxfiller.contracts.taxengine
 
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
+
+/**
+ * `POST /v1/{country}/{year}/compute` of tax-engine (`compute`).
+ * Call map: filing-engine.
+ */
+interface ComputeApi {
+    fun compute(
+        country: String,
+        year: Int,
+        request: CaseInput,
+        bearer: String,
+    ): Computation
+}
+
+/**
+ * `GET /v1/{country}/{year}/documents/fields/{docType}` of tax-engine (`documentFields`).
+ * Call map: filing-engine.
+ */
+interface DocumentFieldsApi {
+    fun documentFields(
+        country: String,
+        year: Int,
+        docType: String,
+        bearer: String,
+    ): DocumentFields
+}
 
 /**
  * `GET /v1/{country}/{year}/deadlines` of tax-engine (`getDeadlines`).
@@ -27,13 +54,101 @@ interface ListJurisdictionsApi {
 }
 
 /**
+ * `POST /v1/{country}/{year}/missing` of tax-engine (`missing`).
+ * Call map: filing-engine.
+ */
+interface MissingApi {
+    fun missing(
+        country: String,
+        year: Int,
+        request: CaseInput,
+        bearer: String,
+    ): MissingResponse
+}
+
+/**
+ * `POST /v1/{country}/{year}/interview/next` of tax-engine (`nextStep`).
+ * Call map: filing-engine.
+ */
+interface NextStepApi {
+    fun nextStep(
+        country: String,
+        year: Int,
+        request: NextRequest,
+        bearer: String,
+    ): InterviewStep
+}
+
+/**
+ * `POST /v1/{country}/{year}/documents/required` of tax-engine (`requiredDocuments`).
+ * Call map: filing-engine.
+ */
+interface RequiredDocumentsApi {
+    fun requiredDocuments(
+        country: String,
+        year: Int,
+        request: RequiredDocumentsRequest,
+        bearer: String,
+    ): RequiredDocumentsResponse
+}
+
+/**
+ * `POST /v1/{country}/{year}/interview/validate` of tax-engine (`validateAnswer`).
+ * Call map: filing-engine.
+ */
+interface ValidateAnswerApi {
+    fun validateAnswer(
+        country: String,
+        year: Int,
+        request: ValidateRequest,
+        bearer: String,
+    ): ValidateResponse
+}
+
+/**
  * tax-engine's operations that other services call (contracts/service-calls.yaml), over [http] (the
  * RestClient with tax-engine's base URL). Errors are Spring's RestClientException, as from any RestClient call.
  */
 class TaxEngineRestClient(
     private val http: RestClient,
-) : GetDeadlinesApi,
-    ListJurisdictionsApi {
+) : ComputeApi,
+    DocumentFieldsApi,
+    GetDeadlinesApi,
+    ListJurisdictionsApi,
+    MissingApi,
+    NextStepApi,
+    RequiredDocumentsApi,
+    ValidateAnswerApi {
+    override fun compute(
+        country: String,
+        year: Int,
+        request: CaseInput,
+        bearer: String,
+    ): Computation =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/compute", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(Computation::class.java)
+            ?: throw RestClientException("tax-engine compute: empty answer")
+
+    override fun documentFields(
+        country: String,
+        year: Int,
+        docType: String,
+        bearer: String,
+    ): DocumentFields =
+        http
+            .get()
+            .uri("/v1/{country}/{year}/documents/fields/{docType}", country, year, docType)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(DocumentFields::class.java)
+            ?: throw RestClientException("tax-engine documentFields: empty answer")
+
     override fun getDeadlines(
         country: String,
         year: Int,
@@ -55,4 +170,68 @@ class TaxEngineRestClient(
             .retrieve()
             .body(Jurisdictions::class.java)
             ?: throw RestClientException("tax-engine listJurisdictions: empty answer")
+
+    override fun missing(
+        country: String,
+        year: Int,
+        request: CaseInput,
+        bearer: String,
+    ): MissingResponse =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/missing", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(MissingResponse::class.java)
+            ?: throw RestClientException("tax-engine missing: empty answer")
+
+    override fun nextStep(
+        country: String,
+        year: Int,
+        request: NextRequest,
+        bearer: String,
+    ): InterviewStep =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/interview/next", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(InterviewStep::class.java)
+            ?: throw RestClientException("tax-engine nextStep: empty answer")
+
+    override fun requiredDocuments(
+        country: String,
+        year: Int,
+        request: RequiredDocumentsRequest,
+        bearer: String,
+    ): RequiredDocumentsResponse =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/documents/required", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(RequiredDocumentsResponse::class.java)
+            ?: throw RestClientException("tax-engine requiredDocuments: empty answer")
+
+    override fun validateAnswer(
+        country: String,
+        year: Int,
+        request: ValidateRequest,
+        bearer: String,
+    ): ValidateResponse =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/interview/validate", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(ValidateResponse::class.java)
+            ?: throw RestClientException("tax-engine validateAnswer: empty answer")
 }

@@ -100,6 +100,7 @@ const DOC = {
         required: ['id'],
         properties: { id: { type: 'string', format: 'uuid' } },
       },
+      Answers: { type: 'object', additionalProperties: { type: 'string' } },
       Thing: {
         allOf: [
           { $ref: '#/components/schemas/Base' },
@@ -115,6 +116,7 @@ const DOC = {
               money: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/Money' }] },
               labels: { type: 'object', additionalProperties: { type: 'string' } },
               extra: { type: 'object' },
+              answers: { allOf: [{ $ref: '#/components/schemas/Answers' }], description: 'd' },
               'with-dash': { type: 'boolean' },
               in: {
                 type: 'array',
@@ -142,6 +144,7 @@ test('schemas become Kotlin types: decimal money, dates, open enums as strings, 
     'val money: Money?,',
     'val labels: Map<String, String>,',
     'val extra: Map<String, Any?>? = null,',
+    'val answers: Map<String, String>? = null,',
     '@param:JsonProperty("with-dash") val withDash: Boolean? = null,',
     'val `in`: List<ThingInItem>? = null,',
   ])
