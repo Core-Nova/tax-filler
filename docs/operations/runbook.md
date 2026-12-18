@@ -1123,3 +1123,68 @@ alert rules (`deploy/platform/monitoring/rules.yaml`) in the same commit as the 
 - `perf/README.md` and a capacity model from the peak test (Q08 may still be in progress); the peak profile is one tenth of the assumed load.
 - A pooler for database connections; NATS stream limits and a clustered NATS (unverified or not built).
 - A timed scale-down for the off-season.
+
+## 10. Chaos drills (OP12)
+
+Three drills kill one thing in one environment and measure the way back: a pod, the database primary, NATS. One runner,
+`scripts/vm-chaos-drill.sh <pod|db|nats> <namespace>`, where the namespace is the application namespace (`taxfiller`,
+`taxfiller-dev`, `taxfiller-staging`, `taxfiller-prod`); the data namespace is `<namespace>-data`. They are separate from the
+slow-database and scaled-to-zero faults of the Playwright suite (`vm-chaos-service.sh`, `vm-chaos-db.sh`, `packages/e2e/tests/chaos`),
+which keep the processes alive and test what users see.
+
+**Safe by default.** The runner refuses any namespace that is not in the list above and refuses `taxfiller-prod` without
+`--yes-prod` (also for `--dry-run`). It prints what it will do before it does it. `--dry-run` only reads (names, replicas,
+whether CloudNativePG and Prometheus exist, the JetStream state) and changes nothing. Run a drill outside business hours, with the
+owner's word, and never while another session depends on the same environment: a drill is a short outage of the thing it kills.
+On `taxfiller` (one replica of everything) the pod drill WILL interrupt requests; that is the expected finding there.
+
+```powershell
+pnpm vm vm-chaos-drill.sh pod  taxfiller --dry-run                  # look first: what would be deleted
+pnpm vm vm-chaos-drill.sh pod  taxfiller-prod --yes-prod --deployment bff   # 2 replicas: no request may fail
+pnpm vm vm-chaos-drill.sh db   taxfiller                            # plain PostgreSQL or CloudNativePG, says which
+pnpm vm vm-chaos-drill.sh nats taxfiller
+pnpm chaos:report                                                   # result files as table rows for 10.3
+```
+
+Options: `--deployment <name>` (pod drill, default `bff`), `--timeout <s>` (default 300), `CHAOS_TARGET_S` (override the target),
+`CHAOS_DRAIN_TIMEOUT` (NATS backlog wait, default 120 s), `CHAOS_ALERT_TIMEOUT` (wait for an alert to resolve, default 180 s).
+Exit codes: 0 pass or dry run, 1 a check failed, 2 refused or bad usage, 4 target not found or not serving before the drill.
+Result files: `packages/e2e/chaos-results/drills/<UTC time>-<drill>-<namespace>.txt` (git-ignored, `key=value`, no personal data).
+
+### 10.1 What each drill does
+
+| Drill  | Fault                                                                      | Measured                                                                                                                                                                                                                                                           | Fails when                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pod`  | deletes one pod of a Deployment                                            | seconds until the old pod is gone and all replicas are Ready; a probe asks the ingress (`/api/v1/me`, any answer below 500 counts) every 0.5 s meanwhile                                                                                                           | recovery over target, or any failed request with 2 or more replicas (with 1 replica the failures are recorded, not judged)                  |
+| `db`   | deletes the primary pod                                                    | detects CloudNativePG (a `Cluster` in `<ns>-data`: the current primary is deleted, a replica should be promoted) or the plain `postgres` StatefulSet (`postgres-0` restarts) and prints which; seconds until a new or restarted Ready primary answers `pg_isready` | recovery over target                                                                                                                        |
+| `nats` | deletes `nats-0` (the JetStream store is on the volume of the StatefulSet) | JetStream streams, consumers and backlog before (monitoring port 8222 through the API server); seconds until Ready; every stream and consumer must be back; backlog must drain (up to 120 s)                                                                       | recovery over target, or a stream or consumer missing; a backlog that does not drain is a WARNING (its worker may be parked), not a failure |
+
+### 10.2 Alerts and targets
+
+When Prometheus exists (namespace `monitoring`, service `monitoring-prometheus`, section 6.2) the runner samples the alerts API
+about every 5 s while it waits (a `pending` alert counts as seen) and after recovery waits until the expected alert is gone. There is
+no Alertmanager. Without Prometheus it prints and records "monitoring not installed, alert check skipped".
+
+| Drill  | Expected alert                                         | What to expect                                                                                                                                                                                                                                           | Recovery target |
+| ------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `pod`  | `TaxfillerServiceDown` (namespace of the Deployment)   | only when the Deployment has no available pod (1 replica): `pending` for the length of the outage, it does not fire (needs 5 min). With 2 replicas none is expected, "none" is the right result                                                          | 90 s            |
+| `db`   | `TaxfillerStatefulSetDown` (the `<ns>-data` namespace) | for plain PostgreSQL: `pending` during the restart, it does not fire under 5 min. With CloudNativePG a failover leaves the rw service answering from the new primary, none expected. Alerts on the chart's own rules (`KubePodNotReady`) are not checked | 120 s           |
+| `nats` | `TaxfillerStatefulSetDown` (the `<ns>-data` namespace) | `pending` during the restart, not firing. `TaxfillerPodRestartingOften` needs 3 restarts in 30 min: not expected from one drill                                                                                                                          | 90 s            |
+
+A drill that is expected to stay under the rule's `for:` window can only show `pending`, and only when a scrape (30 s by default)
+fell inside the outage; "seen: none" with a pass is therefore normal. To prove an alert fires, hold the fault longer by hand
+(for example `pnpm vm vm-chaos-service.sh down <deployment>` for 6 minutes), not with this runner. Resolved means no alert of that
+name is pending or firing for the namespace.
+
+### 10.3 Results (fill in; `pnpm chaos:report` prints rows in this format)
+
+None of the drills has been run on any environment yet (2026-12-19: written, statically checked and dry-run only). The cluster at that
+date: plain PostgreSQL StatefulSet `postgres` (no CloudNativePG), Prometheus not installed.
+
+| Date (UTC) | Drill | Namespace | Recovery | Target | Alert | Result |
+| ---------- | ----- | --------- | -------- | ------ | ----- | ------ |
+|            |       |           |          |        |       |        |
+
+After a drill: `pnpm k8s:smoke` (or `pnpm e2e` against the environment) must pass, and `kubectl -n <ns> get pods` must show no pod in
+`CrashLoopBackOff`. Unverified until run: that the services reconnect to a restarted database and to NATS without a restart of their
+own, and how long the ingress keeps sending requests to a terminating pod (the pod drill measures exactly that).
