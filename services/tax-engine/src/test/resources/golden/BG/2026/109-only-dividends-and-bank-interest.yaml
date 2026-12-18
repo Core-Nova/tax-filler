@@ -1,0 +1,21 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Dividends (5%) and deposit interest are final taxes withheld at source, outside the annual base.
+#   total base        0.00; tax due 0.00; result 0.00
+name: 'Only Bulgarian dividends and bank interest, nothing in the annual base'
+status: engineering
+input:
+  answers:
+    S1: ['none']
+    S2: 'yes'
+    S5: ['dividends_interest']
+    S6: 'no'
+    S7: ['none']
+  items: []
+  details: {}
+expected:
+  /totalBase: '0.00'
+  /tax/due: '0.00'
+  /tax/result: '0.00'
+issueCodes: []

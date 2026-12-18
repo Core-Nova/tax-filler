@@ -1,0 +1,43 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Invalid input: selfinsured.months "1,2,13" (13 is no month) is refused with ERROR selfinsured_months_invalid; the list is
+# not used, so the first F7 = 3 months are taken with WARNING selfinsured_months_assumed (contract: "else the first F7 months").
+#   minimum total    3 x 933.00 = 2799.00; maximum 3 x 3750.00 = 11250.00
+#   activity income  4000.00 - 25% = 3000.00 (limit NONE)
+#   due              594.00 + 240.00 = 834.00
+#   advance paid     3 x 933.00 = 2799.00: 554.202 = 554.20 + 223.92 = 778.12; balance 55.88
+#   taxable          3000.00 - 834.00 = 2166.00; tax due 216.60
+name: '2025: Self-insured month list names a thirteenth month'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'yes'
+    F4: 'none'
+    F5: '4000.00'
+    F6: '933.00'
+    F7: 3
+  items: []
+  details: { selfinsured.months: '1,2,13' }
+expected:
+  /equalisation/minimumTotal: '2799.00'
+  /equalisation/contributionsDue: '834.00'
+  /equalisation/advancePaid: '778.12'
+  /equalisation/balance: '55.88'
+  /incomes/0/taxable: '2166.00'
+  /tax/due: '216.60'
+issueCodes: [selfinsured_months_assumed, selfinsured_months_invalid]

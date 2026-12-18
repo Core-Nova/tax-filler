@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Donation items are summed per class; the details relief.donations.* are then not read (contract, J08).
+#   low            300.00 + 500.00 = 800.00, cap 5% x 24000.00 = 1200.00 -> 800.00
+#   mid            4000.00, cap 15% = 3600.00 -> 3600.00
+#   together       4400.00 (claimed 4800.00), under 65% = 15600.00; the detail high 5000.00 is ignored
+#   taxable base   24000.00 - 4400.00 = 19600.00; tax due 1960.00; result -440.00
+name: 'Donation documents win over the typed amounts'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '24000.00', tax_total: '2400.00' } }
+    - { id: item-2, docType: donation, source: TYPED, fields: { recipient_name: 'Foundation', recipient_class: 'low', amount: '300.00' } }
+    - { id: item-3, docType: donation, source: TYPED, fields: { recipient_name: 'Foundation', recipient_class: 'low', amount: '500.00' } }
+    - { id: item-4, docType: donation, source: TYPED, fields: { recipient_name: 'Theatre', recipient_class: 'mid', amount: '4000.00' } }
+  details: { relief.donations.high: '5000.00' }
+expected:
+  /reliefs/0/claimed: '4800.00'
+  /reliefs/0/allowed: '4400.00'
+  /taxableBase: '19600.00'
+  /tax/due: '1960.00'
+  /tax/result: '-440.00'
+issueCodes: []

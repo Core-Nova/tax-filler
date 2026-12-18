@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Caps on the total base 30000.00 (чл. 19: 10% each; чл. 22: 5% for class low).
+#   voluntary pension    min(3500.00, 3000.00) = 3000.00
+#   voluntary insurance  min(3200.00, 3000.00) = 3000.00
+#   donations (low)      min(2000.00, 1500.00) = 1500.00
+#   taxable base         30000.00 - 7500.00 = 22500.00; tax due 2250.00
+#   result               2250.00 - 3000.00                           = -750.00
+name: 'Voluntary pension, insurance and donations each at their cap'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'yes'
+    L5: 'yes'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
+  details: { relief.voluntary_pension: '3500.00', relief.voluntary_insurance: '3200.00', relief.donations.low: '2000.00' }
+expected:
+  /reliefs/0/allowed: '3000.00'
+  /reliefs/1/allowed: '3000.00'
+  /reliefs/2/key: 'donations'
+  /reliefs/2/allowed: '1500.00'
+  /totalReliefs: '7500.00'
+  /taxableBase: '22500.00'
+  /tax/due: '2250.00'
+  /tax/result: '-750.00'
+issueCodes: []

@@ -1,0 +1,35 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Invalid input: amounts in another currency are not converted (ERROR sale_currency_not_converted); the deed is left out.
+#   total base        employment 10000.00; tax due 1000.00; result 0.00
+name: 'A property sale in dollars is refused'
+status: engineering
+input:
+  answers:
+    S1: ['employed', 'sale']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    P1: ['realestate']
+    P2: 'lt3'
+    P3: 'no'
+    P4: '2025-02-01'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '10000.00', tax_total: '1000.00' } }
+    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: '100000.00', acquisition_cost: '50000.00', currency: 'USD' } }
+  details: {}
+expected:
+  /totalBase: '10000.00'
+  /tax/due: '1000.00'
+  /tax/result: '0.00'
+issueCodes: [sale_currency_not_converted]

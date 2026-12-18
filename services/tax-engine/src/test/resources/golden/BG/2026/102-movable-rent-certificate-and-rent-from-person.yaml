@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   402 (certificate column 401-403)  8000.00 - 10% = 7200.00, withheld 720.00
+#   401 (R3)                          3000.00 - 10% = 2700.00
+#   total base        9900.00; tax due 990.00; result 270.00; discount 13.50
+name: 'Rent of a movable from a company and of a flat from a person'
+status: engineering
+input:
+  answers:
+    S1: ['rent']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    R1: '2'
+    R2: 'both'
+    R3: '3000.00'
+    R4: 'none'
+    R5: 'no'
+  items:
+    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '000000000', tax_year: '2026', income_401_403: '8000.00', code_401_403: '402', tax_401_403: '720.00' } }
+  details: {}
+expected:
+  /incomes/0/code: '402'
+  /incomes/0/taxable: '7200.00'
+  /incomes/1/code: '401'
+  /totalBase: '9900.00'
+  /tax/due: '990.00'
+  /tax/result: '270.00'
+  /tax/discount/amount: '13.50'
+issueCodes: []

@@ -1,0 +1,31 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Code 103: the base is 10% of column 5 less contributions (employment.seafarer_base_percent, provisional).
+#   40000.00 - 5512.00 = 34488.00; x 10% = 3448.80; tax due 344.88; withheld 344.88; result 0.00
+name: 'Seafarer, base ten percent of the income'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '40000.00', contributions_withheld: '5512.00', income_code: '103', tax_total: '344.88' } }
+  details: {}
+expected:
+  /incomes/0/taxable: '3448.80'
+  /totalBase: '3448.80'
+  /tax/due: '344.88'
+  /tax/result: '0.00'
+issueCodes: []

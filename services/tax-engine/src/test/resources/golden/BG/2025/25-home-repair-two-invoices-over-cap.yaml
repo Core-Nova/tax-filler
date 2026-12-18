@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 22е: labour for one home, at most 2000 лв per home; the labour of both documents is summed before the cap.
+#   labour         1500.00 + 900.00                                  = 2400.00 claimed -> cap 2000.00
+#   taxable base   25000.00 - 2000.00 = 23000.00; tax due 2300.00
+#   result         2300.00 - 2500.00                                 = -200.00 (the NRA's "up to 200 лв back")
+name: '2025: Home repair on two invoices, over the 2000 leva cap'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L10: 'no'
+    E1: '1'
+    L9A: 'no'
+    L9E: 'bg'
+    L9F: 'yes'
+    L9G: 'yes'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '25000.00', tax_total: '2500.00' } }
+    - { id: item-2, docType: home_repair_invoice, source: TYPED, fields: { issuer_name: 'Firm', issuer_eik: '000000000', document_number: '0000000101', document_date: '2025-04-10', labour_amount: '1500.00' } }
+    - { id: item-3, docType: home_repair_invoice, source: TYPED, fields: { issuer_name: 'Firm', issuer_eik: '000000000', document_number: '0000000102', document_date: '2025-05-12', labour_amount: '900.00' } }
+  details: {}
+expected:
+  /reliefs/0/key: 'home_repair'
+  /reliefs/0/claimed: '2400.00'
+  /reliefs/0/allowed: '2000.00'
+  /taxableBase: '23000.00'
+  /tax/due: '2300.00'
+  /tax/result: '-200.00'
+issueCodes: []

@@ -1,0 +1,32 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# L1 yes (in full): this parent has no children relief.
+#   taxable base   12000.00; tax due 1200.00; result 1200.00 - 1200.00 = 0.00
+name: '2025: The other parent takes the whole children relief'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L1: 'yes'
+    L2: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '12000.00', tax_total: '1200.00' } }
+  details: { children.count: '1' }
+expected:
+  /totalReliefs: '0.00'
+  /taxableBase: '12000.00'
+  /tax/result: '0.00'
+issueCodes: []

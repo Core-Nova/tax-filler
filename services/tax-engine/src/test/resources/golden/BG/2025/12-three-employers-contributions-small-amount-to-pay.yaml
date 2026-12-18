@@ -1,0 +1,42 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Three certificates (образец № 1); contributions columns 6 to 8 come off column 5 (certificate row 2).
+#   A (main)       15000.00 - 2067.00 = 12933.00, row 20 1293.30
+#   B              8000.00 - 1102.40  = 6897.60,  row 20 689.76
+#   C              4000.00 - 551.20   = 3448.80,  row 20 300.00 (withheld too little)
+#   total base     12933.00 + 6897.60 + 3448.80                      = 23279.40
+#   tax due        23279.40 x 10% = 2327.94
+#   withheld       1293.30 + 689.76 + 300.00                         = 2283.06
+#   result         2327.94 - 2283.06                                 = 44.88 to pay; no discount (discount.closed)
+name: '2025: Three employers with contributions, a small amount to pay'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '3+'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '15000.00', contributions_withheld: '2067.00', main_employer: 'true', tax_total: '1293.30' } }
+    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: '8000.00', contributions_withheld: '1102.40', tax_total: '689.76' } }
+    - { id: item-3, docType: sb_45_1, source: TYPED, fields: { taxable_income: '4000.00', contributions_withheld: '551.20', tax_total: '300.00' } }
+  details: {}
+expected:
+  /totalBase: '23279.40'
+  /incomes/2/taxable: '3448.80'
+  /tax/due: '2327.94'
+  /tax/withheld: '2283.06'
+  /tax/result: '44.88'
+  /tax/discount/eligible: 'false'
+  /tax/discount/toPayAfter: '44.88'
+issueCodes: []

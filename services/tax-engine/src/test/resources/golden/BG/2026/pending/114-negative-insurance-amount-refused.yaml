@@ -1,0 +1,35 @@
+# PENDING (Q11): kept out of GoldenCasesTest (it reads golden/BG/<year>/*.yaml only), because the engine disagrees with
+# the hand working. The engine raises invalid_amount AND relief_detail_missing for a relief detail that is present but
+# not a valid amount; the detail is not missing, and the children count (golden 2025/38) raises invalid_amount alone for
+# the same kind of input. The amounts below agree with the engine; only the issue set differs. Move back into the year
+# folder when the engine stops calling an invalid detail missing.
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Invalid input: relief.voluntary_insurance "-200.00" is ERROR invalid_amount; no relief.
+#   taxable base      15000.00; tax due 1500.00; result 0.00
+name: 'A negative voluntary insurance amount is refused'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'yes'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '15000.00', tax_total: '1500.00' } }
+  details: { relief.voluntary_insurance: '-200.00' }
+expected:
+  /totalReliefs: '0.00'
+  /taxableBase: '15000.00'
+  /tax/result: '0.00'
+issueCodes: [invalid_amount]

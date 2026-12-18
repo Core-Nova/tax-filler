@@ -1,0 +1,36 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Invalid input: a slip whose row 2 is 15% of row 1 fits none of 10, 25, 40, 60% and names no code (ERROR
+# slip_expense_rate_unknown); it is left out.
+#   employment        10000.00; total base 10000.00; tax due 1000.00; withheld 1000.00; result 0.00
+name: 'Payment slip with an expense rate no code has'
+status: engineering
+input:
+  answers:
+    S1: ['employed', 'freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    F1: 'civil'
+    F2: ['companies']
+    F3: 'no'
+    F4: 'withheld'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '10000.00', tax_total: '1000.00' } }
+    - { id: item-2, docType: smetka_izplateni_sumi, source: TYPED, fields: { payer_eik: '000000000', gross_amount: '2000.00', statutory_expenses: '300.00', tax_withheld: '170.00' } }
+  details: {}
+expected:
+  /totalBase: '10000.00'
+  /tax/withheld: '1000.00'
+  /tax/result: '0.00'
+issueCodes: [slip_expense_rate_unknown]

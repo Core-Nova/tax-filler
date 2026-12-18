@@ -1,0 +1,34 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# образец № 4 rows 604 (1500.00) and 605 (1000.00), 250.00 advance tax under чл. 44а; no statutory expenses.
+#   total base        2500.00; tax due 250.00; credit 1% = 2.50
+#   result            250.00 - 2.50 - 250.00                         = -2.50
+name: 'Cooperative dividend and inherited royalties with the cashless credit'
+status: engineering
+input:
+  answers:
+    S1: ['other_sources']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    O1: ['cooperative', 'inherited_rights']
+    O2: 'company'
+  items:
+    - { id: item-1, docType: sb_45_7, source: TYPED, fields: { payer_eik: '565656565', tax_year: '2026', income_604: '1500.00', income_605: '1000.00', tax_withheld: '250.00' } }
+  details: {}
+expected:
+  /totalBase: '2500.00'
+  /tax/due: '250.00'
+  /tax/credits: '2.50'
+  /tax/withheld: '250.00'
+  /tax/result: '-2.50'
+issueCodes: []

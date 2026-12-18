@@ -1,0 +1,37 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   base           18000.00 - 2480.40 contributions                  = 15519.60
+#   children (1)   3067.75
+#   taxable base   12451.85; tax due 1245.185 (exactly half a cent)  = 1245.19 (half up)
+#   result         1245.19 - 1600.00                                 = -354.81
+#   row 12         cut down to whole units                           = 354.00
+name: 'Refund cut to whole euros, tax due rounded half up'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L1: 'no'
+    L2: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '18000.00', contributions_withheld: '2480.40', tax_total: '1600.00' } }
+  details: { children.count: '1' }
+expected:
+  /taxableBase: '12451.85'
+  /tax/due: '1245.19'
+  /tax/result: '-354.81'
+  /formRows/11/code: 'main.IV.to_refund'
+  /formRows/11/value: '354.00'
+issueCodes: []

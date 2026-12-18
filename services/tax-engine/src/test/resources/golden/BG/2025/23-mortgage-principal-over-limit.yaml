@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 22а: interest on the first 100000 лв of the principal (handbook 2025, fiche II.II.6).
+#   allowed        7500.00 x 100000.00 / 150000.00                   = 5000.00 (claimed 7500.00)
+#   taxable base   40000.00 - 5000.00 = 35000.00; tax due 3500.00
+#   result         3500.00 - 4000.00                                 = -500.00
+name: '2025: Young family mortgage, principal over 100000 leva'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'yes'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L7A: 'yes'
+    L7C: 'no'
+    L7B: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '40000.00', tax_total: '4000.00' } }
+  details: { relief.mortgage.interest: '7500.00', relief.mortgage.principal: '150000.00' }
+expected:
+  /reliefs/0/key: 'mortgage_interest'
+  /reliefs/0/claimed: '7500.00'
+  /reliefs/0/allowed: '5000.00'
+  /taxableBase: '35000.00'
+  /tax/due: '3500.00'
+  /tax/result: '-500.00'
+issueCodes: []

@@ -1,0 +1,33 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# The employer took 3000.00 (row 8); the cap is 10% x 20000.00 = 2000.00 (WARNING employer_relief_above_allowed: the
+# difference is taxed).
+#   taxable base      20000.00 - 2000.00 = 18000.00; tax due 1800.00
+#   result            1800.00 - 1700.00                              = 100.00; discount 5.00
+name: 'Employer applied a voluntary pension relief above the cap'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'yes'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', main_employer: 'true', relief_voluntary_pension: '3000.00', tax_total: '1700.00' } }
+  details: { relief.voluntary_pension: '3000.00' }
+expected:
+  /reliefs/0/allowed: '2000.00'
+  /taxableBase: '18000.00'
+  /tax/due: '1800.00'
+  /tax/result: '100.00'
+issueCodes: [employer_relief_above_allowed]

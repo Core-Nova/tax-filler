@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 33, ал. 6, т. 3: a gift has acquisition price 0; the price typed (20000.00) is not used (WARNING
+# sale_gift_cost_zero, whose text says "the price given was not used").
+#   gain              50000.00 - 0.00 = 50000.00; 10% = 5000.00; taxable 45000.00
+#   tax due           4500.00; discount 225.00; to pay after 4275.00
+name: 'A gifted property sold within three years, cost zero'
+status: engineering
+input:
+  answers:
+    S1: ['sale']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: ['realestate']
+    P2: 'lt3'
+    P3: 'no'
+    P4: '2025-01-15'
+  items:
+    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: '50000.00', acquisition_cost: '20000.00', acquired_by: 'gift' } }
+  details: {}
+expected:
+  /transfers/0/gain: '50000.00'
+  /transfers/0/taxable: '45000.00'
+  /totalBase: '45000.00'
+  /tax/due: '4500.00'
+  /tax/discount/amount: '225.00'
+  /tax/discount/toPayAfter: '4275.00'
+issueCodes: [sale_gift_cost_zero]

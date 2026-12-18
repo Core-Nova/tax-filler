@@ -1,0 +1,34 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 22а, ал. 3: only one spouse uses the relief and it is not split; L7B "yes" leaves it out (WARNING relief_spouse_claims).
+#   taxable base   30000.00 (no relief); tax due 3000.00; result 3000.00 - 3000.00 = 0.00
+name: '2025: Young family mortgage, the spouse claims it, nothing applied'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'yes'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L7A: 'yes'
+    L7C: 'no'
+    L7B: 'yes'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
+  details: { relief.mortgage.interest: '2000.00', relief.mortgage.principal: '60000.00' }
+expected:
+  /totalReliefs: '0.00'
+  /taxableBase: '30000.00'
+  /tax/due: '3000.00'
+  /tax/result: '0.00'
+issueCodes: [relief_spouse_claims]

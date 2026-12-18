@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# § 1, т. 11 ДР exempts shares and government securities on a regulated market, not company bonds (WARNING
+# regulated_market_not_exempt).
+#   bonds             11000.00 - 10000.00 = +1000.00 taxed
+#   shares, EU market 9000.00 - 4000.00 = 5000.00 exempt
+#   net 1000.00; expenses 100.00; taxable 900.00; tax due 90.00; discount 4.50
+name: 'Company bonds on a regulated market are still taxed'
+status: engineering
+input:
+  answers:
+    S1: ['sale']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: ['securities']
+    P5: ['bg_broker']
+  items:
+    - { id: item-1, docType: broker_statement, source: TYPED, fields: { asset_kind: 'bonds', proceeds: '11000.00', cost: '10000.00', regulated_market: 'true', trade_date: '2026-04-04' } }
+    - { id: item-2, docType: broker_statement, source: TYPED, fields: { asset_kind: 'shares', proceeds: '9000.00', cost: '4000.00', regulated_market: 'true', trade_date: '2026-04-05' } }
+  details: {}
+expected:
+  /securities/net: '1000.00'
+  /securities/taxable: '900.00'
+  /transfers/1/exemptGain: '5000.00'
+  /totalBase: '900.00'
+  /tax/due: '90.00'
+  /tax/discount/amount: '4.50'
+issueCodes: [regulated_market_not_exempt]

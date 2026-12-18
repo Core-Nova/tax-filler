@@ -264,7 +264,7 @@ adapter [jurisdictions/bg](../../jurisdictions/bg/SKILL.md) since CY04; this ser
 
 ## Tests (this service carries the product's correctness)
 
-- **Golden cases:** (71 engineering cases of 2026 and 11 of 2025 today, H25, CY20; `GoldenCasesTest` runs every year's folder
+- **Golden cases:** (118 engineering cases of 2026 and 40 of 2025 today, two more in `pending/` where the engine adds `relief_detail_missing` to a negative relief amount, H25, CY20; `GoldenCasesTest` runs every year's folder
   against its own pack) at least 150 per tax year before launch — every income type,
   every relief, edge values at each cap, multi-employer, mid-year changes. Each
   reviewed and signed off by a licensed accountant. Sources: NRA worked examples

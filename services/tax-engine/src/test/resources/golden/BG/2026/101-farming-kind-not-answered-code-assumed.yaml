@@ -1,0 +1,34 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# F1 farming with no F1A: code 301 (60%) with WARNING income_code_assumed (contract, DX07).
+#   301               10000.00 - 60% = 4000.00; tax due 400.00; discount 20.00
+name: 'Farming without the kind of farming, code 301 assumed'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'farming'
+    F2: ['individuals']
+    F3: 'no'
+    F4: 'none'
+    F5: '10000.00'
+  items: []
+  details: {}
+expected:
+  /incomes/0/code: '301'
+  /incomes/0/taxable: '4000.00'
+  /tax/due: '400.00'
+  /tax/discount/amount: '20.00'
+issueCodes: [income_code_assumed]

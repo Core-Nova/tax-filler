@@ -1,0 +1,36 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Five children (top tier 9203.25) used in full at the employer (row 13); the return recomputes it (allowed 9203.25, already
+# applied 9203.25, nothing in the return).
+#   taxable base      30000.00 - 9203.25 = 20796.75; tax due 2079.675 = 2079.68 (half up)
+#   result            2079.68 - 2079.68                              = 0.00
+name: 'Employer applied the whole children relief'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L1: 'no'
+    L2: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', main_employer: 'true', relief_children: '9203.25', tax_total: '2079.68' } }
+  details: { children.count: '5' }
+expected:
+  /reliefs/0/allowed: '9203.25'
+  /reliefs/0/alreadyApplied: '9203.25'
+  /taxableBase: '20796.75'
+  /tax/due: '2079.68'
+  /tax/result: '0.00'
+issueCodes: []

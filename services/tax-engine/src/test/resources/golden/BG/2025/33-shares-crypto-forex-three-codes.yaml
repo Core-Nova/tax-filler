@@ -1,0 +1,45 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Appendix 5 Table 2: gains and losses per trade, all three codes together (чл. 33, ал. 3), less 10%.
+#   508 shares     16000.00 - 10000.00 = +6000.00
+#   5082 crypto    2000.00 - 3000.00   = -1000.00
+#   509 forex      4500.00 - 4000.00   = +500.00
+#   gains 6500.00, losses 1000.00, net 5500.00, expenses 550.00, taxable 4950.00
+#   tax due        495.00 to pay
+name: '2025: Shares, crypto and currency trading in one pool'
+status: engineering
+input:
+  answers:
+    S1: ['sale']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: ['securities']
+    P5: ['foreign_broker', 'crypto_exchange']
+  items:
+    - { id: item-1, docType: broker_statement, source: TYPED, fields: { asset_kind: 'shares', proceeds: '16000.00', cost: '10000.00', trade_date: '2025-03-03' } }
+    - { id: item-2, docType: broker_statement, source: TYPED, fields: { asset_kind: 'crypto', proceeds: '2000.00', cost: '3000.00', trade_date: '2025-06-14' } }
+    - { id: item-3, docType: broker_statement, source: TYPED, fields: { asset_kind: 'forex', proceeds: '4500.00', cost: '4000.00', trade_date: '2025-10-01' } }
+  details: {}
+expected:
+  /securities/rows/0/code: '508'
+  /securities/rows/1/code: '5082'
+  /securities/rows/2/code: '509'
+  /securities/gains: '6500.00'
+  /securities/losses: '1000.00'
+  /securities/net: '5500.00'
+  /securities/expenses: '550.00'
+  /securities/taxable: '4950.00'
+  /totalBase: '4950.00'
+  /tax/due: '495.00'
+  /tax/result: '495.00'
+issueCodes: []

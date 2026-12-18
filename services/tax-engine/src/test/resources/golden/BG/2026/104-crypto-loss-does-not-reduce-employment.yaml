@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Table 2: gains 1000.00 (509), losses 3000.00 (5082): net never below 0 = 0.00; no carry forward and no offset against
+# other income (чл. 33, ал. 3 is a base of its own within the annual base).
+#   total base        employment 10000.00; tax due 1000.00; result 0.00
+name: 'A crypto loss does not reduce employment income'
+status: engineering
+input:
+  answers:
+    S1: ['employed', 'sale']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    P1: ['securities']
+    P5: ['crypto_exchange']
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '10000.00', tax_total: '1000.00' } }
+    - { id: item-2, docType: broker_statement, source: TYPED, fields: { asset_kind: 'crypto', proceeds: '2000.00', cost: '5000.00', trade_date: '2026-02-02' } }
+    - { id: item-3, docType: broker_statement, source: TYPED, fields: { asset_kind: 'forex', proceeds: '6000.00', cost: '5000.00', trade_date: '2026-09-09' } }
+  details: {}
+expected:
+  /securities/gains: '1000.00'
+  /securities/losses: '3000.00'
+  /securities/net: '0.00'
+  /securities/taxable: '0.00'
+  /totalBase: '10000.00'
+  /tax/due: '1000.00'
+  /tax/result: '0.00'
+issueCodes: []

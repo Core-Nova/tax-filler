@@ -1,0 +1,48 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Employment insured elsewhere counts towards the maximum and lifts the minimum (selfinsured.employment_cap).
+#   maximum total    48420.00; less employment 50000.00              = below 0 -> 0.00, insurable 0.00, limit EMPLOYMENT
+#   due              0.00
+#   advance paid     12 x 1077.00 = 12924.00: 2558.95 + 1033.92      = 3592.87; balance -3592.87 (overpaid)
+#   freelance        8000.00 - 25% = 6000.00 - 0.00 contributions    = 6000.00
+#   total base       50000.00 + 6000.00 = 56000.00; tax due 5600.00
+#   result           5600.00 - 5000.00 withheld                      = 600.00 to pay
+name: '2025: Employment above the yearly maximum, self-insured contributions all overpaid'
+status: engineering
+input:
+  answers:
+    S1: ['employed', 'freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'yes'
+    F4: 'none'
+    F5: '8000.00'
+    F6: '1077.00'
+    F7: 12
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '50000.00', tax_total: '5000.00' } }
+  details: {}
+expected:
+  /equalisation/insurableIncome: '0.00'
+  /equalisation/limit: 'EMPLOYMENT'
+  /equalisation/contributionsDue: '0.00'
+  /equalisation/advancePaid: '3592.87'
+  /equalisation/balance: '-3592.87'
+  /incomes/1/taxable: '6000.00'
+  /totalBase: '56000.00'
+  /tax/due: '5600.00'
+  /tax/result: '600.00'
+issueCodes: []

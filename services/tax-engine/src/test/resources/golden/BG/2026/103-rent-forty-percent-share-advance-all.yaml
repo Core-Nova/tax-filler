@@ -1,0 +1,36 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   share             15000.00 x 40% = 6000.00; expenses 600.00; taxable 5400.00
+#   tax due           540.00; advance 540.00; result 0.00
+name: 'Rent of a 40 percent share, every advance paid'
+status: engineering
+input:
+  answers:
+    S1: ['rent']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
+    R2: 'individual'
+    R3: '15000.00'
+    R4: 'all'
+    R4A: '540.00'
+    R5: 'yes'
+    R5A: '40'
+  items: []
+  details: {}
+expected:
+  /incomes/0/gross: '6000.00'
+  /incomes/0/taxable: '5400.00'
+  /tax/due: '540.00'
+  /tax/result: '0.00'
+issueCodes: []

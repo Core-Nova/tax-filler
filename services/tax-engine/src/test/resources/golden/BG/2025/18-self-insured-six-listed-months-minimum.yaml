@@ -1,0 +1,45 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Months April to September (detail selfinsured.months), each at the minimum 1077 лв from April (ЗБДОО 2025, чл. 9).
+#   activity income  6000.00 - 25% (1500.00)                         = 4500.00
+#   minimum total    6 x 1077.00                                     = 6462.00 -> insurable 6462.00, limit MINIMUM
+#   pension          6462.00 x 19.8% = 1279.476 = 1279.48; health 516.96; due 1796.44
+#   advance paid     6 x 1077.00 = 6462.00: the same 1796.44; balance 0.00
+#   taxable          4500.00 - 1796.44                               = 2703.56; tax due 270.356 = 270.36
+name: '2025: Self-insured for six listed months, minimum applies, balance zero'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'yes'
+    F4: 'none'
+    F5: '6000.00'
+    F6: '1077.00'
+    F7: 6
+  items: []
+  details: { selfinsured.months: '4,5,6,7,8,9' }
+expected:
+  /equalisation/minimumTotal: '6462.00'
+  /equalisation/insurableIncome: '6462.00'
+  /equalisation/limit: 'MINIMUM'
+  /equalisation/contributionsDue: '1796.44'
+  /equalisation/advancePaid: '1796.44'
+  /equalisation/balance: '0.00'
+  /incomes/0/taxable: '2703.56'
+  /tax/due: '270.36'
+  /tax/result: '270.36'
+issueCodes: []

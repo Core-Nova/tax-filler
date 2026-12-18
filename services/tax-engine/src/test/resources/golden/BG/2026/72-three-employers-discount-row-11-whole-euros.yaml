@@ -1,0 +1,42 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   A (main)       20000.00 - 2756.00 = 17244.00, row 20 1724.40
+#   B              6000.00 - 826.80   = 5173.20,  row 20 517.32
+#   C              3000.00 - 413.40   = 2586.60,  nothing withheld
+#   total base     25003.80; tax due 2500.38
+#   result         2500.38 - 2241.72                                 = 258.66 to pay
+#   discount       5% x 258.66 = 12.933                              = 12.93; to pay after 245.73
+#   row 11         cut down to whole units (Money.wholeDown)         = 245.00
+name: 'Three employers, discount, row 11 cut to whole euros'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '3+'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', contributions_withheld: '2756.00', main_employer: 'true', tax_total: '1724.40' } }
+    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: '6000.00', contributions_withheld: '826.80', tax_total: '517.32' } }
+    - { id: item-3, docType: sb_45_1, source: TYPED, fields: { taxable_income: '3000.00', contributions_withheld: '413.40', tax_total: '0.00' } }
+  details: {}
+expected:
+  /totalBase: '25003.80'
+  /tax/due: '2500.38'
+  /tax/withheld: '2241.72'
+  /tax/result: '258.66'
+  /tax/discount/amount: '12.93'
+  /tax/discount/toPayAfter: '245.73'
+  /formRows/10/code: 'main.IV.to_pay_after_discount'
+  /formRows/10/value: '245.00'
+issueCodes: []

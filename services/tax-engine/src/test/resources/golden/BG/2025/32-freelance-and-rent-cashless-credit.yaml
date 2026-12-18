@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   civil (307)    12000.00 - 25% = 9000.00
+#   rent (401)     6000.00 - 10% = 5400.00
+#   total base     14400.00; tax due 1440.00; credit 1% = 14.40
+#   result         1440.00 - 14.40                                   = 1425.60 to pay
+name: '2025: Civil contracts and rent from people with the cashless credit'
+status: engineering
+input:
+  answers:
+    S1: ['freelance', 'rent']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'no'
+    F4: 'none'
+    F5: '12000.00'
+    R1: '1'
+    R2: 'individual'
+    R3: '6000.00'
+    R4: 'none'
+    R5: 'no'
+  items: []
+  details: {}
+expected:
+  /totalBase: '14400.00'
+  /tax/due: '1440.00'
+  /tax/credits: '14.40'
+  /tax/result: '1425.60'
+issueCodes: []

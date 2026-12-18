@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# L9C 1500.00 is above the cap of the home: the cap 1022.58 is used (question help).
+#   allowed           min(paid 2000.00, own part 1500.00, cap 1022.58) = 1022.58
+#   taxable base      20000.00 - 1022.58 = 18977.42; tax due 1897.742 = 1897.74; result -102.26
+name: 'Home repair, the co-owner''s part typed above the cap'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L10: 'no'
+    E1: '1'
+    L9A: 'yes'
+    L9B: 'yes'
+    L9C: '1500.00'
+    L9E: 'eu_eea'
+    L9F: 'yes'
+    L9G: 'yes'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+  details: { relief.home_repair: '2000.00' }
+expected:
+  /reliefs/0/allowed: '1022.58'
+  /taxableBase: '18977.42'
+  /tax/due: '1897.74'
+  /tax/result: '-102.26'
+issueCodes: []

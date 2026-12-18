@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# own_business_income entries, one per code (Appendix 3 code table: 307 25%, 304 40%); F5 equals their sum.
+#   307            6000.00 - 1500.00 = 4500.00
+#   304            4000.00 - 1600.00 = 2400.00
+#   total base     6900.00; tax due 690.00 to pay
+name: '2025: Two kinds of work typed per code'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: ['civil', 'royalties']
+    F2: ['individuals']
+    F3: 'no'
+    F4: 'none'
+    F5: '10000.00'
+  items:
+    - { id: item-1, docType: own_business_income, source: TYPED, fields: { description: 'Lessons', income_code: '307', gross_amount: '6000.00' } }
+    - { id: item-2, docType: own_business_income, source: TYPED, fields: { description: 'Articles', income_code: '304', gross_amount: '4000.00' } }
+  details: {}
+expected:
+  /incomes/0/code: '307'
+  /incomes/0/taxable: '4500.00'
+  /incomes/1/code: '304'
+  /incomes/1/taxable: '2400.00'
+  /totalBase: '6900.00'
+  /tax/due: '690.00'
+  /tax/result: '690.00'
+issueCodes: []

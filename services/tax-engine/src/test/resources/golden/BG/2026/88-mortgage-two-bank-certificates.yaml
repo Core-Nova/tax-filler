@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# mortgage_bank_certificate items: the relief is the interest on the first 51129.19 as each bank certifies (Part V т. 8).
+#   allowed           1200.00 + 700.00 = 1900.00 (claimed: interest paid 1500.00 + 700.00 = 2200.00)
+#   taxable base      30000.00 - 1900.00 = 28100.00; tax due 2810.00; result -190.00
+name: 'Young family mortgage on two bank certificates'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'yes'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L7A: 'yes'
+    L7C: 'no'
+    L7B: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
+    - { id: item-2, docType: mortgage_bank_certificate, source: TYPED, fields: { bank_name: 'Bank', contract_date: '2022-02-01', principal: '40000.00', interest_on_limit: '1200.00', interest_total: '1500.00' } }
+    - { id: item-3, docType: mortgage_bank_certificate, source: TYPED, fields: { bank_name: 'Bank', contract_date: '2026-07-01', principal: '10000.00', interest_on_limit: '700.00', interest_total: '700.00' } }
+  details: {}
+expected:
+  /reliefs/0/key: 'mortgage_interest'
+  /reliefs/0/claimed: '2200.00'
+  /reliefs/0/allowed: '1900.00'
+  /taxableBase: '28100.00'
+  /tax/due: '2810.00'
+  /tax/result: '-190.00'
+issueCodes: []

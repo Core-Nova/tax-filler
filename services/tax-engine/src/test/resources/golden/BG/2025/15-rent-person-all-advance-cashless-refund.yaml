@@ -1,0 +1,40 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Rent from a private person (code 401, 10% expenses, чл. 31); quarterly advance tax paid in full (R4A); cashless credit (чл. 22д).
+#   expenses       14400.00 x 10%                                    = 1440.00
+#   taxable        12960.00; tax due 1296.00
+#   credit         1% x 1296.00 = 12.96 (under the 500.00 cap)
+#   result         1296.00 - 12.96 - 0.00 withheld - 1296.00 advance = -12.96 (refund)
+name: '2025: Rent from a person, every quarter''s advance paid, cashless credit refunds'
+status: engineering
+input:
+  answers:
+    S1: ['rent']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
+    R2: 'individual'
+    R3: '14400.00'
+    R4: 'all'
+    R4A: '1296.00'
+    R5: 'no'
+  items: []
+  details: {}
+expected:
+  /incomes/0/code: '401'
+  /incomes/0/taxable: '12960.00'
+  /tax/due: '1296.00'
+  /tax/credits: '12.96'
+  /tax/advancePaid: '1296.00'
+  /tax/result: '-12.96'
+issueCodes: []

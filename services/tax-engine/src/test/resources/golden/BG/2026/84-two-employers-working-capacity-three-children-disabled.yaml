@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   total base       25000.00 + 5000.00 = 30000.00
+#   working capacity 4049.43; children (3) 9203.25; disabled child 6135.50
+#   taxable base     30000.00 - 19388.18 = 10611.82; tax due 1061.182 = 1061.18
+#   result           1061.18 - 3000.00                               = -1938.82
+name: 'Two employers, reduced working capacity, three children, one disabled'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'yes'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '2'
+    L2: 'yes'
+    L1: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '25000.00', main_employer: 'true', tax_total: '2500.00' } }
+    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: '5000.00', tax_total: '500.00' } }
+  details: { children.count: '3', children.disabled_count: '1' }
+expected:
+  /reliefs/0/key: 'working_capacity'
+  /reliefs/0/allowed: '4049.43'
+  /reliefs/1/key: 'children'
+  /reliefs/1/allowed: '9203.25'
+  /reliefs/2/key: 'children_disabled'
+  /reliefs/2/allowed: '6135.50'
+  /taxableBase: '10611.82'
+  /tax/due: '1061.18'
+  /tax/result: '-1938.82'
+issueCodes: []

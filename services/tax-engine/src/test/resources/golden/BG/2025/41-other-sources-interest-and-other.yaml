@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 35 (Appendix 6): taxed on the gross, no statutory expenses (handbook, fiche II.III.12).
+#   603 interest   3000.00, 10% withheld under чл. 44а = 300.00 (образец № 4)
+#   606 other      500.00 from a private person, nothing withheld
+#   total base     3500.00; tax due 350.00; result 350.00 - 300.00   = 50.00 to pay
+name: '2025: Loan interest from a company and other income from a person'
+status: engineering
+input:
+  answers:
+    S1: ['other_sources']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    O1: ['interest', 'other']
+    O2: 'both'
+  items:
+    - { id: item-1, docType: sb_45_7, source: TYPED, fields: { payer_eik: '565656565', tax_year: '2025', income_603: '3000.00', tax_withheld: '300.00' } }
+    - { id: item-2, docType: other_income, source: TYPED, fields: { description: 'Other', income_code: '606', amount: '500.00' } }
+  details: {}
+expected:
+  /incomes/0/code: '603'
+  /incomes/0/statutoryExpenses: '0.00'
+  /incomes/1/code: '606'
+  /totalBase: '3500.00'
+  /tax/due: '350.00'
+  /tax/withheld: '300.00'
+  /tax/result: '50.00'
+issueCodes: []

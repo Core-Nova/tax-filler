@@ -1,0 +1,47 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Months 6, 7 at 2111.64 and 8, 9 at 2300.00 (selfinsured.income.max, provisional).
+#   activity income   20000.00 - 25% = 15000.00
+#   maximum total     2 x 2111.64 + 2 x 2300.00 = 8823.28 -> insurable 8823.28, limit MAXIMUM
+#   pension           8823.28 x 19.8% = 1747.00944 = 1747.01; health 705.8624 = 705.86; due 2452.87
+#   advance paid      4 x 700.00 = 2800.00: 554.40 + 224.00 = 778.40; balance 1674.47
+#   taxable           15000.00 - 2452.87 = 12547.13; tax due 1254.713 = 1254.71
+#   discount          5% x 1254.71 = 62.7355 = 62.74; to pay after 1191.97
+name: 'Self-insured June to September, the maximum changes in August'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'yes'
+    F4: 'none'
+    F5: '20000.00'
+    F6: '700.00'
+    F7: 4
+  items: []
+  details: { selfinsured.months: '6,7,8,9' }
+expected:
+  /equalisation/maximumTotal: '8823.28'
+  /equalisation/insurableIncome: '8823.28'
+  /equalisation/limit: 'MAXIMUM'
+  /equalisation/contributionsDue: '2452.87'
+  /equalisation/advancePaid: '778.40'
+  /equalisation/balance: '1674.47'
+  /incomes/0/taxable: '12547.13'
+  /tax/due: '1254.71'
+  /tax/discount/amount: '62.74'
+  /tax/discount/toPayAfter: '1191.97'
+issueCodes: []

@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# L1 partly: the other parent used 1000.00 (L1A) of 3067.75 and 2000.00 (L1B) of 6135.50.
+#   children          3067.75 - 1000.00 = 2067.75
+#   disabled          6135.50 - 2000.00 = 4135.50
+#   taxable base      20000.00 - 6203.25 = 13796.75; tax due 1379.675 = 1379.68 (half up)
+#   result            1379.68 - 2000.00                              = -620.32
+name: 'Second parent uses the rest of both children reliefs'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L1: 'partly'
+    L1A: '1000.00'
+    L2: 'yes'
+    L1B: '2000.00'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+  details: { children.count: '1', children.disabled_count: '1' }
+expected:
+  /reliefs/0/claimed: '2067.75'
+  /reliefs/1/claimed: '4135.50'
+  /taxableBase: '13796.75'
+  /tax/due: '1379.68'
+  /tax/result: '-620.32'
+issueCodes: []

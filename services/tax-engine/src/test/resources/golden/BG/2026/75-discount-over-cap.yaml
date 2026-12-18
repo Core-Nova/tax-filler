@@ -1,0 +1,35 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   rent (401)     60000.00 - 10% = 54000.00; tax due 5400.00, nothing paid in advance
+#   discount       5% x 5400.00 = 270.00 -> cap 255.65 (500 лв)
+#   to pay after   5400.00 - 255.65                                  = 5144.35; row 11 = 5144.00
+name: 'Discount over its cap'
+status: engineering
+input:
+  answers:
+    S1: ['rent']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
+    R2: 'individual'
+    R3: '60000.00'
+    R4: 'none'
+    R5: 'no'
+  items: []
+  details: {}
+expected:
+  /tax/result: '5400.00'
+  /tax/discount/amount: '255.65'
+  /tax/discount/toPayAfter: '5144.35'
+  /formRows/10/value: '5144.00'
+issueCodes: []

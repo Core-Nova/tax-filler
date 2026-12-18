@@ -1,0 +1,43 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   employment        30000.00
+#   property          not a home, 3 to 5 years: 70000.00 - 60000.00 = 10000.00; 10% = 1000.00; taxable 9000.00
+#   total base        39000.00; children 3067.75; taxable base 35932.25
+#   tax due           3593.225 = 3593.23 (half up); result 3593.23 - 3000.00 = 593.23
+#   discount          5% = 29.6615 = 29.66; to pay after 563.57
+name: 'Employment, a property gain and one child'
+status: engineering
+input:
+  answers:
+    S1: ['employed', 'sale']
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    P1: ['realestate']
+    P2: '3to5'
+    P3: 'no'
+    P4: '2022-03-01'
+    L1: 'no'
+    L2: 'no'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
+    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: '70000.00', acquisition_cost: '60000.00' } }
+  details: { children.count: '1' }
+expected:
+  /totalBase: '39000.00'
+  /taxableBase: '35932.25'
+  /tax/due: '3593.23'
+  /tax/result: '593.23'
+  /tax/discount/amount: '29.66'
+  /tax/discount/toPayAfter: '563.57'
+issueCodes: []

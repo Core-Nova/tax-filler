@@ -1,0 +1,32 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Class high (code 03: the health fund for children's treatment), 50% of the total base.
+#   allowed        min(12000.00, 50% x 20000.00 = 10000.00)          = 10000.00
+#   taxable base   10000.00; tax due 1000.00; result 1000.00 - 2000.00 = -1000.00
+name: 'Donation for children''s treatment capped at 50 percent'
+status: engineering
+input:
+  answers:
+    S1: ['employed']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+  details: { relief.donations.high: '12000.00' }
+expected:
+  /reliefs/0/claimed: '12000.00'
+  /reliefs/0/allowed: '10000.00'
+  /taxableBase: '10000.00'
+  /tax/result: '-1000.00'
+issueCodes: []

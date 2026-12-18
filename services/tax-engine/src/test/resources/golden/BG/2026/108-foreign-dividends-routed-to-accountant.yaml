@@ -1,0 +1,36 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Foreign income (credit or exemption method, Appendices 8 and 9) is not computed: ERROR abroad_needs_accountant and WARNING
+# foreign_tax_not_computed; the Bulgarian employment is computed as usual and the dividend is not in the annual base.
+#   total base        20000.00; tax due 2000.00; result 0.00
+name: 'Foreign dividends with tax paid abroad go to an accountant'
+status: engineering
+input:
+  answers:
+    S1: ['employed', 'abroad']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    A1: ['dividends']
+    A2: 'DE'
+    A3: 'yes'
+    A4: 'yes'
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+    - { id: item-2, docType: foreign_tax_proof, source: TYPED, fields: { country: 'DE', income_kind: 'dividends', income_amount: '1000.00', tax_paid: '263.75', currency: 'EUR' } }
+  details: {}
+expected:
+  /totalBase: '20000.00'
+  /tax/due: '2000.00'
+  /tax/result: '0.00'
+issueCodes: [abroad_needs_accountant, foreign_tax_not_computed]

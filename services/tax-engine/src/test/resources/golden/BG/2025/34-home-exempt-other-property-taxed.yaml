@@ -1,0 +1,40 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 13, ал. 1, т. 1: one home held over 3 years is exempt; another property needs over 5 years (б. "б").
+#   deed 1 home, 3 to 5 years   200000.00 - 120000.00 = 80000.00 exempt
+#   deed 2 not a home, 3 to 5   90000.00 - 70000.00 = 20000.00; 10% = 2000.00; taxable 18000.00
+#   tax due        1800.00 to pay
+name: '2025: A home held over three years exempt, another property under five taxed'
+status: engineering
+input:
+  answers:
+    S1: ['sale']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: ['realestate']
+    P2: '3to5'
+    P3: 'yes'
+    P3A: 'yes'
+    P4: '2021-06-01'
+  items:
+    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: '200000.00', acquisition_cost: '120000.00', holding: '3to5', home: 'true' } }
+    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: '90000.00', acquisition_cost: '70000.00', holding: '3to5', home: 'false' } }
+  details: {}
+expected:
+  /transfers/0/exemptGain: '80000.00'
+  /transfers/1/gain: '20000.00'
+  /transfers/1/taxable: '18000.00'
+  /totalBase: '18000.00'
+  /tax/due: '1800.00'
+  /tax/result: '1800.00'
+issueCodes: []

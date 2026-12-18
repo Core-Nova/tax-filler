@@ -1,0 +1,40 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+#   expenses       111.11 x 10% = 11.111                             = 11.11
+#   taxable        111.11 - 11.11 = 100.00; tax due 10.00
+#   credit         1% x 10.00 = 0.10; result 9.90 to pay
+#   discount       5% x 9.90 = 0.495                                 = 0.50 (half up); to pay after 9.40; row 11 = 9.00
+name: 'Small rent where every row rounds'
+status: engineering
+input:
+  answers:
+    S1: ['rent']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
+    R2: 'individual'
+    R3: '111.11'
+    R4: 'none'
+    R5: 'no'
+  items: []
+  details: {}
+expected:
+  /incomes/0/statutoryExpenses: '11.11'
+  /incomes/0/taxable: '100.00'
+  /tax/due: '10.00'
+  /tax/credits: '0.10'
+  /tax/result: '9.90'
+  /tax/discount/amount: '0.50'
+  /tax/discount/toPayAfter: '9.40'
+  /formRows/10/value: '9.00'
+issueCodes: []

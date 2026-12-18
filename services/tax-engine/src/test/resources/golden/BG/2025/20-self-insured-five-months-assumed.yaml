@@ -1,0 +1,45 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# F7 = 5 with no selfinsured.months: the first five months are taken, with WARNING selfinsured_months_assumed.
+#   minimum total    3 x 933.00 + 2 x 1077.00                        = 4953.00
+#   maximum total    3 x 3750.00 + 2 x 4130.00                       = 19510.00
+#   activity income  10000.00 - 25%                                  = 7500.00 (between: limit NONE)
+#   due              7500.00 x 19.8% = 1485.00; x 8% = 600.00        = 2085.00
+#   advance paid     5 x 1500.00 = 7500.00: the same 2085.00; balance 0.00
+#   taxable          7500.00 - 2085.00                               = 5415.00; tax due 541.50
+name: '2025: Self-insured five months not listed, the first five assumed'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'yes'
+    F4: 'none'
+    F5: '10000.00'
+    F6: '1500.00'
+    F7: 5
+  items: []
+  details: {}
+expected:
+  /equalisation/minimumTotal: '4953.00'
+  /equalisation/maximumTotal: '19510.00'
+  /equalisation/limit: 'NONE'
+  /equalisation/contributionsDue: '2085.00'
+  /equalisation/balance: '0.00'
+  /incomes/0/taxable: '5415.00'
+  /tax/due: '541.50'
+  /tax/result: '541.50'
+issueCodes: [selfinsured_months_assumed]

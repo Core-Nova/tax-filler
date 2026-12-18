@@ -1,0 +1,46 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Months 2, 3, 4: February and March at 933 / 3750, April at 1077 / 4130 (ЗБДОО 2025, чл. 9, т. 1 and т. 2).
+#   activity income  40000.00 - 25%                                  = 30000.00
+#   minimum total    933.00 + 933.00 + 1077.00                       = 2943.00
+#   maximum total    3750.00 + 3750.00 + 4130.00                     = 11630.00 -> insurable 11630.00, limit MAXIMUM
+#   pension          11630.00 x 19.8% = 2302.74; health 930.40; due 3233.14
+#   advance paid     3 x 1000.00 = 3000.00: 594.00 + 240.00          = 834.00; balance 2399.14 still due
+#   taxable          30000.00 - 3233.14                              = 26766.86; tax due 2676.686 = 2676.69
+name: '2025: Self-insured February to April, thresholds change inside the months'
+status: engineering
+input:
+  answers:
+    S1: ['freelance']
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
+    F2: ['individuals']
+    F3: 'yes'
+    F4: 'none'
+    F5: '40000.00'
+    F6: '1000.00'
+    F7: 3
+  items: []
+  details: { selfinsured.months: '2,3,4' }
+expected:
+  /equalisation/minimumTotal: '2943.00'
+  /equalisation/maximumTotal: '11630.00'
+  /equalisation/insurableIncome: '11630.00'
+  /equalisation/limit: 'MAXIMUM'
+  /equalisation/contributionsDue: '3233.14'
+  /equalisation/advancePaid: '834.00'
+  /equalisation/balance: '2399.14'
+  /incomes/0/taxable: '26766.86'
+  /tax/due: '2676.69'
+issueCodes: []
