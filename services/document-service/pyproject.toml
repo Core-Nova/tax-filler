@@ -35,6 +35,7 @@ BG = "docscan_bg.adapter:BulgarianScannerAdapter"
 dev = [
     "import-linter>=2.18",
     "jsonschema>=4.26.0",
+    "mutmut>=3.10.0",
     "mypy>=2.5.0",
     "pytest>=8.3",
     "pytest-asyncio>=1.5.0",
@@ -261,3 +262,26 @@ python_version = "3.12"
 strict = true
 mypy_path = ["src"]
 packages = ["docscan", "docscan_bg"]
+
+# TP06: mutation testing of the extraction rules, on demand and on Linux only (mutmut needs fork):
+# `pnpm vm vm-mutation-python.sh` (scripts/vm-mutation-python.sh). Not part of pytest or lint.
+[tool.mutmut]
+paths_to_mutate = [
+    "src/docscan/pipeline/numbers.py",
+    "src/docscan/pipeline/iban.py",
+    "src/docscan/pipeline/expr.py",
+    "src/docscan/pipeline/checks.py",
+    "src/docscan_bg/identifiers.py",
+    "src/docscan_bg/text.py",
+]
+# Only the tests that exercise these modules (a full run of the suite takes minutes per mutant batch).
+tests_dir = [
+    "tests/test_checks.py",
+    "tests/test_expr.py",
+    "tests/test_identifiers.py",
+    "tests/test_adapters.py",
+    "tests/test_extract.py",
+]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]
+also_copy = ["src/", "tests/", "../../contracts/", "../tax-engine/src/main/resources/"]
+do_not_mutate = []

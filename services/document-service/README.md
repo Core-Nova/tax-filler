@@ -269,6 +269,8 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
   `mypy-baseline.json`. More findings than an entry allows fail (new code is strict), fewer fail too until
   `node scripts/check-python-baseline.mjs --update` is run, so a baseline only shrinks; every entry needs a reason.
   Prefer fixing a finding to adding one.
+- Mutation testing (TP06, on demand): `pnpm vm vm-mutation-python.sh` runs mutmut in the Linux VM over the extraction rules
+  (scope in `[tool.mutmut]`); see `docs/engineering/testing-pyramid.md`.
 - import-linter (`[tool.importlinter]` in `pyproject.toml`, W11): layers
   `api > events > services > repositories | clients > schemas | models`; `pipeline` (the scanning engine) imports
   none of them, nor `config` or `firm`; `config`, `logs` and `flags` import no layer; the feature packages (`firm`,
