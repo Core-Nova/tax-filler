@@ -6,6 +6,7 @@
 import type { components } from './generated/bff.js';
 
 export type { components, operations, paths } from './generated/bff.js';
+export type * as AdminApi from './generated/admin.js';
 export type * as AuditApi from './generated/audit.js';
 export type * as BffFirmApi from './generated/bff-firm.js';
 export type * as BillingApi from './generated/billing.js';

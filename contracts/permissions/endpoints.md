@@ -10,6 +10,21 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 `@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "pending" (a later slice builds it),
 "not compared" (BFF, document-service).
 
+## admin-service ([admin.yaml](../openapi/admin.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/flags/snapshot` | none (services only: a client-credentials token with the scope flags:read; flag definitions, no personal data) | not compared |
+| GET | `/v1/admin/flags` | `admin.flags.write` | not compared |
+| PUT | `/v1/admin/flags/{key}` | `admin.flags.write` | not compared |
+| GET | `/v1/admin/flags/{key}/history` | `admin.flags.write` | not compared |
+| GET | `/v1/admin/flags/{key}/evaluate` | `admin.flags.write` | not compared |
+| GET | `/v1/usage/summary` | `usage.read` | not compared |
+| GET | `/v1/usage/daily` | `usage.read` | not compared |
+| GET | `/v1/usage/funnel` | `usage.read` | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+
 ## audit-service ([audit.yaml](../openapi/audit.yaml))
 
 | Method | Path | Permission | Declared in code |

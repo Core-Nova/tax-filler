@@ -1,0 +1,435 @@
+openapi: 3.1.0
+info:
+  title: admin-service
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Feature flag overrides and usage counters for the admin panel (TP04j: the file of the API admin-service serves; the
+    BFF passes the admin routes on as `/api/admin/flags*` and `/api/admin/usage*` in [bff.yaml](bff.yaml)).
+
+    - `GET /v1/flags/snapshot`: every flag with its targeting for one environment. Read by the other services with a
+      client-credentials token (scope `flags:read`, audience admin-service), never by a person.
+    - `GET /v1/admin/flags`, `PUT /v1/admin/flags/{key}`, `GET /v1/admin/flags/{key}/history`,
+      `GET /v1/admin/flags/{key}/evaluate`: the admin panel's flag screen (staff, `admin.flags.write`).
+    - `GET /v1/usage/summary`, `/daily`, `/funnel`: counters fed by usage events
+      ([contracts/events/usage.md](../events/usage.md)), counted in Europe/Sofia days (staff, `usage.read`).
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`; the snapshot takes a service token for
+    admin-service); every operation is checked with the shared decision function (`x-permission`). The environments
+    are `dev`, `staging` and `prod`; without `environment` the service's own environment is meant.
+
+    **No personal data.** Flags hold keys, rules and opaque subject ids; usage holds counts. Errors are problem details
+    (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8087
+    description: Local development
+tags:
+  - name: flags
+    description: Flag overrides
+  - name: usage
+    description: Usage counters
+  - name: ops
+    description: Health and build
+security:
+  - bearer: []
+paths:
+  /v1/flags/snapshot:
+    get:
+      tags: [flags]
+      operationId: getFlagSnapshot
+      summary: Every flag with its targeting for one environment (services only)
+      description: |
+        What other services read to evaluate flags. Only a client-credentials token with the scope `flags:read` (aud
+        admin-service) is answered; a person's token gets 403. `revision` rises with every change.
+      x-permission: none
+      x-permission-reason: 'services only: a client-credentials token with the scope flags:read; flag definitions, no personal data'
+      parameters:
+        - { $ref: '#/components/parameters/Environment' }
+      responses:
+        '200':
+          description: The snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlagSnapshot' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/flags:
+    get:
+      tags: [flags]
+      operationId: listAdminFlags
+      summary: Every flag with its targeting for one environment
+      description: '`effective` is the value an anonymous caller gets now. 400 `unknown_environment`.'
+      x-permission: admin.flags.write
+      parameters:
+        - { $ref: '#/components/parameters/Environment' }
+      responses:
+        '200':
+          description: Flags
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminFlagList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/admin/flags/{key}:
+    put:
+      tags: [flags]
+      operationId: updateAdminFlag
+      summary: Replace the rule of one flag in one environment
+      description: The whole rule replaces the previous one. An unknown key is 404 `flag_not_found`; 400 `unknown_environment`.
+      x-permission: admin.flags.write
+      parameters:
+        - { $ref: '#/components/parameters/FlagKey' }
+        - { $ref: '#/components/parameters/Environment' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlagRule' }
+      responses:
+        '204': { description: Updated }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/admin/flags/{key}/history:
+    get:
+      tags: [flags]
+      operationId: listAdminFlagHistory
+      summary: Who changed a flag, when, from what to what
+      x-permission: admin.flags.write
+      parameters:
+        - { $ref: '#/components/parameters/FlagKey' }
+        - { $ref: '#/components/parameters/Environment' }
+      responses:
+        '200':
+          description: Changes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FlagChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/admin/flags/{key}/evaluate:
+    get:
+      tags: [flags]
+      operationId: evaluateAdminFlag
+      summary: Dry run, the value a subject would get now
+      x-permission: admin.flags.write
+      parameters:
+        - { $ref: '#/components/parameters/FlagKey' }
+        - { $ref: '#/components/parameters/Environment' }
+        - { name: subject, in: query, required: false, schema: { type: string } }
+        - { name: roles, in: query, required: false, description: Comma-separated role names, schema: { type: string, default: '' } }
+      responses:
+        '200':
+          description: The value
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evaluation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/usage/summary:
+    get:
+      tags: [usage]
+      operationId: getUsageSummary
+      summary: Totals per metric for today, 7 days and 30 days
+      x-permission: usage.read
+      responses:
+        '200':
+          description: Totals
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageSummary' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/usage/daily:
+    get:
+      tags: [usage]
+      operationId: getUsageDaily
+      summary: Counters per day, every day of the range present
+      description: '400: `missing_from`, `missing_to`, `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`.'
+      x-permission: usage.read
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/TaxYear' }
+      responses:
+        '200':
+          description: Days
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageDaily' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/usage/funnel:
+    get:
+      tags: [usage]
+      operationId: getUsageFunnel
+      summary: The six funnel steps in order
+      description: 'Same range rules and 400 codes as `GET /v1/usage/daily`.'
+      x-permission: usage.read
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/TaxYear' }
+      responses:
+        '200':
+          description: Steps
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageFunnel' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /actuator/health/liveness:
+    get:
+      tags: [ops]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [ops]
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`) for staff; a client-credentials token
+        (audience admin-service, scope `flags:read`) for the snapshot.
+  parameters:
+    Environment:
+      name: environment
+      in: query
+      required: false
+      schema: { type: string, enum: [dev, staging, prod] }
+    FlagKey:
+      name: key
+      in: path
+      required: true
+      description: Flag key, `area.name`
+      schema: { type: string, pattern: '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$' }
+    From:
+      name: from
+      in: query
+      required: true
+      description: First day (Europe/Sofia)
+      schema: { type: string, format: date }
+    To:
+      name: to
+      in: query
+      required: true
+      description: Last day; at most 366 days after `from`
+      schema: { type: string, format: date }
+    TaxYear:
+      name: taxYear
+      in: query
+      required: false
+      schema: { type: integer, minimum: 2000, maximum: 2100 }
+  responses:
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`flag_not_found`, or `not_found` from the permission check"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: admin-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified, grant_country_mismatch, slot_limit_reached, jurisdiction_not_open, tier_required, workspace_mismatch]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    FlagValue:
+      oneOf:
+        - { type: boolean }
+        - { type: string }
+    FlagRule:
+      type: object
+      properties:
+        everyone: { type: boolean }
+        percentage: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        allowList:
+          type: array
+          items: { type: string }
+        roles:
+          type: array
+          items: { type: string }
+        variant: { type: [string, 'null'] }
+    FlagState:
+      type: object
+      required: [key, description, owner, type, default, client, removeBy, variants]
+      properties:
+        key: { type: string }
+        description: { type: string }
+        owner: { type: string }
+        type: { type: string }
+        default: { $ref: '#/components/schemas/FlagValue' }
+        client: { type: boolean }
+        removeBy: { type: string }
+        variants:
+          type: array
+          items: { type: string }
+        rule:
+          oneOf:
+            - { $ref: '#/components/schemas/FlagRule' }
+            - { type: 'null' }
+    FlagSnapshot:
+      type: object
+      required: [environment, revision, flags]
+      properties:
+        environment: { type: string }
+        revision: { type: integer, format: int64 }
+        flags:
+          type: array
+          items: { $ref: '#/components/schemas/FlagState' }
+    AdminFlag:
+      type: object
+      required: [flag, effective]
+      properties:
+        flag: { $ref: '#/components/schemas/FlagState' }
+        effective: { $ref: '#/components/schemas/FlagValue' }
+        updatedBy: { type: [string, 'null'] }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    AdminFlagList:
+      type: object
+      required: [environment, flags]
+      properties:
+        environment: { type: string }
+        flags:
+          type: array
+          items: { $ref: '#/components/schemas/AdminFlag' }
+    FlagChange:
+      type: object
+      required: [id, changedBy, changedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        changedBy: { type: string }
+        changedAt: { type: string, format: date-time }
+        oldRule:
+          oneOf:
+            - { $ref: '#/components/schemas/FlagRule' }
+            - { type: 'null' }
+        newRule:
+          oneOf:
+            - { $ref: '#/components/schemas/FlagRule' }
+            - { type: 'null' }
+    Evaluation:
+      type: object
+      required: [key, environment, value]
+      properties:
+        key: { type: string }
+        environment: { type: string }
+        value: { $ref: '#/components/schemas/FlagValue' }
+    UsageSummary:
+      type: object
+      required: [periods]
+      properties:
+        periods:
+          type: object
+          description: 'Keys today, 7d, 30d; each maps metric name to count'
+          additionalProperties:
+            type: object
+            additionalProperties: { type: integer, format: int64 }
+    UsageDaily:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            required: [day, metrics]
+            properties:
+              day: { type: string, format: date }
+              metrics:
+                type: object
+                additionalProperties: { type: integer, format: int64 }
+    UsageFunnel:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, count]
+            properties:
+              step:
+                type: string
+                enum: [signups, verified, first_answers, documents_started, review_opened, prepared]
+              count: { type: integer, format: int64 }

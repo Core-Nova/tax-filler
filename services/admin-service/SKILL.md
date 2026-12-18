@@ -13,7 +13,7 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 ## Contracts
 
 - [events/usage.md](../../contracts/events/usage.md): the usage events it counts
-- No OpenAPI file of its own yet. Its `/api/admin/flags*` and `/api/admin/usage*` endpoints are described as the BFF exposes them in [openapi/bff.yaml](../../contracts/openapi/bff.yaml).
+- [openapi/admin.yaml](../../contracts/openapi/admin.yaml): `/v1/flags/snapshot`, `/v1/admin/flags*`, `/v1/usage/*` (TP04j). The BFF passes the admin ones on as `/api/admin/flags*` and `/api/admin/usage*` in [openapi/bff.yaml](../../contracts/openapi/bff.yaml).
 
 ## Responsibilities
 
@@ -68,7 +68,7 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 `FlagApiTest` (MockMvc against the dev PostgreSQL, test tokens from `libs/security` testFixtures),
 unit tests for the gate, the rule validator and the publisher, and the ArchUnit layer test.
 `UsageTest` covers the mapper, counting per metric (tax year, Sofia day boundary), idempotency, stored columns,
-cleanup, the usage API roles, shapes and date validation. The NATS consumers themselves are not tested against a broker.
+cleanup, the usage API roles, shapes and date validation. `ServedContractTest` (TP04j) compares the API springdoc builds on the test classpath with `contracts/openapi/admin.yaml`. The NATS consumers themselves are not tested against a broker.
 
 ## Configuration schema (F02a)
 

@@ -40,8 +40,7 @@ The firm-workspace files (AX01) share one record shape: a `RecordEnvelope` (`id`
 Every service and the BFF answer `GET /version` without a token (`{service, version, commit, builtAt}`, PV22): it is in
 each OpenAPI file above; the BFF adds `GET /api/admin/system/versions` for the admin System page.
 
-admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
-exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
+admin-service's own HTTP API is [openapi/admin.yaml](openapi/admin.yaml) (TP04j; its flag and usage endpoints as the BFF passes them on are `/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and `events/usage.md` describes its counters.
 notification-service's HTTP side is [openapi/notification.yaml](openapi/notification.yaml) (AX11); its catalogue of event keys for `notify.requested` is `services/notification-service/catalogue/notifications.yaml`.
 
 ## Service-to-service calls (P06)

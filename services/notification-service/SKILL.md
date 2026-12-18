@@ -398,6 +398,7 @@ enabled)`; an absent row is on. Security and transactional answer 400 `setting_l
 - A lint rule that fails the build if a template references a tax-data field (`TemplateLinter`).
 - End to end with real NATS and Mailpit: command in, email out, log row written
   (`EmailCommandEndToEndTest`).
+- `ServedContractTest` (TP04j): the API springdoc builds on the test classpath equals `contracts/openapi/notification.yaml`; the `/dev/templates` routes (profiles `dev` and `local` only) are the one ignored difference.
 
 ## Usage events
 

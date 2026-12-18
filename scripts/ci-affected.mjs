@@ -71,6 +71,7 @@ const FILE_RULES = [
 
 /** AX03: each service's ServedContractTest compares what it serves with its contract file. */
 const SERVED_CONTRACTS = [
+  ['admin', 'services/admin-service', 'bg/taxfiller/admin'],
   ['audit', 'services/audit-service', 'bg/taxfiller/audit'],
   ['billing', 'services/billing-service', 'bg/taxfiller/billing'],
   ['compliance', 'services/compliance-service', 'bg/taxfiller/compliance'],
@@ -78,6 +79,7 @@ const SERVED_CONTRACTS = [
   ['filing', 'services/filing-service', 'bg/taxfiller/filing'],
   ['identity', 'services/identity-service', 'bg/taxfiller/identity'],
   ['insights', 'services/insights-service', 'bg/taxfiller/insights'],
+  ['notification', 'services/notification-service', 'bg/taxfiller/notification'],
   ['practice', 'services/practice-service', 'bg/taxfiller/practice'],
   ['submission', 'services/submission-service', 'bg/taxfiller/submission'],
   ['tax-engine', 'services/tax-engine', 'bg/taxfiller/engine'],
