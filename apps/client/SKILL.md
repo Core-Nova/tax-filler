@@ -39,7 +39,8 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
 - The admin panel never runs on the phone.
 - Test on a real phone over the LAN (Expo Go or a development build, MB04); Maestro later (Q07).
 - EAS builds and over-the-air updates per environment, gated by the minimum-version check (PV16). Nothing goes to
-  Expo's cloud without the owner's approval.
+  Expo's cloud without the owner's approval. Profiles, channels, runtime version and how a native change bumps it:
+  [README, Release path](README.md#release-path-r01-r04-mb10).
 
 ## Firm tabs (AX14 first part)
 

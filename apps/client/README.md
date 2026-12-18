@@ -70,3 +70,44 @@ Tests that need real click and key events start with `// @vitest-environment jsd
 - **Identifier questions** (`IDENTIFIER`, `kinds` of EGN, LNCH, EIK): `IdentifierField` takes digits only, as long as the longest allowed kind; `interview/identifiers.ts` checks length and checksum (same rules as jurisdictions/bg's `BgIdentifiers` and `packages/test-data`) before sending, and never logs the value. Error codes: `identifier_digits_only`, `identifier_length`, `identifier_checksum`.
 - **Keyboard on web** (`interview/keyboard.ts`): digits 1 to 9 pick an answer, Enter continues; Enter in an
   input or on another button keeps its own meaning.
+
+## Release path (R01, R04, MB10)
+
+Nothing here runs `eas build`, `eas update` or logs in to Expo: the owner does that, once, when they agree to
+upload anything to Expo's cloud. The files are ready for it and `pnpm --filter @taxfiller/client release:check`
+(also part of the client tests, `test/releasePath.test.ts`) keeps them consistent.
+
+| Build profile (`eas.json`) | Channel   | `APP_ENV` | Update URL variable        | Use                                    |
+| -------------------------- | --------- | --------- | -------------------------- | -------------------------------------- |
+| `development`              | `dev`     | `dev`     | `EXPO_UPDATES_URL_DEV`     | dev client, internal, simulator build  |
+| `preview`                  | `staging` | `staging` | `EXPO_UPDATES_URL_STAGING` | internal test builds (APK)             |
+| `production`               | `prod`    | `prod`    | `EXPO_UPDATES_URL_PROD`    | store builds (app bundle, iOS archive) |
+
+**Configuration.** `app.json` holds the static fields (name, icons, plugins). `app.config.js` adds, from the
+environment: `updates` (the manifest URL of the environment and the `expo-channel-name` header; without the URL
+updates stay off, so `expo start` and local builds never reach out), `runtimeVersion`, `extra.appEnv`, and when set
+`EAS_PROJECT_ID` (`extra.eas.projectId`) and `EXPO_OWNER` (`owner`). No account id, project id or URL is in the repository;
+set the variables in the shell or as EAS environment variables for the profile (`eas env:create`) when the owner has
+created the Expo project. The logic is in `release/releaseConfig.js`, the channel table in one place (`PROFILES`).
+
+**Runtime version and the minimum version (PV16).** `release/release.json` holds `minimumVersion`. It is both the
+`runtimeVersion` of every build and the value to set in the flags `client.min_version_ios|android|web` (variants in
+`flags/registry.yaml`). An over-the-air update only reaches builds with the same runtime version, so it can carry
+JavaScript and assets but never a native change. When a change is native (a new Expo module or plugin in `app.json`,
+an SDK upgrade, permissions, icons or splash in the binary) or the API breaks older apps:
+
+1. bump `expo.version` in `app.json` (for example `0.1.0` to `0.2.0`);
+2. set `minimumVersion` in `release/release.json` to that version;
+3. add the version to the `variants` of the three `client.min_version_*` flags in `flags/registry.yaml` if it is not there;
+4. build and submit the new binaries (`eas build --profile production`, by the owner);
+5. only after the stores serve it, raise the flags to the same value so the BFF answers 426 to older apps (`/update-app`).
+
+`release:check` fails when `minimumVersion` is newer than `expo.version`, is missing from a flag's variants, when a
+profile's channel or `APP_ENV` is wrong, or when `app.json` carries an update URL, owner or project id.
+Publishing an update (owner only): `eas update --channel <dev|staging|prod> --message "..."`; the channel decides which builds get it.
+
+**Icons and splash.** Sources are SVG files in `assets/source/` in the design language (Indigo ground, white sheet,
+Sun-gold tick, Paper and Night splash backgrounds from `src/theme/tokens.ts`). `pnpm --filter @taxfiller/client
+assets:generate` renders the PNGs `app.json` refers to with `scripts/lib/svgRaster.mjs` (no dependencies; supports
+`rect`, `circle`, `polygon` and `data-erase`). Edit the SVG, regenerate and commit both. The Android adaptive icon keeps
+its mark inside the 66 percent safe zone; the splash plugin is added in `release/splash.js`.
