@@ -1,5 +1,6 @@
 package bg.taxfiller.work.config
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.work.client.TaxEngineDeadlineSource
@@ -40,6 +41,7 @@ import bg.taxfiller.work.service.TimesheetService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.web.client.RestClient
 import java.time.Clock
 
 /** Wiring of slice C: time entries and timesheets, capacity, deadlines (and their source in tax-engine), automations. */
@@ -123,7 +125,8 @@ class PlanningConfig {
 
     /** tax-engine's rule packs (`GET /v1/{country}/{year}/deadlines`); tests replace it with a fake. */
     @Bean
-    fun deadlineSource(props: WorkProperties): DeadlineSource = TaxEngineDeadlineSource(props.engineUrl, props.country)
+    fun deadlineSource(props: WorkProperties): DeadlineSource =
+        TaxEngineDeadlineSource(TaxEngineRestClient(RestClient.builder().baseUrl(props.engineUrl).build()), props.country)
 
     @Bean
     fun deadlineGeneratorPorts(

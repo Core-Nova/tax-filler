@@ -1,5 +1,6 @@
 package bg.taxfiller.work
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.work.client.TaxEngineDeadlineSource
 import bg.taxfiller.work.model.DeadlinesUnavailableException
 import bg.taxfiller.work.model.RuleDeadline
@@ -12,6 +13,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.web.client.RestClient
 import java.net.InetSocketAddress
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
@@ -25,7 +27,8 @@ class TaxEngineDeadlineSourceTest {
 
     @Volatile private var body = "{}"
 
-    private fun source() = TaxEngineDeadlineSource("http://localhost:${server.address.port}", "BG")
+    private fun source() =
+        TaxEngineDeadlineSource(TaxEngineRestClient(RestClient.builder().baseUrl("http://localhost:${server.address.port}").build()), "BG")
 
     @BeforeEach
     fun start() {
@@ -64,9 +67,18 @@ class TaxEngineDeadlineSourceTest {
     fun `no section is no deadlines and a failing engine is unavailable`() {
         status = 404
         body = """{"code":"deadlines_not_defined"}"""
-        source().deadlines(2026, null).shouldBeEmpty()
+        source().deadlines(2026, "tok").shouldBeEmpty()
         status = 500
+        shouldThrow<DeadlinesUnavailableException> { source().deadlines(2026, "tok") }
+    }
+
+    @Test
+    fun `no token and an answer that is not of the contract's shape are unavailable`() {
+        body = ENGINE_ANSWER
         shouldThrow<DeadlinesUnavailableException> { source().deadlines(2026, null) }
+        seen.shouldBeEmpty()
+        body = """{"deadlines":[{"ruleKey":"x"}]}"""
+        shouldThrow<DeadlinesUnavailableException> { source().deadlines(2026, "tok") }
     }
 
     private companion object {
@@ -80,7 +92,8 @@ class TaxEngineDeadlineSourceTest {
                {"ruleKey":"annual_personal_return","title":{"bg":"ГДД","en":"Annual return"},"serviceKeys":["personal_return"],
                 "entityKinds":["person"],"period":"2026","due":"2027-04-30","legalRef":"ЗДДФЛ чл. 50, чл. 53, ал. 1",
                 "penalty":null,"verify":true},
-               {"ruleKey":"","serviceKeys":[],"period":"2026","due":"2027-04-30"}],
+               {"ruleKey":"","title":{},"serviceKeys":[],"entityKinds":[],"period":"2026","due":"2027-04-30",
+                "legalRef":"","penalty":null,"verify":false}],
              "obligations":[{"serviceKey":"vat_monthly","entityKinds":["company"],"deadlines":["vat_return_monthly"]}],
              "penalties":[{"key":"vat_return_late","legalRef":"ЗДДС чл. 179","min":null,"max":"5112.92","repeatMax":null,
                            "convertedFrom":null,"verify":true}]}

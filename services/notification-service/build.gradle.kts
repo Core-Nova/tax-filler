@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":libs:messaging"))
+    implementation(project(":libs:contract-clients"))
     // AX11: the flag firm.notifications
     implementation(project(":libs:flags"))
     testImplementation(testFixtures(project(":libs:messaging")))

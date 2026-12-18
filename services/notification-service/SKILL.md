@@ -439,3 +439,9 @@ away 503 `address_unavailable`), subject prefix `[TEST] `, header `X-Taxfiller-T
 replica), provider failure 502 `send_failed`. The address is never returned, stored or logged (the log has template, language
 and the admin's id). Service `AdminTemplateService`, controller `AdminTemplateController`, mapper `AdminTemplateMapper`;
 test `AdminTemplateApiTest`.
+
+## Configuration schema (F02a)
+
+`config.schema.yaml` declares every environment variable the service takes (property, type, default, secret);
+`pnpm config:check` compares it with `application.yml`, the deployment, the overlays' patches and the secret templates
+([docs/engineering/configuration.md](../../docs/engineering/configuration.md)). A new setting is declared there in the same change. `HttpRecipientDirectory` reads identity's answer as the generated `ContactPoints` class of `libs/contract-clients`; the transport (limits, one retry on 401) stays hand-written. `ExpoPushSender` and `TextProviders` call providers, not services.

@@ -114,3 +114,9 @@ events), `AmlPartsTest` (answers and rating, checks and the extract's age, owner
 adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts, relay), `AmlFileIntegrationTest` (TP04a: races on approve, submit and a client's second file, writes by another firm and reception, four eyes for partners, rating moves with answers; one case `@Disabled` for a known 500 in the second-file race), `FlagOffTest`,
 `ServedContractTest`, `ArchitectureTest` (layers, `@Requires`, the placeholder scoring, manual screening). Against the local PostgreSQL
 `compliance` database, each JVM in a throwaway schema; made-up names, identifiers of zeros and random UUIDs only.
+
+## Configuration schema (F02a)
+
+`config.schema.yaml` declares every environment variable the service takes (property, type, default, secret);
+`pnpm config:check` compares it with `application.yml`, the deployment, the overlays' patches and the secret templates
+([docs/engineering/configuration.md](../../docs/engineering/configuration.md)). A new setting is declared there in the same change. The field keys (`COMPLIANCE_FIELD_KEYS`) are a secret and only come from the Secret.

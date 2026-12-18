@@ -178,8 +178,8 @@ unassigns) or a move's action key, each id in its own transaction with its own r
 - **Deadlines.** One per entity, `ruleKey`, `year` and `period` (code check and unique index; 409 `duplicate`); a
   `jobId` gives the client group. `POST /v1/deadlines/generate?year=` (`firm.manage`) reads the year's rule pack
   `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{country}/{year}/deadlines`, country `taxfiller.work.country`,
-  shape `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, the caller's token forwarded; 404 = no section, other
-  failures 503 `engine_unavailable`). tax-engine serves the section since AX11 (2026 pack, every rule `[verify]`; its
+  generated `GetDeadlinesApi`, so the answer must be of the contract's shape, the caller's token forwarded; 404 = no section, other
+  failures, an unreadable answer and no token 503 `engine_unavailable`). tax-engine serves the section since AX11 (2026 pack, every rule `[verify]`; its
   service keys are `vat_monthly`, `payroll`, `self_insured`, `advance_tax`, `personal_return`, `sole_trader_return`,
   `annual_accounts`, `no_activity`, so a firm's catalogue needs those keys for generation to match); the route still
   sits behind the flag `firm.deadline_generation` (off: 404) until the owner turns it on, and tests use
@@ -428,3 +428,9 @@ slice C's tables, generation 404 with its flag off),
 `IsolationAndEventsTest` (RLS, member events, jobs from a signed proposal and from the command, portal projection,
 relay), `InvoicedJobsTest` (billing's issued invoice moves filed jobs to invoiced, once; other firms; newer payloads), `BillingHoldTest` (overdue with the pause marks new jobs until paid or credited; without it or of another firm nothing), `FlagOffTest`, `RecurringWorkTest`, `RecurringWorkFlagOffTest`, `ServedContractTest`, `ArchitectureTest`. Against the local PostgreSQL `work` database, each JVM
 in a throwaway schema; made-up titles and random UUIDs only.
+
+## Configuration schema (F02a)
+
+`config.schema.yaml` declares every environment variable the service takes (property, type, default, secret);
+`pnpm config:check` compares it with `application.yml`, the deployment, the overlays' patches and the secret templates
+([docs/engineering/configuration.md](../../docs/engineering/configuration.md)). A new setting is declared there in the same change. The tax-engine client is the generated `GetDeadlinesApi` of `libs/contract-clients` (call map `work-deadlines`).

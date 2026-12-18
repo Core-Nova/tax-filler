@@ -69,3 +69,9 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 unit tests for the gate, the rule validator and the publisher, and the ArchUnit layer test.
 `UsageTest` covers the mapper, counting per metric (tax year, Sofia day boundary), idempotency, stored columns,
 cleanup, the usage API roles, shapes and date validation. The NATS consumers themselves are not tested against a broker.
+
+## Configuration schema (F02a)
+
+`config.schema.yaml` declares every environment variable the service takes (property, type, default, secret);
+`pnpm config:check` compares it with `application.yml`, the deployment, the overlays' patches and the secret templates
+([docs/engineering/configuration.md](../../docs/engineering/configuration.md)). A new setting is declared there in the same change.

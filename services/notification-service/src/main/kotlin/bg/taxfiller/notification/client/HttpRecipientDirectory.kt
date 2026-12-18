@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import bg.taxfiller.contracts.identity.ContactPoints as IdentityContactPoints
 
 /** Status and body of one answer. Not a data class: its text form must not show a token or an address. */
 class IdentityAnswer(
@@ -193,11 +194,16 @@ class HttpRecipientDirectory(
             answer = transport.contactPoints(accountId, tokens.token())
         }
         if (answer.status != HTTP_OK) throw RecipientDirectoryUnavailableException("identity_http_${answer.status}")
-        val email = parsed(json, answer.body)?.get("email")
-        if (email == null || !(email.isNull || email.isTextual)) {
-            throw RecipientDirectoryUnavailableException("identity_answer_unreadable")
-        }
-        return ContactPoints(email.textValue()?.takeIf(String::isNotBlank), null)
+        val node = parsed(json, answer.body)
+        // the contract's `email` is nullable, and the generated class reads a missing one as null: "has no address" needs it present
+        if (node?.has("email") != true) throw RecipientDirectoryUnavailableException("identity_answer_unreadable")
+        val points =
+            try {
+                json.treeToValue(node, IdentityContactPoints::class.java)
+            } catch (_: JacksonException) {
+                throw RecipientDirectoryUnavailableException("identity_answer_unreadable")
+            }
+        return ContactPoints(points.email?.takeIf(String::isNotBlank), null)
     }
 
     private companion object {

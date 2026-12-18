@@ -1,0 +1,27 @@
+# F02: every environment variable work-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/work-service/deployment.yaml, the overlays'
+# patches and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: work-service
+keys:
+  WORK_DB_URL: { property: spring.datasource.url, type: url, default: "jdbc:postgresql://localhost:5432/work" }
+  WORK_DB_USER: { property: spring.datasource.username, type: string, default: "work_svc" }
+  WORK_DB_PASSWORD: { property: spring.datasource.password, type: string, default: "dev-service", secret: true }
+  IDENTITY_JWKS_URI: { property: taxfiller.security.jwks-uri, type: url, default: "http://localhost:8081/oauth2/jwks" }
+  IDENTITY_ISSUER: { property: taxfiller.security.issuer, type: url, default: "http://localhost:8081" }
+  NATS_URL: { property: taxfiller.work.nats-url, type: url, default: "nats://localhost:4222" }
+  # P06a: the service NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials, secret: true }
+  WORK_CONSUMERS_ENABLED: { property: taxfiller.work.consumers-enabled, type: boolean, default: "true" }
+  WORK_OUTBOX_RELAY_ENABLED: { property: taxfiller.work.outbox.relay-enabled, type: boolean, default: "true" }
+  TAX_ENGINE_URL: { property: taxfiller.work.engine-url, type: url, default: "http://localhost:8083" }
+  WORK_COUNTRY: { property: taxfiller.work.country, type: string, default: "BG" }
+  WORK_CAPACITY_HOURS_PER_DAY: { property: taxfiller.work.capacity.hours-per-day, type: int, default: "8" }
+  # keys that sign calendar RSVP links
+  WORK_CALENDAR_RSVP_KEYS: { property: taxfiller.work.calendar.rsvp-keys, type: string, default: "", secret: true }
+  WORK_WEB_BASE: { property: taxfiller.work.calendar.web-base, type: url, default: "http://localhost:8082" }
+  WORK_AUTOMATIONS_SWEEP_ENABLED: { property: taxfiller.work.automations.sweep-enabled, type: boolean, default: "true" }
+  WORK_FLAGS_ENABLED: { property: taxfiller.work.flags.enabled, type: list, default: "" }
+  TAXFILLER_ENVIRONMENT: { property: taxfiller.work.flags.environment, type: string, default: "local" }

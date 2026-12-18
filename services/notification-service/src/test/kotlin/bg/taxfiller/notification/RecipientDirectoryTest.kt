@@ -9,7 +9,7 @@ import bg.taxfiller.notification.client.RecipientDirectoryUnavailableException
 import bg.taxfiller.notification.client.ServiceClient
 import bg.taxfiller.notification.config.NotificationProperties
 import bg.taxfiller.notification.config.RecipientDirectoryConfig
-import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
@@ -96,7 +96,7 @@ class FakeIdentity : AutoCloseable {
         secret: String = TEST_SECRET,
         timeout: Duration = Duration.ofSeconds(5),
     ): HttpRecipientDirectory {
-        val json = ObjectMapper()
+        val json = jacksonObjectMapper()
         val transport = HttpIdentityTransport(url, timeout)
         val client = ServiceClient("taxfiller-notification-service", secret)
         return HttpRecipientDirectory(transport, IdentityTokenSource(transport, client, json, clock), json, clock)
@@ -234,7 +234,7 @@ class RecipientDirectoryTest {
         issuer: String = "http://localhost:8081",
     ) = RecipientDirectoryConfig().recipientDirectory(
         NotificationProperties(mailFrom = "a@example.test", nats = NotificationProperties.Nats(), identity = settings),
-        ObjectMapper(),
+        jacksonObjectMapper(),
         clock,
         issuer,
     )

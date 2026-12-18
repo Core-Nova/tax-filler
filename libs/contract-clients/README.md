@@ -69,18 +69,26 @@ The other hops already have their generated interface; each hand-written client 
    not produce is a test of something that cannot happen.
 
 Also migrated (F02a): practice-service `HttpPortalInvitations` (`CreateContactInviteApi`), conversation-service
-`HttpClientNames` (`GetClientGroupApi`, `GetEntityApi`) and `HttpContactDirectory` (`MatchContactsByEmailApi`).
+`HttpClientNames` (`GetClientGroupApi`, `GetEntityApi`) and `HttpContactDirectory` (`MatchContactsByEmailApi`), work-service `TaxEngineDeadlineSource` (`GetDeadlinesApi`; no caller
+token is now 503 `engine_unavailable` instead of an unauthenticated call the engine would refuse), notification-service
+`HttpRecipientDirectory` (the generated identity `ContactPoints` class; transport kept, see below). submission-service
+`HttpFilingClient` was already on the generated filing client.
 
 Left, with the reason:
 
-- work-service `TaxEngineDeadlineSource` (same operation as filing): work-service is being edited by another agent.
 - conversation-service `HttpRecordReads` (`GetJobApi`, `GetTaskApi` exist): its owners come from
   `CONVERSATION_COMMENT_RECORDS`, one full record URL per kind (`work:job=http://.../v1/jobs`, also practice records), so
   moving it means changing that setting to service URLs and the deployment with it. Left as it is until that is decided.
 - notification-service `HttpRecipientDirectory` runs on `java.net.http` with its own time limits, one retry on 401 and
-  errors without causes, so it would use only the generated `ContactPoints` class (with its own `ObjectMapper`) and keep
-  its transport; its check that `email` is present (null allowed) needs a `@JsonProperty(required = true)` the generator
-  does not emit yet.
+  errors without causes, so it uses only the generated `ContactPoints` class (read with the service's `ObjectMapper`,
+  which needs the Kotlin module) and keeps its transport. Its check that `email` is present (null allowed) stays a
+  `has("email")` test on the tree, because the generator does not emit `@JsonProperty(required = true)` yet. No generated
+  `<Target>RestClient` is used there: the token call (`notification-token`, `client-secret`) is not a bearer hop.
+- notification-service `ExpoPushSender`, `TextProviders`: calls to providers outside the cluster, not in a contract.
+- filing-service `TaxEngine` client (compute, missing, ...): the generated `taxengine` client has `ComputeApi`,
+  `MissingApi` and the other operations; switching filing over is left to the agent that owns filing-service.
+- api-gateway has no `config.schema.yaml`: it is Kong (declarative config in `deploy/`), with no `application.yml`
+  and no Spring properties, so `pnpm config:check` has nothing to check there.
 - conversation-service `HttpAttachmentFiler` (target document-service, Python: no generated client).
 
 A client that needs its own timeouts builds the `RestClient` in `config/` (insights-service and practice-service
