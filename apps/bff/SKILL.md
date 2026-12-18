@@ -155,6 +155,14 @@ GET  /api/v1/jurisdictions → tax-engine /v1/jurisdictions with the caller's to
 POST /api/v1/cases {country?, taxYear?} → filing; a missing one is the registry's default (CY09, CY17)
 ```
 
+Home `returns` (G16): one `{ caseId, status, reason: { code, count? } }` per own return (corrections left out), from the
+case list Home already reads (`services/homeReturns.ts`). `status` is the case status. Reason codes: `questions_open`,
+`documents_missing` and `details_missing` (with `count`), `ready_to_review` (these four only for the latest return that is
+`in_progress`, from the interview and `missing` Home reads), `sent_back` (a `statusNote`), and by status alone
+`in_progress`, `review_pending`, `prepared_waiting`, `awaiting_approval`, `approved_to_file`, `filed`, `abandoned`. Codes only,
+no text, no amounts. Not derivable today: "submitted outside the app" and a return waiting for the accountant (filing-service
+has no such state). REST only; the GraphQL Home type does not carry `returns` yet. Tests: `test/home.test.ts`.
+
 **Jurisdictions (CY17).** `GET /api/v1/jurisdictions` passes tax-engine's pack registry on unchanged, kept per caller (`sub`)
 for `JURISDICTIONS_TTL_SECONDS` (30; 0 = off, `services/jurisdictions.ts`); a failed read is never kept and is 503
 `engine_unavailable` (or 502 `upstream_error`). `POST /api/v1/cases` takes optional `country` (two letters, sent in capitals) and

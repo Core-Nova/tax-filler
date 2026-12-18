@@ -100,6 +100,7 @@ export function HomeBody({
         <HomeReturns
           cases={returns.cases}
           choices={returns.choices}
+          states={home?.returns}
           onStart={returns.onStart}
           {...(returns.onOpen ? { onOpen: returns.onOpen } : {})}
         />

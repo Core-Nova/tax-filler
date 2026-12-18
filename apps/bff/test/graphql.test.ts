@@ -76,7 +76,10 @@ describe('Home: the same data as REST for the same fixtures', () => {
     expect(res.statusCode).toBe(200);
     const { data, errors } = res.json();
     expect(errors).toBeUndefined();
-    expect(withoutNulls(data.home)).toEqual(await rest('/api/v1/home'));
+    // `returns` (G16) is REST-only until the GraphQL Home type carries it
+    const restHome = await rest('/api/v1/home');
+    delete restHome.returns;
+    expect(withoutNulls(data.home)).toEqual(restHome);
     expect(withoutNulls(data.cases)).toEqual(await rest('/api/v1/cases'));
   });
 

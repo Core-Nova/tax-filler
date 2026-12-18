@@ -7,6 +7,7 @@ import {
   ok,
 } from '../models/finish.js';
 import { type HomeFacts, nextOf, stagesOf } from './homeStages.js';
+import { returnsOf } from './homeReturns.js';
 import type { Principal } from './finish.js';
 import { missingEntries, toCase } from './finish.js';
 import { asObject, attempt, failureOf, isSuccess } from './upstreamOutcome.js';
@@ -19,11 +20,19 @@ const STAGE_IDS: StageId[] = ['questions', 'documents', 'details', 'review', 'pr
  * person works on.
  */
 export function latestCase(raw: unknown): CaseSummary | null {
-  if (!Array.isArray(raw)) return null;
-  const cases = raw
+  return latestOf(casesOf(raw));
+}
+
+/** The cases filing-service listed, minus anything unreadable and abandoned corrections. */
+export function casesOf(raw: unknown): CaseSummary[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
     .map(toCase)
     .filter((c): c is CaseSummary => c !== null)
     .filter((c) => !(c.kind === 'corrective' && c.status === 'abandoned'));
+}
+
+function latestOf(cases: CaseSummary[]): CaseSummary | null {
   return cases.reduce<CaseSummary | null>(
     (best, c) => (best === null || c.taxYear > best.taxYear ? c : best),
     null,
@@ -45,7 +54,8 @@ export class HomeService {
   async home(p: Principal): Promise<Outcome<HomeView>> {
     const list = await attempt(() => this.filing.listCases(p.token));
     if (!isSuccess(list)) return failureOf(list);
-    const theCase = latestCase(list.body);
+    const cases = casesOf(list.body);
+    const theCase = latestOf(cases);
     if (!theCase) return ok(emptyHome());
     const [interview, missing, docs] = await Promise.all([
       attempt(() => this.filing.interview(p.token, theCase.id)),
@@ -66,6 +76,7 @@ export class HomeService {
       stages: stagesOf(facts),
       progress: facts.interview.progress,
       missingCount: facts.missing.length,
+      returns: returnsOf(cases, facts),
       next: nextOf(facts),
     });
   }
@@ -79,6 +90,7 @@ function emptyHome(): HomeView {
     stages: STAGE_IDS.map((id) => ({ id, state: 'not_started' as const })),
     progress: null,
     missingCount: 0,
+    returns: [],
     next: { screen: 'interview' },
   };
 }

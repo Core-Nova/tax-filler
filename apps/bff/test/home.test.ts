@@ -153,3 +153,80 @@ describe('GET /api/v1/home', () => {
     expect(JSON.stringify(await home())).not.toMatch(/amount|egn|iban/i);
   });
 });
+
+const reasonOf = async (over: Record<string, unknown>, opts: Parameters<typeof setup>[0] = {}) => {
+  setup({ cases: [caseBody(over)], ...opts });
+  return (await home()).returns[0];
+};
+
+describe('GET /api/v1/home returns (G16)', () => {
+  const OTHER = '11111111-2222-4333-8444-555555555555';
+
+  it('open questions', async () => {
+    expect(await reasonOf({})).toEqual({
+      caseId: CASE,
+      status: 'in_progress',
+      reason: { code: 'questions_open' },
+    });
+  });
+
+  it('missing documents carry their count, then missing details', async () => {
+    const m = missing(entry('DOCUMENT', 'a'), entry('DOCUMENT', 'b'), entry('DETAIL', 'x'));
+    expect((await reasonOf({}, { step: step(true, 17), missing: m })).reason).toEqual({
+      code: 'documents_missing',
+      count: 2,
+    });
+    const d = missing(entry('DETAIL', 'x'));
+    expect((await reasonOf({}, { step: step(true, 17), missing: d })).reason).toEqual({
+      code: 'details_missing',
+      count: 1,
+    });
+  });
+
+  it('nothing left open: ready to review', async () => {
+    expect((await reasonOf({}, { step: step(true, 17) })).reason).toEqual({
+      code: 'ready_to_review',
+    });
+  });
+
+  it('a return sent back says so', async () => {
+    expect((await reasonOf({ statusNote: 'Please check the salary' })).reason).toEqual({
+      code: 'sent_back',
+    });
+  });
+
+  it.each([
+    ['ready_for_review', 'review_pending'],
+    ['prepared', 'prepared_waiting'],
+    ['awaiting_client_approval', 'awaiting_approval'],
+    ['approved', 'approved_to_file'],
+    ['filed', 'filed'],
+    ['abandoned', 'abandoned'],
+  ])('status %s gives reason %s', async (status, code) => {
+    const r = await reasonOf({ status });
+    expect(r).toEqual({ caseId: CASE, status, reason: { code } });
+  });
+
+  it('lists every own return, not the corrections, and an older open one by status alone', async () => {
+    const older = caseBody({ id: OTHER, taxYear: 2025 });
+    const fix = caseBody({
+      id: '99999999-2222-4333-8444-555555555555',
+      kind: 'corrective',
+      status: 'filed',
+    });
+    setup({ cases: [caseBody(), older, fix] });
+    const h = await home();
+    expect(h.returns).toEqual([
+      { caseId: CASE, status: 'in_progress', reason: { code: 'questions_open' } },
+      { caseId: OTHER, status: 'in_progress', reason: { code: 'in_progress' } },
+    ]);
+  });
+
+  it('is an empty list without a case, and holds codes only', async () => {
+    filing.by.listCases = { status: 200, body: [] };
+    expect((await home()).returns).toEqual([]);
+    setup({ step: step(true, 17), missing: missing(entry('DOCUMENT', 'a')) });
+    const text = JSON.stringify((await home()).returns);
+    expect(text).not.toMatch(/Липсва|Missing|amount/);
+  });
+});

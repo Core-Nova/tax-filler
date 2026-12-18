@@ -4,7 +4,16 @@ import { Card, LinkButton, Text } from '../../../components/ui';
 import type { MessageKey } from '../../../i18n/messages';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { type ReturnGroup, groupReturns, showCountry, showReturns } from '../model/returns';
+import {
+  type ReturnGroup,
+  type ReturnState,
+  groupReturns,
+  reasonKey,
+  showCountry,
+  showReturns,
+  stateOf,
+} from '../model/returns';
+import { fill } from '../../../documents/logic';
 import type { CaseInfo } from '../../../interview/types';
 
 /**
@@ -17,11 +26,14 @@ export function HomeReturns({
   choices,
   onStart,
   onOpen,
+  states,
 }: {
   cases: CaseInfo[];
   choices: PackJurisdiction[];
   onStart: (j: PackJurisdiction) => void;
   onOpen?: (caseId: string) => void;
+  /** The server's status and reason of each return (`HomeView.returns`); without it only the status word shows. */
+  states?: ReturnState[] | undefined;
 }) {
   const groups = groupReturns(cases);
   const named = showCountry(groups, choices);
@@ -31,7 +43,7 @@ export function HomeReturns({
       <ReturnsTitle />
       <View accessibilityRole="list" style={{ gap: space.sm }}>
         {groups.map((g) => (
-          <ReturnsGroup key={g.country} group={g} named={named} onOpen={onOpen} />
+          <ReturnsGroup key={g.country} group={g} named={named} onOpen={onOpen} states={states} />
         ))}
       </View>
       {choices.length > 0 ? (
@@ -60,13 +72,13 @@ function ReturnsGroup({
   group,
   named,
   onOpen,
+  states,
 }: {
   group: ReturnGroup;
   named: boolean;
   onOpen: ((caseId: string) => void) | undefined;
+  states: ReturnState[] | undefined;
 }) {
-  const colors = useColors();
-  const { t } = useI18n();
   const countryName = useCountryName();
   return (
     <View testID={`returns-${group.country}`} style={{ gap: space.xs }}>
@@ -76,27 +88,72 @@ function ReturnsGroup({
         </Text>
       ) : null}
       {group.cases.map((c) => (
-        <View
+        <ReturnRow
           key={c.id}
-          testID={`return-${group.country}-${c.taxYear}`}
-          accessibilityRole="listitem"
-          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}
-        >
-          {onOpen ? (
-            <LinkButton
-              testID={`open-return-${group.country}-${c.taxYear}`}
-              label={String(c.taxYear)}
-              align="flex-start"
-              onPress={() => onOpen(c.id)}
-            />
-          ) : (
-            <Text variant="answer">{c.taxYear}</Text>
-          )}
-          <Text variant="caption" color={colors.textSecondary}>
-            {(t(`history.status.${c.status}` as MessageKey) as string | undefined) ?? c.status}
-          </Text>
-        </View>
+          country={group.country}
+          info={c}
+          state={stateOf(states, c.id)}
+          onOpen={onOpen}
+        />
       ))}
+    </View>
+  );
+}
+
+function ReturnRow({
+  country,
+  info: c,
+  state,
+  onOpen,
+}: {
+  country: string;
+  info: CaseInfo;
+  state: ReturnState | undefined;
+  onOpen: ((caseId: string) => void) | undefined;
+}) {
+  const colors = useColors();
+  const { t } = useI18n();
+  // the status word comes from the server's status when it sent one, else from the case itself
+  const status = state?.status ?? c.status;
+  const word = (t(`history.status.${status}` as MessageKey) as string | undefined) ?? status;
+  const key = reasonKey(state, (k) => (t(k as MessageKey) as string | undefined) !== undefined);
+  const reason = key
+    ? fill(t(key as MessageKey) as string, { count: String(state?.reason.count ?? 0) })
+    : null;
+  return (
+    <View
+      testID={`return-${country}-${c.taxYear}`}
+      accessibilityRole="listitem"
+      style={{ gap: space.xs }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+        {onOpen ? (
+          <LinkButton
+            testID={`open-return-${country}-${c.taxYear}`}
+            label={String(c.taxYear)}
+            align="flex-start"
+            onPress={() => onOpen(c.id)}
+          />
+        ) : (
+          <Text variant="answer">{c.taxYear}</Text>
+        )}
+        <Text
+          variant="caption"
+          color={colors.textSecondary}
+          testID={`return-status-${country}-${c.taxYear}`}
+        >
+          {word}
+        </Text>
+      </View>
+      {reason ? (
+        <Text
+          variant="caption"
+          color={colors.textSecondary}
+          testID={`return-reason-${country}-${c.taxYear}`}
+        >
+          {reason}
+        </Text>
+      ) : null}
     </View>
   );
 }

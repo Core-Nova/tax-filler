@@ -1,5 +1,5 @@
 /** The returns of a person grouped by country and tax year, and the ones they may still start (CY17). */
-import type { Jurisdictions, PackJurisdiction } from '@taxfiller/api-types';
+import type { HomeView, Jurisdictions, PackJurisdiction } from '@taxfiller/api-types';
 import type { CaseInfo } from '../../../interview/types';
 
 export interface ReturnGroup {
@@ -49,4 +49,28 @@ export function startChoices(listing: Jurisdictions | null, cases: CaseInfo[]): 
 export function showReturns(groups: ReturnGroup[], choices: PackJurisdiction[]): boolean {
   const count = groups.reduce((n, g) => n + g.cases.length, 0);
   return count > 1 || choices.length > 0;
+}
+
+/** The server's word on one return: its status and why (`HomeView.returns`, G16). */
+export type ReturnState = NonNullable<HomeView['returns']>[number];
+
+/** The state of one return by case id; undefined when the server sent none for it. */
+export function stateOf(
+  states: ReturnState[] | undefined,
+  caseId: string,
+): ReturnState | undefined {
+  return states?.find((s) => s.caseId === caseId);
+}
+
+/**
+ * The message key and parameters of the reason sentence, or null when the code is not one this app knows (then
+ * only the status word shows). The count is put in by the caller.
+ */
+export function reasonKey(
+  state: ReturnState | undefined,
+  known: (key: string) => boolean,
+): string | null {
+  if (!state) return null;
+  const key = `home.returns.reason.${state.reason.code}`;
+  return known(key) ? key : null;
 }
