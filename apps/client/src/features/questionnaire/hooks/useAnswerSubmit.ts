@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { RefObject } from 'react';
-import type { Api } from '../../../api/client';
+import { ApiError, type Api } from '../../../api/client';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
 import { isRetryable } from '../model/answerQueue';
 import { useOfflineSave } from './useOfflineSave';
@@ -34,6 +34,15 @@ export function useAnswerSubmit(d: AnswerSubmitDeps) {
     onRejected: (code) => setServerError(code),
   });
 
+  /** The offline queue is full: the answer was not kept, so the person sees the "no connection" message. */
+  const refuse = useCallback(
+    async (caseId: string) => {
+      offline.stop();
+      await recover(new ApiError(0, 'network'), caseId);
+    },
+    [offline, recover],
+  );
+
   const submit = useCallback(
     async (value: AnswerValue) => {
       const shown = data?.step.question;
@@ -50,8 +59,9 @@ export function useAnswerSubmit(d: AnswerSubmitDeps) {
       };
       try {
         if (await offline.hasWaitingOthers(item.caseId, item.key)) {
-          await offline.park(item); // an earlier answer is still waiting: keep the order
-          await offline.retry();
+          // an earlier answer is still waiting: keep the order
+          if (await offline.park(item)) await offline.retry();
+          else await refuse(item.caseId);
           setBusy(false);
           return;
         }
@@ -64,11 +74,11 @@ export function useAnswerSubmit(d: AnswerSubmitDeps) {
           await recover(e, item.caseId);
           return;
         }
-        await offline.park(item);
+        if (!(await offline.park(item))) await refuse(item.caseId);
         setBusy(false);
       }
     },
-    [api, data, userId, busy, go, recover, offline, setBusy, setServerError],
+    [api, data, userId, busy, go, recover, refuse, offline, setBusy, setServerError],
   );
 
   return {

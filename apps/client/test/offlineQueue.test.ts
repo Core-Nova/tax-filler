@@ -48,10 +48,10 @@ describe('which failures are queued', () => {
 });
 
 describe('AnswerQueue', () => {
-  const store = createMemoryStore();
+  let store = createMemoryStore();
   let queue: AnswerQueue;
-  beforeEach(async () => {
-    await store.remove(PENDING_STORAGE_KEY);
+  beforeEach(() => {
+    store = createMemoryStore();
     queue = new AnswerQueue(store);
   });
 
@@ -70,6 +70,7 @@ describe('AnswerQueue', () => {
     expect(r.last?.key).toBe('A3');
     expect(await queue.all()).toEqual([]);
     expect(await store.get(PENDING_STORAGE_KEY)).toBeNull();
+    expect(await store.get(`${PENDING_STORAGE_KEY}.manifest`)).toBeNull();
   });
 
   it('keeps the answer and what follows when the connection is still down', async () => {
@@ -132,9 +133,11 @@ describe('AnswerQueue', () => {
 
   it('stores only what is needed and ignores unreadable data', async () => {
     await queue.enqueue(item('A1', 'yes'));
-    const raw = JSON.parse((await store.get(PENDING_STORAGE_KEY)) ?? '[]') as object[];
+    const chunk = (await store.get(`${PENDING_STORAGE_KEY}.g1.c0`)) ?? '[]';
+    const raw = JSON.parse(chunk) as object[];
     expect(Object.keys(raw[0]!).sort()).toEqual(['caseId', 'key', 'userId', 'value', 'version']);
-    await store.set(PENDING_STORAGE_KEY, '{not json');
+    await queue.clear();
+    await store.set(PENDING_STORAGE_KEY, '{not json'); // old single-key format, damaged
     expect(await queue.all()).toEqual([]);
     await store.set(PENDING_STORAGE_KEY, JSON.stringify([{ key: 1 }, item('A1', 'x')]));
     expect(await queue.all()).toEqual([item('A1', 'x')]);

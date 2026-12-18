@@ -1,5 +1,6 @@
 import { ApiError } from '../../../api/client';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
+import { ChunkedText, type ChunkDiagnostic, byteLength } from './chunkedStore';
 import type { KeyValueStore } from './keyValueStore';
 
 /** What is kept for an answer that could not be saved yet: nothing more than this. */
@@ -26,6 +27,22 @@ export interface FlushResult {
 }
 
 export const PENDING_STORAGE_KEY = 'taxfiller.pendingAnswers.v1';
+
+/**
+ * Largest queue kept on the device: 200 answers and 64 KB of serialised text (about 45 chunks). A real
+ * interview offline holds a few dozen short answers; the cap only stops a runaway. When it is full a new
+ * answer is refused (`QueueFullError`), never an older one dropped.
+ */
+export const MAX_QUEUED_ANSWERS = 200;
+export const MAX_QUEUE_BYTES = 64 * 1024;
+
+/** The queue is full: the answer was not stored, and the caller shows the "no connection" message. */
+export class QueueFullError extends Error {
+  constructor() {
+    super('offline answer queue is full');
+    this.name = 'QueueFullError';
+  }
+}
 
 /** A failure that says nothing about the answer: no connection, a timeout, or a gateway hiccup. */
 export function isRetryable(e: unknown): boolean {
@@ -56,12 +73,16 @@ function isPending(x: unknown): x is PendingAnswer {
 export class AnswerQueue {
   private running: Promise<FlushResult> | undefined;
   private writes: Promise<void> = Promise.resolve();
+  private readonly blob: ChunkedText;
 
-  constructor(private readonly store: KeyValueStore) {}
+  /** `onDiagnostic` gets a content-free code when the stored queue could not be read in full. */
+  constructor(store: KeyValueStore, onDiagnostic?: (code: ChunkDiagnostic) => void) {
+    this.blob = new ChunkedText(store, PENDING_STORAGE_KEY, { onDiagnostic });
+  }
 
   async all(): Promise<PendingAnswer[]> {
     try {
-      const raw = await this.store.get(PENDING_STORAGE_KEY);
+      const raw = await this.blob.read();
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed.filter(isPending) : [];
     } catch {
@@ -73,12 +94,21 @@ export class AnswerQueue {
     return (await this.all()).filter((p) => p.userId === userId && p.caseId === caseId);
   }
 
-  /** Adds an answer at the end; a newer answer to the same question replaces the older one. */
+  /**
+   * Adds an answer at the end; a newer answer to the same question replaces the older one.
+   * Rejects with `QueueFullError` when the cap is reached (nothing is dropped to make room).
+   */
   enqueue(item: PendingAnswer): Promise<void> {
-    return this.update((items) => [
-      ...items.filter((p) => !(p.caseId === item.caseId && p.key === item.key)),
-      item,
-    ]);
+    return this.update((items) => {
+      const next = [
+        ...items.filter((p) => !(p.caseId === item.caseId && p.key === item.key)),
+        item,
+      ];
+      const full =
+        next.length > MAX_QUEUED_ANSWERS || byteLength(JSON.stringify(next)) > MAX_QUEUE_BYTES;
+      if (full) throw new QueueFullError();
+      return next;
+    });
   }
 
   /** Removes the queued answer to one question (it was just saved directly). */
@@ -100,16 +130,19 @@ export class AnswerQueue {
   }
 
   private update(change: (items: PendingAnswer[]) => PendingAnswer[]): Promise<void> {
-    this.writes = this.writes.then(async () => {
-      const next = change(await this.all());
-      try {
-        if (next.length === 0) await this.store.remove(PENDING_STORAGE_KEY);
-        else await this.store.set(PENDING_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // storage full or blocked: the answer stays on screen; nothing else to do
-      }
-    });
-    return this.writes;
+    const run = this.writes.then(() => this.apply(change));
+    this.writes = run.catch(() => undefined); // one refused change must not stop the next
+    return run;
+  }
+
+  private async apply(change: (items: PendingAnswer[]) => PendingAnswer[]): Promise<void> {
+    const next = change(await this.all());
+    try {
+      if (next.length === 0) await this.blob.clear();
+      else await this.blob.write(JSON.stringify(next));
+    } catch {
+      // storage full or blocked: the answer stays on screen; nothing else to do
+    }
   }
 
   private drop(item: PendingAnswer, wholeCase: boolean): Promise<void> {

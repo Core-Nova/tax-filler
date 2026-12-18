@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { setAnswerQueue } from '../src/features/questionnaire/api/answerQueueInstance';
 import { QuestionPerScreenProbe } from './offlineProbe';
-import { AnswerQueue } from '../src/features/questionnaire/model/answerQueue';
+import { AnswerQueue, QueueFullError } from '../src/features/questionnaire/model/answerQueue';
 import { RETRY_EVERY_MS } from '../src/features/questionnaire/model/saveStatus';
 import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
 import { forgetCase } from '../src/features/questionnaire/model/stepMemory';
@@ -123,6 +123,16 @@ describe('saving an answer while offline', () => {
     await open();
     await answer();
     await waitFor(() => expect(screen.getByTestId('probe-status').textContent).toBe('queued'));
+  });
+
+  it('refuses the answer with the no-connection message when the offline queue is full', async () => {
+    vi.stubGlobal('fetch', fakeServer(['network']).fetchFn);
+    vi.spyOn(AnswerQueue.prototype, 'enqueue').mockRejectedValue(new QueueFullError());
+    await open();
+    await answer();
+    await waitFor(() => expect(screen.getByTestId('probe-error').textContent).toBe('network'));
+    expect(screen.getByTestId('probe-status').textContent).toBe('idle');
+    expect(screen.getByTestId('probe-key').textContent).toBe('Q1');
   });
 
   it('does not queue a validation error: it shows the error and keeps nothing', async () => {

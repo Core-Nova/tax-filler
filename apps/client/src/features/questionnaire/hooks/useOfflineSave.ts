@@ -3,7 +3,7 @@ import type { Api } from '../../../api/client';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
 import { getAnswerQueue } from '../api/answerQueueInstance';
 import { subscribeOnline } from '../api/connectivity';
-import type { FlushResult, PendingAnswer } from '../model/answerQueue';
+import { QueueFullError, type FlushResult, type PendingAnswer } from '../model/answerQueue';
 import { RETRY_EVERY_MS, SAVED_VISIBLE_MS, type SaveState } from '../model/saveStatus';
 
 export interface OfflineSaveHandlers {
@@ -75,11 +75,17 @@ export function useOfflineSave(
     [api, userId, applyFlush],
   );
 
-  /** Stores the answer on the device and waits for the connection. */
-  const park = useCallback(async (item: PendingAnswer) => {
-    await getAnswerQueue().enqueue(item);
+  /** Stores the answer on the device and waits for the connection; false when the queue is full. */
+  const park = useCallback(async (item: PendingAnswer): Promise<boolean> => {
+    try {
+      await getAnswerQueue().enqueue(item);
+    } catch (e) {
+      if (e instanceof QueueFullError) return false;
+      throw e;
+    }
     setPending(item);
     setStatus('queued');
+    return true;
   }, []);
 
   /** Answers of this person that wait for an earlier one: sending directly would break the order. */

@@ -366,9 +366,21 @@ client. Moving on "as if saved" is therefore not done.
   пак" with a "Опитай сега" link. The queue retries on the `online` event (web) or NetInfo
   (native), every 15 s, and on that link. When it succeeds the screen moves to the next question.
 - Stored on the device: user id, case id, question key, value, case version, nothing else
-  (localStorage on web, AsyncStorage on native, one `KeyValueStore` interface, `*.native.ts`
-  files for the native side). The value is tax data: never logged, removed once saved and on
-  sign-out. After an app restart the stored value is shown again and sent.
+  (the platform secure storage through one `KeyValueStore` interface: memory only on web, the
+  keystore on a phone, see `api/persistentStore.ts`). The value is tax data: never logged, removed
+  once saved and on sign-out. After an app restart the stored value is shown again and sent.
+- **Chunked persistence (MB06).** Secure-store values are limited to about 2 KB, so the queue is
+  kept by `model/chunkedStore.ts` (`ChunkedText`): the JSON is cut into chunks of at most 1400
+  UTF-8 bytes (bytes, not characters: Cyrillic is 2 per letter; the margin covers the encrypted
+  store's base64 and tag overhead, so no stored value exceeds 2048 bytes) under `K.g<gen>.c<i>`, with a
+  `K.manifest` (generation, chunk count, bytes, checksum). A write stores the new generation, switches the manifest,
+  then deletes the generation before the previous one, so a crash leaves the old or the new queue,
+  never a mix; a read checks count, bytes and checksum and falls back to the previous generation.
+  An unreadable store gives an empty queue and one content-free diagnostic code, never a crash.
+  The old single-key format is read once and removed by the next write. Cap: 200 answers and 64 KB;
+  when full the new answer is refused (`QueueFullError`), the person sees the "no connection" text
+  and no older answer is dropped. Tests: `test/chunkedStore.test.ts`, `test/offlineQueue.test.ts`.
+  Not done: the chat outbox (`chatOutbox.ts`) still keeps one key per value.
 - Replay is in order; each answer uses the case version the previous one produced. A 409 on
   replay drops the queued answers of that case, reloads the step and says so
   (`error.case_changed_queued`).
