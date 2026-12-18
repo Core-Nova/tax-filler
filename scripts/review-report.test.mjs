@@ -130,6 +130,7 @@ test('a line that is not a non-negative integer is rejected', () => {
 
 test('an EGN in a finding is detected, a non-checksum number is not', () => {
   const r = report();
+  // test-quality: synthetic made-up number that only exists to prove the detector fires
   r.findings[0].message = 'Fixture uses 7523169263 as the taxpayer.';
   assert.deepEqual(personalData(r), ['$.findings[0].message: EGN']);
   r.findings[0].message = 'Fixture uses 1234567890 as an id.';
@@ -138,6 +139,7 @@ test('an EGN in a finding is detected, a non-checksum number is not', () => {
 
 test('an e-mail outside the test domains is detected, example.test is not', () => {
   const r = report();
+  // test-quality: synthetic made-up address that only exists to prove the detector fires
   r.findings[0].suggestedFix = 'Replace ivan.petrov@gmail.com with ivan@example.test.';
   assert.deepEqual(personalData(r), ['$.findings[0].suggestedFix: e-mail']);
   r.findings[0].suggestedFix = 'Use ivan@example.test.';
