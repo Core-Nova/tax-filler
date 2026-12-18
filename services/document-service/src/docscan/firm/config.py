@@ -18,6 +18,7 @@ from docscan.flags import FlagClient
 from .access import AccessFollower, FileAccess
 from .bridges import BridgeService
 from .bridges_repository import BridgeRepository
+from .erasure import EntityRetentionService
 from .export import ClientExportService
 from .export_build import ExportBuilder
 from .export_store import ExportStore
@@ -25,6 +26,7 @@ from .ingest import IngestService
 from .model import KINDS
 from .purge import BinPurge
 from .repository import AccessRepository, FileRepository, FirmDatabase
+from .retention_repository import EntityRetentionRepository
 from .service import FileService
 from .sort_repository import SortRepository
 from .sorting import SortingService
@@ -55,6 +57,11 @@ def build_file_service(
     )
     service.statements.files = service
     service.retention = load_rules(settings.scan_country)
+    service.entity_settings = EntityRetentionRepository(firm_db)  # AF28: retention per entity
+    service.entity_retention = EntityRetentionService(  # AF28, flag firm.data_protection
+        settings, service.entity_settings, (access, deps.flags, storage, service.retention)
+    )
+    service.entity_retention.files = service
     service.store = StoreService(settings, service, StoreRepository(firm_db), storage)
     service.exports = ClientExportService(  # AF28, flag firm.data_protection
         settings, ExportStore(storage, firm_db), (access, deps.flags)
@@ -76,7 +83,7 @@ def build_bin_purge(
 ) -> BinPurge:
     """AF11: the daily purge of the bin (flag ``firm.bin_purge``), for the worker."""
     firm_db = FirmDatabase(db)
-    parts = (FileRepository(firm_db), StoreRepository(firm_db))
+    parts = (FileRepository(firm_db), StoreRepository(firm_db), EntityRetentionRepository(firm_db))
     return BinPurge(settings, parts, (storage, flags, bus), load_rules(settings.scan_country))
 
 

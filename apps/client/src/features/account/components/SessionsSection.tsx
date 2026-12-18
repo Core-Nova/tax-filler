@@ -45,19 +45,58 @@ function SessionItem({
   );
 }
 
-/** "Where you are signed in": the devices, a sign-out for each other one and one for all. */
+/** "Sign out of all other devices" (G17): only while another device is signed in; says how many ended. */
+function OtherDevices({
+  state,
+  busy,
+  othersEnded,
+  onSignOutOthers,
+}: {
+  state: SessionsState;
+  busy: boolean;
+  othersEnded: number | undefined;
+  onSignOutOthers: () => void;
+}) {
+  const { t } = useI18n();
+  const colors = useColors();
+  const others = state.status === 'ready' && state.rows.some((row) => !row.current);
+  return (
+    <>
+      {othersEnded !== undefined ? (
+        <Text color={colors.success} accessibilityRole="alert" testID="sessions-others-ended">
+          {fill(t('account.sessions.othersEnded'), { count: String(othersEnded) })}
+        </Text>
+      ) : null}
+      {others ? (
+        <SecondaryButton
+          testID="sign-out-others"
+          label={
+            busy ? t('account.sessions.signingOutOthers') : t('account.sessions.signOutOthers')
+          }
+          onPress={busy ? () => undefined : onSignOutOthers}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** "Where you are signed in": the devices, a sign-out for each other one, one for all others and one for all. */
 export function SessionsSection({
   state,
   busy,
   error,
+  othersEnded,
   onSignOut,
+  onSignOutOthers,
   onSignOutAll,
   onRetry,
 }: {
   state: SessionsState;
   busy: string | null;
   error: string | undefined;
+  othersEnded?: number | undefined;
   onSignOut: (id: string) => void;
+  onSignOutOthers: () => void;
   onSignOutAll: () => void;
   onRetry: () => void;
 }) {
@@ -98,6 +137,12 @@ export function SessionsSection({
           {errorText(error)}
         </Text>
       ) : null}
+      <OtherDevices
+        state={state}
+        busy={busy !== null}
+        othersEnded={othersEnded}
+        onSignOutOthers={onSignOutOthers}
+      />
       <SecondaryButton
         testID="sign-out-everywhere"
         label={t('account.signOutEverywhere')}

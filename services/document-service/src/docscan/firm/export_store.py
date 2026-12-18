@@ -95,6 +95,7 @@ class ExportStore:
                           storage_key, revision, created_at
                    from firm_file
                    where firm_id = %s and client_id = %s and deleted_at is null
+                     and erased_at is null
                      and status not in ('uploading', 'rejected')
                    order by year, name, id""",
                 (firm, client),

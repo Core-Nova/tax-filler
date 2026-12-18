@@ -98,6 +98,12 @@ class PersistentAuthorizationService(
             sessions.deleteAllOf(userId.toString())
         }
 
+    /** Ends the person's other sessions; identity browser sessions that handed codes for them end with them (single sign-on). */
+    override fun revokeOthers(
+        userId: UUID,
+        keep: String,
+    ): List<String> = transactions.inTransaction { sessions.deleteOthersOf(userId.toString(), keep) }
+
     private fun retireRotatedToken(authorization: OAuth2Authorization) {
         val (before, expiresAt) = sessions.currentRefreshToken(authorization.id) ?: return
         if (before == authorization.refreshToken?.token?.tokenValue) return

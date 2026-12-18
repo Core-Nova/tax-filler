@@ -89,6 +89,8 @@ export type ColumnKind =
 export interface Column {
   key: string;
   kind: ColumnKind;
+  /** Left out of the row when the service does not send it (the fee values come with `firm.time_tracking`). */
+  optional?: boolean;
 }
 
 const JOB_COLUMNS: Column[] = [
@@ -201,6 +203,12 @@ export const COLUMNS: Record<ReportName, Column[]> = {
     { key: 'unbilledHours', kind: 'hours' },
     { key: 'issued', kind: 'money' },
     { key: 'ratePerHour', kind: 'money' },
+    { key: 'unratedHours', kind: 'hours', optional: true },
+    { key: 'billableValue', kind: 'money', optional: true },
+    { key: 'billedValue', kind: 'money', optional: true },
+    { key: 'wipFees', kind: 'money', optional: true },
+    { key: 'cost', kind: 'money', optional: true },
+    { key: 'margin', kind: 'money', optional: true },
   ],
 };
 
@@ -244,7 +252,9 @@ function textOf(column: Column, value: unknown, names: Names): string | undefine
 /** The cells of one row. A money cell the row lacks is `undefined`: "not available right now". */
 export function cellsOf(name: ReportName, row: Row, names: Names): Cell[] {
   return COLUMNS[name]
-    .filter((column) => column.kind === 'money' || row[column.key] !== undefined)
+    .filter(
+      (column) => (column.kind === 'money' && !column.optional) || row[column.key] !== undefined,
+    )
     .map((column) => ({
       key: column.key,
       kind: column.kind,

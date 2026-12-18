@@ -5,6 +5,7 @@ import {
   ConsentBody,
   DataAccessQuery,
   DeleteAccountBody,
+  ReauthenticateBody,
   SessionParams,
 } from '../schemas/account.js';
 import type { AccountService } from '../services/account.js';
@@ -47,6 +48,32 @@ function registerSessionRoutes(
     // the BFF session of that device ends now, not when its access token runs out
     if (outcome.ok) await endSessionsOf(req.auth.userId, params.data.id);
     return send(req, reply, outcome);
+  });
+
+  // G17: identity ends every other session and names them; their BFF sessions end now too, this one stays
+  app.post('/api/v1/account/sessions/sign-out-others', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const outcome = await account.signOutOthers(req.auth.token);
+    if (!outcome.ok) return send(req, reply, outcome);
+    const { userId } = req.auth;
+    await Promise.all(outcome.value.ended.map((sid) => endSessionsOf(userId, sid)));
+    return send(req, reply, {
+      ok: true,
+      status: 200,
+      value: { ended: outcome.value.ended.length },
+    });
+  });
+
+  // G17: the password again, so this session counts as signed in recently for changes of sign-in methods
+  app.post('/api/v1/account/reauthentication', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = ReauthenticateBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(
+      req,
+      reply,
+      await account.reauthenticateWithPassword(req.auth.token, body.data.password),
+    );
   });
 
   // identity ends every session, this one too: every BFF session of the person goes with it

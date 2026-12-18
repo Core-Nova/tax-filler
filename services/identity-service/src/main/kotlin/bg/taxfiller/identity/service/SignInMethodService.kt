@@ -17,10 +17,10 @@ import java.time.Duration
 import java.util.UUID
 
 /** Why linking Google cannot start (GS07). */
-enum class LinkStartRefusal { UNAVAILABLE, NOT_ALLOWED, ALREADY_LINKED, NOT_FOUND }
+enum class LinkStartRefusal { UNAVAILABLE, NOT_ALLOWED, ALREADY_LINKED, NOT_FOUND, REAUTHENTICATION_REQUIRED }
 
 /** What unlinking did. */
-enum class UnlinkOutcome { UNLINKED, NOT_LINKED, LAST_METHOD }
+enum class UnlinkOutcome { UNLINKED, NOT_LINKED, LAST_METHOD, REAUTHENTICATION_REQUIRED }
 
 /** A link start: either the address to open, or why not. */
 data class LinkStartResult(
@@ -30,7 +30,8 @@ data class LinkStartResult(
 
 /**
  * The owner's sign-in methods (GS07): the list, starting a Google link with a one-time ticket, and unlinking, which is refused
- * while Google is the only way in (no password). Link and unlink send the `sign_in_method_changed` security mail.
+ * while Google is the only way in (no password). Link and unlink send the `sign_in_method_changed` security mail. Both need a
+ * recent sign-in of the session asking (G17, [RecentSignIn]).
  */
 @Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
@@ -40,6 +41,7 @@ class SignInMethodService(
     private val availability: ExternalSignInAvailability,
     private val notices: SecurityNotifier,
     private val props: IdentityProperties,
+    private val recent: RecentSignIn,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(SignInMethodService::class.java)
@@ -57,13 +59,17 @@ class SignInMethodService(
      * The page also needs an identity session of the same account, so a ticket opened in someone else's browser links nothing.
      */
     @Transactional
-    fun startGoogleLink(userId: UUID): LinkStartResult {
+    fun startGoogleLink(
+        userId: UUID,
+        sessionId: String?,
+    ): LinkStartResult {
         if (!availability.google()) return LinkStartResult(refusal = LinkStartRefusal.UNAVAILABLE)
         users.findById(userId) ?: return LinkStartResult(refusal = LinkStartRefusal.NOT_FOUND)
         if (StaffRoles.hasAny(users.roles(userId))) return LinkStartResult(refusal = LinkStartRefusal.NOT_ALLOWED)
         if (links.linksOf(userId).any { it.provider == ExternalProvider.GOOGLE }) {
             return LinkStartResult(refusal = LinkStartRefusal.ALREADY_LINKED)
         }
+        if (!recent.isRecent(userId, sessionId)) return LinkStartResult(refusal = LinkStartRefusal.REAUTHENTICATION_REQUIRED)
         val ticket = OneTimeTokens.generate()
         val now = clock.instant()
         val until = now.plus(Duration.ofMinutes(props.google.linkTicketMinutes))
@@ -90,10 +96,14 @@ class SignInMethodService(
 
     /** Removes the Google link; refused while the account has no password, because Google would be its only way in. */
     @Transactional
-    fun unlinkGoogle(userId: UUID): UnlinkOutcome {
+    fun unlinkGoogle(
+        userId: UUID,
+        sessionId: String?,
+    ): UnlinkOutcome {
         val user = users.findById(userId) ?: return UnlinkOutcome.NOT_LINKED
         if (links.linksOf(userId).none { it.provider == ExternalProvider.GOOGLE }) return UnlinkOutcome.NOT_LINKED
         if (!user.hasPassword) return UnlinkOutcome.LAST_METHOD
+        if (!recent.isRecent(userId, sessionId)) return UnlinkOutcome.REAUTHENTICATION_REQUIRED
         links.unlink(userId, ExternalProvider.GOOGLE)
         notices.signInMethodChanged(userId, user.email, clock.instant(), linked = false)
         log.info("outside sign-in unlinked {} provider=google", userId)

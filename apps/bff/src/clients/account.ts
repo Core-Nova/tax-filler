@@ -7,6 +7,10 @@ export interface IdentityAccountClient {
   sessions(token: string): Promise<UpstreamResponse>;
   revokeSession(token: string, sessionId: string): Promise<UpstreamResponse>;
   signOutEverywhere(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/sessions/sign-out-others` (G17): ends every other session, answers the ids that ended. */
+  signOutOthers(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/reauthentication/password` (G17): the password again, so this session counts as signed in recently. */
+  reauthenticateWithPassword(token: string, password: string): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me` with the password typed again, or without one after a re-authentication with Google. */
   deleteAccount(token: string, password: string | undefined): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/reauthentication`: the one-use address of identity's confirmation page. */
@@ -37,6 +41,12 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
   signOutEverywhere(token: string) {
     return this.call(token, 'POST', '/v1/users/me/sessions/sign-out-everywhere');
+  }
+  signOutOthers(token: string) {
+    return this.call(token, 'POST', '/v1/users/me/sessions/sign-out-others');
+  }
+  reauthenticateWithPassword(token: string, password: string) {
+    return this.call(token, 'POST', '/v1/users/me/reauthentication/password', { password });
   }
   deleteAccount(token: string, password: string | undefined) {
     return this.call(token, 'DELETE', '/v1/users/me', password === undefined ? {} : { password });

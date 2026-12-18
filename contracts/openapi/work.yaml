@@ -2902,6 +2902,79 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/planner/week:
+    get:
+      tags:
+        - capacity
+      operationId: getPlannerWeek
+      summary: The planner's week (AF36)
+      description: "Behind the flag `firm.reports` (404 while it is off for the firm). Per member of the firm (as in
+        `GET /v1/capacity`) the capacity, absence and planned hours of the ISO `week` (required, 400
+        `validation_failed`) and the open jobs (by preparer) and tasks (by assignee) due that week; work nobody has is in
+        `unassigned`. Work of restricted clients the caller may not see is left out of the items. Read only."
+      x-permission: report.read
+      parameters:
+        - name: week
+          in: query
+          required: true
+          schema:
+            type: string
+            example: 2026-W51
+      responses:
+        "200":
+          description: The week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerWeek"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/planner/moves:
+    post:
+      tags:
+        - capacity
+      operationId: movePlannerWork
+      summary: Hands a job or task to another member (AF36)
+      description: "Behind the flag `firm.reports`. Sets the job's `preparerId` or the task's `assigneeId` through the
+        ordinary edit of the record, so its rules apply (the reviewer is never the preparer, 403
+        `reviewer_must_differ`; a preparer is fixed from review on, 400 `immutable`; a locked record is 409
+        `record_locked`; a client the caller may not write is 403) and the same history line and events follow
+        (`work.job.assigned.v1`, `work.job.planned.v1`). Only an active member of the firm can be given work (400
+        `validation_failed` on `memberId`, `not_member`)."
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerMoveInput"
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerMoveResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /v1/timer:
     get:
       tags:
@@ -5601,6 +5674,9 @@ components:
           readOnly: true
         fee:
           $ref: "#/components/schemas/Money"
+        # AF36: the engagement's money budget for the period (above zero, the currency of the period's year, 400 wrong_currency); the preparer and reviewer are told at 80 and 100 per cent of the priced billable time
+        budgetAmount:
+          $ref: "#/components/schemas/Money"
         billingHold:
           type: boolean
           readOnly: true
@@ -6334,6 +6410,116 @@ components:
           oneOf:
             - $ref: "#/components/schemas/HandBackSummary"
             - type: 'null'
+    PlannerItem:
+      type: object
+      required:
+        - kind
+        - id
+        - title
+        - status
+      properties:
+        kind:
+          type: string
+          enum:
+            - job
+            - task
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        clientId:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+        status:
+          type: string
+        hoursLeft:
+          type: string
+          description: A job's budget not yet spent, in hours with two places; left out for a task and a job without a budget
+          example: "6.50"
+    PlannerMember:
+      type: object
+      required:
+        - memberId
+        - capacityHours
+        - plannedHours
+        - absenceHours
+        - items
+      properties:
+        memberId:
+          type: string
+          description: Account id
+        capacityHours:
+          type: string
+          example: "40.00"
+        plannedHours:
+          type: string
+          example: "12.50"
+        absenceHours:
+          type: string
+          example: "0.00"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerItem"
+    PlannerWeek:
+      type: object
+      required:
+        - week
+        - members
+        - unassigned
+      properties:
+        week:
+          type: string
+          example: 2026-W51
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerMember"
+        unassigned:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerItem"
+    PlannerMoveInput:
+      type: object
+      required:
+        - kind
+        - id
+        - memberId
+      properties:
+        kind:
+          type: string
+          enum:
+            - job
+            - task
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+          description: Account id of an active member
+    PlannerMoveResult:
+      type: object
+      required:
+        - kind
+        - id
+        - memberId
+        - version
+      properties:
+        kind:
+          type: string
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        version:
+          type: integer
     CapacitySettings:
       type: object
       required:

@@ -2491,6 +2491,76 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/sessions/sign-out-others:
+    post:
+      tags: [account]
+      operationId: signOutAccountOtherSessions
+      summary: Sign out of every other device and stay signed in here (G17)
+      description: >-
+        Passed on from identity-service `POST /v1/users/me/sessions/sign-out-others`. The BFF sessions of the identity
+        sessions that ended are destroyed at once; this one stays. Answers how many ended. 409 `session_required` for a
+        sign-in without a session id.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '200':
+          description: Other devices signed out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ended]
+                properties:
+                  ended: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/reauthentication:
+    post:
+      tags: [account]
+      operationId: reauthenticateAccount
+      summary: Type the password again before changing sign-in methods (G17)
+      description: >-
+        Passed on from identity-service `POST /v1/users/me/reauthentication/password`; the password is never kept or
+        logged. This sign-in then counts as recent for 5 minutes: linking or unlinking Google (and second-factor changes)
+        answer 403 `reauthentication_required` without it. 403 `wrong_password`, 429 `too_many_attempts` (five wrong
+        passwords lock the account for 15 minutes), 409 `no_password` (an account without one confirms with Google).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Signed in recently until
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recentUntil]
+                properties:
+                  recentUntil: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/accountant/profile:
     get:
       tags: [account]
@@ -2716,7 +2786,8 @@ paths:
         address on identity-service's own pages; the app navigates the browser window there (a full navigation, not a
         fetch). The BFF returns it only when it points at the configured identity issuer origin
         and the path `/login/google/link`; anything else is 502 `upstream_error`. Errors keep identity's code:
-        403 `not_allowed_for_staff`, 409 `already_linked`, 404 while Google sign-in is off.
+        403 `not_allowed_for_staff`, 403 `reauthentication_required` (no sign-in or `POST /api/v1/account/reauthentication`
+        in the last 5 minutes, G17), 409 `already_linked`, 404 while Google sign-in is off.
         Identity sends the browser back to `/account/security?google=linked` or `?google=<reason>`.
       security:
         - sessionCookie: []
@@ -2740,7 +2811,8 @@ paths:
       summary: Unlink Google
       description: |
         Passed on from identity-service `DELETE /v1/users/me/sign-in-methods/google`. 404 `not_linked`;
-        409 `last_sign_in_method` while the account has no password (set one through the password reset first).
+        409 `last_sign_in_method` while the account has no password (set one through the password reset first); 403
+        `reauthentication_required` without a recent sign-in (G17).
       security:
         - sessionCookie: []
         - bearer: []

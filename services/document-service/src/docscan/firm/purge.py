@@ -2,7 +2,8 @@
 
 A firm file that has been in the bin for ``BIN_RETENTION_DAYS`` (30) is deleted for good (every
 version's bytes first, then the rows, so an interrupted run is repeated safely), unless a retention
-rule still holds it (``docscan.firmretention``): then it is not deleted but archived: out of the
+rule still holds it (``docscan.firmretention``: the kind's rule, or the entity's own period and
+legal hold, AF28): then it is not deleted but archived: out of the
 bin, back among the folders as ``archived`` and internal (never shared), where a member may delete
 it again once the rule lets go. Nothing here reads a file's content. Events and logs carry ids and
 the outcome only.
@@ -20,11 +21,12 @@ from docscan.api.bus import Bus
 from docscan.api.config import Settings
 from docscan.api.logs import ctx
 from docscan.api.storage import Storage
-from docscan.firmretention import RetentionRules
+from docscan.firmretention import RetentionRules, effective
 from docscan.flags import FIRM_BIN_PURGE, FlagClient
 
 from .model import ARCHIVED, Activity
 from .repository import FileRepository
+from .retention_repository import EntityRetentionRepository
 from .store_repository import StoreRepository
 
 log = logging.getLogger("docscan.firm.purge")
@@ -51,12 +53,12 @@ class BinPurge:
     def __init__(
         self,
         settings: Settings,
-        repos: tuple[FileRepository, StoreRepository],
+        repos: tuple[FileRepository, StoreRepository, EntityRetentionRepository],
         shared: tuple[Storage, FlagClient, Bus | None],
         retention: RetentionRules,
     ):
         self.s, self.retention = settings, retention
-        self.files, self.store = repos
+        self.files, self.store, self.entities = repos
         self.storage, self.flags, self.bus = shared
 
     def sweep(self, now: datetime | None = None) -> tuple[PurgeResult, list[dict[str, Any]]]:
@@ -102,7 +104,8 @@ class BinPurge:
 
     def _one(self, row: dict[str, Any], today: date) -> str | None:
         firm = str(row["firm_id"])
-        if self.retention.held(row["kind"], row["year"], today):
+        setting = self.entities.setting(firm, row["entity_id"])  # AF28: the entity's own period
+        if effective(self.retention, row["kind"], row["year"], setting).held(today):
             line = Activity(SYSTEM_ACTOR, "system", note="retention_hold")
             saved = self.files.update(
                 firm,

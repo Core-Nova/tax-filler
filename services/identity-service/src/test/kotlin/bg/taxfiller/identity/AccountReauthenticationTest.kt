@@ -312,4 +312,16 @@ class AccountReauthenticationTest : GoogleTestBase() {
     private companion object {
         const val SID = "session-1"
     }
+
+    @Test
+    fun `G17 a confirmation with Google also counts as a recent sign-in of the session that asked`() {
+        val (id, google) = googleOnly()
+        val sid = sessionOf(id, null)
+        mvc.post("/v1/users/me/mfa/enrol") { with(owner(id, sid)) }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("reauthentication_required") }
+        }
+        confirmWithGoogle(start(id, sid), google) shouldBe "${props.publicBaseUrl}/account/security?deletion=reauthenticated"
+        mvc.post("/v1/users/me/mfa/enrol") { with(owner(id, sid)) }.andExpect { status { isOk() } }
+    }
 }

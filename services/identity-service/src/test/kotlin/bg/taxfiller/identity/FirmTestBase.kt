@@ -43,7 +43,7 @@ abstract class FirmTestBase : IdentityTestBase() {
     protected fun enrolSecondFactor(id: UUID): String {
         val enrolment =
             mvc
-                .post("/v1/users/me/mfa/enrol") { with(self(id)) }
+                .post("/v1/users/me/mfa/enrol") { with(selfIn(id, sessionOf(id))) }
                 .andReturn()
                 .response.contentAsString
         val secret = json.readTree(enrolment)["secret"].asText()
@@ -70,6 +70,20 @@ abstract class FirmTestBase : IdentityTestBase() {
                 .claim("roles", roles.map { r -> r.name } + "TAX_USER")
                 .claim("amr", listOf("pwd", "otp", "mfa"))
                 .claim("azp", "taxfiller-bff")
+        }
+
+    /** [self] in the person's session [sid] (G17: a second-factor enrolment needs a recent sign-in of that session). */
+    protected fun selfIn(
+        id: UUID,
+        sid: String,
+    ): RequestPostProcessor =
+        jwt().jwt {
+            it
+                .subject(id.toString())
+                .claim("roles", listOf("TAX_USER"))
+                .claim("amr", listOf("pwd"))
+                .claim("azp", "taxfiller-bff")
+                .claim("sid", sid)
         }
 
     /** A firm member's token: active firm [firm], firm roles [roles], second factor used. */

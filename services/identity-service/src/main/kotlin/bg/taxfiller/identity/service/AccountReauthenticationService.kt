@@ -19,13 +19,15 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 /**
  * Proof of the person for deleting an account that has no password (ADR 0002 follow-up): the owner signs in again with
  * the Google account linked to it. The ticket is asked for with the owner's own token and bound to that token's session
  * (`sid`); the proof is recorded only when Google's `sub` is the linked one, lives [IdentityProperties.Google.reauthMinutes]
- * and is taken once, by a deletion from the same session. Logs carry ids only.
+ * and is taken once, by a deletion from the same session; it also counts as a recent sign-in of that session (G17).
+ * Logs carry ids only.
  */
 @Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
@@ -35,6 +37,7 @@ class AccountReauthenticationService(
     private val links: ExternalIdentityRepository,
     private val availability: ExternalSignInAvailability,
     private val props: IdentityProperties,
+    private val recent: RecentSignIn,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(AccountReauthenticationService::class.java)
@@ -89,12 +92,21 @@ class AccountReauthenticationService(
                 !pending.expiresAt.isAfter(now) -> ReauthOutcome.FAILED
                 links.accountOf(identity.provider, identity.subject) != pending.userId -> ReauthOutcome.OTHER_ACCOUNT
                 !identity.emailVerified -> ReauthOutcome.EMAIL_UNVERIFIED
-                !attempts.prove(pending.attemptId, pending.userId, now, now.plus(Duration.ofMinutes(props.google.reauthMinutes))) ->
-                    ReauthOutcome.FAILED
-                else -> ReauthOutcome.CONFIRMED
+                else -> prove(pending, now)
             }
         log.info("reauthentication {} {}", outcome.param, pending.userId)
         return outcome
+    }
+
+    /** Records the proof; the session it was asked from has now signed in recently too (G17). */
+    private fun prove(
+        pending: Reauthenticate,
+        now: Instant,
+    ): ReauthOutcome {
+        val until = now.plus(Duration.ofMinutes(props.google.reauthMinutes))
+        val sessionId = attempts.prove(pending.attemptId, pending.userId, now, until) ?: return ReauthOutcome.FAILED
+        recent.recordReauthentication(pending.userId, sessionId)
+        return ReauthOutcome.CONFIRMED
     }
 
     /** Takes the live proof of [userId] made from [sessionId], once. */

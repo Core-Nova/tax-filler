@@ -213,6 +213,19 @@ export class Api {
     return this.request('DELETE', `/api/v1/account/sessions/${encodeURIComponent(sessionId)}`);
   }
 
+  /** Ends every other session and keeps this one (G17); answers how many ended. */
+  signOutOtherSessions(): Promise<{ ended: number }> {
+    return this.request('POST', '/api/v1/account/sessions/sign-out-others');
+  }
+
+  /**
+   * The password typed again (G17): this sign-in then counts as recent for a few minutes, which linking or unlinking
+   * Google needs (else 403 `reauthentication_required`). 403 `wrong_password`, 429 `too_many_attempts`.
+   */
+  reauthenticate(password: string): Promise<{ recentUntil: string }> {
+    return this.request('POST', '/api/v1/account/reauthentication', { password });
+  }
+
   /** Ends every session, this one too; the cookie is gone afterwards. */
   signOutEverywhere(): Promise<void> {
     return this.request('POST', '/api/v1/account/sessions/sign-out-everywhere');

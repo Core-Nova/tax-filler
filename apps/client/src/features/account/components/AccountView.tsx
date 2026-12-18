@@ -18,7 +18,10 @@ export interface AccountViewProps {
     state: SessionsState;
     busy: string | null;
     error: string | undefined;
+    /** How many devices the last "sign out all others" ended (G17). */
+    othersEnded?: number | undefined;
     onSignOut: (id: string) => void;
+    onSignOutOthers: () => void;
     onSignOutAll: () => void;
     onRetry: () => void;
   };

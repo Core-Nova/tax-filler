@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from docscan.firm.bridges_controller import router as bridges_router
 from docscan.firm.config import FileAccessDeps, build_file_service
 from docscan.firm.controller import router as files_router
+from docscan.firm.erasure_controller import router as entity_retention_router
 from docscan.firm.export_controller import router as client_exports_router
 from docscan.firm.ingest_controller import router as ingest_router
 from docscan.firm.sort_controller import router as sort_router
@@ -120,6 +121,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app.include_router(statement_router)
     app.include_router(bridges_router)  # AF41 phase 2, flag firm.bookkeeping_bridges
     app.include_router(client_exports_router)  # AF28, flag firm.data_protection
+    app.include_router(entity_retention_router)  # AF28, flag firm.data_protection
     app.include_router(ingest_router)  # service calls (P06): /v1/internal/firm-files
 
     @app.middleware("http")

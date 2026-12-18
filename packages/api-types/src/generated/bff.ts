@@ -1686,6 +1686,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/sessions/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out of every other device and stay signed in here (G17)
+         * @description Passed on from identity-service `POST /v1/users/me/sessions/sign-out-others`. The BFF sessions of the identity sessions that ended are destroyed at once; this one stays. Answers how many ended. 409 `session_required` for a sign-in without a session id.
+         */
+        post: operations["signOutAccountOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/reauthentication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type the password again before changing sign-in methods (G17)
+         * @description Passed on from identity-service `POST /v1/users/me/reauthentication/password`; the password is never kept or logged. This sign-in then counts as recent for 5 minutes: linking or unlinking Google (and second-factor changes) answer 403 `reauthentication_required` without it. 403 `wrong_password`, 429 `too_many_attempts` (five wrong passwords lock the account for 15 minutes), 409 `no_password` (an account without one confirms with Google).
+         */
+        post: operations["reauthenticateAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accountant/profile": {
         parameters: {
             query?: never;
@@ -1842,14 +1882,16 @@ export interface paths {
          *     address on identity-service's own pages; the app navigates the browser window there (a full navigation, not a
          *     fetch). The BFF returns it only when it points at the configured identity issuer origin
          *     and the path `/login/google/link`; anything else is 502 `upstream_error`. Errors keep identity's code:
-         *     403 `not_allowed_for_staff`, 409 `already_linked`, 404 while Google sign-in is off.
+         *     403 `not_allowed_for_staff`, 403 `reauthentication_required` (no sign-in or `POST /api/v1/account/reauthentication`
+         *     in the last 5 minutes, G17), 409 `already_linked`, 404 while Google sign-in is off.
          *     Identity sends the browser back to `/account/security?google=linked` or `?google=<reason>`.
          */
         post: operations["startAccountGoogleLink"];
         /**
          * Unlink Google
          * @description Passed on from identity-service `DELETE /v1/users/me/sign-in-methods/google`. 404 `not_linked`;
-         *     409 `last_sign_in_method` while the account has no password (set one through the password reset first).
+         *     409 `last_sign_in_method` while the account has no password (set one through the password reset first); 403
+         *     `reauthentication_required` without a recent sign-in (G17).
          */
         delete: operations["unlinkAccountGoogle"];
         options?: never;
@@ -7361,6 +7403,80 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    signOutAccountOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Other devices signed out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ended: number;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    reauthenticateAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in recently until */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        recentUntil: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

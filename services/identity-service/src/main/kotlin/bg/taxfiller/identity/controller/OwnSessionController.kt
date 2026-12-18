@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.controller
 
+import bg.taxfiller.identity.dto.EndedSessionsDto
 import bg.taxfiller.identity.dto.SessionListDto
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.service.OwnSessionService
@@ -49,4 +50,11 @@ class OwnSessionController(
         service.revokeAll(mapper.self(jwt))
         return ResponseEntity.noContent().build()
     }
+
+    /** Ends every other session of the owner and keeps this one (G17); 409 `session_required` for a token without a session. */
+    @PostMapping("/sign-out-others")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun signOutOthers(
+        @AuthenticationPrincipal jwt: Jwt,
+    ): EndedSessionsDto = EndedSessionsDto(service.revokeOthers(mapper.self(jwt), jwt.getClaimAsString("sid")))
 }

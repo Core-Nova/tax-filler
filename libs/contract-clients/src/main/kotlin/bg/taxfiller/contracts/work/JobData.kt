@@ -26,6 +26,7 @@ data class JobData(
     val nraNumber: String? = null,
     val filedAt: Instant? = null,
     val fee: Money? = null,
+    val budgetAmount: Money? = null,
     val billingHold: Boolean? = null,
     val coveredFor: UUID? = null,
 )

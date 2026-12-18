@@ -84,21 +84,27 @@ class ReauthenticationRepository(
             .optional()
             .orElse(null)
 
-    /** Records the proof of a redeemed attempt; false when it is not redeemed, already proven or replaced. */
+    /**
+     * Records the proof of a redeemed attempt; the session it was asked from, or null when it is not redeemed, already proven
+     * or replaced.
+     */
     fun prove(
         attemptId: UUID,
         userId: UUID,
         now: Instant,
         until: Instant,
-    ): Boolean =
+    ): String? =
         jdbc
             .sql(
                 """
                 update account_reauthentication set proven_at = ?, proof_expires_at = ?
                  where id = ? and user_id = ? and ticket_used_at is not null and proven_at is null and used_at is null
+                returning session_id
                 """.trimIndent(),
             ).params(Timestamp.from(now), Timestamp.from(until), attemptId, userId)
-            .update() == 1
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
 
     /** Takes a live proof of [userId] for [purpose] made from [sessionId], once; false when there is none. */
     fun consumeProof(

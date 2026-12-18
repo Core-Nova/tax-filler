@@ -148,6 +148,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/planner/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The planner's week: planned hours against capacity per member, with their jobs and tasks (AF36)
+         * @description work-service's `GET /v1/planner/week` (flag `firm.reports`, 404 while off), passed on with the caller's token. Work of restricted clients the caller may not see is left out of the items. Not the same route as `/api/firm/v1/planner`, insights-service's read model of due dates.
+         */
+        get: operations["firmPlannerWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/planner/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hands a job or task to another active member (AF36)
+         * @description work-service's `POST /v1/planner/moves` (flag `firm.reports`): the ordinary edit of the job's preparer or the task's assignee, so the rules of the record, its history line and its events apply. Only a partner (`firm.manage`).
+         */
+        post: operations["firmPlannerMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/job-templates/generate": {
         parameters: {
             query?: never;
@@ -1545,6 +1585,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/clients/{id}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The entities of a client group with their retention settings (AF28)
+         * @description document-service's settings (it decides the flag `firm.data_protection` and `client.offboard`: 404 off, 403 not
+         *     a partner) joined with the client's entities from practice (first 100, the caller's token). An entity without a
+         *     setting has `setting: null` (its files follow the per-kind rules); a setting of an entity practice no longer
+         *     lists is kept with `name: null`. Practice not answering is `partial: [practice]`.
+         */
+        get: operations["firmClientRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/clients/{id}/entities/{entityId}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the firm's own retention period and legal hold of one entity (AF28)
+         * @description Passed to document-service (`PUT /v1/entity-retention/{entityId}` with the client id), which decides and keeps
+         *     it: `keepYears` replaces the per-kind rules for the entity's files, counted from the end of the later of the
+         *     file's year and the year of `closedOn`; `legalHold` keeps every file. `If-Match` is passed on (stale: 409
+         *     `record_changed`).
+         */
+        put: operations["firmPutEntityRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/clients/{id}/entities/{entityId}/erasures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The deletion runs of one entity, newest first (AF28) */
+        get: operations["firmEntityErasures"];
+        put?: never;
+        /**
+         * Dry run or delete the files of one entity whose retention has ended (AF28)
+         * @description Always asks document-service for the dry run first (it decides: 404 off, 403 not a partner), then reads the
+         *     entity's jobs and tasks from work (first 100 each, the caller's token). `dryRun` (default true): the plan with
+         *     `openWork` and `open_work` added to `blockers`; work not answering is `partial: [work]`. `dryRun: false`: 409
+         *     `open_work` (with `openWork`) while anything is open, 503 `work_unavailable` when work does not answer,
+         *     otherwise document-service's run (201, or its 409 `legal_hold`, `open_files`, `nothing_due`).
+         */
+        post: operations["firmEntityErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/hand-back": {
         parameters: {
             query?: never;
@@ -2611,6 +2722,104 @@ export interface components {
             portalAccess: components["schemas"]["OffboardingItem"][];
             partial: ("practice" | "work")[];
         };
+        /** @description The firm's retention setting of one entity (AF28), as document-service's `EntityRetention`. */
+        EntityRetentionSetting: {
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date */
+            closedOn?: string | null;
+            keepYears: number | null;
+            legalHold: boolean;
+            version: number;
+            updatedBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        EntityRetentionPut: {
+            /** Format: date */
+            closedOn?: string | null;
+            keepYears?: number | null;
+            /** @default false */
+            legalHold: boolean;
+        };
+        ClientRetention: {
+            /** Format: uuid */
+            clientId: string;
+            entities: {
+                /** Format: uuid */
+                entityId: string;
+                name: string | null;
+                /** @description active, dormant or closed (practice) */
+                status: string | null;
+                setting: null | components["schemas"]["EntityRetentionSetting"];
+            }[];
+            partial: "practice"[];
+        };
+        EntityErasureRequest: {
+            /** @default true */
+            dryRun: boolean;
+        };
+        /** @description document-service's dry run with the entity's open work (AF28) */
+        EntityErasurePlan: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date */
+            today: string;
+            blockers: ("legal_hold" | "open_files" | "open_work")[];
+            openFiles: number;
+            due: {
+                files: number;
+                versions: number;
+                statements: number;
+                bytes: number;
+            };
+            kept: {
+                files: number;
+                /** Format: date */
+                until: string | null;
+            };
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                kind: string | null;
+                year: number;
+                status: string;
+                binned: boolean;
+                /** Format: date */
+                keepUntil: string | null;
+                /** @enum {string} */
+                rule: "kind" | "entity";
+            }[];
+            truncated: boolean;
+            openWork: components["schemas"]["OffboardingItem"][];
+            partial: "work"[];
+        };
+        /** @description One deletion run (AF28). Ids, a time and counts only. */
+        EntityErasure: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            actorId: string;
+            /** Format: date-time */
+            at: string;
+            files: number;
+            versions: number;
+            statements: number;
+            bytes: number;
+            kept: number;
+            failed: number;
+        };
+        EntityErasureList: {
+            items: components["schemas"]["EntityErasure"][];
+        };
         AccessLogPage: {
             items: components["schemas"]["AccessLogEntry"][];
             nextCursor: string | null;
@@ -3089,6 +3298,50 @@ export interface components {
                 memberId: string;
                 weeklyHours: string;
             }[];
+        };
+        FirmPlannerItem: {
+            /** @enum {string} */
+            kind: "job" | "task";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: date */
+            due?: string;
+            status: string;
+            /** @description Unspent budget of a job in hours; left out for a task or a job without one */
+            hoursLeft?: string;
+        };
+        FirmPlannerMember: {
+            memberId: string;
+            capacityHours: string;
+            plannedHours: string;
+            absenceHours: string;
+            items: components["schemas"]["FirmPlannerItem"][];
+        };
+        FirmPlannerWeek: {
+            /** @example 2026-W51 */
+            week: string;
+            members: components["schemas"]["FirmPlannerMember"][];
+            unassigned: components["schemas"]["FirmPlannerItem"][];
+        };
+        FirmPlannerMove: {
+            /** @enum {string} */
+            kind: "job" | "task";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            memberId: string;
+        };
+        FirmPlannerMoveResult: {
+            /** @enum {string} */
+            kind: "job" | "task";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            memberId: string;
+            version: number;
         };
         FirmRecurringGenerateResult: {
             /** Format: date */
@@ -3722,6 +3975,63 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmPlannerWeek: {
+        parameters: {
+            query: {
+                week: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPlannerWeek"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmPlannerMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmPlannerMove"];
+            };
+        };
+        responses: {
+            /** @description Moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPlannerMoveResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -6900,6 +7210,150 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entities and their settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRetention"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmPutEntityRetention: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The setting `version` last read, quoted */
+                "If-Match"?: string;
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                entityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityRetentionPut"];
+            };
+        };
+        responses: {
+            /** @description The setting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityRetentionSetting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmEntityErasures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+                entityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityErasureList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmEntityErasure: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                entityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EntityErasureRequest"];
+            };
+        };
+        responses: {
+            /** @description The dry run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityErasurePlan"];
+                };
+            };
+            /** @description The run */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityErasure"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

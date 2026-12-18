@@ -100,7 +100,8 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - Public OIDC: `/auth/authorize`, `/auth/token`, `/auth/userinfo`, `/.well-known/*`
 - `POST /v1/users`, `GET /v1/users/me`, `DELETE /v1/users/me`
 - `POST /v1/password-reset/requests`, `POST /v1/password-reset/confirm`: public, password reset (D12)
-- `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere` — own sessions (D11)
+- `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere` — own sessions (D11);
+  `POST /v1/users/me/sessions/sign-out-others`, `POST /v1/users/me/reauthentication/password` — G17, "Recent sign-in" below
 - Account tier (AC02, section "Account tiers" below): `GET /v1/users/me/tier`, `POST /v1/users/me/tier/upgrade|downgrade`
 - Accountant verification (N01, section "Accountant profile and verification" below): `GET|POST /v1/users/me/accountant-profile`,
   `GET /v1/admin/accountants`, `POST /v1/admin/accountants/{userId}/approve|reject|suspend`
@@ -696,6 +697,16 @@ the grace window covers the replay.
   is kept and the newest token keeps working. After the window the whole session is revoked as above. A thief who replays within
   the window is refused too, but is not detected; the window is the price of tolerating races, so keep it short. The BFF still
   should single-flight its refreshes.
+- **Recent sign-in (G17)** (`RecentSignIn` / `RecentSignInService`, column `authorization_session.authenticated_at`, V24).
+  Starting a Google link, unlinking Google, starting a second-factor enrolment and replacing the recovery codes need a sign-in
+  or re-authentication in the token's own session (`sid`, matched to `sub` in SQL) within `taxfiller.identity.sessions.recent-sign-in`
+  (5 minutes), else 403 `reauthentication_required`. The time is identity's, never the client's: `AuthorizationResponseRecorder`
+  writes the browser's sign-in time (`BrowserSignIn.signedInAt`, so a code handed out later by single sign-on is not a fresh
+  sign-in) when it hands out the code; `POST /v1/users/me/reauthentication/password` (password typed again; wrong ones count
+  like failed sign-ins, five lock 15 minutes) and a confirmed Google re-authentication move it on. Unknown (null, sessions from
+  before V24) is never recent. `POST /v1/users/me/sessions/sign-out-others` ends every session but the token's own and answers
+  the ids that ended (the BFF ends its sessions of them); a token without `sid` is 409 `session_required`, a foreign `sid` ends
+  nothing. Tests `RecentSignInTest`, `AccountReauthenticationTest` (G17 case).
 - **Own sessions (D11)** `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere`
   (`OwnSessionController` → `OwnSessionService` → `UserSessions`, the same code as the admin endpoints). Owner in person: a token
   with `act` gets 403 `owner_in_person_required` (as the second-factor endpoints do), and a session id of another account is

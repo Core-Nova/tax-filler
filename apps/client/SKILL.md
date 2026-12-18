@@ -112,8 +112,14 @@ every second, and every control is a button (Tab, Enter, Space). Manual entries,
 The Reports screen has three more reports (`hours-billed`, `revenue-by-client`, `profitability`), a "Download CSV" button
 (`useReportExport`: same filters as the screen; `Api.downloadFile` keeps the byte order mark, `saveTextFile` takes the mime type) and,
 for `firm.manage`, the weekly hours section (`CapacitySettings`: the firm's hours and each member's, shown only when
-`GET /capacity/settings` answers, so it is absent while `firm.reports` is off). Not built: a planner screen to reassign a job (the BFF
-bulk `assign` of jobs exists) and a budget per engagement in the UI. Tests `firmCapacityReports.test.tsx`.
+`GET /capacity/settings` answers, so it is absent while `firm.reports` is off).
+**Planner and fee values (AF36 rest).** `PlannerCard` on the Reports screen (`usePlannerWeek`, model `plannerWeek.ts`, types `api/plannerTypes.ts`): one ISO
+week at a time (previous and next), each member's planned hours against capacity in per cent with "over capacity" flagged, their jobs and tasks
+due that week and the work nobody has; for `firm.manage` every item has "Hand to <name>" buttons (`FirmApi.movePlannerWork`; a refusal such as
+reviewer equals preparer or a locked job is said, the record rules are the server's). Absent while `firm.reports` is off (404). The job's
+`budgetAmount` is a money field of the job form (same editor as the fee). The profitability report shows the fee columns
+(`billableValue`, `billedValue`, `wipFees`, `unratedHours`, and for partners `cost`, `margin`) only when the service sends them (`Column.optional`).
+Copy `i18n/firmPlannerMessages.ts`. Tests `firmCapacityReports.test.tsx`, `firmPlanner.test.tsx`.
 
 ## Recurring work (AF08)
 
@@ -717,6 +723,15 @@ access, former), makes the hand-over package or a plain export, downloads a read
 the client is leaving. 404 says the feature is off, 403 that it is for partners. The access log reads the client filter
 from the service (`clientId`), from the route or an entry's "Only this client", and clears back to all. Copy:
 `i18n/dataProtectionMessages.ts`. Tests: `firmDataProtection.test.tsx`.
+
+Retention and deletion per entity (`EntityRetentionSection` on the offboarding screen, rules in
+`model/entityRetention.ts`, calls `clientRetention`, `setEntityRetention`, `entityErasurePlan`, `eraseEntity` in
+`firmApi.ts`): each entity of the client with how it is kept (the kind periods, or N years after its closure or after
+each file's year) and its legal hold; "Change the period" edits the closure date, the years and the hold (checked before
+sending, `If-Match` with the setting's version); "What would be deleted" shows the dry run (count and size, kept files
+and until when, the first files, what blocks it: legal hold, files to sort, open work, work not answering); the delete
+button appears only when something is due and nothing blocks it and needs a second press. Hidden on 404 or 403. Tests:
+`entityRetention.test.tsx`.
 
 ## Client booking link (AF17)
 

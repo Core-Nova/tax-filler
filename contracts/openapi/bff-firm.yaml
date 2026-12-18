@@ -234,6 +234,55 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/planner/week:
+    get:
+      tags: [firm-records]
+      operationId: firmPlannerWeek
+      summary: 'The planner''s week: planned hours against capacity per member, with their jobs and tasks (AF36)'
+      description: >-
+        work-service's `GET /v1/planner/week` (flag `firm.reports`, 404 while off), passed on with the caller's token.
+        Work of restricted clients the caller may not see is left out of the items. Not the same route as
+        `/api/firm/v1/planner`, insights-service's read model of due dates.
+      x-permission: report.read
+      parameters:
+        - { name: week, in: query, required: true, schema: { type: string, example: 2026-W51 } }
+      responses:
+        '200':
+          description: The week
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPlannerWeek' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/planner/moves:
+    post:
+      tags: [firm-records]
+      operationId: firmPlannerMove
+      summary: 'Hands a job or task to another active member (AF36)'
+      description: >-
+        work-service's `POST /v1/planner/moves` (flag `firm.reports`): the ordinary edit of the job's preparer or the
+        task's assignee, so the rules of the record, its history line and its events apply. Only a partner (`firm.manage`).
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmPlannerMove' }
+      responses:
+        '200':
+          description: Moved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPlannerMoveResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/job-templates/generate:
     post:
       tags: [firm-records]
@@ -2532,6 +2581,124 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/retention:
+    get:
+      tags: [firm-screens]
+      operationId: firmClientRetention
+      summary: 'The entities of a client group with their retention settings (AF28)'
+      description: |
+        document-service's settings (it decides the flag `firm.data_protection` and `client.offboard`: 404 off, 403 not
+        a partner) joined with the client's entities from practice (first 100, the caller's token). An entity without a
+        setting has `setting: null` (its files follow the per-kind rules); a setting of an entity practice no longer
+        lists is kept with `name: null`. Practice not answering is `partial: [practice]`.
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides first; practice decides its own read'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The entities and their settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientRetention' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/entities/{entityId}/retention:
+    put:
+      tags: [firm-screens]
+      operationId: firmPutEntityRetention
+      summary: 'Set the firm''s own retention period and legal hold of one entity (AF28)'
+      description: |
+        Passed to document-service (`PUT /v1/entity-retention/{entityId}` with the client id), which decides and keeps
+        it: `keepYears` replaces the per-kind rules for the entity's files, counted from the end of the later of the
+        file's year and the year of `closedOn`; `legalHold` keeps every file. `If-Match` is passed on (stale: 409
+        `record_changed`).
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: entityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: false, description: 'The setting `version` last read, quoted', schema: { type: string } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityRetentionPut' }
+      responses:
+        '200':
+          description: The setting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityRetentionSetting' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/entities/{entityId}/erasures:
+    post:
+      tags: [firm-screens]
+      operationId: firmEntityErasure
+      summary: 'Dry run or delete the files of one entity whose retention has ended (AF28)'
+      description: |
+        Always asks document-service for the dry run first (it decides: 404 off, 403 not a partner), then reads the
+        entity's jobs and tasks from work (first 100 each, the caller's token). `dryRun` (default true): the plan with
+        `openWork` and `open_work` added to `blockers`; work not answering is `partial: [work]`. `dryRun: false`: 409
+        `open_work` (with `openWork`) while anything is open, 503 `work_unavailable` when work does not answer,
+        otherwise document-service's run (201, or its 409 `legal_hold`, `open_files`, `nothing_due`).
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides first; work decides its own reads'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: entityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityErasureRequest' }
+      responses:
+        '200':
+          description: The dry run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityErasurePlan' }
+        '201':
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityErasure' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      tags: [firm-screens]
+      operationId: firmEntityErasures
+      summary: 'The deletion runs of one entity, newest first (AF28)'
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: entityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The runs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityErasureList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/hand-back:
     get:
       tags: [firm-records]
@@ -4056,6 +4223,116 @@ components:
           type: array
           items: { $ref: '#/components/schemas/OffboardingItem' }
         partial: { type: array, items: { type: string, enum: [practice, work] } }
+    EntityRetentionSetting:
+      type: object
+      description: The firm's retention setting of one entity (AF28), as document-service's `EntityRetention`.
+      required: [entityId, keepYears, legalHold, version]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        closedOn: { type: [string, 'null'], format: date }
+        keepYears: { type: [integer, 'null'] }
+        legalHold: { type: boolean }
+        version: { type: integer }
+        updatedBy: { type: string }
+        updatedAt: { type: string, format: date-time }
+    EntityRetentionPut:
+      type: object
+      additionalProperties: false
+      properties:
+        closedOn: { type: [string, 'null'], format: date }
+        keepYears: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        legalHold: { type: boolean, default: false }
+    ClientRetention:
+      type: object
+      required: [clientId, entities, partial]
+      properties:
+        clientId: { type: string, format: uuid }
+        entities:
+          type: array
+          items:
+            type: object
+            required: [entityId, name, status, setting]
+            properties:
+              entityId: { type: string, format: uuid }
+              name: { type: [string, 'null'] }
+              status: { type: [string, 'null'], description: 'active, dormant or closed (practice)' }
+              setting:
+                oneOf:
+                  - type: 'null'
+                  - $ref: '#/components/schemas/EntityRetentionSetting'
+        partial: { type: array, items: { type: string, enum: [practice] } }
+    EntityErasureRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        dryRun: { type: boolean, default: true }
+    EntityErasurePlan:
+      type: object
+      description: document-service's dry run with the entity's open work (AF28)
+      required: [clientId, entityId, today, blockers, openFiles, due, kept, items, truncated, openWork, partial]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        today: { type: string, format: date }
+        blockers: { type: array, items: { type: string, enum: [legal_hold, open_files, open_work] } }
+        openFiles: { type: integer }
+        due:
+          type: object
+          required: [files, versions, statements, bytes]
+          properties:
+            files: { type: integer }
+            versions: { type: integer }
+            statements: { type: integer }
+            bytes: { type: integer }
+        kept:
+          type: object
+          required: [files, until]
+          properties:
+            files: { type: integer }
+            until: { type: [string, 'null'], format: date }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name, kind, year, status, binned, keepUntil, rule]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              kind: { type: [string, 'null'] }
+              year: { type: integer }
+              status: { type: string }
+              binned: { type: boolean }
+              keepUntil: { type: [string, 'null'], format: date }
+              rule: { type: string, enum: [kind, entity] }
+        truncated: { type: boolean }
+        openWork:
+          type: array
+          items: { $ref: '#/components/schemas/OffboardingItem' }
+        partial: { type: array, items: { type: string, enum: [work] } }
+    EntityErasure:
+      type: object
+      description: One deletion run (AF28). Ids, a time and counts only.
+      required: [id, clientId, entityId, actorId, at, files, versions, statements, bytes, kept, failed]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        actorId: { type: string }
+        at: { type: string, format: date-time }
+        files: { type: integer }
+        versions: { type: integer }
+        statements: { type: integer }
+        bytes: { type: integer }
+        kept: { type: integer }
+        failed: { type: integer }
+    EntityErasureList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EntityErasure' }
     AccessLogPage:
       type: object
       required: [items, nextCursor]
@@ -4537,6 +4814,55 @@ components:
             properties:
               memberId: { type: string, format: uuid }
               weeklyHours: { type: string, pattern: '^[0-9]{1,2}\.[0-9]{2}$' }
+    FirmPlannerItem:
+      type: object
+      required: [kind, id, title, status]
+      properties:
+        kind: { type: string, enum: [job, task] }
+        id: { type: string, format: uuid }
+        title: { type: string }
+        clientId: { type: string, format: uuid }
+        due: { type: string, format: date }
+        status: { type: string }
+        hoursLeft: { type: string, pattern: '^[0-9]+\.[0-9]{2}$', description: 'Unspent budget of a job in hours; left out for a task or a job without one' }
+    FirmPlannerMember:
+      type: object
+      required: [memberId, capacityHours, plannedHours, absenceHours, items]
+      properties:
+        memberId: { type: string }
+        capacityHours: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        plannedHours: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        absenceHours: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPlannerItem' }
+    FirmPlannerWeek:
+      type: object
+      required: [week, members, unassigned]
+      properties:
+        week: { type: string, example: 2026-W51 }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPlannerMember' }
+        unassigned:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPlannerItem' }
+    FirmPlannerMove:
+      type: object
+      additionalProperties: false
+      required: [kind, id, memberId]
+      properties:
+        kind: { type: string, enum: [job, task] }
+        id: { type: string, format: uuid }
+        memberId: { type: string, format: uuid }
+    FirmPlannerMoveResult:
+      type: object
+      required: [kind, id, memberId, version]
+      properties:
+        kind: { type: string, enum: [job, task] }
+        id: { type: string, format: uuid }
+        memberId: { type: string, format: uuid }
+        version: { type: integer }
     FirmRecurringGenerateResult:
       type: object
       required: [asOf, created, existing, templates, missingRules]

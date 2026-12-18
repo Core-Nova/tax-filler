@@ -25,6 +25,7 @@ import { firmRecordsMessages } from './firmRecordsMessages';
 import { bookingMessages } from './bookingMessages';
 import { dataProtectionMessages } from './dataProtectionMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
+import { firmPlannerMessages } from './firmPlannerMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { firmInboxMessages } from './firmInboxMessages';
 import { firmMailMessages } from './firmMailMessages';
@@ -289,6 +290,7 @@ export const messages = {
     ...recordMessages.bg,
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
+    ...firmPlannerMessages.bg,
     ...firmCalendarMessages.bg,
     ...bookingMessages.bg,
     ...dataProtectionMessages.bg,
@@ -555,6 +557,7 @@ export const messages = {
     ...recordMessages.en,
     ...firmMessages.en,
     ...firmWorkMessages.en,
+    ...firmPlannerMessages.en,
     ...firmCalendarMessages.en,
     ...bookingMessages.en,
     ...dataProtectionMessages.en,

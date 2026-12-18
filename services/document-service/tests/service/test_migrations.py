@@ -85,13 +85,21 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
             (schema,),
         ).fetchone()
     assert nullable[0] == "YES"
-    assert _version(conninfo, schema) == ["0010"]
+    # AF28 (0011): retention per entity, its erasure runs and the mark on an erased file
+    assert {"erased_at", "erasure_id"} <= _columns(conninfo, schema, "firm_file")
+    assert {"entity_id", "closed_on", "keep_years", "legal_hold", "version"} <= _columns(
+        conninfo, schema, "entity_retention"
+    )
+    assert {"actor_id", "files", "versions", "bytes", "kept", "failed"} <= _columns(
+        conninfo, schema, "entity_erasure"
+    )
+    assert _version(conninfo, schema) == ["0011"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0010"]
+    assert _version(conninfo, schema) == ["0011"]
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -105,7 +113,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0010"]
+    assert _version(conninfo, schema) == ["0011"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(f'select count(*) from "{schema}".document').fetchone()[0] == 1
         assert c.execute(f'select count(*) from "{schema}".schema_migrations').fetchone()[0] == 2

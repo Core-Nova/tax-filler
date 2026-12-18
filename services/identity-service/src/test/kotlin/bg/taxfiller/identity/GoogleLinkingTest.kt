@@ -18,7 +18,14 @@ import java.util.UUID
 class GoogleLinkingTest : GoogleTestBase() {
     @Autowired lateinit var notices: CapturingSecurityNotifier
 
-    private fun owner(id: UUID) = jwt().jwt { it.subject(id.toString()).claim("roles", listOf("TAX_USER")) }
+    /** The owner's token in a session they signed in to just now (G17: link and unlink need a recent sign-in). */
+    private fun owner(id: UUID) =
+        jwt().jwt {
+            it
+                .subject(id.toString())
+                .claim("roles", listOf("TAX_USER"))
+                .claim("sid", sessionOf(id))
+        }
 
     private fun delegate(id: UUID) =
         jwt().jwt {

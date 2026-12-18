@@ -128,7 +128,7 @@ class StoreRepository:
             c.execute("select set_config('app.sweep', 'bin', true)")
             rows = c.execute(
                 "select distinct firm_id from firm_file where deleted_at is not null "
-                "and deleted_at < %s order by firm_id",
+                "and erased_at is null and deleted_at < %s order by firm_id",
                 (cutoff,),
             ).fetchall()
         return [str(r["firm_id"]) for r in rows]
@@ -137,7 +137,7 @@ class StoreRepository:
         with self.fdb.bound(firm_id) as c:
             return c.execute(
                 "select * from firm_file where firm_id = %s and deleted_at is not null "
-                "and deleted_at < %s order by deleted_at, id limit %s",
+                "and erased_at is null and deleted_at < %s order by deleted_at, id limit %s",
                 (firm_id, cutoff, limit),
             ).fetchall()
 

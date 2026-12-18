@@ -38,7 +38,7 @@ data class JobDependants(
 /**
  * Jobs: of a client group the caller may write (`job.write`, a hidden restricted client is 400 `not_found` on
  * `clientId`); client and entity never change; the reviewer is never the preparer (403 `reviewer_must_differ`), who
- * cannot change from review on (400 `immutable`) until the job is sent back; a fee is in the currency of the period's
+ * cannot change from review on (400 `immutable`) until the job is sent back; a fee and a money budget (`budgetAmount`, above zero) are in the currency of the period's
  * year (`wrong_currency`); one job per engagement and period (409 `duplicate`).
  * `toreview` may name the reviewer and makes the sender the preparer when none is named, `sendback` keeps its comment
  * as the history line's note, `file` stores the NRA entry number and time. A new job gets an empty checklist. A move to
@@ -70,7 +70,9 @@ class JobRules(
             throw ForbiddenException(WorkDenyReasons.REVIEWER_MUST_DIFFER)
         }
         AuthorRules.requireSame(draft, JobKind.PREPARER_ID, setOf(JobKind.WAITING, JobKind.IN_PROGRESS))
-        requireFeeCurrency(data)
+        requireFeeCurrency(data, FEE)
+        requireFeeCurrency(data, BUDGET_AMOUNT)
+        requirePositiveBudget(data)
         requireOnePerEngagement(draft)
         if (draft.before == null && dependants.holds.held(draft.caller.firmId, clientId)) data.put(JobKind.BILLING_HOLD, true)
         return data
@@ -127,8 +129,21 @@ class JobRules(
                 store.reader.withField(table, record.firmId, JOB_ID, record.id.toString()).isNotEmpty()
             }?.value
 
-    private fun requireFeeCurrency(data: ObjectNode) {
-        val fee = data.path(FEE)
+    private fun requirePositiveBudget(data: ObjectNode) {
+        val amount =
+            data
+                .path(BUDGET_AMOUNT)
+                .path("amount")
+                .asText("")
+                .toBigDecimalOrNull() ?: return
+        if (amount.signum() <= 0) throw ValidationFailedException("$BUDGET_AMOUNT.amount", "invalid")
+    }
+
+    private fun requireFeeCurrency(
+        data: ObjectNode,
+        field: String,
+    ) {
+        val fee = data.path(field)
         val year =
             data
                 .path(PERIOD)
@@ -137,7 +152,7 @@ class JobRules(
                 .toIntOrNull()
         if (!fee.isObject || year == null) return
         if (fee.path(CURRENCY).asText() != currencies.currencyOf(year)) {
-            throw ValidationFailedException("$FEE.$CURRENCY", "wrong_currency")
+            throw ValidationFailedException("$field.$CURRENCY", "wrong_currency")
         }
     }
 
@@ -234,6 +249,7 @@ class JobRules(
         const val DUE = "due"
         const val BUDGET_HOURS = "budgetHours"
         const val FEE = "fee"
+        const val BUDGET_AMOUNT = "budgetAmount"
         const val CURRENCY = "currency"
         const val INPUT = "input"
         const val YEAR_DIGITS = 4

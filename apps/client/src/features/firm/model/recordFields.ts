@@ -17,6 +17,11 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
       readOnly: true,
     },
     { key: 'fee', label: label('Такса', 'Fee'), kind: 'money' },
+    {
+      key: 'budgetAmount',
+      label: label('Бюджет (сума)', 'Budget (amount)'),
+      kind: 'money',
+    },
   ],
   clients: [
     { key: 'name', label: label('Име', 'Name'), kind: 'text' },

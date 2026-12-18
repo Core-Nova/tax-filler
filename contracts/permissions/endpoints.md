@@ -32,6 +32,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/planner/week` | `report.read` | not compared |
+| POST | `/api/firm/v1/planner/moves` | `firm.manage` | not compared |
 | POST | `/api/firm/v1/job-templates/generate` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/booking/settings` | `job.read` | not compared |
 | PUT | `/api/firm/v1/booking/settings` | `firm.manage` | not compared |
@@ -129,6 +131,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/clients/{id}/exports` | `client.offboard`; document-service decides (`client.offboard` on the client group); each service decides its own reads | not compared |
 | POST | `/api/firm/v1/client-exports/{id}/link` | `client.offboard`; document-service decides on the export's client group | not compared |
 | GET | `/api/firm/v1/clients/{id}/offboarding` | `client.offboard`; document-service decides first; practice and work decide their own reads | not compared |
+| GET | `/api/firm/v1/clients/{id}/retention` | `client.offboard`; document-service decides first; practice decides its own read | not compared |
+| PUT | `/api/firm/v1/clients/{id}/entities/{entityId}/retention` | `client.offboard`; document-service decides | not compared |
+| GET | `/api/firm/v1/clients/{id}/entities/{entityId}/erasures` | `client.offboard`; document-service decides | not compared |
+| POST | `/api/firm/v1/clients/{id}/entities/{entityId}/erasures` | `client.offboard`; document-service decides first; work decides its own reads | not compared |
 | GET | `/api/firm/v1/hand-back` | `firm.read`; each service decides and answers only for the caller (`job.read`, `mail.read`) | not compared |
 | GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{country}/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
 | POST | `/api/firm/v1/proposals/{id}/send` | `firm.read`; practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`). | not compared |
@@ -259,6 +265,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/account/sessions` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/account/sessions/{id}` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/sessions/sign-out-others` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/reauthentication` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/me/tier` | `account.manage` (in person) | not compared |
@@ -482,6 +490,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/v1/client-exports/{exportId}/parts/{part}` | `client.offboard` | not compared |
 | POST | `/v1/client-exports/{exportId}/build` | `client.offboard` | not compared |
 | POST | `/v1/client-exports/{exportId}/link` | `client.offboard` | not compared |
+| GET | `/v1/entity-retention` | `client.offboard` | not compared |
+| PUT | `/v1/entity-retention/{entityId}` | `client.offboard` | not compared |
+| GET | `/v1/entity-retention/{entityId}/erasures` | `client.offboard` | not compared |
+| POST | `/v1/entity-retention/{entityId}/erasures` | `client.offboard` | not compared |
 | POST | `/v1/files/{fileId}/restore` | `job.write` | not compared |
 | GET | `/v1/files/{fileId}/versions` | `client.read`; Members only: a portal contact gets 404. | not compared |
 | POST | `/v1/files/{fileId}/versions` | `job.write` | not compared |
@@ -552,6 +564,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/users/me` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/users/me` | `account.delete` (in person) | @Requires |
 | POST | `/v1/users/me/reauthentication` | `account.delete` (in person) | @Requires |
+| POST | `/v1/users/me/reauthentication/password` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
@@ -562,6 +575,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/users/me/sessions` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/users/me/sessions/{sessionId}` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/sessions/sign-out-everywhere` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/sessions/sign-out-others` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/sign-in-methods` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
@@ -938,6 +952,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/capacity/settings` | `report.read` | @Requires |
 | PUT | `/v1/capacity/settings/default` | `firm.manage` | @Requires |
 | PUT | `/v1/capacity/settings/members/{memberId}` | `firm.manage` | @Requires |
+| GET | `/v1/planner/week` | `report.read` | @Requires |
+| POST | `/v1/planner/moves` | `firm.manage` | @Requires |
 | GET | `/v1/timer` | `time.submit` | @Requires |
 | DELETE | `/v1/timer` | `time.submit` | @Requires |
 | POST | `/v1/timer/start` | `time.submit` | @Requires |

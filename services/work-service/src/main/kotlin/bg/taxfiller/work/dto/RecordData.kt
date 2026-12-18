@@ -57,6 +57,8 @@ data class JobData(
     @field:Size(max = 60) val nraNumber: String? = null,
     val filedAt: Instant? = null,
     @field:Valid val fee: MoneyData? = null,
+    /** AF36: the engagement's money budget for the period, in the currency of the period's year; alerts at 80 and 100 per cent of priced time. */
+    @field:Valid val budgetAmount: MoneyData? = null,
     val billingHold: Boolean? = null,
     val coveredFor: UUID? = null,
 )

@@ -276,9 +276,22 @@ change emits `work.capacity.changed.v1` (ids and hours). `GET /v1/capacity` take
 engagement and period); when `spentHours` grows past 80 and 100 per cent of it, `BudgetAlerts` tells the preparer and reviewer once per
 job and percent (`budget_alert`, V9, `on conflict do nothing`; a jump past both sends the 100 per cent one), through the
 catalogue keys `work.budget.warning` and `work.budget.exceeded` (refs `jobId` and `percent`, never hours or names).
-The threshold list is `taxfiller.work.budget.alert-percents`. Not built: a budget in money, WIP in fees. Moving a
-job to another person is the existing bulk `assign` of jobs (AF04 rules). Tests `CapacitySettingsTest`,
+The threshold list is `taxfiller.work.budget.alert-percents`. Tests `CapacitySettingsTest`,
 `CapacitySettingsFlagOffTest`, `BudgetAlertTest`.
+
+**Money budget (AF36 rest).** A job's `budgetAmount` (`Money`: decimal string and currency, above zero, the currency of the period's year like the fee, 400
+`wrong_currency`) is the engagement's budget in money for the period. With `firm.time_tracking` on too, `TimeValueRecorder` asks `BudgetAlerts.checkValue` after
+every priced entry: the job's billable time at the rates of the entry's day (`TimeValueStore.pricedOfJob`, only rows in the budget's currency, unrated or not billable
+time counts nothing) against the budget; 80 and 100 per cent alert the preparer and reviewer once each through the same catalogue keys
+(`work.budget.warning` / `.exceeded`), with their own sent list `budget_value_alert` (V26), so hours and money each alert once per share. No amount is in the alert. Setting or
+raising the budget after the time was logged alerts at the next entry, not at once. Test `BudgetValueAlertTest`.
+
+**Planner (AF36 rest, flag `firm.reports`).** `GET /v1/planner/week?week=` (`report.read`; 400 without a valid ISO week): per member of `GET /v1/capacity` the capacity,
+absence and planned hours of the week (the same `CapacityService` numbers) with the open jobs (by preparer) and tasks (by assignee) due that week and the work nobody has
+(`unassigned`); items of restricted clients the caller may not see are left out. `POST /v1/planner/moves` (`firm.manage`; `{kind: job|task, id, memberId}`) hands the job's
+`preparerId` or the task's `assigneeId` to an active member (400 `not_member` otherwise, never a portal contact or a deactivated member) through `RecordCommandService.editIn`, the
+ordinary edit: write permission on the record's client, the lock check (409 `record_locked`), the reviewer-is-not-preparer rule (403), a preparer fixed from review on (400 `immutable`), the
+history line, `work.job.assigned.v1` and `work.job.planned.v1`. `WeekPlanService`. Test `PlannerTest`. WIP in fees is not here: it is `wipFees` of insights-service's profitability report.
 
 ## Time tracking (AF24, flag `firm.time_tracking`)
 

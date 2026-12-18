@@ -75,7 +75,7 @@ class JdbcCapacitySettingStore(
     }
 }
 
-/** Budget alerts sent per job and percentage (AF36), so a threshold alerts once. */
+/** Budget alerts sent per job and percentage (AF36), so a threshold alerts once; [amount] true is the money budget's own list. */
 interface BudgetAlertStore {
     /** Notes that the alert at [percent] went out for [jobId]; false when it had already. */
     fun markSent(
@@ -83,6 +83,7 @@ interface BudgetAlertStore {
         jobId: UUID,
         percent: Int,
         at: Instant,
+        amount: Boolean = false,
     ): Boolean
 }
 
@@ -94,10 +95,12 @@ class JdbcBudgetAlertStore(
         jobId: UUID,
         percent: Int,
         at: Instant,
+        amount: Boolean,
     ): Boolean =
         jdbc
             .sql(
-                "insert into budget_alert (firm_id, job_id, percent, sent_at) values (:firm, :job, :percent, :at) on conflict do nothing",
+                "insert into ${if (amount) "budget_value_alert" else "budget_alert"} (firm_id, job_id, percent, sent_at) " +
+                    "values (:firm, :job, :percent, :at) on conflict do nothing",
             ).param("firm", firmId)
             .param("job", jobId)
             .param("percent", percent)

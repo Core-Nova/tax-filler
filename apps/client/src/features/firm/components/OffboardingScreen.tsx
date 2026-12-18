@@ -18,6 +18,7 @@ import {
   safeLink,
   statusLine,
 } from '../model/offboarding';
+import { EntityRetentionSection } from './EntityRetentionSection';
 import { Section } from './FileParts';
 import { FirmFrame } from './FirmParts';
 
@@ -244,7 +245,8 @@ function HandOver({
 
 /**
  * Data and offboarding of one client group (AF28, partners, flag `firm.data_protection`): the checklist, the hand-over
- * package (or a plain export) with its download link, open work and portal access, and the handover itself.
+ * package (or a plain export) with its download link, open work and portal access, retention and deletion per entity,
+ * and the handover itself.
  */
 export function OffboardingScreen({ clientId }: { clientId: string }) {
   const copyOf = useCopy();
@@ -296,6 +298,7 @@ export function OffboardingScreen({ clientId }: { clientId: string }) {
               copyOf={copyOf}
             />
             <OpenItems view={state.view} copyOf={copyOf} />
+            <EntityRetentionSection clientId={clientId} copyOf={copyOf} />
             <HandOver view={state.view} onDone={reload} copyOf={copyOf} />
           </>
         ) : null}

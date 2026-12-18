@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ClientExportCollector, runClientExport } from '../services/clientExport.js';
+import { clientRetention, entityErasure, type Outcome } from '../services/entityRetention.js';
 import { offboardingView, readClient } from '../services/offboarding.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
@@ -8,6 +9,19 @@ import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
 const Id = z.string().uuid();
 const ExportBody = z.object({ purpose: z.enum(['export', 'handover']).default('export') }).strict();
+const RetentionBody = z
+  .object({
+    closedOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .default(null),
+    keepYears: z.number().int().min(0).max(100).nullable().default(null),
+    legalHold: z.boolean().default(false),
+  })
+  .strict();
+const ErasureBody = z.object({ dryRun: z.boolean().default(true) }).strict();
+const IfMatch = z.string().max(20);
 
 function idOf(req: FastifyRequest, key: string): string | undefined {
   const parsed = Id.safeParse((req.params as Record<string, string>)[key]);
@@ -41,6 +55,88 @@ async function startExport(req: FastifyRequest, reply: FastifyReply, records: Re
   }
 }
 
+function answer(req: FastifyRequest, reply: FastifyReply, outcome: Outcome<unknown>) {
+  if (outcome.kind === 'view') return reply.code(200).send(outcome.body);
+  if (outcome.kind === 'pass') return passThrough(req, reply, outcome.res);
+  const { status, code, openWork } = outcome;
+  return reply
+    .code(status)
+    .type('application/problem+json')
+    .send({
+      type: `https://taxfiller.example/problems/${code}`,
+      title: 'The entity cannot be deleted now',
+      status,
+      code,
+      ...(openWork ? { openWork } : {}),
+      requestId: req.id,
+    });
+}
+
+async function putRetention(req: FastifyRequest, reply: FastifyReply, records: RecordProxy) {
+  const [clientId, entityId] = [idOf(req, 'id'), idOf(req, 'entityId')];
+  const body = RetentionBody.safeParse(req.body ?? {});
+  const ifMatch = IfMatch.safeParse(req.headers['if-match']);
+  if (!clientId || !entityId || !body.success) return invalid(req, reply);
+  return upstreamOr502(req, reply, () =>
+    passCall(records, 'document', callerOf(req).token, {
+      method: 'PUT',
+      path: `/v1/entity-retention/${entityId}`,
+      body: { clientId, ...body.data },
+      headers: ifMatch.success ? { 'if-match': ifMatch.data } : {},
+    }),
+  );
+}
+
+async function runErasure(req: FastifyRequest, reply: FastifyReply, records: RecordProxy) {
+  const [clientId, entityId] = [idOf(req, 'id'), idOf(req, 'entityId')];
+  const body = ErasureBody.safeParse(req.body ?? {});
+  if (!clientId || !entityId || !body.success) return invalid(req, reply);
+  try {
+    const outcome = await entityErasure(
+      records,
+      callerOf(req).token,
+      { clientId, entityId },
+      body.data.dryRun,
+    );
+    return answer(req, reply, outcome);
+  } catch (e) {
+    req.log.warn({ err: (e as Error).name }, 'entity erasure upstream call failed');
+    return upstreamFailure(req, reply, e);
+  }
+}
+
+async function retention(req: FastifyRequest, reply: FastifyReply, records: RecordProxy) {
+  const clientId = idOf(req, 'id');
+  if (!clientId) return invalid(req, reply);
+  try {
+    return answer(req, reply, await clientRetention(records, callerOf(req).token, clientId));
+  } catch (e) {
+    req.log.warn({ err: (e as Error).name }, 'retention upstream call failed');
+    return upstreamFailure(req, reply, e);
+  }
+}
+
+function registerRetentionRoutes(app: FastifyInstance, records: RecordProxy): void {
+  app.get('/api/firm/v1/clients/:id/retention', (req, reply) => retention(req, reply, records));
+  app.put('/api/firm/v1/clients/:id/entities/:entityId/retention', (req, reply) =>
+    putRetention(req, reply, records),
+  );
+  app.post('/api/firm/v1/clients/:id/entities/:entityId/erasures', (req, reply) =>
+    runErasure(req, reply, records),
+  );
+  app.get('/api/firm/v1/clients/:id/entities/:entityId/erasures', async (req, reply) => {
+    const [clientId, entityId] = [idOf(req, 'id'), idOf(req, 'entityId')];
+    if (!clientId || !entityId) return invalid(req, reply);
+    return upstreamOr502(req, reply, () =>
+      passCall(records, 'document', callerOf(req).token, {
+        method: 'GET',
+        path: `/v1/entity-retention/${entityId}/erasures?client=${clientId}`,
+        headers: {},
+      }),
+    );
+  });
+}
+
 async function checklist(req: FastifyRequest, reply: FastifyReply, records: RecordProxy) {
   const clientId = idOf(req, 'id');
   if (!clientId) return invalid(req, reply);
@@ -66,7 +162,9 @@ async function checklist(req: FastifyRequest, reply: FastifyReply, records: Reco
  * - `POST /api/firm/v1/clients/{id}/exports` makes an export of the client group (partners, `client.offboard`), 202;
  * - `GET /api/firm/v1/clients/{id}/exports` lists them; `POST /api/firm/v1/client-exports/{id}/link` gives a 15-minute
  *   download link (each one recorded);
- * - `GET /api/firm/v1/clients/{id}/offboarding` is the offboarding checklist.
+ * - `GET /api/firm/v1/clients/{id}/offboarding` is the offboarding checklist;
+ * - `GET /api/firm/v1/clients/{id}/retention`, `PUT .../entities/{entityId}/retention` and
+ *   `POST|GET .../entities/{entityId}/erasures`: retention and deletion per entity (the dry run, the run, past runs).
  * The access log's client filter is on the access-log route (`clientId`).
  */
 export function registerDataProtectionRoutes(app: FastifyInstance, records: RecordProxy): void {
@@ -94,4 +192,5 @@ export function registerDataProtectionRoutes(app: FastifyInstance, records: Reco
     );
   });
   app.get('/api/firm/v1/clients/:id/offboarding', (req, reply) => checklist(req, reply, records));
+  registerRetentionRoutes(app, records);
 }

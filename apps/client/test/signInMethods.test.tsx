@@ -26,6 +26,7 @@ interface Call {
   method: string;
   path: string;
   csrf: string | null;
+  body?: unknown;
 }
 
 const LINKED = '2026-11-20T08:00:00Z';
@@ -60,7 +61,12 @@ beforeEach(() => {
     const path = new URL(url).pathname;
     const method = init?.method ?? 'GET';
     const headers = (init?.headers ?? {}) as Record<string, string>;
-    calls.push({ method, path, csrf: headers['x-csrf-token'] ?? null });
+    calls.push({
+      method,
+      path,
+      csrf: headers['x-csrf-token'] ?? null,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
     const r = replies[`${method} ${path}`] ?? { status: 404, body: { code: 'not_found' } };
     return new Response(r.body === undefined ? null : JSON.stringify(r.body), {
       status: r.status,
@@ -335,5 +341,68 @@ describe('deleting an account without a password', () => {
     expect(deletionReturnOf(['google_cancelled', 'x'])).toBe('google_cancelled');
     expect(deletionReturnOf('linked')).toBeUndefined();
     expect(deletionReturnOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('G17: a recent sign-in before changing how the account signs in', () => {
+  const REAUTH = '/api/v1/account/reauthentication';
+  const REQUIRED: Reply = { status: 403, body: { code: 'reauthentication_required' } };
+  const url = 'http://localhost:8081/login/google/link?ticket=t2';
+
+  it('Link asks for the password, then links without a second click', async () => {
+    replies[`POST ${LINK}`] = REQUIRED;
+    replies[`POST ${REAUTH}`] = { status: 200, body: { recentUntil: '2026-11-24T10:05:00Z' } };
+    await open('signin-link');
+    fireEvent.click(screen.getByTestId('signin-link'));
+    await waitFor(() => expect(screen.getByTestId('reauth-prompt')).toBeTruthy());
+    expect(text('reauth-prompt')).toContain('въведи отново паролата си');
+    gone('signin-error');
+    expect(screen.getByTestId('reauth-confirm').getAttribute('aria-disabled')).toBe('true');
+    replies[`POST ${LINK}`] = { status: 200, body: { url, expiresAt: '2026-11-24T10:10:00Z' } };
+    fireEvent.change(screen.getByTestId('reauth-password'), { target: { value: 'typed-again' } });
+    fireEvent.click(screen.getByTestId('reauth-confirm'));
+    await waitFor(() => expect(nav.urls).toEqual([url]));
+    const sent = calls.filter((c) => c.method === 'POST' && c.path === REAUTH);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toEqual({ password: 'typed-again' });
+    expect(sent[0]!.csrf).toBe('csrf-1');
+    gone('reauth-prompt');
+  });
+
+  it('a wrong password says so, clears the field and keeps the change waiting', async () => {
+    replies[`POST ${LINK}`] = REQUIRED;
+    replies[`POST ${REAUTH}`] = { status: 403, body: { code: 'wrong_password' } };
+    await open('signin-link');
+    fireEvent.click(screen.getByTestId('signin-link'));
+    await waitFor(() => expect(screen.getByTestId('reauth-prompt')).toBeTruthy());
+    fireEvent.change(screen.getByTestId('reauth-password'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByTestId('reauth-confirm'));
+    await waitFor(() => expect(text('reauth-prompt')).toContain('Паролата не е вярна.'));
+    expect((screen.getByTestId('reauth-password') as HTMLInputElement).value).toBe('');
+    expect(calls.filter((c) => c.method === 'POST' && c.path === LINK)).toHaveLength(1);
+    expect(nav.urls).toEqual([]);
+  });
+
+  it('Unlink asks for the password after the yes, unlinks after it, and cancel sends nothing more', async () => {
+    replies[`GET ${METHODS}`] = methods([PASSWORD, GOOGLE]);
+    replies[`DELETE ${LINK}`] = REQUIRED;
+    replies[`POST ${REAUTH}`] = { status: 200, body: { recentUntil: '2026-11-24T10:05:00Z' } };
+    await open('signin-unlink');
+    fireEvent.click(screen.getByTestId('signin-unlink'));
+    fireEvent.click(screen.getByTestId('signin-unlink-yes'));
+    await waitFor(() => expect(screen.getByTestId('reauth-prompt')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('reauth-cancel'));
+    gone('reauth-prompt');
+    expect(calls.some((c) => c.path === REAUTH)).toBe(false);
+
+    fireEvent.click(screen.getByTestId('signin-unlink'));
+    fireEvent.click(screen.getByTestId('signin-unlink-yes'));
+    await waitFor(() => expect(screen.getByTestId('reauth-prompt')).toBeTruthy());
+    replies[`DELETE ${LINK}`] = { status: 204 };
+    replies[`GET ${METHODS}`] = methods([PASSWORD]);
+    fireEvent.change(screen.getByTestId('reauth-password'), { target: { value: 'typed-again' } });
+    fireEvent.click(screen.getByTestId('reauth-confirm'));
+    await waitFor(() => expect(screen.getByTestId('signin-link')).toBeTruthy());
+    expect(calls.filter((c) => c.method === 'DELETE' && c.path === LINK)).toHaveLength(3);
   });
 });

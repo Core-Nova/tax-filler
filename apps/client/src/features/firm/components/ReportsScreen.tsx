@@ -12,6 +12,7 @@ import { canSeeSettings } from '../model/more';
 import { REPORTS, type ReportName } from '../model/reports';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { CapacitySettings } from './CapacitySettings';
+import { PlannerCard } from './PlannerCard';
 import { TimeSettingsCard } from './TimeSettingsCard';
 import { ReportBody, ReportControls } from './ReportsView';
 
@@ -97,6 +98,7 @@ export function ReportsScreen() {
           <ReportData name={name} params={params} />
         </View>
         <ExportButton name={name} params={params} />
+        <PlannerCard people={directory.people} canMove={canSeeSettings(me)} />
         {canSeeSettings(me) ? <CapacitySettings people={directory.people} /> : null}
         {canSeeSettings(me) ? <TimeSettingsCard people={directory.people} /> : null}
       </ScrollView>

@@ -11,12 +11,16 @@ import type { SessionRow } from '../model/types';
 export type SessionsState =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: SessionRow[] };
 
-/** The signed-in devices, with "sign out" for one and for all. Errors are codes for `errorText`. */
+/**
+ * The signed-in devices, with "sign out" for one, for all others (G17, this device stays) and for all. Errors are codes for
+ * `errorText`; `othersEnded` is how many devices the last "sign out all others" ended.
+ */
 export function useSessions(onSignedOutEverywhere: () => void) {
   const { api } = useAuth();
   const query = useQuery(sessionsQuery(api));
-  const [busy, setBusy] = useState<string | 'all' | null>(null);
+  const [busy, setBusy] = useState<string | 'all' | 'others' | null>(null);
   const [error, setError] = useState<string>();
+  const [othersEnded, setOthersEnded] = useState<number>();
 
   const rows = useMemo(
     () => (query.data ? orderSessions(query.data.sessions) : undefined),
@@ -41,6 +45,10 @@ export function useSessions(onSignedOutEverywhere: () => void) {
     invalidates: [queryKeys.account.sessions()],
   });
   const endAll = useApiMutation({ mutationFn: () => api.signOutEverywhere() });
+  const endOthers = useApiMutation({
+    mutationFn: () => api.signOutOtherSessions(),
+    invalidates: [queryKeys.account.sessions()],
+  });
 
   const signOutOne = useCallback(
     async (id: string) => {
@@ -58,6 +66,21 @@ export function useSessions(onSignedOutEverywhere: () => void) {
     [endOne, load],
   );
 
+  const signOutOthers = useCallback(async () => {
+    setBusy('others');
+    setError(undefined);
+    setOthersEnded(undefined);
+    try {
+      const { ended } = await endOthers.mutateAsync();
+      setOthersEnded(ended);
+    } catch (e) {
+      setError(errorCodeOf(e));
+      load();
+    } finally {
+      setBusy(null);
+    }
+  }, [endOthers, load]);
+
   const signOutAll = useCallback(async () => {
     setBusy('all');
     setError(undefined);
@@ -70,5 +93,5 @@ export function useSessions(onSignedOutEverywhere: () => void) {
     }
   }, [endAll, onSignedOutEverywhere]);
 
-  return { state, busy, error, signOutOne, signOutAll, reload: load };
+  return { state, busy, error, othersEnded, signOutOne, signOutOthers, signOutAll, reload: load };
 }

@@ -98,27 +98,9 @@ abstract class IdentityTestBase {
     protected fun bffTokens(
         email: String,
         userAgent: String? = null,
+        session: MockHttpSession = MockHttpSession(),
     ): JsonNode {
-        val verifier =
-            Base64.getUrlEncoder().withoutPadding().encodeToString(UUID.randomUUID().toString().toByteArray()) + "-pad-to-43-chars"
-        val challenge =
-            Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
-        val redirectUri =
-            props.clients.bff.redirectUris
-                .first()
-        val url =
-            UriComponentsBuilder
-                .fromPath("/oauth2/authorize")
-                .queryParam("response_type", "code")
-                .queryParam("client_id", props.clients.bff.id)
-                .queryParam("redirect_uri", redirectUri)
-                .queryParam("scope", "openid")
-                .queryParam("state", "s")
-                .queryParam("code_challenge", challenge)
-                .queryParam("code_challenge_method", "S256")
-                .build()
-                .toUriString()
-        val session = MockHttpSession()
+        val (verifier, url) = authorizeRequest()
         mvc.get(url) {
             this.session = session
             accept = MediaType.TEXT_HTML
@@ -141,6 +123,51 @@ abstract class IdentityTestBase {
                     userAgent?.let { header("User-Agent", it) }
                 }.andReturn()
                 .response.redirectedUrl!!
+        return exchange(redirect, verifier)
+    }
+
+    /** Single sign-on: a new BFF sign-in riding on the identity browser [session] that already signed in (no password asked). */
+    protected fun ssoTokens(session: MockHttpSession): JsonNode {
+        val (verifier, url) = authorizeRequest()
+        val redirect =
+            mvc
+                .get(url) {
+                    this.session = session
+                    accept = MediaType.TEXT_HTML
+                }.andReturn()
+                .response.redirectedUrl!!
+        return exchange(redirect, verifier)
+    }
+
+    /** A PKCE verifier and the BFF's authorize address with its challenge. */
+    private fun authorizeRequest(): Pair<String, String> {
+        val verifier =
+            Base64.getUrlEncoder().withoutPadding().encodeToString(UUID.randomUUID().toString().toByteArray()) + "-pad-to-43-chars"
+        val challenge =
+            Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+        val url =
+            UriComponentsBuilder
+                .fromPath("/oauth2/authorize")
+                .queryParam("response_type", "code")
+                .queryParam("client_id", props.clients.bff.id)
+                .queryParam(
+                    "redirect_uri",
+                    props.clients.bff.redirectUris
+                        .first(),
+                ).queryParam("scope", "openid")
+                .queryParam("state", "s")
+                .queryParam("code_challenge", challenge)
+                .queryParam("code_challenge_method", "S256")
+                .build()
+                .toUriString()
+        return verifier to url
+    }
+
+    /** Redeems the code of [redirect] at the token endpoint as the BFF; returns the token response. */
+    private fun exchange(
+        redirect: String,
+        verifier: String,
+    ): JsonNode {
         val code =
             UriComponentsBuilder
                 .fromUriString(redirect)
@@ -153,7 +180,11 @@ abstract class IdentityTestBase {
                     with(httpBasic(props.clients.bff.id, props.clients.bff.secret!!))
                     param("grant_type", "authorization_code")
                     param("code", code)
-                    param("redirect_uri", redirectUri)
+                    param(
+                        "redirect_uri",
+                        props.clients.bff.redirectUris
+                            .first(),
+                    )
                     param("code_verifier", verifier)
                 }.andReturn()
                 .response.contentAsString
@@ -167,6 +198,29 @@ abstract class IdentityTestBase {
             param("grant_type", "refresh_token")
             param("refresh_token", refreshToken)
         }
+
+    /**
+     * A session of [userId] in the authorization store whose sign-in was [authenticatedAt] (default: now on the test clock),
+     * as a code handed out by the authorize endpoint leaves it; returns its id, the `sid` of the person's tokens (G17).
+     */
+    protected fun sessionOf(
+        userId: UUID,
+        authenticatedAt: java.time.Instant? = clock.instant(),
+    ): String {
+        val id = UUID.randomUUID().toString()
+        val now = java.time.OffsetDateTime.ofInstant(clock.instant(), java.time.ZoneOffset.UTC)
+        jdbc
+            .sql(
+                "insert into oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type, " +
+                    "access_token_value) values (?, 'test-client', ?, 'authorization_code', ?)",
+            ).params(id, userId.toString(), "test-access-$id")
+            .update()
+        jdbc
+            .sql("insert into authorization_session (authorization_id, created_at, last_seen_at, authenticated_at) values (?, ?, ?, ?)")
+            .params(id, now, now, authenticatedAt?.let { java.time.OffsetDateTime.ofInstant(it, java.time.ZoneOffset.UTC) })
+            .update()
+        return id
+    }
 
     protected fun userId(email: String): UUID =
         jdbc

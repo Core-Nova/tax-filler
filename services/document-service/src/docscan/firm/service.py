@@ -21,7 +21,7 @@ from docscan.api.problems import ProblemError, not_found
 from docscan.api.storage import ObjectMissingError, Storage
 from docscan.api.uploads import UploadInspector
 from docscan.bankstatement import StatementError, StatementFile
-from docscan.firmretention import EMPTY, RetentionRules
+from docscan.firmretention import EMPTY, KIND, RetentionRules, effective
 from docscan.records import (
     decode_cursor,
     encode_cursor,
@@ -93,6 +93,8 @@ class FileService:
         self.ingest: Any = None  # IngestService (AF14a, e-mail attachments), set by the wiring
         self.retention: RetentionRules = EMPTY  # AF11: the country's rules, set by the wiring
         self.exports: Any = None  # ClientExportService (AF28), set by the wiring
+        self.entity_settings: Any = None  # EntityRetentionRepository (AF28), set by the wiring
+        self.entity_retention: Any = None  # EntityRetentionService (AF28), set by the wiring
         self.bridges: Any = None  # BridgeService (AF41 phase 2), set by the wiring
 
     # ---------------------------------------------------------------- reading
@@ -113,19 +115,25 @@ class FileService:
         return row
 
     def retention_of(self, row: dict[str, Any], today: date | None = None) -> dict[str, Any] | None:
-        """``keepUntil`` (the last day) and whether the rule still holds the file today; None when
-        no rule covers the file's kind. ``verify``: the rule is not yet confirmed (AF11)."""
-        rule = self.retention.rule_for(row["kind"])
-        until = self.retention.keep_until(row["kind"], row["year"])
-        if rule is None or until is None:
+        """``keepUntil`` (the last day) and whether the file is still held today; None when no rule
+        covers it. The entity's own period and legal hold (AF28) come before the kind's rule
+        (AF11); ``verify``: the kind's rule is not yet confirmed."""
+        setting = None
+        if self.entity_settings is not None and row.get("entity_id") is not None:
+            setting = self.entity_settings.setting(str(row["firm_id"]), row["entity_id"])
+        rule = effective(self.retention, row["kind"], row["year"], setting)
+        if rule.keep_until is None and not rule.legal_hold:
             return None
-        held = (today or datetime.now(UTC).date()) <= until
-        return {
-            "keepUntil": until.isoformat(),
-            "held": held,
-            "rule": f"{self.retention.label}:{rule.kind}",
-            "verify": rule.verify,
+        kind_rule = self.retention.rule_for(row["kind"]) if rule.source == KIND else None
+        out: dict[str, Any] = {
+            "keepUntil": rule.keep_until.isoformat() if rule.keep_until else None,
+            "held": rule.held(today or datetime.now(UTC).date()),
+            "rule": f"{self.retention.label}:{kind_rule.kind}" if kind_rule else "entity",
+            "verify": bool(kind_rule and kind_rule.verify),
         }
+        if rule.legal_hold:
+            out["legalHold"] = True
+        return out
 
     def visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
         """``_visible`` for the document store use cases (``docscan.firm.store``)."""

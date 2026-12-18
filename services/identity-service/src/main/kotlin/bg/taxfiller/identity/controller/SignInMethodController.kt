@@ -4,10 +4,12 @@ import bg.taxfiller.identity.dto.LinkStartDto
 import bg.taxfiller.identity.dto.SignInMethodsDto
 import bg.taxfiller.identity.mapper.SignInMethodMapper
 import bg.taxfiller.identity.service.LinkStartRefusal
+import bg.taxfiller.identity.service.RecentSignIn
 import bg.taxfiller.identity.service.SignInMethodService
 import bg.taxfiller.identity.service.UnlinkOutcome
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
+import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.CacheControl
@@ -24,7 +26,8 @@ import java.util.UUID
 
 /**
  * The owner's sign-in methods (GS07): list them, start linking Google, unlink Google. The owner in person only (a delegated
- * token gets 403 `owner_in_person_required`), like the other `/users/me` routes.
+ * token gets 403 `owner_in_person_required`), like the other `/users/me` routes. Link and unlink need a recent sign-in of the
+ * token's session (`sid`, G17): 403 `reauthentication_required` otherwise.
  */
 @RestController
 @RequestMapping("/users/me/sign-in-methods")
@@ -46,7 +49,7 @@ class SignInMethodController(
     fun startGoogleLink(
         @AuthenticationPrincipal jwt: Jwt,
     ): ResponseEntity<LinkStartDto> {
-        val result = service.startGoogleLink(UUID.fromString(jwt.subject))
+        val result = service.startGoogleLink(UUID.fromString(jwt.subject), jwt.getClaimAsString(SID))
         val start =
             result.start ?: throw when (result.refusal) {
                 LinkStartRefusal.NOT_ALLOWED ->
@@ -57,6 +60,7 @@ class SignInMethodController(
                     )
                 LinkStartRefusal.ALREADY_LINKED -> ProblemException(HttpStatus.CONFLICT, "already_linked", "Google is already linked")
                 LinkStartRefusal.NOT_FOUND -> NotFoundException("user_not_found")
+                LinkStartRefusal.REAUTHENTICATION_REQUIRED -> ForbiddenException(RecentSignIn.REAUTHENTICATION_REQUIRED)
                 else -> NotFoundException()
             }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SignInMethodMapper.toDto(start))
@@ -68,10 +72,15 @@ class SignInMethodController(
     fun unlinkGoogle(
         @AuthenticationPrincipal jwt: Jwt,
     ): ResponseEntity<Void> =
-        when (service.unlinkGoogle(UUID.fromString(jwt.subject))) {
+        when (service.unlinkGoogle(UUID.fromString(jwt.subject), jwt.getClaimAsString(SID))) {
             UnlinkOutcome.UNLINKED -> ResponseEntity.noContent().build()
             UnlinkOutcome.NOT_LINKED -> throw NotFoundException("not_linked")
             UnlinkOutcome.LAST_METHOD ->
                 throw ProblemException(HttpStatus.CONFLICT, "last_sign_in_method", "Set a password before you unlink Google")
+            UnlinkOutcome.REAUTHENTICATION_REQUIRED -> throw ForbiddenException(RecentSignIn.REAUTHENTICATION_REQUIRED)
         }
+
+    private companion object {
+        const val SID = "sid"
+    }
 }

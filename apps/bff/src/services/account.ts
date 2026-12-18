@@ -45,6 +45,23 @@ export class AccountService {
   signOutEverywhere(token: string) {
     return run(() => this.identity.signOutEverywhere(token));
   }
+  /**
+   * "Sign out all other devices" (G17): the identity session ids that ended, so their BFF sessions end too. Anything but a
+   * list of strings from identity is a bad upstream answer (502): nothing is guessed.
+   */
+  async signOutOthers(token: string): Promise<Outcome<{ ended: string[] }>> {
+    const outcome = await run(() => this.identity.signOutOthers(token));
+    if (!outcome.ok) return outcome;
+    const ended = asObject(outcome.value).ended;
+    if (!Array.isArray(ended) || !ended.every((id) => typeof id === 'string')) {
+      return { ok: false, status: 502, code: 'upstream_error' };
+    }
+    return { ok: true, status: 200, value: { ended } };
+  }
+  /** The password typed again (G17); passed on and never kept or logged. */
+  reauthenticateWithPassword(token: string, password: string) {
+    return run(() => this.identity.reauthenticateWithPassword(token, password));
+  }
   deleteAccount(token: string, password: string | undefined) {
     return run(() => this.identity.deleteAccount(token, password));
   }

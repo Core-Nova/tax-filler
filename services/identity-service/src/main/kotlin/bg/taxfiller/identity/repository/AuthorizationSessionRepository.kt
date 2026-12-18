@@ -86,6 +86,73 @@ class AuthorizationSessionRepository(
             .update()
 
     /**
+     * Ends every session of the person except [keep]; returns the ids that ended. The kept one must belong to the person,
+     * else nothing ends (an empty list), so a foreign or stale id never turns this into "sign out everywhere".
+     */
+    fun deleteOthersOf(
+        principalName: String,
+        keep: String,
+    ): List<String> =
+        jdbc
+            .sql(
+                """
+                delete from oauth2_authorization a using authorization_session s
+                 where s.authorization_id = a.id and a.principal_name = ? and a.id <> ?
+                   and exists (select 1 from oauth2_authorization k where k.id = ? and k.principal_name = ?)
+                returning a.id
+                """.trimIndent(),
+            ).params(principalName, keep, keep, principalName)
+            .query(String::class.java)
+            .list()
+
+    /** The sign-in behind a new session (G17): kept only when it is later than what the row already has. */
+    fun recordAuthentication(
+        authorizationId: String,
+        at: Instant,
+    ) {
+        jdbc
+            .sql(
+                """
+                update authorization_session set authenticated_at = greatest(coalesce(authenticated_at, ?), ?)
+                 where authorization_id = ?
+                """.trimIndent(),
+            ).params(utc(at), utc(at), authorizationId)
+            .update()
+    }
+
+    /** A re-authentication in the person's own session [authorizationId]; false when the person has no such session. */
+    fun recordReauthentication(
+        principalName: String,
+        authorizationId: String,
+        at: Instant,
+    ): Boolean =
+        jdbc
+            .sql(
+                """
+                update authorization_session s set authenticated_at = ?
+                  from oauth2_authorization a
+                 where a.id = s.authorization_id and s.authorization_id = ? and a.principal_name = ?
+                """.trimIndent(),
+            ).params(utc(at), authorizationId, principalName)
+            .update() > 0
+
+    /** When the person last proved who they are in their own session [authorizationId]; null when unknown or not theirs. */
+    fun authenticatedAt(
+        principalName: String,
+        authorizationId: String,
+    ): Instant? =
+        jdbc
+            .sql(
+                """
+                select s.authenticated_at from authorization_session s join oauth2_authorization a on a.id = s.authorization_id
+                 where s.authorization_id = ? and a.principal_name = ?
+                """.trimIndent(),
+            ).params(authorizationId, principalName)
+            .query { rs, _ -> rs.getObject("authenticated_at", OffsetDateTime::class.java)?.toInstant() }
+            .list()
+            .firstOrNull()
+
+    /**
      * Records that every session of the person ended at [at]: identity browser sessions signed in before then are refused.
      * Truncated to the database's microseconds, never rounded up past a sign-in that came right after.
      */

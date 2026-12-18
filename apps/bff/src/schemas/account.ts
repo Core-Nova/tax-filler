@@ -18,6 +18,9 @@ export const DeleteAccountBody = z
   .object({ password: z.string().min(1).max(128).optional() })
   .strict();
 
+/** `POST /api/v1/account/reauthentication` (G17): the password typed again; identity checks it, the BFF only bounds its size. */
+export const ReauthenticateBody = z.object({ password: z.string().min(1).max(128) }).strict();
+
 /** `POST /api/v1/account/consents` (D15): a decision on one purpose; identity checks the purpose and the version. */
 export const ConsentBody = z
   .object({

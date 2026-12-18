@@ -68,7 +68,8 @@ class FileRepository:
     def get(self, firm_id: str, file_id: uuid.UUID) -> dict[str, Any] | None:
         with self.fdb.bound(firm_id) as c:
             return c.execute(
-                "select * from firm_file where firm_id = %s and id = %s", (firm_id, file_id)
+                "select * from firm_file where firm_id = %s and id = %s and erased_at is null",
+                (firm_id, file_id),
             ).fetchone()
 
     def update(
@@ -182,7 +183,7 @@ class FileRepository:
 
 
 def _filters(firm_id: str, q: FileQuery, viewer: Viewer) -> tuple[list[str], list[Any]]:
-    where = ["f.firm_id = %s", "f.status not in ('uploading', 'rejected')"]
+    where = ["f.firm_id = %s", "f.status not in ('uploading', 'rejected')", "f.erased_at is null"]
     args: list[Any] = [firm_id]
     where.append("f.deleted_at is not null" if q.deleted else "f.deleted_at is null")
     for column, value in (

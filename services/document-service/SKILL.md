@@ -259,7 +259,8 @@ Built on the firm files above; migration `0009_document_store.py` (expand only).
   earlier one; with no marker the last 14 days are new; a member's own uploads are never new to them. Re-filing is the
   existing PATCH (client, entity, year, kind, period). Bulk upload is client-side: each file is its own record.
 - **Retention** (`docscan/firmretention`, pure, import-linter keeps it free of layers): `rules/<CC>/v<N>.yaml`, country
-  `SCAN_COUNTRY`; a file of kind K and year Y is kept until 31 December of Y + `years`. `data.retention`
+  `SCAN_COUNTRY`; a file of kind K and year Y is kept until 31 December of Y + `years`. An entity's own period and legal
+  hold (AF28, below) come first. `data.retention`
   (`keepUntil`, `held`, `rule`, `verify`) is shown to members only. Periods and sources: skills/tax-law/bg/accountant-workflows
   ("Keeping documents"); all `[verify]`. A kind with no rule, and a file without a kind, is not held.
 - **Bin purge** (`firm/purge.py`, flag `firm.bin_purge`, targeting key the firm, default off; worker loop
@@ -297,6 +298,39 @@ No migration: an export lives in the object store only, under `client-exports/<f
   link is a decision record. An expired export loses its zip (`expired`).
 - Every call is decided and recorded on the client group (resource `client`, `firmId`, `clientId`); responses are
   `private, no-store`. Off, every route is 404. Tests: `tests/service/test_client_export.py`.
+
+## Retention and deletion per entity (AF28, flag `firm.data_protection`)
+
+A partner's own retention period and legal hold for one entity of a client group, and the deletion of the entity's files
+once retention has ended. Code: `firmretention/entity.py` (pure: `effective()`), `firm/erasure_controller.py`
+(`/v1/entity-retention`), `firm/erasure.py` (use cases), `firm/retention_repository.py`; migration
+`0011_entity_retention.py` (expand only: tables `entity_retention`, `entity_erasure`, columns `firm_file.erased_at`,
+`erasure_id`; forced row-level security on `firm_id`).
+
+- **Setting.** `PUT /v1/entity-retention/{entityId}` `{clientId, closedOn, keepYears, legalHold}` (`If-Match` optional,
+  stale 409 `record_changed`; an entity another client group holds is 404), `GET ?client=` lists them. `keepYears`
+  **replaces** the per-kind rules of AF11 for the entity's files: a file is kept until 31 December of
+  max(file year, year of `closedOn`) + `keepYears`; without it the kind rules stay. The numbers are the firm's: no
+  legal period is coded (the kind periods stay data in `firmretention/rules/BG/v1.yaml`, all `[verify]`). `legalHold`
+  keeps every file of the entity. The file view's `data.retention` shows the result (`rule: entity`, `legalHold`), and
+  the bin purge archives a held file instead of deleting it.
+- **Deletion run.** `POST /v1/entity-retention/{entityId}/erasures {clientId, dryRun}`; `dryRun` defaults to true (200,
+  the plan: due files with their `keepUntil` and rule, counts and bytes, kept files and the last day they are kept,
+  `blockers`). `dryRun: false` refuses 409 `legal_hold`, `open_files` (a file `uploading` or `to_sort` not in the bin)
+  or `nothing_due`; otherwise, per due file (the bin included): every object under the file's folder is deleted
+  (all versions), then the row becomes a tombstone in one transaction (`erased_at`, `erasure_id`, name `erased`, note,
+  sorting fields cleared, versions, bank statement and history rows deleted); a file whose bytes could not be deleted
+  stays as it was (`failed`, a later run tries again). A tombstone is out of every read (`get`, lists, exports, the bin
+  sweep). A live file leaves the search feed (`search.doc.removed.v1`). The run is stored in `entity_erasure` (ids of
+  firm, client, entity, run, the partner `sub` and the delegate `act`, the time, counts of files, versions,
+  statements, bytes, kept, failed) and returned 201; `GET .../erasures?client=` lists the last 50. Logs: ids and counts.
+- Every call decides `client.offboard` (partners) on the client group and leaves a decision record with its `clientId`;
+  responses are `private, no-store`. Off, every route is 404. Open work in work-service is checked by the BFF before it
+  asks for a run; this service makes no call to work-service.
+- Not built here: the entity's records in practice, work, billing and conversation (their own services), and
+  idempotency replay bodies of the files' create calls (`idempotency_key`, kept until their own cleanup).
+- Tests: `tests/service/test_entity_retention.py`, `tests/test_firmretention.py` (entity rules),
+  `tests/service/test_migrations.py` (0011).
 
 ## E-mail attachments (AF14a, flag `firm.files`)
 

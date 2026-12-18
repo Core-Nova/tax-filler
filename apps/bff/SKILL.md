@@ -230,7 +230,11 @@ frame-ancestors 'none'` (PDFs and images: `frame-ancestors` only), no-referrer, 
   firm routes), mapped by `upstreamFailure` in `routes/problem.ts` and the error handler.
 - Trace: the incoming `traceparent` (or a new one) and `tracestate` and `X-Request-Id` go on every downstream
   attempt (new span id each; `src/traceContext.ts`, async context set in an `onRequest` hook); the caller's
-  `Authorization` is passed as before. Log request id, route, status, duration, and for a retry only service,
+  `Authorization` is passed as before. OpenTelemetry (C20, `src/telemetry.ts`): only when
+  `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) is set, `server.ts` starts a tracer that
+  exports over OTLP/HTTP; each request gets a server span (route template, never the raw URL) and each downstream
+  attempt a client span whose id is the one sent in `traceparent`. Spans carry no query string, header, body, user id
+  or error message ([docs/engineering/tracing.md](../../docs/engineering/tracing.md)); tests: `test/telemetry.test.ts`. Log request id, route, status, duration, and for a retry only service,
   method, attempt and reason — never bodies, tokens or addresses.
 - Backward compatibility: old mobile app versions live for months. Additive
   changes only within a version; the BFF absorbs downstream changes.
@@ -310,7 +314,10 @@ identity (204 if identity says it had already run out). Test `test/breakGlass.te
 `routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
 `DELETE /api/v1/account/sessions/:id` (also ends the BFF sessions of that identity session, matched on the `sid` the
 callback keeps), `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys every BFF session of the person, all
-devices: the stores keep a per-person index, `SessionStore.sessionsOf`), `POST /api/v1/account/deletion` (`{password}`, or `{}` for an account without a password after
+devices: the stores keep a per-person index, `SessionStore.sessionsOf`), `POST /api/v1/account/sessions/sign-out-others` (G17:
+identity answers the ids that ended and their BFF sessions end at once; this one stays; answers `{ended: n}`),
+`POST /api/v1/account/reauthentication` (G17: `{password}` passed on, never logged; makes this sign-in recent for 5 minutes,
+which linking or unlinking Google needs), `POST /api/v1/account/deletion` (`{password}`, or `{}` for an account without a password after
 `POST /api/v1/account/deletion/reauthentication`, whose identity address is checked like the link address: issuer origin,
 path `/login/google/confirm`; on 202 destroys every BFF session of the person; identity's codes `wrong_password`,
 `reauthentication_required`, `too_many_attempts`, `owner_in_person_required` pass through) and
@@ -532,6 +539,10 @@ survives) and the route sends it with the service's `Content-Disposition` and `C
 service said it (403, 404 while `firm.reports` is off). `GET /api/firm/v1/capacity/settings` and `PUT .../default`, `PUT .../members/{id}`
 pass to work-service with the member's token (body `{weeklyHours}`, 0 to 80). Test `firmReportsCapacity`.
 
+**Planner (AF36 rest).** `GET /api/firm/v1/planner/week?week=2026-W51` (`report.read`) and `POST /api/firm/v1/planner/moves` (`firm.manage`, strict body
+`{kind: job|task, id, memberId}`) pass to work-service (`routes/planner.ts`) with the member's token; work-service applies the record rules and answers
+404 while `firm.reports` is off. Not the same route as `GET /api/firm/v1/planner` (insights-service's due dates). Test `firmReportsCapacity`.
+
 ## Recurring work (AF08)
 
 Job templates are the record type `job-templates` (owner work-service, status labels `active` / `paused` in
@@ -634,6 +645,15 @@ is the service's own decision record with the client's id, so the export itself 
 portal access not removed from practice; a service that does not answer is in `partial`) complete it. The access-log
 route passes `clientId`. The BFF reads no flag and keeps nothing; logs carry ids and counts only. Tests:
 `dataProtection.test.ts`.
+
+Retention and deletion per entity (`services/entityRetention.ts`): `GET /clients/{id}/retention` (document-service's
+settings, which decide flag and partner first, joined with the client's entities from practice, first 100; practice not
+answering is `partial`), `PUT /clients/{id}/entities/{entityId}/retention` (zod-bounded `{closedOn, keepYears 0-100,
+legalHold}` with the client id and `If-Match` passed on), `POST /clients/{id}/entities/{entityId}/erasures` (`{dryRun}`,
+default true: always document-service's dry run first, then the entity's jobs and tasks from work with `entity`; the
+dry run gains `openWork`, `open_work` in `blockers` and `partial: [work]`; a real run is 409 `open_work` while anything is
+open, 503 `work_unavailable` when work does not answer, otherwise document-service's run) and `GET .../erasures`.
+Tests: `entityRetention.test.ts`.
 
 ## Booking routes (AF17)
 

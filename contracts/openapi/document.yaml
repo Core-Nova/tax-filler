@@ -673,6 +673,112 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/entity-retention:
+    get:
+      operationId: listEntityRetention
+      summary: The retention settings of a client group's entities (AF28)
+      description: |
+        Flag `firm.data_protection` (targeting key the firm; off: 404). Decided as `client.offboard` (partners) on the
+        client group, recorded with its `clientId`. Entities without a setting are not listed: their files follow the
+        per-kind rules (AF11).
+      x-permission: client.offboard
+      parameters:
+        - { name: client, in: query, required: true, description: Client group id, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityRetentionList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/entity-retention/{entityId}:
+    put:
+      operationId: putEntityRetention
+      summary: Set the firm's own retention period and legal hold of one entity (AF28)
+      description: |
+        `keepYears` replaces the per-kind rules of AF11 for the entity's files: a file is kept until 31 December of
+        (the later of its year and the year of `closedOn`) + `keepYears`. Without `keepYears` the kind rules stay.
+        `legalHold` keeps every file of the entity (the bin purge archives instead of deleting, a deletion run is
+        refused). The periods are the firm's; none is coded. `If-Match` (optional) is compared with `version`: stale is
+        409 `record_changed`. An entity another client group holds is 404. Decided as `client.offboard` on the client.
+      x-permission: client.offboard
+      parameters:
+        - { $ref: '#/components/parameters/EntityId' }
+        - { name: If-Match, in: header, required: false, description: 'The `version` last read, quoted', schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityRetentionPut' }
+      responses:
+        '200':
+          description: The setting (`ETag` is its version)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityRetention' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/entity-retention/{entityId}/erasures:
+    post:
+      operationId: runEntityErasure
+      summary: Dry run or delete the files of one entity whose retention has ended (AF28)
+      description: |
+        `dryRun` (default true) lists what would go and changes nothing (200 `EntityErasurePlan`). `dryRun: false`
+        deletes every due file's bytes (all versions) from the object store and marks its row erased (name and note
+        blanked, versions, bank statement and history dropped; the file is 404 from then on), then stores one run with
+        ids and counts (201 `EntityErasure`). Refused with 409 `legal_hold`, `open_files` (a file still uploading or to
+        sort; `blockers` lists all) or `nothing_due`. Open work in work-service is checked by the BFF before it calls.
+        Decided as `client.offboard` (partners) on the client group, recorded with its `clientId`.
+      x-permission: client.offboard
+      parameters: [{ $ref: '#/components/parameters/EntityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityErasureRequest' }
+      responses:
+        '200':
+          description: The dry run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityErasurePlan' }
+        '201':
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityErasure' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      operationId: listEntityErasures
+      summary: The deletion runs of one entity, newest first (AF28)
+      x-permission: client.offboard
+      parameters:
+        - { $ref: '#/components/parameters/EntityId' }
+        - { name: client, in: query, required: true, description: Client group id, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The runs (at most 50)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityErasureList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/files/{fileId}/restore:
     post:
       operationId: restoreFile
@@ -1181,6 +1287,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    EntityId:
+      name: entityId
+      in: path
+      required: true
+      description: The entity (company or person) of a client group, as practice-service names it
+      schema: { type: string, format: uuid }
     FileId:
       name: fileId
       in: path
@@ -1677,6 +1789,105 @@ components:
         url: { type: string, format: uri, description: Pre-signed GET of the zip }
         expiresInSeconds: { type: integer }
         expiresAt: { type: string, format: date-time }
+    EntityRetentionPut:
+      type: object
+      additionalProperties: false
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid }
+        closedOn: { type: [string, 'null'], format: date, description: When the entity closed (the count of `keepYears` starts at the end of that year) }
+        keepYears: { type: [integer, 'null'], minimum: 0, maximum: 100, description: 'Years kept after the end of the base year; null: the per-kind rules apply' }
+        legalHold: { type: boolean, default: false }
+    EntityRetention:
+      type: object
+      description: The firm's retention setting of one entity (AF28). Ids, dates and numbers only.
+      required: [clientId, entityId, closedOn, keepYears, legalHold, version, updatedBy, updatedAt]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        closedOn: { type: [string, 'null'], format: date }
+        keepYears: { type: [integer, 'null'] }
+        legalHold: { type: boolean }
+        version: { type: integer }
+        updatedBy: { type: string, description: The partner who set it (token `sub`) }
+        updatedAt: { type: string, format: date-time }
+    EntityRetentionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EntityRetention' }
+    EntityErasureRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid }
+        dryRun: { type: boolean, default: true, description: 'True: list only. False: delete' }
+    EntityErasurePlan:
+      type: object
+      description: What a deletion run of the entity would do today (AF28)
+      required: [clientId, entityId, today, blockers, openFiles, due, kept, items, truncated]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        today: { type: string, format: date }
+        blockers: { type: array, items: { type: string, enum: [legal_hold, open_files] } }
+        openFiles: { type: integer, description: Files still uploading or to sort }
+        due:
+          type: object
+          required: [files, versions, statements, bytes]
+          properties:
+            files: { type: integer }
+            versions: { type: integer }
+            statements: { type: integer }
+            bytes: { type: integer }
+        kept:
+          type: object
+          required: [files, until]
+          properties:
+            files: { type: integer, description: Files retention still holds }
+            until: { type: [string, 'null'], format: date, description: The last day the longest-held file is kept }
+        items:
+          type: array
+          description: The due files (at most 200; `truncated` when there are more)
+          items:
+            type: object
+            required: [id, name, kind, year, status, binned, keepUntil, rule]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              kind: { type: [string, 'null'] }
+              year: { type: integer }
+              status: { type: string }
+              binned: { type: boolean }
+              keepUntil: { type: [string, 'null'], format: date }
+              rule: { type: string, enum: [kind, entity] }
+        truncated: { type: boolean }
+    EntityErasure:
+      type: object
+      description: One deletion run (AF28), the audit record of what went. Ids, a time and counts only.
+      required: [id, clientId, entityId, actorId, at, files, versions, statements, bytes, kept, failed]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        actorId: { type: string, description: The partner who ran it (token `sub`) }
+        at: { type: string, format: date-time }
+        files: { type: integer }
+        versions: { type: integer, description: Earlier versions deleted with the files }
+        statements: { type: integer, description: Bank statements read from the files, deleted }
+        bytes: { type: integer }
+        kept: { type: integer, description: Files retention still held }
+        failed: { type: integer, description: Files whose bytes could not be deleted (left as they were; a later run tries again) }
+    EntityErasureList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EntityErasure' }
     FileVisit:
       type: object
       additionalProperties: false
@@ -1730,13 +1941,14 @@ components:
           items: { $ref: '#/components/schemas/FileVersion' }
     FileRetention:
       type: object
-      description: 'AF11 (members only): the retention rule of the kind (rule files `firmretention/rules/<CC>/v<N>.yaml`)'
+      description: 'AF11 (members only): the retention rule of the kind (rule files `firmretention/rules/<CC>/v<N>.yaml`), or the entity''s own period and legal hold set by the firm (AF28), which come first'
       required: [keepUntil, held, rule, verify]
       properties:
-        keepUntil: { type: string, format: date, description: The last day the file is kept }
-        held: { type: boolean, description: True until the day has passed; a held file in the bin is archived by the purge, never deleted }
-        rule: { type: string, example: 'BG-1:payroll' }
-        verify: { type: boolean, description: The rule is not yet confirmed against the primary source }
+        keepUntil: { type: [string, 'null'], format: date, description: 'The last day the file is kept; null only under a legal hold with no period' }
+        held: { type: boolean, description: True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge, never deleted }
+        rule: { type: string, example: 'BG-1:payroll', description: '`<CC>-<version>:<kind>`, or `entity` for the entity''s own period or hold (AF28)' }
+        verify: { type: boolean, description: The kind's rule is not yet confirmed against the primary source (false for `entity`) }
+        legalHold: { type: boolean, description: 'AF28: the entity is under a legal hold (present only then)' }
     FileData:
       type: object
       required: [year, name, source, contentType, size, shared, uploadedBy, folder]

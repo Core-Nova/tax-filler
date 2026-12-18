@@ -5,6 +5,7 @@ import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { SignInState, UnlinkStep } from '../hooks/useSignInMethods';
+import { ReauthPrompt, type ReauthPromptProps } from './ReauthPrompt';
 import { formatWhen } from '../model/format';
 import { sectionVisible } from '../model/signIn';
 
@@ -20,6 +21,8 @@ export interface SignInMethodsProps {
   onRetry: () => void;
   /** The forgot-password flow: how an account without a password gets one. */
   onSetPassword: () => void;
+  /** G17: the password typed again before a link or unlink, when identity asks for a recent sign-in. */
+  reauth?: ReauthPromptProps | undefined;
 }
 
 /** Focus follows the person: to the confirm button when it opens, back to "Unlink" when it closes. */
@@ -166,6 +169,7 @@ export function SignInMethodsSection(props: SignInMethodsProps) {
           )}
         </>
       ) : null}
+      {props.reauth ? <ReauthPrompt {...props.reauth} /> : null}
       <ErrorLine error={error} onSetPassword={props.onSetPassword} />
     </View>
   );

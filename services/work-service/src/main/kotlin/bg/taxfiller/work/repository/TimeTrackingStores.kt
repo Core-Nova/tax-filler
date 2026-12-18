@@ -280,6 +280,13 @@ interface TimeValueStore {
         entryId: UUID,
     )
 
+    /** The billable time of [jobId] priced at the rates of its entries, in [currency] only, rounded once to two places (AF36). */
+    fun pricedOfJob(
+        firmId: UUID,
+        jobId: UUID,
+        currency: String,
+    ): BigDecimal
+
     /** The period's sums per client group and currency, the rows of client groups the [viewer] may not see left out. */
     fun summary(
         firmId: UUID,
@@ -359,6 +366,21 @@ class JdbcTimeValueStore(
             .param("entry", entryId)
             .update()
     }
+
+    override fun pricedOfJob(
+        firmId: UUID,
+        jobId: UUID,
+        currency: String,
+    ): BigDecimal =
+        jdbc
+            .sql(
+                "select round(coalesce(sum(minutes * billable_rate / 60), 0), 2) from time_value " +
+                    "where firm_id = :firm and job_id = :job and billable and billable_rate is not null and currency = :currency",
+            ).param("firm", firmId)
+            .param("job", jobId)
+            .param("currency", currency)
+            .query(BigDecimal::class.java)
+            .single()
 
     override fun summary(
         firmId: UUID,

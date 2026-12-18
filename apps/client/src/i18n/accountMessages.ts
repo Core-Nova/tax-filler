@@ -21,6 +21,15 @@ export const accountMessages = {
     'account.session.endedNote': 'Излязохме от това устройство.',
     'account.signOutEverywhere': 'Излез от всички устройства',
     'account.signOutEverywhereNote': 'Ще излезеш и от това устройство.',
+    'account.sessions.signOutOthers': 'Излез от всички други устройства',
+    'account.sessions.signingOutOthers': 'Излизаме от другите устройства',
+    'account.sessions.othersEnded':
+      'Излязохме от другите устройства ({count}). Това остава отворено.',
+    'account.reauth.why':
+      'За да промениш начина, по който влизаш, въведи отново паролата си. Така сме сигурни, че си ти.',
+    'account.reauth.passwordLabel': 'Паролата ти',
+    'account.reauth.confirm': 'Потвърди',
+    'account.reauth.cancel': 'Откажи',
     'account.signin.title': 'Как влизаш',
     'account.signin.intro': 'Паролата и Google са начините, по които можеш да влезеш в профила си.',
     'account.signin.loadFailed': 'Не успяхме да заредим начините за вход.',
@@ -139,6 +148,15 @@ export const accountMessages = {
     'account.session.endedNote': 'We signed that device out.',
     'account.signOutEverywhere': 'Sign out of all devices',
     'account.signOutEverywhereNote': 'You will be signed out of this device too.',
+    'account.sessions.signOutOthers': 'Sign out of all other devices',
+    'account.sessions.signingOutOthers': 'Signing out the other devices',
+    'account.sessions.othersEnded':
+      'We signed out your other devices ({count}). This one stays signed in.',
+    'account.reauth.why':
+      'To change how you sign in, type your password again. This way we know it is you.',
+    'account.reauth.passwordLabel': 'Your password',
+    'account.reauth.confirm': 'Confirm',
+    'account.reauth.cancel': 'Cancel',
     'account.signin.title': 'How you sign in',
     'account.signin.intro':
       'Your password and Google are the ways you can sign in to your account.',

@@ -13,6 +13,7 @@ import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.repository.RateStore
 import bg.taxfiller.work.repository.TimeValueStore
 import bg.taxfiller.work.repository.TimerStore
+import bg.taxfiller.work.service.BudgetAlerts
 import bg.taxfiller.work.service.ClientReferences
 import bg.taxfiller.work.service.FirmPermissions
 import bg.taxfiller.work.service.FirmTransactions
@@ -73,7 +74,8 @@ class TimeTrackingConfig {
         flags: FeatureFlags,
         currencies: CurrencyCalendar,
         clock: Clock,
-    ): TimeEntryHooks = TimeValueRecorder(stores, flags, currencies, clock)
+        alerts: BudgetAlerts,
+    ): TimeEntryHooks = TimeValueRecorder(stores, flags, currencies, clock, alerts)
 
     @Bean
     fun timeValueStores(

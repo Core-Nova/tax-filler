@@ -119,6 +119,8 @@ data class IdentityProperties(
     data class Sessions(
         val purgeInterval: java.time.Duration = java.time.Duration.ofHours(1),
         val purgeEnabled: Boolean = true,
+        /** G17: how long a sign-in or re-authentication counts as recent for changing sign-in methods or the second factor. */
+        val recentSignIn: java.time.Duration = java.time.Duration.ofMinutes(5),
     )
 
     /** Password reset (D12): how long a link lives and how many requests one address and one client address may make per window. */

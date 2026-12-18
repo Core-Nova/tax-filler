@@ -69,6 +69,12 @@ class FakeIdentity implements IdentityAccountClient {
   signOutEverywhere() {
     return this.pick('signOutEverywhere');
   }
+  signOutOthers() {
+    return this.pick('signOutOthers');
+  }
+  reauthenticateWithPassword(_t: string, password: string) {
+    return this.pick('reauthenticateWithPassword', password);
+  }
   deleteAccount(_t: string, password: string | undefined) {
     return this.pick('deleteAccount', password);
   }
@@ -648,5 +654,106 @@ describe('P09: ending sessions ends the BFF sessions of those devices at once', 
       (await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers })).statusCode,
     ).toBe(204);
     expect(identity.calls).toEqual([]);
+  });
+});
+
+describe('G17: sign out all other devices', () => {
+  const OTHERS = '/api/v1/account/sessions/sign-out-others';
+
+  it('ends the BFF sessions of the identity sessions that ended, keeps this one and anyone else', async () => {
+    await otherSession('phone', 'user-1', 'sid-phone');
+    await otherSession('tablet', 'user-1', 'sid-tablet');
+    await otherSession('stranger', 'user-2', 'sid-phone');
+    identity.by.signOutOthers = { status: 200, body: { ended: ['sid-phone', 'sid-tablet'] } };
+    const res = await app.inject({ method: 'POST', url: OTHERS, headers });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ended: 2 });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(await store.get('phone')).toBeUndefined();
+    expect(await store.get('tablet')).toBeUndefined();
+    expect(await store.get('stranger')).toBeDefined();
+    expect(await store.get('sess-1')).toBeDefined();
+  });
+
+  it('a refusal or a malformed answer ends nothing', async () => {
+    await otherSession('phone', 'user-1', 'sid-phone');
+    identity.by.signOutOthers = { status: 409, body: { code: 'session_required' } };
+    const refused = await app.inject({ method: 'POST', url: OTHERS, headers });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().code).toBe('session_required');
+    identity.by.signOutOthers = { status: 200, body: { ended: [42] } };
+    expect((await app.inject({ method: 'POST', url: OTHERS, headers })).statusCode).toBe(502);
+    expect(await store.get('phone')).toBeDefined();
+  });
+
+  it('needs a session and the CSRF header', async () => {
+    expect((await app.inject({ method: 'POST', url: OTHERS })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ method: 'POST', url: OTHERS, headers: { cookie } })).statusCode,
+    ).toBe(403);
+    expect(identity.calls).toEqual([]);
+  });
+});
+
+describe('G17: re-authentication with the password', () => {
+  const REAUTH_PASSWORD = '/api/v1/account/reauthentication';
+
+  it('passes the password on with the user own token and answers until when it counts', async () => {
+    identity.by.reauthenticateWithPassword = {
+      status: 200,
+      body: { recentUntil: '2026-11-24T10:05:00Z' },
+    };
+    const res = await app.inject({
+      method: 'POST',
+      url: REAUTH_PASSWORD,
+      headers,
+      payload: { password: 'typed-again' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ recentUntil: '2026-11-24T10:05:00Z' });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(identity.calls).toEqual([{ op: 'reauthenticateWithPassword', args: ['typed-again'] }]);
+    // the password never reaches a log line
+    expect(lines.join('')).not.toContain('typed-again');
+  });
+
+  it('passes identity refusals on: wrong password, locked', async () => {
+    identity.by.reauthenticateWithPassword = { status: 403, body: { code: 'wrong_password' } };
+    const wrong = await app.inject({
+      method: 'POST',
+      url: REAUTH_PASSWORD,
+      headers,
+      payload: { password: 'x' },
+    });
+    expect(wrong.statusCode).toBe(403);
+    expect(wrong.json().code).toBe('wrong_password');
+    identity.by.reauthenticateWithPassword = { status: 429, body: { code: 'too_many_attempts' } };
+    const locked = await app.inject({
+      method: 'POST',
+      url: REAUTH_PASSWORD,
+      headers,
+      payload: { password: 'x' },
+    });
+    expect(locked.statusCode).toBe(429);
+  });
+
+  it('refuses a missing, empty or oversized password and extra fields before calling identity', async () => {
+    for (const payload of [
+      {},
+      { password: '' },
+      { password: 'x'.repeat(129) },
+      { password: 'x', extra: 1 },
+    ]) {
+      const res = await app.inject({ method: 'POST', url: REAUTH_PASSWORD, headers, payload });
+      expect(res.statusCode).toBe(400);
+    }
+    expect(identity.calls).toEqual([]);
+  });
+
+  it('a gated change refused by identity reaches the client as reauthentication_required', async () => {
+    identity.by.unlinkGoogle = { status: 403, body: { code: 'reauthentication_required' } };
+    const res = await app.inject({ method: 'DELETE', url: GOOGLE, headers });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('reauthentication_required');
   });
 });

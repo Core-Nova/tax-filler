@@ -1,3 +1,4 @@
+import type { PlannerMoveResult, PlannerWeek } from './plannerTypes';
 import type {
   AccessLogPage,
   AmlAnswers,
@@ -40,6 +41,13 @@ import type {
 import { type Api, ApiError } from '../../../api/client';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import type { Outcome, Patch } from '../../records';
+import type {
+  ClientRetention,
+  EntityErasure,
+  EntityErasurePlan,
+  EntityRetentionPut,
+  EntityRetentionSetting,
+} from '../model/entityRetention';
 import type { FirmHandBack } from '../model/handBack';
 import type { RecurringGenerateResult } from '../model/recurring';
 
@@ -155,6 +163,9 @@ export interface FirmApi {
   capacitySettings(): Promise<CapacitySettings>;
   /** The firm's default weekly hours (a number), or one member's own (a number, or null to take them away). */
   setCapacityHours(memberId: string | null, weeklyHours: number | null): Promise<void>;
+  /** AF36: the planner's week (flag `firm.reports`; 404 while off) and handing a job or task to another member. */
+  plannerWeek(week: string): Promise<PlannerWeek>;
+  movePlannerWork(kind: 'job' | 'task', id: string, memberId: string): Promise<PlannerMoveResult>;
   checklist(jobId: string): Promise<Checklist>;
   saveChecklist(jobId: string, items: ChecklistItem[], version: number): Promise<Checklist>;
   comments(record: string): Promise<FirmCommentPage>;
@@ -221,6 +232,19 @@ export interface FirmApi {
   clientExportLink(exportId: string): Promise<{ url: string; expiresAt: string }>;
   /** AF28: the offboarding checklist of a client group. */
   offboarding(clientId: string): Promise<ClientOffboarding>;
+  /** AF28: the client's entities with their retention settings. */
+  clientRetention(clientId: string): Promise<ClientRetention>;
+  /** AF28: sets an entity's own retention period and legal hold (`version` for If-Match). */
+  setEntityRetention(
+    clientId: string,
+    entityId: string,
+    body: EntityRetentionPut,
+    version?: number,
+  ): Promise<EntityRetentionSetting>;
+  /** AF28: the dry run of an entity's deletion. */
+  entityErasurePlan(clientId: string, entityId: string): Promise<EntityErasurePlan>;
+  /** AF28: deletes the entity's files whose retention has ended. */
+  eraseEntity(clientId: string, entityId: string): Promise<EntityErasure>;
   /** The deadlines of a tax year with the fine of each rule. */
   penalties(year?: number): Promise<PenaltyView>;
   /** AF08: makes the jobs of recurring work due within each job template's lead days (`asOf` default today). */
@@ -460,6 +484,18 @@ export class HttpFirmApi implements FirmApi {
   async setCapacityHours(memberId: string | null, weeklyHours: number | null) {
     const path = memberId ? `/members/${seg(memberId)}` : '/default';
     await this.api.request<void>('PUT', `${BASE}/capacity/settings${path}`, { weeklyHours });
+  }
+
+  plannerWeek(week: string) {
+    return this.read<PlannerWeek>(`/planner/week?week=${encodeURIComponent(week)}`);
+  }
+
+  movePlannerWork(kind: 'job' | 'task', id: string, memberId: string) {
+    return this.api.request<PlannerMoveResult>('POST', `${BASE}/planner/moves`, {
+      kind,
+      id,
+      memberId,
+    });
   }
 
   checklist(jobId: string) {
@@ -710,6 +746,41 @@ export class HttpFirmApi implements FirmApi {
 
   offboarding(clientId: string) {
     return this.read<ClientOffboarding>(`/clients/${seg(clientId)}/offboarding`);
+  }
+
+  clientRetention(clientId: string) {
+    return this.read<ClientRetention>(`/clients/${seg(clientId)}/retention`);
+  }
+
+  setEntityRetention(
+    clientId: string,
+    entityId: string,
+    body: EntityRetentionPut,
+    version?: number,
+  ) {
+    return this.api.request<EntityRetentionSetting>(
+      'PUT',
+      `${BASE}/clients/${seg(clientId)}/entities/${seg(entityId)}/retention`,
+      body,
+      version === undefined ? {} : { ifMatch: `"${version}"` },
+    );
+  }
+
+  entityErasurePlan(clientId: string, entityId: string) {
+    return this.api.request<EntityErasurePlan>(
+      'POST',
+      `${BASE}/clients/${seg(clientId)}/entities/${seg(entityId)}/erasures`,
+      { dryRun: true },
+    );
+  }
+
+  eraseEntity(clientId: string, entityId: string) {
+    return this.api.request<EntityErasure>(
+      'POST',
+      `${BASE}/clients/${seg(clientId)}/entities/${seg(entityId)}/erasures`,
+      { dryRun: false },
+      { retries: 0 },
+    );
   }
 
   penalties(year?: number) {

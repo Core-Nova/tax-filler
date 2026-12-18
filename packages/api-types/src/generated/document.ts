@@ -359,6 +359,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/entity-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The retention settings of a client group's entities (AF28)
+         * @description Flag `firm.data_protection` (targeting key the firm; off: 404). Decided as `client.offboard` (partners) on the
+         *     client group, recorded with its `clientId`. Entities without a setting are not listed: their files follow the
+         *     per-kind rules (AF11).
+         */
+        get: operations["listEntityRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/entity-retention/{entityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the firm's own retention period and legal hold of one entity (AF28)
+         * @description `keepYears` replaces the per-kind rules of AF11 for the entity's files: a file is kept until 31 December of
+         *     (the later of its year and the year of `closedOn`) + `keepYears`. Without `keepYears` the kind rules stay.
+         *     `legalHold` keeps every file of the entity (the bin purge archives instead of deleting, a deletion run is
+         *     refused). The periods are the firm's; none is coded. `If-Match` (optional) is compared with `version`: stale is
+         *     409 `record_changed`. An entity another client group holds is 404. Decided as `client.offboard` on the client.
+         */
+        put: operations["putEntityRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/entity-retention/{entityId}/erasures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The deletion runs of one entity, newest first (AF28) */
+        get: operations["listEntityErasures"];
+        put?: never;
+        /**
+         * Dry run or delete the files of one entity whose retention has ended (AF28)
+         * @description `dryRun` (default true) lists what would go and changes nothing (200 `EntityErasurePlan`). `dryRun: false`
+         *     deletes every due file's bytes (all versions) from the object store and marks its row erased (name and note
+         *     blanked, versions, bank statement and history dropped; the file is 404 from then on), then stores one run with
+         *     ids and counts (201 `EntityErasure`). Refused with 409 `legal_hold`, `open_files` (a file still uploading or to
+         *     sort; `blockers` lists all) or `nothing_due`. Open work in work-service is checked by the BFF before it calls.
+         *     Decided as `client.offboard` (partners) on the client group, recorded with its `clientId`.
+         */
+        post: operations["runEntityErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files/{fileId}/restore": {
         parameters: {
             query?: never;
@@ -1250,6 +1322,115 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        EntityRetentionPut: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * Format: date
+             * @description When the entity closed (the count of `keepYears` starts at the end of that year)
+             */
+            closedOn?: string | null;
+            /** @description Years kept after the end of the base year; null: the per-kind rules apply */
+            keepYears?: number | null;
+            /** @default false */
+            legalHold: boolean;
+        };
+        /** @description The firm's retention setting of one entity (AF28). Ids, dates and numbers only. */
+        EntityRetention: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date */
+            closedOn: string | null;
+            keepYears: number | null;
+            legalHold: boolean;
+            version: number;
+            /** @description The partner who set it (token `sub`) */
+            updatedBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EntityRetentionList: {
+            items: components["schemas"]["EntityRetention"][];
+        };
+        EntityErasureRequest: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * @description True: list only. False: delete
+             * @default true
+             */
+            dryRun: boolean;
+        };
+        /** @description What a deletion run of the entity would do today (AF28) */
+        EntityErasurePlan: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date */
+            today: string;
+            blockers: ("legal_hold" | "open_files")[];
+            /** @description Files still uploading or to sort */
+            openFiles: number;
+            due: {
+                files: number;
+                versions: number;
+                statements: number;
+                bytes: number;
+            };
+            kept: {
+                /** @description Files retention still holds */
+                files: number;
+                /**
+                 * Format: date
+                 * @description The last day the longest-held file is kept
+                 */
+                until: string | null;
+            };
+            /** @description The due files (at most 200; `truncated` when there are more) */
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                kind: string | null;
+                year: number;
+                status: string;
+                binned: boolean;
+                /** Format: date */
+                keepUntil: string | null;
+                /** @enum {string} */
+                rule: "kind" | "entity";
+            }[];
+            truncated: boolean;
+        };
+        /** @description One deletion run (AF28), the audit record of what went. Ids, a time and counts only. */
+        EntityErasure: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            /** @description The partner who ran it (token `sub`) */
+            actorId: string;
+            /** Format: date-time */
+            at: string;
+            files: number;
+            /** @description Earlier versions deleted with the files */
+            versions: number;
+            /** @description Bank statements read from the files */
+            statements: number;
+            bytes: number;
+            /** @description Files retention still held */
+            kept: number;
+            /** @description Files whose bytes could not be deleted (left as they were; a later run tries again) */
+            failed: number;
+        };
+        EntityErasureList: {
+            items: components["schemas"]["EntityErasure"][];
+        };
         FileVisit: {
             /** Format: uuid */
             clientId: string;
@@ -1291,19 +1472,24 @@ export interface components {
         FileVersionList: {
             items: components["schemas"]["FileVersion"][];
         };
-        /** @description AF11 (members only): the retention rule of the kind (rule files `firmretention/rules/<CC>/v<N>.yaml`) */
+        /** @description AF11 (members only): the retention rule of the kind (rule files `firmretention/rules/<CC>/v<N>.yaml`), or the entity's own period and legal hold set by the firm (AF28), which come first */
         FileRetention: {
             /**
              * Format: date
-             * @description The last day the file is kept
+             * @description The last day the file is kept; null only under a legal hold with no period
              */
-            keepUntil: string;
-            /** @description True until the day has passed; a held file in the bin is archived by the purge */
+            keepUntil: string | null;
+            /** @description True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge */
             held: boolean;
-            /** @example BG-1:payroll */
+            /**
+             * @description `<CC>-<version>:<kind>`, or `entity` for the entity's own period or hold (AF28)
+             * @example BG-1:payroll
+             */
             rule: string;
-            /** @description The rule is not yet confirmed against the primary source */
+            /** @description The kind's rule is not yet confirmed against the primary source (false for `entity`) */
             verify: boolean;
+            /** @description AF28: the entity is under a legal hold (present only then) */
+            legalHold?: boolean;
         };
         FileData: {
             /**
@@ -1542,6 +1728,8 @@ export interface components {
     parameters: {
         DocumentId: string;
         ExportId: string;
+        /** @description The entity (company or person) of a client group, as practice-service names it */
+        EntityId: string;
         FileId: string;
         /** @description The CSV delimiter (`semicolon` for spreadsheets with a decimal comma locale) */
         CsvDelimiter: "comma" | "semicolon";
@@ -2336,6 +2524,143 @@ export interface operations {
                     "application/json": components["schemas"]["ClientExportLink"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listEntityRetention: {
+        parameters: {
+            query: {
+                /** @description Client group id */
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityRetentionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putEntityRetention: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `version` last read, quoted */
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description The entity (company or person) of a client group, as practice-service names it */
+                entityId: components["parameters"]["EntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityRetentionPut"];
+            };
+        };
+        responses: {
+            /** @description The setting (`ETag` is its version) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityRetention"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listEntityErasures: {
+        parameters: {
+            query: {
+                /** @description Client group id */
+                client: string;
+            };
+            header?: never;
+            path: {
+                /** @description The entity (company or person) of a client group, as practice-service names it */
+                entityId: components["parameters"]["EntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs (at most 50) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityErasureList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    runEntityErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The entity (company or person) of a client group, as practice-service names it */
+                entityId: components["parameters"]["EntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityErasureRequest"];
+            };
+        };
+        responses: {
+            /** @description The dry run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityErasurePlan"];
+                };
+            };
+            /** @description The run */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityErasure"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

@@ -133,6 +133,43 @@ describe('devices', () => {
     expect(seen('POST', '/api/v1/auth/logout')).toHaveLength(1);
   });
 
+  it('G17: signing out all other devices keeps this one, says how many and reloads the list', async () => {
+    replies['POST /api/v1/account/sessions/sign-out-others'] = { status: 200, body: { ended: 1 } };
+    await open();
+    replies['GET /api/v1/account/sessions'] = {
+      status: 200,
+      body: { sessions: SESSIONS.sessions.filter((s) => s.current) },
+    };
+    fireEvent.click(screen.getByTestId('sign-out-others'));
+    await waitFor(() => expect(screen.getByTestId('sessions-others-ended')).toBeTruthy());
+    expect(text('sessions-others-ended')).toContain('(1)');
+    expect(seen('POST', '/api/v1/account/sessions/sign-out-others')[0]!.csrf).toBe('csrf-1');
+    // this device stays signed in: no sign-out, no way home
+    expect(seen('POST', '/api/v1/auth/logout')).toHaveLength(0);
+    expect(router.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId('session-old')).toBeNull());
+    expect(screen.queryByTestId('sign-out-others')).toBeNull();
+  });
+
+  it('G17: no other device, no "sign out all others"; a refusal shows the error', async () => {
+    replies['GET /api/v1/account/sessions'] = {
+      status: 200,
+      body: { sessions: SESSIONS.sessions.filter((s) => s.current) },
+    };
+    await open();
+    expect(screen.queryByTestId('sign-out-others')).toBeNull();
+    cleanup();
+    replies['GET /api/v1/account/sessions'] = { status: 200, body: SESSIONS };
+    replies['POST /api/v1/account/sessions/sign-out-others'] = {
+      status: 502,
+      body: { code: 'upstream_error' },
+    };
+    await open();
+    fireEvent.click(screen.getByTestId('sign-out-others'));
+    await waitFor(() => expect(screen.getByTestId('sessions-action-error')).toBeTruthy());
+    expect(screen.queryByTestId('sessions-others-ended')).toBeNull();
+  });
+
   it('shows a retry when the list cannot be loaded', async () => {
     replies['GET /api/v1/account/sessions'] = { status: 502, body: { code: 'upstream_error' } };
     renderDom(<AccountScreen />);

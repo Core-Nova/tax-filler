@@ -135,3 +135,64 @@ describe('capacity settings (AF36)', () => {
     expect(ctx.upstream.seen).toHaveLength(0);
   });
 });
+
+const JOB = '6f9619ff-8b86-4d11-b42d-00c04fc964ff';
+const post = (payload: object, headers: Record<string, string> = write) =>
+  ctx.app.inject({ method: 'POST', url: '/api/firm/v1/planner/moves', headers, payload });
+
+describe('planner week and moves (AF36)', () => {
+  it('passes the week on with the member token and returns what work-service answers', async () => {
+    ctx = await firmApp();
+    const week = { week: '2026-W51', members: [], unassigned: [] };
+    ctx.upstream.answers['work GET /v1/planner/week'] = { status: 200, body: week };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/planner/week?week=2026-W51',
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(week);
+    expect(ctx.upstream.seen.at(-1)?.token).toBe(memberToken);
+  });
+
+  it('refuses a missing or malformed week without calling the service, and passes a flag that is off through', async () => {
+    ctx = await firmApp();
+    for (const url of ['/api/firm/v1/planner/week', '/api/firm/v1/planner/week?week=next']) {
+      expect((await ctx.app.inject({ method: 'GET', url, headers: { cookie } })).statusCode).toBe(
+        400,
+      );
+    }
+    expect(ctx.upstream.seen).toHaveLength(0);
+    ctx.upstream.answers['work GET /v1/planner/week'] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    const off = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/planner/week?week=2026-W51',
+      headers: { cookie },
+    });
+    expect(off.statusCode).toBe(404);
+  });
+
+  it('moves work with the member token, and refuses a bad body or a write without the CSRF token', async () => {
+    ctx = await firmApp();
+    const result = { kind: 'job', id: JOB, memberId: MEMBER, version: 2 };
+    ctx.upstream.answers['work POST /v1/planner/moves'] = { status: 200, body: result };
+    const ok = await post({ kind: 'job', id: JOB, memberId: MEMBER });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual(result);
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      token: memberToken,
+      call: { method: 'POST', body: { kind: 'job', id: JOB, memberId: MEMBER } },
+    });
+    const seen = ctx.upstream.seen.length;
+    expect((await post({ kind: 'other', id: JOB, memberId: MEMBER })).statusCode).toBe(400);
+    expect((await post({ kind: 'job', id: 'x', memberId: MEMBER })).statusCode).toBe(400);
+    expect((await post({ kind: 'job', id: JOB, memberId: MEMBER, extra: 1 })).statusCode).toBe(400);
+    expect((await post({ kind: 'job', id: JOB, memberId: MEMBER }, { cookie })).statusCode).toBe(
+      403,
+    );
+    expect(ctx.upstream.seen).toHaveLength(seen);
+  });
+});

@@ -1037,6 +1037,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/planner/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The planner's week (AF36)
+         * @description Behind the flag `firm.reports` (404 while it is off for the firm). Per member of the firm (as in `GET /v1/capacity`) the capacity, absence and planned hours of the ISO `week` (required, 400 `validation_failed`) and the open jobs (by preparer) and tasks (by assignee) due that week; work nobody has is in `unassigned`. Work of restricted clients the caller may not see is left out of the items. Read only.
+         */
+        get: operations["getPlannerWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hands a job or task to another member (AF36)
+         * @description Behind the flag `firm.reports`. Sets the job's `preparerId` or the task's `assigneeId` through the ordinary edit of the record, so its rules apply (the reviewer is never the preparer, 403 `reviewer_must_differ`; a preparer is fixed from review on, 400 `immutable`; a locked record is 409 `record_locked`; a client the caller may not write is 403) and the same history line and events follow (`work.job.assigned.v1`, `work.job.planned.v1`). Only an active member of the firm can be given work (400 `validation_failed` on `memberId`, `not_member`).
+         */
+        post: operations["movePlannerWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/timer": {
         parameters: {
             query?: never;
@@ -2320,6 +2360,7 @@ export interface components {
             /** Format: date-time */
             readonly filedAt?: string;
             fee?: components["schemas"]["Money"];
+            budgetAmount?: components["schemas"]["Money"];
             /** @description Set by the system on a job created while an overdue invoice of its client group holds new work (billing's `pauseOnOverdue`, `billing.firm_invoice.overdue.v1` with `pauseWork`); cleared when the client's last such invoice is paid or credited. Left out when not held. */
             readonly billingHold?: boolean;
             /**
@@ -2675,6 +2716,59 @@ export interface components {
         };
         HandBackResponse: {
             summary: components["schemas"]["HandBackSummary"] | null;
+        };
+        PlannerItem: {
+            /** @enum {string} */
+            kind: "job" | "task";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: date */
+            due?: string;
+            status: string;
+            /**
+             * @description A job's budget not yet spent, in hours with two places; left out for a task and a job without a budget
+             * @example 6.50
+             */
+            hoursLeft?: string;
+        };
+        PlannerMember: {
+            /** @description Account id */
+            memberId: string;
+            /** @example 40.00 */
+            capacityHours: string;
+            /** @example 12.50 */
+            plannedHours: string;
+            /** @example 0.00 */
+            absenceHours: string;
+            items: components["schemas"]["PlannerItem"][];
+        };
+        PlannerWeek: {
+            /** @example 2026-W51 */
+            week: string;
+            members: components["schemas"]["PlannerMember"][];
+            unassigned: components["schemas"]["PlannerItem"][];
+        };
+        PlannerMoveInput: {
+            /** @enum {string} */
+            kind: "job" | "task";
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Account id of an active member
+             */
+            memberId: string;
+        };
+        PlannerMoveResult: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            memberId: string;
+            version: number;
         };
         CapacitySettings: {
             /** @example 40.00 */
@@ -5688,6 +5782,63 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPlannerWeek: {
+        parameters: {
+            query: {
+                week: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerWeek"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    movePlannerWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerMoveInput"];
+            };
+        };
+        responses: {
+            /** @description Moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerMoveResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

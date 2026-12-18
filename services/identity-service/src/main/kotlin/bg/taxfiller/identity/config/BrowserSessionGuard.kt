@@ -3,6 +3,7 @@ package bg.taxfiller.identity.config
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.model.BrowserSignIn
 import bg.taxfiller.identity.service.BrowserSessionPolicy
+import bg.taxfiller.identity.service.RecentSignIn
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -112,6 +113,7 @@ class AuthorizationResponseRecorder(
     private val authorizations: OAuth2AuthorizationService,
     private val marks: BrowserSignInMarks,
     private val adminClientId: String,
+    private val recent: RecentSignIn,
 ) : AuthenticationSuccessHandler {
     private val redirects = DefaultRedirectStrategy()
 
@@ -125,11 +127,14 @@ class AuthorizationResponseRecorder(
         val signedIn = granted.principal as? Authentication
         val authorization = authorizations.findByToken(code, OAuth2TokenType(OAuth2ParameterNames.CODE))
         val session = request.getSession(false)
+        if (session != null && signedIn != null && authorization != null) {
+            marks.record(session, signedIn, authorization.id)
+            // G17: the session's sign-in time is the browser's, not the code's (single sign-on hands codes out later)
+            marks.of(session)?.let { recent.recordSignIn(authorization.id, it.signedInAt) }
+        }
         if (granted.clientId == adminClientId) {
             SecurityContextHolder.clearContext()
             session?.invalidate()
-        } else if (session != null && signedIn != null && authorization != null) {
-            marks.record(session, signedIn, authorization.id)
         }
         val target = UriComponentsBuilder.fromUriString(granted.redirectUri!!)
         target.queryParam(OAuth2ParameterNames.CODE, code)
@@ -203,13 +208,14 @@ class BrowserSessionGuards(
     private val policy: BrowserSessionPolicy,
     private val marks: BrowserSignInMarks,
     private val authorizations: OAuth2AuthorizationService,
+    private val recent: RecentSignIn,
     props: IdentityProperties,
 ) {
     private val adminClientId = props.clients.admin.id
 
     fun filter(): BrowserSessionGuardFilter = BrowserSessionGuardFilter(policy, marks, adminClientId)
 
-    fun responseHandler(): AuthenticationSuccessHandler = AuthorizationResponseRecorder(authorizations, marks, adminClientId)
+    fun responseHandler(): AuthenticationSuccessHandler = AuthorizationResponseRecorder(authorizations, marks, adminClientId, recent)
 
     fun stampStrategy(): SessionAuthenticationStrategy = SignInStampStrategy.withFixationProtection(marks)
 }

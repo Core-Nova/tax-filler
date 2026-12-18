@@ -60,6 +60,8 @@ class TimeValueRecorder(
     private val flags: FeatureFlags,
     private val currencies: CurrencyCalendar,
     private val clock: Clock,
+    /** AF36: the priced time of the entry's job against its money budget. */
+    private val alerts: BudgetAlerts? = null,
 ) : TimeEntryHooks {
     private val store = stores.store
     private val rates = stores.rates
@@ -102,6 +104,18 @@ class TimeValueRecorder(
                 currencies.currencyOf(date.year) ?: currencies.currencyOf(clock.instant().atZone(clock.zone).year).orEmpty(),
             )
         values.save(firm, row, clock.instant())
+        job?.let { checkMoneyBudget(change, it) }
+    }
+
+    /** Tells the job's people when its priced time reaches a share of `budgetAmount` (the alert is once per share, AF36). */
+    private fun checkMoneyBudget(
+        change: RecordChange,
+        jobId: UUID,
+    ) {
+        val firm = change.caller.firmId
+        val job = recordData(RecordTables.JOB, firm, jobId) ?: return
+        val (currency, _) = BudgetAlerts.budgetAmountOf(job) ?: return
+        alerts?.checkValue(change.caller, job, values.pricedOfJob(firm, jobId, currency))
     }
 
     private fun pricesOf(

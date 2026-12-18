@@ -168,6 +168,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/reauthentication/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type the password again so this session counts as signed in recently (G17)
+         * @description The owner in person confirms the current password; the token's session (`sid`) then counts as signed in recently
+         *     for 5 minutes, which starting a Google link, unlinking Google, starting a second-factor enrolment and replacing the
+         *     recovery codes need (else 403 `reauthentication_required`). A sign-in counts from the moment the browser signed
+         *     in (single sign-on keeps that time), so a session that rode on an older browser sign-in needs this first. A
+         *     confirmation with Google (`POST /v1/users/me/reauthentication`) counts the same. Wrong passwords count like
+         *     failed sign-ins (five lock the account for 15 minutes). `Cache-Control: no-store`.
+         */
+        post: operations["reauthenticateWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/export": {
         parameters: {
             query?: never;
@@ -357,6 +382,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/sessions/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out every other session and keep this one (G17)
+         * @description Ends every session of the token's account except the token's own (`sid`), with their refresh tokens; identity
+         *     browser sessions that handed out codes for them end too. Answers the ids that ended (the BFF ends its own sessions
+         *     of them). Access tokens already issued stay valid until they expire (at most 10 minutes).
+         */
+        post: operations["signOutMyOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/sign-in-methods": {
         parameters: {
             query?: never;
@@ -402,7 +449,8 @@ export interface paths {
         /**
          * Unlink Google (GS07)
          * @description Refused while the account has no password (Google would be its only way in): set one through the password reset
-         *     first. Works with the flag off too. Sends the `sign_in_method_changed` security e-mail.
+         *     first. Works with the flag off too. Sends the `sign_in_method_changed` security e-mail. Needs a recent sign-in of
+         *     this session (G17).
          */
         delete: operations["unlinkGoogle"];
         options?: never;
@@ -3315,6 +3363,82 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    reauthenticateWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in recently until */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        recentUntil: string;
+                    };
+                };
+            };
+            /** @description `validation_failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `wrong_password`, or `owner_in_person_required` for a delegated token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `user_not_found`, or `session_not_found` (the token's session has ended) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `no_password` (the account confirms with Google) or `session_required` (a token without a session id) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `too_many_attempts`: too many wrong passwords, try again later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     exportMyAccount: {
         parameters: {
             query?: never;
@@ -3475,7 +3599,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description `owner_in_person_required`, or `reauthentication_required` (no sign-in in this session within 5 minutes, G17) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description `mfa_already_enabled` */
             409: {
                 headers: {
@@ -3565,7 +3697,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description `owner_in_person_required`, or `reauthentication_required` (no sign-in in this session within 5 minutes, G17) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description `too_many_attempts` */
             429: {
                 headers: {
@@ -3656,6 +3796,40 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    signOutMyOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sessions that ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ended: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `session_required` (a token without a session id) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     listMySignInMethods: {
         parameters: {
             query?: never;
@@ -3707,7 +3881,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description `owner_in_person_required`, or `not_allowed_for_staff` (staff accounts never use Google) */
+            /** @description `owner_in_person_required`, `not_allowed_for_staff` (staff accounts never use Google), or `reauthentication_required` (no sign-in or re-authentication in this session within 5 minutes, G17) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3754,7 +3928,15 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description `owner_in_person_required`, or `reauthentication_required` (no sign-in in this session within 5 minutes) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description `not_linked` */
             404: {
                 headers: {

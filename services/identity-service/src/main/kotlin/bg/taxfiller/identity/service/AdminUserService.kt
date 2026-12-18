@@ -30,6 +30,12 @@ interface UserSessions {
 
     /** Revokes every refresh token of the user; returns how many sessions ended. */
     fun revokeAll(userId: UUID): Int
+
+    /** Ends every session of the user except [keep] (which must be theirs); returns the ids that ended. */
+    fun revokeOthers(
+        userId: UUID,
+        keep: String,
+    ): List<String>
 }
 
 /** One log line per admin call: who (token `act`, else `sub`), what, on which account, and whether it was allowed. No email. */

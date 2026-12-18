@@ -95,7 +95,9 @@ function SignedInAccount() {
         state: sessions.state,
         busy: sessions.busy,
         error: sessions.error,
+        othersEnded: sessions.othersEnded,
         onSignOut: (id) => void sessions.signOutOne(id),
+        onSignOutOthers: () => void sessions.signOutOthers(),
         onSignOutAll: () => void sessions.signOutAll(),
         onRetry: sessions.reload,
       }}
@@ -110,6 +112,12 @@ function SignedInAccount() {
         onUnlink: () => void signIn.unlink(),
         onRetry: signIn.reload,
         onSetPassword: () => router.push('/forgot-password'),
+        reauth: {
+          state: signIn.reauth.state,
+          onPassword: signIn.reauth.setPassword,
+          onConfirm: () => void signIn.reauth.confirm(),
+          onCancel: signIn.cancel,
+        },
       }}
       notice={{ value: notice, onDismiss: dismiss }}
       data={{ state: data.state, onStart: () => void data.start() }}

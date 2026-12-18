@@ -76,6 +76,8 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     cancelMeeting: never(),
     answerMeeting: never(),
     setCapacityHours: never(),
+    plannerWeek: never(),
+    movePlannerWork: never(),
     checklist: never(),
     saveChecklist: never(),
     comments: never(),
