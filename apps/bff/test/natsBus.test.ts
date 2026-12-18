@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { connectionOptions } from '../src/clients/natsBus.js';
 import { loadConfig } from '../src/config.js';
-import { FIRM_EVENT_SUBJECTS, FIRM_EVENT_TYPES } from '../src/models/firmEvents.js';
+import {
+  CHAT_EVENT_SUBJECTS,
+  FIRM_EVENT_SUBJECTS,
+  FIRM_EVENT_TYPES,
+} from '../src/models/firmEvents.js';
 
 describe('NATS connection (P06a)', () => {
   it('connects as its user, with its own reply inbox', () => {
@@ -22,7 +26,10 @@ describe('NATS connection (P06a)', () => {
   });
 
   it('subscribes to exactly the subjects it turns into firm events', () => {
-    expect(FIRM_EVENT_SUBJECTS).toEqual(Object.keys(FIRM_EVENT_TYPES));
+    // AF15: the chat subjects (a read marker has no firm stream type of its own) are subscribed to as well.
+    expect(FIRM_EVENT_SUBJECTS).toEqual([
+      ...new Set([...Object.keys(FIRM_EVENT_TYPES), ...CHAT_EVENT_SUBJECTS]),
+    ]);
     expect(FIRM_EVENT_SUBJECTS.every((s) => !s.includes('>') && !s.includes('*'))).toBe(true);
   });
 });
