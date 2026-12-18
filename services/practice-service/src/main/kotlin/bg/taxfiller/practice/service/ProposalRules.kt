@@ -86,6 +86,11 @@ class ProposalRules(
         const val TOTAL = "total"
         const val SENT_AT = "sentAt"
         const val SIGNED_AT = "signedAt"
+        const val LETTER = "letter"
+        const val CONTENT_HASH = "contentHash"
+        const val VALID_UNTIL = "validUntil"
+        const val VIEWED_AT = "viewedAt"
+        const val DECLINE_REASON = "declineReason"
         const val MESSAGE = "message"
         const val CHANNEL = "channel"
     }

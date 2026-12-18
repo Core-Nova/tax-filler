@@ -63,6 +63,7 @@ class EngagementFactory(
                 .put(FROM, from)
                 .put(FEE_UNIT, if (recurrence == null || recurrence == NONE) ONE_OFF else PER_PERIOD)
                 .put(PROPOSAL_ID, proposal.id.toString())
+        line.path(TO).takeIf { it.isTextual }?.let { data.put(TO, it.asText()) }
         data.set<ObjectNode>(FEE, line.path(ProposalRules.FEE).deepCopy())
         val now = clock.instant()
         val record =
@@ -85,6 +86,7 @@ class EngagementFactory(
         const val ENTITY_ID = "entityId"
         const val SERVICE_KEY = "serviceKey"
         const val FROM = "from"
+        const val TO = "to"
         const val FEE = "fee"
         const val FEE_UNIT = "feeUnit"
         const val PROPOSAL_ID = "proposalId"

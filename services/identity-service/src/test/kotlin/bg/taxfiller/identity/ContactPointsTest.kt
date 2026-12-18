@@ -224,6 +224,9 @@ class ContactPointsTest : IdentityTestBase() {
         audience(props.clients.bffService) shouldBe listOf("admin-service")
         audience(props.clients.filingService, "deadlines:read") shouldBe listOf("tax-engine")
         tokenRequest(props.clients.filingService, "contact-points:read").andExpect { status { isBadRequest() } }
+        // AF14: conversation-service's token names only practice-service
+        audience(props.clients.conversationService, "contacts:match") shouldBe listOf("practice-service")
+        tokenRequest(props.clients.conversationService, "deadlines:read").andExpect { status { isBadRequest() } }
         // the same claims on a token for the people's audience are refused: no real machine token carries it
         val (id, _) = createUser()
         mvc
@@ -286,6 +289,7 @@ class ContactPointsTest : IdentityTestBase() {
             props.clients.copy(
                 notificationService = props.clients.notificationService.copy(secret = secret),
                 filingService = props.clients.filingService.copy(secret = "filing-secret-of-this-test"),
+                conversationService = props.clients.conversationService.copy(secret = "conversation-secret-of-this-test"),
             )
         ClientsConfig(props.copy(issuer = issuer, clients = own)).registeredClientRepository(encoder) shouldNotBe null
     }

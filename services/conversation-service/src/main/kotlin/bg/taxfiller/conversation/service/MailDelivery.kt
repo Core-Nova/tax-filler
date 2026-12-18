@@ -21,6 +21,8 @@ class MailDelivery(
     private val sealed: SealedFields,
     private val sender: MailSender,
     private val messageIdDomain: String,
+    /** AF14: firm address, reply address and thread headers (flag `firm.mail`); none by default. */
+    private val envelope: OutboundEnvelope = OutboundEnvelope.NONE,
 ) {
     /** Why [mail] cannot be sent now (none when it can). */
     fun problems(mail: StoredRecord): List<FieldProblem> {
@@ -45,7 +47,7 @@ class MailDelivery(
         if (problems.isNotEmpty()) throw ValidationFailedException(problems)
         val opened = opened(mail)
         val mailbox = mailboxOf(opened).first!!
-        sender.send(
+        val base =
             OutgoingMail(
                 messageId = "<${mail.id}@$messageIdDomain>",
                 from = mailbox.data.path(MailboxKind.ADDRESS).asText(),
@@ -53,8 +55,8 @@ class MailDelivery(
                 cc = addresses(opened.data, MailKind.CC),
                 subject = opened.data.path(MailKind.SUBJECT).asText(),
                 body = opened.data.path(MailKind.BODY).asText(),
-            ),
-        )
+            )
+        sender.send(envelope.dress(opened, base))
     }
 
     private fun opened(mail: StoredRecord): StoredRecord = sealed.reveal(MailKind, listOf(mail)).first()

@@ -119,6 +119,12 @@ data class ProposalLineData(
     val entityId: UUID? = null,
     val from: LocalDate? = null,
     @field:NotNull @field:Valid val fee: MoneyData? = null,
+    /** AF32: the end of the term (the engagement's `to`); a yearly renewal is proposed before it. */
+    val to: LocalDate? = null,
+    /** AF32: the fee of the engagement a renewal line continues, shown next to [fee]. */
+    @field:Valid val previousFee: MoneyData? = null,
+    /** AF32: the engagement a renewal line continues (set by the renewal sweep). */
+    val engagementId: UUID? = null,
 )
 
 /**
@@ -137,6 +143,14 @@ data class ProposalData(
     val sentAt: Instant? = null,
     val signedAt: Instant? = null,
     val documentId: UUID? = null,
+    /** AF32 (flag `firm.proposals`): the engagement letter's text, from the firm's template; frozen with [contentHash] when sent. */
+    @field:Size(max = 8000) val letter: String? = null,
+    /** AF32: `new` (default) or `renewal` (made by the renewal sweep). */
+    @field:Pattern(regexp = "new|renewal") val kind: String? = null,
+    /** AF32: SHA-256 (hex) of what the client signs, set when sent; the acceptance must quote it. */
+    val contentHash: String? = null,
+    val viewedAt: Instant? = null,
+    val declineReason: String? = null,
 )
 
 /** `PoaData`: a power of attorney of an entity, with its dates and the scanned original in document-service. */
@@ -231,4 +245,32 @@ data class RelatedPersonData(
     val relatedContactId: UUID? = null,
     @field:NotNull @field:Pattern(regexp = "spouse|parent|child|sibling|partner|shareholder|guardian|other") val relation: String? = null,
     @field:Size(max = 60) val label: String? = null,
+)
+
+/**
+ * `PortalProposal` (AF32): a proposal as the client's portal contact reads it. [open] says the client may still accept or
+ * decline (out for signature and valid today); [signerName] and [acceptedAt] exist once signed online.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PortalProposalData(
+    val id: UUID,
+    val clientId: UUID,
+    val status: String,
+    val title: String?,
+    val letter: String?,
+    val validUntil: LocalDate?,
+    val lines: List<ProposalLineData>,
+    val total: MoneyData?,
+    val contentHash: String?,
+    val sentAt: Instant?,
+    val signedAt: Instant?,
+    val declineReason: String?,
+    val open: Boolean,
+    val signerName: String?,
+    val acceptedAt: Instant?,
+)
+
+/** `PortalProposalPage`: the proposals of one client group for the portal, newest first. */
+data class PortalProposalPage(
+    val items: List<PortalProposalData>,
 )

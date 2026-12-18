@@ -66,6 +66,8 @@ export const NO_PERMISSION = {
   'identity-service POST /v1/users':
     'anonymous registration: creates an account, reads nothing stored',
   'identity-service POST /v1/users/verify': ANONYMOUS,
+  'practice-service POST /v1/internal/contact-matches':
+    "services only (@ServiceCall, contacts:match): conversation-service files a firm's own incoming mail to the one client whose contact wrote it; answers ids only, inside that firm",
   'admin-service GET /v1/flags/snapshot':
     'services only (@ServiceCall): flag definitions, no personal data',
   'notification-service GET /dev/templates': OPS,

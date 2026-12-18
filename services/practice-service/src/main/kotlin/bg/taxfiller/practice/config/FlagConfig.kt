@@ -136,7 +136,8 @@ class FlagConfig {
                 registry
                     .addInterceptor(PracticeFlagGate(flags))
                     .addPathPatterns("/v1/**")
-                    .excludePathPatterns(SIGN_CALLBACK)
+                    // AF14: service routes carry no firm in their token; they check the request's firm themselves
+                    .excludePathPatterns(SIGN_CALLBACK, "/v1/internal/**")
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }

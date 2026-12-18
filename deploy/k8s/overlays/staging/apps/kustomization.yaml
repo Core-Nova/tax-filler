@@ -506,6 +506,11 @@ patches:
           "op": "replace",
           "path": "/data/INSIGHTS_BILLING_URL",
           "value": "http://billing-service.taxfiller-staging.svc:8096"
+        },
+        {
+          "op": "replace",
+          "path": "/data/INSIGHTS_WORK_URL",
+          "value": "http://work-service.taxfiller-staging.svc:8092"
         }
       ]
   - target: { kind: ConfigMap, name: billing-service-config }

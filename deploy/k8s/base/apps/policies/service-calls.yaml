@@ -158,8 +158,8 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
+        - podSelector: { matchLabels: { app: conversation-service } } # conversation-contact-matches, conversation-client-names
         - podSelector: { matchLabels: { app: billing-service } } # billing-engagement-fees
-        - podSelector: { matchLabels: { app: conversation-service } } # conversation-client-names
         - podSelector: { matchLabels: { app: bff } } # bff-practice
         - podSelector: { matchLabels: { app: kong } } # edge-esign
       ports:
@@ -177,6 +177,7 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: conversation-service } } # conversation-record-reads
+        - podSelector: { matchLabels: { app: insights-service } } # insights-time-values
         - podSelector: { matchLabels: { app: bff } } # bff-work
       ports:
         - { protocol: TCP, port: 8092 }

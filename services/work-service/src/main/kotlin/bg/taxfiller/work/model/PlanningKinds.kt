@@ -55,11 +55,16 @@ object TimeEntryKind : RecordKind {
     const val JOB_ID = "jobId"
     const val TASK_ID = "taskId"
 
+    /** How an entry was made (AF24): `manual` (by hand) or `timer`; set by the server, never by a client. */
+    const val SOURCE = "source"
+    const val SOURCE_TIMER = "timer"
+    const val SOURCE_MANUAL = "manual"
+
     override val type = "time_entry"
     override val table = RecordTables.TIME_ENTRY
     override val initialStatus = OPEN
     override val writePermission = WorkPermissions.TIME_SUBMIT
-    override val readOnlyFields = setOf(WEEK)
+    override val readOnlyFields = setOf(WEEK, SOURCE)
 
     override val machine =
         StateMachine<TransitionContext>(type, mapOf(OPEN to Tone.NEUTRAL, SUBMITTED to Tone.INFO, APPROVED to Tone.SUCCESS), emptyList())

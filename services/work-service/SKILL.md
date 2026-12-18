@@ -280,6 +280,37 @@ The threshold list is `taxfiller.work.budget.alert-percents`. Not built: a budge
 job to another person is the existing bulk `assign` of jobs (AF04 rules). Tests `CapacitySettingsTest`,
 `CapacitySettingsFlagOffTest`, `BudgetAlertTest`.
 
+## Time tracking (AF24, flag `firm.time_tracking`)
+
+Off by default (the routes below answer 404, entries work as before). V20 adds four tables with forced row-level security:
+`running_timer` (primary key `(firm_id, member_sub)`, so one timer per member is the rule, not a check; `segment_started_at` null while
+paused, `accumulated_seconds` before the segment), `time_setting` (the firm's rounding step 1, 5, 6, 10, 15, 30 or 60 minutes, `up` or
+`nearest`), `rate_card` (per member: billable and cost rate per hour; per service: billable rate and a billable default; a check keeps
+a cost rate off services) and `time_value` (the value of each time entry at the rates of the day it was logged).
+
+- **Timer** (`/v1/timer`, `time.submit`, only the caller's own): `GET`, `POST /start` (`jobId`, `taskId`, `billable`), `/pause`, `/resume`,
+  `/stop` (optional `note`), `DELETE`. The server holds the state and answers `elapsedSeconds` at `serverTime`, so it survives an
+  app restart. Starting the same target resumes a paused timer; another stops the running one into an entry first (`stoppedEntryId`).
+  A job or task the caller may not reach is `validation_failed` on `jobId` / `taskId` (the client check of entries). `billable` defaults to
+  the service's setting. Stop makes an entry of the member for today through `createIn` (the entry rules: client access, a locked week 409
+  `record_locked` keeps the timer, a history line naming the member, `source: timer`, read-only), with the minutes rounded by the firm's
+  rule (`TimeRounding`: at least one step, at most a day; a timer that ran no second logs nothing).
+- **Entries** keep the manual path and its audit trail (history line of who and when, field names only; no free text in events).
+  `source` (`manual`, `timer`) is read-only. `billable` defaults to the service's setting of the job (else true).
+- **Rates** (`/v1/time-settings`): `GET` (`job.read`: rounding, billable rates, `currency` of the year from the rule pack, `canManage`; the cost
+  rate is in the answer only for `firm.manage`), `PUT /rounding`, `/members/{id}` (billable and cost rate, an active member only, both null
+  removes), `/services/{key}` (`firm.manage`). Rates are decimals 0 to 10 000 with two places. The member's billable rate wins over the service's.
+- **Value of time** (`GET /v1/time-values?from&to`, `report.read`, at most 366 days): per client group and currency the billable minutes, the
+  billed minutes (entries on `invoiced` jobs), unrated minutes, billable value, billed value, WIP in fees (billable value not on an invoiced
+  job) and, for `firm.manage` only, the cost. Client groups the caller may not see are left out (the records' restricted-client rule). Each
+  saved entry is priced by `TimeValueRecorder` (a `TimeEntryHooks`): the rates of that moment in `time_value`, kept on an edit that changes
+  neither member nor job (unless it had no rate); removed with the entry; the currency is that of the entry's year (`currency-since`). **Events
+  carry no rates or amounts** (owner decision 2026-12-11): insights-service reads this route with the caller's token.
+- Not built: a rate per task or per client, back-filling entries logged while the flag was off, tracking time offline on the phone.
+
+Tests `TimerTest`, `TimeRoundingTest`, `TimeRatesTest` (rates, permissions, values, restricted client, isolation, no amounts in events),
+`TimeTrackingFlagOffTest`.
+
 ## Calendar (AF16, flag `firm.calendar`)
 
 Meetings with colleagues and client contacts live here, in their own tables (`calendar_meeting`, `calendar_attendee`,

@@ -17,6 +17,7 @@ data class InsightsProperties(
     val today: Today = Today(),
     val reports: Reports = Reports(),
     val billing: Billing = Billing(),
+    val work: Work = Work(),
     val flags: Flags = Flags(),
 ) {
     /** Reports and the planner: a member's working hours a day (work-service's capacity default, 8). */
@@ -27,6 +28,12 @@ data class InsightsProperties(
     /** billing-service, read with the caller's token for invoice totals (aging and revenue); a slower answer is `partial`. */
     data class Billing(
         val url: String = "http://localhost:8096",
+        val timeoutMs: Long = 2000,
+    )
+
+    /** work-service, read with the caller's token for the value of logged time (AF24, profitability); a slower answer is `partial`. */
+    data class Work(
+        val url: String = "http://localhost:8092",
         val timeoutMs: Long = 2000,
     )
 

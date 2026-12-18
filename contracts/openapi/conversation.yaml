@@ -1183,6 +1183,72 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/mail-settings:
+    get:
+      tags: [mail]
+      operationId: getFirmMailSettings
+      summary: The firm's e-mail address and domain
+      description: |
+        AF14, flag `firm.mail` (404 while it is off, which is how the app learns it is off). `configured` is false until a
+        partner sets the address. `address` (`<localPart>@<our mail domain>`) is where clients and the firm's forwarding
+        send mail; `fromAddress` is what replies go out from (the custom domain's once it is `verified`). `records` are the
+        DNS records the firm adds at its domain's provider: SPF (TXT), DKIM (a CNAME to our signing host: the provider
+        keeps the key, never this service) and DMARC (TXT), each with what the last check found.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMailSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [mail]
+      operationId: putFirmMailSettings
+      summary: Set the firm's e-mail address and domain
+      description: |
+        Sets the local part (unique across firms: 409 `duplicate`), the sender name (the firm's), the mailbox incoming mail
+        lands in (400 `mailboxId` `not_found` when not the firm's) and optionally a custom domain with its local part. A
+        new or changed domain (or local part) is `pending` with a new DKIM selector until `verify` finds its records.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmMailSettingsInput' }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMailSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/mail-settings/verify:
+    post:
+      tags: [mail]
+      operationId: verifyFirmMailDomain
+      summary: Check the custom domain's DNS records
+      description: |
+        Looks up the SPF, DKIM and DMARC records of the custom domain and keeps the result: `verified` when all three are
+        found, else `failed` (the firm fixes them and checks again). 400 `customDomain` `required` without a domain; 404
+        before the address is set.
+      x-permission: firm.manage
+      responses:
+        '200':
+          description: The settings with the check's result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMailSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/comments:
     get:
       tags: [comments]
@@ -1380,6 +1446,51 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/inbound/raw:
+    post:
+      tags: [inbound]
+      operationId: receiveRawInboundMail
+      summary: Raw inbound e-mail from the mail relay (webhook)
+      description: |
+        AF14, flag `firm.mail`. The relay posts each message for a firm address as it arrived (RFC 5322). Before the body
+        is read: its size (413 above the configured limit, 25 MiB by default) and the relay's signature over `X-Timestamp`,
+        a dot and the raw body under the provider secret, with the time within five minutes (401 `invalid_signature`).
+        The message is parsed with limits (parts, nesting; attachments past the count or size limit are skipped and
+        counted) and routed by its recipients: a reply address `<slug>+r-<token>@<domain>` names the firm and thread,
+        `<slug>@<domain>` the firm, a verified custom domain its firm (404 when none, or when the firm's `firm.mail` or
+        `firm.conversation` is off). A repeat Message-ID answers 202 and creates nothing. The thread is the one its
+        `In-Reply-To` or `References` were seen in, else the reply address's, else a new one, whose sender is matched to
+        a client contact (practice-service): a match files it, an unknown sender makes an unfiled triage item.
+        Attachments go to document-service's firm files first where that route is configured (503
+        `attachments_unavailable` when it is down: send again; nothing is filed twice) and only their ids, types and
+        sizes are kept; until document-service takes e-mail attachments (a later item) they are kept as type and size
+        only, marked `not_filed`. The body is never logged.
+      security: []
+      x-permission: none
+      x-permission-reason: 'mail relay webhook, signature checked'
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          description: 'HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex'
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        - name: X-Timestamp
+          in: header
+          required: true
+          description: Relay time of sending (RFC 3339)
+          schema: { type: string, format: date-time }
+      requestBody:
+        required: true
+        content:
+          message/rfc822:
+            schema: { type: string, format: binary }
+      responses:
+        '202': { description: Accepted (or already received) }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /v1/inbound/{mailboxToken}:
     post:
       tags: [inbound]
@@ -1715,6 +1826,42 @@ components:
       description: 'Reference to a record of any service: `<service>:<type>:<uuid>`'
       pattern: '^[a-z]+:[a-z-]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       example: 'work:job:7f0c1d2e-3a4b-4c5d-8e6f-0a1b2c3d4e5f'
+    FirmMailSettingsInput:
+      type: object
+      description: 'AF14: the firm address and its optional custom domain. Lower case.'
+      required: [localPart, displayName]
+      properties:
+        localPart: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', example: example-firm }
+        displayName: { type: string, minLength: 1, maxLength: 80, description: "The firm's name as the sender; never a person's", example: Example Firm }
+        mailboxId: { type: [string, 'null'], format: uuid, description: The mailbox incoming mail lands in }
+        customDomain: { type: [string, 'null'], maxLength: 253, example: example.test }
+        customLocalPart: { type: [string, 'null'], maxLength: 64, example: office }
+    DomainRecord:
+      type: object
+      required: [purpose, type, name, value, found]
+      properties:
+        purpose: { type: string, enum: [spf, dkim, dmarc] }
+        type: { type: string, enum: [TXT, CNAME] }
+        name: { type: string }
+        value: { type: string }
+        found: { type: [boolean, 'null'], description: What the last check found; null before any check }
+    FirmMailSettings:
+      type: object
+      required: [configured, domainStatus, records]
+      properties:
+        configured: { type: boolean }
+        localPart: { type: [string, 'null'] }
+        displayName: { type: [string, 'null'] }
+        address: { type: [string, 'null'], description: 'Where mail to the firm goes: `<localPart>@<our mail domain>`' }
+        fromAddress: { type: [string, 'null'], description: "What replies go out from: the custom domain's once verified" }
+        mailboxId: { type: [string, 'null'], format: uuid }
+        customDomain: { type: [string, 'null'] }
+        customLocalPart: { type: [string, 'null'] }
+        domainStatus: { type: string, enum: [none, pending, verified, failed] }
+        records: { type: array, items: { $ref: '#/components/schemas/DomainRecord' } }
+        checkedAt: { type: [string, 'null'], format: date-time }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
     AttachmentRef:
       type: object
       description: A file held by document-service (the bytes never pass through this service)

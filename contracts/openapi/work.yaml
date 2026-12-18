@@ -65,6 +65,8 @@ servers:
   - url: http://localhost:8092
     description: Local development
 tags:
+  - name: time-tracking
+    description: Timer, rounding, rates and the value of time (AF24, behind firm.time_tracking)
   - name: jobs
     description: Jobs and their pipeline
   - name: tasks
@@ -2896,6 +2898,323 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/timer:
+    get:
+      tags:
+        - time-tracking
+      operationId: getTimer
+      summary: The member's own timer (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). `timer` is null when none runs. `elapsedSeconds` is counted by the server at `serverTime`, so a device with a wrong clock shows the right time and a timer survives a restart of the app. Only ever the caller's own timer."
+      x-permission: time.submit
+      responses:
+        "200":
+          description: The timer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerState"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - time-tracking
+      operationId: discardTimer
+      summary: Discards the timer without logging time (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). 400 `validation_failed` (`no_timer`) when none runs."
+      x-permission: time.submit
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timer/start:
+    post:
+      tags:
+        - time-tracking
+      operationId: startTimer
+      summary: Starts the member's timer on a job or task (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). One timer per member: starting the same job or task again resumes a paused timer; starting another stops the running one first and logs it as a time entry (`stoppedEntryId`, `stoppedMinutes`). `billable` defaults to the service's setting. A job or task the caller may not reach is 400 `validation_failed` on `jobId` or `taskId`; if the stopped timer cannot be logged (a submitted week) the start is refused with that 409 `record_locked`."
+      x-permission: time.submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartTimerInput"
+      responses:
+        "200":
+          description: The timer now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerState"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timer/pause:
+    post:
+      tags:
+        - time-tracking
+      operationId: pauseTimer
+      summary: Pauses the timer (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). 400 `validation_failed` (`no_timer`) when none runs; pausing a paused timer changes nothing."
+      x-permission: time.submit
+      responses:
+        "200":
+          description: The timer, paused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerState"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timer/resume:
+    post:
+      tags:
+        - time-tracking
+      operationId: resumeTimer
+      summary: Resumes a paused timer (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). 400 `validation_failed` (`no_timer`) when none runs."
+      x-permission: time.submit
+      responses:
+        "200":
+          description: The timer, running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerState"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timer/stop:
+    post:
+      tags:
+        - time-tracking
+      operationId: stopTimer
+      summary: Stops the timer into a time entry (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). Logs an entry of the member for today (`source: timer`) with the minutes rounded by the firm's rule, at least one step, at most a day. A timer that ran no second logs nothing (`entry` null, `minutes` 0). A submitted or approved week refuses with 409 `record_locked` and keeps the timer. The entry is made by the same rules as a manual one, so its history names the member."
+      x-permission: time.submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StopTimerInput"
+      responses:
+        "200":
+          description: The entry made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoppedTimer"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-settings:
+    get:
+      tags:
+        - time-tracking
+      operationId: getTimeSettings
+      summary: The firm's rounding rule and rates (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). Everyone who reads jobs reads the rounding and the billable rates (per member and per service, decimal strings with two places, in the currency of the rule pack for this year). The cost rate per member is only in the answer for a caller with `firm.manage` (`canManage`); for anyone else it is never sent."
+      x-permission: job.read
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeSettings"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-settings/rounding:
+    put:
+      tags:
+        - time-tracking
+      operationId: setTimeRounding
+      summary: Sets the rounding of a timer's time (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). `minutes` is one of 1, 5, 6, 10, 15, 30, 60 (1: none); `mode` `up` or `nearest` (400 `validation_failed` otherwise)."
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoundingInput"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-settings/members/{memberId}:
+    put:
+      tags:
+        - time-tracking
+      operationId: setMemberRates
+      summary: Sets a member's billable and cost rate, or takes them away (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). Each rate 0 to 10 000 with at most two places, or null; both null takes the row away. Only an active member of the firm can be given rates (404 otherwise). A rate set later does not reprice time already logged."
+      x-permission: firm.manage
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          description: The member's account id
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberRatesInput"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-settings/services/{serviceKey}:
+    put:
+      tags:
+        - time-tracking
+      operationId: setServiceRates
+      summary: Sets a service's billable rate and billable default (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). `billableRate` 0 to 10 000 with at most two places or null; `billable` false makes time on jobs of the service not billable unless an entry says so. Both null takes the row away. A member's own rate wins over the service's."
+      x-permission: firm.manage
+      parameters:
+        - name: serviceKey
+          in: path
+          required: true
+          description: The service key of jobs
+          schema:
+            type: string
+            pattern: '^[a-z][a-z0-9_-]{0,39}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceRatesInput"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-values:
+    get:
+      tags:
+        - time-tracking
+      operationId: getTimeValues
+      summary: What logged time is worth per client group and currency (AF24)
+      description: "Behind the flag `firm.time_tracking` (404 while it is off for the firm). Read by insights-service with the caller's token for the profitability report. Each entry is valued at the rates of the day it was logged; `wipValue` is the billable value of time not on an invoiced job. Client groups the caller may not see are left out; `cost` and `costedMinutes` are only in the answer for `firm.manage`. At most 366 days (400 `validation_failed` on `to`)."
+      x-permission: report.read
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeValues"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /v1/hand-back:
     get:
       tags:
@@ -5266,6 +5585,11 @@ components:
           type: string
           readOnly: true
           example: 2026-W49
+        source:
+          type: string
+          enum: [manual, timer]
+          readOnly: true
+          description: How the entry was made (AF24); set by the server
     TimesheetData:
       type: object
       properties:
@@ -5399,6 +5723,237 @@ components:
           minimum: 0
           maximum: 80
           description: Hours of a week; null (members only) takes the member's own hours away
+    TimerState:
+      type: object
+      required:
+        - timer
+        - serverTime
+      properties:
+        timer:
+          oneOf:
+            - $ref: "#/components/schemas/Timer"
+            - type: "null"
+        serverTime:
+          type: string
+          format: date-time
+        stoppedEntryId:
+          type: string
+          format: uuid
+          description: Start only - the entry of the timer stopped to make room
+        stoppedMinutes:
+          type: integer
+    Timer:
+      type: object
+      required:
+        - billable
+        - paused
+        - startedAt
+        - elapsedSeconds
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        billable:
+          type: boolean
+        paused:
+          type: boolean
+        startedAt:
+          type: string
+          format: date-time
+        elapsedSeconds:
+          type: integer
+          format: int64
+    StartTimerInput:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        billable:
+          type: boolean
+          description: Null or left out takes the service's default
+    StopTimerInput:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 200
+    StoppedTimer:
+      type: object
+      required:
+        - entry
+        - minutes
+      properties:
+        entry:
+          description: The time entry made, null when the timer ran no second
+          oneOf:
+            - $ref: "#/components/schemas/TimeEntryEnvelope"
+            - type: "null"
+        minutes:
+          type: integer
+    TimeEntryEnvelope:
+      type: object
+      description: The record envelope of a time entry (the shape every record answers with)
+      additionalProperties: true
+    RoundingInput:
+      type: object
+      required:
+        - minutes
+        - mode
+      properties:
+        minutes:
+          type: integer
+          enum: [1, 5, 6, 10, 15, 30, 60]
+        mode:
+          type: string
+          enum: [up, nearest]
+    MemberRatesInput:
+      type: object
+      properties:
+        billableRate:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 10000
+        costRate:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 10000
+    ServiceRatesInput:
+      type: object
+      properties:
+        billableRate:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 10000
+        billable:
+          type:
+            - boolean
+            - "null"
+    TimeSettings:
+      type: object
+      required:
+        - roundingMinutes
+        - roundingMode
+        - canManage
+        - members
+        - services
+      properties:
+        roundingMinutes:
+          type: integer
+        roundingMode:
+          type: string
+          enum: [up, nearest]
+        currency:
+          type: string
+          example: EUR
+        canManage:
+          type: boolean
+        members:
+          type: array
+          items:
+            type: object
+            required:
+              - memberId
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              billableRate:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+              costRate:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+                description: Only for a caller with firm.manage
+        services:
+          type: array
+          items:
+            type: object
+            required:
+              - serviceKey
+            properties:
+              serviceKey:
+                type: string
+              billableRate:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+              billable:
+                type: boolean
+    TimeValues:
+      type: object
+      required:
+        - from
+        - to
+        - items
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - currency
+              - billableMinutes
+              - billedMinutes
+              - unratedMinutes
+              - billableValue
+              - billedValue
+              - wipValue
+            properties:
+              clientId:
+                type: string
+                format: uuid
+                description: Left out for firm time
+              currency:
+                type: string
+                example: EUR
+              billableMinutes:
+                type: integer
+                format: int64
+              billedMinutes:
+                type: integer
+                format: int64
+              unratedMinutes:
+                type: integer
+                format: int64
+                description: Billable minutes with no rate
+              billableValue:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+              billedValue:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+              wipValue:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+              cost:
+                type: string
+                pattern: '^[0-9]+\.[0-9]{2}$'
+                description: Only for a caller with firm.manage
+              costedMinutes:
+                type: integer
+                format: int64
+                description: Only for a caller with firm.manage
     CapacityReport:
       type: object
       required:

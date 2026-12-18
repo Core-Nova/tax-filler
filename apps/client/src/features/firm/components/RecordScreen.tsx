@@ -11,6 +11,7 @@ import { fieldsFor, openableType } from '../model/recordFields';
 import { REVIEW_MOVES } from '../model/jobReview';
 import { InboxToolsSection } from './InboxToolsSection';
 import { JobReviewSection } from './JobReviewSection';
+import { TimerCard } from './TimerControl';
 import { isAbout } from '../model/live';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { eventTypeOf } from '../model/live';
@@ -36,6 +37,9 @@ function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
             language={lang}
             {...(type === 'jobs' ? { hideActions: REVIEW_MOVES } : {})}
           />
+          {type === 'jobs' || type === 'tasks' ? (
+            <TimerCard target={type === 'jobs' ? { jobId: id } : { taskId: id }} />
+          ) : null}
           {type === 'jobs' ? (
             <JobReviewSection record={record} onAction={loaded.onAction} onReload={loaded.reload} />
           ) : null}

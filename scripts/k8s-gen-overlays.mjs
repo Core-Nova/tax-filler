@@ -262,7 +262,11 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
     firmPatch(
       'insights',
       'insights',
-      [...common, replaceOp('/data/INSIGHTS_BILLING_URL', firmUrl(app, 'billing', 8096))],
+      [
+        ...common,
+        replaceOp('/data/INSIGHTS_BILLING_URL', firmUrl(app, 'billing', 8096)),
+        replaceOp('/data/INSIGHTS_WORK_URL', firmUrl(app, 'work', 8092)),
+      ],
       pg,
     ),
     firmPatch(
@@ -649,6 +653,9 @@ BFF_SERVICE_CLIENT_SECRET=CHANGE_ME
 NOTIFICATION_SERVICE_CLIENT_SECRET=CHANGE_ME
 # client credentials secret of taxfiller-filing-service (P06): identity and filing-service read the same key
 FILING_SERVICE_CLIENT_SECRET=CHANGE_ME
+# client credentials secret of taxfiller-conversation-service (AF14, P06): identity and conversation-service read the same
+# key; optional (absent: the client is not registered and inbound mail senders are not matched to client contacts)
+CONVERSATION_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32

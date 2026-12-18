@@ -685,6 +685,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mail-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's e-mail address and domain
+         * @description AF14, flag `firm.mail` (404 while it is off, which is how the app learns it is off). `configured` is false until a
+         *     partner sets the address. `address` (`<localPart>@<our mail domain>`) is where clients and the firm's forwarding
+         *     send mail; `fromAddress` is what replies go out from (the custom domain's once it is `verified`). `records` are the
+         *     DNS records the firm adds at its domain's provider: SPF (TXT), DKIM (a CNAME to our signing host: the provider
+         *     keeps the key, never this service) and DMARC (TXT), each with what the last check found.
+         */
+        get: operations["getFirmMailSettings"];
+        /**
+         * Set the firm's e-mail address and domain
+         * @description Sets the local part (unique across firms: 409 `duplicate`), the sender name (the firm's), the mailbox incoming mail
+         *     lands in (400 `mailboxId` `not_found` when not the firm's) and optionally a custom domain with its local part. A
+         *     new or changed domain (or local part) is `pending` with a new DKIM selector until `verify` finds its records.
+         */
+        put: operations["putFirmMailSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-settings/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the custom domain's DNS records
+         * @description Looks up the SPF, DKIM and DMARC records of the custom domain and keeps the result: `verified` when all three are
+         *     found, else `failed` (the firm fixes them and checks again). 400 `customDomain` `required` without a domain; 404
+         *     before the address is set.
+         */
+        post: operations["verifyFirmMailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/comments": {
         parameters: {
             query?: never;
@@ -823,6 +875,38 @@ export interface paths {
          */
         put: operations["rateFeedback"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inbound/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raw inbound e-mail from the mail relay (webhook)
+         * @description AF14, flag `firm.mail`. The relay posts each message for a firm address as it arrived (RFC 5322). Before the body
+         *     is read: its size (413 above the configured limit, 25 MiB by default) and the relay's signature over `X-Timestamp`,
+         *     a dot and the raw body under the provider secret, with the time within five minutes (401 `invalid_signature`).
+         *     The message is parsed with limits (parts, nesting; attachments past the count or size limit are skipped and
+         *     counted) and routed by its recipients: a reply address `<slug>+r-<token>@<domain>` names the firm and thread,
+         *     `<slug>@<domain>` the firm, a verified custom domain its firm (404 when none, or when the firm's `firm.mail` or
+         *     `firm.conversation` is off). A repeat Message-ID answers 202 and creates nothing. The thread is the one its
+         *     `In-Reply-To` or `References` were seen in, else the reply address's, else a new one, whose sender is matched to
+         *     a client contact (practice-service): a match files it, an unknown sender makes an unfiled triage item.
+         *     Attachments go to document-service's firm files first where that route is configured (503
+         *     `attachments_unavailable` when it is down: send again; nothing is filed twice) and only their ids, types and
+         *     sizes are kept; until document-service takes e-mail attachments (a later item) they are kept as type and size
+         *     only, marked `not_filed`. The body is never logged.
+         */
+        post: operations["receiveRawInboundMail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1063,6 +1147,57 @@ export interface components {
          * @example work:job:7f0c1d2e-3a4b-4c5d-8e6f-0a1b2c3d4e5f
          */
         RecordRef: string;
+        /** @description AF14: the firm address and its optional custom domain. Lower case. */
+        FirmMailSettingsInput: {
+            /** @example example-firm */
+            localPart: string;
+            /**
+             * @description The firm's name as the sender; never a person's
+             * @example Example Firm
+             */
+            displayName: string;
+            /**
+             * Format: uuid
+             * @description The mailbox incoming mail lands in
+             */
+            mailboxId?: string | null;
+            /** @example example.test */
+            customDomain?: string | null;
+            /** @example office */
+            customLocalPart?: string | null;
+        };
+        DomainRecord: {
+            /** @enum {string} */
+            purpose: "spf" | "dkim" | "dmarc";
+            /** @enum {string} */
+            type: "TXT" | "CNAME";
+            name: string;
+            value: string;
+            /** @description What the last check found; null before any check */
+            found: boolean | null;
+        };
+        FirmMailSettings: {
+            configured: boolean;
+            localPart?: string | null;
+            displayName?: string | null;
+            /** @description Where mail to the firm goes: `<localPart>@<our mail domain>` */
+            address?: string | null;
+            /** @description What replies go out from: the custom domain's once verified */
+            fromAddress?: string | null;
+            /** Format: uuid */
+            mailboxId?: string | null;
+            customDomain?: string | null;
+            customLocalPart?: string | null;
+            /** @enum {string} */
+            domainStatus: "none" | "pending" | "verified" | "failed";
+            records: components["schemas"]["DomainRecord"][];
+            /** Format: date-time */
+            checkedAt?: string | null;
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
         /** @description A file held by document-service (the bytes never pass through this service) */
         AttachmentRef: {
             /** Format: uuid */
@@ -2997,6 +3132,82 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getFirmMailSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmMailSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putFirmMailSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmMailSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmMailSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    verifyFirmMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings with the check's result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmMailSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listComments: {
         parameters: {
             query: {
@@ -3229,6 +3440,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    receiveRawInboundMail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex */
+                "X-Signature": string;
+                /** @description Relay time of sending (RFC 3339) */
+                "X-Timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "message/rfc822": string;
+            };
+        };
+        responses: {
+            /** @description Accepted (or already received) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     receiveInboundMail: {

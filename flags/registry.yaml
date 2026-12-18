@@ -168,6 +168,19 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF32): proposals and engagement letters beyond sending: the letter frozen with a content hash, the
+  # client's online acceptance and decline in the portal, expiry at `validUntil`, reminders until signed (day 3, day 7,
+  # then weekly, at most 6) and the yearly renewal draft with a fee change, in practice-service. Off, the portal routes
+  # answer 404, sending freezes nothing and the sweep skips the firm; proposals themselves stay behind firm.practice.
+  # Targeting key is the firm (token `ws`).
+  firm.proposals:
+    description: online acceptance, reminders, expiry and yearly renewal of proposals and engagement letters
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX07): work-service as a whole; off, every /v1 route of the service answers 404 and no job is made
   # from events. Targeting key is the firm (token `ws`).
   firm.work:
@@ -255,6 +268,25 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF24): time tracking. On for a firm: work-service serves the member's timer (start, pause, resume, stop,
+  # one per member, kept on the server), the firm's rounding rule, billable rates per member and service, the cost rate per
+  # member (firm.manage only) and the value of time (`/v1/timer`, `/v1/time-settings`, `/v1/time-values`; 404 while off), logs
+  # the value of each entry and takes a service's billable default; insights-service adds fee value, work in progress in fees,
+  # cost and margin to the profitability report. Off: time entries work as before (by hand, hours only). Needs `firm.work`.
+  # The app shows the timer only while its route answers. Targeting key is the firm.
+  firm.time_tracking:
+    description: Firm time tracking - timer on jobs and tasks, rounding, billable and cost rates, fee value of time, WIP in fees and margin in the profitability report
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF16): the firm calendar. On for a firm: work-service serves the merged calendar (meetings, deadlines,
+  # absences), books meetings with colleagues and client contacts, sends .ics invitations with one-click accept and decline
+  # links through notification-service and sends meeting reminders (404 while off; the answer link checks the token's
+  # firm). Read by work-service (WORK_FLAGS_ENABLED); the BFF and the app only pass on what it answers (off: the app shows
+  # the plain planner agenda). Targeting key is the firm.
   firm.calendar:
     description: Firm calendar - meetings with invitations (.ics), accept and decline links and reminders, merged with deadlines and absences
     owner: firm
@@ -270,6 +302,21 @@ flags:
   # the app shows the plain inbox). Targeting key is the firm.
   firm.inbox_tools:
     description: Firm inbox tools - waiting on the client, first-reply time and overdue list, members-only assignment, canned replies and internal notes in the inbox
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF14): e-mail in and out. On for a firm: conversation-service gives it an address on our mail domain
+  # (`<slug>@<CONVERSATION_FIRM_MAIL_DOMAIN>`, optionally a custom domain with SPF/DKIM/DMARC records it verifies by DNS),
+  # takes raw incoming mail (Mailpit in development, a signed relay webhook elsewhere) into threads by
+  # In-Reply-To/References and a per-thread reply address, files attachments with document-service and sends replies
+  # with Message-ID/In-Reply-To/References, the firm address as From and the reply address as Reply-To and a generic
+  # subject. Read by conversation-service (CONVERSATION_FLAGS_ENABLED); the BFF and the app only pass on what it answers
+  # (off: the settings route is 404 and the app hides the card). Targeting key is the firm.
+  firm.mail:
+    description: Firm e-mail in and out - firm address and custom domain, raw inbound mail into threads, attachments filed, threaded replies
     owner: firm
     type: boolean
     default: false

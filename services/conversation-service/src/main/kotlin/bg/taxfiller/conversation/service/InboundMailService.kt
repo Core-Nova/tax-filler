@@ -5,6 +5,7 @@ import bg.taxfiller.conversation.event.ConversationEventRecorder
 import bg.taxfiller.conversation.event.MessageFacts
 import bg.taxfiller.conversation.model.Caller
 import bg.taxfiller.conversation.model.FeatureFlags
+import bg.taxfiller.conversation.model.FiledAttachment
 import bg.taxfiller.conversation.model.InboundCall
 import bg.taxfiller.conversation.model.InboundMailReader
 import bg.taxfiller.conversation.model.InboundMessage
@@ -15,6 +16,7 @@ import bg.taxfiller.conversation.model.MailboxKind
 import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.PayloadTooLargeException
 import bg.taxfiller.conversation.model.RecordKind
+import bg.taxfiller.conversation.model.SenderMatch
 import bg.taxfiller.conversation.model.StoredRecord
 import bg.taxfiller.conversation.model.ThreadKind
 import bg.taxfiller.conversation.model.TriageItemKind
@@ -57,6 +59,19 @@ private class NewRecord(
     val secrets: Map<String, Any?>,
 )
 
+/**
+ * What raw mail (AF14) already decided before the firm's transaction: the thread its headers or reply address lead to,
+ * the client contact the sender matched, the attachments as document-service file ids (JSON) and what to do inside the
+ * same transaction once the thread is known (the Message-IDs it has seen).
+ */
+class ThreadHint(
+    val threadId: UUID? = null,
+    val match: SenderMatch? = null,
+    val attachmentsJson: String? = null,
+    val filed: List<FiledAttachment> = emptyList(),
+    val afterTaken: (threadId: UUID) -> Unit = {},
+)
+
 /** How much the webhook takes: the largest body and how far the provider's time may be from ours. */
 data class InboundSettings(
     val maxBytes: Int,
@@ -87,8 +102,19 @@ class InboundMailService(
         val route = route(call.mailboxToken) ?: throw NotFoundException()
         if (!effects.flags.enabled(FeatureFlags.CONVERSATION, route.firmId.toString(), emptySet())) throw NotFoundException()
         val mail = ports.reader.read(call.body)
-        transactions.inFirm(route.firmId) { take(route, mail) }
+        transactions.inFirm(route.firmId) { take(route, mail, ThreadHint()) }
     }
+
+    /**
+     * Raw mail already routed to [route] (AF14), in the firm's transaction: the same rules as the webhook (a repeat
+     * makes nothing, a paused mailbox takes nothing), with the thread, client and attachments [hint] brings. False
+     * when nothing was made.
+     */
+    fun takeRouted(
+        route: InboundRoute,
+        mail: InboundMessage,
+        hint: ThreadHint,
+    ): Boolean = transactions.inFirm(route.firmId) { take(route, mail, hint) }
 
     private fun verify(call: InboundCall) {
         val timestamp = call.timestamp?.trim().orEmpty()
@@ -111,24 +137,38 @@ class InboundMailService(
     private fun take(
         route: InboundRoute,
         mail: InboundMessage,
-    ) {
+        hint: ThreadHint,
+    ): Boolean {
         val firmId = route.firmId
         val mailbox =
             store.reader.findForUpdate(MailboxKind.table, firmId, route.mailboxId)?.let(store.rows::toModel) ?: throw NotFoundException()
-        if (ports.messages.find(firmId, mail.providerMessageId) != null) return
-        if (!MailboxKind.receives(mailbox.status)) return
+        if (ports.messages.find(firmId, mail.providerMessageId) != null) return false
+        if (!MailboxKind.receives(mailbox.status)) return false
         val now = clock.instant()
         val system = Caller.system(firmId)
-        val thread = threadFor(system, mail, now)
-        val message = insert(system, NewRecord(MessageKind, thread.clientId, messageData(thread, mail), messageSecrets(mail)), now)
+        val thread = threadFor(system, mail, now, hint)
+        val messageData = messageData(thread, mail)
+        if (hint.filed.isNotEmpty()) {
+            val list = messageData.putArray("attachments")
+            hint.filed.forEach {
+                list
+                    .addObject()
+                    .put("documentId", it.documentId.toString())
+                    .put("mimeType", it.mimeType)
+                    .put("sizeBytes", it.sizeBytes)
+            }
+        }
+        val message = insert(system, NewRecord(MessageKind, thread.clientId, messageData, messageSecrets(mail)), now)
         val item =
             insert(system, NewRecord(TriageItemKind, thread.clientId, itemData(route, thread, message, mail), itemSecrets(mail)), now)
-        val attachments = effects.json.writeValueAsString(mail.attachments)
+        val attachments = hint.attachmentsJson ?: effects.json.writeValueAsString(mail.attachments)
         ports.messages.add(InboundMessageRow(firmId, mail.providerMessageId, mailbox.id, thread.id, message.id, item.id, attachments, now))
         received(system, mailbox, mail.receivedAt, now)
         effects.events.messageReceived(null, MessageFacts(firmId, message.id, thread.id, thread.clientId, EMAIL))
         effects.events.triageItemCreated(null, firmId, item.id, EMAIL)
         effects.cover.mailReceived(MailArrival(mailbox, thread, item, mail))
+        hint.afterTaken(thread.id)
+        return true
     }
 
     /** The thread of the message [InboundMessage.inReplyTo] answers (one more message, one more unread), else a new one. */
@@ -136,10 +176,11 @@ class InboundMailService(
         system: Caller,
         mail: InboundMessage,
         now: Instant,
+        hint: ThreadHint,
     ): StoredRecord {
         val firmId = system.firmId
-        val earlier = mail.inReplyTo?.let { ports.messages.find(firmId, it) }
-        val existing = earlier?.let { store.reader.findForUpdate(ThreadKind.table, firmId, it.threadId) }?.let(store.rows::toModel)
+        val threadId = hint.threadId ?: mail.inReplyTo?.let { ports.messages.find(firmId, it) }?.threadId
+        val existing = threadId?.let { store.reader.findForUpdate(ThreadKind.table, firmId, it) }?.let(store.rows::toModel)
         if (existing == null) {
             val data =
                 effects.json
@@ -147,10 +188,11 @@ class InboundMailService(
                     .put(CHANNEL, EMAIL)
                     .put(MESSAGE_COUNT, 1)
                     .put(UNREAD_COUNT, 1)
-            data.putArray(ENTITY_IDS)
+            val entities = data.putArray(ENTITY_IDS)
+            hint.match?.entityId?.let { entities.add(it.toString()) }
             data.put(LAST_MESSAGE_AT, mail.receivedAt.toString())
             mail.subject?.takeIf { it.isNotBlank() }?.let { data.put(ThreadKind.SUBJECT_INDEX, effects.sealed.textIndex(it)) }
-            return insert(system, NewRecord(ThreadKind, null, data, mapOf(SUBJECT to mail.subject)), now)
+            return insert(system, NewRecord(ThreadKind, hint.match?.clientId, data, mapOf(SUBJECT to mail.subject)), now)
         }
         val data = existing.data.deepCopy()
         data.put(MESSAGE_COUNT, data.path(MESSAGE_COUNT).asInt(0) + 1)

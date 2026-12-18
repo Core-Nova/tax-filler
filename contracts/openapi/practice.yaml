@@ -33,6 +33,8 @@ servers:
   - url: http://localhost:8091
     description: Local development
 tags:
+  - name: internal
+    description: For other services only (client-credentials token with a named scope); never routed by the gateway
   - name: clients
     description: "A client group: the family or business relationship the firm serves. Statuses prospect, client, leaving, former."
   - name: entities
@@ -48,7 +50,7 @@ tags:
   - name: engagements
     description: "Entity x service x period x fee. Recurring jobs and the billing schedule follow from it."
   - name: proposals
-    description: "A proposal and engagement letter with e-signature. Draft, sent, viewed, signed, declined or withdrawn."
+    description: "A proposal and engagement letter with e-signature. Draft, sent, viewed, signed, declined, withdrawn or expired."
   - name: poas
     description: "A power of attorney, with an expiry date."
   - name: keps
@@ -421,6 +423,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/internal/contact-matches:
+    post:
+      tags: [internal]
+      operationId: matchContactsByEmail
+      summary: Which client an e-mail sender is (conversation-service only)
+      description: |
+        AF14. conversation-service asks which active contacts of a firm have an inbound mail sender's address (case
+        ignored), to file the mail to that client. Only a client-credentials token with the scope `contacts:match` (aud
+        practice-service) is answered; a person's token and any other service's token get 403. The address is in the
+        body, never in a URL; the answer carries ids only (at most 10), never the address. With `firm.practice` off for
+        that firm the answer is an empty list.
+      x-permission: none
+      x-permission-reason: 'services only: a client-credentials token with the scope contacts:match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactMatchRequest' }
+      responses:
+        '200':
+          description: The matching contacts (ids only)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactMatches' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /v1/contacts:
     get:
       tags: [contacts]
@@ -1414,6 +1443,134 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/proposals/{id}/fee-change:
+    post:
+      tags: [proposals]
+      operationId: changeProposalFees
+      summary: 'Apply a percent fee change to a draft (flag `firm.proposals`)'
+      description: |
+        Every line with a `previousFee` (a renewal's lines) gets `previousFee` plus the percent (decimal, two places,
+        half up); the total is recomputed. Only a draft (409 `transition_not_allowed`), `If-Match` required, percent
+        from -50 to 100 (400 `out_of_range`). Flag off: 404.
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeeChangeRequest' }
+      responses:
+        '200':
+          description: The draft with the new fees
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/clients/{id}/proposals:
+    get:
+      tags: [proposals]
+      operationId: portalListProposals
+      summary: The proposals sent to a client group, as its portal contact sees them (flag `firm.proposals`)
+      description: 'Never drafts or withdrawn ones; newest first. Flag off: 404.'
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The proposals
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposalPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/proposals/{id}:
+    get:
+      tags: [proposals]
+      operationId: portalGetProposal
+      summary: 'Read one proposal; the first read marks it viewed (flag `firm.proposals`)'
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposal' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/proposals/{id}/accept:
+    post:
+      tags: [proposals]
+      operationId: portalAcceptProposal
+      summary: Accept a proposal online with a simple e-signature (flag `firm.proposals`)
+      description: |
+        Needs `consent: true`, `signerName` (2 to 120 characters, typed as the signature) and the `contentHash` of the
+        text the client read (409 `content_changed` when the stored one differs). A proposal past `validUntil` is 409
+        `proposal_expired`, one not out for signature 409 `transition_not_allowed`. Stores the acceptance (name, tick,
+        time, the hash of the address and of the text), signs the proposal, makes one engagement per line (work-service
+        makes the jobs from `practice.proposal.signed.v1`) and activates a prospect. Accepting a signed proposal again
+        changes nothing and answers the same. A qualified e-signature is a later phase (AF33).
+      x-permission: portal.sign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptProposalRequest' }
+      responses:
+        '200':
+          description: The signed proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/proposals/{id}/decline:
+    post:
+      tags: [proposals]
+      operationId: portalDeclineProposal
+      summary: Decline a proposal with a reason (flag `firm.proposals`)
+      description: 'The reason is required (400 `required` on `reason`, at most 500 characters) and stays on the proposal, never in an event. Declining a declined proposal answers the same; a signed or expired one is 409.'
+      x-permission: portal.sign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeclineProposalRequest' }
+      responses:
+        '200':
+          description: The declined proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/proposals/{id}/sign-callback:
     post:
       tags: [proposals]
@@ -2800,6 +2957,26 @@ components:
         counts:
           type: object
           additionalProperties: { type: integer }
+    ContactMatchRequest:
+      type: object
+      required: [firmId, email]
+      properties:
+        firmId: { type: string, format: uuid }
+        email: { type: string, format: email, maxLength: 254, example: anna@example.test }
+    ContactMatches:
+      type: object
+      required: [matches]
+      properties:
+        matches:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [clientId, contactId]
+            properties:
+              clientId: { type: string, format: uuid }
+              contactId: { type: string, format: uuid }
+              entityId: { type: [string, 'null'], format: uuid, description: "The one entity the contact's roles name; null for several or the whole group" }
     ContactData:
       type: object
       description: A person the firm talks to
@@ -3055,11 +3232,19 @@ components:
               serviceKey: { type: string }
               entityId: { type: [string, 'null'], format: uuid }
               from: { type: string, format: date }
+              to: { type: [string, 'null'], format: date, description: 'AF32: end of the term; a yearly renewal is proposed before it' }
               fee: { $ref: '#/components/schemas/Money' }
+              previousFee: { $ref: '#/components/schemas/Money' }
+              engagementId: { type: string, format: uuid }
         total: { anyOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ], readOnly: true }
         sentAt: { type: [string, 'null'], format: date-time, readOnly: true }
         signedAt: { type: [string, 'null'], format: date-time, readOnly: true }
         documentId: { type: [string, 'null'], format: uuid, description: 'The signed letter in document-service (set when document-service stores it; not yet)', readOnly: true }
+        letter: { type: [string, 'null'], maxLength: 8000, description: 'AF32 (flag firm.proposals): the engagement letter text from the firm template; a blank one gets the default text when sent' }
+        kind: { type: string, enum: [new, renewal], readOnly: true, description: 'AF32: renewal when the yearly renewal sweep made it' }
+        contentHash: { type: string, readOnly: true, description: 'AF32: SHA-256 (hex) of the title, letter, validity and lines, set when sent' }
+        viewedAt: { type: string, format: date-time, readOnly: true }
+        declineReason: { type: string, readOnly: true }
     Proposal:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -3069,7 +3254,61 @@ components:
             status:
               type: object
               properties:
-                key: { type: string, enum: [draft, sent, viewed, signed, declined, withdrawn] }
+                key: { type: string, enum: [draft, sent, viewed, signed, declined, withdrawn, expired] }
+    FeeChangeRequest:
+      type: object
+      required: [percent]
+      properties:
+        percent: { type: string, pattern: '^-?[0-9]{1,3}(\.[0-9]{1,2})?$', example: '3.5' }
+    AcceptProposalRequest:
+      type: object
+      required: [consent, signerName, contentHash]
+      properties:
+        consent: { type: boolean, description: The client ticked that they accept the letter }
+        signerName: { type: string, minLength: 2, maxLength: 120, description: The name typed as the signature }
+        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: The `contentHash` of the proposal the client read }
+        ipHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: Hash of the client's address (the BFF hashes it; never the address) }
+    DeclineProposalRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500 }
+    PortalProposal:
+      type: object
+      required: [id, clientId, status, lines, open]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        status: { type: string, enum: [sent, viewed, signed, declined, expired] }
+        title: { type: string }
+        letter: { type: string }
+        validUntil: { type: string, format: date }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              serviceKey: { type: string }
+              entityId: { type: string, format: uuid }
+              from: { type: string, format: date }
+              to: { type: string, format: date }
+              fee: { $ref: '#/components/schemas/Money' }
+              previousFee: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        contentHash: { type: string, description: SHA-256 (hex) of what is signed; sent back with the acceptance }
+        sentAt: { type: string, format: date-time }
+        signedAt: { type: string, format: date-time }
+        declineReason: { type: string }
+        open: { type: boolean, description: The client may still accept or decline (out for signature and valid today) }
+        signerName: { type: string, description: The name typed when accepted online }
+        acceptedAt: { type: string, format: date-time }
+    PortalProposalPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortalProposal' }
     ProposalPage:
       type: object
       required: [items, nextCursor]

@@ -22,6 +22,10 @@ data:
   CONVERSATION_SMTP_PORT: '1025'
   # asked for the client and entity names a template's placeholders take (the caller's token forwarded)
   CONVERSATION_PRACTICE_URL: http://practice-service.taxfiller.svc:8091
+  # AF14 (flag firm.mail): firm addresses live on this domain; the sender match asks practice-service with this
+  # service's machine token (client taxfiller-conversation-service, scope contacts:match), fetched here
+  CONVERSATION_FIRM_MAIL_DOMAIN: mail.taxfiller.localhost
+  CONVERSATION_TOKEN_URI: http://identity-service.taxfiller.svc:8081/oauth2/token
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -69,6 +73,13 @@ spec:
               valueFrom:
                 {
                   secretKeyRef: { name: conversation-inbound, key: SIGNING_SECRET, optional: true },
+                }
+            # AF14, P06: the same value as identity-service's (client taxfiller-conversation-service); absent, no sender is matched
+            - name: CONVERSATION_SERVICE_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: CONVERSATION_SERVICE_CLIENT_SECRET, optional: true },
                 }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:

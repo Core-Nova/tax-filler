@@ -140,6 +140,8 @@ data class TimeEntryPorts(
 class TimeEntryRules(
     private val clients: ClientReferences,
     private val ports: TimeEntryPorts,
+    /** Time tracking (AF24): the service's billable default and the value of every saved entry. */
+    private val hooks: TimeEntryHooks = TimeEntryHooks.None,
 ) : RecordRules {
     override val type = TimeEntryKind.type
 
@@ -163,11 +165,22 @@ class TimeEntryRules(
         val week = IsoWeeks.of(LocalDate.parse(data.path(TimeEntryKind.DATE).asText()))
         data.put(TimeEntryKind.WEEK, week)
         ports.book.requireOpen(draft.caller.firmId, member, week)
-        if (!data.has(TimeEntryKind.BILLABLE)) data.put(TimeEntryKind.BILLABLE, true)
+        if (!data.has(TimeEntryKind.BILLABLE)) data.put(TimeEntryKind.BILLABLE, billableDefault(draft, data))
+        if (!data.has(TimeEntryKind.SOURCE)) data.put(TimeEntryKind.SOURCE, TimeEntryKind.SOURCE_MANUAL)
         return data
     }
 
+    /** True, or the default of the service of the entry's job (AF24, `firm.time_tracking`). */
+    private fun billableDefault(
+        draft: Draft,
+        data: ObjectNode,
+    ): Boolean {
+        val job = uuidIn(data, TimeEntryKind.JOB_ID)?.let { recordOf(draft, RecordTables.JOB, it, TimeEntryKind.JOB_ID) }
+        return hooks.billableDefault(draft.caller.firmId, job?.data?.path("serviceKey")?.asText(null))
+    }
+
     override fun saved(change: RecordChange) {
+        hooks.saved(change)
         change.after?.let {
             ports.book.ensure(change.caller, it.data.path(TimeEntryKind.MEMBER_ID).asText(), it.data.path(TimeEntryKind.WEEK).asText())
         }

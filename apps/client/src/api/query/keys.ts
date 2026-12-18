@@ -35,6 +35,8 @@ const firmBilling = keyFactory('firmBilling');
 const templateLibrary = keyFactory('templateLibrary');
 const jobRequests = keyFactory('jobRequests');
 const firmInbox = keyFactory('firmInbox');
+const firmMail = keyFactory('firmMail');
+const firmTime = keyFactory('firmTime');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -70,6 +72,9 @@ export const queryKeys = {
     paymentMethods: () => portal.of('payment-methods'),
     /** The checklist of each document request of the contact (AF09), per client group ('' for all). */
     requests: (client: string) => portal.of('requests', client),
+    /** AF32: the proposals sent to the contact (per client group, '' for all) and one of them. */
+    proposals: (client: string) => portal.of('proposals', client),
+    proposal: (id: string) => portal.of('proposal', id),
     /** The payments of one invoice with saved methods (AF40). */
     attempts: (invoiceId: string) => portal.of('attempts', invoiceId),
   },
@@ -96,6 +101,18 @@ export const queryKeys = {
   },
   /** The firm's billing settings (AF40: pause on overdue clients, direct-debit notice). */
   firmBilling: { all: firmBilling.all, settings: () => firmBilling.of('settings') },
+  /** The firm's e-mail address and custom domain (AF14), and the mailboxes mail may land in. */
+  firmMail: {
+    all: firmMail.all,
+    settings: () => firmMail.of('settings'),
+    mailboxes: () => firmMail.of('mailboxes'),
+  },
+  /** Time tracking (AF24): the member's timer and the firm's rounding and rates. */
+  firmTime: {
+    all: firmTime.all,
+    timer: () => firmTime.of('timer'),
+    settings: () => firmTime.of('settings'),
+  },
   accountantWorkspace: {
     all: accountantWorkspace.all,
     /** The managed clients of one workspace (AC06). */

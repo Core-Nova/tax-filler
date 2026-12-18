@@ -118,6 +118,7 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'proposals.status.signed': { bg: 'Подписано', en: 'Signed' },
   'proposals.status.declined': { bg: 'Отказано', en: 'Declined' },
   'proposals.status.withdrawn': { bg: 'Оттеглено', en: 'Withdrawn' },
+  'proposals.status.expired': { bg: 'С изтекъл срок', en: 'Expired' },
   'poas.status.draft': { bg: 'Чернова', en: 'Draft' },
   'poas.status.signing': { bg: 'За подпис', en: 'Signing' },
   'poas.status.signed': { bg: 'Подписано', en: 'Signed' },

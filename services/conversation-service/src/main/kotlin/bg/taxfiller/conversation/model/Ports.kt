@@ -37,6 +37,9 @@ fun interface FeatureFlags {
 
         /** The firm inbox tools (AF37): waiting on the client, first-reply SLA, assignment to members only; off, none of them exist. */
         const val INBOX_TOOLS = "firm.inbox_tools"
+
+        /** Firm e-mail in and out (AF14): firm address and custom domain, raw inbound mail, attachments filed, threaded replies. */
+        const val MAIL = "firm.mail"
     }
 }
 
@@ -100,6 +103,12 @@ data class OutgoingMail(
     val subject: String,
     val body: String,
     val inReplyTo: String? = null,
+    /** AF14: the thread's earlier `Message-ID`s, oldest first (empty: no `References` header). */
+    val references: List<String> = emptyList(),
+    /** AF14: the thread's reply address (`<slug>+r-<token>@<domain>`), so the client's answer finds its thread. */
+    val replyTo: String? = null,
+    /** AF14: the display name of [from] (the firm's own name, never a person's). */
+    val fromName: String? = null,
 )
 
 /**

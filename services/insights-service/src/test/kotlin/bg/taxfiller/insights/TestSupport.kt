@@ -3,6 +3,9 @@ package bg.taxfiller.insights
 import bg.taxfiller.common.Money
 import bg.taxfiller.insights.model.BillingTotals
 import bg.taxfiller.insights.model.BillingUnavailableException
+import bg.taxfiller.insights.model.TimeValueLine
+import bg.taxfiller.insights.model.TimeValues
+import bg.taxfiller.insights.model.TimeValuesUnavailableException
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import org.springframework.boot.test.context.TestConfiguration
@@ -76,8 +79,37 @@ class FakeBillingTotals : BillingTotals {
     }
 }
 
+/**
+ * work-service's value of logged time as the tests want it: the lines each caller (by token, as work-service decides per
+ * caller) gets, a switch for "time tracking off for the firm" (null) and for an outage. Replaces the HTTP client (a real
+ * server is covered by `HttpTimeValuesTest`).
+ */
+class FakeTimeValues : TimeValues {
+    val lines = ConcurrentHashMap<String, List<TimeValueLine>>()
+    var off = false
+    var down = false
+    var lastToken: String? = null
+    var lastRange: Pair<java.time.LocalDate, java.time.LocalDate>? = null
+
+    override fun values(
+        from: java.time.LocalDate,
+        to: java.time.LocalDate,
+        bearerToken: String?,
+    ): List<TimeValueLine>? {
+        lastToken = bearerToken
+        lastRange = from to to
+        if (down) throw TimeValuesUnavailableException()
+        if (off) return null
+        return lines[bearerToken].orEmpty()
+    }
+}
+
 @TestConfiguration
 class TestBeans {
+    @Bean
+    @Primary
+    fun fakeTimeValues() = FakeTimeValues()
+
     @Bean
     @Primary
     fun fakeBillingTotals() = FakeBillingTotals()

@@ -99,7 +99,11 @@ data class HoursBilledRowDto(
     val billedHours: String,
 )
 
-/** Contract `ProfitabilityRow` (`profitability`, AF36): hours with two places; `issued` and `ratePerHour` are left out when there is no revenue (or no hours). */
+/**
+ * Contract `ProfitabilityRow` (`profitability`, AF36, AF24): hours with two places; `issued` and `ratePerHour` are left out when there is no
+ * revenue (or no hours); the fee values (`billableValue`, `billedValue`, `wipFees`, `unratedHours`) come with `firm.time_tracking`, and
+ * `cost`, `margin` and `realisedMargin` only for a caller with `firm.manage`.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ProfitabilityRowDto(
     val clientId: UUID,
@@ -108,6 +112,13 @@ data class ProfitabilityRowDto(
     val unbilledHours: String,
     val issued: MoneyDto?,
     val ratePerHour: MoneyDto?,
+    val billableValue: MoneyDto? = null,
+    val billedValue: MoneyDto? = null,
+    val wipFees: MoneyDto? = null,
+    val unratedHours: String? = null,
+    val cost: MoneyDto? = null,
+    val margin: MoneyDto? = null,
+    val realisedMargin: MoneyDto? = null,
 )
 
 /** Contract `RevenueGroupRow` (`revenue-by-client`), one currency a row. */

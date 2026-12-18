@@ -1,5 +1,6 @@
 package bg.taxfiller.insights.model
 
+import bg.taxfiller.common.Currency
 import bg.taxfiller.common.Money
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.StreamSpec
@@ -64,3 +65,36 @@ fun interface BillingTotals {
 class BillingUnavailableException(
     cause: Throwable? = null,
 ) : RuntimeException("billing-service is unavailable", cause)
+
+/** One client group's time in a currency, valued by work-service at the rates of the day it was logged (AF24). [cost] is null for a caller without `firm.manage`. */
+data class TimeValueLine(
+    val clientId: UUID?,
+    val currency: Currency,
+    val billableMinutes: Long,
+    val billedMinutes: Long,
+    val unratedMinutes: Long,
+    val billableValue: java.math.BigDecimal,
+    val billedValue: java.math.BigDecimal,
+    val wipValue: java.math.BigDecimal,
+    val cost: java.math.BigDecimal?,
+    val costedMinutes: Long?,
+)
+
+/**
+ * The value of logged time per client group, read from work-service (`GET /v1/time-values`, `report.read`) with the caller's
+ * token, so work-service decides who sees client groups and costs. Events carry no amounts (owner decision, 2026-12-11).
+ * Null when the firm has time tracking off (work-service answers 404): the reports then have no fee values.
+ */
+fun interface TimeValues {
+    /** The period's values, null while `firm.time_tracking` is off; throws [TimeValuesUnavailableException] when work-service does not answer. */
+    fun values(
+        from: java.time.LocalDate,
+        to: java.time.LocalDate,
+        bearerToken: String?,
+    ): List<TimeValueLine>?
+}
+
+/** work-service did not answer in time or refused: the profitability report marks its `values` section `partial`. */
+class TimeValuesUnavailableException(
+    cause: Throwable? = null,
+) : RuntimeException("work-service is unavailable", cause)

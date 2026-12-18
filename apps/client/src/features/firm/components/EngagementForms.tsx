@@ -290,6 +290,14 @@ export function ProposalFormView({
         autoCapitalize="none"
         {...(problem === 'valid' ? { error: copyOf('firm.eng.dateInvalid') } : {})}
       />
+      <Field
+        testID="prop-letter"
+        label={copyOf('firm.eng.letter')}
+        value={form.letter ?? ''}
+        multiline
+        maxLength={8000}
+        onChangeText={(letter) => setForm({ ...form, letter })}
+      />
       {lines}
       <SecondaryButton
         testID="prop-add-line"

@@ -6,6 +6,7 @@ import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
 import { can, canSeeSettings, recordLinks } from '../model/more';
 import { BillingSettingsCard } from './BillingSettingsCard';
+import { FirmMailCard } from './FirmMailCard';
 import { FirmFrame } from './FirmParts';
 import { MoreView, SettingsCard } from './MoreView';
 
@@ -17,6 +18,7 @@ function FirmSettingsSection() {
     <>
       <SettingsCard settings={state} onRetry={reload} />
       <BillingSettingsCard />
+      <FirmMailCard />
     </>
   );
 }

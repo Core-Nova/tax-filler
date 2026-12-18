@@ -7,6 +7,7 @@ import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerCalendarRoutes } from './calendar.js';
 import { registerCapacitySettingsRoutes } from './capacitySettings.js';
+import { registerTimeTrackingRoutes } from './timeTracking.js';
 import { registerHandBackRoute } from './handBack.js';
 import { registerNotificationRoutes } from './notificationRoutes.js';
 import { passThrough, invalid, upstreamFailure } from './problem.js';
@@ -82,5 +83,6 @@ export function registerFirmServiceRoutes(
   registerPenaltyRoute(app, records, today);
   registerHandBackRoute(app, records);
   registerCapacitySettingsRoutes(app, records);
+  registerTimeTrackingRoutes(app, records);
   registerCalendarRoutes(app, records);
 }

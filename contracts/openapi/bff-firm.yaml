@@ -234,6 +234,188 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timer:
+    get:
+      tags: [firm-records]
+      operationId: firmTimer
+      summary: "The member's own timer (AF24, flag firm.time_tracking; 404 while off)"
+      x-permission: time.submit
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [firm-records]
+      operationId: firmDiscardTimer
+      summary: "Discards the timer without logging time (AF24)"
+      x-permission: time.submit
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timer/start:
+    post:
+      tags: [firm-records]
+      operationId: firmStartTimer
+      summary: "Starts the timer on a job or task; another running timer is stopped into an entry (AF24)"
+      x-permission: time.submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timer/pause:
+    post:
+      tags: [firm-records]
+      operationId: firmPauseTimer
+      summary: "Pauses the timer (AF24)"
+      x-permission: time.submit
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timer/resume:
+    post:
+      tags: [firm-records]
+      operationId: firmResumeTimer
+      summary: "Resumes the timer (AF24)"
+      x-permission: time.submit
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timer/stop:
+    post:
+      tags: [firm-records]
+      operationId: firmStopTimer
+      summary: "Stops the timer into a time entry, minutes rounded by the firm's rule (AF24)"
+      x-permission: time.submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/time-settings:
+    get:
+      tags: [firm-records]
+      operationId: firmTimeSettings
+      summary: "Rounding and rates; cost rates only for firm.manage (AF24)"
+      x-permission: job.read
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/time-settings/rounding:
+    put:
+      tags: [firm-records]
+      operationId: firmSetTimeRounding
+      summary: "Sets the rounding of a timer's time (AF24)"
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/time-settings/members/{memberId}:
+    put:
+      tags: [firm-records]
+      operationId: firmSetMemberRates
+      summary: "Sets a member's billable and cost rate (AF24)"
+      x-permission: firm.manage
+      parameters:
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/time-settings/services/{serviceKey}:
+    put:
+      tags: [firm-records]
+      operationId: firmSetServiceRates
+      summary: "Sets a service's billable rate and billable default (AF24)"
+      x-permission: firm.manage
+      parameters:
+        - { name: serviceKey, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_-]{0,39}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/calendar:
     get:
       tags: [firm-records]
@@ -972,6 +1154,69 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InboxSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/mail-settings:
+    get:
+      tags: [firm-records]
+      operationId: getFirmMailSettings
+      summary: "The firm's e-mail address and custom domain (AF14)"
+      description: 'conversation-service `GET /v1/mail-settings`. 404 while `firm.mail` is off: the app then hides the card.'
+      x-permission: firm.read
+      x-permission-note: 'conversation-service decides (`firm.read`); every member reads.'
+      responses:
+        '200':
+          description: The settings and the DNS records of the custom domain
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMailSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: putFirmMailSettings
+      summary: "Set the firm's e-mail address and custom domain"
+      x-permission: firm.read
+      x-permission-note: 'conversation-service decides (`firm.manage`); the BFF forwards the token and relays a 403, 404 or 409 unchanged.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmMailSettingsInput' }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMailSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/mail-settings/verify:
+    post:
+      tags: [firm-records]
+      operationId: verifyFirmMailDomain
+      summary: "Check the custom domain's SPF, DKIM and DMARC records"
+      x-permission: firm.read
+      x-permission-note: 'conversation-service decides (`firm.manage`) and looks the records up by DNS.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The settings with the check's result (`verified` or `failed`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMailSettings' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2345,27 +2590,108 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /api/portal/v1/proposals/{id}/sign:
+  /api/portal/v1/proposals:
+    get:
+      tags: [portal]
+      operationId: portalListProposals
+      summary: 'The proposals sent to a client group (flag firm.proposals)'
+      x-permission: portal.read
+      parameters:
+        - { name: client, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The proposals, newest first (never drafts)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposalPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/proposals/{id}:
+    get:
+      tags: [portal]
+      operationId: portalGetProposal
+      summary: 'Read a proposal; the first read marks it viewed'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The proposal with its letter, lines, content hash and whether it can still be answered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposal' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/proposals/{id}/accept:
     post:
       tags: [portal]
-      operationId: portalSignProposal
-      summary: 'Sign a proposal'
+      operationId: portalAcceptProposal
+      summary: 'Accept a proposal online (simple e-signature)'
+      description: 'The tick, the name typed as the signature and the content hash of the text read. The BFF adds a hash of the caller address; the address is never sent on or stored. Accepting a signed proposal again answers the same.'
       x-permission: portal.sign
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consent, signerName, contentHash]
+              additionalProperties: false
+              properties:
+                consent: { type: boolean }
+                signerName: { type: string, minLength: 2, maxLength: 120 }
+                contentHash: { type: string, pattern: '^[0-9a-f]{64}$' }
       responses:
         '200':
-          description: Signature started or done
+          description: The signed proposal
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SignResult' }
+              schema: { $ref: '#/components/schemas/PortalProposal' }
+        '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Conflict' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+  /api/portal/v1/proposals/{id}/decline:
+    post:
+      tags: [portal]
+      operationId: portalDeclineProposal
+      summary: 'Decline a proposal with a reason'
+      x-permission: portal.sign
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: The declined proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalProposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/poas/{id}/sign:
     post:
       tags: [portal]
@@ -3520,6 +3846,44 @@ components:
         createdAt: { type: string, format: date-time }
         editedAt: { type: [string, 'null'], format: date-time }
         deletedAt: { type: [string, 'null'], format: date-time }
+    FirmMailSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [localPart, displayName]
+      properties:
+        localPart: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', example: example-firm }
+        displayName: { type: string, minLength: 1, maxLength: 80, example: Example Firm }
+        mailboxId: { type: [string, 'null'], format: uuid }
+        customDomain: { type: [string, 'null'], maxLength: 253, example: example.test }
+        customLocalPart: { type: [string, 'null'], maxLength: 64, example: office }
+    FirmMailSettings:
+      type: object
+      description: "conversation-service's `FirmMailSettings` (AF14), passed through"
+      required: [configured, domainStatus, records]
+      properties:
+        configured: { type: boolean }
+        localPart: { type: [string, 'null'] }
+        displayName: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        fromAddress: { type: [string, 'null'] }
+        mailboxId: { type: [string, 'null'], format: uuid }
+        customDomain: { type: [string, 'null'] }
+        customLocalPart: { type: [string, 'null'] }
+        domainStatus: { type: string, enum: [none, pending, verified, failed] }
+        records:
+          type: array
+          items:
+            type: object
+            required: [purpose, type, name, value, found]
+            properties:
+              purpose: { type: string, enum: [spf, dkim, dmarc] }
+              type: { type: string, enum: [TXT, CNAME] }
+              name: { type: string }
+              value: { type: string }
+              found: { type: [boolean, 'null'] }
+        checkedAt: { type: [string, 'null'], format: date-time }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
     InboxSettings:
       type: object
       additionalProperties: false
@@ -3641,6 +4005,42 @@ components:
       properties:
         answer: { type: string, enum: [approve, question] }
         comment: { type: string, maxLength: 2000, description: Required with `question` }
+    PortalProposal:
+      type: object
+      required: [id, clientId, status, lines, open]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        status: { type: string, enum: [sent, viewed, signed, declined, expired] }
+        title: { type: string }
+        letter: { type: string }
+        validUntil: { type: string, format: date }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              serviceKey: { type: string }
+              entityId: { type: string, format: uuid }
+              from: { type: string, format: date }
+              to: { type: string, format: date }
+              fee: { $ref: '#/components/schemas/Money' }
+              previousFee: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        contentHash: { type: string, description: SHA-256 (hex) of what is signed; sent back with the acceptance }
+        sentAt: { type: string, format: date-time }
+        signedAt: { type: string, format: date-time }
+        declineReason: { type: string }
+        open: { type: boolean, description: The client may still accept or decline (out for signature and valid today) }
+        signerName: { type: string, description: The name typed when accepted online }
+        acceptedAt: { type: string, format: date-time }
+    PortalProposalPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortalProposal' }
     SignResult:
       type: object
       properties:

@@ -1,12 +1,14 @@
 package bg.taxfiller.insights.config
 
 import bg.taxfiller.insights.client.HttpBillingTotals
+import bg.taxfiller.insights.client.HttpTimeValues
 import bg.taxfiller.insights.mapper.ReportCsvWriter
 import bg.taxfiller.insights.mapper.ReportDtoMapper
 import bg.taxfiller.insights.mapper.TodayDtoMapper
 import bg.taxfiller.insights.model.BearerTokenSource
 import bg.taxfiller.insights.model.BillingTotals
 import bg.taxfiller.insights.model.FeatureFlags
+import bg.taxfiller.insights.model.TimeValues
 import bg.taxfiller.insights.model.TodaySettings
 import bg.taxfiller.insights.repository.FactRepository
 import bg.taxfiller.insights.repository.JdbcFactRepository
@@ -105,7 +107,12 @@ class InsightsConfig {
         transactions: FirmTransactions,
         billing: BillingTotals,
         tokens: BearerTokenSource,
-    ): MoneyReports = MoneyReports(reports, transactions, billing, tokens)
+        timeValues: TimeValues,
+    ): MoneyReports = MoneyReports(reports, transactions, billing, tokens, timeValues)
+
+    /** The value of logged time read from work-service with the caller's token (AF24, profitability). */
+    @Bean
+    fun timeValues(props: InsightsProperties): TimeValues = HttpTimeValues(props.work.url, Duration.ofMillis(props.work.timeoutMs))
 
     @Bean
     fun reportService(

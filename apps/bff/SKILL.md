@@ -517,6 +517,13 @@ Passed through to conversation-service with the member's token, no state of its 
 Comments on `conversation:triage-item:{id}` (existing `/comments`) are the internal notes; canned replies are the
 `templates` list with `kind=snippet`. Tests `firmRecords`, `firmScreens`, `firmWork`.
 
+## Time tracking (AF24)
+
+`routes/timeTracking.ts`: `GET /api/firm/v1/timer`, `POST /timer/start|pause|resume|stop`, `DELETE /timer`, `GET /time-settings`, `PUT /time-settings/rounding`,
+`/members/{memberId}`, `/services/{serviceKey}`, passed to work-service with the member's token (flag `firm.time_tracking` there; its 404 comes back as it
+is). The BFF checks the shapes (uuids, rates 0 to 10 000, rounding mode, note at most 200 characters) and nothing else: who may do what, and that a
+cost rate is only sent to `firm.manage`, is work-service's. No rate is kept or logged here. Test `firmTimeTracking.test.ts`.
+
 ## Report export and weekly hours (AF36)
 
 `GET /api/firm/v1/reports/{name}/export` (`from`, `to`, `client`, `member`, `delimiter` semicolon or comma, `decimal` point or comma) calls

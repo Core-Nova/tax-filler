@@ -17,8 +17,9 @@ import java.time.Duration
 
 /**
  * The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app
- * (public) and one machine client each for the BFF, notification-service and filing-service. A machine client holds one
- * scope, and its tokens name only the service that scope is for (`aud`, P06; contracts/service-calls.yaml).
+ * (public) and one machine client each for the BFF, notification-service, filing-service and conversation-service. A machine
+ * client holds one scope, and its tokens name only the service that scope is for (`aud`, P06; contracts/service-calls.yaml).
+ * conversation-service's client (AF14) is registered only once its secret is set.
  */
 @Configuration
 class ClientsConfig(
@@ -27,23 +28,33 @@ class ClientsConfig(
     @Bean
     fun registeredClientRepository(encoder: PasswordEncoder): RegisteredClientRepository =
         InMemoryRegisteredClientRepository(
-            confidentialUserClient("client-bff", props.clients.bff, encoder, exchangesTokens = true),
-            confidentialUserClient("client-admin", props.clients.admin, encoder),
-            publicUserClient(),
-            machineClient("client-bff-service", props.clients.bffService, Scopes.FLAGS_READ, encoder),
-            serviceClient(
-                "client-notification-service",
-                props.clients.notificationService,
-                Scopes.CONTACT_POINTS_READ,
-                encoder,
-                "NOTIFICATION_SERVICE_CLIENT_SECRET",
-            ),
-            serviceClient(
-                "client-filing-service",
-                props.clients.filingService,
-                Scopes.DEADLINES_READ,
-                encoder,
-                "FILING_SERVICE_CLIENT_SECRET",
+            listOfNotNull(
+                confidentialUserClient("client-bff", props.clients.bff, encoder, exchangesTokens = true),
+                confidentialUserClient("client-admin", props.clients.admin, encoder),
+                publicUserClient(),
+                machineClient("client-bff-service", props.clients.bffService, Scopes.FLAGS_READ, encoder),
+                serviceClient(
+                    "client-notification-service",
+                    props.clients.notificationService,
+                    Scopes.CONTACT_POINTS_READ,
+                    encoder,
+                    "NOTIFICATION_SERVICE_CLIENT_SECRET",
+                ),
+                serviceClient(
+                    "client-filing-service",
+                    props.clients.filingService,
+                    Scopes.DEADLINES_READ,
+                    encoder,
+                    "FILING_SERVICE_CLIENT_SECRET",
+                ),
+                // AF14: only once its secret is set (CONVERSATION_SERVICE_CLIENT_SECRET), so environments without it start as before
+                optionalServiceClient(
+                    "client-conversation-service",
+                    props.clients.conversationService,
+                    Scopes.CONTACTS_MATCH,
+                    encoder,
+                    "CONVERSATION_SERVICE_CLIENT_SECRET",
+                ),
             ),
         )
 
@@ -101,6 +112,16 @@ class ClientsConfig(
             .tokenSettings(tokens())
             .clientSettings(pkceRequired())
             .build()
+
+    /** Like [serviceClient], but none at all while the client has no secret (a service whose feature is not set up yet). */
+    private fun optionalServiceClient(
+        registrationId: String,
+        client: IdentityProperties.Client,
+        scope: String,
+        encoder: PasswordEncoder,
+        secretVariable: String,
+    ): RegisteredClient? =
+        if (client.secret.isNullOrBlank()) null else serviceClient(registrationId, client, scope, encoder, secretVariable)
 
     /**
      * A service's own machine client (notification-service asking where an account can be reached, filing-service reading

@@ -235,7 +235,7 @@ object EngagementKind : RecordKind {
 }
 
 /**
- * Proposal and engagement letter (demo `LIFE.prop`): draft, sent, viewed, signed, declined, withdrawn. The firm's own
+ * Proposal and engagement letter (demo `LIFE.prop`): draft, sent, viewed, signed, declined, withdrawn, expired (AF32, the sweep). The firm's own
  * moves ([machine]) are withdraw, decline (the client said no) and reopen as a draft. Sending (`/send`) and what the
  * e-signature provider reports (viewed, signed, declined) are [commands], not transitions. Out for signature it is
  * locked (`proposal_sent`, it can still be withdrawn); signed, it never changes again (`proposal_signed`).
@@ -247,13 +247,14 @@ object ProposalKind : RecordKind {
     const val SIGNED = "signed"
     const val DECLINED = "declined"
     const val WITHDRAWN = "withdrawn"
+    const val EXPIRED = "expired"
     const val SEND = "send"
 
     override val type = "proposal"
     override val table = RecordTables.PROPOSAL
     override val initialStatus = DRAFT
     override val writePermission = PracticePermissions.PROPOSAL_WRITE
-    override val readOnlyFields = setOf("total", "sentAt", "signedAt", "documentId")
+    override val readOnlyFields = setOf("total", "sentAt", "signedAt", "documentId", "contentHash", "viewedAt", "declineReason", "kind")
 
     private val tones =
         mapOf(
@@ -263,6 +264,7 @@ object ProposalKind : RecordKind {
             SIGNED to Tone.SUCCESS,
             DECLINED to Tone.DANGER,
             WITHDRAWN to Tone.NEUTRAL,
+            EXPIRED to Tone.NEUTRAL,
         )
 
     override val machine =
@@ -272,7 +274,7 @@ object ProposalKind : RecordKind {
             listOf(
                 Transition("withdraw", setOf(SENT, VIEWED), WITHDRAWN, PracticePermissions.PROPOSAL_WRITE),
                 Transition("decline", setOf(SENT, VIEWED), DECLINED, PracticePermissions.PROPOSAL_WRITE),
-                Transition("reopen", setOf(DECLINED, WITHDRAWN), DRAFT, PracticePermissions.PROPOSAL_WRITE),
+                Transition("reopen", setOf(DECLINED, WITHDRAWN, EXPIRED), DRAFT, PracticePermissions.PROPOSAL_WRITE),
             ),
         )
 
@@ -289,6 +291,7 @@ object ProposalKind : RecordKind {
                 Transition("view", setOf(SENT), VIEWED, PracticePermissions.PORTAL_SIGN),
                 Transition("sign", setOf(SENT, VIEWED), SIGNED, PracticePermissions.PORTAL_SIGN),
                 Transition("decline", setOf(SENT, VIEWED), DECLINED, PracticePermissions.PORTAL_SIGN),
+                Transition("expire", setOf(SENT, VIEWED), EXPIRED, PracticePermissions.PORTAL_SIGN),
             ),
         )
 

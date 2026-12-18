@@ -319,6 +319,31 @@ export class PortalService {
     );
   }
 
+  /** AF32: the proposals sent to one client group of the contact (practice-service, flag `firm.proposals`). */
+  proposals(caller: PortalCaller, clientId: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/clients/${encodeURIComponent(clientId)}/proposals`;
+    return this.call('practice', caller, { method: 'GET', path, headers: {} });
+  }
+
+  proposal(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/proposals/${encodeURIComponent(id)}`;
+    return this.call('practice', caller, { method: 'GET', path, headers: {} });
+  }
+
+  acceptProposal(
+    caller: PortalCaller,
+    id: string,
+    body: { consent: boolean; signerName: string; contentHash: string; ipHash: string },
+  ): Promise<UpstreamResponse> {
+    const path = `/v1/portal/proposals/${encodeURIComponent(id)}/accept`;
+    return this.call('practice', caller, { method: 'POST', path, headers: {}, body });
+  }
+
+  declineProposal(caller: PortalCaller, id: string, reason: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/proposals/${encodeURIComponent(id)}/decline`;
+    return this.call('practice', caller, { method: 'POST', path, headers: {}, body: { reason } });
+  }
+
   invoices(caller: PortalCaller, page: string): Promise<UpstreamResponse> {
     const path = `/v1/portal/invoices${page ? `?${page}` : ''}`;
     return this.labelled('billing', caller, { method: 'GET', path, headers: {} }, 'invoices');

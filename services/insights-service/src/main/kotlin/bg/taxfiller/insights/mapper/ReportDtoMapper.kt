@@ -119,6 +119,13 @@ class ReportDtoMapper {
                     line.unbilledHours.toPlainString(),
                     line.issued?.let(::money),
                     line.ratePerHour?.let(::money),
+                    line.fees?.billableValue?.let(::money),
+                    line.fees?.billedValue?.let(::money),
+                    line.fees?.wipFees?.let(::money),
+                    line.fees?.unratedHours?.toPlainString(),
+                    line.fees?.cost?.let(::money),
+                    line.fees?.margin?.let(::money),
+                    line.fees?.realisedMargin?.let(::money),
                 )
             is RevenueGroupLine ->
                 RevenueGroupRowDto(

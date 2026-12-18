@@ -15,6 +15,7 @@ const TABS = [
   { name: 'documents', title: 'portal.tab.documents' },
   { name: 'messages', title: 'portal.tab.messages' },
   { name: 'invoices', title: 'portal.tab.invoices' },
+  { name: 'proposals', title: 'portal.tab.proposals' },
   { name: 'account', title: 'portal.tab.account' },
 ];
 

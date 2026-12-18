@@ -41,7 +41,8 @@ class ProposalConfig {
         provider: SignatureProvider,
         signatures: SignatureStore,
         events: PracticeEventRecorder,
-    ): ProposalSendService = ProposalSendService(core, provider, signatures, events)
+        flags: FeatureFlags,
+    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags)
 
     @Bean
     fun engagementFactory(

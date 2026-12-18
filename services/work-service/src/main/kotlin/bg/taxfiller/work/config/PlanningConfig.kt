@@ -30,6 +30,7 @@ import bg.taxfiller.work.service.RecordQueryService
 import bg.taxfiller.work.service.RecordRules
 import bg.taxfiller.work.service.RecordStore
 import bg.taxfiller.work.service.RecordTransitionService
+import bg.taxfiller.work.service.TimeEntryHooks
 import bg.taxfiller.work.service.TimeEntryPorts
 import bg.taxfiller.work.service.TimeEntryRules
 import bg.taxfiller.work.service.TimesheetBook
@@ -76,7 +77,8 @@ class PlanningConfig {
     fun timeEntryRules(
         clients: ClientReferences,
         ports: TimeEntryPorts,
-    ): RecordRules = TimeEntryRules(clients, ports)
+        hooks: TimeEntryHooks,
+    ): RecordRules = TimeEntryRules(clients, ports, hooks)
 
     @Bean
     fun timesheetRules(

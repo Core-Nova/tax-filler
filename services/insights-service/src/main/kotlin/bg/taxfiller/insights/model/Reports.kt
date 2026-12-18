@@ -193,7 +193,7 @@ data class HoursBilledLine(
     val billedHours: BigDecimal,
 )
 
-/** AF36: one client group's period: billable, billed and unbilled (WIP) hours, the revenue issued in a currency and its rate per hour. */
+/** AF36: one client group's period: billable, billed and unbilled (WIP) hours, the revenue issued in a currency, its rate per hour and, with time tracking on, [fees]. */
 data class ProfitabilityLine(
     val clientId: UUID,
     val billableHours: BigDecimal,
@@ -201,6 +201,23 @@ data class ProfitabilityLine(
     val unbilledHours: BigDecimal,
     val issued: Money?,
     val ratePerHour: Money?,
+    val fees: FeeValues? = null,
+)
+
+/**
+ * AF24: what the period's billable time is worth in one currency, at the rates of the day it was logged: all of it
+ * ([billableValue]), the part on invoiced jobs ([billedValue]) and the rest, the work in progress in fees ([wipFees]).
+ * [unratedHours] are billable hours with no rate. [cost], [margin] (billable value less cost) and [realisedMargin] (revenue
+ * issued less cost) are null unless the caller holds `firm.manage`; the cost covers the hours that had a cost rate.
+ */
+data class FeeValues(
+    val billableValue: Money,
+    val billedValue: Money,
+    val wipFees: Money,
+    val unratedHours: BigDecimal,
+    val cost: Money?,
+    val margin: Money?,
+    val realisedMargin: Money?,
 )
 
 /** AF36: revenue of the period in one currency for one client group. */

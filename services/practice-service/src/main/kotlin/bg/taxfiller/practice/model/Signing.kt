@@ -27,6 +27,8 @@ data class SignOutcome(
     val outcome: String,
     val occurredAt: Instant?,
     val documentRef: String?,
+    /** AF32: the client's reason when declining online; kept on the proposal, never in an event. */
+    val note: String? = null,
 ) {
     companion object {
         const val VIEWED = "viewed"

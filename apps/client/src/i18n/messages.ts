@@ -25,7 +25,9 @@ import { firmRecordsMessages } from './firmRecordsMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { firmInboxMessages } from './firmInboxMessages';
+import { firmMailMessages } from './firmMailMessages';
 import { firmStoreMessages } from './firmStoreMessages';
+import { firmTimerMessages } from './firmTimerMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
@@ -286,7 +288,9 @@ export const messages = {
     ...firmCalendarMessages.bg,
     ...templateLibraryMessages.bg,
     ...firmInboxMessages.bg,
+    ...firmMailMessages.bg,
     ...firmStoreMessages.bg,
+    ...firmTimerMessages.bg,
     ...jobRequestMessages.bg,
     ...firmFileMessages.bg,
     ...crmMessages.bg,
@@ -546,7 +550,9 @@ export const messages = {
     ...firmCalendarMessages.en,
     ...templateLibraryMessages.en,
     ...firmInboxMessages.en,
+    ...firmMailMessages.en,
     ...firmStoreMessages.en,
+    ...firmTimerMessages.en,
     ...jobRequestMessages.en,
     ...firmFileMessages.en,
     ...crmMessages.en,

@@ -68,6 +68,7 @@ import bg.taxfiller.conversation.service.MailboxService
 import bg.taxfiller.conversation.service.MessageParts
 import bg.taxfiller.conversation.service.MessageRules
 import bg.taxfiller.conversation.service.MessageService
+import bg.taxfiller.conversation.service.OutboundEnvelope
 import bg.taxfiller.conversation.service.OwnRecordReads
 import bg.taxfiller.conversation.service.PlainRules
 import bg.taxfiller.conversation.service.RecordAccessService
@@ -171,7 +172,8 @@ class ConversationConfig {
         sealed: SealedFields,
         sender: MailSender,
         props: ConversationProperties,
-    ): MailDelivery = MailDelivery(store, sealed, sender, props.mail.messageIdDomain)
+        envelope: OutboundEnvelope,
+    ): MailDelivery = MailDelivery(store, sealed, sender, props.mail.messageIdDomain, envelope)
 
     /** The names a template's `{{client}}` and `{{entity}}` take, from practice-service with the caller's token. */
     @Bean

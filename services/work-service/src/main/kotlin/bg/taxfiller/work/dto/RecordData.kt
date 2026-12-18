@@ -223,7 +223,7 @@ data class DeadlineData(
     val riskScore: String? = null,
 )
 
-/** `TimeEntryData`: [minutes] a member spent on [date]; [week] (ISO week of the date) is set by the server. */
+/** `TimeEntryData`: [minutes] a member spent on [date]; [week] (ISO week of the date) and [source] (`manual`, `timer`) are set by the server. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class TimeEntryData(
     @field:NotNull val memberId: UUID? = null,
@@ -235,6 +235,7 @@ data class TimeEntryData(
     val billable: Boolean? = null,
     @field:Size(max = 200) val note: String? = null,
     val week: String? = null,
+    val source: String? = null,
 )
 
 /** `TimesheetData`: one member's ISO week; totals and entry ids are counted from the entries when it is read. */

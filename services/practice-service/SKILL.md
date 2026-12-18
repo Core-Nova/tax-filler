@@ -134,6 +134,15 @@ tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `Portal
 `ArchitectureTest`. Against the local PostgreSQL `practice` database, each JVM in
 a throwaway schema; made-up names and random UUIDs only.
 
+## Contact match for incoming mail (AF14)
+
+`POST /v1/internal/contact-matches` `{firmId, email}` is a machine route (P06, `contracts/service-calls.yaml` hop
+`conversation-contact-matches`): only conversation-service's client token with scope `contacts:match` and audience
+`practice-service`, no member and no flag interceptor (`/v1/internal/**` is excluded). It answers the firm's active
+contacts whose e-mail equals the address (case ignored, at most 10) with `clientId`, `contactId` and the one entity
+their roles name (else none); an empty list while `firm.practice` is off for that firm. No address is logged.
+conversation-service files a new mail thread to the client only when exactly one client matches.
+
 ## Authorities (AF33, flag `firm.authorities`, default off)
 
 Register fields added to `poa` (`holderKind` member or firm, `holderId` an active member: 400 `not_member`,
@@ -142,3 +151,40 @@ flag on: `GET /v1/entities/{id}/filing-authority?authority=nra|nssi` (who may fi
 expiry sweep (`AuthoritySweepService`, 07:00 Europe/Sofia, `authority_alert`, `notify.requested` keys
 `practice.poa|kep.expiring_30|_7|_expired`, ids only). Rules and sources: [authorities skill](../../skills/tax-law/bg/authorities/SKILL.md).
 Tests: `AuthoritiesTest`, `AuthoritiesFlagOffTest`.
+
+## Proposals online (AF32, flag `firm.proposals`, default off)
+
+Off, the new routes are 404, sending freezes nothing and the sweep skips the firm; proposals themselves stay behind
+`firm.practice` as before. Code: `ProposalLetter`, `ProposalAcceptanceService`, `ProposalFeeChangeService`,
+`ProposalSweepService` (+ `ProposalSweepScheduler`), `JdbcProposalFlow`, `PortalProposalController`; migration V7.
+
+- **Letter and hash.** `data.letter` (up to 8000 characters, from the firm's template; blank gets the default Bulgarian
+  text) is frozen when `/send` runs with `data.contentHash`, the SHA-256 (hex) of title, letter, `validUntil` and each
+  line's service, entity, dates and fee as stored. A `validUntil` before today is refused at send (400 `in_past`). There
+  is no PDF: the hashed text is the snapshot (libs/pdf has no letter template yet; the signed letter reaching
+  document-service stays `documentId`, later).
+- **Portal.** `GET /v1/portal/clients/{id}/proposals`, `GET /v1/portal/proposals/{id}` (the first read of a `sent` one
+  moves it to `viewed`, `portal.read`), `POST .../accept` and `.../decline` (`portal.sign`, on the proposal's client
+  group). Accept needs `consent: true`, `signerName` (2 to 120), the `contentHash` read (409 `content_changed`), and a
+  proposal valid today (409 `proposal_expired`); it writes `proposal_acceptance` (name, tick, time, hash of the address
+  made by the BFF, hash of the text) and ends in `ProposalSigningService.apply`, the provider callback's own path, so
+  signing, one engagement per line, `ClientActivation` and `practice.proposal.signed.v1` (work-service makes the jobs)
+  happen once and a second accept of a signed proposal changes nothing. Decline needs a reason (kept on the proposal,
+  `data.declineReason`, never in an event). The simple e-signature only; the qualified one is AF33 phase 2. A prospect
+  with no portal account is invited first (portal invitations); a one-time link for a prospect is not built.
+- **Expiry and reminders** (`ProposalSweepService`, daily 07:30 Sofia, `taxfiller.practice.proposals.*`): an open
+  proposal past `validUntil` becomes `expired` (history `system`; reopens as a draft) and its lead is told
+  (`practice.proposal.expired`); an open one is reminded to the client's active portal accounts on day 3, day 7 and then
+  weekly, at most `reminder-max` (6) times (`practice.proposal.reminder`, slots in `proposal_reminder`), and never after
+  it is signed, declined, withdrawn or expired.
+- **Renewal.** An active engagement whose `to` is within `renewal-lead-days` (60) gets one draft `renewal` proposal per
+  client group (`proposal_renewal` keeps one per engagement and term): lines from the day after `to` for a year,
+  `previousFee` beside `fee`, `renewal-percent` (0) applied, decimal half up; the lead is told
+  (`practice.proposal.renewal_ready`). `POST /v1/proposals/{id}/fee-change` (`proposal.write`, `If-Match`, percent -50 to
+  100) re-prices a draft's lines from `previousFee`. An engagement whose currency differs from the new term's year (the
+  euro changeover) is skipped, never converted. Proposal lines take `to`, which `EngagementFactory` copies to
+  the engagement, so a signed proposal with terms feeds the next renewal.
+- **Billing.** There is no billing schedule: billing-service draws invoice lines from the engagements' fees
+  (`HttpEngagementFees`), so a signed proposal reaches billing through its engagements. A scheduled-invoice generator is a
+  separate item.
+- Tests: `ProposalFlowTest`, `ProposalFlowOffTest`.

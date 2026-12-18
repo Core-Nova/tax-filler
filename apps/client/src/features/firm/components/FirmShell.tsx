@@ -10,6 +10,7 @@ import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
+import { RunningTimerBar } from './RunningTimerBar';
 import { SearchHost } from './SearchHost';
 import { hiddenTabOptions } from './hiddenTab';
 
@@ -112,7 +113,10 @@ export function FirmShell() {
     <FirmProvider me={access.me} api={api}>
       <LiveHost>
         <SearchHost>
-          <FirmTabs />
+          <View style={{ flex: 1 }}>
+            <RunningTimerBar />
+            <FirmTabs />
+          </View>
         </SearchHost>
       </LiveHost>
     </FirmProvider>

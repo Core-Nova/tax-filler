@@ -32,6 +32,16 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/timer` | `time.submit` | not compared |
+| DELETE | `/api/firm/v1/timer` | `time.submit` | not compared |
+| POST | `/api/firm/v1/timer/start` | `time.submit` | not compared |
+| POST | `/api/firm/v1/timer/pause` | `time.submit` | not compared |
+| POST | `/api/firm/v1/timer/resume` | `time.submit` | not compared |
+| POST | `/api/firm/v1/timer/stop` | `time.submit` | not compared |
+| GET | `/api/firm/v1/time-settings` | `job.read` | not compared |
+| PUT | `/api/firm/v1/time-settings/rounding` | `firm.manage` | not compared |
+| PUT | `/api/firm/v1/time-settings/members/{memberId}` | `firm.manage` | not compared |
+| PUT | `/api/firm/v1/time-settings/services/{serviceKey}` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/calendar` | `job.read` | not compared |
 | POST | `/api/firm/v1/calendar/meetings` | `meeting.write` | not compared |
 | GET | `/api/firm/v1/calendar/meetings/{id}` | `job.read` | not compared |
@@ -65,6 +75,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/triage-items/{id}/{command}` | `firm.read`; conversation-service decides (`triage.manage`); the BFF forwards the token and relays problems unchanged. | not compared |
 | GET | `/api/firm/v1/inbox/settings` | `firm.read`; conversation-service decides (`firm.read`); every member reads. | not compared |
 | PUT | `/api/firm/v1/inbox/settings` | `firm.read`; conversation-service decides (`firm.manage`); the BFF forwards the token and relays a 403 or 404 unchanged. | not compared |
+| GET | `/api/firm/v1/mail-settings` | `firm.read`; conversation-service decides (`firm.read`); every member reads. | not compared |
+| PUT | `/api/firm/v1/mail-settings` | `firm.read`; conversation-service decides (`firm.manage`); the BFF forwards the token and relays a 403, 404 or 409 unchanged. | not compared |
+| POST | `/api/firm/v1/mail-settings/verify` | `firm.read`; conversation-service decides (`firm.manage`) and looks the records up by DNS. | not compared |
 | GET | `/api/firm/v1/comments` | `firm.read`; conversation-service asks the record's owner whether the member may read it (404 when not). Mentions are member ids; the client resolves names from the `members` list. | not compared |
 | POST | `/api/firm/v1/comments` | `firm.read`; conversation-service decides (`comment.write`); a mention that is not an active member (or not assigned to a restricted client) is 400 `mention_not_allowed`. | not compared |
 | GET | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
@@ -119,7 +132,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload/complete` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/approvals/{id}` | `portal.approve` | not compared |
-| POST | `/api/portal/v1/proposals/{id}/sign` | `portal.sign` | not compared |
+| GET | `/api/portal/v1/proposals` | `portal.read` | not compared |
+| GET | `/api/portal/v1/proposals/{id}` | `portal.read` | not compared |
+| POST | `/api/portal/v1/proposals/{id}/accept` | `portal.sign` | not compared |
+| POST | `/api/portal/v1/proposals/{id}/decline` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/poas/{id}/sign` | `portal.sign` | not compared |
 | GET | `/api/portal/v1/meetings` | `portal.read` | not compared |
 | POST | `/api/portal/v1/meetings` | `portal.message` | not compared |
@@ -406,6 +422,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/templates/{id}/history` | `firm.read` | @Requires |
 | GET | `/v1/inbox/settings` | `firm.read` | @Requires |
 | PUT | `/v1/inbox/settings` | `firm.manage` | @Requires |
+| GET | `/v1/mail-settings` | `firm.read` | @Requires |
+| PUT | `/v1/mail-settings` | `firm.manage` | @Requires |
+| POST | `/v1/mail-settings/verify` | `firm.manage` | @Requires |
 | GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | @Requires |
 | POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | @Requires |
 | DELETE | `/v1/comments/{id}` | `comment.write` | @Requires |
@@ -414,6 +433,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/away` | `mail.read`; decided in service on the client named in the query; a portal contact reads it with `portal.read` on their own client | @DecidedInService |
 | GET | `/v1/hand-back` | `mail.read` | @Requires |
 | PUT | `/v1/feedback/{id}` | `portal.message` | @DecidedInService |
+| POST | `/v1/inbound/raw` | none (mail relay webhook, signature checked) | @NoPermission |
 | POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
@@ -666,6 +686,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/entities/{id}/transitions` | `client.write` | @Requires |
 | GET | `/v1/entities/{id}/filing-authority` | `client.read` | @Requires |
 | GET | `/v1/entities/{id}/history` | `client.read` | @Requires |
+| POST | `/v1/internal/contact-matches` | none (services only: a client-credentials token with the scope contacts:match) | @NoPermission |
 | GET | `/v1/contacts` | `client.read` | @Requires |
 | POST | `/v1/contacts` | `client.write` | @Requires |
 | GET | `/v1/contacts/{id}` | `client.read` | @Requires |
@@ -709,6 +730,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/proposals/{id}/transitions` | `proposal.write` | @Requires |
 | GET | `/v1/proposals/{id}/history` | `client.read` | @Requires |
 | POST | `/v1/proposals/{id}/send` | `proposal.write` | @Requires |
+| POST | `/v1/proposals/{id}/fee-change` | `proposal.write` | @Requires |
+| GET | `/v1/portal/clients/{id}/proposals` | `portal.read` | @Requires |
+| GET | `/v1/portal/proposals/{id}` | `portal.read` | @Requires |
+| POST | `/v1/portal/proposals/{id}/accept` | `portal.sign` | @Requires |
+| POST | `/v1/portal/proposals/{id}/decline` | `portal.sign` | @Requires |
 | POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | @NoPermission |
 | GET | `/v1/poas` | `client.read` | @Requires |
 | POST | `/v1/poas` | `poa.write` | @Requires |
@@ -884,6 +910,17 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/capacity/settings` | `report.read` | @Requires |
 | PUT | `/v1/capacity/settings/default` | `firm.manage` | @Requires |
 | PUT | `/v1/capacity/settings/members/{memberId}` | `firm.manage` | @Requires |
+| GET | `/v1/timer` | `time.submit` | @Requires |
+| DELETE | `/v1/timer` | `time.submit` | @Requires |
+| POST | `/v1/timer/start` | `time.submit` | @Requires |
+| POST | `/v1/timer/pause` | `time.submit` | @Requires |
+| POST | `/v1/timer/resume` | `time.submit` | @Requires |
+| POST | `/v1/timer/stop` | `time.submit` | @Requires |
+| GET | `/v1/time-settings` | `job.read` | @Requires |
+| PUT | `/v1/time-settings/rounding` | `firm.manage` | @Requires |
+| PUT | `/v1/time-settings/members/{memberId}` | `firm.manage` | @Requires |
+| PUT | `/v1/time-settings/services/{serviceKey}` | `firm.manage` | @Requires |
+| GET | `/v1/time-values` | `report.read` | @Requires |
 | GET | `/v1/hand-back` | `job.read` | @Requires |
 | GET | `/v1/automations` | `automation.manage` | @Requires |
 | POST | `/v1/automations` | `automation.manage` | @Requires |

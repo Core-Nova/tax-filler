@@ -400,7 +400,7 @@ components:
               - $ref: '#/components/schemas/ProfitabilityRow'
         partial:
           type: array
-          description: Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole.
+          description: Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. `values` (profitability, AF24) means work-service did not answer in time, so the rows keep their hours and revenue and have no fee values. Absent when the report is whole.
           items: { type: string, example: amounts }
         totals:
           type: object
@@ -540,7 +540,7 @@ components:
         paid: { $ref: '#/components/schemas/Money' }
     ProfitabilityRow:
       type: object
-      description: 'AF36 (`profitability`): work in progress and revenue of one client group, one row per currency of its revenue (one row without when it has none)'
+      description: 'AF36 (`profitability`): work in progress and revenue of one client group, one row per currency of its revenue or fees (one row without when it has none)'
       required: [clientId, billableHours, billedHours, unbilledHours]
       properties:
         clientId: { type: string, format: uuid }
@@ -549,6 +549,13 @@ components:
         unbilledHours: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '2.00', description: 'Work in progress: billable hours not yet on an invoiced job' }
         issued: { $ref: '#/components/schemas/Money' }
         ratePerHour: { $ref: '#/components/schemas/Money', description: 'Revenue issued over the billable hours; left out when there are no hours' }
+        billableValue: { $ref: '#/components/schemas/Money', description: 'AF24 (firm.time_tracking on): the period''s billable time at the rates of the day it was logged, in this row''s currency' }
+        billedValue: { $ref: '#/components/schemas/Money', description: 'AF24: the part of it on invoiced jobs' }
+        wipFees: { $ref: '#/components/schemas/Money', description: 'AF24: work in progress in fees, the billable value not yet on an invoiced job' }
+        unratedHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', description: 'AF24: billable hours that had no rate' }
+        cost: { $ref: '#/components/schemas/Money', description: 'AF24: the internal cost of the hours that had a cost rate; only for a caller with firm.manage' }
+        margin: { $ref: '#/components/schemas/Money', description: 'AF24: billable value less cost; only for firm.manage' }
+        realisedMargin: { $ref: '#/components/schemas/Money', description: 'AF24: revenue issued less cost; only for firm.manage' }
     Planner:
       type: object
       required: [weekStart, weekEnd, items, capacity]

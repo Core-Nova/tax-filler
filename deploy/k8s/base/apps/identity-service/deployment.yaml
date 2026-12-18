@@ -75,6 +75,13 @@ spec:
             - name: FILING_SERVICE_CLIENT_SECRET # P06: filing-service reads the same key; the development value stops the start
               valueFrom:
                 { secretKeyRef: { name: app-credentials, key: FILING_SERVICE_CLIENT_SECRET } }
+            # AF14, P06: conversation-service reads the same key; absent, its client is not registered
+            - name: CONVERSATION_SERVICE_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: CONVERSATION_SERVICE_CLIENT_SECRET, optional: true },
+                }
             - name: IDENTITY_MFA_KEY # identity refuses to start with the development key behind https
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEY } }
             - name: IDENTITY_SIGNING_KEK # base64 of 32 bytes; identity refuses to start with the development KEK behind https

@@ -470,3 +470,29 @@ notices:
     link: /firm/jobs/{jobId}
     bg: { title: 'Задача надвиши бюджета си', body: 'Отработеното време по задачата достигна или надвиши бюджета. Отворете я, за да я прегледате.' }
     en: { title: 'A job is over its budget', body: 'The time logged on a job has reached or passed its budget. Open it to review it.' }
+
+  # AF32: the proposal sweep of practice-service (reminders to the client until signed, the lead's notices). No names, no amounts.
+
+  practice.proposal.reminder:
+    audience: contact
+    label: { bg: 'Напомняне за предложение за подпис', en: 'Reminder to sign a proposal' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/proposals/{proposalId}
+    bg: { title: 'Предложението чака вашия подпис', body: 'Влезте, прочетете предложението и го приемете или откажете.' }
+    en: { title: 'A proposal is waiting for your signature', body: 'Sign in, read the proposal and accept or decline it.' }
+
+  practice.proposal.expired:
+    audience: member
+    label: { bg: 'Предложение с изтекъл срок', en: 'Proposal expired' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/proposals/{proposalId}
+    bg: { title: 'Предложение изтече без подпис', body: 'Срокът на предложението мина. Отворете го, за да го подновите и изпратите отново.' }
+    en: { title: 'A proposal expired unsigned', body: 'The proposal passed its validity date. Open it to reopen and send it again.' }
+
+  practice.proposal.renewal_ready:
+    audience: member
+    label: { bg: 'Готово предложение за подновяване', en: 'Renewal proposal ready' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/proposals/{proposalId}
+    bg: { title: 'Има чернова за годишно подновяване', body: 'Ангажимент на клиент изтича скоро. Прегледайте черновата, променете цените и я изпратете.' }
+    en: { title: 'A yearly renewal draft is ready', body: 'A client engagement ends soon. Review the draft, change the fees and send it.' }

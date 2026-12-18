@@ -97,6 +97,16 @@ a placeholder) and the internal notes: the comment thread of the item, shown wit
 sees these notes". Notes show even while the tools are off. Copy `i18n/firmInboxMessages.ts` (BG and EN). Tests
 `inboxTools.test.tsx`.
 
+## Time tracking (AF24)
+
+A timer card (`TimerCard`, `TimerControl.tsx`) under a job or task record and at the top of "my week" (Time screen), a running-timer bar (`RunningTimerBar`) in
+the firm shell above the tabs, and the rounding and rates card (`TimeSettingsCard`) under the capacity hours on the Reports screen (members who manage the
+firm only; the cost rate field exists only there). All read the server's timer (`GET /timer`, TanStack Query, `queryKeys.firmTime`); every one is absent
+while that read fails (the firm has `firm.time_tracking` off). The clock counts on from the server's reading once a second only while it runs; the
+state changes (started, paused, stopped with its minutes, a locked week) are a polite live-region line, the clock is a `timer` role that is not announced
+every second, and every control is a button (Tab, Enter, Space). Manual entries, the week's totals and submit were already in the Time screen. BG and EN in
+`i18n/firmTimerMessages.ts`. Test `firmTimeTracking.test.tsx`.
+
 ## Report export and weekly hours (AF36)
 
 The Reports screen has three more reports (`hours-billed`, `revenue-by-client`, `profitability`), a "Download CSV" button

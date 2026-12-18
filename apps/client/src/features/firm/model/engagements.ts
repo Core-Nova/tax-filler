@@ -112,6 +112,8 @@ export interface LineForm {
 export interface ProposalForm {
   title: string;
   validUntil: string;
+  /** AF32: the letter text from the firm template (optional; a blank one gets the default when sent). */
+  letter?: string;
   lines: LineForm[];
 }
 
@@ -141,6 +143,7 @@ export function proposalBody(clientId: string, form: ProposalForm) {
     clientId,
     title: form.title.trim(),
     ...(form.validUntil !== '' ? { validUntil: form.validUntil } : {}),
+    ...(form.letter?.trim() ? { letter: form.letter.trim() } : {}),
     lines: form.lines.map((l) => ({
       serviceKey: l.serviceKey,
       ...(l.entityId ? { entityId: l.entityId } : {}),

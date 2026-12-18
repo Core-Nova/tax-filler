@@ -36,3 +36,14 @@ class MailScheduleScheduler(
         sending.runSchedule(batchSize)
     }
 }
+
+/** Takes raw mail from Mailpit on a timer (AF14, development). Only exists when `taxfiller.conversation.firm-mail.mailpit-poll-enabled` is true. */
+class InboundMailPollScheduler(
+    private val poller: bg.taxfiller.conversation.service.InboundMailPoller,
+    private val batchSize: Int,
+) {
+    @Scheduled(fixedDelayString = "\${taxfiller.conversation.firm-mail.poll-interval-ms:15000}")
+    fun tick() {
+        poller.pollOnce(batchSize)
+    }
+}

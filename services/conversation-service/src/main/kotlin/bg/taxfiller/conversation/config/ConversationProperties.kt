@@ -6,6 +6,8 @@ private const val DEFAULT_MAX_BYTES = 1_048_576
 private const val DEFAULT_SKEW_SECONDS = 300L
 private const val DEFAULT_RESEAL_INTERVAL_MS = 300_000L
 private const val DEFAULT_RESEAL_BATCH = 200
+private const val DEFAULT_RAW_MAX_BYTES = 26_214_400
+private const val DEFAULT_ATTACHMENT_BYTES = 10_485_760
 
 /**
  * `taxfiller.conversation`: NATS, the consumers, the outbox relay, the flags this environment turns on, the inbound
@@ -24,7 +26,38 @@ data class ConversationProperties(
     val snooze: Snooze = Snooze(),
     val comments: Comments = Comments(),
     val mail: Mail = Mail(),
+    val firmMail: FirmMail = FirmMail(),
 ) {
+    /** AF14 (flag `firm.mail`): firm addresses, raw inbound mail, its limits and sources, contact matching and attachment filing. */
+    data class FirmMail(
+        /** The domain firm addresses live on (`<slug>@domain`, `<slug>+r-<token>@domain`). */
+        val domain: String = "mail.taxfiller.localhost",
+        /** What a custom domain's SPF record includes (the mail provider's). */
+        val spfInclude: String = "spf.mail.taxfiller.localhost",
+        /** The host the custom domains' DKIM CNAMEs point at (`<slug>-<selector>._domainkey.<host>`); the provider keeps the keys. */
+        val dkimTarget: String = "dkim.mail.taxfiller.localhost",
+        /** Where DMARC aggregate reports go. */
+        val dmarcReports: String = "dmarc@mail.taxfiller.localhost",
+        val maxBytes: Int = DEFAULT_RAW_MAX_BYTES,
+        val maxParts: Int = 100,
+        val maxDepth: Int = 10,
+        val maxAttachments: Int = 20,
+        val maxAttachmentBytes: Int = DEFAULT_ATTACHMENT_BYTES,
+        val maxTextChars: Int = 20000,
+        val maxHeaderChars: Int = 8000,
+        /** Development: poll Mailpit's HTTP API for mail to firm addresses (production pushes to the signed webhook). */
+        val mailpitPollEnabled: Boolean = false,
+        val mailpitUrl: String = "http://localhost:8025",
+        val pollIntervalMs: Long = 15000,
+        val pollBatch: Int = 25,
+        /** practice-service, asked which client a sender's address belongs to (service token, scope `contacts:match`). */
+        val contactsUrl: String = "",
+        /** identity-service's token endpoint and this service's machine client, for the call above; empty: no calls. */
+        val tokenUri: String = "",
+        val clientId: String = "taxfiller-conversation-service",
+        val clientSecret: String = "",
+    )
+
     data class Mail(
         /** The schedule sweep that sends due scheduled mail; tests switch it off and call it. */
         val scheduleEnabled: Boolean = true,

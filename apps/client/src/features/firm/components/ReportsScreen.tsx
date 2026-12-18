@@ -12,6 +12,7 @@ import { canSeeSettings } from '../model/more';
 import { REPORTS, type ReportName } from '../model/reports';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { CapacitySettings } from './CapacitySettings';
+import { TimeSettingsCard } from './TimeSettingsCard';
 import { ReportBody, ReportControls } from './ReportsView';
 
 function ExportButton({ name, params }: { name: ReportName; params: ReportParams }) {
@@ -97,6 +98,7 @@ export function ReportsScreen() {
         </View>
         <ExportButton name={name} params={params} />
         {canSeeSettings(me) ? <CapacitySettings people={directory.people} /> : null}
+        {canSeeSettings(me) ? <TimeSettingsCard people={directory.people} /> : null}
       </ScrollView>
     </FirmFrame>
   );

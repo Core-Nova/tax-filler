@@ -211,6 +211,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/contact-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which client an e-mail sender is (conversation-service only)
+         * @description AF14. conversation-service asks which active contacts of a firm have an inbound mail sender's address (case
+         *     ignored), to file the mail to that client. Only a client-credentials token with the scope `contacts:match` (aud
+         *     practice-service) is answered; a person's token and any other service's token get 403. The address is in the
+         *     body, never in a URL; the answer carries ids only (at most 10), never the address. With `firm.practice` off for
+         *     that firm the answer is an empty list.
+         */
+        post: operations["matchContactsByEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contacts": {
         parameters: {
             query?: never;
@@ -726,6 +750,110 @@ export interface paths {
          *     `transition_not_allowed`. While sent it is locked (`proposal_sent`). `message` goes to the provider only.
          */
         post: operations["sendProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/proposals/{id}/fee-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a percent fee change to a draft (flag `firm.proposals`)
+         * @description Every line with a `previousFee` (a renewal's lines) gets `previousFee` plus the percent (decimal, two places,
+         *     half up); the total is recomputed. Only a draft (409 `transition_not_allowed`), `If-Match` required, percent
+         *     from -50 to 100 (400 `out_of_range`). Flag off: 404.
+         */
+        post: operations["changeProposalFees"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/clients/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The proposals sent to a client group, as its portal contact sees them (flag `firm.proposals`)
+         * @description Never drafts or withdrawn ones; newest first. Flag off: 404.
+         */
+        get: operations["portalListProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/proposals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one proposal; the first read marks it viewed (flag `firm.proposals`) */
+        get: operations["portalGetProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/proposals/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a proposal online with a simple e-signature (flag `firm.proposals`)
+         * @description Needs `consent: true`, `signerName` (2 to 120 characters, typed as the signature) and the `contentHash` of the
+         *     text the client read (409 `content_changed` when the stored one differs). A proposal past `validUntil` is 409
+         *     `proposal_expired`, one not out for signature 409 `transition_not_allowed`. Stores the acceptance (name, tick,
+         *     time, the hash of the address and of the text), signs the proposal, makes one engagement per line (work-service
+         *     makes the jobs from `practice.proposal.signed.v1`) and activates a prospect. Accepting a signed proposal again
+         *     changes nothing and answers the same. A qualified e-signature is a later phase (AF33).
+         */
+        post: operations["portalAcceptProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/proposals/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a proposal with a reason (flag `firm.proposals`)
+         * @description The reason is required (400 `required` on `reason`, at most 500 characters) and stays on the proposal, never in an event. Declining a declined proposal answers the same; a signed or expired one is 409.
+         */
+        post: operations["portalDeclineProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1578,6 +1706,28 @@ export interface components {
                 [key: string]: number;
             };
         };
+        ContactMatchRequest: {
+            /** Format: uuid */
+            firmId: string;
+            /**
+             * Format: email
+             * @example anna@example.test
+             */
+            email: string;
+        };
+        ContactMatches: {
+            matches: {
+                /** Format: uuid */
+                clientId: string;
+                /** Format: uuid */
+                contactId: string;
+                /**
+                 * Format: uuid
+                 * @description The one entity the contact's roles name; null for several or the whole group
+                 */
+                entityId?: string | null;
+            }[];
+        };
         /** @description A person the firm talks to */
         ContactData: {
             /** Format: uuid */
@@ -1823,7 +1973,15 @@ export interface components {
                 entityId?: string | null;
                 /** Format: date */
                 from?: string;
+                /**
+                 * Format: date
+                 * @description AF32: end of the term; a yearly renewal is proposed before it
+                 */
+                to?: string | null;
                 fee: components["schemas"]["Money"];
+                previousFee?: components["schemas"]["Money"];
+                /** Format: uuid */
+                engagementId?: string;
             }[];
             readonly total?: components["schemas"]["Money"] | null;
             /** Format: date-time */
@@ -1835,13 +1993,82 @@ export interface components {
              * @description The signed letter in document-service (set when document-service stores it; not yet)
              */
             readonly documentId?: string | null;
+            /** @description AF32 (flag firm.proposals): the engagement letter text from the firm template; a blank one gets the default text when sent */
+            letter?: string | null;
+            /**
+             * @description AF32: renewal when the yearly renewal sweep made it
+             * @enum {string}
+             */
+            readonly kind?: "new" | "renewal";
+            /** @description AF32: SHA-256 (hex) of the title, letter, validity and lines, set when sent */
+            readonly contentHash?: string;
+            /** Format: date-time */
+            readonly viewedAt?: string;
+            readonly declineReason?: string;
         };
         Proposal: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["ProposalData"];
             status?: {
                 /** @enum {string} */
-                key?: "draft" | "sent" | "viewed" | "signed" | "declined" | "withdrawn";
+                key?: "draft" | "sent" | "viewed" | "signed" | "declined" | "withdrawn" | "expired";
             };
+        };
+        FeeChangeRequest: {
+            /** @example 3.5 */
+            percent: string;
+        };
+        AcceptProposalRequest: {
+            /** @description The client ticked that they accept the letter */
+            consent: boolean;
+            /** @description The name typed as the signature */
+            signerName: string;
+            /** @description The `contentHash` of the proposal the client read */
+            contentHash: string;
+            /** @description Hash of the client's address (the BFF hashes it; never the address) */
+            ipHash?: string | null;
+        };
+        DeclineProposalRequest: {
+            reason: string;
+        };
+        PortalProposal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            status: "sent" | "viewed" | "signed" | "declined" | "expired";
+            title?: string;
+            letter?: string;
+            /** Format: date */
+            validUntil?: string;
+            lines: {
+                serviceKey?: string;
+                /** Format: uuid */
+                entityId?: string;
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string;
+                fee?: components["schemas"]["Money"];
+                previousFee?: components["schemas"]["Money"];
+            }[];
+            total?: components["schemas"]["Money"];
+            /** @description SHA-256 (hex) of what is signed; sent back with the acceptance */
+            contentHash?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            /** Format: date-time */
+            signedAt?: string;
+            declineReason?: string;
+            /** @description The client may still accept or decline (out for signature and valid today) */
+            open: boolean;
+            /** @description The name typed when accepted online */
+            signerName?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+        };
+        PortalProposalPage: {
+            items: components["schemas"]["PortalProposal"][];
         };
         ProposalPage: {
             items: components["schemas"]["Proposal"][];
@@ -2606,6 +2833,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    matchContactsByEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description The matching contacts (ids only) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMatches"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     listContacts: {
@@ -3984,6 +4238,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    changeProposalFees: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeeChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft with the new fees */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProposalPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalGetProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProposal"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalAcceptProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The signed proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProposal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalDeclineProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The declined proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProposal"];
                 };
             };
             400: components["responses"]["Problem"];

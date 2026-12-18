@@ -102,6 +102,9 @@ object Scopes {
     /** Service-to-service only: a rule pack's deadlines, read from tax-engine by filing-service's reminder job (P06). */
     const val DEADLINES_READ = "deadlines:read"
 
+    /** Service-to-service only: practice-service matches an inbound mail sender's address to a client contact (AF14). */
+    const val CONTACTS_MATCH = "contacts:match"
+
     /**
      * P06: the one service a service scope is for. identity-service sets a client-credentials token's `aud` to the targets of
      * its scopes, so a token fetched for one service is refused by every other one. Same pairs as the `service` calls of
@@ -112,6 +115,7 @@ object Scopes {
             FLAGS_READ to "admin-service",
             CONTACT_POINTS_READ to "identity-service",
             DEADLINES_READ to "tax-engine",
+            CONTACTS_MATCH to "practice-service",
         )
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)

@@ -186,3 +186,23 @@ data class FilingAuthorityResponse(
             )
     }
 }
+
+/** `AcceptProposalRequest` (AF32): the tick, the name typed as the signature, the text version seen (its hash) and a hash of the client's address. */
+data class AcceptProposalRequest(
+    val consent: Boolean? = null,
+    @field:Size(max = 120) val signerName: String? = null,
+    @field:Size(max = 64) val contentHash: String? = null,
+    @field:Size(max = 64) val ipHash: String? = null,
+)
+
+/** `DeclineProposalRequest` (AF32): why the client says no (required, at most 500 characters). */
+data class DeclineProposalRequest(
+    @field:Size(max = 500) val reason: String? = null,
+)
+
+/** `FeeChangeRequest` (AF32): a percent (decimal, `-50` to `100`) applied to the fees of a renewal draft's lines from their previous fee. */
+data class FeeChangeRequest(
+    @field:jakarta.validation.constraints.NotNull
+    @field:Pattern(regexp = "^-?[0-9]{1,3}(\\.[0-9]{1,2})?$")
+    val percent: String? = null,
+)

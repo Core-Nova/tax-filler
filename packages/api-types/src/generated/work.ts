@@ -1037,6 +1037,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The member's own timer (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). `timer` is null when none runs. `elapsedSeconds` is counted by the server at `serverTime`, so a device with a wrong clock shows the right time and a timer survives a restart of the app. Only ever the caller's own timer.
+         */
+        get: operations["getTimer"];
+        put?: never;
+        post?: never;
+        /**
+         * Discards the timer without logging time (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). 400 `validation_failed` (`no_timer`) when none runs.
+         */
+        delete: operations["discardTimer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timer/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starts the member's timer on a job or task (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). One timer per member: starting the same job or task again resumes a paused timer; starting another stops the running one first and logs it as a time entry (`stoppedEntryId`, `stoppedMinutes`). `billable` defaults to the service's setting. A job or task the caller may not reach is 400 `validation_failed` on `jobId` or `taskId`; if the stopped timer cannot be logged (a submitted week) the start is refused with that 409 `record_locked`.
+         */
+        post: operations["startTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timer/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pauses the timer (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). 400 `validation_failed` (`no_timer`) when none runs; pausing a paused timer changes nothing.
+         */
+        post: operations["pauseTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timer/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resumes a paused timer (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). 400 `validation_failed` (`no_timer`) when none runs.
+         */
+        post: operations["resumeTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stops the timer into a time entry (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). Logs an entry of the member for today (`source: timer`) with the minutes rounded by the firm's rule, at least one step, at most a day. A timer that ran no second logs nothing (`entry` null, `minutes` 0). A submitted or approved week refuses with 409 `record_locked` and keeps the timer. The entry is made by the same rules as a manual one, so its history names the member.
+         */
+        post: operations["stopTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's rounding rule and rates (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). Everyone who reads jobs reads the rounding and the billable rates (per member and per service, decimal strings with two places, in the currency of the rule pack for this year). The cost rate per member is only in the answer for a caller with `firm.manage` (`canManage`); for anyone else it is never sent.
+         */
+        get: operations["getTimeSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-settings/rounding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the rounding of a timer's time (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). `minutes` is one of 1, 5, 6, 10, 15, 30, 60 (1: none); `mode` `up` or `nearest` (400 `validation_failed` otherwise).
+         */
+        put: operations["setTimeRounding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-settings/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets a member's billable and cost rate, or takes them away (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). Each rate 0 to 10 000 with at most two places, or null; both null takes the row away. Only an active member of the firm can be given rates (404 otherwise). A rate set later does not reprice time already logged.
+         */
+        put: operations["setMemberRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-settings/services/{serviceKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets a service's billable rate and billable default (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). `billableRate` 0 to 10 000 with at most two places or null; `billable` false makes time on jobs of the service not billable unless an entry says so. Both null takes the row away. A member's own rate wins over the service's.
+         */
+        put: operations["setServiceRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What logged time is worth per client group and currency (AF24)
+         * @description Behind the flag `firm.time_tracking` (404 while it is off for the firm). Read by insights-service with the caller's token for the profitability report. Each entry is valued at the rates of the day it was logged; `wipValue` is the billable value of time not on an invoiced job. Client groups the caller may not see are left out; `cost` and `costedMinutes` are only in the answer for `firm.manage`. At most 366 days (400 `validation_failed` on `to`).
+         */
+        get: operations["getTimeValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/hand-back": {
         parameters: {
             query?: never;
@@ -2134,6 +2338,11 @@ export interface components {
             note?: string;
             /** @example 2026-W49 */
             readonly week?: string;
+            /**
+             * @description How the entry was made (AF24); set by the server
+             * @enum {string}
+             */
+            readonly source?: "manual" | "timer";
         };
         TimesheetData: {
             /** Format: uuid */
@@ -2203,6 +2412,119 @@ export interface components {
         WeeklyHoursInput: {
             /** @description Hours of a week; null (members only) takes the member's own hours away */
             weeklyHours?: number | null;
+        };
+        TimerState: {
+            timer: components["schemas"]["Timer"] | null;
+            /** Format: date-time */
+            serverTime: string;
+            /**
+             * Format: uuid
+             * @description Start only - the entry of the timer stopped to make room
+             */
+            stoppedEntryId?: string;
+            stoppedMinutes?: number;
+        };
+        Timer: {
+            /** Format: uuid */
+            jobId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            clientId?: string;
+            billable: boolean;
+            paused: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: int64 */
+            elapsedSeconds: number;
+        };
+        StartTimerInput: {
+            /** Format: uuid */
+            jobId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** @description Null or left out takes the service's default */
+            billable?: boolean;
+        };
+        StopTimerInput: {
+            note?: string;
+        };
+        StoppedTimer: {
+            /** @description The time entry made, null when the timer ran no second */
+            entry: components["schemas"]["TimeEntryEnvelope"] | null;
+            minutes: number;
+        };
+        /** @description The record envelope of a time entry (the shape every record answers with) */
+        TimeEntryEnvelope: {
+            [key: string]: unknown;
+        };
+        RoundingInput: {
+            /** @enum {integer} */
+            minutes: 1 | 5 | 6 | 10 | 15 | 30 | 60;
+            /** @enum {string} */
+            mode: "up" | "nearest";
+        };
+        MemberRatesInput: {
+            billableRate?: number | null;
+            costRate?: number | null;
+        };
+        ServiceRatesInput: {
+            billableRate?: number | null;
+            billable?: boolean | null;
+        };
+        TimeSettings: {
+            roundingMinutes: number;
+            /** @enum {string} */
+            roundingMode: "up" | "nearest";
+            /** @example EUR */
+            currency?: string;
+            canManage: boolean;
+            members: {
+                /** Format: uuid */
+                memberId: string;
+                billableRate?: string;
+                /** @description Only for a caller with firm.manage */
+                costRate?: string;
+            }[];
+            services: {
+                serviceKey: string;
+                billableRate?: string;
+                billable?: boolean;
+            }[];
+        };
+        TimeValues: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            items: {
+                /**
+                 * Format: uuid
+                 * @description Left out for firm time
+                 */
+                clientId?: string;
+                /** @example EUR */
+                currency: string;
+                /** Format: int64 */
+                billableMinutes: number;
+                /** Format: int64 */
+                billedMinutes: number;
+                /**
+                 * Format: int64
+                 * @description Billable minutes with no rate
+                 */
+                unratedMinutes: number;
+                billableValue: string;
+                billedValue: string;
+                wipValue: string;
+                /** @description Only for a caller with firm.manage */
+                cost?: string;
+                /**
+                 * Format: int64
+                 * @description Only for a caller with firm.manage
+                 */
+                costedMinutes?: number;
+            }[];
         };
         CapacityReport: {
             rows: {
@@ -4998,6 +5320,302 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    discardTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    startTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTimerInput"];
+            };
+        };
+        responses: {
+            /** @description The timer now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    pauseTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timer, paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    resumeTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timer, running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    stopTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopTimerInput"];
+            };
+        };
+        responses: {
+            /** @description The entry made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoppedTimer"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTimeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setTimeRounding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundingInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setMemberRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The member's account id */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRatesInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setServiceRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The service key of jobs */
+                serviceKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceRatesInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTimeValues: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeValues"];
+                };
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

@@ -69,7 +69,8 @@ class ProposalSigningService(
         transactions.inFirm(firmId) { apply(firmId, command.proposalId, outcome) }
     }
 
-    private fun apply(
+    /** The outcome applied in the firm's transaction (the caller bound it): the callback's way in, and the portal's acceptance (AF32). */
+    fun apply(
         firmId: UUID,
         proposalId: UUID,
         outcome: SignOutcome,
@@ -83,6 +84,8 @@ class ProposalSigningService(
         val data = current.data.deepCopy()
         val signedAt = outcome.occurredAt ?: now
         if (move.to == ProposalKind.SIGNED) data.put(ProposalRules.SIGNED_AT, signedAt.toString())
+        if (move.to == ProposalKind.VIEWED) data.put(ProposalRules.VIEWED_AT, now.toString())
+        if (move.to == ProposalKind.DECLINED && outcome.note != null) data.put(ProposalRules.DECLINE_REASON, outcome.note)
         val updated = current.copy(version = current.version + 1, status = move.to, data = data, updatedAt = now)
         store.writer.update(kind.table, store.rows.toRow(updated))
         val signer = current.data.path(ProposalRules.RECIPIENT_ID).asText(Actor.SYSTEM_ID)

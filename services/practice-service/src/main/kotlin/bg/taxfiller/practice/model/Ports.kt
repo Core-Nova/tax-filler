@@ -57,5 +57,8 @@ fun interface FeatureFlags {
 
         /** On for a firm, "who may file for an entity" and the daily expiry sweep of powers of attorney and KEP certificates (AF33). */
         const val AUTHORITIES = "firm.authorities"
+
+        /** On for a firm, online acceptance of proposals in the portal, reminders until signed, expiry and the yearly renewal sweep (AF32). */
+        const val PROPOSALS = "firm.proposals"
     }
 }

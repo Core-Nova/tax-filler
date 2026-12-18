@@ -28,6 +28,7 @@ import {
 import { CallNoticeLine, Caption, ChoiceRow, Section, patchOf } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { type ListContext, RecordList, type RowInfo } from './RecordSections';
+import { TimerCard } from './TimerControl';
 
 const keyOf = (p: { status: number; code?: string | undefined }) => ({
   key: timeProblemKey(p),
@@ -122,6 +123,7 @@ function MyWeek({ day, onOpen }: { day: string; onOpen: (type: string, id: strin
   const perDays = perDay(rows.rows, days);
   return (
     <>
+      <TimerCard target={{}} anyTarget onLogged={refresh} />
       <Section
         id="week-sheet"
         title={copyOf('firm.time.myWeek', { week })}

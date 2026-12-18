@@ -74,6 +74,17 @@ calls:
     config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/ReminderConfig.kt
     handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
     mapping: '@GetMapping("/{country}/{year}/deadlines")'
+  - id: conversation-contact-matches
+    from: conversation-service
+    to: practice-service
+    auth: service
+    route: POST /v1/internal/contact-matches
+    client: taxfiller-conversation-service
+    scope: contacts:match
+    caller: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/HttpContactDirectory.kt
+    config: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/config/FirmMailConfig.kt
+    handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/ContactMatchController.kt
+    mapping: '@PostMapping("/internal/contact-matches")'
 
   # --- the person's token forwarded (the target decides on sub) ---
   - id: submission-reads-case
@@ -157,6 +168,14 @@ calls:
     caller: services/insights-service/src/main/kotlin/bg/taxfiller/insights/client/HttpBillingTotals.kt
     handler: services/billing-service/src/main/kotlin/bg/taxfiller/billing/controller/InvoiceTotalsController.kt
     mapping: '@GetMapping("/invoice-totals")'
+  - id: insights-time-values
+    from: insights-service
+    to: work-service
+    auth: user
+    route: GET /v1/time-values
+    caller: services/insights-service/src/main/kotlin/bg/taxfiller/insights/client/HttpTimeValues.kt
+    handler: services/work-service/src/main/kotlin/bg/taxfiller/work/controller/TimeTrackingControllers.kt
+    mapping: '@GetMapping'
   - id: practice-portal-invitations
     from: practice-service
     to: identity-service
@@ -214,5 +233,6 @@ calls:
 
 # Clients of the services that call outside the cluster (providers), not another service: they are not hops of this map.
 external:
+  - services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/MailpitInboundSource.kt
   - services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/ExpoPushSender.kt
   - services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/TextProviders.kt

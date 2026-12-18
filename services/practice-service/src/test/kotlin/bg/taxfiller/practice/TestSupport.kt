@@ -49,7 +49,7 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 /** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
 const val CONSUMERS_OFF = "taxfiller.practice.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.practice.outbox.relay-enabled=false"
-const val PRACTICE_ON = "taxfiller.practice.flags.enabled=firm.practice,firm.crm,firm.authorities"
+const val PRACTICE_ON = "taxfiller.practice.flags.enabled=firm.practice,firm.crm,firm.authorities,firm.proposals"
 
 /** The e-signature callback key of the tests (made up; production reads it from a secret). */
 const val ESIGN_KEY = "test-only-callback-key"
@@ -89,7 +89,7 @@ class TestBeans {
     fun testTokens() = TestTokens()
 
     @Bean
-    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier("practice-service")
 
     @Bean
     @Primary

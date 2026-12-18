@@ -72,6 +72,27 @@ taxfiller:
       message-id-domain: ${CONVERSATION_MESSAGE_ID_DOMAIN:mail.taxfiller.localhost}
       # asked for the client and entity names a template's {{client}} and {{entity}} take (the caller's token forwarded)
       practice-url: ${CONVERSATION_PRACTICE_URL:http://localhost:8091}
+    firm-mail:
+      # AF14 (flag firm.mail): firm addresses <slug>@domain and reply addresses <slug>+r-<token>@domain; a custom domain's
+      # SPF include, DKIM CNAME target (the provider keeps the keys) and DMARC report address
+      domain: ${CONVERSATION_FIRM_MAIL_DOMAIN:mail.taxfiller.localhost}
+      spf-include: ${CONVERSATION_SPF_INCLUDE:spf.mail.taxfiller.localhost}
+      dkim-target: ${CONVERSATION_DKIM_TARGET:dkim.mail.taxfiller.localhost}
+      dmarc-reports: ${CONVERSATION_DMARC_REPORTS:dmarc@mail.taxfiller.localhost}
+      # raw mail limits: whole message, parts, nesting, attachments (more or larger ones are skipped and counted)
+      max-bytes: ${CONVERSATION_RAW_MAIL_MAX_BYTES:26214400}
+      max-attachments: 20
+      max-attachment-bytes: ${CONVERSATION_ATTACHMENT_MAX_BYTES:10485760}
+      # development: take mail to firm addresses from Mailpit's API (production: the relay's signed POST /v1/inbound/raw)
+      mailpit-poll-enabled: ${CONVERSATION_MAILPIT_POLL_ENABLED:false}
+      mailpit-url: ${CONVERSATION_MAILPIT_URL:http://localhost:8025}
+      poll-interval-ms: 15000
+      # service calls with this service's machine token (P06): practice-service matches a sender to a client contact
+      # (scope contacts:match); document-service will file attachments (its route is a later item: keep empty). Empty: not called.
+      contacts-url: ${CONVERSATION_PRACTICE_URL:http://localhost:8091}
+      token-uri: ${CONVERSATION_TOKEN_URI:}
+      client-id: taxfiller-conversation-service
+      client-secret: ${CONVERSATION_SERVICE_CLIENT_SECRET:}
     flags:
       # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
       # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on

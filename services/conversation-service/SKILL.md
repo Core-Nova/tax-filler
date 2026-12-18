@@ -1,6 +1,6 @@
 ---
 name: svc-conversation-service
-description: Contract and rules for conversation-service, the firm's conversations (AX08) — mailboxes with per-mailbox inbound addresses, the mail provider's signed inbound webhook, triage items and their commands (assign, snooze, file, done, priority, bulk), threads, messages and client chat with portal contacts, the read state, team comments with @mentions on any record, the firm's own e-mail to clients (draft, send now or later, the `mail_sent` lock, provider moves) and message templates with placeholders filled per client, with subjects, addresses, bodies and comment text sealed at rest, on the record pattern of libs/records. Use when changing a conversation record type, the webhook, the body seal, chat or comment access, mentions, sending mail, templates, `to-task` or the conversation events and commands.
+description: Contract and rules for conversation-service, the firm's conversations (AX08) — mailboxes with per-mailbox inbound addresses, the mail provider's signed inbound webhook, triage items and their commands (assign, snooze, file, done, priority, bulk), threads, messages and client chat with portal contacts, the read state, team comments with @mentions on any record, the firm's own e-mail to clients (draft, send now or later, the `mail_sent` lock, provider moves) and message templates with placeholders filled per client, with subjects, addresses, bodies and comment text sealed at rest, on the record pattern of libs/records. Use when changing a conversation record type, the webhook, the firm mail address, raw inbound mail or outbound mail headers (AF14), the body seal, chat or comment access, mentions, sending mail, templates, `to-task` or the conversation events and commands.
 ---
 
 # conversation-service
@@ -219,9 +219,63 @@ never by this service). New, behind the flag (`CONVERSATION_FLAGS_ENABLED=firm.i
   addresses live in practice-service), reply by mail from the inbox (the message route is used), a contact reply
   reopening an item made from e-mail (such items stay `waiting` until a member moves them).
 
+## Firm e-mail in and out (AF14, flag `firm.mail`, default off, read per firm)
+
+What existed before: per-mailbox inbound addresses and the provider's signed JSON webhook (already parsed by the
+provider, threaded by `inReplyTo` against provider ids, attachments kept as provider references), and the firm's own
+mail sent here over SMTP (`MailSender`, the approved exception to notification-service) with `Message-ID`
+`<mail id@CONVERSATION_MESSAGE_ID_DOMAIN>`. New, behind the flag (`CONVERSATION_FLAGS_ENABLED=firm.conversation,firm.mail`;
+off, the routes below are 404 and mail goes out exactly as before):
+
+- **Firm address** (`GET`/`PUT /v1/mail-settings`, `firm.read` / `firm.manage`; V10 `firm_mail_settings`, RLS):
+  `<localPart>@<CONVERSATION_FIRM_MAIL_DOMAIN>` (3 to 40 of `a-z0-9-`, unique across firms: 409 `duplicate`), the
+  sender name (the firm's, never a person's), the mailbox raw mail lands in (400 `mailboxId` `not_found`) and optionally a
+  custom domain with its local part. A new or changed domain (or local part) is `pending` with a new DKIM selector
+  (`tfYYYYMM`). `records` lists what the firm adds at its DNS provider: SPF `TXT v=spf1 include:<CONVERSATION_SPF_INCLUDE>
+  ~all`, DKIM `CNAME <selector>._domainkey.<domain>` → `<localPart>-<selector>._domainkey.<CONVERSATION_DKIM_TARGET>`
+  (the provider holds and rotates the key; no private key is stored here) and DMARC `TXT _dmarc.<domain>`.
+  `POST /v1/mail-settings/verify` (`firm.manage`) looks them up (`DnsLookup`: `JndiDnsLookup`, the host's resolver; a
+  fake in tests) outside any transaction and keeps `verified` (all three) or `failed` with the per-record result; a
+  domain change during the lookup wins. Replies go out from the custom domain's address only once `verified`.
+- **Raw inbound mail** (`RawMailIngestion`): from the relay's signed webhook `POST /v1/inbound/raw` (`message/rfc822`;
+  size 413 → HMAC over `X-Timestamp`.body under `CONVERSATION_INBOUND_SECRET` → time within 5 min, 401) or, in
+  development, the Mailpit poller (`CONVERSATION_MAILPIT_POLL_ENABLED=true`: `GET /api/v1/messages`, only messages with a
+  recipient on the firm mail domain, raw fetch, `DELETE` once taken or refused for good; a passing failure stays for the
+  next tick). `MimeMailParser` (Jakarta Mail): whole message ≤ `max-bytes` (25 MiB, 413), ≤ 100 parts nested ≤ 10 deep
+  (400 `body` `too_complex`), a sender address required (400 `from`), text in its declared charset (UTF-8, windows-1251,
+  KOI8-R, any JDK charset; unknown → UTF-8), plain preferred over HTML (stripped), header values without control
+  characters, ids kept only in `<left@right>` shape; attachments past 20 or 10 MiB are skipped and counted, never
+  refused. Routing by recipient (To, Cc, Delivered-To, X-Original-To): `<slug>+r-<token>@domain` (reply address; a token
+  of another firm or an unknown one: 404), `<slug>@domain`, a verified custom domain; the firm needs both flags and a
+  mailbox (else 404 / dropped). Idempotent by Message-ID (none: `<sha256 of the bytes@no-message-id.invalid>`).
+  Thread: the one its `In-Reply-To` or `References` (newest first) were seen in (`mail_header`, in and out, plus the
+  webhook's provider ids), else the reply address's thread, else a new one. A new thread's sender is matched to a
+  client contact (`ContactDirectory`: practice-service `POST /v1/internal/contact-matches` with this service's machine
+  token, scope `contacts:match`, P06; one client → the thread and its triage item are filed to it and the contact's one
+  entity; none, several or an outage → an unfiled triage item, as before). Then the webhook's rules (paused mailbox takes
+  nothing, `setup` goes live, events with ids only, absence cover).
+- **Attachments** go through `AttachmentFiler` before the transaction, keyed per message and index (a retry files
+  nothing twice), and only `{documentId, mimeType, sizeBytes}` are kept on the message (`data.attachments`) and in
+  `inbound_message.attachments`; an outage is 503 `attachments_unavailable` (nothing made, sent again later). **Not built
+  yet:** document-service's side (`POST /v1/internal/firm-files`, scope `firm-files:import`): its firm files need a client
+  group, which an unknown sender's mail does not have. Until then `CONVERSATION_DOCUMENTS_URL` stays empty, the filer is
+  a no-op and attachments are kept as type and size only (`status: not_filed`); the bytes are not kept.
+- **Outgoing** (`FirmMailEnvelope`, the last step of `MailDelivery`): From the firm address under the firm's name; a
+  reply in a thread carries `Reply-To: <slug>+r-<token>@domain` (token = 24 hex of a keyed HMAC of firm and thread under
+  the body key, SHA-256 kept in `reply_token`; after a key rotation a thread has two, both work), `In-Reply-To` the
+  newest incoming Message-ID of the thread (else the newest), `References` the thread's ids (≤ 20), and its own
+  Message-ID is recorded for the thread. The subject is generic, `Ново съобщение от <firm> / New message from <firm>
+  [<first 8 of the thread id>]`; the author's subject becomes the first line of the text. Transport unchanged (SMTP,
+  the approved exception).
+- Tests: `MimeMailParserTest` (charsets, nesting, HTML, limits, hostile headers), `FirmMailTest` (settings, uniqueness,
+  DNS check, signature, routing, idempotency, sender match and attachment filing, document-service down and the poller,
+  outbound headers and the three ways an answer finds its thread, forged reply tokens, RLS; fakes for the directory, the
+  filer and DNS), `FirmMailFlagOffTest`.
+
 ## Not built
 
-`conversation.mention.created.v1` (design; mentions go through `notify.requested`), provider events driving
+AF14 leftovers: document-service's attachment route (above), a reply to a fresh mail (no thread) starting a thread, DKIM
+signing by our own relay (the provider signs today). `conversation.mention.created.v1` (design; mentions go through `notify.requested`), provider events driving
 opened/replied/bounced (members move them through `/transitions`), sending attachments, the mail provider's
 bounce webhook.
 

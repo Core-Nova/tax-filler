@@ -22,6 +22,7 @@ import {
 import { upstreamOr502 } from './firmContext.js';
 import { portalCallerOf, portalGate } from './portalContext.js';
 import { registerPaymentMethodRoutes } from './portalPayments.js';
+import { registerProposalRoutes } from './portalProposals.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
 const notFound = (req: FastifyRequest, reply: FastifyReply) =>
@@ -74,7 +75,6 @@ function sendOutcome<T>(req: FastifyRequest, reply: FastifyReply, outcome: Porta
 
 /** Operations no service offers to portal contacts yet (bff-firm.yaml: 501 `not_implemented`). */
 const NOT_OFFERED = [
-  ['POST', '/api/portal/v1/proposals/:id/sign'],
   ['POST', '/api/portal/v1/poas/:id/sign'],
   ['GET', '/api/portal/v1/meetings'],
   ['POST', '/api/portal/v1/meetings'],
@@ -271,6 +271,7 @@ export function registerPortalRoutes(app: FastifyInstance, portal: PortalService
   registerTaskRoutes(app, portal);
   registerInvoiceRoutes(app, portal);
   registerPaymentMethodRoutes(app, portal);
+  registerProposalRoutes(app, portal);
   registerConversationRoutes(app, portal);
   registerFeedbackRoutes(app, portal);
   registerNotOffered(app);

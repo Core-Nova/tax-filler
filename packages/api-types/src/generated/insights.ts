@@ -306,7 +306,7 @@ export interface components {
             /** Format: date */
             to?: string;
             rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"] | components["schemas"]["SatisfactionRow"] | components["schemas"]["HoursBilledRow"] | components["schemas"]["RevenueGroupRow"] | components["schemas"]["ProfitabilityRow"])[];
-            /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole. */
+            /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. `values` (profitability, AF24) means work-service did not answer in time, so the rows keep their hours and revenue and have no fee values. Absent when the report is whole. */
             partial?: string[];
             /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
             totals?: {
@@ -482,7 +482,7 @@ export interface components {
             invoicesPaid: number;
             paid: components["schemas"]["Money"];
         };
-        /** @description AF36 (`profitability`): work in progress and revenue of one client group, one row per currency of its revenue (one row without when it has none) */
+        /** @description AF36 (`profitability`): work in progress and revenue of one client group, one row per currency of its revenue or fees (one row without when it has none) */
         ProfitabilityRow: {
             /** Format: uuid */
             clientId: string;
@@ -498,6 +498,20 @@ export interface components {
             issued?: components["schemas"]["Money"];
             /** @description Revenue issued over the billable hours; left out when there are no hours */
             ratePerHour?: components["schemas"]["Money"];
+            /** @description AF24 (firm.time_tracking on): the period's billable time at the rates of the day it was logged, in this row's currency */
+            billableValue?: components["schemas"]["Money"];
+            /** @description AF24: the part of it on invoiced jobs */
+            billedValue?: components["schemas"]["Money"];
+            /** @description AF24: work in progress in fees, the billable value not yet on an invoiced job */
+            wipFees?: components["schemas"]["Money"];
+            /** @description AF24: billable hours that had no rate */
+            unratedHours?: string;
+            /** @description AF24: the internal cost of the hours that had a cost rate; only for a caller with firm.manage */
+            cost?: components["schemas"]["Money"];
+            /** @description AF24: billable value less cost; only for firm.manage */
+            margin?: components["schemas"]["Money"];
+            /** @description AF24: revenue issued less cost; only for firm.manage */
+            realisedMargin?: components["schemas"]["Money"];
         };
         Planner: {
             /** Format: date */
