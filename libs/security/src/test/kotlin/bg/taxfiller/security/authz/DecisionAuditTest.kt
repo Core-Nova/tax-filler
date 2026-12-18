@@ -153,6 +153,7 @@ class DecisionAuditTest {
                 "jurisdiction.pack.read",
                 "workspace.read",
                 "slots.read",
+                "admin.templates.read",
             )
     }
 
