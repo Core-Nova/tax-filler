@@ -43,6 +43,7 @@ export const HIDDEN_TABS = [
   ['penalties', 'firm.pen.title'],
   ['notifications', 'firm.notif.title'],
   ['access-log', 'firm.log.title'],
+  ['hand-back', 'firm.handBack.title'],
 ] as const;
 
 function FirmTabs() {

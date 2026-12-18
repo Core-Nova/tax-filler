@@ -20,10 +20,11 @@ export function TodayScreen() {
     (type: string, id: string) => router.push(`/firm/record/${type}/${id}` as Href),
     [router],
   );
+  const seeAll = useCallback(() => router.push('/firm/hand-back' as Href), [router]);
   return (
     <FirmFrame title={copyOf('firm.today.title')}>
       <LoadGate load={state} onRetry={reload}>
-        {(screen) => <TodayView screen={screen} onRetry={reload} onOpen={open} />}
+        {(screen) => <TodayView screen={screen} onRetry={reload} onOpen={open} onSeeAll={seeAll} />}
       </LoadGate>
     </FirmFrame>
   );

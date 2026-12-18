@@ -1,14 +1,22 @@
 import type { AccessLogEntry } from '@taxfiller/api-types';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Text } from '../../../components/ui';
+import { Field, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ApiError } from '../../../api/client';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
-import { accessRows, momentText } from '../model/settings';
+import {
+  type AccessFilter,
+  NO_ACCESS_FILTER,
+  actionsIn,
+  filterAccessRows,
+  isFiltered,
+  memberIdsIn,
+} from '../model/accessFilter';
+import { type AccessRow, accessRows, momentText } from '../model/settings';
 import { Section } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 
@@ -18,7 +26,121 @@ type State =
   | { status: 'error' }
   | { status: 'ready'; items: AccessLogEntry[]; next: string | null };
 
-/** Who reached the firm's records (partners): newest first, codes and ids only; a member's id is shown as their name. */
+type Copy = ReturnType<typeof useCopy>;
+
+function ChipRow({
+  label,
+  id,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  id: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onPick: (value: string) => void;
+}) {
+  return (
+    <View style={{ gap: space.xs }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text variant="label">{label}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+        {options.map((o) => (
+          <ChipButton
+            key={o.value || 'any'}
+            testID={`log-${id}-${o.value || 'any'}`}
+            label={o.label}
+            selected={value === o.value}
+            onPress={() => onPick(o.value)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Member, action, result and date range; they narrow the entries already loaded. */
+function Filters({
+  rows,
+  filter,
+  onChange,
+  memberName,
+  copyOf,
+}: {
+  rows: AccessRow[];
+  filter: AccessFilter;
+  onChange: (next: AccessFilter) => void;
+  memberName: (id: string) => string;
+  copyOf: Copy;
+}) {
+  const any = { value: '', label: copyOf('firm.log.filter.any') };
+  return (
+    <View testID="log-filters" style={{ gap: space.sm }}>
+      <ChipRow
+        label={copyOf('firm.log.filter.member')}
+        id="member"
+        value={filter.member}
+        options={[any, ...memberIdsIn(rows).map((id) => ({ value: id, label: memberName(id) }))]}
+        onPick={(member) => onChange({ ...filter, member })}
+      />
+      <ChipRow
+        label={copyOf('firm.log.filter.action')}
+        id="action"
+        value={filter.action}
+        options={[
+          any,
+          ...actionsIn(rows).map((a) => ({ value: a, label: actionLabel(copyOf, a) })),
+        ]}
+        onPick={(action) => onChange({ ...filter, action })}
+      />
+      <ChipRow
+        label={copyOf('firm.log.filter.result')}
+        id="result"
+        value={filter.result}
+        options={[
+          any,
+          { value: 'allowed', label: copyOf('firm.log.allowed') },
+          { value: 'denied', label: copyOf('firm.log.denied') },
+        ]}
+        onPick={(result) => onChange({ ...filter, result: result as AccessFilter['result'] })}
+      />
+      <Field
+        testID="log-from"
+        label={copyOf('firm.log.filter.from')}
+        value={filter.from}
+        onChangeText={(from) => onChange({ ...filter, from: from.trim() })}
+        maxLength={10}
+        autoCapitalize="none"
+      />
+      <Field
+        testID="log-to"
+        label={copyOf('firm.log.filter.to')}
+        value={filter.to}
+        onChangeText={(to) => onChange({ ...filter, to: to.trim() })}
+        maxLength={10}
+        autoCapitalize="none"
+      />
+      <Text variant="caption">{copyOf('firm.log.filter.noGroup')}</Text>
+      {isFiltered(filter) ? (
+        <ChipButton
+          testID="log-clear"
+          label={copyOf('firm.log.filter.clear')}
+          onPress={() => onChange(NO_ACCESS_FILTER)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The action as words ("Viewing a case"); a permission without copy shows its key. */
+function actionLabel(copyOf: Copy, permission: string): string {
+  return copyOf(`firm.log.action.${permission}`);
+}
+
+/**
+ * Who reached the firm's records (partners): newest first; a member's id is shown as their name and the permission as
+ * words. Filters (member, action, result, dates) narrow the loaded entries; the service has no server-side filter yet.
+ */
 export function AccessLogScreen() {
   const copyOf = useCopy();
   const colors = useColors();
@@ -26,6 +148,7 @@ export function AccessLogScreen() {
   const directory = useDirectory();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<AccessFilter>(NO_ACCESS_FILTER);
 
   const read = useCallback(
     async (cursor: string | null, keep: AccessLogEntry[]) => {
@@ -49,7 +172,8 @@ export function AccessLogScreen() {
     void read(null, []);
   }, [read]);
 
-  const rows = state.status === 'ready' ? accessRows(state.items) : [];
+  const all = state.status === 'ready' ? accessRows(state.items) : [];
+  const rows = filterAccessRows(all, filter);
   return (
     <FirmFrame title={copyOf('firm.log.title')}>
       <ScrollView
@@ -68,24 +192,51 @@ export function AccessLogScreen() {
               {copyOf('firm.log.partnerOnly')}
             </Text>
           ) : null}
-          {state.status === 'ready' && rows.length === 0 ? (
+          {state.status === 'ready' && all.length > 0 ? (
+            <>
+              <Filters
+                rows={all}
+                filter={filter}
+                onChange={setFilter}
+                memberName={directory.memberName}
+                copyOf={copyOf}
+              />
+              <Text variant="caption" testID="log-shown">
+                {copyOf('firm.log.shown', { n: String(rows.length), total: String(all.length) })}
+              </Text>
+              <Text variant="caption">{copyOf('firm.log.filter.scope')}</Text>
+            </>
+          ) : null}
+          {state.status === 'ready' && all.length === 0 ? (
             <Text testID="log-empty" color={colors.textSecondary}>
               {copyOf('firm.log.empty')}
             </Text>
           ) : null}
-          {rows.map((row) => (
-            <View key={row.id} testID={`log-${row.id}`} style={{ gap: space.xs }}>
-              <Text variant="answer">
-                {`${copyOf(`firm.log.who.${row.who}`)}${row.who === 'member' ? ` · ${directory.memberName(row.actorId)}` : ''}`}
-              </Text>
-              <Text variant="caption" color={colors.textSecondary}>
-                {`${momentText(row.time)} · ${row.service} · ${row.permission} · ${row.resourceType}`}
-              </Text>
-              <Text variant="caption" color={row.allowed ? colors.textSecondary : colors.error}>
-                {copyOf(row.allowed ? 'firm.log.allowed' : 'firm.log.denied')}
-              </Text>
-            </View>
-          ))}
+          {state.status === 'ready' && all.length > 0 && rows.length === 0 ? (
+            <Text testID="log-no-match" color={colors.textSecondary}>
+              {copyOf('firm.log.filter.none')}
+            </Text>
+          ) : null}
+          <View accessibilityRole="list" testID="log-list" style={{ gap: space.md }}>
+            {rows.map((row) => (
+              <View
+                key={row.id}
+                testID={`log-${row.id}`}
+                accessibilityRole="listitem"
+                style={{ gap: space.xs }}
+              >
+                <Text variant="answer">
+                  {`${copyOf(`firm.log.who.${row.who}`)}${row.who === 'member' ? ` · ${directory.memberName(row.actorId)}` : ''}`}
+                </Text>
+                <Text variant="caption" color={colors.textSecondary}>
+                  {`${momentText(row.time)} · ${actionLabel(copyOf, row.permission)} · ${row.permission} · ${row.service} · ${row.resourceType}`}
+                </Text>
+                <Text variant="caption" color={row.allowed ? colors.textSecondary : colors.error}>
+                  {copyOf(row.allowed ? 'firm.log.allowed' : 'firm.log.denied')}
+                </Text>
+              </View>
+            ))}
+          </View>
           {state.status === 'ready' && state.next ? (
             <ChipButton
               testID="log-more"

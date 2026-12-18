@@ -43,3 +43,23 @@ export function handBackLines(
     partial: answer.partial.length > 0,
   };
 }
+
+/** How many tasks and inbox items the detail screen resolves into titles; the rest is only counted. */
+export const HAND_BACK_LIST_LIMIT = 50;
+
+export interface HandBackRow {
+  type: 'tasks' | 'triage-items';
+  id: string;
+  /** The record's title, or a short id when it could not be read (nothing is invented). */
+  title: string;
+}
+
+/** The ids the detail screen lists (tasks first, then inbox items), at most [HAND_BACK_LIST_LIMIT] of each. */
+export function handBackTargets(summary: FirmHandBackSummary): Pick<HandBackRow, 'type' | 'id'>[] {
+  return [
+    ...summary.taskIds.slice(0, HAND_BACK_LIST_LIMIT).map((id) => ({ type: 'tasks' as const, id })),
+    ...summary.triageItemIds
+      .slice(0, HAND_BACK_LIST_LIMIT)
+      .map((id) => ({ type: 'triage-items' as const, id })),
+  ];
+}

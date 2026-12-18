@@ -11,7 +11,13 @@ import { formatDate } from '../model/dates';
  * "While you were away" (AF05): what the cover took of the returning member's tasks and inbox, as counts, with a way
  * into the first of each. Nothing when there is nothing to hand back; "Hide" removes it for the session.
  */
-export function HandBackCard({ onOpen }: { onOpen: (type: RecordType, id: string) => void }) {
+export function HandBackCard({
+  onOpen,
+  onSeeAll,
+}: {
+  onOpen: (type: RecordType, id: string) => void;
+  onSeeAll?: () => void;
+}) {
   const { lines, dismiss } = useHandBack();
   const copyOf = useCopy();
   const { lang } = useI18n();
@@ -58,6 +64,13 @@ export function HandBackCard({ onOpen }: { onOpen: (type: RecordType, id: string
             testID="hand-back-open-item"
             label={copyOf('firm.handBack.openItem')}
             onPress={() => onOpen('triage-items', firstItem)}
+          />
+        ) : null}
+        {onSeeAll ? (
+          <SecondaryButton
+            testID="hand-back-all"
+            label={copyOf('firm.handBack.seeAll')}
+            onPress={onSeeAll}
           />
         ) : null}
         <SecondaryButton

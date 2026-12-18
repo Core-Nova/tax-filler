@@ -893,6 +893,48 @@ describe('Firm access log (AF28)', () => {
     expect(dom.queryByTestId('log-more')).toBeNull();
   });
 
+  it('filters the loaded entries by colleague, action, result and dates, and says what it shows', async () => {
+    const other = '00000000-0000-4000-8000-0000000000b2';
+    const entries = [
+      logEntry('d1', 'member', 'allow'),
+      { ...logEntry('d2', 'member', 'deny'), permission: 'invoice.read' },
+      {
+        ...logEntry('d3', 'member', 'allow'),
+        actor: { relationship: 'member', bundle: null, id: other },
+        time: '2026-12-10T10:00:00Z',
+      },
+    ];
+    const accessLog = vi.fn().mockResolvedValue({ items: entries, nextCursor: null });
+    const member = record({
+      id: MEMBER,
+      data: { userId: MEMBER, displayName: 'Ana' },
+      status: status('active'),
+    });
+    renderFirm(
+      <AccessLogScreen />,
+      lists({ members: [member] }, { accessLog } as Partial<FirmApi>),
+    );
+    await waitFor(() => dom.getByTestId('log-d1'));
+    expect(text('log-shown')).toContain('3');
+    expect(text('log-d1')).toContain('Преглед на задача');
+    click('log-action-invoice.read');
+    expect(dom.queryByTestId('log-d1')).toBeNull();
+    expect(dom.getByTestId('log-d2')).toBeTruthy();
+    click('log-clear');
+    click(`log-member-${other}`);
+    expect(dom.queryByTestId('log-d1')).toBeNull();
+    expect(dom.getByTestId('log-d3')).toBeTruthy();
+    click('log-clear');
+    click('log-result-denied');
+    expect(dom.queryByTestId('log-d3')).toBeNull();
+    click('log-result-any');
+    fireEvent.change(dom.getByTestId('log-from'), { target: { value: '2026-12-05' } });
+    expect(dom.queryByTestId('log-d1')).toBeNull();
+    expect(dom.getByTestId('log-d3')).toBeTruthy();
+    fireEvent.change(dom.getByTestId('log-to'), { target: { value: '2026-12-04' } });
+    expect(dom.getByTestId('log-no-match')).toBeTruthy();
+  });
+
   it('a member who is not a partner is told so', async () => {
     const accessLog = vi.fn().mockRejectedValue(new ApiError(403, 'permission_missing'));
     renderFirm(<AccessLogScreen />, lists({}, { accessLog } as Partial<FirmApi>));

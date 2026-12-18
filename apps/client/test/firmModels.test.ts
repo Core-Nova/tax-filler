@@ -9,6 +9,14 @@ import {
   mondayOf,
   tomorrowMorning,
 } from '../src/features/firm/model/dates';
+import {
+  NO_ACCESS_FILTER,
+  actionsIn,
+  filterAccessRows,
+  isDay,
+  memberIdsIn,
+} from '../src/features/firm/model/accessFilter';
+import type { AccessRow } from '../src/features/firm/model/settings';
 import { canSeeSettings } from '../src/features/firm/model/more';
 import { overviewSections } from '../src/features/firm/model/overview';
 import { agenda, capacityOf, weekAt } from '../src/features/firm/model/planner';
@@ -272,5 +280,44 @@ describe('HttpFirmApi', () => {
         throw new Error('bug');
       }),
     ).rejects.toThrow('bug');
+  });
+});
+
+const logRow = (id: string, who: string, actorId: string, extra: Record<string, unknown>) => ({
+  id,
+  who,
+  actorId,
+  service: 'work-service',
+  resourceType: 'job',
+  time: '2026-12-01T10:00:00Z',
+  permission: 'job.read',
+  allowed: true,
+  ...extra,
+});
+const logRows = [
+  logRow('a', 'member', 'm1', {}),
+  logRow('b', 'member', 'm2', {
+    permission: 'invoice.read',
+    allowed: false,
+    time: '2026-12-10T22:30:00Z',
+  }),
+  logRow('c', 'staff', 'm1', { time: '2026-12-11T10:00:00Z' }),
+] as AccessRow[];
+const idsOf = (f: Partial<typeof NO_ACCESS_FILTER>) =>
+  filterAccessRows(logRows, { ...NO_ACCESS_FILTER, ...f }).map((r) => r.id);
+
+describe('access log filter (AF04)', () => {
+  it('narrows by each filter, and a half-typed date filters nothing', () => {
+    expect(idsOf({})).toEqual(['a', 'b', 'c']);
+    expect(idsOf({ member: 'm1' })).toEqual(['a']);
+    expect(idsOf({ action: 'job.read' })).toEqual(['a', 'c']);
+    expect(idsOf({ result: 'denied' })).toEqual(['b']);
+    expect(idsOf({ from: '2026-12-05', to: '2026-12-10' })).toEqual([]);
+    // 22:30 UTC on the 10th is already the 11th in Sofia (UTC+2)
+    expect(idsOf({ from: '2026-12-11' })).toEqual(['b', 'c']);
+    expect(idsOf({ from: '2026-12' })).toEqual(['a', 'b', 'c']);
+    expect(memberIdsIn(logRows)).toEqual(['m1', 'm2']);
+    expect(actionsIn(logRows)).toEqual(['invoice.read', 'job.read']);
+    expect(isDay('2026-02-30')).toBe(false);
   });
 });

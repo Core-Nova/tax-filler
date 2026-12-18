@@ -1,5 +1,5 @@
 import type { FirmScreen, RecordEnvelope } from '@taxfiller/api-types';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -164,7 +164,10 @@ function NewPower({
   const colors = useColors();
   const [form, setForm] = useState<AuthorityForm>(EMPTY_FORM);
   const [problem, setProblem] = useState<string | null>(null);
-  const set = (patch: Partial<AuthorityForm>) => setForm((f) => ({ ...f, ...patch }));
+  const set = useCallback(
+    (patch: Partial<AuthorityForm>) => setForm((f) => ({ ...f, ...patch })),
+    [],
+  );
   return (
     <View style={{ gap: space.sm }} testID="authority-new">
       <Caption text={copyOf('firm.auth.add')} />
@@ -245,10 +248,6 @@ export function AuthoritiesCard({
   const calls = useCalls(list.reload, (p): CallNotice => authorityNotice(p.status));
   const writes = useRecordWrites('poas', calls);
   const entities = envelopesOf(screen, 'entities').filter((e) => !entityId || e.id === entityId);
-  const entityLabel = (id: string | undefined) => {
-    const found = entities.length > 1 ? entities.find((e) => e.id === id) : undefined;
-    return found ? titleOf(found) : '';
-  };
   const today = isoDay(new Date());
   const rows = byExpiryDate(itemsOfLoad(list.state).map((r) => authorityRow(r, today))).filter(
     (r) => !entityId || r.entityId === entityId,
@@ -286,7 +285,7 @@ export function AuthoritiesCard({
           holder={
             row.holderId ? directory.memberName(row.holderId) : copyOf('firm.auth.holderFirm')
           }
-          entity={entityLabel(row.entityId)}
+          entity={entityTitle(entities, row.entityId)}
           mayWrite={mayWrite}
           calls={calls}
           onMove={(record, action) => void writes.move(record, action)}
@@ -303,4 +302,9 @@ export function AuthoritiesCard({
       <CallNoticeLine notice={calls.notice} onReload={list.reload} testID="authority-notice" />
     </Section>
   );
+}
+
+function entityTitle(entities: RecordEnvelope[], id: string | undefined): string {
+  const found = entities.length > 1 ? entities.find((e) => e.id === id) : undefined;
+  return found ? titleOf(found) : '';
 }

@@ -86,10 +86,12 @@ export function TodayView({
   screen,
   onRetry,
   onOpen,
+  onSeeAll,
 }: {
   screen: FirmScreen;
   onRetry: () => void;
   onOpen: (type: RecordType, id: string) => void;
+  onSeeAll?: () => void;
 }) {
   return (
     <FlatList
@@ -98,7 +100,7 @@ export function TodayView({
       tabIndex={0}
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
-      ListHeaderComponent={<HandBackCard onOpen={onOpen} />}
+      ListHeaderComponent={<HandBackCard onOpen={onOpen} {...(onSeeAll ? { onSeeAll } : {})} />}
       data={todayBlocks(screen)}
       keyExtractor={(block) => block.key}
       renderItem={({ item }) => <BlockCard block={item} onRetry={onRetry} onOpen={onOpen} />}

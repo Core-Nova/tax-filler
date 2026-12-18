@@ -75,13 +75,14 @@ Both parts show only what the BFF answers (flag `firm.absence_cover` is read by 
 (`features/firm/components`) above the blocks, from `GET /api/firm/v1/hand-back` through TanStack Query
 (`hooks/useHandBack.ts`, `queryKeys.firmHandBack`, not repeated on failure): "While you were away" with the period, the
 number of tasks and of inbox items the cover took (and how many are still open), buttons to the first task and the first
-item (`/firm/record/tasks|triage-items/<id>`), and "Hide" for the session (`model/handBack.ts`, nothing is shown when the
-cover took nothing). **Portal Messages**: `AwayBanner` above the chat (`features/portal`, `hooks/useAway.ts`,
+item (`/firm/record/tasks|triage-items/<id>`), "See everything" to `/firm/hand-back` (`HandBackScreen`: every task and inbox item with its title and a link, the
+routed conversations and a link to the inbox), and "Hide", remembered per absence (end date) and member in secure storage
+(`model/handBack.ts`, nothing is shown when the cover took nothing). **Portal Messages**: `AwayBanner` above the chat (`features/portal`, `hooks/useAway.ts`,
 `model/away.ts`, `queryKeys.portal.away(client)`): "Your accountant is away until 10.12.2026. A colleague will reply to
 your message." in Bulgarian or English; `awayLine` takes first names when a screen has them
 (`portal.away.both` "Георги отсъства до 10.12. Даниела отговаря") but no service gives member names yet, so today only the
 generic lines show. The absence form itself is in the Team screen (AX04). Copy `firm.handBack.*` (`firmWorkMessages.ts`),
-`portal.away.*` (`portalMessages.ts`). Tests: `absenceCover.test.tsx`.
+`portal.away.*` (`portalMessages.ts`). A read-only member cannot be named as cover (identity-service, 400 `cover_read_only`). Tests: `absenceCover.test.tsx`.
 
 ## Firm inbox tools (AF37)
 

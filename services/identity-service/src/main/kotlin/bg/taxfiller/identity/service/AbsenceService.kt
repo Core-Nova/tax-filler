@@ -10,6 +10,7 @@ import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.repository.AbsenceRepository
 import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.security.authz.DenyReason
+import bg.taxfiller.security.authz.FirmRole
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.NotFoundException
@@ -89,15 +90,20 @@ class AbsenceService(
         log.info("absence removed firm={} absence={}", caller.firmId, absence.id)
     }
 
-    /** The membership [coverId], another active member of [member]'s firm; anything else is 400 `cover_invalid`. */
+    /**
+     * The membership [coverId], another active member of [member]'s firm; anything else is 400 `cover_invalid`. A member
+     * whose only role is read-only cannot take over tasks or the inbox: 400 `cover_read_only` (AF05).
+     */
     private fun coverOf(
         member: Membership,
         coverId: UUID,
-    ): Membership =
-        memberships
-            .findById(coverId)
-            ?.takeIf { it.firmId == member.firmId && it.isActive && it.id != member.id }
-            ?: throw invalid("cover_invalid", "Choose another active member to cover")
+    ): Membership {
+        val cover =
+            memberships.findById(coverId)?.takeIf { it.firmId == member.firmId && it.isActive && it.id != member.id }
+                ?: throw invalid("cover_invalid", "Choose another active member to cover")
+        if (cover.roles.all { it == FirmRole.READ_ONLY.key }) throw invalid("cover_read_only", "A read-only member cannot cover")
+        return cover
+    }
 
     /** Whether the caller may set or remove an absence of the member whose account is [memberUserId]. */
     fun mayChange(

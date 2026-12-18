@@ -2,12 +2,15 @@
 import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HandBackScreen } from '../src/features/firm/components/HandBackScreen';
+import { HAND_BACK_DISMISSED_KEY } from '../src/features/firm/hooks/useHandBack';
+import { createFakePlatform } from '../src/platform/testing';
 import { HandBackCard } from '../src/features/firm/components/HandBackCard';
 import { TodayScreen } from '../src/features/firm/components/TodayScreen';
 import { type FirmHandBack, handBackLines } from '../src/features/firm/model/handBack';
 import { MessagesScreen } from '../src/features/portal/components/MessagesScreen';
 import { awayLine } from '../src/features/portal/model/away';
-import { fakeApi, renderFirm, screen } from './firmFixtures';
+import { MEMBER, fakeApi, record, renderFirm, screen } from './firmFixtures';
 import { fakePortalApi, page, renderPortal } from './portalFixtures';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
@@ -129,6 +132,51 @@ describe('hand-back card (AF05)', () => {
       <HandBackCard onOpen={() => undefined} />,
       fakeApi({ handBack: ok({ summary: null, partial: [] }) }),
     );
+    expect(dom.queryByTestId('hand-back')).toBeNull();
+  });
+});
+
+describe('hand-back screen and remembered hiding (AF05)', () => {
+  it('lists every task and inbox item with its title and a link, and the routed conversations', async () => {
+    const get = vi.fn(async (type: string, id: string) =>
+      id === TASK
+        ? record({ id, type: 'task', data: { title: 'Call the client' } })
+        : record({ id, type: 'triage-item', data: { title: 'Question about VAT' } }),
+    );
+    renderFirm(
+      <HandBackScreen />,
+      fakeApi({ handBack: ok(summary({ threadIds: [LEAD, COVER] })), get } as never),
+    );
+    await waitFor(() => dom.getByTestId('hand-back-task-list'));
+    await waitFor(() => dom.getByTestId('hand-back-item-list'));
+    expect(text('hand-back-task-list')).toContain('Call the client');
+    expect(text('hand-back-item-list')).toContain('Question about VAT');
+    expect(text('hand-back-threads')).toContain('2');
+    click(`hand-back-row-${TASK}`);
+    expect(router.push).toHaveBeenCalledWith(`/firm/record/tasks/${TASK}`);
+    click('hand-back-inbox');
+    expect(router.push).toHaveBeenCalledWith('/firm/inbox');
+  });
+
+  it('says so when there is nothing to hand back', async () => {
+    renderFirm(<HandBackScreen />, fakeApi({ handBack: ok({ summary: null, partial: [] }) }));
+    await waitFor(() => dom.getByTestId('hand-back-none'));
+  });
+
+  it('hiding the card is remembered for that absence only', async () => {
+    const platform = createFakePlatform();
+    const api = fakeApi({ handBack: ok(summary()) });
+    const first = renderFirm(<HandBackCard onOpen={() => undefined} />, api, undefined, platform);
+    await waitFor(() => dom.getByTestId('hand-back'));
+    click('hand-back-dismiss');
+    await waitFor(() => expect(dom.queryByTestId('hand-back')).toBeNull());
+    expect(await platform.secureStorage.getItem(`${HAND_BACK_DISMISSED_KEY}.${MEMBER}`)).toBe(
+      '2026-12-08',
+    );
+    first.unmount();
+    // the same absence stays hidden on the next visit
+    renderFirm(<HandBackCard onOpen={() => undefined} />, api, undefined, platform);
+    await new Promise((r) => setTimeout(r, 20));
     expect(dom.queryByTestId('hand-back')).toBeNull();
   });
 });

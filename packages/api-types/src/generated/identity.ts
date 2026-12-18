@@ -1657,7 +1657,7 @@ export interface paths {
         /**
          * Set a member's absence
          * @description `membershipId` must be a member of the active firm (else 404 `member_not_found`); `endsOn` not before `startsOn`
-         *     (400 `absence_dates_invalid`); `coverMembershipId` another active member (400 `cover_invalid`). Writes
+         *     (400 `absence_dates_invalid`); `coverMembershipId` another active member (400 `cover_invalid`; 400 `cover_read_only` when their only role is read-only). Writes
          *     `identity.member.absence_set.v1` (ids and dates only).
          */
         post: operations["createAbsence"];
@@ -2217,7 +2217,7 @@ export interface components {
              *     internal_error, scope_not_delegable, tax_years_invalid, countries_invalid, grant_end_out_of_range,
              *     cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing,
              *     firm_not_found, member_not_found, absence_not_found, timezone_invalid, role_unknown, if_match_invalid,
-             *     handover_invalid, absence_dates_invalid, cover_invalid, last_partner, already_member, record_changed,
+             *     handover_invalid, absence_dates_invalid, cover_invalid, cover_read_only, last_partner, already_member, record_changed,
              *     transition_not_allowed (AX04), service_scope_required (internal endpoints).
              */
             code: string;
@@ -6005,7 +6005,7 @@ export interface operations {
                     "application/json": components["schemas"]["AbsenceRecord"];
                 };
             };
-            /** @description `validation_failed`, `absence_dates_invalid`, `cover_invalid` */
+            /** @description `validation_failed`, `absence_dates_invalid`, `cover_invalid`, `cover_read_only` */
             400: {
                 headers: {
                     [name: string]: unknown;
