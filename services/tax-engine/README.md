@@ -63,7 +63,7 @@ the files and entries that change. The files beside `overlay/` are its **flat bu
   `penalties` by `key`, `obligations` by `serviceKey`, `corrections` by `returnRule`), and replaced whole otherwise
   (`templates/...`). Any other top-level key is replaced whole. An entry is always replaced whole, never field by field
   (a question's `when`, a text's languages); a new list entry is appended or placed with `$after: <id>` / `$before:
-  <id>`; `{ <id>: X, $remove: true }` in a list, `X: { $remove: true }` in a map and an overlay file holding only
+<id>`; `{ <id>: X, $remove: true }` in a list, `X: { $remove: true }` in a map and an overlay file holding only
   `$remove: true` remove an entry or a file. YAML anchors do not cross files (an overlay cannot use its parent's
   `*yesNo`); aliases come out expanded.
 - The test pack XT/2027 (`src/test/resources/rulepacks/XT/2027`, tests only) extends XT/2026 and proves it:
@@ -123,10 +123,33 @@ for the decision records of the admin endpoints. Tests use a throwaway schema pe
 detekt baseline `detekt-baseline.xml`; ArchUnit freeze store in `src/test/resources/archunit_store` (empty: no frozen
 violations). Package layout (W10: layers plus the domain module `rules/`): [SKILL.md](SKILL.md#code-layout-w10).
 
-## Mutation testing (H27)
+## Mutation testing (H27, TP06)
 
-`:services:tax-engine:pitest` (PIT with the JUnit 5 plugin) mutates the condition evaluator
-`bg.taxfiller.engine.rules.Conditions` (`targetClasses` in `build.gradle.kts`), and runs the unit and golden tests against each mutant (no Spring context).
-Controllers and config are excluded. Threshold in `build.gradle.kts`: 70% (`mutationThreshold`); measured on 2026-11-17: 73%
-(700 of 961 mutations killed, 78 without coverage). It is not wired into `check` because it is slow; run it after a change to
-rule code and raise the threshold when the score rises. Report: `build/reports/pitest/index.html`.
+```powershell
+.\gradlew.bat :services:tax-engine:pitest      # about 3 to 5 minutes; not part of `check`
+```
+
+PIT (Gradle plugin `info.solidsoft.pitest` 1.15.0, PIT 1.17.4, JUnit 5 plugin 1.2.1; `pitest { }` in `build.gradle.kts`) changes the
+calculation code one operator at a time and runs the tests against each change; a change no test notices is a surviving mutant.
+
+- **Scope** (`targetClasses`): the interview and its answer checks (`Interview`, `Questions.kt` with `Conditions`, outcomes and
+  the pack checks), the deadline pack and calendar, the carry-over map, the document rules, `PackPaths`, the services
+  `ComputationService`, `CarryOverService`, `DeadlineService` and `EstimateService`, `Amounts` and `NeutralMapper`. Not mutated:
+  controllers, config, DTOs, the registry, the bundle store, `RulePacks` (needs the Spring wiring and the class path packs).
+  The Bulgarian rules are mutation-tested in `:jurisdictions:bg:pitest`.
+- **Tests run**: only the pure unit tests, package `bg.taxfiller.engine.unit` (`targetTests`), with made-up pack data: no Spring,
+  no database, no shipped pack. Calls into `kotlin.jvm.internal`, `kotlin.collections` and logging are not mutated (`avoidCallsTo`).
+- **Result** (2026-12-18): 478 mutations, 447 killed (94%), 12 without coverage, test strength 96%, line coverage of the
+  targeted classes 98% (1024 of 1046). Before the TP06 unit tests the same scope scored 64% (287 of 449 killed, 111 without
+  coverage: the answer checks and the outcome logic of `Interview` were not exercised without Spring).
+- **Threshold**: `mutationThreshold` is 90, four points below the measured score; the build fails below it. Raise it when the score rises.
+- **Report**: `build/reports/pitest/index.html` (per class, with the surviving mutations marked in the source) and
+  `build/reports/pitest/mutations.xml`. Read a surviving line as "a test should fail when this changes": add a unit test with
+  the value just inside and just outside the boundary. A `NO_COVERAGE` mutant is code no unit test reaches.
+- **`useClasspathFile`** is on on purpose: with the long class path of this module Gradle starts PIT through a manifest-only jar
+  on Windows and PIT then fails with `Unable to load class content for org.pitest.boot.HotSwapAgent`.
+- **Known survivors** (left alone): mutants on lines of inlined Kotlin standard-library code (`require` messages, `any`, `all`,
+  `firstOrNull` bodies, reported with line numbers past the end of the file), the failure message built by
+  `DeadlinePack.requireUnique` and `rootMessage` (wording only), the lower bound of the correction `monthsAfterPeriod` check
+  (0 fails the later "limit after the deadline" check anyway, an equivalent mutant), and the class path loaders
+  (`load`, `exists`: they need a pack on the class path, covered by the Spring tests).
