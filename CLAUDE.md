@@ -77,7 +77,7 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 
 - Not installed: Android SDK and emulator, Maestro, GitHub CLI, Kong (will run
   as a container), Prometheus/Loki/CloudNativePG/Kyverno/Tempo (not installed yet; values in
-  `deploy/platform/monitoring`, items Y09–Y13). iOS builds are not possible on Windows.
+  `deploy/platform/monitoring` incl. `tempo-values.yaml`, install owner-run, items Y09–Y13, OP04). iOS builds are not possible on Windows.
 
 ## Layout
 

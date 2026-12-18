@@ -6,6 +6,7 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - datasource.yaml
+  - datasource-tempo.yaml
   - monitors.yaml
   - rules.yaml
 configMapGenerator:

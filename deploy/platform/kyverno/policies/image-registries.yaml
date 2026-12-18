@@ -33,7 +33,7 @@ spec:
         'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:', 'docker.io/grafana/grafana:',
         'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
         'registry.k8s.io/kube-state-metrics/kube-state-metrics:', 'ghcr.io/cloudnative-pg/',
-        'docker.io/grafana/loki:', 'docker.io/grafana/alloy:']
+        'docker.io/grafana/loki:', 'docker.io/grafana/alloy:', 'docker.io/grafana/tempo:']
     - name: foreign
       expression: 'variables.containers.filter(c, !variables.allowed.exists(p, c.image.startsWith(p)))'
   validations:
@@ -77,7 +77,7 @@ spec:
         'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:', 'docker.io/grafana/grafana:',
         'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
         'registry.k8s.io/kube-state-metrics/kube-state-metrics:', 'ghcr.io/cloudnative-pg/',
-        'docker.io/grafana/loki:', 'docker.io/grafana/alloy:']
+        'docker.io/grafana/loki:', 'docker.io/grafana/alloy:', 'docker.io/grafana/tempo:']
     - name: foreign
       expression: 'variables.containers.filter(c, !variables.allowed.exists(p, c.image.startsWith(p)))'
   validations:

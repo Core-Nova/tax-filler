@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Y13: offline checks of the log stack (nothing is installed): renders the pinned Loki and Alloy charts with
-# deploy/platform/monitoring/{loki,alloy}-values.yaml, adds our own manifests (kustomize of logging/), then
+# deploy/platform/monitoring/{loki,alloy,tempo}-values.yaml, adds our own manifests (kustomize of logging/), then
 #   1. kubeconform on everything rendered (operator CRDs from the datree catalog, missing schemas ignored),
 #   2. promtool check rules and test rules for taxfiller-log-alerts (container, pinned),
 #   3. `alloy validate` of the generated pipeline (container, image of the chart's appVersion),
@@ -18,6 +18,8 @@ LOKI_CHART_VERSION=7.7.0
 LOKI_CHART_SHA256=174c803546f65879a5b4dac60d2780621fd69bc790c1e66de936046e43ccbc43 # loki-7.7.0.tgz
 ALLOY_CHART_VERSION=1.17.0
 ALLOY_CHART_SHA256=e2af4b49a3daac2ef6710c3ee77ea05bee785aa994964b808648a16a90c0147b # alloy-1.17.0.tgz
+TEMPO_CHART_VERSION=1.24.4
+TEMPO_CHART_SHA256=f1f6e318d5bca3b5097cb676077796cdf8135beb2c1f71c4d14614ccf9b0081b # tempo-1.24.4.tgz
 PROMTOOL_IMAGE="${PROMTOOL_IMAGE:-quay.io/prometheus/prometheus:v3.17.0}"
 ALLOY_IMAGE="${ALLOY_IMAGE:-docker.io/grafana/alloy:v1.23.0}"
 KYVERNO_CLI="${KYVERNO_CLI:-reg.kyverno.io/kyverno/kyverno-cli:v1.20.0}"
@@ -35,19 +37,24 @@ curl -fsSL "https://github.com/grafana/helm-charts/releases/download/helm-loki-$
 echo "$LOKI_CHART_SHA256  $TMP/loki.tgz" | sha256sum -c -
 curl -fsSL "https://github.com/grafana/helm-charts/releases/download/alloy-${ALLOY_CHART_VERSION}/alloy-${ALLOY_CHART_VERSION}.tgz" -o "$TMP/alloy.tgz"
 echo "$ALLOY_CHART_SHA256  $TMP/alloy.tgz" | sha256sum -c -
+curl -fsSL "https://github.com/grafana/helm-charts/releases/download/tempo-${TEMPO_CHART_VERSION}/tempo-${TEMPO_CHART_VERSION}.tgz" -o "$TMP/tempo.tgz"
+echo "$TEMPO_CHART_SHA256  $TMP/tempo.tgz" | sha256sum -c -
 
 echo "== helm template"
 helm template loki "$TMP/loki.tgz" -n monitoring -f "$M/loki-values.yaml" >"$TMP/loki.yaml"
 helm template alloy "$TMP/alloy.tgz" -n monitoring -f "$M/alloy-values.yaml" >"$TMP/alloy.yaml"
+helm template tempo "$TMP/tempo.tgz" -n monitoring -f "$M/tempo-values.yaml" >"$TMP/tempo.yaml"
 kubectl kustomize "$M/logging" >"$TMP/own.yaml"
 {
   cat "$TMP/loki.yaml"
   printf "\n---\n"
   cat "$TMP/alloy.yaml"
   printf "\n---\n"
+  cat "$TMP/tempo.yaml"
+  printf "\n---\n"
   cat "$TMP/own.yaml"
 } >"$TMP/all.yaml"
-echo "loki: $(grep -c '^kind:' "$TMP/loki.yaml") objects, alloy: $(grep -c '^kind:' "$TMP/alloy.yaml"), ours: $(grep -c '^kind:' "$TMP/own.yaml")"
+echo "loki: $(grep -c '^kind:' "$TMP/loki.yaml") objects, alloy: $(grep -c '^kind:' "$TMP/alloy.yaml"), tempo: $(grep -c '^kind:' "$TMP/tempo.yaml"), ours: $(grep -c '^kind:' "$TMP/own.yaml")"
 
 echo "== kubeconform"
 kubeconform -strict -ignore-missing-schemas -summary \

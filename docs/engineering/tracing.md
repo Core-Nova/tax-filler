@@ -24,7 +24,7 @@ is traced, sampled or exported unless an endpoint is configured, so tests and or
    own server and client spans.
 
 Stop with `docker compose --profile tracing stop otel-collector jaeger`. Jaeger keeps traces in memory only.
-The collector config is `infra/otel-collector/config.yaml` (OTLP in, batch, `debug` exporter at `basic` verbosity, OTLP
+The cluster trace store is described under "In the cluster (OP04)" below. The collector config is `infra/otel-collector/config.yaml` (OTLP in, batch, `debug` exporter at `basic` verbosity, OTLP
 out to Jaeger).
 
 ## Configuration
@@ -83,8 +83,30 @@ duration and the class name of an error.
 - Adding an attribute: only a value that can never hold input from a person. If unsure, leave it out. Tests:
   `libs/web` `TracingTest`, `TracingContextTest`; `apps/bff/test/telemetry.test.ts`.
 
+## In the cluster (OP04)
+
+Grafana Tempo (chart `grafana/tempo` 1.24.4, single binary, filesystem storage on a 3 Gi `local-path` volume, **7 days**
+retention, about 0.2 GB requested) is the trace store. Values: `deploy/platform/monitoring/tempo-values.yaml`. **Written and
+checked offline (`pnpm vm vm-logging-check.sh`); not installed**: the owner's `pnpm vm vm-k8s-logging.sh` installs it next to
+Loki and Alloy. Tempo is itself the OTLP receiver (gRPC 4317, HTTP 4318, Service `tempo` in `monitoring`), so there is **no
+collector in the cluster**: the services and the BFF export straight to it. The local collector and Jaeger above stay the
+tool for a laptop.
+
+- **Endpoint.** Kotlin services: `MANAGEMENT_OTLP_TRACING_ENDPOINT=http://tempo.monitoring.svc.cluster.local:4318/v1/traces`;
+  BFF: `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo.monitoring.svc.cluster.local:4318`; sampling `OTEL_TRACES_SAMPLER_ARG` /
+  `MANAGEMENT_TRACING_SAMPLING_PROBABILITY` (for example 0.1 in prod, 1.0 in dev). **No deployment or overlay sets these yet**
+  (`scripts/k8s-gen-overlays.mjs` has no tracing variable): set them per environment only after Tempo is installed, otherwise
+  every service would log failed exports. The application namespaces leave egress open, so no NetworkPolicy change is needed;
+  the `monitoring` namespace has none.
+- **Grafana.** Data source **Tempo** (`logging/datasource-tempo.yaml`): trace to logs searches Loki for the trace id in the
+  taxfiller namespaces around the span; the Loki data source turns the `[traceId,spanId]` of a log line into a link to the
+  trace.
+- **No personal or tax data.** Scrubbing happens where the span is made (`RedactingSpanExporter` and the hand-built BFF spans,
+  above); neither the local collector nor Tempo adds or needs a second scrub (the collector config states it adds nothing),
+  and Tempo has no attribute processor of its own. A new instrumentation must follow "What a span may carry".
+- **Limits.** Per tenant 5 MB/s ingest (10 MB burst) and 2 MB per trace, so a runaway trace cannot fill the volume.
+
 ## Not done yet
 
-- A collector and trace store in the cluster: Tempo is item Y13 (`deploy/platform/monitoring`); until then the cluster
-  deployments set no endpoint and trace nothing.
+- Setting the endpoint in the cluster deployments (after the owner installed Tempo, see above).
 - document-service spans (see above).

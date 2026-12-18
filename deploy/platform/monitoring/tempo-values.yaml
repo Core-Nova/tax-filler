@@ -1,0 +1,64 @@
+# OP04: Grafana Tempo, single binary, local filesystem storage on one local-path volume. Chart grafana/tempo 1.24.4 (Tempo
+# 2.9.0, pinned by SHA-256 in scripts/vm-k8s-logging.sh), installed by the owner together with Loki and Alloy:
+#   pnpm vm vm-k8s-logging.sh            (never by Argo CD; nothing installs it by itself)
+# Checked offline by `pnpm vm vm-logging-check.sh` (helm template, kubeconform, Kyverno CLI).
+# Why this shape:
+# - Storage: filesystem, like Loki (see loki-values.yaml): one replica, one volume, 7 days. A node loss loses the traces,
+#   which is acceptable: traces explain one slow or failed request, the audit trail is audit-service.
+# - Receivers: OTLP gRPC (4317) and HTTP (4318) are the ones used. The chart cannot drop its Jaeger and OpenCensus
+#   receivers (its Service template reads them), so they stay at the chart defaults: listening in the pod, nothing sends
+#   to them. The services and the BFF send OTLP/HTTP straight to http://tempo.monitoring.svc.cluster.local:4318: no
+#   collector in the cluster, so no extra pod. Spans are redacted where they are made (docs/engineering/tracing.md).
+# - No query-frontend UI (tempo-query), no metrics generator (it would remote-write into Prometheus, which does not accept
+#   writes here), no anonymous usage reporting. Grafana is the UI (data source Tempo, logging/datasource-tempo.yaml).
+# - Retention 168h (7 days), enforced by the compactor. Traces are for "what happened to this request", read within days.
+tempo:
+  registry: docker.io
+  repository: grafana/tempo
+  pullPolicy: IfNotPresent
+  reportingEnabled: false
+  multitenancyEnabled: false
+  retention: 168h
+  memBallastSizeMbs: 256
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  # a runaway trace or burst must not fill the volume or the memory of a small VM
+  overrides:
+    defaults:
+      ingestion:
+        rate_limit_bytes: 5000000
+        burst_size_bytes: 10000000
+      global:
+        max_bytes_per_trace: 2000000
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+
+securityContext:
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+
+priorityClassName: taxfiller-platform
+
+persistence:
+  enabled: true
+  storageClassName: local-path
+  size: 3Gi
+
+tempoQuery:
+  enabled: false
+
+serviceMonitor:
+  enabled: false # ours: deploy/platform/monitoring/logging/monitors.yaml

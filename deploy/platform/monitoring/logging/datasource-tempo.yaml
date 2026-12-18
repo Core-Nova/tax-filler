@@ -1,0 +1,33 @@
+# Tempo as a Grafana data source (OP04), loaded by the Grafana sidecar like the Loki one (label grafana_datasource).
+# Trace to logs: the shared log pattern prints [requestId] [traceId,spanId] [actor] (libs/web taxfiller-logback.xml), so
+# the link searches Loki for the trace id in the taxfiller namespaces, around the span's time. `$$` is Grafana's escape for
+# a literal `$` in provisioning files (a single `$` would be read as an environment variable).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-tempo
+  namespace: monitoring
+  labels:
+    grafana_datasource: '1'
+    app.kubernetes.io/part-of: taxfiller-monitoring
+data:
+  tempo.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://tempo.monitoring.svc.cluster.local:3200
+        isDefault: false
+        editable: false
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: '-2m'
+            spanEndTimeShift: '2m'
+            filterByTraceID: false
+            filterBySpanID: false
+            customQuery: true
+            query: '{namespace=~"taxfiller.*"} |= "$${__trace.traceId}"'
+          nodeGraph: { enabled: false }

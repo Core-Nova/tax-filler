@@ -14,6 +14,7 @@ runs the install script. The log stack (Y13: Loki and Grafana Alloy) is a second
 | `grafana-admin.env`                                                      | git-ignored, made by the install script (Grafana admin user and password)                             |
 | `scripts/vm-k8s-monitoring.sh`, `scripts/vm-monitoring-check.sh`         | install (owner) and offline checks                                                                    |
 | `loki-values.yaml`, `alloy-values.yaml`, `log-patterns.json`, `logging/` | log stack (Y13): see "Logs (Y13)" below                                                               |
+| `tempo-values.yaml`, `logging/datasource-tempo.yaml`                     | trace store (OP04): see "Traces (OP04)" below                                                         |
 
 ## Install and open
 
@@ -206,3 +207,31 @@ hundred MB at most with INFO logging in four environments; the alert `TaxfillerL
 Requests / limits: Loki 200 Mi / 512 Mi (`GOMEMLIMIT` 450 MiB), Alloy 64 Mi / 192 Mi, its config reloader 16 Mi / 48 Mi: about
 0.3 GB requested, up to 0.75 GB at the limits, on top of the Y12 stack. On 2026-12-18 the VM had 6.0 GB available (`pnpm k8s:mem`:
 9.7 of 15.8 GB used).
+
+## Traces (OP04)
+
+Grafana Tempo (chart `grafana/tempo` 1.24.4, Tempo 2.9.0, single binary) stores the OpenTelemetry traces of the services and the
+BFF. **Written and validated offline; not installed**: it is the third chart of the same owner-run script as Loki and Alloy
+(`pnpm vm vm-k8s-logging.sh`, checks `pnpm vm vm-logging-check.sh`; both pin the chart by SHA-256 and render it with
+`tempo-values.yaml`). `pnpm vm vm-k8s-logging.sh --ours-only` applies only the data sources and monitors.
+
+| File                                              | What                                                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `tempo-values.yaml`                               | chart values; the reasons for each choice are in the file header                                         |
+| `logging/datasource-tempo.yaml`                   | Grafana data source `Tempo` with trace to logs (Loki, by trace id); `logging/datasource.yaml` links back |
+| `logging/monitors.yaml`                           | ServiceMonitor `tempo` next to those of Loki and Alloy                                                   |
+| `policy-src/image-registries.yaml` (Kyverno, Y11) | `docker.io/grafana/tempo:` added to the image allow list (`pnpm k8s:gen` writes `policies/`)             |
+
+- **Storage and retention**: filesystem on a 3 Gi `local-path` PVC (`storage-tempo-0`), **7 days** (`tempo.retention: 168h`,
+  the compactor deletes older blocks). One replica: a node loss loses the traces, acceptable (the audit trail is
+  audit-service). Per tenant limits: 5 MB/s ingest, 2 MB per trace.
+- **Memory**: request 192 Mi, limit 512 Mi, on top of the 0.3 GB of Loki and Alloy; check `pnpm k8s:mem` first.
+- **Receivers**: OTLP gRPC 4317 and HTTP 4318 on the Service `tempo` (`tempo.monitoring.svc.cluster.local`), no authentication,
+  no ingress (like Loki: only the cluster reaches it, Grafana has its own login). The chart cannot remove its Jaeger and
+  OpenCensus receivers; nothing sends to them. There is **no collector or Alloy trace pipeline**: the services export OTLP
+  directly, so no trace data passes through a component that could hold it. Alloy stays a log shipper.
+- **Service side**: nothing in the cluster exports yet. The endpoint and the sampling ratio are set per environment after the
+  install, see [tracing.md](../../../docs/engineering/tracing.md#in-the-cluster-op04).
+- **No personal or tax data**: spans are redacted where they are made (tracing.md, "What a span may carry"); Tempo adds no
+  attribute of its own.
+- Kyverno: the `Tempo` StatefulSet is checked offline with the policies of Y11 (images, resources, pod security) like Loki.

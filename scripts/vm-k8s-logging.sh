@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the log stack (Y13): Loki (chart grafana/loki 7.7.0, single binary, filesystem storage) and Grafana Alloy
+# Installs the log and trace stack (Y13, OP04): Grafana Tempo (chart grafana/tempo 1.24.4, single binary, filesystem storage, 7 days) and Loki (chart grafana/loki 7.7.0, single binary, filesystem storage) and Grafana Alloy
 # (chart grafana/alloy 1.17.0, DaemonSet) with deploy/platform/monitoring/{loki,alloy}-values.yaml, then our part
 # (kubectl apply -k deploy/platform/monitoring/logging: the Alloy pipeline ConfigMap, the Grafana data source, scrape
 # definitions, alert rules). Both charts are pinned by SHA-256. Idempotent. Run by the owner; no test or CI job runs it
@@ -21,6 +21,8 @@ LOKI_CHART_VERSION=7.7.0
 LOKI_CHART_SHA256=174c803546f65879a5b4dac60d2780621fd69bc790c1e66de936046e43ccbc43 # loki-7.7.0.tgz
 ALLOY_CHART_VERSION=1.17.0
 ALLOY_CHART_SHA256=e2af4b49a3daac2ef6710c3ee77ea05bee785aa994964b808648a16a90c0147b # alloy-1.17.0.tgz
+TEMPO_CHART_VERSION=1.24.4
+TEMPO_CHART_SHA256=f1f6e318d5bca3b5097cb676077796cdf8135beb2c1f71c4d14614ccf9b0081b # tempo-1.24.4.tgz
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -50,6 +52,8 @@ if [ "${1:-}" != "--ours-only" ]; then
   echo "$LOKI_CHART_SHA256  $TMP/loki.tgz" | sha256sum -c -
   curl -fsSL "https://github.com/grafana/helm-charts/releases/download/alloy-${ALLOY_CHART_VERSION}/alloy-${ALLOY_CHART_VERSION}.tgz" -o "$TMP/alloy.tgz"
   echo "$ALLOY_CHART_SHA256  $TMP/alloy.tgz" | sha256sum -c -
+  curl -fsSL "https://github.com/grafana/helm-charts/releases/download/tempo-${TEMPO_CHART_VERSION}/tempo-${TEMPO_CHART_VERSION}.tgz" -o "$TMP/tempo.tgz"
+  echo "$TEMPO_CHART_SHA256  $TMP/tempo.tgz" | sha256sum -c -
 fi
 
 # the pipeline ConfigMap must exist before the Alloy pods start
@@ -58,8 +62,10 @@ kubectl apply -k "$M/logging"
 if [ "${1:-}" != "--ours-only" ]; then
   helm upgrade --install loki "$TMP/loki.tgz" -n monitoring -f "$M/loki-values.yaml" --wait --timeout 10m
   helm upgrade --install alloy "$TMP/alloy.tgz" -n monitoring -f "$M/alloy-values.yaml" --wait --timeout 5m
+  helm upgrade --install tempo "$TMP/tempo.tgz" -n monitoring -f "$M/tempo-values.yaml" --wait --timeout 5m
 fi
 
-kubectl -n monitoring get pods -l 'app.kubernetes.io/name in (loki,alloy)'
+kubectl -n monitoring get pods -l 'app.kubernetes.io/name in (loki,alloy,tempo)'
 echo "Grafana: https://grafana.taxfiller.localhost, Explore, data source Loki (the data source ConfigMap is picked up by the sidecar within a minute)"
+echo "Traces (OP04): Grafana, Explore, data source Tempo; services send OTLP/HTTP to http://tempo.monitoring.svc.cluster.local:4318 once their MANAGEMENT_OTLP_TRACING_ENDPOINT is set (docs/engineering/tracing.md)"
 echo "Check that no personal data arrives: docs/operations/runbook.md section 6.4"

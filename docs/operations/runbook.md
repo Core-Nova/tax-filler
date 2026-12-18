@@ -509,8 +509,8 @@ the probes: `$env:NATS_AUTH_CHECK_URL='nats://localhost:14222'; .\gradlew.bat :l
 ### 6.1 What exists today
 
 No alerting is running yet: the monitoring stack (Prometheus, Grafana, rules, dashboards; item Y12) is written and checked offline
-but **not installed** (install: `pnpm vm vm-k8s-monitoring.sh`, section 6.2); Alertmanager is off by design, Loki and Grafana Alloy
-(Y13, section 6.4) are written and checked offline and not installed either. Today you have:
+but **not installed** (install: `pnpm vm vm-k8s-monitoring.sh`, section 6.2); Alertmanager is off by design, Loki, Grafana Alloy
+and Grafana Tempo (Y13, OP04, section 6.4) are written and checked offline and not installed either. Today you have:
 
 - Health: `pnpm k8s:check`, `pnpm k8s:smoke`, `pnpm vm vm-k8s-apps-check.sh`, `/actuator/health/{liveness,readiness}` on every
   Kotlin service, `/api/v1/health` through Kong.
@@ -582,9 +582,9 @@ and counted. This is the second line of defence: the rule stays that services do
 ```powershell
 pnpm k8s:mem                                  # about 0.3 GB more; the VM should have 2 GB available
 pnpm logging:check                            # patterns, generated pipeline, helm template, kubeconform, alloy validate, Kyverno
-pnpm vm vm-k8s-logging.sh                     # charts by SHA-256, Loki, Alloy, then the ConfigMap, data source, monitors, rules
+pnpm vm vm-k8s-logging.sh                     # charts by SHA-256, Loki, Alloy, Tempo (OP04), then the ConfigMap, data sources, monitors, rules
 pnpm vm vm-k8s-logging.sh --ours-only         # after `pnpm logging:gen` (changed pattern) or a rule change; Alloy reloads itself
-wsl -d Ubuntu-24.04 -- kubectl -n monitoring get pods     # loki-0 and alloy-<hash> (one per node) Ready
+wsl -d Ubuntu-24.04 -- kubectl -n monitoring get pods     # loki-0, tempo-0 and alloy-<hash> (one per node) Ready
 ```
 
 Read the logs: Grafana (https://grafana.taxfiller.localhost), Explore, data source **Loki**, or the last row of every
@@ -597,7 +597,9 @@ sum by (app) (count_over_time({namespace=~"taxfiller.*"} |~ `(?i)\b(error|except
 
 `kubectl logs` still works and shows the raw, unmasked console output (use it with the care of section 6.1).
 
-**Retention**: 14 days, the volume is 5 Gi (`storage-loki-0`, kept when the release is removed). The period is a proposal for the
+**Traces (OP04)**: Tempo (single binary, 7 days, 3 Gi volume `storage-tempo-0`, kept when the release is removed) is installed by the same script; Grafana, Explore, data source **Tempo**, and the trace id of a log line in Loki is a link. Nothing exports traces in the cluster until `MANAGEMENT_OTLP_TRACING_ENDPOINT` (Kotlin services) and `OTEL_EXPORTER_OTLP_ENDPOINT` (BFF) are set to `http://tempo.monitoring.svc.cluster.local:4318` per environment ([tracing.md](../engineering/tracing.md#in-the-cluster-op04)). Spans hold no personal or tax data; if one does, fix the instrumentation, then drop the traces with `kubectl -n monitoring scale statefulset tempo --replicas=0`, delete the claim `storage-tempo-0`, scale back to 1.
+
+**Retention (logs)**: 14 days, the volume is 5 Gi (`storage-loki-0`, kept when the release is removed). The period is a proposal for the
 DPO to confirm (DPIA draft, section 4, gap G13). To change it: `limits_config.retention_period` in
 `deploy/platform/monitoring/loki-values.yaml`, then `helm upgrade` through `pnpm vm vm-k8s-logging.sh`. To drop all logs now:
 `kubectl -n monitoring scale statefulset loki --replicas=0`, delete the claim `storage-loki-0`, scale back to 1 (this

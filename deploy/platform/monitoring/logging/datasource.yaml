@@ -22,3 +22,11 @@ data:
         jsonData:
           maxLines: 500
           timeout: 30
+          # log to trace (OP04): the shared log pattern prints [requestId] [traceId,spanId] [actor]; the trace id becomes a
+          # link to the data source Tempo (`$$` is Grafana's escape for a literal `$`)
+          derivedFields:
+            - name: traceId
+              matcherRegex: '\[([0-9a-f]{32}),[0-9a-f]{16}\]'
+              url: '$${__value.raw}'
+              datasourceUid: tempo
+              urlDisplayLabel: Trace
