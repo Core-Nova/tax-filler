@@ -1,5 +1,5 @@
 import type { ClientExport, ClientOffboarding } from '@taxfiller/api-types';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, View } from 'react-native';
 import { LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
@@ -21,6 +21,7 @@ import {
 import { EntityRetentionSection } from './EntityRetentionSection';
 import { Section } from './FileParts';
 import { FirmFrame } from './FirmParts';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 type Copy = ReturnType<typeof useCopy>;
 type State =
@@ -165,7 +166,7 @@ function ExportCard({
 }
 
 function OpenItems({ view, copyOf }: { view: ClientOffboarding; copyOf: Copy }) {
-  const router = useRouter();
+  const openRecord = useOpenRecord();
   const colors = useColors();
   const groups = [
     { id: 'off-work', title: 'firm.off.openWork', empty: 'firm.off.noWork', items: view.openWork },
@@ -189,7 +190,7 @@ function OpenItems({ view, copyOf }: { view: ClientOffboarding; copyOf: Copy }) 
               testID={`${g.id}-${item.id}`}
               align="flex-start"
               label={`${item.title ?? item.id.slice(0, 8)} · ${item.status}`}
-              onPress={() => router.push(`/firm/record/${item.type}/${item.id}` as Href)}
+              onPress={() => openRecord(item.type, item.id)}
             />
           ))}
         </Section>

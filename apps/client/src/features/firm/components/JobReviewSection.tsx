@@ -22,7 +22,10 @@ export function JobReviewSection({
   record,
   onAction,
   onReload,
+  withComments = true,
 }: {
+  /** The side sheet (AF45) shows the thread in its own Comments tab. */
+  withComments?: boolean;
   record: RecordEnvelope;
   onAction: (
     action: RecordAction,
@@ -72,20 +75,22 @@ export function JobReviewSection({
         />
       ) : null}
       <TemplateUseCard jobId={record.id} clientId={clientIdOf(record)} />
-      <CommentsCard
-        load={comments.state}
-        items={comments.items}
-        people={directory.people}
-        authorName={(id) =>
-          id === me.memberId
-            ? (me.displayName ?? directory.memberName(id))
-            : directory.memberName(id)
-        }
-        busy={comments.busy}
-        notice={comments.notice}
-        onSend={comments.send}
-        onRetry={comments.reload}
-      />
+      {withComments ? (
+        <CommentsCard
+          load={comments.state}
+          items={comments.items}
+          people={directory.people}
+          authorName={(id) =>
+            id === me.memberId
+              ? (me.displayName ?? directory.memberName(id))
+              : directory.memberName(id)
+          }
+          busy={comments.busy}
+          notice={comments.notice}
+          onSend={comments.send}
+          onRetry={comments.reload}
+        />
+      ) : null}
     </View>
   );
 }

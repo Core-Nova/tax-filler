@@ -1,4 +1,3 @@
-import { type Href, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import type { RecordEnvelope } from '@taxfiller/api-types';
 import { ScrollView, View } from 'react-native';
@@ -13,20 +12,18 @@ import { boardColumns, serviceKeys } from '../model/pipeline';
 import { titleOf } from '../model/rows';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { AutomationList, Board, Filters } from './PipelineView';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 /** The Pipelines screen: jobs by status with filters, press and hold or "Move to" to move a card, rules read only. */
 export function PipelineScreen() {
-  const router = useRouter();
+  const openRecord = useOpenRecord();
   const copyOf = useCopy();
   const colors = useColors();
   const { me } = useFirm();
   const pipeline = usePipeline();
   const directory = useDirectory();
   const [picked, setPicked] = useState<RecordEnvelope | null>(null);
-  const open = useCallback(
-    (id: string) => router.push(`/firm/record/jobs/${id}` as Href),
-    [router],
-  );
+  const open = useCallback((id: string) => openRecord('jobs', id), [openRecord]);
   const drop = useCallback(
     (id: string, to: string, jobs: RecordEnvelope[]) => {
       const job = jobs.find((j) => j.id === id);

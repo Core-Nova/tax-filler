@@ -1,4 +1,3 @@
-import { type Href, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { useFirm } from '../hooks/FirmProvider';
@@ -11,21 +10,19 @@ import { weekAt } from '../model/planner';
 import { CalendarBoard } from './CalendarBoard';
 import { CalendarView } from './CalendarView';
 import { FirmFrame, LoadGate } from './FirmParts';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 /** The planner as an agenda list by day, one week at a time: what the Calendar tab shows while `firm.calendar` is off. */
 function PlannerCalendar({ now }: { now: () => Date }) {
   const { api, me } = useFirm();
-  const router = useRouter();
+  const openRecord = useOpenRecord();
   const { lang } = useI18n();
   const copyOf = useCopy();
   const [offset, setOffset] = useState(0);
   const { week } = weekAt(isoDay(now()), offset);
   const { state, reload } = useLoad(() => api.planner(week), `${lang}:${week}`);
   useLiveRefresh(reload, ['job', 'deadline', 'meeting', 'absence']);
-  const open = useCallback(
-    (type: string, id: string) => router.push(`/firm/record/${type}/${id}` as Href),
-    [router],
-  );
+  const open = useCallback((type: string, id: string) => openRecord(type, id), [openRecord]);
   return (
     <FirmFrame title={copyOf('firm.calendar.title')}>
       <LoadGate load={state} onRetry={reload}>

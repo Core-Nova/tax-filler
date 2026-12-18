@@ -1,4 +1,11 @@
-import { type Href, Redirect, Tabs, usePathname, useRouter } from 'expo-router';
+import {
+  type Href,
+  Redirect,
+  Tabs,
+  useGlobalSearchParams,
+  usePathname,
+  useRouter,
+} from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 import { PrimaryButton, Screen } from '../../../components/ui';
@@ -6,6 +13,7 @@ import { usePlatform } from '../../../platform';
 import { useAuth, useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
 import { tabBarOptions } from '../../../components/tabBarOptions';
+import { parseSheet } from '../model/recordSheet';
 import { useFlag } from '../../flags/useFlag';
 import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
@@ -99,12 +107,18 @@ function FirmBody() {
   const { width } = useWindowDimensions();
   const flagOn = useFlag('firm.workspace_frame');
   const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
+  const params = useGlobalSearchParams<{ record?: string }>();
   const tabs = <FirmTabs frame={framed} />;
   if (framed) {
     return (
       <View style={{ flex: 1 }}>
         <RunningTimerBar />
-        <WorkspaceFrame pathname={pathname} onNavigate={(href) => router.navigate(href as Href)}>
+        <WorkspaceFrame
+          pathname={pathname}
+          onNavigate={(href) => router.navigate(href as Href)}
+          sheet={parseSheet(params.record)}
+          onCloseSheet={() => router.replace(pathname as Href)}
+        >
           {tabs}
         </WorkspaceFrame>
       </View>

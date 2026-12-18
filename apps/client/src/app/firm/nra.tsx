@@ -1,7 +1,7 @@
-import { type Href, useRouter } from 'expo-router';
 import { NraScreen } from '../../features/firm/components/NraScreen';
+import { useOpenRecord } from '../../features/firm/hooks/useOpenRecord';
 
 export default function FirmNra() {
-  const router = useRouter();
-  return <NraScreen onOpen={(type, id) => router.push(`/firm/record/${type}/${id}` as Href)} />;
+  const openRecord = useOpenRecord();
+  return <NraScreen onOpen={(type, id) => openRecord(type, id)} />;
 }

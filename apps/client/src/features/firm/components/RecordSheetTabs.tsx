@@ -1,0 +1,130 @@
+import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
+import { View } from 'react-native';
+import { Text } from '../../../components/ui';
+import { useI18n, useColors } from '../../../providers';
+import { space } from '../../../theme/tokens';
+import { type FieldSpec, type Outcome, type Patch, RecordPanel } from '../../records';
+import { HistoryList, LockBanner, StatusChip } from '../../records/components/PanelParts';
+import { useDirectory } from '../hooks/useDirectory';
+import { useFirm } from '../hooks/FirmProvider';
+import { useComments } from '../hooks/useJobReview';
+import { useCopy } from '../hooks/useCopy';
+import { REVIEW_MOVES } from '../model/jobReview';
+import { commentRef, nextSteps } from '../model/recordSheet';
+import type { RecordAction, HistoryLine } from '@taxfiller/api-types';
+import { CommentsCard } from './JobReview';
+import { JobReviewSection } from './JobReviewSection';
+import { InboxToolsSection } from './InboxToolsSection';
+import { TimerCard } from './TimerControl';
+
+export interface SheetData {
+  type: RecordType;
+  record: RecordEnvelope;
+  fields: FieldSpec[];
+  history: HistoryLine[];
+  onSave: (patch: Patch, version: number) => Promise<Outcome>;
+  onAction: (
+    action: RecordAction,
+    input: Record<string, string>,
+    version: number,
+  ) => Promise<Outcome>;
+  onReload: () => void;
+}
+
+/** Details: the record panel with its next steps and edit (history has its own tab), and what the full screen adds. */
+export function DetailsTab({ data }: { data: SheetData }) {
+  const { lang } = useI18n();
+  const { type, record, fields, onSave, onAction, onReload } = data;
+  return (
+    <View style={{ gap: space.lg }}>
+      <RecordPanel
+        record={record}
+        fields={fields}
+        onSave={onSave}
+        onAction={onAction}
+        onReload={onReload}
+        language={lang}
+        {...(type === 'jobs' ? { hideActions: REVIEW_MOVES } : {})}
+      />
+      {type === 'jobs' || type === 'tasks' ? (
+        <TimerCard target={type === 'jobs' ? { jobId: record.id } : { taskId: record.id }} />
+      ) : null}
+      {type === 'jobs' ? (
+        <JobReviewSection
+          record={record}
+          onAction={onAction}
+          onReload={onReload}
+          withComments={false}
+        />
+      ) : null}
+      {type === 'triage-items' ? <InboxToolsSection item={record} onReload={onReload} /> : null}
+    </View>
+  );
+}
+
+function ThreadTab({ type, id }: { type: RecordType; id: string }) {
+  const { me } = useFirm();
+  const directory = useDirectory();
+  const ref = commentRef(type, id) ?? '';
+  const comments = useComments(id, directory.people, ref);
+  return (
+    <CommentsCard
+      load={comments.state}
+      items={comments.items}
+      people={directory.people}
+      authorName={(who) =>
+        who === me.memberId
+          ? (me.displayName ?? directory.memberName(who))
+          : directory.memberName(who)
+      }
+      busy={comments.busy}
+      notice={comments.notice}
+      onSend={comments.send}
+      onRetry={comments.reload}
+      internal={type === 'triage-items'}
+    />
+  );
+}
+
+/** Comments: the thread the client already reads for jobs and inbox items; other records have none. */
+export function CommentsTab({ type, id }: { type: RecordType; id: string }) {
+  const copyOf = useCopy();
+  if (commentRef(type, id) === null) {
+    return <Text testID="sheet-no-comments">{copyOf('firm.sheet.noComments')}</Text>;
+  }
+  return <ThreadTab type={type} id={id} />;
+}
+
+/** History: the change lines of the record, newest first. */
+export function HistoryTab({ data }: { data: SheetData }) {
+  const { lang } = useI18n();
+  return <HistoryList history={data.history} fields={data.fields} language={lang} />;
+}
+
+/** How it works: the state the record is in and the next steps the server allows now; no made-up process text. */
+export function HowTab({ record }: { record: RecordEnvelope }) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const { lang } = useI18n();
+  const steps = nextSteps(record);
+  return (
+    <View style={{ gap: space.md }} testID="sheet-how">
+      <Text>{copyOf('firm.sheet.how.intro')}</Text>
+      <StatusChip status={record.status} />
+      <Text color={colors.textSecondary}>
+        {copyOf('firm.sheet.how.status', { status: record.status.label ?? record.status.key })}
+      </Text>
+      {record.lock ? <LockBanner lock={record.lock} language={lang} /> : null}
+      <Text variant="label" accessibilityRole="header" aria-level={3}>
+        {copyOf('firm.sheet.how.steps')}
+      </Text>
+      {steps.length === 0 ? <Text>{copyOf('firm.sheet.how.none')}</Text> : null}
+      {steps.map((step) => (
+        <Text key={step.key} testID="sheet-step">
+          {step.label ?? copyOf(`record.action.${step.key}`)}
+        </Text>
+      ))}
+      <Text color={colors.textSecondary}>{copyOf('firm.sheet.how.where')}</Text>
+    </View>
+  );
+}

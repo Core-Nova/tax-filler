@@ -1,7 +1,7 @@
-import { type Href, useRouter } from 'expo-router';
 import { IntakeScreen } from '../../features/firm/components/IntakeScreen';
+import { useOpenRecord } from '../../features/firm/hooks/useOpenRecord';
 
 export default function FirmIntake() {
-  const router = useRouter();
-  return <IntakeScreen onOpen={(type, id) => router.push(`/firm/record/${type}/${id}` as Href)} />;
+  const openRecord = useOpenRecord();
+  return <IntakeScreen onOpen={(type, id) => openRecord(type, id)} />;
 }

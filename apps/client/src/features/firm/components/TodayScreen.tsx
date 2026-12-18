@@ -10,6 +10,7 @@ import { useToday } from '../hooks/useToday';
 import { useI18n } from '../../../providers';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { TodayView } from './TodayView';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 /** The Today tab: read through GraphQL while flag `bff.graphql` is on (GQ04), else through REST. */
 export function TodayScreen() {
@@ -31,12 +32,10 @@ function GraphqlToday() {
 
 function TodayLoaded({ state, reload }: { state: Load<FirmScreen>; reload: () => void }) {
   const router = useRouter();
+  const openRecord = useOpenRecord();
   const copyOf = useCopy();
   useLiveRefresh(reload, ['job', 'triage-item', 'approval', 'deadline', 'timesheet', 'invoice']);
-  const open = useCallback(
-    (type: string, id: string) => router.push(`/firm/record/${type}/${id}` as Href),
-    [router],
-  );
+  const open = useCallback((type: string, id: string) => openRecord(type, id), [openRecord]);
   const seeAll = useCallback(() => router.push('/firm/hand-back' as Href), [router]);
   return (
     <FirmFrame title={copyOf('firm.today.title')}>

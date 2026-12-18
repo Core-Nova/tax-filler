@@ -1,7 +1,7 @@
-import { type Href, useRouter } from 'expo-router';
 import { TimeScreen } from '../../features/firm/components/TimeScreen';
+import { useOpenRecord } from '../../features/firm/hooks/useOpenRecord';
 
 export default function FirmTime() {
-  const router = useRouter();
-  return <TimeScreen onOpen={(type, id) => router.push(`/firm/record/${type}/${id}` as Href)} />;
+  const openRecord = useOpenRecord();
+  return <TimeScreen onOpen={(type, id) => openRecord(type, id)} />;
 }

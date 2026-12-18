@@ -12,6 +12,7 @@ import { type HandBackRow, handBackTargets } from '../model/handBack';
 import { titleOf } from '../model/rows';
 import { Section } from './FileParts';
 import { FirmFrame, LoadGate } from './FirmParts';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 /** Reads each listed record's title; one that cannot be read keeps a short id (no title is invented). */
 function useRows(targets: Pick<HandBackRow, 'type' | 'id'>[]): HandBackRow[] {
@@ -37,7 +38,7 @@ function useRows(targets: Pick<HandBackRow, 'type' | 'id'>[]): HandBackRow[] {
 }
 
 function Rows({ rows, type, testID }: { rows: HandBackRow[]; type: string; testID: string }) {
-  const router = useRouter();
+  const openRecord = useOpenRecord();
   const copyOf = useCopy();
   const mine = rows.filter((r) => r.type === type);
   if (mine.length === 0) return null;
@@ -49,7 +50,7 @@ function Rows({ rows, type, testID }: { rows: HandBackRow[]; type: string; testI
           <SecondaryButton
             testID={`hand-back-row-${row.id}`}
             label={copyOf('firm.handBack.open')}
-            onPress={() => router.push(`/firm/record/${row.type}/${row.id}` as Href)}
+            onPress={() => openRecord(row.type, row.id)}
           />
         </View>
       ))}

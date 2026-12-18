@@ -1,5 +1,4 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
-import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -11,6 +10,7 @@ import { threadOf } from '../model/inbox';
 import { sizeLabel } from '../model/threadStates';
 import { Section } from './FileParts';
 import { ChipButton } from './FirmParts';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 /**
  * The state of the conversation thread of an inbox item (AF13, flag `firm.thread_states`): who owes the next answer
@@ -21,7 +21,7 @@ export function ThreadStatesSection({ item }: { item: RecordEnvelope }) {
   const copyOf = useCopy();
   const colors = useColors();
   const { lang } = useI18n();
-  const router = useRouter();
+  const openRecord = useOpenRecord();
   const clientId = (item.data as { clientId?: string }).clientId;
   const view = useThreadStates(threadOf(item), clientId);
   const { states } = view;
@@ -89,7 +89,7 @@ export function ThreadStatesSection({ item }: { item: RecordEnvelope }) {
                   key={a.documentId}
                   testID={`thread-attachment-${a.documentId}`}
                   label={label}
-                  onPress={() => router.push(`/firm/record/files/${a.documentId}` as Href)}
+                  onPress={() => openRecord('files', String(a.documentId))}
                 />
               ) : (
                 <Text key={`n${i}`} color={colors.textSecondary} testID="thread-attachment-unfiled">

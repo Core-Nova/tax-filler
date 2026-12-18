@@ -15,6 +15,7 @@ import { ClientFile } from './ClientFile';
 import { ChoiceRow } from './FileParts';
 import { ClientOverviewView } from './ClientOverviewView';
 import { FirmFrame, LoadGate } from './FirmParts';
+import { useOpenRecord } from '../hooks/useOpenRecord';
 
 /**
  * Data and offboarding, and who opened this client (AF28): partners only (`client.offboard`; the services decide, and
@@ -48,14 +49,15 @@ function DataProtectionLinks({ id }: { id: string }) {
 export function ClientOverviewScreen({ id }: { id: string }) {
   const { api } = useFirm();
   const router = useRouter();
+  const openRecord = useOpenRecord();
   const { lang } = useI18n();
   const copyOf = useCopy();
   const [entityId, setEntityId] = useState('');
   const { state, reload } = useLoad(() => api.clientOverview(id), `${lang}:${id}`);
   useLiveRefresh(reload, ['client', 'job', 'request', 'invoice', 'engagement']);
   const open = useCallback(
-    (type: string, recordId: string) => router.push(`/firm/record/${type}/${recordId}` as Href),
-    [router],
+    (type: string, recordId: string) => openRecord(type, recordId),
+    [openRecord],
   );
   return (
     <FirmFrame

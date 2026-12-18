@@ -932,4 +932,24 @@ Not changed, for the owner:
   typed text stay; `test/workspaceFrame.test.tsx`). Resizing across 1024 px does remount the navigator.
 - Badges: only Inbox, counting unassigned items (`unassignedCount` over the same `api.triage()` read as the Inbox
   screen, refreshed on live events), spoken as "Inbox, n unassigned"; no badge on a failed read or zero. Text:
-  `i18n/workspaceFrameMessages.ts`. Side sheet, palette, tabs by address and the client rail are AF45-AF53.
+  `i18n/workspaceFrameMessages.ts`. Palette, tabs by address and the client rail are AF46-AF53.
+
+## Records in a side sheet (AF45)
+
+- Same flag as AF44 (`firm.workspace_frame`; no new flag: the sheet is part of the frame and has no state of its own to
+  switch). In the frame (web, 1024 px and wider) `WorkspaceFrame` renders `RecordSheet` (`features/firm/components`) as a
+  right sheet over the main area with the tabs Details, Comments, History and How it works. On phone, tablet, native
+  and flag off a record opens on its own full screen (`RecordScreen`) as before.
+- Address: the list's own address plus `?record=<type>:<id>` (`model/recordSheet.ts`: `parseSheet`, `sheetHref`). `FirmBody`
+  reads it with `useGlobalSearchParams`, so a link or a reload opens the sheet over the same list; closing replaces the
+  address with the list's. The old `/firm/record/<type>/<id>` address (links, search, the timer bar) in the frame
+  redirects to the sheet over Today.
+- Lists open records through `useOpenRecord()` (`hooks/useOpenRecord.ts`), never `router.push('/firm/record/...')`: it reads
+  `SheetFrameContext` (true inside the frame) and picks the sheet address or the full screen. Lists do not know the sheet.
+- The list is a sibling of the sheet, so it keeps its node, scroll, focus and typed text (`test/recordSheet.test.tsx`).
+  Esc and the Close button close the sheet; focus goes to the close button on open and back to the element that had it
+  (the row) on close. The sheet is not modal (no focus trap): the list stays usable.
+- Tabs use only what the client already reads: Details is the record panel (edit, next steps, timer, job review and inbox
+  tools as on the full screen), History the `api.history` lines, Comments the existing thread (`useComments`; jobs and
+  inbox items only, other types say they have none), How it works the status, lock and the allowed transitions and
+  commands from the record envelope. No new BFF routes. Text: `i18n/recordSheetMessages.ts`.

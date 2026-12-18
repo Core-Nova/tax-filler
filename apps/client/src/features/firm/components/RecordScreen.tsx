@@ -1,10 +1,12 @@
 import type { RecordType } from '@taxfiller/api-types';
-import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { type Href, Redirect, useRouter } from 'expo-router';
+import { useCallback, useContext } from 'react';
 import { ScrollView } from 'react-native';
 import { LinkButton, Text } from '../../../components/ui';
 import { useI18n } from '../../../providers';
 import { RecordPanel } from '../../records';
+import { SheetFrameContext } from '../hooks/useOpenRecord';
+import { sheetHref } from '../model/recordSheet';
 import { useCopy } from '../hooks/useCopy';
 import { useRecord } from '../hooks/useRecord';
 import { fieldsFor, openableType } from '../model/recordFields';
@@ -57,6 +59,10 @@ export function RecordScreen({ type, id }: { type: string; id: string }) {
   const router = useRouter();
   const copyOf = useCopy();
   const known = openableType(type);
+  // In the wide frame a record has no full screen: an old address (a link, a bookmark) opens the sheet over Today.
+  if (useContext(SheetFrameContext) && known) {
+    return <Redirect href={sheetHref('/firm', known, id) as Href} />;
+  }
   return (
     <FirmFrame
       title={copyOf('firm.record.title')}
