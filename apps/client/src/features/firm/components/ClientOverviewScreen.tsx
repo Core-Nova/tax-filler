@@ -114,6 +114,8 @@ export function ClientOverviewScreen({ id }: { id: string }) {
   );
   const go = useCallback((href: string) => router.push(href as Href), [router]);
   const railStatus = rail.state.status === 'ready' ? rail.state.data.status : undefined;
+  const railHasSwitcher =
+    rail.state.status === 'ready' && (rail.state.data.companies?.length ?? 0) > 1;
   const railNode = (
     <ClientRail
       clientId={id}
@@ -123,6 +125,8 @@ export function ClientOverviewScreen({ id }: { id: string }) {
       onOpen={open}
       onGo={go}
       onPerson={() => list.current?.scrollToEnd({ animated: true })}
+      companyId={entityId}
+      onCompany={setEntityId}
     />
   );
   return (
@@ -146,7 +150,7 @@ export function ClientOverviewScreen({ id }: { id: string }) {
                 header={
                   <View style={{ gap: space.md }}>
                     {beside ? null : railNode}
-                    {envelopesOf(screen, 'entities').length > 1 ? (
+                    {envelopesOf(screen, 'entities').length > 1 && !railHasSwitcher ? (
                       <ChoiceRow
                         id="entity-filter"
                         choices={envelopesOf(screen, 'entities').map((e) => ({

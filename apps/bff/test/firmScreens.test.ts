@@ -467,6 +467,13 @@ function railAnswers(upstream: FakeFirmUpstream, extra: Record<string, unknown> 
       inv('draft', '5.00'),
     ]),
   };
+  a['practice GET /v1/entities'] = {
+    status: 200,
+    body: page([
+      envelope('entity', 'active', { id: 'e1', data: { name: 'Alfa Ltd', entityKind: 'company' } }),
+      envelope('entity', 'active', { id: 'e2', data: { name: 'Ivan', entityKind: 'person' } }),
+    ]),
+  };
   a['work GET /v1/jobs'] = {
     status: 200,
     body: page([
@@ -506,6 +513,27 @@ describe('client rail (AF50)', () => {
     expect(rail.next[0].stateLabel).toBe('В работа');
     expect(rail.partial).toBeUndefined();
     expect(ctx.upstream.seen.every((s) => s.token === memberToken)).toBe(true);
+  });
+
+  it('lists the group companies for the switcher, and none when the group has one', async () => {
+    ctx = await firmApp();
+    railAnswers(ctx.upstream);
+    const many = (await get(`/api/firm/v1/clients/${CLIENT}/rail`)).json();
+    expect(many.companies).toEqual([
+      { id: 'e1', name: 'Alfa Ltd', kind: 'company' },
+      { id: 'e2', name: 'Ivan', kind: 'person' },
+    ]);
+    ctx.upstream.answers['practice GET /v1/entities'] = {
+      status: 200,
+      body: page([envelope('entity', 'active', { id: 'e1', data: { name: 'Alfa Ltd' } })]),
+    };
+    const single = (await get(`/api/firm/v1/clients/${CLIENT}/rail`)).json();
+    expect(single.companies).toBeUndefined();
+    expect(single.partial).toBeUndefined();
+    ctx.upstream.answers['practice GET /v1/entities'] = 'throw';
+    const failed = (await get(`/api/firm/v1/clients/${CLIENT}/rail`)).json();
+    expect(failed.companies).toBeUndefined();
+    expect(failed.partial).toEqual(['companies']);
   });
 
   it('a part that fails is named in partial and the rest still answers', async () => {

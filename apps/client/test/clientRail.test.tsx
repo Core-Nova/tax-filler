@@ -96,6 +96,71 @@ describe('rail model (AF50)', () => {
   });
 });
 
+const companies = [
+  { id: 'e1', name: 'Alfa Ltd', kind: 'company' },
+  { id: 'e2', name: 'Ivan', kind: 'person' },
+] as const;
+const entityScreen = screen([
+  { key: 'group', items: [record({ id: CLIENT, data: { name: 'Group' } })] },
+  {
+    key: 'entities',
+    items: companies.map((c) => record({ id: c.id, data: { name: c.name } })),
+  },
+]);
+
+const withCompanies = { ...rail, companies: [...companies] };
+const open = () =>
+  renderFirm(
+    <ClientOverviewScreen id={CLIENT} />,
+    api(ok(withCompanies), { clientOverview: ok(entityScreen) }),
+    full,
+  );
+const style = (id: string) => dom.getByTestId(id).getAttribute('style');
+
+describe('company switcher on the rail (AF50)', () => {
+  it('shows the companies of a group with several, named for assistive technology', async () => {
+    open();
+    await waitFor(() => dom.getByTestId('rail-companies'));
+    expect(dom.getByTestId('rail-companies').getAttribute('aria-label')).toMatch(
+      /Switch company|Смяна на фирмата/,
+    );
+    expect(dom.getByTestId('rail-company-e1').getAttribute('aria-label')).toMatch(
+      /^Alfa Ltd, (company|дружество)$/,
+    );
+    expect(dom.getByTestId('rail-company-e2').getAttribute('aria-label')).toMatch(
+      /^Ivan, (person|лице)$/,
+    );
+    expect(dom.queryByTestId('entity-filter-e1')).toBeNull();
+  });
+
+  it('switches the page to the chosen company on the same page, and back to all', async () => {
+    open();
+    await waitFor(() => dom.getByTestId('rail-company-e2'));
+    const allOn = style('rail-company-none');
+    const ivanOff = style('rail-company-e2');
+    expect(allOn).not.toBe(ivanOff);
+    click('rail-company-e2');
+    await waitFor(() => expect(style('rail-company-e2')).toBe(allOn));
+    expect(style('rail-company-none')).toBe(ivanOff);
+    expect(router.push).not.toHaveBeenCalled();
+    click('rail-company-none');
+    await waitFor(() => expect(style('rail-company-none')).toBe(allOn));
+  });
+
+  it('is hidden when the group has one company or the rail names none', async () => {
+    renderFirm(<ClientOverviewScreen id={CLIENT} />, api(ok(rail)), full);
+    await waitFor(() => dom.getByTestId('rail-side'));
+    expect(dom.queryByTestId('rail-companies')).toBeNull();
+  });
+
+  it('sits in the summary card on a phone', async () => {
+    setWidth(0);
+    open();
+    await waitFor(() => dom.getByTestId('rail-card'));
+    expect(dom.getByTestId('rail-card').contains(dom.getByTestId('rail-companies'))).toBe(true);
+  });
+});
+
 describe('client rail on a wide page (AF50)', () => {
   it('shows the facts, the next work and the quick actions beside the content', async () => {
     renderFirm(<ClientOverviewScreen id={CLIENT} />, api(ok(rail)), full);

@@ -1084,7 +1084,9 @@ A quick action opens the existing screen with `?client=<id>` (inbox, calendar, p
 "Add a person" scrolls to the contacts card. Each action needs its permission (`can`), a former client has none. The header
 keeps back, at most three buttons (`headerButtons`: Message, and Request documents as the one primary) and the data-protection
 links. A failed part shows a dash and one "try again" (`partial-rail`); a failed rail leaves the page working. The company
-switcher (`entity-filter`) stays above the content when the group has several. The page has no tabs yet; the rail is
+switcher is on the rail (`rail-companies`, from `companies` of the rail answer: id, name, kind, only when the group
+has several; it sets the same company scope as the page's `entity-filter` row, which shows only while the rail has no
+switcher). The page has no tabs yet; the rail is
 laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.test.tsx`.
 
 ## Button hierarchy (AF48)

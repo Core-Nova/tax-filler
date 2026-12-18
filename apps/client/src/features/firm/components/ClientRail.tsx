@@ -20,6 +20,10 @@ interface RailProps {
   onGo: (href: string) => void;
   /** The "Add a person" action: it works on the client page itself. */
   onPerson: () => void;
+  /** The company the page is showing (empty: all); set from the switcher. */
+  companyId?: string | undefined;
+  /** Shows the page for the chosen company (empty: all); the current view stays. */
+  onCompany?: ((id: string) => void) | undefined;
 }
 
 function Fact({ label, children, testID }: { label: string; children: ReactNode; testID: string }) {
@@ -79,6 +83,49 @@ function Facts({ rail }: { rail: FirmClientRail }) {
           <Text>{String(rail.since)}</Text>
         </Fact>
       ) : null}
+    </View>
+  );
+}
+
+/** Switches the page between the companies and people of the group; absent when the group has only one. */
+function CompanySwitcher({
+  rail,
+  companyId,
+  onCompany,
+}: Pick<RailProps, 'rail' | 'companyId' | 'onCompany'>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const companies = rail.companies ?? [];
+  if (companies.length < 2 || !onCompany) return null;
+  return (
+    <View
+      testID="rail-companies"
+      accessibilityRole="radiogroup"
+      accessibilityLabel={copyOf('firm.rail.switchCompany')}
+      style={{ gap: space.xs }}
+    >
+      <Text color={colors.textSecondary}>{copyOf('firm.rail.company')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <ChipButton
+          testID="rail-company-none"
+          label={copyOf('firm.file.allEntities')}
+          selected={!companyId}
+          onPress={() => onCompany('')}
+        />
+        {companies.map((c) => (
+          <ChipButton
+            key={c.id}
+            testID={`rail-company-${c.id}`}
+            label={c.name}
+            accessibilityLabel={copyOf('firm.rail.companyOption', {
+              name: c.name,
+              kind: copyOf(`firm.rail.kind.${c.kind}`),
+            })}
+            selected={companyId === c.id}
+            onPress={() => onCompany(c.id)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -153,6 +200,7 @@ function RailBody(props: RailProps & { withActions: boolean }) {
     <>
       <Titled id="rail-glance" title={copyOf('firm.rail.glance')}>
         {(rail.partial?.length ?? 0) > 0 ? <PartialNote name="rail" onRetry={onRetry} /> : null}
+        <CompanySwitcher rail={rail} companyId={props.companyId} onCompany={props.onCompany} />
         <Facts rail={rail} />
       </Titled>
       <Titled id="rail-next" title={copyOf('firm.rail.next')}>

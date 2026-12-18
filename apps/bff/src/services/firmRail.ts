@@ -135,6 +135,16 @@ export function owedSection(body: unknown): Section[] {
   });
 }
 
+/** The companies and people of the client group (id, name, kind); only when the group has more than one. */
+export function companiesSection(body: unknown): Section[] {
+  const items = itemsOf(body).map((entity) => ({
+    id: text(entity.id) ?? '',
+    name: text(dataOf(entity).name) ?? '',
+    kind: text(dataOf(entity).entityKind) ?? 'company',
+  }));
+  return items.length > 1 ? [{ key: 'companies', items }] : [];
+}
+
 const dueOf = (job: Row): string => text(dataOf(job).due) ?? '9999-12-31';
 
 /** The next open jobs by due date (jobs without one last). */
@@ -194,6 +204,12 @@ export function railParts(clientId: string, language: Language): ScreenPart[] {
       build: owedSection,
     },
     {
+      sections: ['companies'],
+      service: 'practice',
+      call: { path: `/v1/entities?${byClient}` },
+      build: companiesSection,
+    },
+    {
       sections: ['next'],
       service: 'work',
       call: { path: `/v1/jobs?${byClient}&sort=due` },
@@ -214,6 +230,7 @@ export function railOf(clientId: string, sections: Section[], partial: string[])
   const owed = one(sections, 'owed');
   const { rating, ...amlRest } = aml ?? {};
   const next = (sections.find((s) => s.key === 'next')?.items ?? []) as Row[];
+  const companies = sections.find((s) => s.key === 'companies')?.items;
   return {
     clientId,
     status: client.status ?? 'client',
@@ -224,6 +241,7 @@ export function railOf(clientId: string, sections: Section[], partial: string[])
     ...(rating ? { risk: rating } : {}),
     ...(fee ? { fee } : {}),
     ...(owed ? { owed } : {}),
+    ...(companies ? { companies } : {}),
     next,
     ...(partial.length > 0 ? { partial } : {}),
   };

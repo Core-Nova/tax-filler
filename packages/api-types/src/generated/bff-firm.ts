@@ -595,7 +595,8 @@ export interface paths {
          * The at-a-glance rail of a client page: lead, backup, AML, risk, fee, money owed, next four pieces of work
          * @description One call for the rail beside every tab of the client page (AF50). Fans out like the other screens (2 s per call):
          *     the client read decides (404 and 403 unchanged), every other part that fails is named in `partial`
-         *     (`assignment`, `aml`, `fee`, `owed`, `next`) and its fields are absent. Amounts are decimal strings added in whole
+         *     (`assignment`, `aml`, `fee`, `owed`, `companies`, `next`) and its fields are absent. `companies` (the group's
+         *     companies and people, for the switcher) is present only when the group has more than one. Amounts are decimal strings added in whole
          *     cents; one currency only (the first one met), another currency's amounts are left out of the sum.
          */
         get: operations["firmClientRail"];
@@ -3226,6 +3227,14 @@ export interface components {
                 invoices: number;
                 overdue: boolean;
             };
+            /** @description The client group's companies and people; absent when the group has only one (no switcher) */
+            companies?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                kind: "company" | "sole_trader" | "person" | "association";
+            }[];
             /** @description The next four open jobs by due date */
             next: {
                 /** Format: uuid */
