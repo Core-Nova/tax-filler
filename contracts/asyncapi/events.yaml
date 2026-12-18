@@ -599,7 +599,7 @@ channels:
   documentStatementImported:
     address: document.statement_imported
     description: |
-      A bank statement file (camt.053 or MT940) uploaded to a firm's bank statements folder was read into a reconciled statement (AF41, flag `firm.bank_import`; opening balance plus the transactions equals the closing balance). Ids, the format name and counts only: never an account number, a name, an amount or a reference. Published by document-service straight to the bus (no outbox there: a failed publish is logged and never fails the upload). Nats-Msg-Id = eventId, derived from the file id. No consumer yet. schemaVersion 1.
+      A bank statement file (camt.053 or MT940) uploaded to a firm's bank statements folder was read into a reconciled statement (AF41, flag `firm.bank_import`; opening balance plus the transactions equals the closing balance). Ids, the format name and counts only: never an account number, a name, an amount or a reference. Published by document-service straight to the bus (no outbox there: a failed publish is logged and never fails the upload). Nats-Msg-Id = eventId, derived from the file id. billing-service takes it for the firm's own statements (AF41c, `billing-document-statement-imported`, flag `billing.statement_matching`) and reads the lines over HTTP when a partner asks for matches. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentStatementImported' }
   documentStatementRefused:
@@ -807,6 +807,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/caseDeleted' }
     title: billing-service frees the slot of a case deleted before preparation (AC08; durable `billing-filing-case-deleted`; planned, nothing publishes it yet)
+  billing-service_receiveDocumentStatementImported:
+    action: receive
+    channel: { $ref: '#/channels/documentStatementImported' }
+    title: billing-service records an imported bank statement of the firm's own account (AF41c; durable `billing-document-statement-imported`, stream DOCUMENT; only with `firm.billing` and `billing.statement_matching` on and when `clientId` is the client group the firm named for its own statements; once per firm and event id; the lines are read later over HTTP with a partner's token, never carried by the event)
   filingService_publishStatusChanged:
     action: send
     channel: { $ref: '#/channels/caseStatusChanged' }

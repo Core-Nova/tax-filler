@@ -16,6 +16,8 @@ data:
   IDENTITY_ISSUER: https://taxfiller.localhost
   # engagement fees of invoice lines are read from practice-service with the caller's token
   BILLING_PRACTICE_URL: http://practice-service.taxfiller.svc:8091
+  # AF41c: the firm's own bank statement is read from document-service with the partner's token
+  BILLING_DOCUMENT_URL: http://document-service.taxfiller.svc:8085
 ---
 apiVersion: apps/v1
 kind: Deployment

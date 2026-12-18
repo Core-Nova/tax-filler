@@ -84,6 +84,7 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: conversation-service } } # conversation-file-ingest, conversation-file-place
+        - podSelector: { matchLabels: { app: billing-service } } # billing-bank-statement
         - podSelector: { matchLabels: { app: bff } } # bff-document
       ports:
         - { protocol: TCP, port: 8085 }
@@ -161,7 +162,7 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: conversation-service } } # conversation-contact-matches, conversation-client-names
-        - podSelector: { matchLabels: { app: billing-service } } # billing-engagement-fees
+        - podSelector: { matchLabels: { app: billing-service } } # billing-engagement-fees, billing-client-names
         - podSelector: { matchLabels: { app: bff } } # bff-practice
         - podSelector: { matchLabels: { app: kong } } # edge-esign
       ports:

@@ -37,6 +37,7 @@ the webhook is signed with a made-up key.
 | `BILLING_CONSUMERS_ENABLED`                                | `true`                                                                | Consumers of the identity member events and practice's access events           |
 | `BILLING_OUTBOX_RELAY_ENABLED`                             | `true`                                                                | Publishes `billing.firm_invoice.*`, `notify.requested`, `audit.decision.v1`   |
 | `BILLING_PRACTICE_URL`                                     | `http://localhost:8091`                                               | practice-service, read with the caller's token for engagement fees             |
+| `BILLING_DOCUMENT_URL`                                     | `http://localhost:8085`                                               | document-service, read with a partner's token for the firm's own statement (AF41c) |
 | `BILLING_VAT_RATES`, `BILLING_DEFAULT_VAT_RATE`            | `20,0`, `20`                                                          | VAT rates a line may carry and the default `[verify]`                          |
 | `BILLING_PAYMENT_TERM_DAYS`                                | `14`                                                                  | Default days from issue to due (a firm's own setting wins)                     |
 | `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                | Provider of the portal's checkouts (only `fake`: no money moves)               |

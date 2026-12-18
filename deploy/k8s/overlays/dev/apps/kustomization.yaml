@@ -550,6 +550,11 @@ patches:
           "op": "replace",
           "path": "/data/BILLING_PRACTICE_URL",
           "value": "http://practice-service.taxfiller-dev.svc:8091"
+        },
+        {
+          "op": "replace",
+          "path": "/data/BILLING_DOCUMENT_URL",
+          "value": "http://document-service.taxfiller-dev.svc:8085"
         }
       ]
   - target: { kind: Ingress, name: taxfiller }

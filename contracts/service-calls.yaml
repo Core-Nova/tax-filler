@@ -175,6 +175,25 @@ calls:
     caller: services/billing-service/src/main/kotlin/bg/taxfiller/billing/client/IdentityWorkspaceMembership.kt
     handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/WorkspaceController.kt
     mapping: '@GetMapping("/{id}")'
+  # AF41c: a partner asks billing-service to propose matches for the firm's own imported bank statement; billing reads
+  # the statement from document-service and the names of the candidate invoices' client groups and entities from
+  # practice-service, both with the partner's token (no service token: such a token would read every firm's statements)
+  - id: billing-bank-statement
+    from: billing-service
+    to: document-service
+    auth: user
+    route: GET /v1/files/{fileId}/statement
+    caller: services/billing-service/src/main/kotlin/bg/taxfiller/billing/client/HttpBankStatements.kt
+    handler: services/document-service/src/docscan/firm/statement_controller.py
+    mapping: 'def file_statement('
+  - id: billing-client-names
+    from: billing-service
+    to: practice-service
+    auth: user
+    route: GET /v1/clients/{id}, GET /v1/entities/{id}
+    caller: services/billing-service/src/main/kotlin/bg/taxfiller/billing/client/HttpClientNames.kt
+    handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/EntityController.kt
+    mapping: '@GetMapping("/{id}")'
   - id: conversation-client-names
     from: conversation-service
     to: practice-service

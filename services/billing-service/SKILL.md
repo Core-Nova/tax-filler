@@ -89,6 +89,53 @@ collection with its idempotency key, the provider's reference, the collection da
 - The fake provider (`fake_setup_<id>`, `fake_charge_<attempt>` references, pages under
   `taxfiller.billing.payments.fake-setup-url`) moves no money; tests send its notices signed with a made-up key.
 
+## Statement matching (AF41c, flag `billing.statement_matching`)
+
+The firm's own bank statement (imported by document-service, AF41) is matched against its open invoices; a partner
+confirms or rejects each proposal. Needs `firm.billing`; off, the routes below are 404 (`StatementMatchingFlagGate`) and
+the event is not taken. Code: `StatementMatchController` -> `StatementImportService` / `StatementMatchService` ->
+`JdbcStatementMatchRepository`, `JdbcPayableInvoiceReader`; `StatementMatcher` (pure); `HttpBankStatements`,
+`HttpClientNames`; `StatementEventsListener`. Tables (V5, forced RLS): `statement_matching_settings`, `consumed_event`
+(the inbox), `statement_import`, `statement_match`.
+
+- **Whose statement.** A firm files its own statements under a client group of its own in document-service;
+  `PUT /v1/statement-matching/settings` `{ownClientId}` (`firm.manage`) names it. `document.statement_imported` of another
+  client group is a client's statement and is left alone; with none named nothing is taken `[A-AF41c-1]`.
+- **Event in, lines over HTTP.** Durable `billing-document-statement-imported` (stream DOCUMENT): once per firm and event
+  id (`consumed_event`) and once per file (`statement_import` key), only ids, format and counts (the event carries no
+  line, by the events' rule). The lines are read when a partner asks
+  (`POST /v1/statement-imports/{documentId}/proposals`, `invoice.issue`) from document-service's
+  `GET /v1/files/{id}/statement` with the partner's token (call map `billing-bank-statement`; 404 when document-service
+  refuses, 503 `document_unavailable` when it is down), and the candidates' client group and entity names from
+  practice-service the same way (`billing-client-names`; a name not given is left out). Chosen over a service token,
+  which would let billing-service read every firm's statements, and over carrying lines in the event (amounts,
+  references and names are personal or financial data) `[A-AF41c-2]`.
+- **Matcher** (`StatementMatcher`, `[A-AF41c-3]`): a credit line (above zero) and an issued, part paid or overdue invoice
+  (never a credit note) the partner may see; the amount equals what is still open, compared as decimals in the same
+  currency (no conversion); plus evidence in the reference or counterparty name: the invoice number as a run of digits
+  (equal, or equal without leading zeros with at least 3 digits left), else the client group's or entity's name as
+  whole words (case and punctuation ignored, at least 3 characters). A number beats a name; several invoices with the
+  same evidence give `ambiguous` (candidates listed, none picked, at most 20). No evidence, another amount or currency,
+  a debit line: no proposal. At most 5000 open invoices and 200 name reads per statement.
+- **Stored**: per proposal the line's place (statement, entry), amount, currency, booking date, basis, invoice or
+  candidates and their client groups; never a reference, a name or an account. Proposals are made once per statement
+  (the import becomes `proposed`; a second call answers the stored ones without reading again).
+- **Confirm** (`POST /v1/statement-matches/{id}/confirm`, `invoice.issue`): through `PaymentService.record` (the path of
+  `POST /v1/invoices/{id}/payments`: payable, currency, not in the future, 422 `overpayment`; history, settlement,
+  `billing.firm_invoice.paid.v1`), as `bank_transfer` on the booking date with the idempotency key
+  `nameUUID("statement-match:<id>")`, in the transaction that marks the match `confirmed`. An ambiguous match needs
+  `invoiceId` among its candidates (400 `required` / `not_candidate`). Confirming again answers it unchanged; a
+  rejected one is 409. **Reject** (`.../reject`): `proposed` or `ambiguous` -> `rejected`; a confirmed one is 409.
+- **Reads**: `GET /v1/statement-imports?status=` (newest 100), `GET /v1/statement-matches?document=&status=`
+  (`invoice.read`); a match whose candidates belong to a restricted client the caller is not assigned to is left out
+  (404 on confirm and reject).
+- Not built: the BFF and client screens, matching several lines to one invoice or one line to several, debit lines
+  (refunds), re-proposing after new invoices.
+- Tests: `StatementMatcherTest` (exact, reference, name, number over name, ambiguous, other currency, no evidence),
+  `StatementMatchTest` (the event once, other client groups, proposals once, confirm once through the payment path,
+  ambiguous choice, reject, an invoice paid meanwhile, permissions, other firms, restricted clients, RLS),
+  `StatementMatchFlagOffTest`. Fakes: `FakeStatements`, `FakeClientNames`; made-up names, references and random ids.
+
 ## Client slots (AC08, flag `accountant.slots`)
 
 An accountant workspace (a solo accountant's own workspace or a firm's; the id is the workspace id of identity-service)

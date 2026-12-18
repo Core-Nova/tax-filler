@@ -281,7 +281,11 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
     firmPatch(
       'billing',
       'billing',
-      [...common, replaceOp('/data/BILLING_PRACTICE_URL', firmUrl(app, 'practice', 8091))],
+      [
+        ...common,
+        replaceOp('/data/BILLING_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
+        replaceOp('/data/BILLING_DOCUMENT_URL', firmUrl(app, 'document', 8085)),
+      ],
       pg,
     ),
   ].join('');

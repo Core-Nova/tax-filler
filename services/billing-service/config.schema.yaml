@@ -36,6 +36,8 @@ keys:
     { property: taxfiller.billing.consumers-enabled, type: boolean, default: 'true' }
   BILLING_PRACTICE_URL:
     { property: taxfiller.billing.practice-url, type: url, default: 'http://localhost:8091' }
+  BILLING_DOCUMENT_URL:
+    { property: taxfiller.billing.document-url, type: url, default: 'http://localhost:8085' }
   BILLING_IDENTITY_URL:
     { property: taxfiller.billing.identity-url, type: url, default: 'http://localhost:8081' }
   BILLING_OUTBOX_RELAY_ENABLED:

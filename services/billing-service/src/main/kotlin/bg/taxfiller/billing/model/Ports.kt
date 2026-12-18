@@ -46,6 +46,9 @@ fun interface FeatureFlags {
 
         /** AF40: direct-debit mandates and collections on the due date; off, no mandate is saved and none is collected. */
         const val DIRECT_DEBIT = "billing.direct_debit"
+
+        /** AF41c: the firm's own statement lines matched to its invoices; off, the event is not taken and the routes answer 404. */
+        const val STATEMENT_MATCHING = "billing.statement_matching"
     }
 }
 

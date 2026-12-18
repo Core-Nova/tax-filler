@@ -14,6 +14,8 @@ data class BillingProperties(
     val consumersEnabled: Boolean = true,
     /** practice-service, read with the caller's token for the fee of an engagement an invoice line names. */
     val practiceUrl: String = "http://localhost:8091",
+    /** document-service, read with the partner's token for the firm's own bank statement (AF41c statement matching). */
+    val documentUrl: String = "http://localhost:8085",
     val outbox: Outbox = Outbox(),
     val invoices: Invoices = Invoices(),
     val payments: Payments = Payments(),

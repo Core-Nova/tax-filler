@@ -1,7 +1,10 @@
 package bg.taxfiller.billing
 
+import bg.taxfiller.billing.model.ClientNames
 import bg.taxfiller.billing.model.EngagementFee
 import bg.taxfiller.billing.model.EngagementFees
+import bg.taxfiller.billing.model.StatementLine
+import bg.taxfiller.billing.model.StatementSource
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import bg.taxfiller.security.WorkspaceMembership
@@ -13,6 +16,7 @@ import java.math.BigDecimal
 import java.sql.DriverManager
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `billing`, created on an older volume by
@@ -51,9 +55,10 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 /** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
 const val CONSUMERS_OFF = "taxfiller.billing.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.billing.outbox.relay-enabled=false"
-const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing,accountant.slots,billing.saved_methods,billing.direct_debit"
+const val BILLING_ON =
+    "taxfiller.billing.flags.enabled=firm.billing,accountant.slots,billing.saved_methods,billing.direct_debit,billing.statement_matching"
 
-/** `firm.billing` on, the AF40 flags at their registry default (off). */
+/** `firm.billing` on, the AF40 and AF41c flags at their registry default (off). */
 const val BILLING_ONLY = "taxfiller.billing.flags.enabled=firm.billing"
 const val SWEEP_OFF = "taxfiller.billing.sweep.enabled=false"
 
@@ -78,6 +83,41 @@ class TestBeans {
     @Bean
     @Primary
     fun fakeEngagementFees(): FakeEngagementFees = FakeEngagementFees()
+
+    /** document-service stands in as a map of statements the caller may read (AF41c). */
+    @Bean
+    @Primary
+    fun fakeStatements(): FakeStatements = FakeStatements()
+
+    /** practice-service's names stand in as a map of made-up names by client group or entity (AF41c). */
+    @Bean
+    @Primary
+    fun fakeClientNames(): FakeClientNames = FakeClientNames()
+}
+
+/** Statements the tests put in by file id; a file not listed is one the caller may not read. Made-up lines only. */
+class FakeStatements : StatementSource {
+    val files = ConcurrentHashMap<UUID, List<StatementLine>>()
+    val reads = AtomicInteger()
+
+    override fun lines(
+        documentId: UUID,
+        bearerToken: String?,
+    ): List<StatementLine>? {
+        reads.incrementAndGet()
+        return files[documentId]
+    }
+}
+
+/** Made-up names of client groups and entities, by id. */
+class FakeClientNames : ClientNames {
+    val names = ConcurrentHashMap<UUID, String>()
+
+    override fun names(
+        clientId: UUID,
+        entityId: UUID?,
+        bearerToken: String?,
+    ): List<String> = listOfNotNull(names[clientId], entityId?.let { names[it] })
 }
 
 /** Who belongs to which workspace, as identity-service would confirm. */

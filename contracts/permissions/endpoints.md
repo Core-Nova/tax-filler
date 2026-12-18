@@ -401,6 +401,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/workspaces/{id}/slots` | `slots.read` | @Requires |
 | GET | `/v1/workspaces/{id}/slots/{season}/facts` | `slots.read` | @DecidedInService |
 | PUT | `/v1/workspaces/{id}/slots/{season}` | `slots.manage` | @Requires |
+| GET | `/v1/statement-matching/settings` | `invoice.read` | @Requires |
+| PUT | `/v1/statement-matching/settings` | `firm.manage` | @Requires |
+| GET | `/v1/statement-imports` | `invoice.read` | @Requires |
+| POST | `/v1/statement-imports/{documentId}/proposals` | `invoice.issue` | @Requires |
+| GET | `/v1/statement-matches` | `invoice.read` | @Requires |
+| POST | `/v1/statement-matches/{id}/confirm` | `invoice.issue` | @Requires |
+| POST | `/v1/statement-matches/{id}/reject` | `invoice.issue` | @Requires |
 | GET | `/v1/extra-work` | `invoice.read` | @Requires |
 | POST | `/v1/extra-work` | `invoice.issue` | @Requires |
 | GET | `/v1/extra-work/{id}` | `invoice.read` | @Requires |

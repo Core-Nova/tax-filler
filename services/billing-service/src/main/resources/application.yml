@@ -34,6 +34,8 @@ taxfiller:
     consumers-enabled: ${BILLING_CONSUMERS_ENABLED:true}
     # practice-service, read with the caller's token for the fee of an engagement an invoice line names
     practice-url: ${BILLING_PRACTICE_URL:http://localhost:8091}
+    # document-service, read with the partner's token for the firm's own bank statement (AF41c statement matching)
+    document-url: ${BILLING_DOCUMENT_URL:http://localhost:8085}
     # identity-service: whether a person belongs to the workspace named in their token (client slots, AC08)
     identity-url: ${BILLING_IDENTITY_URL:http://localhost:8081}
     slots:

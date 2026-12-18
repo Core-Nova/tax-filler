@@ -53,6 +53,7 @@ Add `implementation(project(":libs:contract-clients"))` to the service. The call
 | `filing-slot-facts`                                      | filing-service `BillingSlotFacts` (`GetWorkspaceSlotFactsApi`)                                                                           |
 | `billing-engagement-fees`                                | billing-service `HttpEngagementFees` (`GetEngagementApi`)                                                                                |
 | `billing-workspace-membership`                           | billing-service `IdentityWorkspaceMembership` (`GetMyWorkspaceApi`)                                                                      |
+| `billing-bank-statement`, `billing-client-names`         | billing-service `HttpBankStatements` (`FileStatementApi`), `HttpClientNames` (`GetClientGroupApi`, `GetEntityApi`)                       |
 | `insights-invoice-totals`, `insights-time-values`        | insights-service `HttpBillingTotals` (`ListInvoiceTotalsApi`), `HttpTimeValues` (`GetTimeValuesApi`)                                     |
 | `submission-reads-case`                                  | submission-service `HttpFilingClient` (`GetCaseApi`, `GetMissingApi`, `GetComputationApi`, `GetDetailsApi`, `GetChildrenDeclarationApi`) |
 

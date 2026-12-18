@@ -10,7 +10,7 @@ import java.util.UUID
 
 /**
  * `GET /v1/clients/{id}` of practice-service (`getClientGroup`).
- * Call map: conversation-client-names.
+ * Call map: billing-client-names, conversation-client-names.
  */
 interface GetClientGroupApi {
     fun getClientGroup(
@@ -32,7 +32,7 @@ interface GetEngagementApi {
 
 /**
  * `GET /v1/entities/{id}` of practice-service (`getEntity`).
- * Call map: conversation-client-names.
+ * Call map: billing-client-names, conversation-client-names.
  */
 interface GetEntityApi {
     fun getEntity(

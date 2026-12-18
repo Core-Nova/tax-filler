@@ -435,6 +435,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/statement-matching/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which client group holds the firm's own bank statements (AF41c)
+         * @description `ownClientId` is the client group (in practice-service) under which the firm files its own bank statements in document-service; only statements imported there are matched against the firm's invoices. Null until a manager names one: nothing is matched. Behind the flag `billing.statement_matching` (off: 404).
+         */
+        get: operations["getStatementMatchingSettings"];
+        /**
+         * Name the client group that holds the firm's own bank statements (AF41c)
+         * @description Sets `ownClientId` (null stops matching new statements; statements recorded before keep their proposals). Statements imported before the change are not taken again.
+         */
+        put: operations["setStatementMatchingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's own bank statements imported in document-service (AF41c)
+         * @description Statements of the firm's own account (`document.statement_imported` of the client group in the settings), newest first, at most 100: `pending` until a partner asks for proposals, then `proposed`. Ids, format and counts only; the lines stay in document-service.
+         */
+        get: operations["listStatementImports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-imports/{documentId}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose matches between a statement's credit lines and the firm's open invoices (AF41c)
+         * @description Reads the statement from document-service (`GET /v1/files/{fileId}/statement`) with the caller's token, so document-service decides with its own rules (not readable: 404), and the names of the candidate invoices' client groups and entities from practice-service the same way (a name practice does not give is left out). A credit line (amount above zero) matches an issued, part paid or overdue invoice the caller may see when its amount equals what is still open on the invoice in the same currency (no conversion) and the invoice's number (a run of digits equal to it, leading zeros ignored, at least 3 significant digits) or its client group's or entity's name (whole words, case and punctuation ignored) is in the line's reference or counterparty name. A number match wins over a name match; two or more invoices with the same evidence give an `ambiguous` proposal with the `candidates` and no invoice picked. Debit lines and lines without evidence give none. Only positions, amounts and dates of the lines are kept, never a reference, a name or an account. The first call stores the proposals and makes the import `proposed`; later calls answer the stored ones.
+         */
+        post: operations["proposeStatementMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The proposed, confirmed and rejected matches of one statement (AF41c)
+         * @description In statement and entry order. A match whose invoice or candidates belong to a restricted client the caller is not assigned to is left out.
+         */
+        get: operations["listStatementMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-matches/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a match, which records the payment (AF41c)
+         * @description Records the line as a bank transfer of the invoice through the same path as `POST /v1/invoices/{id}/payments` (its amount and currency, `paidOn` the booking date, the same checks: 409 `transition_not_allowed` when the invoice no longer takes payments, 422 `overpayment`), with an idempotency key made from the match, and marks the match `confirmed`. An `ambiguous` match needs `invoiceId`, one of its `candidates` (else 400 `validation_failed` on `invoiceId`, code `not_candidate`); a `proposed` one takes its own invoice (another `invoiceId` is the same 400). Confirming a confirmed match again answers it unchanged and records nothing; a rejected one is 409 `transition_not_allowed`.
+         */
+        post: operations["confirmStatementMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-matches/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a proposed match (AF41c)
+         * @description A `proposed` or `ambiguous` match becomes `rejected`; nothing is recorded. Rejecting a rejected match answers it unchanged; a confirmed one is 409 `transition_not_allowed` (credit the invoice or record a correction instead).
+         */
+        post: operations["rejectStatementMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/extra-work": {
         parameters: {
             query?: never;
@@ -1047,6 +1171,83 @@ export interface components {
             readonly seriesStarted?: boolean;
             /** @description AF40: days between a direct-debit collection's pre-notification and the collection; a collection is never sooner than this from the day it is scheduled `[verify]` (SEPA: 14 unless agreed otherwise) */
             debitNoticeDays?: number;
+        };
+        StatementMatchingSettings: {
+            /**
+             * Format: uuid
+             * @description The client group under which the firm files its own bank statements; null: none is matched
+             */
+            ownClientId: string | null;
+        };
+        StatementImport: {
+            /**
+             * Format: uuid
+             * @description The statement file in document-service
+             */
+            documentId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            format: "camt.053" | "mt940";
+            transactionCount: number;
+            /** @enum {string} */
+            status: "pending" | "proposed";
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            proposedAt?: string | null;
+            /** @description Member id of whoever asked for the proposals */
+            proposedBy?: string | null;
+        };
+        StatementImportList: {
+            items: components["schemas"]["StatementImport"][];
+        };
+        StatementMatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            documentId: string;
+            /** @description The statement's place in the file (1-based) */
+            statement: number;
+            /** @description The line's place in the statement (1-based) */
+            entry: number;
+            /** @description The credit line's amount and currency */
+            amount: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The line's booking date (the payment's `paidOn` when confirmed)
+             */
+            bookedOn: string;
+            /** @enum {string} */
+            status: "proposed" | "ambiguous" | "confirmed" | "rejected";
+            /**
+             * @description What else besides the amount matched
+             * @enum {string|null}
+             */
+            basis?: "number" | "client_name" | null;
+            /**
+             * Format: uuid
+             * @description The proposed invoice
+             */
+            invoiceId?: string | null;
+            /** @description The invoices with the same evidence (one for `proposed`) */
+            candidates: string[];
+            /** @description Member id of whoever confirmed or rejected it */
+            decidedBy?: string | null;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StatementMatchList: {
+            items: components["schemas"]["StatementMatch"][];
+        };
+        StatementMatchConfirm: {
+            /**
+             * Format: uuid
+             * @description Required for an ambiguous match (one of its candidates)
+             */
+            invoiceId?: string;
         };
     };
     responses: {
@@ -1874,6 +2075,202 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getStatementMatchingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchingSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setStatementMatchingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementMatchingSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listStatementImports: {
+        parameters: {
+            query?: {
+                status?: "pending" | "proposed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The imports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementImportList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    proposeStatementMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The statement file in document-service */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals of the statement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listStatementMatches: {
+        parameters: {
+            query: {
+                /** @description The statement file */
+                document: string;
+                status?: "proposed" | "ambiguous" | "confirmed" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmStatementMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StatementMatchConfirm"];
+            };
+        };
+        responses: {
+            /** @description The match, confirmed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatch"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    rejectStatementMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match, rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatch"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

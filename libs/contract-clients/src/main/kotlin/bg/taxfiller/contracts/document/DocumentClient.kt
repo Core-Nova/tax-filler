@@ -10,6 +10,17 @@ import java.util.Optional
 import java.util.UUID
 
 /**
+ * `GET /v1/files/{fileId}/statement` of document-service (`fileStatement`).
+ * Call map: billing-bank-statement.
+ */
+interface FileStatementApi {
+    fun fileStatement(
+        fileId: UUID,
+        bearer: String,
+    ): FileStatement
+}
+
+/**
  * `POST /v1/internal/firm-files` of document-service (`ingestFirmFile`).
  * Call map: conversation-file-ingest.
  */
@@ -46,8 +57,21 @@ interface PlaceIngestedFileApi {
  */
 class DocumentRestClient(
     private val http: RestClient,
-) : IngestFirmFileApi,
+) : FileStatementApi,
+    IngestFirmFileApi,
     PlaceIngestedFileApi {
+    override fun fileStatement(
+        fileId: UUID,
+        bearer: String,
+    ): FileStatement =
+        http
+            .get()
+            .uri("/v1/files/{fileId}/statement", fileId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(FileStatement::class.java)
+            ?: throw RestClientException("document-service fileStatement: empty answer")
+
     override fun ingestFirmFile(
         query: IngestFirmFileQuery,
         bearer: String,

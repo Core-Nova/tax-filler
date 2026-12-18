@@ -4,6 +4,8 @@ import bg.taxfiller.billing.event.BillingEventConsumers
 import bg.taxfiller.billing.event.CaseEventsListener
 import bg.taxfiller.billing.event.MemberEventsListener
 import bg.taxfiller.billing.event.PracticeEventsListener
+import bg.taxfiller.billing.event.StatementEventsListener
+import bg.taxfiller.billing.model.StatementMatching
 import bg.taxfiller.billing.service.AccessEventsService
 import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.MemberStatusService
@@ -11,6 +13,7 @@ import bg.taxfiller.billing.service.SlotService
 import bg.taxfiller.messaging.CaseEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
+import bg.taxfiller.messaging.DocumentEvents
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.PracticeEvents
@@ -59,6 +62,7 @@ class EventConsumerConfig {
         members: MemberEventsListener,
         practice: PracticeEventsListener,
         cases: CaseEventsListener,
+        statements: StatementEventsListener,
     ): BillingEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -83,6 +87,13 @@ class EventConsumerConfig {
                 runner(props, CaseEvents.streamSpec, "billing-filing-case-created", CaseEvents.CREATED, cases::onCreated),
                 runner(props, CaseEvents.streamSpec, "billing-filing-case-prepared", CaseEvents.PREPARED, cases::onPrepared),
                 runner(props, CaseEvents.streamSpec, "billing-filing-case-deleted", CaseEvents.DELETED, cases::onDeleted),
+                runner(
+                    props,
+                    DocumentEvents.streamSpec,
+                    "billing-document-statement-imported",
+                    StatementMatching.SUBJECT,
+                    statements::onStatementImported,
+                ),
             ),
         )
     }
