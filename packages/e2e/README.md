@@ -15,6 +15,47 @@ pnpm --filter @taxfiller/e2e test:cluster                       # against https:
 pnpm --filter @taxfiller/e2e typecheck
 ```
 
+## Journeys (Q03)
+
+The 17 journeys of [skills/design/testing/SKILL.md](../../skills/design/testing/SKILL.md) and the spec that covers each. "Full" means
+every assert of the journey is made; "part" says what is not.
+
+| #   | Journey                                       | Spec(s)                                                                                | Coverage                                                                                                                                                                                   |
+| --- | --------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Anonymous estimate to sign-up                 | `journey-estimate.spec.ts`, `limits.spec.ts` (429), `auth.spec.ts` (sign-up)           | Full for the API and the sign-up form (e-mail and password only). The landing page has no estimate form yet, so the estimate is called on the BFF.                                         |
+| 2   | Employee with two children claims relief      | `journey-employee.spec.ts`, `children.spec.ts`, `milestone-2.spec.ts`                  | Full (typed certificate, relief, review amounts, PDF). The certificate is typed, not scanned: the scanned upload is journey 5/6 and `documents-desktop.spec.ts`.                           |
+| 3   | Freelancer with civil-contract income         | `journey-freelancer.spec.ts`, `freelancer.spec.ts`, `smoke-review.spec.ts`             | Full for 25% expenses, contributions and tax due. Payment slips are not uploaded (income from private people needs no document).                                                           |
+| 4   | Landlord, tenant is a private person          | `journey-landlord.spec.ts`                                                             | Full: answers only, no document, 10% expenses, tax due 540,00.                                                                                                                             |
+| 5   | Document the scanner cannot identify          | `journey-unknown-document.spec.ts`                                                     | Written, **not run end to end**: needs the scan worker; skips with the status it saw when the worker does not answer within 2 minutes.                                                     |
+| 6   | Low-confidence field                          | `journey-low-confidence.spec.ts`, `documents-desktop.spec.ts`                          | Full on the real check screen with a served proposal (empty field, highlight, confirm disabled until typed). A scanned low-confidence sample is not used.                                  |
+| 7   | Pay, approve, guided filing, NRA number       | `journey-filing.spec.ts`                                                               | Part: prepared, approved, marked filed on the review screen, PDF downloadable, locked. Paying (no checkout in the BFF) and the guided filing with the NRA number (no field) are not built. |
+| 8   | Accountant invites client; client grants edit | `accountant-network.spec.ts`, `isolation/lifecycle.spec.ts` (claim)                    | Full for invitation mail, grant and both views.                                                                                                                                            |
+| 9   | Accountant prepares, client approves          | `accountant-network.spec.ts`                                                           | Full (acting banner, the accountant refused `owner_in_person_required`, client approves).                                                                                                  |
+| 10  | Client revokes the grant mid-session          | `accountant-network.spec.ts`, `isolation/lifecycle.spec.ts`                            | Full.                                                                                                                                                                                      |
+| 11  | Accountant tries another one's client         | `accountant-network.spec.ts`, `isolation/isolation.spec.ts`                            | Full for 403/404 and nothing rendered; the audit row is asserted in the isolation specs ("who saw my data").                                                                               |
+| 12  | Two editors on one case                       | `journey-two-editors.spec.ts`                                                          | Part: two sessions of one person, the stale writer gets 409 `case_changed`, nothing is lost. The conflict banner of the question screen is not driven; the document check screen shows it. |
+| 13  | Change after approval                         | `journey-change-after-approval.spec.ts`                                                | Full: approval voided, filing and approving refused, prepared and approved again.                                                                                                          |
+| 14  | Tax year 2025 vs 2026                         | `journey-currency.spec.ts`                                                             | Full.                                                                                                                                                                                      |
+| 15  | Language switch bg/en                         | `i18n.spec.ts`, `milestone-2.spec.ts`                                                  | Full for the main screens and the employee journey.                                                                                                                                        |
+| 16  | Account deletion                              | `account.spec.ts`, `limits.spec.ts` (re-authentication), `google-sign-in.spec.ts` (7b) | Full for the BFF (session gone, sign-in refused). "Data gone from every service API" is asserted per service by the services' own tests.                                                   |
+| 17  | Session expiry and rate limiting              | `journey-session.spec.ts`, `limits.spec.ts`                                            | Full: the session cookie gone, 401, sign-in offered, back in the app; 429 with a wait message for sign-in, reset, export and estimate.                                                     |
+
+### Smoke subset
+
+`@smoke` (Playwright tags, `{ tag: '@smoke' }`; Playwright 1.65 here, tags need 1.42): one fast test per critical journey, run with
+`pnpm --filter @taxfiller/e2e smoke`: sign-in (`auth.spec.ts`), a questionnaire (`employee.spec.ts`), an upload
+(`documents-desktop.spec.ts`, desktop only, needs the scan worker), the review (`smoke-review.spec.ts`) and the firm's Today
+(`firm/phone.spec.ts`, mobile; makes a firm through the APIs first, `world.ts`).
+
+`@pr` marks the journeys the testing skill names as the PR smoke set (2, 3, 7, 9 to 11) that are longer than a minute:
+`journey-employee`, `journey-freelancer`, `journey-filing` and `accountant-network`. `pnpm --filter @taxfiller/e2e smoke:pr` runs both tags.
+
+### Status of the Q03 specs (2026-12-18, local stack)
+
+Run and passing on the desktop project: `journey-estimate`, `journey-landlord`, `journey-session`, `journey-two-editors`,
+`journey-change-after-approval`, `journey-low-confidence`. `journey-unknown-document` skipped itself: the scan worker of the local
+stack did not take the upload (the document stayed "reading"), so journey 5 and the upload smoke test (`documents-desktop.spec.ts`, which failed waiting for "check values") have **not run end to end yet**. Smoke and `@pr` that ran and passed: sign-in, questionnaire and review (both projects), `journey-employee`, `journey-freelancer`, `journey-filing`. The firm Today smoke test (`firm/phone.spec.ts`) did **not** finish within 7 minutes while making its firm, so it is unconfirmed; `accountant-network.spec.ts` was not run in this pass.
+
 ## Zero-downtime rollout test (Y15)
 
 `tests/rollout/zero-downtime.spec.ts` has its own config (`playwright.rollout.config.ts`; the normal suite ignores `tests/rollout`) and

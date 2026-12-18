@@ -395,33 +395,32 @@ test.describe('the accountant network', () => {
     test.skip(testInfo.project.name !== 'desktop', 'two browsers side by side');
   });
 
-  test('invite, grant, prepare, approve; refused outside the grant; revoked mid-session', async ({
-    page: taxpayer,
-    user,
-    browser,
-    request,
-  }) => {
-    test.setTimeout(420_000); // the questionnaire, a typed document, the preparation and three sign-ins take minutes
-    const opened: BrowserContext[] = [];
-    try {
-      const who = await people(taxpayer, browser, request, opened);
-      await inviteAndGrant(taxpayer, who);
-      const grantId = await actAndPrepare(who);
-      // notification-service mails the client for the request and for the return awaiting approval
-      // (flag email.accountant_network on in the dev stack); no names or amounts in the subject
-      await expect
-        .poll(() => mailSubjects(user.email), { timeout: 30_000 })
-        .toEqual(
-          expect.arrayContaining([
-            'Счетоводителят ти поиска документи',
-            'Декларацията ти чака одобрение',
-          ]),
-        );
-      await clientApproves(taxpayer, who.caseId);
-      await tamperingRefused(taxpayer, who);
-      await revokeMidSession(taxpayer, who, grantId);
-    } finally {
-      await Promise.all(opened.map((c) => c.close()));
-    }
-  });
+  test(
+    'invite, grant, prepare, approve; refused outside the grant; revoked mid-session',
+    { tag: '@pr' },
+    async ({ page: taxpayer, user, browser, request }) => {
+      test.setTimeout(420_000); // the questionnaire, a typed document, the preparation and three sign-ins take minutes
+      const opened: BrowserContext[] = [];
+      try {
+        const who = await people(taxpayer, browser, request, opened);
+        await inviteAndGrant(taxpayer, who);
+        const grantId = await actAndPrepare(who);
+        // notification-service mails the client for the request and for the return awaiting approval
+        // (flag email.accountant_network on in the dev stack); no names or amounts in the subject
+        await expect
+          .poll(() => mailSubjects(user.email), { timeout: 30_000 })
+          .toEqual(
+            expect.arrayContaining([
+              'Счетоводителят ти поиска документи',
+              'Декларацията ти чака одобрение',
+            ]),
+          );
+        await clientApproves(taxpayer, who.caseId);
+        await tamperingRefused(taxpayer, who);
+        await revokeMidSession(taxpayer, who, grantId);
+      } finally {
+        await Promise.all(opened.map((c) => c.close()));
+      }
+    },
+  );
 });

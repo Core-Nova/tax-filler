@@ -52,41 +52,43 @@ async function highlightOf(page: Page, fieldId: string) {
   return (await page.getByTestId('bbox').boundingBox())!;
 }
 
-test('an uploaded sample: values beside the page, the highlight follows the field in focus', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await answerAsEmployee(page);
-  await uploadAndOpenCheck(page);
+test(
+  'an uploaded sample: values beside the page, the highlight follows the field in focus',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    test.setTimeout(120_000);
+    await answerAsEmployee(page);
+    await uploadAndOpenCheck(page);
 
-  // side by side: the page on the left, the values on the right, in the same band of the window
-  const image = (await page.getByTestId('page-image').boundingBox())!;
-  const name = page.getByTestId('value-employer_name');
-  const nameBox = (await name.boundingBox())!;
-  expect(image.x + image.width).toBeLessThanOrEqual(nameBox.x);
-  expect(nameBox.y).toBeGreaterThanOrEqual(image.y);
-  expect(nameBox.y).toBeLessThan(image.y + image.height);
-  await expectNoSideScroll(page, 'check screen');
+    // side by side: the page on the left, the values on the right, in the same band of the window
+    const image = (await page.getByTestId('page-image').boundingBox())!;
+    const name = page.getByTestId('value-employer_name');
+    const nameBox = (await name.boundingBox())!;
+    expect(image.x + image.width).toBeLessThanOrEqual(nameBox.x);
+    expect(nameBox.y).toBeGreaterThanOrEqual(image.y);
+    expect(nameBox.y).toBeLessThan(image.y + image.height);
+    await expectNoSideScroll(page, 'check screen');
 
-  // the proposed values are the ones the sample holds
-  await expect(name).toHaveValue(expected.fields.employer_name!);
-  await expect(page.getByTestId('value-employer_eik')).toHaveValue(expected.fields.employer_eik!);
-  const income = await page.getByTestId('value-taxable_income').inputValue();
-  expect(digits(income)).toBe(digits(expected.fields.taxable_income!));
+    // the proposed values are the ones the sample holds
+    await expect(name).toHaveValue(expected.fields.employer_name!);
+    await expect(page.getByTestId('value-employer_eik')).toHaveValue(expected.fields.employer_eik!);
+    const income = await page.getByTestId('value-taxable_income').inputValue();
+    expect(digits(income)).toBe(digits(expected.fields.taxable_income!));
 
-  // the highlight sits on the page and moves to the field that has focus
-  const first = await highlightOf(page, 'value-employer_name');
-  const second = await highlightOf(page, 'value-taxable_income');
-  for (const box of [first, second]) {
-    expect(box.x).toBeGreaterThanOrEqual(image.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(image.x + image.width);
-    expect(box.y).toBeGreaterThanOrEqual(image.y);
-    expect(box.y + box.height).toBeLessThanOrEqual(image.y + image.height);
-  }
-  expect(second.y).toBeGreaterThan(first.y);
+    // the highlight sits on the page and moves to the field that has focus
+    const first = await highlightOf(page, 'value-employer_name');
+    const second = await highlightOf(page, 'value-taxable_income');
+    for (const box of [first, second]) {
+      expect(box.x).toBeGreaterThanOrEqual(image.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(image.x + image.width);
+      expect(box.y).toBeGreaterThanOrEqual(image.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(image.y + image.height);
+    }
+    expect(second.y).toBeGreaterThan(first.y);
 
-  await expectAccessible(page, 'document check (desktop)');
-});
+    await expectAccessible(page, 'document check (desktop)');
+  },
+);
 
 interface DropFile {
   name: string;

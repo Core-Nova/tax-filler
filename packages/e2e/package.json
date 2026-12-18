@@ -6,6 +6,8 @@
   "description": "Playwright end-to-end tests against the local stack (default) or the k3s cluster (E2E_TARGET=cluster).",
   "scripts": {
     "test": "playwright test",
+    "smoke": "playwright test --grep @smoke",
+    "smoke:pr": "playwright test --grep \"@smoke|@pr\"",
     "test:cluster": "node scripts/run-cluster.mjs",
     "typecheck": "tsc --noEmit",
     "test:rollout": "node scripts/run-cluster.mjs -c playwright.rollout.config.ts",

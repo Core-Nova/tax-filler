@@ -29,44 +29,48 @@ import {
 //   tax 10%                        1083.00    nothing withheld, no advance tax, no cashless credit: to pay 1083.00 EUR
 const INCOME = '20000';
 
-test('freelancer on civil contracts, self-insured: sign-up to the prepared return in euro', async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  const h = household(2);
+test(
+  'freelancer on civil contracts, self-insured: sign-up to the prepared return in euro',
+  { tag: '@pr' },
+  async ({ page }) => {
+    test.setTimeout(240_000);
+    const h = household(2);
 
-  await signUpAndSignIn(page);
-  await startInterview(page);
-  await expect(heading(page)).toContainText('2026');
-  await answerCivilFreelancer(page, INCOME);
+    await signUpAndSignIn(page);
+    await startInterview(page);
+    await expect(heading(page)).toContainText('2026');
+    await answerCivilFreelancer(page, INCOME);
 
-  const { id, currency } = await caseOfYear(page, 2026);
-  expect(currency).toBe('EUR');
+    const { id, currency } = await caseOfYear(page, 2026);
+    expect(currency).toBe('EUR');
 
-  // no document is needed for income from private people; the details are
-  await fillDetails(page, h, 'reload', false);
+    // no document is needed for income from private people; the details are
+    await fillDetails(page, h, 'reload', false);
 
-  await page.goto('/review');
-  await expect(page.getByTestId('review-title')).toBeVisible();
-  const review = await reviewOf(page, id);
-  expect(review.canPrepare).toBe(true);
-  expect(review.case.currency).toBe('EUR');
-  expect(review.result).toMatchObject({ kind: 'pay', amount: '1083.00' });
-  expect(lineValue(review, 'selfinsured.insurable')).toBe('15000.00');
-  expect(lineValue(review, 'selfinsured.due')).toBe('4170.00');
-  expect(lineValue(review, 'selfinsured.balance')).toBe('834.00');
-  expect(lineValue(review, 'base.taxable')).toBe('10830.00');
-  expect(lineValue(review, 'tax.due')).toBe('1083.00');
+    await page.goto('/review');
+    await expect(page.getByTestId('review-title')).toBeVisible();
+    const review = await reviewOf(page, id);
+    expect(review.canPrepare).toBe(true);
+    expect(review.case.currency).toBe('EUR');
+    expect(review.result).toMatchObject({ kind: 'pay', amount: '1083.00' });
+    expect(lineValue(review, 'selfinsured.insurable')).toBe('15000.00');
+    expect(lineValue(review, 'selfinsured.due')).toBe('4170.00');
+    expect(lineValue(review, 'selfinsured.balance')).toBe('834.00');
+    expect(lineValue(review, 'base.taxable')).toBe('10830.00');
+    expect(lineValue(review, 'tax.due')).toBe('1083.00');
 
-  const amount = page.getByTestId('review-result-amount');
-  await expect(amount).toBeVisible();
-  expect(flat(await amount.innerText())).toBe(flat(printed('1083.00', 'EUR')));
-  expectOnlyCurrency(await reviewAmountsText(page), 'EUR', 'the review screen');
+    const amount = page.getByTestId('review-result-amount');
+    await expect(amount).toBeVisible();
+    expect(flat(await amount.innerText())).toBe(flat(printed('1083.00', 'EUR')));
+    expectOnlyCurrency(await reviewAmountsText(page), 'EUR', 'the review screen');
 
-  await reviewAndPrepare(page, 'reload');
-  const text = flat((await preparedPdfText(page)).join(' '));
-  for (const value of ['10830.00', '1083.00']) {
-    expect(text, `the PDF prints ${printed(value, 'EUR')}`).toContain(flat(printed(value, 'EUR')));
-  }
-  expect((await reviewOf(page, id)).preparation).not.toBeNull();
-});
+    await reviewAndPrepare(page, 'reload');
+    const text = flat((await preparedPdfText(page)).join(' '));
+    for (const value of ['10830.00', '1083.00']) {
+      expect(text, `the PDF prints ${printed(value, 'EUR')}`).toContain(
+        flat(printed(value, 'EUR')),
+      );
+    }
+    expect((await reviewOf(page, id)).preparation).not.toBeNull();
+  },
+);

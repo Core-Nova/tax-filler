@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { answerEmployerQuestions, interview, pick, proceed, startInterview, tick } from './helpers';
 
-test('employee journey from start to the done screen', async ({ page }) => {
+test('employee journey from start to the done screen', { tag: '@smoke' }, async ({ page }) => {
   await startInterview(page);
 
   await tick(page, 'На трудов договор');

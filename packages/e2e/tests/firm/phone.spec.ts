@@ -85,31 +85,35 @@ test.beforeEach(({ browserName: _browser }, info) => {
   test.skip(info.project.name !== 'mobile', 'the phone flows run on the mobile project only');
 });
 
-test('Today, then an Inbox item: assigned to me, a reply to the client', async ({ page }) => {
-  test.setTimeout(SLOW);
-  const { firm, item } = await worldOnce();
-  await signInMember(page, firm.members.accountantA.account);
+test(
+  'Today, then an Inbox item: assigned to me, a reply to the client',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    test.setTimeout(SLOW);
+    const { firm, item } = await worldOnce();
+    await signInMember(page, firm.members.accountantA.account);
 
-  await page.goto(`${APP_URL}/firm`);
-  await expect(page.getByTestId('today-list')).toBeVisible(LOADED);
-  await fitsThePhone(page, 'Today');
+    await page.goto(`${APP_URL}/firm`);
+    await expect(page.getByTestId('today-list')).toBeVisible(LOADED);
+    await fitsThePhone(page, 'Today');
 
-  await page
-    .getByRole('tab', { name: /вход|inbox/i })
-    .first()
-    .click();
-  await expect(page.getByTestId('inbox-items')).toBeVisible(LOADED);
-  await fitsThePhone(page, 'Inbox');
+    await page
+      .getByRole('tab', { name: /вход|inbox/i })
+      .first()
+      .click();
+    await expect(page.getByTestId('inbox-items')).toBeVisible(LOADED);
+    await fitsThePhone(page, 'Inbox');
 
-  await page.getByTestId(`row-${item.id}`).click();
-  await expect(page.getByTestId('reply-composer')).toBeVisible(LOADED);
-  await fitsThePhone(page, 'the Inbox item');
+    await page.getByTestId(`row-${item.id}`).click();
+    await expect(page.getByTestId('reply-composer')).toBeVisible(LOADED);
+    await fitsThePhone(page, 'the Inbox item');
 
-  const reply = `Благодарим, получихме фактурите ${Date.now() % 10000}.`;
-  await page.getByTestId('reply-input').fill(reply);
-  await page.getByTestId('reply-send').click();
-  await expect(page.getByTestId('reply-input')).toHaveValue('', LOADED);
-});
+    const reply = `Благодарим, получихме фактурите ${Date.now() % 10000}.`;
+    await page.getByTestId('reply-input').fill(reply);
+    await page.getByTestId('reply-send').click();
+    await expect(page.getByTestId('reply-input')).toHaveValue('', LOADED);
+  },
+);
 
 test('the calendar opens as an agenda and a meeting is answered', async ({ page }) => {
   test.setTimeout(SLOW);
