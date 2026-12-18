@@ -83,6 +83,7 @@ paths:
               schema: { $ref: '#/components/schemas/Screen' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/triage:
     get:
@@ -100,6 +101,7 @@ paths:
               schema: { $ref: '#/components/schemas/Screen' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/planner:
     get:
@@ -122,6 +124,7 @@ paths:
               schema: { $ref: '#/components/schemas/Screen' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/reports/{name}:
     get:
@@ -144,6 +147,7 @@ paths:
               schema: { $ref: '#/components/schemas/Screen' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/reports/{name}/export:
     get:
@@ -797,6 +801,7 @@ paths:
               schema: { $ref: '#/components/schemas/SearchResult' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/clients/{id}/overview:
     get:
@@ -864,6 +869,7 @@ paths:
               schema: { type: string }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/firm:
     get:
@@ -879,6 +885,7 @@ paths:
               schema: { $ref: '#/components/schemas/Firm' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
     patch:
       tags: [firm-screens]
@@ -902,6 +909,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/me:
     get:
@@ -917,6 +925,7 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/jobs/{id}/checklist:
     get:
@@ -1594,6 +1603,7 @@ paths:
               schema: { $ref: '#/components/schemas/RecordPage' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
     post:
       tags: [firm-records]
@@ -1623,6 +1633,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/{records}/{id}:
     get:
@@ -2930,6 +2941,7 @@ paths:
               schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/home:
     get:
@@ -2950,6 +2962,7 @@ paths:
               schema: { $ref: '#/components/schemas/PortalHome' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/branding:
     get:
@@ -2987,6 +3000,7 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/PortalEntity' } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/requests:
     get:
@@ -3374,6 +3388,7 @@ paths:
               schema: { $ref: '#/components/schemas/RecordPage' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '501': { $ref: '#/components/responses/NotImplemented' }
     post:
@@ -3399,6 +3414,7 @@ paths:
         '422': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/meetings/{id}/transitions:
@@ -3450,6 +3466,7 @@ paths:
               schema: { $ref: '#/components/schemas/RecordPage' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/invoices/{id}:
     get:
@@ -3615,6 +3632,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
     post:
       tags: [portal]
@@ -3641,6 +3659,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/away:
     get:
@@ -3734,6 +3753,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/changes:
     post:
@@ -3758,6 +3778,7 @@ paths:
         '422': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/colleagues:
@@ -3777,6 +3798,7 @@ paths:
               schema: { $ref: '#/components/schemas/RecordPage' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '501': { $ref: '#/components/responses/NotImplemented' }
     post:
@@ -3802,6 +3824,7 @@ paths:
         '422': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/account:
@@ -3819,6 +3842,7 @@ paths:
               schema: { $ref: '#/components/schemas/Account' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
 components:
   securitySchemes:
@@ -3977,7 +4001,15 @@ components:
         - $ref: '#/components/schemas/Problem'
         - type: object
           properties:
-            code: { $ref: '#/components/schemas/DenyReason' }
+            code: { $ref: '#/components/schemas/ForbiddenCode' }
+    ForbiddenCode:
+      description: |
+        A deny reason, or `csrf_token_invalid`: a cookie session's changing request without a valid
+        `X-CSRF-Token` (BFF only, before any permission check).
+      anyOf:
+        - $ref: '#/components/schemas/DenyReason'
+        - type: string
+          enum: [csrf_token_invalid]
     LockReason:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.

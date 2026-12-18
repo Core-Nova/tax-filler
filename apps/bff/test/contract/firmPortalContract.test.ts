@@ -88,8 +88,8 @@ describe('firm API answers fit bff-firm.yaml', () => {
 });
 
 describe('known mismatches between the firm routes and bff-firm.yaml (reported in TP04d)', () => {
-  // `it.fails` passes while the mismatch exists and fails when the contract is corrected: then make these plain `it`.
-  it.fails(
+  // Mismatches reported in TP04d, now corrected in bff-firm.yaml; kept as regression tests.
+  it(
     '403 csrf_token_invalid: DenyProblem in bff-firm.yaml does not allow the code',
     async () => {
       ctx = await firmApp();
@@ -103,12 +103,12 @@ describe('known mismatches between the firm routes and bff-firm.yaml (reported i
     },
   );
 
-  it.fails('404 for a token without a firm: /api/firm/v1/me does not list 404', async () => {
+  it('404 for a token without a firm: /api/firm/v1/me does not list 404', async () => {
     ctx = await firmApp(jwt({}));
     fits('get', '/api/firm/v1/me', await get('/api/firm/v1/me'));
   });
 
-  it.fails(
+  it(
     '404 for a token that is not a portal contact: /api/portal/v1/home does not list 404',
     async () => {
       ctx = await firmApp(memberToken);
