@@ -19,7 +19,7 @@ interface PackOption {
 }
 
 interface PackQuestion extends Question {
-  when?: unknown;
+  when?: Record<string, unknown>;
   placeholder?: LocalText;
   options?: PackOption[];
 }

@@ -28,8 +28,10 @@ Rules:
   bff.yaml type itself (`apps/bff/src/models`). Where the BFF reads only part of an upstream answer it keeps
   a narrower type, and `apps/bff/test/contractTypes.test.ts` checks at compile time that the upstream contract
   type still fits it.
-- Where a schema is opaque in the contract (`InterviewResponse.step` is the tax-engine `InterviewStep`), the
-  consumer keeps its own type until the contract describes it.
+- The client's interview, details and document types (`apps/client/src/interview/types.ts`, `documents/types.ts`,
+  `features/finish/model/types.ts`) are these generated types, widened only where the app tolerates more than the
+  contract promises (an unknown question type or outcome reason, a newer enum value, a key an old server leaves out).
+  `apps/client/test/contractTypes.test.ts` fails `tsc` when a contract change no longer fits them.
 
 CI: a change to any file in `contracts/openapi` runs this package and its dependents (cross link in
 `scripts/ci-affected.mjs`).

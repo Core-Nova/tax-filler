@@ -4187,6 +4187,19 @@ export interface components {
                 total: number;
             } | null;
             missingCount: number;
+            /** @description The person's own returns (corrections excluded), one entry per case, in the order filing-service lists them. `status` is the case status; `reason` says why the return is in it, as a stable code the client turns into a sentence (G16). Codes for the latest return use what Home already read (open questions, missing documents or details); other returns are described by their status alone. No amounts and no text. */
+            returns?: {
+                /** Format: uuid */
+                caseId: string;
+                /** @enum {string} */
+                status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "filed" | "abandoned";
+                reason: {
+                    /** @enum {string} */
+                    code: "questions_open" | "documents_missing" | "details_missing" | "ready_to_review" | "in_progress" | "sent_back" | "review_pending" | "prepared_waiting" | "awaiting_approval" | "approved_to_file" | "filed" | "abandoned";
+                    /** @description How many documents or details are missing (`documents_missing`, `details_missing`) */
+                    count?: number;
+                };
+            }[];
             next: {
                 /** @enum {string} */
                 screen: "interview" | "documents" | "details" | "review" | "prepared";
@@ -4281,10 +4294,19 @@ export interface components {
             [key: string]: components["schemas"]["AnswerValue"];
         };
         /**
-         * @description A client that meets a value it does not know renders a TEXT field and sends the raw string.
-         * @enum {string}
+         * @description Today SINGLE, MULTI, MONEY, NUMBER, PERCENT, COUNTRY, TEXT, DATE or IDENTIFIER. Open on purpose, not an enum:
+         *     a client that meets a value it does not know renders a TEXT field and sends the raw string.
+         * @example SINGLE
+         * @example MULTI
+         * @example MONEY
+         * @example NUMBER
+         * @example PERCENT
+         * @example COUNTRY
+         * @example TEXT
+         * @example DATE
+         * @example IDENTIFIER
          */
-        QuestionType: "SINGLE" | "MULTI" | "MONEY" | "NUMBER" | "PERCENT" | "COUNTRY" | "TEXT" | "DATE";
+        QuestionType: string;
         /**
          * @description Condition language for "ask this when": `{eq:[key,value]}`, `{in:[key,[values]]}`,
          *     `{includes:[key,value]}`, `{answered:key}`, `{not:cond}`, `{all:[conds]}`, `{any:[conds]}`.
@@ -4314,6 +4336,8 @@ export interface components {
             max?: number;
             /** @description For TEXT, default 500 */
             maxLength?: number;
+            /** @description Only for IDENTIFIER, which of EGN, LNCH, EIK are accepted (all three when absent) */
+            kinds?: string[];
             placeholder?: components["schemas"]["LocalText"];
             guide?: components["schemas"]["LocalText"];
         };
@@ -4322,14 +4346,14 @@ export interface components {
             when?: components["schemas"]["Condition"];
             needsReturn: boolean;
             /**
-             * @description Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+             * @description `noReturn`, `notCovered` or `handoff` today (closed set in tax-engine.yaml, open here so a newer server may
+             *     send another). Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
              *     `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
              *     outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
              *     any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
              *     A client that meets a value it does not know shows the generic stop screen.
-             * @enum {string}
              */
-            reason: "noReturn" | "notCovered" | "handoff";
+            reason: string;
             title: components["schemas"]["LocalText"];
             text: components["schemas"]["LocalText"];
             /** @description The rule is marked [verify]; the app adds the not-legal-advice line. */
@@ -4488,6 +4512,8 @@ export interface components {
             stored: components["schemas"]["DetailsFields"];
             /** @description From confirmed documents, only while nothing is stored */
             suggested?: components["schemas"]["DetailsFields"] | null;
+            /** @description The questionnaire answers (S3, L2) that say whether children are expected, added by the BFF; null when they could not be read */
+            answers?: components["schemas"]["AnswerMap"] | null;
         };
         InterviewResponse: {
             case: components["schemas"]["Case"];
@@ -4498,7 +4524,7 @@ export interface components {
              */
             step: components["schemas"]["InterviewStep"];
             /** @description Stored answer of the question being revisited, else null */
-            currentValue?: components["schemas"]["AnswerValue"] | null;
+            currentValue: components["schemas"]["AnswerValue"] | null;
             /** @description All stored answers by question key */
             answers: components["schemas"]["AnswerMap"];
         };
@@ -4506,12 +4532,8 @@ export interface components {
             docType: string;
             required: boolean;
             count?: number | null;
-            title?: {
-                [key: string]: string;
-            };
-            help?: {
-                [key: string]: string;
-            };
+            title: components["schemas"]["LocalText"];
+            help?: components["schemas"]["LocalText"];
             because: string[];
             /** @description More than `count` may be added (employers, sold properties, donations) */
             repeatable?: boolean;
@@ -4753,17 +4775,18 @@ export interface components {
             documentId: string;
             /** @enum {string} */
             status: "pending" | "confirmed" | "discarded" | "failed";
-            docType?: string;
+            docType: string;
             reason?: string;
             /** Format: date-time */
             receivedAt?: string;
             fields: {
                 key: string;
-                label: {
-                    [key: string]: string;
-                };
+                label: components["schemas"]["LocalText"];
+                /** @description text, money, percent, number, date, year, eik, egn, iban, checkbox or choice; anything else is a text input */
                 type: string;
                 required: boolean;
+                /** @description Only for `choice`, the allowed values */
+                options?: components["schemas"]["DocumentFieldOption"][];
                 value?: string | boolean;
                 confidence: number;
                 page?: number;

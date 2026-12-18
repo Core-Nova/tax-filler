@@ -5892,6 +5892,39 @@ components:
                 total: { type: integer }
             - { type: 'null' }
         missingCount: { type: integer, minimum: 0 }
+        returns:
+          type: array
+          description: >-
+            The person's own returns (corrections excluded), one entry per case, in the order filing-service lists them.
+            `status` is the case status; `reason` says why the return is in it, as a stable code the client turns into a
+            sentence (G16). Codes for the latest return use what Home already read (open questions, missing documents
+            or details); other returns are described by their status alone. No amounts and no text.
+          items:
+            type: object
+            required: [caseId, status, reason]
+            properties:
+              caseId: { type: string, format: uuid }
+              status: { type: string, enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filed, abandoned] }
+              reason:
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - questions_open
+                      - documents_missing
+                      - details_missing
+                      - ready_to_review
+                      - in_progress
+                      - sent_back
+                      - review_pending
+                      - prepared_waiting
+                      - awaiting_approval
+                      - approved_to_file
+                      - filed
+                      - abandoned
+                  count: { type: integer, minimum: 1, description: 'How many documents or details are missing (`documents_missing`, `details_missing`)' }
         next:
           type: object
           required: [screen]
@@ -6033,8 +6066,9 @@ components:
     QuestionType:
       type: string
       description: |
-        A client that meets a value it does not know renders a TEXT field and sends the raw string.
-      enum: [SINGLE, MULTI, MONEY, NUMBER, PERCENT, COUNTRY, TEXT, DATE]
+        Today SINGLE, MULTI, MONEY, NUMBER, PERCENT, COUNTRY, TEXT, DATE or IDENTIFIER. Open on purpose, not an enum:
+        a client that meets a value it does not know renders a TEXT field and sends the raw string.
+      examples: [SINGLE, MULTI, MONEY, NUMBER, PERCENT, COUNTRY, TEXT, DATE, IDENTIFIER]
     Condition:
       type: object
       description: |
@@ -6069,6 +6103,10 @@ components:
         min: { type: number, description: "Bound for MONEY, NUMBER, PERCENT" }
         max: { type: number }
         maxLength: { type: integer, description: 'For TEXT, default 500' }
+        kinds:
+          type: array
+          description: Only for IDENTIFIER, which of EGN, LNCH, EIK are accepted (all three when absent)
+          items: { type: string }
         placeholder: { $ref: '#/components/schemas/LocalText' }
         guide: { $ref: '#/components/schemas/LocalText' }
     Outcome:
@@ -6080,9 +6118,9 @@ components:
         needsReturn: { type: boolean }
         reason:
           type: string
-          enum: [noReturn, notCovered, handoff]
           description: |
-            Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+            `noReturn`, `notCovered` or `handoff` today (closed set in tax-engine.yaml, open here so a newer server may
+            send another). Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
             `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
             outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
             any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
@@ -6266,9 +6304,14 @@ components:
         suggested:
           oneOf: [{ $ref: '#/components/schemas/DetailsFields' }, { type: 'null' }]
           description: From confirmed documents, only while nothing is stored
+        answers:
+          description: The questionnaire answers (S3, L2) that say whether children are expected, added by the BFF; null when they could not be read
+          oneOf:
+            - { $ref: '#/components/schemas/AnswerMap' }
+            - { type: 'null' }
     InterviewResponse:
       type: object
-      required: [case, step, answers]
+      required: [case, step, currentValue, answers]
       properties:
         case: { $ref: '#/components/schemas/Case' }
         step:
@@ -6287,13 +6330,13 @@ components:
           description: All stored answers by question key
     RequiredDocument:
       type: object
-      required: [docType, required, because]
+      required: [docType, required, title, because]
       properties:
         docType: { type: string }
         required: { type: boolean }
         count: { type: [integer, 'null'] }
-        title: { type: object, additionalProperties: { type: string } }
-        help: { type: object, additionalProperties: { type: string } }
+        title: { $ref: '#/components/schemas/LocalText' }
+        help: { $ref: '#/components/schemas/LocalText' }
         because: { type: array, items: { type: string } }
         repeatable: { type: boolean, description: "More than `count` may be added (employers, sold properties, donations)" }
         labelField: { type: string }
@@ -6544,7 +6587,7 @@ components:
     Proposal:
       type: object
       description: filing-service `Proposal` (filing.yaml), unchanged
-      required: [documentId, status, fields, warnings]
+      required: [documentId, status, docType, fields, warnings]
       properties:
         documentId: { type: string, format: uuid }
         status: { type: string, enum: [pending, confirmed, discarded, failed] }
@@ -6558,9 +6601,13 @@ components:
             required: [key, label, type, required, confidence]
             properties:
               key: { type: string }
-              label: { type: object, additionalProperties: { type: string } }
-              type: { type: string }
+              label: { $ref: '#/components/schemas/LocalText' }
+              type: { type: string, description: 'text, money, percent, number, date, year, eik, egn, iban, checkbox or choice; anything else is a text input' }
               required: { type: boolean }
+              options:
+                type: array
+                description: Only for `choice`, the allowed values
+                items: { $ref: '#/components/schemas/DocumentFieldOption' }
               value:
                 oneOf: [{ type: string }, { type: boolean }]
               confidence: { type: number }

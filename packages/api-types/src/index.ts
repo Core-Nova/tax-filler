@@ -87,6 +87,29 @@ export type ReviewLine = Schemas['ReviewLine'];
 export type Preparation = Schemas['Preparation'];
 export type PrepareResult = Schemas['PrepareResult'];
 export type InterviewResponse = Schemas['InterviewResponse'];
+/** The interview step and its parts; `Question.type` and `Outcome.reason` are open strings. */
+export type InterviewStep = Schemas['InterviewStep'];
+export type InterviewQuestion = Schemas['Question'];
+export type InterviewOption = Schemas['Option'];
+export type InterviewBlock = Schemas['BlockState'];
+export type InterviewOutcome = Schemas['Outcome'];
+export type InterviewBlockPage = Schemas['BlockPage'];
+export type AnswerValue = Schemas['AnswerValue'];
+export type AnswerMap = Schemas['AnswerMap'];
+/** Your details (`/cases/{id}/details`): what is stored, what documents suggest, and the body to save. */
+export type DetailsResponse = Schemas['DetailsResponse'];
+export type DetailsFields = Schemas['DetailsFields'];
+export type PutDetailsRequest = Schemas['PutDetailsRequest'];
+export type DetailsChild = Schemas['Child'];
+export type DetailsSpouse = Schemas['Spouse'];
+export type DetailsHomeAddress = Schemas['HomeAddress'];
+/** Document fields, stored values and proposals; titles and labels are `LocalText`. */
+export type DocumentFieldDefinition = Schemas['DocumentField'];
+export type DocumentFieldOption = Schemas['DocumentFieldOption'];
+export type DocumentFields = Schemas['DocumentFields'];
+export type DocumentValues = Schemas['DocumentValues'];
+export type ProposalWarning = Schemas['Warning'];
+export type ProposalField = Proposal['fields'][number];
 export type RequiredDocument = Schemas['RequiredDocument'];
 export type DocumentStatus = Schemas['DocumentStatus'];
 export type Document = Schemas['Document'];
