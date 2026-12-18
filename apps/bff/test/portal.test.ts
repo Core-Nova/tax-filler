@@ -182,7 +182,9 @@ describe('portal routes (AX13 slice B)', () => {
       },
     });
   });
+});
 
+describe('portal routes: upload (AX13 slice B)', () => {
   it('upload: a line of the checklist carries its kind and period to document-service (AF09)', async () => {
     ctx = await portalApp();
     ctx.upstream.answers['work GET /v1/portal/requests'] = {
@@ -245,7 +247,9 @@ describe('portal routes (AX13 slice B)', () => {
     expect(body).not.toHaveProperty('kind');
     expect(body).not.toHaveProperty('period');
   });
+});
 
+describe('portal routes: requests and refusals (AX13 slice B)', () => {
   it('requests: the checklist of the contact, narrowed to the client asked for, passed on from work-service', async () => {
     ctx = await portalApp();
     ctx.upstream.answers['work GET /v1/portal/requests'] = {

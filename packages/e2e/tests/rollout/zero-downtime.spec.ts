@@ -145,6 +145,18 @@ async function step(page: Page, i: number): Promise<string> {
   return 'answer';
 }
 
+function stopFileSeen(): boolean {
+  return STOP_FILE !== undefined && existsSync(STOP_FILE);
+}
+
+/** True once the longest run has passed, or the shortest has and the driver asked to stop. */
+function finished(t0: number): boolean {
+  return (
+    Date.now() - t0 >= MAX_MS ||
+    (Date.now() - t0 >= MIN_MS && (STOP_FILE === undefined || stopFileSeen()))
+  );
+}
+
 test.describe('@rollout zero downtime', () => {
   test.skip(!IS_CLUSTER, 'needs the cluster: E2E_TARGET=cluster');
 
@@ -162,7 +174,7 @@ test.describe('@rollout zero downtime', () => {
     await pinFlags(page, PINNED_FLAGS);
     await signIn(page, email);
     expect(email).toMatch(/@example\.test$/);
-    console.log('rollout: signed up and signed in');
+    process.stdout.write('rollout: signed up and signed in\n');
     if (!PROBES_ONLY) watchTraffic(page, incidents, counts);
 
     if (!PROBES_ONLY) {
@@ -179,18 +191,14 @@ test.describe('@rollout zero downtime', () => {
 
     if (READY_FILE) writeFileSync(READY_FILE, now());
     const t0 = Date.now();
-    const stopFileSeen = () => STOP_FILE !== undefined && existsSync(STOP_FILE);
-    const finished = () =>
-      Date.now() - t0 >= MAX_MS ||
-      (Date.now() - t0 >= MIN_MS && (STOP_FILE === undefined || stopFileSeen()));
     // probes-only: three loops (about 4 requests a second, under the limit of 5) side by side, since nothing else produces traffic
     const probing = Promise.all(
       Array.from({ length: PROBES_ONLY ? 3 : 1 }, () =>
-        probeLoop(page, incidents, counts, finished),
+        probeLoop(page, incidents, counts, () => finished(t0)),
       ),
     );
 
-    for (let i = 0; !finished() && !PROBES_ONLY; i += 1) {
+    for (let i = 0; !finished(t0) && !PROBES_ONLY; i += 1) {
       try {
         const did = await step(page, i);
         if (did === 'back') counts.backs += 1;
@@ -223,11 +231,11 @@ test.describe('@rollout zero downtime', () => {
     };
     mkdirSync(path.dirname(REPORT), { recursive: true });
     writeFileSync(REPORT, JSON.stringify(report, null, 2));
-    console.log(
+    process.stdout.write(
       `rollout: ${report.seconds}s, ${counts.requests} app requests, ${counts.probes} probes (${counts.throttled} throttled), ` +
-        `${counts.answers} answers, ${counts.backs} backs, ${incidents.length} incidents`,
+        `${counts.answers} answers, ${counts.backs} backs, ${incidents.length} incidents\n`,
     );
-    for (const x of incidents) console.log(`  ${x.at} ${x.kind} ${x.what}`);
+    for (const x of incidents) process.stdout.write(`  ${x.at} ${x.kind} ${x.what}\n`);
     expect(
       incidents,
       'no failed request, network error or stuck screen during the rollout',

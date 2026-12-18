@@ -1,5 +1,5 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ComponentProps, type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
@@ -37,7 +37,7 @@ import { Caption, ChoiceRow, Section } from './FileParts';
 import { BulkUploadBox, FolderChip, Periods, ViewSwitch } from './DocumentViews';
 import { FileRowTools } from './FileRowTools';
 import { ChipButton, FirmFrame } from './FirmParts';
-import { RecordList, type RowInfo } from './RecordSections';
+import { type ListContext, RecordList, type RowInfo } from './RecordSections';
 
 function Folders({
   folders,
@@ -318,27 +318,144 @@ function paramsOf(
   };
 }
 
-/**
- * Documents by client, company and year, with folders per kind, by month and new since my last visit, upload (one or
- * several), download, versions, re-filing (drag on the web, "Move to…" everywhere), restore from the bin (AF11).
- */
-export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string) => void }) {
+type BrowseAreaProps = {
+  view: DocView;
+  status: DocStatus | '';
+  newCount: number;
+  periods: ComponentProps<typeof Browse>['periods'];
+  folderList: ComponentProps<typeof Browse>['folderList'];
+  failed: boolean;
+  folder: Folder | null;
+  period: string;
+  hasClient: boolean;
+  dropFailed: boolean;
+  onView: (v: DocView) => void;
+  onStatus: (s: DocStatus | '') => void;
+  onFolder: (f: Folder | null) => void;
+  onPeriod: (p: string) => void;
+  onDrop: (fileId: string, target: Folder) => void;
+  onSeen: () => void;
+};
+
+/** The view switch, the folders, months or new files, and the notice of a failed drop. */
+function BrowseArea(p: BrowseAreaProps) {
   const copyOf = useCopy();
   const colors = useColors();
+  return (
+    <>
+      <ViewSwitch
+        view={p.view}
+        status={p.status}
+        newCount={p.newCount}
+        canNew={p.hasClient}
+        onView={p.onView}
+        onStatus={p.onStatus}
+      />
+      <Browse
+        view={p.view}
+        folderList={p.folderList}
+        failed={p.failed}
+        folder={p.folder}
+        periods={p.periods}
+        period={p.period}
+        newCount={p.newCount}
+        hasClient={p.hasClient}
+        onFolder={p.onFolder}
+        onPeriod={p.onPeriod}
+        onDrop={p.onDrop}
+        onSeen={p.onSeen}
+      />
+      {p.dropFailed ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="drop-failed">
+          {copyOf('firm.doc.dropFailed')}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** Under a file's row: the tools of the file and, outside the bin, the way to the bin. */
+function FileRowExtra({
+  record,
+  ctx,
+  bin,
+}: {
+  record: RecordEnvelope;
+  ctx: ListContext;
+  bin: boolean;
+}) {
+  const copyOf = useCopy();
+  return (
+    <View style={{ gap: space.sm }}>
+      <FileRowTools record={record} ctx={ctx} bin={bin || fileRow(record).inBin} />
+      {!bin && !fileRow(record).inBin && record.status.key !== 'booked' ? (
+        <ChipButton
+          testID={`file-bin-${record.id}`}
+          label={copyOf('firm.doc.toBin')}
+          disabled={ctx.busy}
+          onPress={() => void ctx.writes.remove(record)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The one-file and the several-files upload boxes of the current place. */
+function UploadForms({
+  clientId,
+  entityId,
+  place,
+  onDone,
+}: {
+  clientId: string;
+  entityId: string;
+  place: ComponentProps<typeof BulkUploadBox>['place'];
+  onDone: () => void;
+}) {
+  return (
+    <View style={{ gap: space.md }}>
+      <UploadBox
+        clientId={clientId}
+        entityId={entityId}
+        year={place.year}
+        kind={place.kind}
+        onDone={onDone}
+      />
+      <BulkUploadBox place={place} onDone={onDone} />
+    </View>
+  );
+}
+
+/** Marking a client's files as seen, and moving a file dropped on a folder chip to that year and kind. */
+function useFolderActions(clientId: string, entityId: string, refresh: () => void) {
   const { api } = useFirm();
-  const directory = useDirectory();
-  const today = isoDay(new Date());
-  const years = yearChoices(today);
-  const [clientId, setClientId] = useState('');
-  const [entityId, setEntityId] = useState('');
-  const [year, setYear] = useState(years[0] ?? Number(today.slice(0, 4)));
-  const [folder, setFolder] = useState<Folder | null>(null);
-  const [view, setView] = useState<DocView>('folders');
-  const [period, setPeriod] = useState('');
-  const [status, setStatus] = useState<DocStatus | ''>('');
-  const [bin, setBin] = useState(false);
-  const [stamp, setStamp] = useState(0);
   const [dropFailed, setDropFailed] = useState(false);
+  const markSeen = useCallback(() => {
+    if (!clientId) return Promise.resolve();
+    return api.markFilesVisited(clientId, entityId || undefined).then(refresh, () => undefined);
+  }, [api, clientId, entityId, refresh]);
+  // the service refuses a locked file
+  const drop = useCallback(
+    (fileId: string, target: Folder) => {
+      setDropFailed(false);
+      api
+        .get('files', fileId)
+        .then((file) => api.edit('files', fileId, moveBody(file, dropTarget(target)), file.version))
+        .then(refresh, () => setDropFailed(true));
+    },
+    [api, refresh],
+  );
+  return { drop, dropFailed, markSeen };
+}
+
+/** The company choices of the client and the folders read for the filters. */
+function useFolderOverview(
+  clientId: string,
+  entityId: string,
+  status: DocStatus | '',
+  stamp: number,
+) {
+  const { api } = useFirm();
   const entities = useRecords(
     'entities',
     { limit: 100, ...(clientId ? { client: clientId } : {}) },
@@ -356,23 +473,37 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
   );
   const ready = folders.state.status === 'ready' ? folders.state.data : null;
   const folderList = ready ? foldersOf(ready) : [];
+  return { entities, folders, ready, folderList };
+}
+
+/**
+ * Documents by client, company and year, with folders per kind, by month and new since my last visit, upload (one or
+ * several), download, versions, re-filing (drag on the web, "Move to…" everywhere), restore from the bin (AF11).
+ */
+export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string) => void }) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const directory = useDirectory();
+  const today = isoDay(new Date());
+  const years = yearChoices(today);
+  const [clientId, setClientId] = useState('');
+  const [entityId, setEntityId] = useState('');
+  const [year, setYear] = useState(years[0] ?? Number(today.slice(0, 4)));
+  const [folder, setFolder] = useState<Folder | null>(null);
+  const [view, setView] = useState<DocView>('folders');
+  const [period, setPeriod] = useState('');
+  const [status, setStatus] = useState<DocStatus | ''>('');
+  const [bin, setBin] = useState(false);
+  const [stamp, setStamp] = useState(0);
+  const { entities, folders, ready, folderList } = useFolderOverview(
+    clientId,
+    entityId,
+    status,
+    stamp,
+  );
   const params = paramsOf({ view, clientId, entityId, year, period }, folder, status, bin);
   const refresh = useCallback(() => setStamp((s) => s + 1), []);
-  const markSeen = useCallback(() => {
-    if (!clientId) return Promise.resolve();
-    return api.markFilesVisited(clientId, entityId || undefined).then(refresh, () => undefined);
-  }, [api, clientId, entityId, refresh]);
-  // a file dropped on a folder chip is moved to that year and kind (the service refuses a locked file)
-  const drop = useCallback(
-    (fileId: string, target: Folder) => {
-      setDropFailed(false);
-      api
-        .get('files', fileId)
-        .then((file) => api.edit('files', fileId, moveBody(file, dropTarget(target)), file.version))
-        .then(refresh, () => setDropFailed(true));
-    },
-    [api, refresh],
-  );
+  const { drop, dropFailed, markSeen } = useFolderActions(clientId, entityId, refresh);
   const place = {
     clientId,
     entityId,
@@ -394,39 +525,28 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
           entityId={entityId}
           folder={folder}
           browse={
-            <>
-              <ViewSwitch
-                view={view}
-                status={status}
-                newCount={ready ? newCountOf(ready) : 0}
-                canNew={Boolean(clientId)}
-                onView={(v) => {
-                  setView(v);
-                  setFolder(null);
-                  setBin(false);
-                }}
-                onStatus={setStatus}
-              />
-              <Browse
-                view={view}
-                folderList={folderList}
-                failed={folders.state.status === 'error'}
-                folder={folder}
-                periods={ready ? periodsOf(ready) : []}
-                period={period}
-                newCount={ready ? newCountOf(ready) : 0}
-                hasClient={Boolean(clientId)}
-                onFolder={setFolder}
-                onPeriod={setPeriod}
-                onDrop={drop}
-                onSeen={() => void markSeen()}
-              />
-              {dropFailed ? (
-                <Text color={colors.error} accessibilityRole="alert" testID="drop-failed">
-                  {copyOf('firm.doc.dropFailed')}
-                </Text>
-              ) : null}
-            </>
+            <BrowseArea
+              view={view}
+              status={status}
+              newCount={ready ? newCountOf(ready) : 0}
+              periods={ready ? periodsOf(ready) : []}
+              folderList={folderList}
+              failed={folders.state.status === 'error'}
+              folder={folder}
+              period={period}
+              hasClient={Boolean(clientId)}
+              dropFailed={dropFailed}
+              onView={(v) => {
+                setView(v);
+                setFolder(null);
+                setBin(false);
+              }}
+              onStatus={setStatus}
+              onFolder={setFolder}
+              onPeriod={setPeriod}
+              onDrop={drop}
+              onSeen={() => void markSeen()}
+            />
           }
           bin={bin}
           onClient={(v) => {
@@ -456,40 +576,18 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
           describe={(record) => describeFile(record, copyOf)}
           onOpen={bin ? undefined : onOpen}
           empty={copyOf('firm.doc.empty')}
-          rowExtra={(record, ctx) => (
-            <View style={{ gap: space.sm }}>
-              <FileRowTools record={record} ctx={ctx} bin={bin || fileRow(record).inBin} />
-              {!bin && !fileRow(record).inBin && record.status.key !== 'booked' ? (
-                <ChipButton
-                  testID={`file-bin-${record.id}`}
-                  label={copyOf('firm.doc.toBin')}
-                  disabled={ctx.busy}
-                  onPress={() => void ctx.writes.remove(record)}
-                />
-              ) : null}
-            </View>
-          )}
+          rowExtra={(record, ctx) => <FileRowExtra record={record} ctx={ctx} bin={bin} />}
           form={(ctx) =>
             bin ? null : (
-              <View style={{ gap: space.md }}>
-                <UploadBox
-                  clientId={clientId}
-                  entityId={entityId}
-                  year={place.year}
-                  kind={place.kind}
-                  onDone={() => {
-                    ctx.reload();
-                    refresh();
-                  }}
-                />
-                <BulkUploadBox
-                  place={place}
-                  onDone={() => {
-                    ctx.reload();
-                    refresh();
-                  }}
-                />
-              </View>
+              <UploadForms
+                clientId={clientId}
+                entityId={entityId}
+                place={place}
+                onDone={() => {
+                  ctx.reload();
+                  refresh();
+                }}
+              />
             )
           }
         />

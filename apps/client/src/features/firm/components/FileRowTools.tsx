@@ -1,5 +1,5 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Field, Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
@@ -140,7 +140,7 @@ function VersionsPanel({ record, ctx }: { record: RecordEnvelope; ctx: ListConte
     `${record.id}|${record.version}|${stamp}`,
   );
   const locked = record.lock != null;
-  const upload = async () => {
+  const upload = useCallback(async () => {
     const file = await platform.files.pickFile({ accept: UPLOAD_TYPES });
     if (!file) return;
     if (uploadProblem(file)) return setNote('refused');
@@ -154,7 +154,7 @@ function VersionsPanel({ record, ctx }: { record: RecordEnvelope; ctx: ListConte
     });
     setNote(ok ? 'done' : 'failed');
     setStamp((s) => s + 1);
-  };
+  }, [platform, api, ctx.calls, record.id]);
   return (
     <View style={{ gap: space.sm }} testID={`versions-${record.id}`}>
       <Caption text={copyOf('firm.doc.versions')} />
@@ -225,6 +225,13 @@ export function DownloadButton({
   );
 }
 
+type OpenPanel = 'versions' | 'move' | null;
+
+/** The state update that opens a panel, or closes it when it is the open one. */
+function toggled(what: 'versions' | 'move'): (open: OpenPanel) => OpenPanel {
+  return (open) => (open === what ? null : what);
+}
+
 /**
  * What a member can do with a file under its row (AF11): in the bin, restore (and until when a rule keeps it); else
  * download, versions, "Move to…" (and a handle to drag it on the web), share with the client or keep internal, archive,
@@ -259,7 +266,6 @@ export function FileRowTools({
       </View>
     );
   }
-  const toggle = (what: 'versions' | 'move') => setOpen((o) => (o === what ? null : what));
   return (
     <View style={{ gap: space.sm }}>
       <RetentionLine record={record} />
@@ -269,7 +275,7 @@ export function FileRowTools({
           testID={`file-versions-${record.id}`}
           label={`${copyOf('firm.doc.versions')} (${revisionOf(record)})`}
           selected={open === 'versions'}
-          onPress={() => toggle('versions')}
+          onPress={() => setOpen(toggled('versions'))}
         />
         {may ? (
           <>
@@ -277,7 +283,7 @@ export function FileRowTools({
               testID={`file-move-${record.id}`}
               label={copyOf('firm.doc.moveTo')}
               selected={open === 'move'}
-              onPress={() => toggle('move')}
+              onPress={() => setOpen(toggled('move'))}
             />
             <ChipButton
               testID={`file-share-${record.id}`}

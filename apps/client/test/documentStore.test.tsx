@@ -285,7 +285,9 @@ describe('Documents: the file under its row (AF11)', () => {
     await waitFor(() => dom.getByTestId('version-note-f1'));
     expect(startFileVersion).not.toHaveBeenCalled();
   });
+});
 
+describe('Documents: moving, sharing and the bin (AF11)', () => {
   it('re-files with "Move to…": changes kind, year and period in one patch with the version read', async () => {
     const editCall = vi.fn(async () => file('f1'));
     render(
@@ -353,12 +355,13 @@ describe('Documents: the file under its row (AF11)', () => {
   });
 });
 
+const created = (n: number) => ({
+  ...record({ id: `n${n}`, data: {}, status: status('uploading') }),
+  upload: { uploadUrl: `https://store.example/${n}`, method: 'PUT', headers: {} },
+});
+
 describe('Documents: bulk upload (AF11)', () => {
   it('uploads each picked file as its own record and reports a line per file', async () => {
-    const created = (n: number) => ({
-      ...record({ id: `n${n}`, data: {}, status: status('uploading') }),
-      upload: { uploadUrl: `https://store.example/${n}`, method: 'PUT', headers: {} },
-    });
     let n = 0;
     const create = vi.fn(async () => created(++n));
     const putFileBytes = vi.fn(async () => undefined);

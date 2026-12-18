@@ -43,6 +43,51 @@ export function fakeFile(name = 'doc.pdf', content = 'x', type = 'application/pd
   return { name, type, size: blob.size, blob };
 }
 
+function createFakeFiles(calls: string[], next: FakePlatform['next']): Files {
+  const files: Files = {
+    available: true,
+    pickFile: () => {
+      calls.push('files.pickFile');
+      return Promise.resolve(next.pickedFile);
+    },
+    pickFiles: () => {
+      calls.push('files.pickFiles');
+      return Promise.resolve(next.pickedFiles);
+    },
+    saveBlob: (name) => {
+      calls.push(`files.saveBlob:${name}`);
+      return Promise.resolve(true);
+    },
+    readBytes: async (f) => new Uint8Array(await f.blob.arrayBuffer()),
+  };
+  return files;
+}
+
+function createFakePush(
+  calls: string[],
+  next: FakePlatform['next'],
+  pushListeners: FakePlatform['pushListeners'],
+): Push {
+  const push: Push = {
+    available: true,
+    platform: 'android',
+    requestPermission: () => {
+      calls.push('push.requestPermission');
+      return Promise.resolve(next.pushPermission);
+    },
+    getToken: () => Promise.resolve(next.pushPermission === 'granted' ? next.pushToken : null),
+    initialLink: () => Promise.resolve(next.initialLink),
+    onOpen: (listener) => {
+      pushListeners.push(listener);
+      return () => {
+        const at = pushListeners.indexOf(listener);
+        if (at >= 0) pushListeners.splice(at, 1);
+      };
+    },
+  };
+  return push;
+}
+
 export function createFakePlatform(): FakePlatform {
   const calls: string[] = [];
   const stored = new Map<string, string>();
@@ -82,22 +127,7 @@ export function createFakePlatform(): FakePlatform {
     },
   };
   const scanner = createFakeScanner(calls, next);
-  const files: Files = {
-    available: true,
-    pickFile: () => {
-      calls.push('files.pickFile');
-      return Promise.resolve(next.pickedFile);
-    },
-    pickFiles: () => {
-      calls.push('files.pickFiles');
-      return Promise.resolve(next.pickedFiles);
-    },
-    saveBlob: (name) => {
-      calls.push(`files.saveBlob:${name}`);
-      return Promise.resolve(true);
-    },
-    readBytes: async (f) => new Uint8Array(await f.blob.arrayBuffer()),
-  };
+  const files = createFakeFiles(calls, next);
   const share: Share = {
     available: true,
     share: (content) => {
@@ -129,23 +159,7 @@ export function createFakePlatform(): FakePlatform {
       };
     },
   };
-  const push: Push = {
-    available: true,
-    platform: 'android',
-    requestPermission: () => {
-      calls.push('push.requestPermission');
-      return Promise.resolve(next.pushPermission);
-    },
-    getToken: () => Promise.resolve(next.pushPermission === 'granted' ? next.pushToken : null),
-    initialLink: () => Promise.resolve(next.initialLink),
-    onOpen: (listener) => {
-      pushListeners.push(listener);
-      return () => {
-        const at = pushListeners.indexOf(listener);
-        if (at >= 0) pushListeners.splice(at, 1);
-      };
-    },
-  };
+  const push = createFakePush(calls, next, pushListeners);
   return {
     secureStorage,
     camera,

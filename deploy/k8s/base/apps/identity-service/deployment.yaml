@@ -80,7 +80,11 @@ spec:
               valueFrom:
                 {
                   secretKeyRef:
-                    { name: app-credentials, key: CONVERSATION_SERVICE_CLIENT_SECRET, optional: true },
+                    {
+                      name: app-credentials,
+                      key: CONVERSATION_SERVICE_CLIENT_SECRET,
+                      optional: true,
+                    },
                 }
             - name: IDENTITY_MFA_KEY # identity refuses to start with the development key behind https
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEY } }

@@ -83,23 +83,23 @@ describe('versions (AF11)', () => {
   });
 });
 
-describe('download (AF11)', () => {
-  const answer = (path: string) => {
-    ctx.upstream.answers[`document GET ${path}`] = {
-      status: 200,
-      body: undefined,
-      file: {
-        contentType: 'application/pdf',
-        disposition: 'attachment',
-        bytes: Buffer.from('%PDF-1.4 test'),
-      },
-    };
+function answerDownload(path: string) {
+  ctx.upstream.answers[`document GET ${path}`] = {
+    status: 200,
+    body: undefined,
+    file: {
+      contentType: 'application/pdf',
+      disposition: 'attachment',
+      bytes: Buffer.from('%PDF-1.4 test'),
+    },
   };
+}
 
+describe('download (AF11)', () => {
   it('streams the current bytes and an older version as attachments, never cached', async () => {
     ctx = await firmApp();
-    answer(`/v1/files/${JOB}/content`);
-    answer(`/v1/files/${JOB}/versions/1/content`);
+    answerDownload(`/v1/files/${JOB}/content`);
+    answerDownload(`/v1/files/${JOB}/versions/1/content`);
     for (const url of [`${files}/content`, `${files}/versions/1/content`]) {
       const res = await inject('GET', url);
       expect(res.statusCode).toBe(200);

@@ -45,7 +45,7 @@ if (!existsSync(ready)) {
   process.exit(1);
 }
 
-console.log(`walk is answering; restarting the Deployments of ${ns}`);
+process.stdout.write(`walk is answering; restarting the Deployments of ${ns}\n`);
 // WSLENV hands the options to the script inside WSL (OrbStack, Lima and a Linux host pass the environment on their own)
 const WSLENV = ['ROLLOUT_ONLY', 'ROLLOUT_ROUNDS', 'ROLLOUT_TIMEOUT', process.env.WSLENV]
   .filter(Boolean)
@@ -58,11 +58,11 @@ const driver = spawnSync('node', ['scripts/lib/linux-host.mjs', 'vm-rollout-test
 writeFileSync(stop, new Date().toISOString());
 for (let i = 0; i < 180 && walkExit === undefined; i += 1) await sleep(1000);
 if (walkExit === undefined) walk.kill();
-console.log(`driver exit ${driver.status}, walk exit ${walkExit}`);
+process.stdout.write(`driver exit ${driver.status}, walk exit ${walkExit}\n`);
 if (existsSync(report)) {
   const r = JSON.parse(readFileSync(report, 'utf8'));
-  console.log(
-    `${r.seconds}s, ${r.requests} app requests, ${r.probes} probes (${r.throttled} throttled), ${r.answers} answers, ${r.incidents.length} incidents`,
+  process.stdout.write(
+    `${r.seconds}s, ${r.requests} app requests, ${r.probes} probes (${r.throttled} throttled), ${r.answers} answers, ${r.incidents.length} incidents\n`,
   );
 }
 process.exit(driver.status === 0 && walkExit === 0 ? 0 : 1);

@@ -138,8 +138,7 @@ test('the deployment and the overlays may only set declared keys, secrets only f
   );
 });
 
-test('an optional key of a Secret the overlays do not generate needs no template, a required one does', () => {
-  const ref = (optional) => `
+const secretRef = (optional) => `
 kind: Deployment
 metadata: { name: x-service }
 spec:
@@ -151,12 +150,19 @@ spec:
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: by-hand, key: K${optional ? ', optional: true' : ''} } }
 `;
-  const found = (optional) =>
-    deployProblems(SCHEMA, deploymentSettings(ref(optional), 'x-service'), [], TEMPLATES).filter(
-      (p) => p.includes('no template'),
-    );
-  assert.deepEqual(found(true), []);
-  assert.equal(found(false).length, 1);
+
+function optionalKeyProblems(optional) {
+  return deployProblems(
+    SCHEMA,
+    deploymentSettings(secretRef(optional), 'x-service'),
+    [],
+    TEMPLATES,
+  ).filter((p) => p.includes('no template'));
+}
+
+test('an optional key of a Secret the overlays do not generate needs no template, a required one does', () => {
+  assert.deepEqual(optionalKeyProblems(true), []);
+  assert.equal(optionalKeyProblems(false).length, 1);
 });
 
 test('every service with a schema agrees with its application.yml, deployment, overlays and secret templates', () => {
