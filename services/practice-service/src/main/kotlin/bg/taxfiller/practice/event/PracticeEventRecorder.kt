@@ -25,11 +25,15 @@ data class EngagementFacts(
     val period: String,
 )
 
-/** What `practice.client.access_changed.v1` says about a client after an assignment changed: who may see it, and the lead. */
+/**
+ * What `practice.client.access_changed.v1` says about a client after an assignment changed: who may see it, the lead
+ * and (AF04) the backup.
+ */
 data class AccessFacts(
     val restricted: Boolean,
     val memberIds: List<String>,
     val leadId: String?,
+    val backupId: String? = null,
 )
 
 /**
@@ -145,7 +149,17 @@ class OutboxPracticeEventRecorder(
     ) {
         val id = UUID.randomUUID()
         val payload =
-            ClientAccessChanged(id, clock.instant(), firmId, actorId, clientId, access.restricted, access.memberIds, access.leadId)
+            ClientAccessChanged(
+                id,
+                clock.instant(),
+                firmId,
+                actorId,
+                clientId,
+                access.restricted,
+                access.memberIds,
+                access.leadId,
+                access.backupId,
+            )
         add(id, PracticeEvents.CLIENT_ACCESS_CHANGED, payload)
     }
 

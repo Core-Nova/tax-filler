@@ -80,11 +80,14 @@ class AutoReplyMail(
     val messageIdDomain: String,
 )
 
-/** Who a client's new message goes to: [lead] is away on [absence], [cover] takes it (null: nobody may). */
+/**
+ * Who a client's new message goes to: [lead] is away on [absence] (null: the lead left the firm or may no longer take
+ * the client, AF04), [cover] takes it (null: nobody may).
+ */
 internal class CoverRoute(
     val lead: String,
     val cover: String?,
-    val absence: AbsenceOn,
+    val absence: AbsenceOn?,
 )
 
 /**
@@ -105,6 +108,11 @@ class AbsenceCoverService(
 
     private fun on(firmId: UUID): Boolean = ports.flags.enabled(AbsenceCoverFlag.KEY, firmId.toString(), emptySet())
 
+    /**
+     * The route of [clientId]'s new messages, or null when its lead takes them. The absence's cover comes first; when
+     * there is none who may take the client, or the lead left the firm (AF04), the client group's backup takes them if
+     * they are active, may see the client and are not away themselves.
+     */
     private fun routeOf(
         firmId: UUID,
         clientId: UUID?,
@@ -112,9 +120,21 @@ class AbsenceCoverService(
     ): CoverRoute? {
         if (clientId == null || !on(firmId)) return null
         val lead = ports.store.leadOf(firmId, clientId) ?: return null
-        val absence = ports.store.absenceOn(firmId, lead, AbsenceCover.dayOf(now)) ?: return null
-        return CoverRoute(lead, ports.absences.coverFor(firmId, lead, clientId, now), absence)
+        val absence = ports.store.absenceOn(firmId, lead, AbsenceCover.dayOf(now))
+        if (absence == null && ports.absences.mayTake(firmId, lead, clientId)) return null
+        val cover = absence?.let { ports.absences.coverFor(firmId, lead, clientId, now) }
+        return CoverRoute(lead, cover ?: backupOf(firmId, clientId, lead, now), absence)
     }
+
+    private fun backupOf(
+        firmId: UUID,
+        clientId: UUID,
+        lead: String,
+        now: Instant,
+    ): String? =
+        ports.store
+            .backupOf(firmId, clientId)
+            ?.takeIf { it != lead && ports.absences.available(firmId, it, clientId, now) }
 
     /** Whether the lead of [clientId] is away today, for a caller who may read the client's chat. */
     fun awayFor(
@@ -124,10 +144,11 @@ class AbsenceCoverService(
         transactions.inFirm(caller.firmId) {
             ports.access.requireClient(caller, clientId, write = false)
             val route = routeOf(caller.firmId, clientId, clock.instant())
-            if (route == null) {
+            val absence = route?.absence
+            if (route == null || absence == null) {
                 AwayNotice(away = false)
             } else {
-                AwayNotice(true, UUID.fromString(route.lead), route.cover?.let(UUID::fromString), route.absence.to)
+                AwayNotice(true, UUID.fromString(route.lead), route.cover?.let(UUID::fromString), absence.to)
             }
         }
 
@@ -161,7 +182,7 @@ class AbsenceCoverService(
         val now = clock.instant()
         val route = routeOf(firmId, arrival.thread.clientId, now) ?: return
         if (route.cover != null) assign(arrival.item, route, now)
-        autoReply(arrival, route, now)
+        route.absence?.let { autoReply(arrival, it, route.cover != null, now) }
     }
 
     private fun assign(
@@ -192,7 +213,8 @@ class AbsenceCoverService(
     /** One auto-reply per thread and absence: the claim comes first, a refused hand-over gives it back. */
     private fun autoReply(
         arrival: MailArrival,
-        route: CoverRoute,
+        absence: AbsenceOn,
+        covered: Boolean,
         now: Instant,
     ) {
         val firmId = arrival.item.firmId
@@ -202,7 +224,7 @@ class AbsenceCoverService(
                 .path(MailboxKind.ADDRESS)
                 .asText("")
         if (from.isBlank() || !to.contains('@') || machineAddress(to)) return
-        if (!ports.store.claimNotice(firmId, arrival.thread.id, route.absence.absenceId, now)) return
+        if (!ports.store.claimNotice(firmId, arrival.thread.id, absence.absenceId, now)) return
         val reply =
             OutgoingMail(
                 messageId = "<away-${UUID.randomUUID()}@${ports.mail.messageIdDomain}>",
@@ -210,13 +232,13 @@ class AbsenceCoverService(
                 to = listOf(to),
                 cc = emptyList(),
                 subject = subjectOf(arrival.mail.subject),
-                body = awayText(route.absence.to, route.cover != null),
+                body = awayText(absence.to, covered),
                 inReplyTo = arrival.mail.providerMessageId,
             )
         try {
             ports.mail.sender.send(reply)
         } catch (_: MailUnavailableException) {
-            ports.store.releaseNotice(firmId, arrival.thread.id, route.absence.absenceId)
+            ports.store.releaseNotice(firmId, arrival.thread.id, absence.absenceId)
             log.warn("absence auto-reply not sent firm={} thread={}", firmId, arrival.thread.id)
         }
     }

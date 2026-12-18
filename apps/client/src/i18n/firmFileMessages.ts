@@ -57,9 +57,15 @@ export const firmFileMessages = {
     'firm.file.backupPick': 'Заместник',
     'firm.file.noBackup': 'Без заместник',
     'firm.file.teamPick': 'Екип',
-    'firm.file.restrictedOn': 'Само водещият, заместникът и екипът виждат клиента.',
+    'firm.file.restrictedOn': 'Само водещият, заместникът, екипът и съдружниците виждат клиента.',
     'firm.file.restrictedOff': 'Клиентът се вижда от всички в кантората.',
-    'firm.file.restrictedNote': 'Ограниченият клиент е скрит за останалите колеги.',
+    'firm.file.restrictedNote':
+      'Ограничен: клиентът е скрит за колегите извън екипа; съдружниците го виждат. Използвай го за чувствителни клиенти.',
+    'firm.file.firmOwns':
+      'Клиентът е на кантората, не на човек: всеки от екипа може да работи по него. Махнат или напуснал колега губи само достъпа си, данните остават в кантората.',
+    'firm.file.assignInvalid':
+      'Промяната не е приета: някой от избраните вече не е в кантората или заместникът е водещият.',
+    'firm.file.leftFirm': '{name} (напуснал)',
     'firm.file.assignSave': 'Запиши',
     'firm.file.leadInvalid': 'Избери водещ.',
     'firm.file.backupInvalid': 'Заместникът не може да е водещият.',
@@ -219,9 +225,16 @@ export const firmFileMessages = {
     'firm.file.backupPick': 'Backup',
     'firm.file.noBackup': 'No backup',
     'firm.file.teamPick': 'Team',
-    'firm.file.restrictedOn': 'Only the lead, the backup and the team can see this client.',
+    'firm.file.restrictedOn':
+      'Only the lead, the backup, the team and the partners can see this client.',
     'firm.file.restrictedOff': 'Everyone in the firm can see this client.',
-    'firm.file.restrictedNote': 'A restricted client is hidden from the other colleagues.',
+    'firm.file.restrictedNote':
+      'Restricted: the client is hidden from colleagues outside the team; partners still see it. Use it for sensitive clients.',
+    'firm.file.firmOwns':
+      'The client belongs to the firm, not to a person: anyone on the team can work on it. A colleague who is removed or leaves loses only their access; the data stays with the firm.',
+    'firm.file.assignInvalid':
+      'The change was not accepted: someone you chose is no longer in the firm, or the backup is the lead.',
+    'firm.file.leftFirm': '{name} (left the firm)',
     'firm.file.assignSave': 'Save',
     'firm.file.leadInvalid': 'Choose a lead.',
     'firm.file.backupInvalid': 'The backup cannot be the lead.',

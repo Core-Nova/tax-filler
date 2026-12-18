@@ -51,12 +51,16 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   them out the same way. A create names its client in the body: the client itself is decided there
   (`ClientReferences`; hidden or missing is 400 `validation_failed` on `clientId`).
 - **Member ids** in assignments (`leadId`, `backupId`, `teamIds`) and in events are account ids (token `sub`,
-  identity `MemberData.userId`): the ids the decision function and `client_access` use.
+  identity `MemberData.userId`): the ids the decision function and `client_access` use. AF04: every id a create or edit
+  adds must be an active member of the firm as `member_status` knows it (identity announced them joined and not
+  deactivated; unknown is refused): 400 `not_member` on `leadId`, `backupId` or `teamIds`. The backup is not the lead
+  (400 `same_as_lead` on `backupId`). Ids already on the assignment are not checked again, so a member who left never
+  blocks an edit (removing them included). Bulk `assign` reports the same per client.
 - **Locks.** A former client is locked (`client_former`), and so is every record of it (edits, moves, deletes,
   creates under it: 409 `record_locked`); the client's own `takeback` still works.
 - **Access projection.** Assignment changes update this service's `client_access` in the same transaction and publish
   `practice.client.access_changed.v1` (`restricted`, `memberIds`, and since AF05 `leadId`, the assignment's lead or null
-  after a delete). `identity.member.joined.v1` /
+  after a delete; since AF04 `backupId`, the backup or null). `identity.member.joined.v1` /
   `identity.member.deactivated.v1` feed `member_status` (durables `practice-identity-member-joined`,
   `practice-identity-member-deactivated`): a deactivated member is refused at once (`member_inactive`). The guard
   reads the projection through `FirmScopedFacts` (binds the decision's firm).

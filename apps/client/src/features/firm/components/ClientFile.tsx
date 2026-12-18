@@ -19,6 +19,7 @@ import {
   CONTACT_ROLES,
   type ContactForm,
   assignmentBody,
+  assignmentChoices,
   assignmentForm,
   assignmentProblem,
   contactBody,
@@ -49,22 +50,28 @@ const keep = (p: { status: number }): CallNotice => ({
   reload: p.status === 409,
 });
 
+/** A refused assignment: a 400 is a person no longer in the firm or the backup as lead (AF04). */
+const keepAssignment = (p: { status: number }): CallNotice =>
+  p.status === 400 ? { key: 'firm.file.assignInvalid', reload: false } : keep(p);
+
 function AssignmentCard({ clientId }: { clientId: string }) {
   const copyOf = useCopy();
   const colors = useColors();
   const { me } = useFirm();
   const directory = useDirectory();
   const list = useRecords('assignments', { client: clientId, limit: 1 }, clientId);
-  const calls = useCalls(list.reload, keep);
+  const calls = useCalls(list.reload, keepAssignment);
   const writes = useRecordWrites('assignments', calls);
   const current = itemsOfLoad(list.state)[0];
   const [form, setForm] = useState<AssignmentForm | null>(null);
   const [shown, setShown] = useState(false);
   const draft = form ?? assignmentForm(current);
   const problem = shown ? assignmentProblem(draft) : null;
-  const choices = directory.people.map((p) => ({ value: p.id, label: p.name }));
   const mayAssign = can(me, 'client.assign');
   const saved = assignmentForm(current);
+  const choices = assignmentChoices(directory.people, directory.inactive, saved, (name) =>
+    copyOf('firm.file.leftFirm', { name }),
+  );
   return (
     <Section
       id="client-assignment"
@@ -126,8 +133,11 @@ function AssignmentCard({ clientId }: { clientId: string }) {
             selected={draft.restricted}
             onPress={() => setForm({ ...draft, restricted: !draft.restricted })}
           />
-          <Text variant="caption" color={colors.textSecondary}>
+          <Text variant="caption" color={colors.textSecondary} testID="assign-restricted-note">
             {copyOf('firm.file.restrictedNote')}
+          </Text>
+          <Text variant="caption" color={colors.textSecondary} testID="assign-firm-owns">
+            {copyOf('firm.file.firmOwns')}
           </Text>
           {problem ? (
             <Text testID="assign-error" accessibilityRole="alert">

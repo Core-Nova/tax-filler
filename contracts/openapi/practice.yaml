@@ -2520,7 +2520,7 @@ components:
           additionalProperties: { type: integer }
     AssignmentData:
       type: object
-      description: "Who works on a client group: one assignment per client group (a second is 409 `duplicate`). Member ids are account ids (token `sub`, identity `MemberData.userId`), the ids the access checks use."
+      description: "Who works on a client group: one assignment per client group (a second is 409 `duplicate`). Member ids are account ids (token `sub`, identity `MemberData.userId`), the ids the access checks use. Each id a change adds must be an active member of the firm (400 `not_member` on the field); the backup is not the lead (400 `same_as_lead`)."
       required: [clientId, leadId]
       properties:
         clientId: { type: string, format: uuid }

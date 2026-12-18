@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberAbsenceSet
+import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.records.AbsenceCover
 import io.kotest.matchers.shouldBe
@@ -31,6 +32,7 @@ class AbsenceNoticeTest : ConversationTestBase() {
         firm: String,
         client: String,
         lead: Member?,
+        backup: Member? = null,
     ) {
         val event =
             ClientAccessChanged(
@@ -40,8 +42,9 @@ class AbsenceNoticeTest : ConversationTestBase() {
                 null,
                 UUID.fromString(client),
                 false,
-                listOfNotNull(lead?.sub),
+                listOfNotNull(lead?.sub, backup?.sub),
                 lead?.sub,
+                backup?.sub,
             )
         practice.onClientAccessChanged(
             Event(PracticeEvents.CLIENT_ACCESS_CHANGED, json.writeValueAsBytes(event), event.eventId.toString(), 1),
@@ -70,9 +73,13 @@ class AbsenceNoticeTest : ConversationTestBase() {
         memberEvents.onAbsenceSet(Event(FirmEvents.ABSENCE_SET, json.writeValueAsBytes(event), event.eventId.toString(), 1))
     }
 
-    /** A firm with a lead and a cover, a client the lead leads and a filed e-mail thread; the lead is away with the cover. */
+    /**
+     * A firm with a lead and a cover, a client the lead leads and a filed e-mail thread; the lead is away with the cover.
+     * With [named] false the absence names no cover and the cover is the client group's backup instead (AF04).
+     */
     private inner class Scene(
         absent: Boolean = true,
+        named: Boolean = true,
     ) {
         val firm = newFirm()
         val lead = accountant(firm)
@@ -80,16 +87,19 @@ class AbsenceNoticeTest : ConversationTestBase() {
         val client = someone()
         val token: String
         val firstMessageId = "<${someone()}@mail.example.test>"
+        val leadMembership: UUID
+        val coverMembership: UUID
 
         init {
-            val (leadMembership, coverMembership) = joined(lead) to joined(cover)
-            leadOf(firm, client, lead)
+            leadMembership = joined(lead)
+            coverMembership = joined(cover)
+            if (named) leadOf(firm, client, lead) else leadOf(firm, client, lead, backup = cover)
             val (_, inboundToken) = newMailbox(partner(firm))
             token = inboundToken
             inbound(token, mail(messageId = firstMessageId)).status shouldBe 202
             val item = get("triage-items", lead).body!!["items"][0]
             postAt("triage-items/${item["id"].asText()}/file", lead, "\"1\"", mapOf("clientId" to client)).status shouldBe 200
-            if (absent) away(lead, leadMembership, coverMembership)
+            if (absent) away(lead, leadMembership, if (named) coverMembership else null)
         }
 
         fun reply(from: String = "anna@example.test"): Int =
@@ -177,6 +187,44 @@ class AbsenceNoticeTest : ConversationTestBase() {
         get("away?client=${scene.client}", scene.cover).body!!["away"].asBoolean() shouldBe false
         create("messages", contact, mapOf("clientId" to scene.client, "body" to "Example chat text")).status shouldBe 201
         scene.items(scene.cover, "?coveredFor=${scene.lead.sub}").size() shouldBe 0
+    }
+
+    @Test
+    fun `with no cover named, the client group's backup takes the lead's messages, unless away too`() {
+        val scene = Scene(named = false)
+        val before = mailServer.sent.size
+        scene.reply() shouldBe 202
+        val routed = scene.items(scene.cover, "?coveredFor=${scene.lead.sub}")
+        routed.size() shouldBe 1
+        routed[0]["data"]["assigneeId"].asText() shouldBe scene.cover.sub
+        mailServer.sent.size shouldBe before + 1
+        mailServer.sent
+            .last()
+            .body
+            .contains("A colleague will reply") shouldBe true
+        get("away?client=${scene.client}", scene.cover).body!!["coverId"].asText() shouldBe scene.cover.sub
+
+        val both = Scene(named = false)
+        away(both.cover, both.coverMembership, null)
+        both.reply() shouldBe 202
+        both.items(both.cover, "?coveredFor=${both.lead.sub}").size() shouldBe 0
+    }
+
+    @Test
+    fun `when the lead left the firm, the backup takes the client's messages and nobody is shown as away`() {
+        val scene = Scene(absent = false, named = false)
+        val firmId = UUID.fromString(scene.firm)
+        val user = UUID.fromString(scene.lead.sub)
+        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), firmId, user, scene.leadMembership, user, null)
+        memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), off.eventId.toString(), 1))
+        val before = mailServer.sent.size
+        scene.reply() shouldBe 202
+        scene.items(scene.cover, "?coveredFor=${scene.lead.sub}")[0]["data"]["assigneeId"].asText() shouldBe scene.cover.sub
+        mailServer.sent.size shouldBe before
+        val contact = contact(scene.firm, scene.client)
+        get("away?client=${scene.client}", contact).body!!["away"].asBoolean() shouldBe false
+        create("messages", contact, mapOf("clientId" to scene.client, "body" to "Example chat text")).status shouldBe 201
+        scene.items(scene.cover, "?coveredFor=${scene.lead.sub}").size() shouldBe 2
     }
 
     @Test

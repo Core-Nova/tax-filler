@@ -8,6 +8,7 @@ import bg.taxfiller.compliance.repository.RecordReader
 import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.Subject
 import java.util.UUID
 
 /**
@@ -44,4 +45,7 @@ class RecordAccessService(
         val entry = training.find(firm, id) ?: return null
         return OwnedResource(Resource(TrainingLog.TYPE, id.toString(), owner = null, firm = firm.toString(), client = null), entry)
     }
+
+    /** A record missing here was looked up in the caller's active firm: its decision record names that firm (AF04). */
+    override fun firmOfMissing(subject: Subject): String? = activeFirm.current()?.toString()
 }

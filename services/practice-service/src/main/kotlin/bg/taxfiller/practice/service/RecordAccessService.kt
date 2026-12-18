@@ -6,6 +6,7 @@ import bg.taxfiller.practice.model.RecordKinds
 import bg.taxfiller.practice.repository.RecordReader
 import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.Subject
 import java.util.UUID
 
 /**
@@ -32,4 +33,7 @@ class RecordAccessService(
         val record = rows.toModel(row)
         return OwnedResource(ClientReferences.resourceOf(kind, record), record)
     }
+
+    /** A record missing here was looked up in the caller's active firm: its decision record names that firm (AF04). */
+    override fun firmOfMissing(subject: Subject): String? = activeFirm.current()?.toString()
 }

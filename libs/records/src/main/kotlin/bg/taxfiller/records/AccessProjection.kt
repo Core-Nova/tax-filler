@@ -146,6 +146,23 @@ class AccessProjection(
         return members == null || memberSub in members
     }
 
+    /**
+     * Whether [memberSub] is known here as an active member of [firmId]: identity announced them joined
+     * (`identity.member.joined.v1`) and not deactivated since. Unknown reads as no (fail closed), unlike the decision
+     * facts above, where only a known deactivation refuses (the token already proves membership there). AF04: who may be
+     * named lead, backup or team of a client group.
+     */
+    fun isActiveMember(
+        firmId: UUID,
+        memberSub: String,
+    ): Boolean =
+        jdbc
+            .sql("select active from member_status where firm_id = ? and member_sub = ?")
+            .params(firmId, memberSub)
+            .query(Boolean::class.java)
+            .optional()
+            .orElse(false)
+
     private fun isInactive(
         firmId: UUID,
         sub: String,

@@ -1,5 +1,8 @@
 package bg.taxfiller.practice
 
+import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.PracticeEvents
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -7,6 +10,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.post
+import java.time.Instant
 import java.util.UUID
 
 /** Assignments and client access: who works on a client, restricted clients (404 for others), the access event. */
@@ -82,6 +86,54 @@ class AssignmentTest : PracticeTestBase() {
     }
 
     @Test
+    fun `lead, backup and team are active members of this firm, and the backup is not the lead`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val lead = accountant(firm)
+        val backup = accountant(firm)
+        val client = newClient(partner)
+        val stranger = accountant(newFirm())
+        val unknown = unannounced(firm, "accountant")
+        val base = assignment(client.id, lead)
+        refusal(partner, base + ("leadId" to stranger.sub)) shouldBe ("leadId" to "not_member")
+        refusal(partner, base + ("leadId" to unknown.sub)) shouldBe ("leadId" to "not_member")
+        refusal(partner, base + ("backupId" to stranger.sub)) shouldBe ("backupId" to "not_member")
+        refusal(partner, base + ("teamIds" to listOf(backup.sub, stranger.sub))) shouldBe ("teamIds" to "not_member")
+        refusal(partner, base + ("backupId" to lead.sub)) shouldBe ("backupId" to "same_as_lead")
+
+        val created = create("assignments", partner, base + ("backupId" to backup.sub) + ("restricted" to true))
+        created.status shouldBe 201
+        val access = outboxEvents(PracticeEvents.CLIENT_ACCESS_CHANGED, client.id).last()
+        access["leadId"].asText() shouldBe lead.sub
+        access["backupId"].asText() shouldBe backup.sub // AF04: who takes the messages when the lead cannot
+        access["memberIds"].map { it.asText() } shouldContainExactlyInAnyOrder listOf(lead.sub, backup.sub)
+    }
+
+    @Test
+    fun `a member who left keeps no access, and does not block editing the assignment they were on`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val lead = accountant(firm)
+        val leaver = accountant(firm)
+        val client = newClient(partner)
+        val created = create("assignments", partner, assignment(client.id, lead, restricted = true, team = listOf(leaver)))
+        get("clients/${client.id}", leaver).status shouldBe 200
+        deactivate(firm, leaver)
+        get("clients/${client.id}", leaver).run {
+            status shouldBe 403
+            code shouldBe "member_inactive"
+        }
+        val other = newClient(partner)
+        refusal(partner, assignment(other.id, lead, team = listOf(leaver))) shouldBe ("teamIds" to "not_member")
+        val edited = patch("assignments/${created.id}", partner, created.ifMatch(), mapOf("restricted" to false))
+        edited.status shouldBe 200
+        patch("assignments/${created.id}", partner, edited.ifMatch(), mapOf("teamIds" to emptyList<String>())).status shouldBe 200
+        // the client stays the firm's: the remaining people still work on it
+        get("clients/${client.id}", lead).status shouldBe 200
+        get("clients/${client.id}", partner).status shouldBe 200
+    }
+
+    @Test
     fun `assigning is the partner's, a client has one assignment and it never moves to another client`() {
         val firm = newFirm()
         val partner = partner(firm)
@@ -131,6 +183,27 @@ class AssignmentTest : PracticeTestBase() {
         bulk(partner, body + ("action" to "archive")).code shouldBe "validation_failed"
         bulk(partner, body - "input").body!!["errors"][0]["field"].asText() shouldBe "input.leadId"
         bulk(lead, body).code shouldBe "partner_only"
+    }
+
+    /** The field and code of the 400 a create of [body] gets. */
+    private fun refusal(
+        who: Member,
+        body: Map<String, Any?>,
+    ): Pair<String, String> {
+        val answer = create("assignments", who, body)
+        answer.status shouldBe 400
+        val error = answer.body!!["errors"][0]
+        return error["field"].asText() to error["code"].asText()
+    }
+
+    /** What identity announces when [member] is deactivated in [firm]. */
+    private fun deactivate(
+        firm: String,
+        member: Member,
+    ) {
+        val user = UUID.fromString(member.sub)
+        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), user, UUID.randomUUID(), user, null)
+        memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), off.eventId.toString(), 1))
     }
 
     private fun bulk(

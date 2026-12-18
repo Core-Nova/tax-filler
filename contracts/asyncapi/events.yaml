@@ -2461,6 +2461,7 @@ components:
         restricted: { type: boolean, description: 'Only `memberIds` (and roles holding `client.restricted.read`) may see the client' }
         memberIds: { type: array, items: { type: string, format: uuid }, description: 'Account ids (token `sub`) assigned after the change: lead, backup, team' }
         leadId: { type: [string, 'null'], format: uuid, description: 'The lead among `memberIds` (AF05: whose absence the client sees); absent or null when the assignment was deleted' }
+        backupId: { type: [string, 'null'], format: uuid, description: 'The backup among `memberIds` (AF04: takes the client''s messages when the lead left the firm or is away with no cover); absent or null without one' }
     PracticeEngagementCreated:
       type: object
       description: "An engagement started (recurring jobs and fee schedule follow). Published by practice-service through its outbox (AX06)."

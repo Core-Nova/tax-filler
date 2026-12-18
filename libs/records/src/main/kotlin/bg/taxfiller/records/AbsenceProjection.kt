@@ -96,6 +96,27 @@ class AbsenceProjection(
         return AbsenceCover.coverOn(day, memberSub, absencesOn(firmId, day)) { access.mayTake(firmId, it, clientId) }
     }
 
+    /** Whether [memberSub] may take a record of [clientId] at all: not deactivated here, assigned when it is restricted. */
+    fun mayTake(
+        firmId: UUID,
+        memberSub: String,
+        clientId: UUID?,
+    ): Boolean = access.mayTake(firmId, memberSub, clientId)
+
+    /**
+     * Whether [memberSub] can take a record of [clientId] at [now]: not deactivated here, assigned when the client is
+     * restricted, and not away that day (AF04: whether a client group's lead or backup is there to take its messages).
+     */
+    fun available(
+        firmId: UUID,
+        memberSub: String,
+        clientId: UUID?,
+        now: Instant,
+    ): Boolean {
+        if (!access.mayTake(firmId, memberSub, clientId)) return false
+        return absencesOn(firmId, AbsenceCover.dayOf(now)).none { it.memberSub == memberSub }
+    }
+
     private fun absencesOn(
         firmId: UUID,
         day: LocalDate,

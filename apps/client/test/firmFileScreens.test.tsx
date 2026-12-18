@@ -449,6 +449,35 @@ describe('Client file (AF04, AF06, AF39)', () => {
     await waitFor(() => dom.getByTestId('assignment-current'));
     expect(dom.queryByTestId('assignment-form')).toBeNull();
   });
+
+  it('offers only active colleagues, keeps a leaver on the team removable, and explains a refusal (AF04)', async () => {
+    const assignment = record({
+      id: 'as1',
+      version: 2,
+      data: { clientId: 'c1', leadId: 'u1', teamIds: ['u3'], restricted: false },
+    });
+    const refused = vi.fn().mockRejectedValue(new ApiError(400, 'validation_failed'));
+    const api = lists(
+      { members: [ana, boris, vera], assignments: [assignment] },
+      { clientOverview: ok(overview), edit: refused },
+    );
+    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    await waitFor(() => dom.getByTestId('assign-team-u3'));
+    expect(text('assign-team-u3')).toContain('напуснал');
+    expect(dom.queryByTestId('assign-backup-u3')).not.toBeNull();
+    expect(text('assign-restricted-note')).toContain('съдружниците');
+    expect(text('assign-firm-owns')).toContain('кантората');
+    click('assign-save');
+    await waitFor(() => expect(text('assign-notice')).toContain('вече не е в кантората'));
+  });
+
+  it('does not offer a colleague who left for a client they were never on', async () => {
+    const api = lists({ members: [ana, boris, vera] }, { clientOverview: ok(overview) });
+    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    await waitFor(() => dom.getByTestId('assign-lead-u1'));
+    expect(dom.queryByTestId('assign-lead-u3')).toBeNull();
+    expect(dom.queryByTestId('assign-team-u3')).toBeNull();
+  });
 });
 
 describe('Client file facts and contacts (AF39)', () => {

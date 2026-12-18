@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignmentBody,
+  assignmentChoices,
   assignmentForm,
   assignmentProblem,
   contactBody,
   contactProblem,
   factBody,
   inEntity,
+  inactiveMemberIds,
   rolesOf,
   toggledId,
   withRole,
@@ -55,6 +57,10 @@ const member = (id: string, data: Record<string, unknown>, key = 'active') =>
     status: { key, label: key, tone: 'info' },
     actions: key === 'active' ? [{ key: 'deactivate', kind: 'transition', to: 'inactive' }] : [],
   });
+
+const left = (name: string) => `${name} (left)`;
+const memberOf = (userId: string, key: string, deactivatedAt: string | null = null) =>
+  ({ id: `m-${userId}`, data: { userId, deactivatedAt }, status: { key } }) as never;
 
 describe('team model (AF03, AF05)', () => {
   it('only firm.members.manage shows the management actions', () => {
@@ -174,6 +180,32 @@ describe('client file model (AF04, AF06, AF39)', () => {
     const sections = overviewSections(screen, 'e1');
     expect(sections.find((s) => s.key === 'entities')?.items).toHaveLength(2);
     expect(sections.find((s) => s.key === 'jobs')?.items).toEqual([j1]);
+  });
+
+  it('offers active members and the leavers already on the assignment (AF04)', () => {
+    const people = [
+      { id: 'u1', name: 'Ana' },
+      { id: 'u2', name: 'Boris' },
+      { id: 'u3', name: 'Vera' },
+    ];
+    const saved = { leadId: 'u1', backupId: '', teamIds: ['u3'], restricted: false };
+    expect(assignmentChoices(people, new Set(['u3']), saved, left)).toEqual([
+      { value: 'u1', label: 'Ana' },
+      { value: 'u2', label: 'Boris' },
+      { value: 'u3', label: 'Vera (left)' },
+    ]);
+    const empty = { leadId: '', backupId: '', teamIds: [], restricted: false };
+    expect(assignmentChoices(people, new Set(['u3']), empty, left).map((c) => c.value)).toEqual([
+      'u1',
+      'u2',
+    ]);
+    expect([
+      ...inactiveMemberIds([
+        memberOf('u1', 'active'),
+        memberOf('u2', 'inactive'),
+        memberOf('u3', 'active', '2026-12-01T00:00:00Z'),
+      ]),
+    ]).toEqual(['u2', 'u3']);
   });
 
   it('checks an assignment and keeps lead and backup out of the team', () => {

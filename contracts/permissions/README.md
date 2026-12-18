@@ -133,6 +133,25 @@ assigned, `client.access_changed`) and `portalAccess` (contact to client to the 
 4. A member or contact in `inactiveMembers` → `member_inactive` (the token may live 10 more minutes; this refuses at once).
 5. Members need a second factor (`second_factor_required`), as staff do; contacts do not.
 
+**The firm owns the client (AF04).** Firm records are keyed by `firm_id` and the client group, never by a member: an
+assignment (practice-service) only says who works on a client group (lead, backup, team) and, when `restricted`, who
+else may not see it. On an unrestricted client the firm-wide role rules above decide; on a restricted one any member
+assigned to it (lead, backup or team) acts with their role's permissions, everyone else gets `not_found`. Each firm
+service decides for itself from its own projection; a client it has no row for is unrestricted, a member it has not
+heard of is active (the token already proves membership), and only practice-service, which names the people, asks
+for more: every id an assignment adds must be a member identity announced as active (`not_member` otherwise).
+Bounds when someone leaves: **leaving the team** of a restricted client takes effect in practice-service in the same
+transaction and in every other firm service when it has consumed `practice.client.access_changed.v1` (normally
+seconds; while a consumer is down, until it catches up, the stream keeps 30 days). **Leaving the firm** refuses the
+member (`member_inactive`) once `identity.member.deactivated.v1` is consumed, and at the latest when their access
+token runs out (10 minutes): identity issues no firm token for an inactive membership. Their records, assignments and
+history stay with the firm; their id stays on the assignment until someone edits it (an edit never has to re-check
+ids already on it). Every audit entry of a firm service names both the member (decision record `subject`, `actor`
+for an impersonation; `actor_id` of a history line) and the firm (`firmId`; the refusal of a record not found names
+the caller's active firm through `ResourceOwnerLoader.firmOfMissing`), checked in the source of every firm service
+by `scripts/firm-audit-coverage.test.mjs` (in `pnpm authz:check`) and at run time by practice-service's
+`FirmAuditTest`.
+
 The `ws` and `ws_roles` claims are issued by identity-service from AX04; until then no token has them and every firm
 record answers `not_found`.
 

@@ -3,6 +3,7 @@ package bg.taxfiller.billing.service
 import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.Subject
 import java.util.UUID
 
 /** The `resource` of the slot routes: a workspace as the decision function reads it (`Resource.workspace` = itself). */
@@ -33,4 +34,6 @@ class WorkspaceResourceLoader(
         } else {
             records.notFoundCode(type)
         }
+
+    override fun firmOfMissing(subject: Subject): String? = records.firmOfMissing(subject)
 }

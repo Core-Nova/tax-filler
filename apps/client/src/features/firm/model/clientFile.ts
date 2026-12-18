@@ -95,6 +95,35 @@ export function assignmentBody(clientId: string, form: AssignmentForm) {
   };
 }
 
+/**
+ * Who may be picked as lead, backup or team (AF04): the firm's active members, and the people already on the saved
+ * assignment even when they left (shown with `left(name)`, so they can be removed). Practice-service refuses anyone
+ * else (400 `not_member`).
+ */
+export function assignmentChoices(
+  people: { id: string; name: string }[],
+  inactive: ReadonlySet<string>,
+  saved: AssignmentForm,
+  left: (name: string) => string,
+): { value: string; label: string }[] {
+  const onIt = new Set([saved.leadId, saved.backupId, ...saved.teamIds].filter((id) => id !== ''));
+  return people
+    .filter((p) => !inactive.has(p.id) || onIt.has(p.id))
+    .map((p) => ({ value: p.id, label: inactive.has(p.id) ? left(p.name) : p.name }));
+}
+
+/** The ids of members who left the firm (status `inactive`, identity `MemberData.deactivatedAt` set). */
+export function inactiveMemberIds(members: RecordEnvelope[]): Set<string> {
+  const ids = members
+    .filter(
+      (m) =>
+        m.status?.key === 'inactive' ||
+        Boolean((m.data as { deactivatedAt?: string | null }).deactivatedAt),
+    )
+    .map((m) => (m.data as { userId?: string }).userId ?? m.id);
+  return new Set(ids);
+}
+
 /** The same ids with one added or removed. */
 export function toggledId(ids: string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];

@@ -96,6 +96,11 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   service yet, so the portal shows a text without names). `GET /v1/hand-back` (`mail.read`, the caller's own, flag off:
   `summary` null): the triage items with `coveredFor` the caller changed since their latest absence of the last 14 days
   began (ids, thread ids, counts done and open). Tests `AbsenceNoticeTest`.
+  **Backup** (AF04, V8 `client_lead.backup_sub` from the event's `backupId`): when the absence names no cover who may
+  take the client, the client group's backup takes the messages instead (active, may see the client, not away that day,
+  not the lead); when the lead **left the firm** (deactivated, or no longer allowed on a restricted client) the backup
+  takes them without any absence: no auto-reply and no away notice then (`away: false`), the items still carry
+  `coveredFor` the lead so the list filter finds them.
 - **Events** through the outbox (relay every 2 s, stream `CONVERSATION`, `conversation.>`):
   `conversation.message.received.v1` (message, thread, client when filed, channel) and
   `conversation.triage.item_created.v1` (item, channel) per inbound message, `conversation.message.received.v1` with

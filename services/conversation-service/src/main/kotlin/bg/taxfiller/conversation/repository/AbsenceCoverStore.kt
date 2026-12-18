@@ -30,13 +30,21 @@ data class HandedItem(
 
 /** What absence cover (AF05) keeps and reads beyond the record tables; every call runs in the firm's transaction. */
 interface AbsenceCoverStore {
+    /** Keeps the client group's lead and (AF04) backup, replacing what was kept before. */
     fun leadChanged(
         firmId: UUID,
         clientId: UUID,
         leadSub: String?,
+        backupSub: String? = null,
     )
 
     fun leadOf(
+        firmId: UUID,
+        clientId: UUID,
+    ): String?
+
+    /** The client group's backup (AF04), or null. */
+    fun backupOf(
         firmId: UUID,
         clientId: UUID,
     ): String?
@@ -86,16 +94,28 @@ class JdbcAbsenceCoverStore(
         firmId: UUID,
         clientId: UUID,
         leadSub: String?,
+        backupSub: String?,
     ) {
         jdbc
             .sql(
                 """
-                insert into client_lead (firm_id, client_id, lead_sub) values (?, ?, ?)
-                on conflict (firm_id, client_id) do update set lead_sub = excluded.lead_sub
+                insert into client_lead (firm_id, client_id, lead_sub, backup_sub) values (?, ?, ?, ?)
+                on conflict (firm_id, client_id) do update set lead_sub = excluded.lead_sub, backup_sub = excluded.backup_sub
                 """.trimIndent(),
-            ).params(firmId, clientId, leadSub)
+            ).params(firmId, clientId, leadSub, backupSub)
             .update()
     }
+
+    override fun backupOf(
+        firmId: UUID,
+        clientId: UUID,
+    ): String? =
+        jdbc
+            .sql("select backup_sub from client_lead where firm_id = ? and client_id = ?")
+            .params(firmId, clientId)
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
 
     override fun leadOf(
         firmId: UUID,

@@ -1,6 +1,7 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../../providers';
+import { inactiveMemberIds } from '../model/clientFile';
 import { type MemberName, memberNames } from '../model/jobReview';
 import { titleOf } from '../model/rows';
 import { useFirm } from './FirmProvider';
@@ -62,5 +63,7 @@ export function useDirectory() {
     (id: string) => clientNames.find((c) => c.id === id)?.name ?? shortId(id),
     [clientNames],
   );
-  return { people, clients: clientNames, memberName, clientName };
+  /** Members who left the firm (AF04: not offered for a client's team). */
+  const inactive = useMemo(() => inactiveMemberIds(members), [members]);
+  return { people, clients: clientNames, memberName, clientName, inactive };
 }

@@ -3,7 +3,9 @@ package bg.taxfiller.practice
 import bg.taxfiller.messaging.ContactJoined
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.practice.client.SimpleSignatureProvider
+import bg.taxfiller.practice.event.MemberEventsListener
 import bg.taxfiller.practice.event.PortalJoinListener
 import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
@@ -77,9 +79,24 @@ abstract class PracticeTestBase {
 
     @Autowired lateinit var portalJoins: PortalJoinListener
 
+    @Autowired lateinit var memberEvents: MemberEventsListener
+
     protected fun newFirm(): String = someone()
 
+    /** A member of [firm] with [roles], announced as joined as identity would (`member_status`, AF04). */
     protected fun member(
+        firm: String,
+        vararg roles: String,
+    ): Member {
+        val sub = someone()
+        val user = UUID.fromString(sub)
+        val joined = MemberJoined(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), user, UUID.randomUUID(), user, roles.toList())
+        memberEvents.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(joined), joined.eventId.toString(), 1))
+        return Member(sub, firm, tokens.member(sub, firm, roles.toList()))
+    }
+
+    /** A member of [firm] whose joining identity never announced (practice does not know them). */
+    protected fun unannounced(
         firm: String,
         vararg roles: String,
     ): Member {

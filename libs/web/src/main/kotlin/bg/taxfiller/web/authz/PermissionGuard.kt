@@ -73,16 +73,18 @@ class PermissionGuard(
 
     /**
      * Records the refusal of a record that does not exist (or whose id is not one of ours) and returns it: the decision
-     * function never saw it, but the attempt is still a decision for the audit trail.
+     * function never saw it, but the attempt is still a decision for the audit trail. [firm] is the firm the lookup was
+     * made in (a firm service's active firm), so the record names it.
      */
     fun notFound(
         subject: Subject,
         permissions: Collection<Permission>,
         type: String,
         id: String,
+        firm: String? = null,
     ): Decision.Deny {
         val deny = Decision.Deny(DenyReason.NOT_FOUND)
-        recordAll(subject, permissions.map { it to deny }, Resource(type, id, owner = null))
+        recordAll(subject, permissions.map { it to deny }, Resource(type, id, owner = null, firm = firm))
         return deny
     }
 

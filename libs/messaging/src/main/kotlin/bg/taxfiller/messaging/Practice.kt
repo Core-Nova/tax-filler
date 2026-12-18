@@ -57,6 +57,11 @@ data class ClientAccessChanged(
     val memberIds: List<String>,
     /** The assignment's lead (account id), for whom a client's messages wait; null after the assignment was deleted (AF05). */
     val leadId: String? = null,
+    /**
+     * The assignment's backup (account id), who takes the client's messages when the lead left the firm or is away with
+     * no cover (AF04); null without one or after the assignment was deleted. Added as a minor, additive change.
+     */
+    val backupId: String? = null,
 )
 
 /**

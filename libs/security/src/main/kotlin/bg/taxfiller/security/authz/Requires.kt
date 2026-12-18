@@ -99,4 +99,11 @@ interface ResourceOwnerLoader {
 
     /** The `code` of the 404 for this type; services keep their existing codes (`case_not_found`). */
     fun notFoundCode(type: String): String = DenyReason.NOT_FOUND.code
+
+    /**
+     * The firm a refused lookup of a missing record was made in, for its decision record (`firmId`), or null outside a
+     * firm. A firm service looks records up in the caller's active firm only, so it answers that firm (AF04: every audit
+     * entry of a firm service names the firm as well as the member).
+     */
+    fun firmOfMissing(subject: Subject): String? = null
 }

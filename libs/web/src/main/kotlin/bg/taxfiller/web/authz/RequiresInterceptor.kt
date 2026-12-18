@@ -71,7 +71,8 @@ class RequiresInterceptor(
         val target = target(requires, subject, request)
         val decision =
             if (target == null) {
-                checker.notFound(subject, permissions, requires.resource, pathVariable(request, requires.idParam) ?: "-")
+                val firm = if (requires.resource in LOADERLESS) null else loader(requires.resource).firmOfMissing(subject)
+                checker.notFound(subject, permissions, requires.resource, pathVariable(request, requires.idParam) ?: "-", firm)
             } else {
                 checker.decide(subject, permissions, target.resource)
             }
