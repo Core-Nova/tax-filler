@@ -45,3 +45,38 @@ history says there was no second reviewer. Clients can be offboarded and colleag
 
 - Published copy (for comments): https://claude.ai/artifact/7YVE68e6UqE5qC6QzjoQwC
 - To-dos: AF00–AF43 and AF00b in "UI · To-do". Bulgarian deadlines and fines are `[verify]`.
+
+## Firm workspace v2
+
+- Published copy (for comments): https://claude.ai/artifact/GkXwL2XccjVq63s3axzS6Q
+
+`firm-workspace-v2.html` is v1 with only the calm professional design, the fixes from the UI review and
+more ways to work without leaving the page:
+
+- The page never reloads. The sidebar, top bar, main area and overlays are separate regions, and each
+  is redrawn only when it changes, so focus, the caret and scroll position stay put.
+- Records open in a side sheet with Details, Comments, History and How it works tabs; Updates and every
+  workflow open in side sheets too. Create and edit flows stay centred dialogs. Ctrl K opens a command
+  palette for records, pages and commands; `?` lists the shortcuts (N, C, G then T/I/P/C/D/B/W/S).
+- Settings, Billing and Workflows have tabs with their own addresses. The client page keeps an
+  at-a-glance rail (lead, AML, risk, fee, money owed, next work, quick actions). The portal home leads
+  with one "Do this first".
+- Workflows (Firm → Workflows) has a map of every workflow by stage, the handoffs between them and which
+  ones run as automations, daily journeys, lifecycles, automations, every button, and the design
+  decisions (kept from v1 and new in v2), each with a "See it" link.
+- Review fixes: primary buttons pass contrast in both themes; dialogs and sheets trap focus and return it;
+  a skip link and a live region; real headings and `lang`; one primary action per area; destructive
+  actions in red; demo-only steps dashed and labelled Demo; the demo controls moved to the sidebar footer;
+  badges say what they count; the client portal has no firm search.
+- Second review (2026-12-18): a former client is read-only on every tab; under 1180px the at-a-glance
+  summary moves above the tabs; filed jobs are never reopened (as in work-service) and Reception can be
+  invited (both fixed in v1); buttons are at least 36px tall on phones and touch screens; a tab strip that
+  scrolls keeps the current tab in view; a write-off keeps its reason; only Inter and IBM Plex Mono load.
+
+v2 is built from v1, not edited by hand: v1 stays the source of the data and flows, and `v2-build/` holds the
+v2 layer (`v2.js`, `v2.css`) and the script that applies it. To rebuild after changing v1 or the layer:
+`python docs/demo/v2-build/make_v2.py docs/demo/firm-workspace.html docs/demo/v2-build/v2.js docs/demo/v2-build/v2.css docs/demo/firm-workspace-v2.html`
+
+`v2.js` replaces some v1 screens and helpers whole (the client page, Billing, Settings, Workflows, the portal
+home, row buttons). The build stops when v1 changes one of them (fingerprints in `v2-build/v1-base.json`):
+port the change into `v2.js`, then run once with `--accept` added.
