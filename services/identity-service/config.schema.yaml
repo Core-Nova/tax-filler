@@ -113,14 +113,6 @@ keys:
     }
   DEV_ADMINS_FILE:
     { property: taxfiller.identity.dev-seed.file, type: string, default: 'dev-admins.env' }
-  TERMS_VERSION:
-    { property: taxfiller.identity.consents.purposes.terms.version, type: string, default: 'draft' }
-  PRIVACY_VERSION:
-    {
-      property: taxfiller.identity.consents.purposes.privacy.version,
-      type: string,
-      default: 'draft',
-    }
   GOOGLE_ISSUER:
     {
       property: taxfiller.identity.google.issuer,

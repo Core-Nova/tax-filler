@@ -41,6 +41,10 @@ export const NO_PERMISSION = {
   'identity-service POST /v1/authz/check':
     "asks about the caller's own token; the answer is itself a recorded decision",
   'identity-service POST /v1/client-claims/accept': ANONYMOUS,
+  'identity-service GET /v1/legal':
+    'public legal texts (terms, privacy, cookies): no personal data, read before an account exists',
+  'identity-service GET /v1/legal/{}':
+    'public legal texts (terms, privacy, cookies): no personal data, read before an account exists',
   'identity-service GET /v1/internal/accounts/{}/contact-points': {
     reason:
       "notification-service reads one person's verified e-mail: one decision record per answer, owner = the account",

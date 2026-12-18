@@ -123,6 +123,9 @@ class SecurityConfig(
                     ).permitAll()
                     .requestMatchers("/actuator/health/**", "/actuator/info", "/error", VERSION_PATH)
                     .permitAll()
+                    // V05: the legal documents in force are public reading (no account data); GET only, so no CSRF entry
+                    .requestMatchers(HttpMethod.GET, "/v1/legal", "/v1/legal/*")
+                    .permitAll()
                     // the identity-owned pages (D20): sign-in form, sign-out confirmation, their stylesheet and font
                     .requestMatchers(HttpMethod.GET, "/login", "/logout", "/assets/**")
                     .permitAll()

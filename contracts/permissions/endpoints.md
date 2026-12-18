@@ -585,6 +585,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
+| GET | `/v1/legal` | none (public: lists the legal documents in force and their versions; no account data) | @NoPermission |
+| GET | `/v1/legal/{document}` | none (public: the text of a legal document in force, the same for everyone; no account data) | @NoPermission |
 | GET | `/v1/users/me/mfa` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/mfa/enrol` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/mfa/activate` | `account.manage` (in person) | @Requires |

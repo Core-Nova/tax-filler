@@ -43,7 +43,8 @@ activation-delay 1h, retire-after 2h, check-interval 5m, cache-ttl 60s) and `tax
 expiry-enabled, zone Europe/Sofia, accept-path `/accountant/invitations/accept`); see "Delegation" in [SKILL.md](SKILL.md).
 Sign in with Google (off by default): `GOOGLE_ISSUER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `IDENTITY_FLAGS_ENABLED`
 (`identity.google_sign_in`), `TAXFILLER_ENVIRONMENT`; see "Sign in with Google" in [SKILL.md](SKILL.md).
-Consents (D15): `TERMS_VERSION`, `PRIVACY_VERSION` (versions of the documents in force, default `draft`); see "Consents" in [SKILL.md](SKILL.md).
+Consents (D15) and legal documents (V05): the versions in force come from `docs/legal/versions.yaml`, packaged into the jar with
+the Markdown and served at `GET /v1/legal/{document}`; see "Consents" and "Legal documents" in [SKILL.md](SKILL.md).
 Signing keys and sessions are in PostgreSQL (V6, V7), so restarts and replicas share them; rotation runbook and the
 open KEK-rotation point: "Signing keys" in [SKILL.md](SKILL.md). Defaults are development-only. Headers, CORS and cookie rules: see
 "Web hardening" in [SKILL.md](SKILL.md).

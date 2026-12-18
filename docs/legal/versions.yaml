@@ -1,0 +1,35 @@
+# Versions of the legal documents (V05): the one place a version is written.
+#
+# identity-service packages this file and the Markdown next to it at build time (processResources) and
+#   - serves the version in force at GET /v1/legal/{document}?lang=bg|en (header `Legal-Version`, ETag by version),
+#   - records the same version with every consent to a purpose that names the document (D15, `consents.purposes.*.document`
+#     in services/identity-service/src/main/resources/application.yml), so a consent always names the version served.
+#
+# Publishing a new version: edit the Markdown of both languages, raise `version` (a short label such as 2027-01) and set
+# `effective` (ISO date the version is in force from) in the same change. A new version of `terms` or `privacy` makes every
+# account accept it again (`requiresAcceptance` in GET /v1/users/me/consents).
+#
+# `file` is the file name without the language suffix: `<file>.<language>.md` must exist for every language below, or
+# identity-service does not start. `effective: null` while the text is a draft that is not in force yet.
+languages: [bg, en]
+documents:
+  terms:
+    file: terms-of-service
+    version: draft
+    effective: null
+  privacy:
+    file: privacy-notice
+    version: draft
+    effective: null
+  cookies:
+    file: cookie-notice
+    version: draft
+    effective: null
+  accountant-terms:
+    file: accountant-terms
+    version: draft
+    effective: null
+  data-processing-addendum:
+    file: data-processing-addendum
+    version: draft
+    effective: null

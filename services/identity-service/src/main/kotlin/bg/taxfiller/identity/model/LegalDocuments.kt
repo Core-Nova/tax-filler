@@ -1,0 +1,74 @@
+package bg.taxfiller.identity.model
+
+import java.time.LocalDate
+
+/**
+ * One legal document in force (V05), from docs/legal/versions.yaml: its [key] in the URL (`terms`, `privacy`, ...), the
+ * file name without the language suffix, the [version] a consent records and the date it is in force from (null while it
+ * is a draft).
+ */
+data class LegalDocument(
+    val key: String,
+    val file: String,
+    val version: String,
+    val effective: LocalDate?,
+    val languages: List<String>,
+)
+
+/** The Markdown of one document in one language, as packaged; [etag] changes with the version. */
+data class LegalText(
+    val document: LegalDocument,
+    val language: String,
+    val markdown: String,
+) {
+    /** A strong validator: the same document, language and version are the same bytes (they are packaged at build time). */
+    val etag: String get() = "\"${document.key}-$language-${document.version}\""
+}
+
+/** The packaged legal documents (V05): the one source of the version served and of the version a consent records. */
+interface LegalCatalogue {
+    /** The languages every document exists in, the first being the default. */
+    fun languages(): List<String>
+
+    /** Every document, in the order of versions.yaml. */
+    fun documents(): List<LegalDocument>
+
+    fun document(key: String): LegalDocument? = documents().firstOrNull { it.key == key }
+
+    /** The text of [key] in [language], or null when either is unknown. */
+    fun text(
+        key: String,
+        language: String,
+    ): LegalText?
+}
+
+/** A loaded catalogue: [texts] keyed by document key and language. */
+class LoadedLegalCatalogue(
+    private val languages: List<String>,
+    private val documents: List<LegalDocument>,
+    private val texts: Map<Pair<String, String>, String>,
+) : LegalCatalogue {
+    override fun languages(): List<String> = languages
+
+    override fun documents(): List<LegalDocument> = documents
+
+    override fun text(
+        key: String,
+        language: String,
+    ): LegalText? {
+        val document = document(key) ?: return null
+        val markdown = texts[key to language] ?: return null
+        return LegalText(document, language, markdown)
+    }
+}
+
+/** Why a legal text cannot be served. */
+enum class LegalRefusal {
+    UNKNOWN_DOCUMENT,
+    UNKNOWN_LANGUAGE,
+}
+
+/** Thrown by the legal document service; the controller turns [reason] into a 404 problem. */
+class LegalRefusedException(
+    val reason: LegalRefusal,
+) : RuntimeException("legal text refused: $reason")

@@ -15,6 +15,8 @@ RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --version
 #    missing directories (deprecation warning only), so they are deliberately not copied.
 COPY libs ./libs
 COPY contracts/events/versions.yaml ./contracts/events/versions.yaml
+# V05: the legal documents and their versions, packaged into the jar by processResources
+COPY docs/legal ./docs/legal
 COPY services/identity-service ./services/identity-service
 
 RUN --mount=type=cache,target=/root/.gradle \

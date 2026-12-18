@@ -114,6 +114,7 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - Taxpayers (AC01, section "Taxpayers" below): `GET /v1/taxpayers/me`
 - Managed clients (AC06, section "Managed clients" below): `GET|POST /v1/workspaces/{id}/clients`,
   `POST /v1/workspaces/{id}/clients/{taxpayerId}/archive|unarchive|invite`; public `POST /v1/client-claims/accept`
+- Legal documents (V05, section "Legal documents" below): public `GET /v1/legal`, `GET /v1/legal/{document}?lang=bg|en` (Markdown)
 - Firm tenancy (AX04, section "Firm tenancy" below): `/v1/firms`, `/v1/firms/current`, `/v1/users/me/firms`,
   `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/contact-invites`, `/v1/absences`
 
@@ -121,7 +122,8 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 `x-permission` in identity.yaml ([endpoint matrix](../../contracts/permissions/endpoints.md)): the account itself
 (`GET /v1/users/me`, second factor, own sessions) is `@Requires("account.manage", resource = SELF)`, held by the owner in
 person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /v1/users/me` is `account.delete`, the export
-`account.export`; registration, e-mail verification, password reset and the sign-in pages are `@NoPermission`.
+`account.export`; registration, e-mail verification, password reset, the sign-in pages and the legal documents are
+`@NoPermission`.
 
 ## Events published
 
@@ -406,7 +408,7 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 - **Revocation in identity's own decisions**: identity defines its own `PermissionGuard` whose revoked set is every grant ended
   before its planned end (`endedEarlyIds`), so `@Requires` checks and `POST /v1/authz/check` refuse a delegated token at once. Other
   services learn it from `identity.grant.revoked.v1` (PV11): filing- and submission-service through libs/messaging's
-  `RevokedGrantCache`/`RevokedGrantFeed`, document-service through `docscan.api.revoked`; each instance replays the last 10
+  `RevokedGrantCache`/`RevokedGrantFeed`, document-service through `docscan.events.revoked`; each instance replays the last 10
   minutes on start. admin-, audit- and notification-service decide no permission a delegate can hold, so they do not follow it.
 - **`POST /v1/authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
@@ -853,9 +855,10 @@ the BFF's), no consent screen.
 
 ## Consents (D15)
 
-- **Purposes** come from configuration only (`taxfiller.identity.consents.purposes.<key>`: `version`, `required`,
-  `withdrawable`; env `TERMS_VERSION`, `PRIVACY_VERSION`): `terms` and `privacy` (the privacy notice acknowledgement), both
-  required and not withdrawable. Only purposes the legal documents in `docs/legal` define belong there; the privacy notice
+- **Purposes** come from configuration only (`taxfiller.identity.consents.purposes.<key>`: `document`, `required`,
+  `withdrawable`): `terms` and `privacy` (the privacy notice acknowledgement), both required and not withdrawable. A purpose
+  names a legal `document` and takes its version from `docs/legal/versions.yaml` (V05, "Legal documents" below), the version
+  `GET /v1/legal/{document}` serves; only a purpose without a document may set its own `version` (both: the start fails). Only purposes the legal documents in `docs/legal` define belong there; the privacy notice
   also names health data (Art. 9 consent), reminders beyond the service and marketing as voluntary, but none of them is
   built, so none is configured yet [verify before adding one: wording and the code path that honours a withdrawal].
 - **Model**: `consent_record` is append-only; the newest row of a purpose wins (`id` order). V18 copied the legacy rows
@@ -874,6 +877,30 @@ the BFF's), no consent screen.
 - **Export**: the identity part lists the history (`kind`, `version`, `givenAt` = time of the decision, `decision`, `channel`).
 - Code: `ConsentController`, `ConsentService`, `ConsentRepository`, `ConsentMapper`, `ConsentConfig`, model `Consents.kt`;
   test `ConsentTest`.
+
+## Legal documents (V05)
+
+- **Source**: `docs/legal/<file>.<bg|en>.md` and `docs/legal/versions.yaml` (the one place a version and its date in force
+  are written) are copied into the jar under `legal/` by `processResources` (build.gradle.kts; the Dockerfile copies
+  `docs/legal`). `LegalConfig` loads them once at start (`LegalDocumentRepository`, `LegalVersionsMapper`) and refuses to
+  start when a listed document lacks a language. Documents: `terms`, `privacy`, `cookies`, `accountant-terms`,
+  `data-processing-addendum`; languages `bg` (default) and `en`. Today every version is `draft`, `effective: null`.
+- **API** (public, `@NoPermission`, GET only, `permitAll` in `SecurityConfig`): `GET /v1/legal` lists documents, versions,
+  dates and languages (JSON); `GET /v1/legal/{document}?lang=bg|en` answers the Markdown itself (`text/markdown`, not a
+  JSON envelope) with `Legal-Version`, `Legal-Effective-Date` (absent while a draft), `Content-Language`,
+  `Vary: Accept-Language`, `ETag: "<document>-<lang>-<version>"` (If-None-Match answers 304) and
+  `Cache-Control: max-age=300, must-revalidate, public`. Language: `lang`, else the best `Accept-Language` match, else
+  `bg`. Unknown document 404 `legal_document_not_found`; unsupported `lang` 404 `legal_language_not_found`.
+- **One version**: `ConsentConfig` reads the version of a purpose's document from the same `LegalCatalogue`, so the
+  version a sign-up or `POST /v1/users/me/consents` records is the `Legal-Version` served. Publishing a new version:
+  edit both languages and raise `version` (and set `effective`) in versions.yaml in one change; `terms` and `privacy`
+  then ask every account to accept again.
+- **Gateway**: not routed by Kong (identity's public surface there is the OIDC and sign-in paths only); clients read the
+  documents through the BFF, which relays them (not built yet).
+- Code: `LegalController`, `LegalDocumentService`, `LegalDocumentRepository`, `LegalVersionsMapper`, `LegalMapper`,
+  `LegalConfig`, model `LegalDocuments.kt`, dto `LegalDtos.kt`; tests `LegalDocumentsTest` (every document and language
+  equals docs/legal, negotiation, 404s, ETag and 304, the version a sign-up records is the version served, every text in
+  docs/legal is listed), `LegalVersionsMapperTest`, `LegalEffectiveDateTest`.
 
 ## Signing keys (D08)
 
@@ -955,7 +982,7 @@ client id: either missing makes every Google path 404 and hides the button.
   typing another address only signs in to that other account and drops the waiting link, while a read-only field would
   leave a person who came here by mistake no way to use another account on this page.
 - **New account**: e-mail = the Google address at creation, counted verified; no password (`password_hash = "!"`); consent
-  `terms` recorded with `TERMS_VERSION`; `user.registered` and `user.verified` with `method: google`. The person may set a
+  `terms` recorded at the version in force (docs/legal/versions.yaml); `user.registered` and `user.verified` with `method: google`. The person may set a
   password later through the password reset (the address is theirs).
 - **Address changes at Google**: our address is not changed and the link stays on `sub`; the account's own address changes only
   through our own flow. A later sign-in where Google says `email_verified=false` is refused (`google_unverified`), even for a linked
@@ -973,7 +1000,7 @@ client id: either missing makes every Google path 404 and hides the button.
 - **Events and admin**: `user.registered`, `user.verified`, `user.login_failed` carry `method` (`password`|`google`), never an
   address or `sub`. The admin API shows `signInMethods`; staff never see Google's `sub`. Logs carry OAuth error codes only.
 - **Config**: `GOOGLE_ISSUER` (default `https://accounts.google.com`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (must be set
-  when the flag is on and the issuer is https, else the start fails), `IDENTITY_FLAGS_ENABLED`, `TERMS_VERSION`;
+  when the flag is on and the issuer is https, else the start fails), `IDENTITY_FLAGS_ENABLED`;
   `taxfiller.identity.google.*` (pending-minutes 10, link-ticket-minutes 10, connect-timeout 5s, read-timeout 10s, terms-url,
   privacy-url).
 - **Tests**: `FakeOidcProvider` (in-process discovery, JWKS and token endpoint that checks PKCE and client auth),

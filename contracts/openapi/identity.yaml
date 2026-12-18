@@ -78,6 +78,8 @@ tags:
     description: Workspaces (AC03) - the accountant's own workspace and the firms they work in (bearer token)
   - name: taxpayer
     description: Taxpayers (AC01) - someone a return is filed for, separate from the login (bearer token)
+  - name: legal
+    description: The legal documents in force as versioned Markdown (V05; public, no token)
   - name: internal
     description: For other services only (client-credentials token with a named scope); never routed by the gateway
   - name: oidc
@@ -653,6 +655,75 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/legal:
+    get:
+      tags: [legal]
+      operationId: listLegalDocuments
+      summary: The legal documents in force (V05, public)
+      description: |
+        Every legal document identity serves, in the order of docs/legal/versions.yaml (the one place a version is
+        written), with the version in force, the date it is in force from (null while a draft) and its languages. No token.
+        `Cache-Control: public, max-age=300, must-revalidate`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'public: lists the legal documents in force and their versions; no account data'
+      responses:
+        '200':
+          description: The documents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalIndex' }
+  /v1/legal/{document}:
+    get:
+      tags: [legal]
+      operationId: getLegalDocument
+      summary: One legal document in force, as Markdown (V05, public)
+      description: |
+        The Markdown of the document in force, packaged at build time from docs/legal (`<file>.<lang>.md`). The language
+        is `lang` when given; else the best supported match of `Accept-Language`; else `bg`. The body is Markdown, not a
+        JSON envelope: the version and date travel in headers. `Legal-Version` is the version a consent to the matching
+        purpose records (`terms`, `privacy`; GET /v1/users/me/consents `currentVersion`), so a client accepts exactly what
+        it showed. The ETag is `"<document>-<lang>-<version>"`; a matching `If-None-Match` answers 304. Unknown document
+        404 `legal_document_not_found`; an unsupported `lang` 404 `legal_language_not_found` (an unmatched
+        `Accept-Language` falls back to `bg` instead). No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'public: the text of a legal document in force, the same for everyone; no account data'
+      parameters:
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, enum: [terms, privacy, cookies, accountant-terms, data-processing-addendum] }
+        - name: lang
+          in: query
+          required: false
+          description: Language of the text (case-insensitive); wins over `Accept-Language`
+          schema: { type: string, enum: [bg, en] }
+        - name: Accept-Language
+          in: header
+          required: false
+          schema: { type: string }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: The Markdown of the document in force
+          headers:
+            ETag: { schema: { type: string }, description: '`"<document>-<lang>-<version>"`' }
+            Legal-Version: { schema: { type: string }, description: The version served; the one a consent records }
+            Legal-Effective-Date:
+              schema: { type: string, format: date }
+              description: Date the version is in force from; absent while the text is a draft
+            Content-Language: { schema: { type: string, enum: [bg, en] } }
+            Cache-Control: { schema: { type: string }, description: '`max-age=300, must-revalidate, public`' }
+            Vary: { schema: { type: string }, description: '`Accept-Language`' }
+          content:
+            text/markdown:
+              schema: { type: string }
+        '304': { description: Not modified (the `If-None-Match` ETag is the current one) }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/users/me/mfa:
     get:
       tags: [mfa]
@@ -3556,6 +3627,27 @@ components:
           type: array
           description: Newest first
           items: { $ref: '#/components/schemas/ConsentHistoryEntry' }
+    LegalIndex:
+      type: object
+      required: [defaultLanguage, documents]
+      properties:
+        defaultLanguage: { type: string, description: 'Language served without `lang` or a matching `Accept-Language`' }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/LegalDocumentInfo' }
+    LegalDocumentInfo:
+      type: object
+      required: [document, version, languages]
+      properties:
+        document: { type: string, description: 'Key in the path of GET /v1/legal/{document}' }
+        version: { type: string, description: The version in force; the one a consent records }
+        effective:
+          type: [string, 'null']
+          format: date
+          description: Date the version is in force from; null while the text is a draft
+        languages:
+          type: array
+          items: { type: string }
     AccountExport:
       type: object
       required: [account, consents, sessions, mfa]

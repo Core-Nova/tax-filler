@@ -19,3 +19,13 @@ dependencies {
 
     testImplementation("org.springframework.security:spring-security-test")
 }
+
+// V05: the legal documents (docs/legal) are packaged at build time under `legal/` on the classpath, with versions.yaml,
+// the one place their versions are written. identity serves them at GET /v1/legal/{document} and records the same
+// version with each consent; LegalConfig refuses to start when a listed document or language is missing.
+tasks.processResources {
+    from(rootProject.layout.projectDirectory.dir("docs/legal")) {
+        include("versions.yaml", "*.bg.md", "*.en.md")
+        into("legal")
+    }
+}

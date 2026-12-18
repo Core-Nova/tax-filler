@@ -319,6 +319,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The legal documents in force (V05, public)
+         * @description Every legal document identity serves, in the order of docs/legal/versions.yaml (the one place a version is
+         *     written), with the version in force, the date it is in force from (null while a draft) and its languages. No token.
+         *     `Cache-Control: public, max-age=300, must-revalidate`.
+         */
+        get: operations["listLegalDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/legal/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One legal document in force, as Markdown (V05, public)
+         * @description The Markdown of the document in force, packaged at build time from docs/legal (`<file>.<lang>.md`). The language
+         *     is `lang` when given; else the best supported match of `Accept-Language`; else `bg`. The body is Markdown, not a
+         *     JSON envelope: the version and date travel in headers. `Legal-Version` is the version a consent to the matching
+         *     purpose records (`terms`, `privacy`; GET /v1/users/me/consents `currentVersion`), so a client accepts exactly what
+         *     it showed. The ETag is `"<document>-<lang>-<version>"`; a matching `If-None-Match` answers 304. Unknown document
+         *     404 `legal_document_not_found`; an unsupported `lang` 404 `legal_language_not_found` (an unmatched
+         *     `Accept-Language` falls back to `bg` instead). No token.
+         */
+        get: operations["getLegalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/mfa": {
         parameters: {
             query?: never;
@@ -2508,6 +2556,23 @@ export interface components {
             /** @description Newest first */
             history: components["schemas"]["ConsentHistoryEntry"][];
         };
+        LegalIndex: {
+            /** @description Language served without `lang` or a matching `Accept-Language` */
+            defaultLanguage: string;
+            documents: components["schemas"]["LegalDocumentInfo"][];
+        };
+        LegalDocumentInfo: {
+            /** @description Key in the path of GET /v1/legal/{document} */
+            document: string;
+            /** @description The version in force; the one a consent records */
+            version: string;
+            /**
+             * Format: date
+             * @description Date the version is in force from; null while the text is a draft
+             */
+            effective?: string | null;
+            languages: string[];
+        };
         AccountExport: {
             account: {
                 /** Format: uuid */
@@ -3822,6 +3887,73 @@ export interface operations {
                 };
             };
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listLegalDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalIndex"];
+                };
+            };
+        };
+    };
+    getLegalDocument: {
+        parameters: {
+            query?: {
+                /** @description Language of the text (case-insensitive); wins over `Accept-Language` */
+                lang?: "bg" | "en";
+            };
+            header?: {
+                "Accept-Language"?: string;
+                "If-None-Match"?: string;
+            };
+            path: {
+                document: "terms" | "privacy" | "cookies" | "accountant-terms" | "data-processing-addendum";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Markdown of the document in force */
+            200: {
+                headers: {
+                    /** @description `"<document>-<lang>-<version>"` */
+                    ETag?: string;
+                    /** @description The version served; the one a consent records */
+                    "Legal-Version"?: string;
+                    /** @description Date the version is in force from; absent while the text is a draft */
+                    "Legal-Effective-Date"?: string;
+                    "Content-Language"?: "bg" | "en";
+                    /** @description `max-age=300, must-revalidate, public` */
+                    "Cache-Control"?: string;
+                    /** @description `Accept-Language` */
+                    Vary?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            /** @description Not modified (the `If-None-Match` ETag is the current one) */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
         };
     };
     getMfaStatus: {

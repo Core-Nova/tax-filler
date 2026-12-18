@@ -122,16 +122,17 @@ taxfiller:
       interval-ms: 2000
     dev-seed:
       file: ${DEV_ADMINS_FILE:dev-admins.env}
-    # D15: consent purposes with the version of the document in force (docs/legal). A sign-up (password or Google) records
-    # the required ones; a newer version here makes GET /v1/users/me/consents answer requiresAcceptance for older ones.
+    # D15: consent purposes, each naming the legal document whose version is in force. V05: the version comes from
+    # docs/legal/versions.yaml (packaged into the jar), the one GET /v1/legal/{document} serves. A sign-up (password or
+    # Google) records the required ones; a newer version there makes GET /v1/users/me/consents answer requiresAcceptance.
     consents:
       purposes:
         terms:
-          version: ${TERMS_VERSION:draft}
+          document: terms
           required: true
           withdrawable: false
         privacy:
-          version: ${PRIVACY_VERSION:draft}
+          document: privacy
           required: true
           withdrawable: false
     # GS04, ADR 0002: sign in with Google (behind the flag identity.google_sign_in). Without GOOGLE_CLIENT_ID the Google

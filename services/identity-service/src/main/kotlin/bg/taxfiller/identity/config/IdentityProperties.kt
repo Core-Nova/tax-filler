@@ -33,21 +33,24 @@ data class IdentityProperties(
     val consents: Consents = Consents(),
 ) {
     /**
-     * Consent purposes (D15), keyed by purpose (`terms`, `privacy`): the version of the document in force, whether the
-     * service needs it and whether it can be withdrawn without deleting the account. A sign-up records every required
+     * Consent purposes (D15), keyed by purpose (`terms`, `privacy`): the legal [Purpose.document] whose version is in
+     * force (V05: the version comes from docs/legal/versions.yaml, the same one GET /v1/legal/{document} serves), whether
+     * the service needs it and whether it can be withdrawn without deleting the account. A sign-up records every required
      * purpose at its version; an account whose newest decision on a required purpose is not the current version is told
      * so (`requiresAcceptance`). Only the purposes the legal documents define belong here (docs/legal).
      */
     data class Consents(
         val purposes: Map<String, Purpose> =
             mapOf(
-                "terms" to Purpose(),
-                "privacy" to Purpose(),
+                "terms" to Purpose(document = "terms"),
+                "privacy" to Purpose(document = "privacy"),
             ),
     )
 
+    /** A purpose names either a legal [document] (its version is read from there) or, without one, its own [version]. */
     data class Purpose(
-        val version: String = "draft",
+        val document: String? = null,
+        val version: String? = null,
         val required: Boolean = true,
         val withdrawable: Boolean = false,
     )
