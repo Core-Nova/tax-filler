@@ -13,6 +13,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
 - [Test inventory](engineering/test-inventory.md): generated count of tests per project, language and level (TP01)
 - [Testing pyramid](engineering/testing-pyramid.md): levels, target shares and minimums per project type, today's gaps (TP02)
+- [Translating the app](engineering/translations.md): export the bg and en text as XLIFF or CSV, edit it outside the code, import it back with checks (`pnpm i18n:export`, `pnpm i18n:import`) (OP13)
 - [Service configuration schema](engineering/configuration.md): every service's environment variables, checked against application.yml and the deployment (F02)
 - [Tracing](engineering/tracing.md): OpenTelemetry traces of the services and the BFF, off unless an OTLP endpoint is set; local collector and Jaeger (compose profile `tracing`); what a span may carry (C20)
 - [Coding excellence](engineering/coding-excellence.md): shared rules, rules per service type and per language, each marked in force or planned (CE01)

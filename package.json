@@ -107,6 +107,8 @@
     "legal:cookies": "node scripts/legal-cookies.mjs",
     "legal:check": "node --test scripts/legal-cookies.test.mjs && node scripts/legal-cookies.mjs --check",
     "docs:api": "node --test scripts/api-docs.test.mjs && node scripts/api-docs.mjs",
+    "i18n:export": "node scripts/i18n-exchange.mjs export",
+    "i18n:import": "node scripts/i18n-exchange.mjs import",
     "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs",
     "test:quality": "node --test scripts/test-quality.test.mjs && node scripts/test-quality.mjs",
     "test:inventory": "node --test scripts/test-inventory.test.mjs && node scripts/test-inventory.mjs"

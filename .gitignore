@@ -85,3 +85,6 @@ packages/e2e/rollout-results/
 # Stryker (client money formatting, TP06): local output
 /apps/client/.stryker-tmp/
 /apps/client/reports/
+
+# translation exchange files (pnpm i18n:export)
+/.i18n-exchange/

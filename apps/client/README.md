@@ -45,7 +45,7 @@ Platform-specific code stays in the adapter layer (`src/platform/`, planned in M
   routing and stage helpers), `guide` (Mara the illustrated guide), `flags` (`useFlag`: values from the BFF at `/api/v1/flags`,
   static defaults while loading or offline; see [flags/README.md](../../flags/README.md)).
 - `src/components/` shared UI (answer tile, buttons, fields); `src/theme/tokens.ts` design tokens;
-  `src/i18n/messages.ts` bg and en text.
+  `src/i18n/messages.ts` bg and en text (translators work from exported XLIFF or CSV files, not the code: [translations](../../docs/engineering/translations.md)).
 - Older folders `src/interview`, `src/documents` move into `features/` as they are touched.
 
 ## Tests
