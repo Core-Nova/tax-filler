@@ -81,3 +81,7 @@ packages/e2e/rollout-results/
 
 # review reports written by /review (RA04): local only
 /docs/reviews/
+
+# Stryker (client money formatting, TP06): local output
+/apps/client/.stryker-tmp/
+/apps/client/reports/

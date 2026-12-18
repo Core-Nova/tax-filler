@@ -17,7 +17,8 @@
     "assets:generate": "node scripts/generate-assets.mjs",
     "release:check": "node scripts/check-release.mjs",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs --ignore-known",
-    "depcruise:baseline": "depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json"
+    "depcruise:baseline": "depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
+    "test:mutation": "stryker run"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -56,6 +57,8 @@
     "urql": "5.0.4"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@taxfiller/api-types": "workspace:*",
     "@taxfiller/test-data": "workspace:*",
     "@testing-library/dom": "^10.4.0",
