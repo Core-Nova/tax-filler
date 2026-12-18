@@ -12,6 +12,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [CLAUDE.md](../CLAUDE.md): working rules for agents and the scheduled routine
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
 - [Service configuration schema](engineering/configuration.md): every service's environment variables, checked against application.yml and the deployment (F02)
+- [Tracing](engineering/tracing.md): OpenTelemetry traces of the services and the BFF, off unless an OTLP endpoint is set; local collector and Jaeger (compose profile `tracing`); what a span may carry (C20)
 - [Adding a country](engineering/adding-a-country.md): adapter module, pack, services' configuration, scanner worker, flag (CY22)
 - [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form

@@ -29,6 +29,10 @@ dependencies {
     "implementation"("org.springframework.boot:spring-boot-starter-validation")
     "implementation"("com.fasterxml.jackson.module:jackson-module-kotlin")
     "implementation"("org.jetbrains.kotlin:kotlin-reflect")
+    // C20: traces through Micrometer Tracing and OpenTelemetry, exported over OTLP. Off unless an endpoint is set
+    // (bg.taxfiller.web.tracing.TracingEnvironment, docs/engineering/tracing.md); versions from the Spring Boot BOM.
+    "implementation"("io.micrometer:micrometer-tracing-bridge-otel")
+    "implementation"("io.opentelemetry:opentelemetry-exporter-otlp")
     "testImplementation"("org.springframework.boot:spring-boot-starter-test")
     "testImplementation"(testFixtures(project(":libs:security")))
     "testImplementation"(project(":libs:testing"))

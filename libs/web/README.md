@@ -8,6 +8,12 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
 - Build and test: `.\gradlew.bat :libs:web:build`
 - Source: `src/main/kotlin/bg/taxfiller/web`
 - Depends on [libs/security](../security/README.md); no configuration of its own.
+- Tracing (C20, `tracing/`): `TracingEnvironment` turns Micrometer Tracing on only when an OTLP endpoint is set
+  (`OTEL_EXPORTER_OTLP_ENDPOINT` or Spring's `management.otlp.tracing.endpoint`), `RedactingSpanExporter` (wrapped
+  around every `SpanExporter` bean) strips query strings, private attributes and exception messages; the log pattern
+  in `taxfiller-logback.xml` carries `[traceId,spanId]`. The tracing dependencies come from the `taxfiller.spring-service`
+  convention plugin. Rules: [docs/engineering/tracing.md](../../docs/engineering/tracing.md). Tests: `TracingTest`,
+  `TracingContextTest`.
 - Authorization (PV06, `authz/`): `RequiresInterceptor` enforces `@Requires` on controller methods with the service's
   `PolicyDecider` bean (each service wires `CataloguePolicyDecider` in its config; without it an annotated endpoint fails
   closed with 500) through `PermissionGuard` (also used directly by service code). The caller comes from a

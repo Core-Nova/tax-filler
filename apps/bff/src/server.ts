@@ -80,8 +80,18 @@ import { RedisRefreshLock, SingleFlightSessionRefresher } from './sessionRefresh
 import { configureDownstream } from './clients/downstream.js';
 import { downstreamSettings } from './clients/downstreamConfig.js';
 import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
+import {
+  NO_TELEMETRY,
+  configureTelemetry,
+  startTelemetry,
+  telemetrySettings,
+} from './telemetry.js';
 
 const config = loadConfig();
+// C20: OpenTelemetry traces only when OTEL_EXPORTER_OTLP_ENDPOINT (or ..._TRACES_ENDPOINT) is set
+const tracingSettings = telemetrySettings(process.env);
+const tracing = tracingSettings ? startTelemetry(tracingSettings) : NO_TELEMETRY;
+configureTelemetry(tracing);
 configureDownstream(downstreamSettings(config, (entry) => console.warn(JSON.stringify(entry))));
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
 const flags = await buildClientFlagService(config, (message) => console.warn(message));
@@ -309,6 +319,7 @@ const app = await buildApp({
 const close = async () => {
   await app.close();
   await bus?.close();
+  await tracing.shutdown().catch(() => undefined);
   redis.disconnect();
   process.exit(0);
 };

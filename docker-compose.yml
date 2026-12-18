@@ -180,6 +180,30 @@ services:
       start_period: 120s
       retries: 30
 
+  # Traces (C20): an OpenTelemetry Collector and a Jaeger all-in-one to look at them. Optional and never started by
+  # `pnpm infra:up`; start them with
+  #   docker compose --profile tracing up -d otel-collector jaeger      (inside the VM)
+  # then run the services with OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 (Kotlin services, BFF) and open the
+  # Jaeger UI on http://localhost:16686. Without that variable nothing is traced. Details: docs/engineering/tracing.md.
+  otel-collector:
+    profiles: ['tracing']
+    image: otel/opentelemetry-collector:0.166.0 # released 2026-11-25; pinned, at least two weeks old
+    command: ['--config=/etc/otelcol/config.yaml']
+    depends_on:
+      - jaeger
+    ports:
+      - '${OTEL_GRPC_PORT:-4317}:4317'
+      - '${OTEL_HTTP_PORT:-4318}:4318'
+    volumes:
+      - ./infra/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+
+  # Jaeger v2 all-in-one: in-memory storage (traces are gone when it stops), OTLP from the collector only.
+  jaeger:
+    profiles: ['tracing']
+    image: jaegertracing/jaeger:2.23.0 # released 2026-11-05; pinned, at least two weeks old
+    ports:
+      - '${JAEGER_UI_PORT:-16686}:16686'
+
   mailpit:
     image: axllent/mailpit:latest
     ports:

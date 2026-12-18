@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import cookie from '@fastify/cookie';
-import { runWithTrace, traceOf } from './traceContext.js';
+import { incomingTraceparent, runWithTrace, traceOf } from './traceContext.js';
+import { endRequestSpan, startRequestSpan } from './telemetry.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
@@ -231,9 +232,16 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     path: '/',
   };
 
-  // every downstream call made while serving this request carries its trace headers and request id
+  // every downstream call made while serving this request carries its trace headers and request id; with tracing on
+  // (C20, src/telemetry.ts) the request's span is the parent of the calls' spans
   app.addHook('onRequest', (req, _reply, done) => {
-    runWithTrace(traceOf(req.headers, req.id), done);
+    const trace = traceOf(req.headers, req.id);
+    const traceparent = startRequestSpan(req, incomingTraceparent(req.headers));
+    runWithTrace(traceparent ? { ...trace, traceparent } : trace, done);
+  });
+  app.addHook('onResponse', (req, reply, done) => {
+    endRequestSpan(req, reply.statusCode);
+    done();
   });
 
   // In development the web app is served from another port, so the browser needs explicit

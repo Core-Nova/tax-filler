@@ -31,16 +31,24 @@ function hex(random: Random, bytes: number): string {
   return random(bytes).toString('hex');
 }
 
+/** The caller's `traceparent` when it is valid (version 00, non-zero ids, lower-case hex), else undefined. */
+export function incomingTraceparent(
+  headers: Record<string, string | string[] | undefined>,
+): string | undefined {
+  const raw = headers['traceparent'];
+  const incoming = typeof raw === 'string' ? raw.trim() : '';
+  const match = TRACEPARENT.exec(incoming);
+  return match && match[1] !== ZERO_TRACE && match[2] !== ZERO_SPAN ? incoming : undefined;
+}
+
 /** The trace of an incoming request: a valid `traceparent` is kept, anything else starts a new trace. */
 export function traceOf(
   headers: Record<string, string | string[] | undefined>,
   requestId: string,
   random: Random = randomBytes,
 ): RequestTrace {
-  const raw = headers['traceparent'];
-  const incoming = typeof raw === 'string' ? raw.trim() : '';
-  const match = TRACEPARENT.exec(incoming);
-  if (match && match[1] !== ZERO_TRACE && match[2] !== ZERO_SPAN) {
+  const incoming = incomingTraceparent(headers);
+  if (incoming) {
     const state = headers['tracestate'];
     const tracestate =
       typeof state === 'string' && state.length > 0 && state.length <= MAX_TRACESTATE
@@ -51,15 +59,21 @@ export function traceOf(
   return { requestId, traceparent: `00-${hex(random, 16)}-${hex(random, 8)}-01` };
 }
 
-/** Headers for one downstream attempt: same trace id and flags, a fresh span id, tracestate and request id as received. */
+/**
+ * Headers for one downstream attempt: same trace id and flags, a fresh span id, tracestate and request id as received.
+ * With tracing on (C20) the attempt's client span gives `spanTraceparent`, so the id the service sees as its parent is
+ * the span the BFF exports.
+ */
 export function outgoingHeaders(
   trace: RequestTrace | undefined,
   random: Random = randomBytes,
+  spanTraceparent?: string,
 ): Record<string, string> {
   if (!trace) return {};
   const match = TRACEPARENT.exec(trace.traceparent);
   const headers: Record<string, string> = { 'x-request-id': trace.requestId };
-  if (match) headers['traceparent'] = `00-${match[1]}-${hex(random, 8)}-${match[3]}`;
+  if (spanTraceparent) headers['traceparent'] = spanTraceparent;
+  else if (match) headers['traceparent'] = `00-${match[1]}-${hex(random, 8)}-${match[3]}`;
   if (trace.tracestate) headers['tracestate'] = trace.tracestate;
   return headers;
 }

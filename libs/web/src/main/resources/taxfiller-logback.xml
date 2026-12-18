@@ -4,7 +4,7 @@
   <conversionRule conversionWord="rmsg" converterClass="bg.taxfiller.web.RedactingMessageConverter"/>
   <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
     <encoder>
-      <pattern>%d{ISO8601} %-5level [%X{requestId:-}] [%X{actor:-}] %logger{30} - %rmsg%n%ex{short}</pattern>
+      <pattern>%d{ISO8601} %-5level [%X{requestId:-}] [%X{traceId:-},%X{spanId:-}] [%X{actor:-}] %logger{30} - %rmsg%n%ex{short}</pattern>
     </encoder>
   </appender>
   <root level="INFO">

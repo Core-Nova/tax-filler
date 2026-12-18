@@ -6,6 +6,7 @@ import {
 } from '../upstreamErrors.js';
 import { RetryBudget } from './retryBudget.js';
 import { currentTrace, outgoingHeaders } from '../traceContext.js';
+import { telemetry } from '../telemetry.js';
 
 /** Limits of one downstream call. `totalTimeoutMs` is the deadline of the whole call, retries included. */
 export interface DownstreamPolicy {
@@ -212,20 +213,38 @@ export class DownstreamCaller {
     const total = AbortSignal.timeout(Math.max(1, remainingMs));
     const connect = new AbortController();
     const timer = setTimeout(() => connect.abort(), Math.min(policy.connectTimeoutMs, remainingMs));
-    const headers = { ...outgoingHeaders(currentTrace()), ...init.headers };
+    const trace = currentTrace();
+    // C20: one client span per attempt when tracing is on; its id is the parent the service sees
+    const span = telemetry().clientSpan(
+      name,
+      (init.method ?? 'GET').toUpperCase(),
+      target,
+      trace?.traceparent,
+    );
+    const headers = { ...outgoingHeaders(trace, undefined, span?.traceparent), ...init.headers };
+    const result = await this.attempt(name, target, { ...init, headers }, total, connect.signal);
+    clearTimeout(timer);
+    span?.end(result.response ? { status: result.response.status } : { error: result.error?.name });
+    return result;
+  }
+
+  private async attempt(
+    name: string,
+    target: URL,
+    init: DownstreamInit,
+    total: AbortSignal,
+    connect: AbortSignal,
+  ): Promise<Attempt> {
     try {
       const response = await this.fetchFn(target, {
         ...init,
-        headers,
-        signal: AbortSignal.any([total, connect.signal]),
+        signal: AbortSignal.any([total, connect]),
       });
       return { response };
     } catch {
-      if (connect.signal.aborted) return { error: new DownstreamTimeoutError(name, 'connect') };
+      if (connect.aborted) return { error: new DownstreamTimeoutError(name, 'connect') };
       if (total.aborted) return { error: new DownstreamTimeoutError(name, 'total') };
       return { error: new DownstreamNetworkError(name) };
-    } finally {
-      clearTimeout(timer);
     }
   }
 }
