@@ -1,8 +1,10 @@
 package bg.taxfiller.insights.repository
 
 import bg.taxfiller.insights.model.AmlLine
+import bg.taxfiller.insights.model.CapacityHours
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRow
+import bg.taxfiller.insights.model.HoursBilledLine
 import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
@@ -29,6 +31,9 @@ interface ReportRepository {
 
     /** Open jobs (not filed or invoiced) of the firm with their preparer, due date, budget and hours spent. */
     fun openJobs(query: ReportQuery): List<PlannedJob>
+
+    /** The weekly hours the firm set (AF36): its default and the members' own. */
+    fun capacityHours(firmId: UUID): CapacityHours
 
     /** The firm's active members (identity's events). */
     fun activeMembers(firmId: UUID): List<String>
@@ -62,6 +67,9 @@ interface ReportRepository {
     fun revenueInvoices(query: ReportQuery): List<RevenueInvoice>
 
     fun aml(query: ReportQuery): List<AmlLine>
+
+    /** AF36: per client group, minutes logged in the period, billable minutes, and billable minutes on invoiced jobs. */
+    fun hoursBilled(query: ReportQuery): List<HoursBilledLine>
 
     /** Open jobs due from [from] (null: no lower bound) to [to] (null: no upper bound), the preparer's own when filtered. */
     fun jobsDue(

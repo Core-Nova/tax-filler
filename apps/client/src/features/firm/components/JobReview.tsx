@@ -134,7 +134,9 @@ export function CommentsCard({
   notice,
   onSend,
   onRetry,
+  internal = false,
 }: {
+  internal?: boolean;
   load: Load<unknown>;
   items: FirmComment[];
   people: MemberName[];
@@ -150,10 +152,18 @@ export function CommentsCard({
   const [picking, setPicking] = useState(false);
   return (
     <Card>
-      <View style={{ gap: space.sm }} testID="comments">
+      <View style={{ gap: space.sm }} testID={internal ? 'internal-notes' : 'comments'}>
         <Text variant="answer" accessibilityRole="header" aria-level={2}>
-          {copyOf('firm.review.comments')}
+          {copyOf(internal ? 'firm.inbox.notes.title' : 'firm.review.comments')}
         </Text>
+        {internal ? (
+          <View
+            style={{ borderLeftWidth: 4, borderLeftColor: colors.warning, paddingLeft: space.sm }}
+            testID="internal-notes-banner"
+          >
+            <Text variant="label">{copyOf('firm.inbox.notes.internal')}</Text>
+          </View>
+        ) : null}
         {load.status === 'error' ? <PartialNote name="comments" onRetry={onRetry} /> : null}
         {load.status === 'ready' && items.length === 0 ? (
           <Text color={colors.textSecondary}>{copyOf('firm.review.commentsEmpty')}</Text>
@@ -163,7 +173,7 @@ export function CommentsCard({
         ))}
         <Field
           testID="comment-input"
-          label={copyOf('firm.review.commentLabel')}
+          label={copyOf(internal ? 'firm.inbox.notes.label' : 'firm.review.commentLabel')}
           value={text}
           onChangeText={setText}
           multiline
@@ -192,7 +202,7 @@ export function CommentsCard({
         />
         <PrimaryButton
           testID="comment-send"
-          label={copyOf('firm.review.commentSend')}
+          label={copyOf(internal ? 'firm.inbox.notes.send' : 'firm.review.commentSend')}
           loading={busy}
           disabled={text.trim() === ''}
           onPress={() =>

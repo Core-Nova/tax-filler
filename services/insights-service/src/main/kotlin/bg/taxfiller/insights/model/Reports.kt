@@ -4,6 +4,7 @@ import bg.taxfiller.common.Money
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,23 +34,43 @@ enum class ReportName(
     RESPONSE_TIMES("response-times"),
     SATISFACTION_BY_MEMBER("satisfaction-by-member"),
     SATISFACTION_BY_CLIENT("satisfaction-by-client"),
+    HOURS_BILLED("hours-billed"),
+    REVENUE_BY_CLIENT("revenue-by-client"),
+    PROFITABILITY("profitability"),
     ;
 
     /** The reports whose rows name members: a role without `firm.manage` reads only its own rows (AF26). */
     val byMember: Boolean get() = this in MEMBER_REPORTS
 
     /** The feature flag a report sits behind (404 while it is off for the firm), or null. */
-    val flag: String? get() = if (this in FEEDBACK_REPORTS) FeatureFlags.FEEDBACK else null
+    val flag: String?
+        get() =
+            when (this) {
+                in FEEDBACK_REPORTS -> FeatureFlags.FEEDBACK
+                in FIRM_REPORTS -> FeatureFlags.REPORTS
+                else -> null
+            }
 
     /** The reports with amounts, which read invoice totals from billing-service. */
-    val hasAmounts: Boolean get() = this == AGING || this == REVENUE
+    val hasAmounts: Boolean get() = this in AMOUNT_REPORTS
 
     companion object {
         fun of(key: String): ReportName? = entries.firstOrNull { it.key == key }
 
         private val FEEDBACK_REPORTS = setOf(SATISFACTION_BY_MEMBER, SATISFACTION_BY_CLIENT)
+        private val FIRM_REPORTS = setOf(HOURS_BILLED, REVENUE_BY_CLIENT, PROFITABILITY)
+        private val AMOUNT_REPORTS = setOf(AGING, REVENUE, REVENUE_BY_CLIENT, PROFITABILITY)
         private val MEMBER_REPORTS =
-            setOf(WORKLOAD, UTILISATION, DEADLINES, OVERDUE_WORK, RESPONSE_TIMES, SATISFACTION_BY_MEMBER, SATISFACTION_BY_CLIENT)
+            setOf(
+                WORKLOAD,
+                UTILISATION,
+                DEADLINES,
+                OVERDUE_WORK,
+                RESPONSE_TIMES,
+                SATISFACTION_BY_MEMBER,
+                SATISFACTION_BY_CLIENT,
+                HOURS_BILLED,
+            )
     }
 }
 
@@ -69,6 +90,32 @@ data class ReportQuery(
     /** The firm's time zone: the days of "today", of the period and of when something happened. */
     val zone: ZoneId = ZoneOffset.UTC,
 )
+
+/** How a CSV export is laid out: the field separator and whether a decimal number is written with a comma (Bulgarian Excel) or a point. */
+data class CsvFormat(
+    val delimiter: Char,
+    val decimalComma: Boolean,
+)
+
+/**
+ * The weekly working hours the firm set (AF36): [default] for members without their own hours (null: none set, the
+ * configured hours per day apply) and [members] by account id. A day is a fifth of a week.
+ */
+data class CapacityHours(
+    val default: BigDecimal?,
+    val members: Map<String, BigDecimal>,
+) {
+    /** The working hours of one day of [member]: a fifth of their own weekly hours, else of the default, else [fallback]. */
+    fun perDay(
+        member: String,
+        fallback: BigDecimal,
+    ): BigDecimal = (members[member] ?: default)?.divide(WORKING_DAYS, SCALE, RoundingMode.HALF_UP) ?: fallback
+
+    private companion object {
+        val WORKING_DAYS: BigDecimal = BigDecimal.valueOf(5)
+        const val SCALE = 4
+    }
+}
 
 /** One report: rows of the report's own shape (below) and sums over them (amounts keyed `amount.<currency>`). */
 data class Report(
@@ -136,6 +183,33 @@ data class RevenueLine(
     val invoicesPaid: Int,
     val paid: Money,
     val unpaid: Money,
+)
+
+/** AF36: hours of the period per client group: everything logged, the billable part, and the billable part on invoiced jobs. */
+data class HoursBilledLine(
+    val clientId: UUID,
+    val loggedHours: BigDecimal,
+    val billableHours: BigDecimal,
+    val billedHours: BigDecimal,
+)
+
+/** AF36: one client group's period: billable, billed and unbilled (WIP) hours, the revenue issued in a currency and its rate per hour. */
+data class ProfitabilityLine(
+    val clientId: UUID,
+    val billableHours: BigDecimal,
+    val billedHours: BigDecimal,
+    val unbilledHours: BigDecimal,
+    val issued: Money?,
+    val ratePerHour: Money?,
+)
+
+/** AF36: revenue of the period in one currency for one client group. */
+data class RevenueGroupLine(
+    val clientId: UUID,
+    val invoicesIssued: Int,
+    val issued: Money,
+    val invoicesPaid: Int,
+    val paid: Money,
 )
 
 /** An open job with a due date: overdue (`daysLeft` below zero) or coming up in the next days. */
@@ -240,6 +314,7 @@ data class RevenueInvoice(
     val status: String,
     val issuedOn: LocalDate?,
     val paidOn: LocalDate?,
+    val clientId: UUID? = null,
 )
 
 data class MemberAbsence(

@@ -18,10 +18,12 @@ import { historyMessages } from './historyMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
+import { authorityMessages } from './authorityMessages';
 import { crmMessages } from './crmMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
 import { firmWorkMessages } from './firmWorkMessages';
+import { firmInboxMessages } from './firmInboxMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
@@ -280,9 +282,11 @@ export const messages = {
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
     ...templateLibraryMessages.bg,
+    ...firmInboxMessages.bg,
     ...jobRequestMessages.bg,
     ...firmFileMessages.bg,
     ...crmMessages.bg,
+    ...authorityMessages.bg,
     ...firmRecordsMessages.bg,
     ...portalMessages.bg,
     ...paymentMethodMessages.bg,
@@ -536,9 +540,11 @@ export const messages = {
     ...firmMessages.en,
     ...firmWorkMessages.en,
     ...templateLibraryMessages.en,
+    ...firmInboxMessages.en,
     ...jobRequestMessages.en,
     ...firmFileMessages.en,
     ...crmMessages.en,
+    ...authorityMessages.en,
     ...firmRecordsMessages.en,
     ...portalMessages.en,
     ...paymentMethodMessages.en,

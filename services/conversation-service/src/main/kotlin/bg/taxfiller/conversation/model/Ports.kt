@@ -34,6 +34,9 @@ fun interface FeatureFlags {
 
         /** Client feedback (AF43): ratings after a filed job or a firm reply; off, no request is made and its routes answer 404. */
         const val FEEDBACK = "firm.feedback"
+
+        /** The firm inbox tools (AF37): waiting on the client, first-reply SLA, assignment to members only; off, none of them exist. */
+        const val INBOX_TOOLS = "firm.inbox_tools"
     }
 }
 

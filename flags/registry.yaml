@@ -156,6 +156,18 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF33): "who may file for an entity" (/v1/entities/{id}/filing-authority) and the daily expiry
+  # sweep of powers of attorney and KEP certificates in practice-service (30 days, 7 days, expired: notice to the
+  # entity's lead and the holder). Off, the view answers 404 and the sweep skips the firm; the register itself stays
+  # behind firm.practice. Targeting key is the firm (token `ws`).
+  firm.authorities:
+    description: authorities register view (who may file for an entity) and the expiry alerts of powers of attorney and KEP certificates
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX07): work-service as a whole; off, every /v1 route of the service answers 404 and no job is made
   # from events. Targeting key is the firm (token `ws`).
   firm.work:
@@ -226,6 +238,30 @@ flags:
   # is the firm.
   firm.feedback:
     description: Client feedback - a one-tap rating after a filed job or a firm reply, and satisfaction in the firm reports
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF36): capacity, budgets and money reports. On for a firm: insights-service serves the hours-billed,
+  # revenue-by-client and profitability reports and the CSV export of any report (404 while off), work-service the weekly
+  # capacity settings and budget alerts. Targeting key is the firm.
+  firm.reports:
+    description: Firm capacity and money reports - hours billed, revenue and profitability per client, work in progress, CSV export, weekly capacity settings and budget alerts
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF37): the firm inbox tools. On for a firm: triage items can wait on the client, assignment is
+  # limited to active members, the firm sets a first-reply time and overdue items are flagged and listed, and the app
+  # shows the filters, snooze picker, internal notes and canned replies. Read by conversation-service
+  # (CONVERSATION_FLAGS_ENABLED); the BFF and the app only pass on what it answers (off: its settings route is 404 and
+  # the app shows the plain inbox). Targeting key is the firm.
+  firm.inbox_tools:
+    description: Firm inbox tools - waiting on the client, first-reply time and overdue list, members-only assignment, canned replies and internal notes in the inbox
     owner: firm
     type: boolean
     default: false

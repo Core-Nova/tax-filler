@@ -169,6 +169,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/entities/{id}/filing-authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may file for an entity
+         * @description AF33, flag `firm.authorities` (off: 404). Derived from the powers of attorney of the entity, never stored: a power
+         *     counts when it is registered (`active`, or `renewing` until it runs out), not past its expiry, covers the
+         *     authority (`scope`: `tax_authority` and `vat` are NRA, `social_security` is NSSI, `general` both) and lists the
+         *     `filing` capability. A power held by a member counts for that member (`via` `member_poa`) while they are an active
+         *     member; the firm's power counts for the members assigned to the client group (`firm_poa`). The member's firm role
+         *     is not known here: whoever consults the view still checks the caller's own permission. A restricted client is 404.
+         */
+        get: operations["getFilingAuthority"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/entities/{id}/history": {
         parameters: {
             query?: never;
@@ -1825,6 +1850,31 @@ export interface components {
                 [key: string]: number;
             };
         };
+        FilingAuthority: {
+            /** Format: uuid */
+            entityId: string;
+            /** @enum {string} */
+            authority: "nra" | "nssi";
+            /** Format: date */
+            asOf: string;
+            filers: {
+                /** @description The member's account id (token `sub`) */
+                memberId: string;
+                /** @enum {string} */
+                via: "member_poa" | "firm_poa";
+                /** Format: uuid */
+                poaId: string;
+                /** Format: date */
+                validTo?: string | null;
+            }[];
+            /** @description The firm's own valid power of attorney for the entity and authority */
+            firmPower?: {
+                /** Format: uuid */
+                poaId?: string;
+                /** Format: date */
+                validTo?: string | null;
+            } | null;
+        };
         /** @description A power of attorney */
         PoaData: {
             /** Format: uuid */
@@ -1847,6 +1897,19 @@ export interface components {
              * @description The scanned original in document-service
              */
             documentId?: string | null;
+            /**
+             * @description AF33: who holds the power: one member (with `holderId`) or the firm
+             * @default firm
+             * @enum {string}
+             */
+            holderKind: "member" | "firm";
+            /**
+             * Format: uuid
+             * @description AF33: the member's account id; an active member (400 `not_member`); only with `holderKind` member
+             */
+            holderId?: string | null;
+            /** @description AF33: what the power covers; none listed: it permits no filing */
+            capabilities?: ("filing" | "eservices" | "representation")[];
         };
         Poa: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["PoaData"];
@@ -1876,6 +1939,13 @@ export interface components {
             holderKind: "member" | "contact";
             /** @example Example Trust Services */
             provider?: string;
+            /**
+             * @description AF33: the issuer [verify the list]
+             * @enum {string}
+             */
+            issuer?: "b_trust" | "infonotary" | "evrotrust" | "stampit" | "other";
+            /** @description AF33: serial number or fingerprint (hex), never a key or a PIN */
+            serial?: string;
             /** Format: date */
             expiresOn: string;
         };
@@ -2477,6 +2547,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFilingAuthority: {
+        parameters: {
+            query?: {
+                /** @description The authority (default `nra`) */
+                authority?: "nra" | "nssi";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who may file today (a Sofia date) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingAuthority"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listEntityHistory: {

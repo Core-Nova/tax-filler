@@ -28,6 +28,8 @@ function pathOf(type: RecordType, op: RecordOperation): string {
       return `${base}/bulk`;
     case 'send':
       return `${base}/${encodeURIComponent(op.id)}/send`;
+    case 'command':
+      return `${base}/${encodeURIComponent(op.id)}/${encodeURIComponent(op.command)}`;
     case 'invite':
       return `${base}/${encodeURIComponent(op.id)}/invite`;
     case 'transition':
@@ -47,6 +49,7 @@ const METHODS: Record<RecordOperation['kind'], RecordCall['method']> = {
   transition: 'POST',
   send: 'POST',
   invite: 'POST',
+  command: 'POST',
   bulk: 'POST',
   edit: 'PATCH',
   delete: 'DELETE',
@@ -59,7 +62,10 @@ export function recordCall(
   headers: RecordHeaders,
 ): RecordCall {
   const forwarded: Record<string, string> = {};
-  if (headers.ifMatch && ['edit', 'transition', 'delete', 'send', 'invite'].includes(op.kind))
+  if (
+    headers.ifMatch &&
+    ['edit', 'transition', 'delete', 'send', 'invite', 'command'].includes(op.kind)
+  )
     forwarded['if-match'] = headers.ifMatch;
   if (headers.idempotencyKey && op.kind === 'create')
     forwarded['idempotency-key'] = headers.idempotencyKey;
@@ -167,6 +173,7 @@ export interface ListFilters {
   week?: string | undefined;
   member?: string | undefined;
   period?: string | undefined;
+  overdue?: string | undefined;
 }
 
 /**
@@ -188,6 +195,7 @@ export function listQuery(filters: ListFilters, memberId: string): string {
     'week',
     'member',
     'period',
+    'overdue',
     'q',
     'sort',
     'limit',

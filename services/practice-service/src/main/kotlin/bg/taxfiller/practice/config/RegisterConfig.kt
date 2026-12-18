@@ -7,6 +7,7 @@ import bg.taxfiller.practice.service.KepRules
 import bg.taxfiller.practice.service.PoaRules
 import bg.taxfiller.practice.service.RecordRules
 import bg.taxfiller.practice.service.RecordStore
+import bg.taxfiller.records.AccessProjection
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
@@ -19,7 +20,8 @@ class RegisterConfig {
         clients: ClientReferences,
         events: PracticeEventRecorder,
         clock: Clock,
-    ): RecordRules = PoaRules(clients, events, clock)
+        projection: AccessProjection,
+    ): RecordRules = PoaRules(clients, events, clock, projection)
 
     @Bean
     fun kepRules(

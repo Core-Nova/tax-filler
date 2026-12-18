@@ -74,6 +74,8 @@ export type RecordOperation =
   | { kind: 'history'; id: string; query: string }
   | { kind: 'bulk'; body: unknown }
   | { kind: 'send'; id: string; body: unknown }
+  /** A triage item's command (`POST /v1/triage-items/{id}/{command}`): assign, wait, snooze, done, file, priority, to-task. */
+  | { kind: 'command'; id: string; command: string; body: unknown }
   /** Mails a portal access's contact the invitation (again): `POST /v1/portal-access/{id}/invite`. */
   | { kind: 'invite'; id: string };
 

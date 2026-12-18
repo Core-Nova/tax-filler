@@ -133,3 +133,12 @@ tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `Portal
 `FlagOffTest` (also a signed callback with the flag off), `ServedContractTest`,
 `ArchitectureTest`. Against the local PostgreSQL `practice` database, each JVM in
 a throwaway schema; made-up names and random UUIDs only.
+
+## Authorities (AF33, flag `firm.authorities`, default off)
+
+Register fields added to `poa` (`holderKind` member or firm, `holderId` an active member: 400 `not_member`,
+`capabilities` of `filing`, `eservices`, `representation`) and `kep` (`issuer`, `serial`; never a key or PIN). With the
+flag on: `GET /v1/entities/{id}/filing-authority?authority=nra|nssi` (who may file; `FilingAuthorityService`) and the daily
+expiry sweep (`AuthoritySweepService`, 07:00 Europe/Sofia, `authority_alert`, `notify.requested` keys
+`practice.poa|kep.expiring_30|_7|_expired`, ids only). Rules and sources: [authorities skill](../../skills/tax-law/bg/authorities/SKILL.md).
+Tests: `AuthoritiesTest`, `AuthoritiesFlagOffTest`.

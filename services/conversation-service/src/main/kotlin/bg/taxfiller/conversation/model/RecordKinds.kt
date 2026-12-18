@@ -142,7 +142,11 @@ object TriageItemKind : RecordKind {
     const val SNOOZED = "snoozed"
     const val DONE = "done"
 
+    /** Waiting on the client (AF37, flag `firm.inbox_tools`): the ball is in the client's court; no first-reply clock runs. */
+    const val WAITING = "waiting"
+
     const val ASSIGN = "assign"
+    const val WAIT = "wait"
     const val SNOOZE = "snooze"
     const val CLOSE = "done"
     const val FILE = "file"
@@ -154,6 +158,9 @@ object TriageItemKind : RecordKind {
     /** The account of the member who was away when the system gave the item to their cover (AF05); server-owned. */
     const val COVERED_FOR = "coveredFor"
     const val SNOOZED_UNTIL = "snoozedUntil"
+
+    /** When a member first answered the item's thread (AF37); server-owned. */
+    const val FIRST_REPLY_AT = "firstReplyAt"
     const val RESOLUTION = "resolution"
     const val CLIENT_ID = "clientId"
     const val ENTITY_ID = "entityId"
@@ -174,17 +181,24 @@ object TriageItemKind : RecordKind {
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(NEW to Tone.WARNING, ASSIGNED to Tone.INFO, SNOOZED to Tone.NEUTRAL, DONE to Tone.SUCCESS),
+            mapOf(
+                NEW to Tone.WARNING,
+                ASSIGNED to Tone.INFO,
+                WAITING to Tone.NEUTRAL,
+                SNOOZED to Tone.NEUTRAL,
+                DONE to Tone.SUCCESS,
+            ),
             listOf(
                 Transition(
                     ASSIGN,
-                    setOf(NEW, ASSIGNED, SNOOZED, DONE),
+                    setOf(NEW, ASSIGNED, WAITING, SNOOZED, DONE),
                     ASSIGNED,
                     ConversationPermissions.TRIAGE_MANAGE,
                     listOf(ASSIGNEE_ID),
                 ),
-                Transition(SNOOZE, setOf(NEW, ASSIGNED), SNOOZED, ConversationPermissions.TRIAGE_MANAGE, listOf("until")),
-                Transition(CLOSE, setOf(NEW, ASSIGNED, SNOOZED), DONE, ConversationPermissions.TRIAGE_MANAGE, listOf(RESOLUTION)),
+                Transition(WAIT, setOf(NEW, ASSIGNED), WAITING, ConversationPermissions.TRIAGE_MANAGE),
+                Transition(SNOOZE, setOf(NEW, ASSIGNED, WAITING), SNOOZED, ConversationPermissions.TRIAGE_MANAGE, listOf("until")),
+                Transition(CLOSE, setOf(NEW, ASSIGNED, WAITING, SNOOZED), DONE, ConversationPermissions.TRIAGE_MANAGE, listOf(RESOLUTION)),
             ),
         )
 

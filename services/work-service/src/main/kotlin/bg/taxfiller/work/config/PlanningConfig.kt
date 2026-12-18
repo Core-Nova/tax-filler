@@ -7,14 +7,15 @@ import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.repository.AutomationStore
-import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.repository.PlanningReader
 import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.repository.TimesheetStore
 import bg.taxfiller.work.service.AutomationEngine
 import bg.taxfiller.work.service.AutomationPorts
 import bg.taxfiller.work.service.AutomationRules
+import bg.taxfiller.work.service.BudgetAlerts
 import bg.taxfiller.work.service.CapacityService
+import bg.taxfiller.work.service.CapacityStores
 import bg.taxfiller.work.service.ClientReferences
 import bg.taxfiller.work.service.DeadlineGenerator
 import bg.taxfiller.work.service.DeadlineGeneratorPorts
@@ -59,7 +60,8 @@ class PlanningConfig {
         store: RecordStore,
         planning: PlanningReader,
         clock: Clock,
-    ): JobTime = JobTime(store, planning, clock)
+        alerts: BudgetAlerts,
+    ): JobTime = JobTime(store, planning, clock, alerts)
 
     @Bean
     fun timeEntryPorts(
@@ -111,11 +113,11 @@ class PlanningConfig {
     @Bean
     fun capacityService(
         transactions: FirmTransactions,
-        calendar: MemberCalendar,
+        stores: CapacityStores,
         planning: PlanningReader,
         store: RecordStore,
         props: WorkProperties,
-    ): CapacityService = CapacityService(transactions, calendar, planning, store, props.capacity.hoursPerDay)
+    ): CapacityService = CapacityService(transactions, stores, planning, store, props.capacity.hoursPerDay)
 
     /** tax-engine's rule packs (`GET /v1/{country}/{year}/deadlines`); tests replace it with a fake. */
     @Bean

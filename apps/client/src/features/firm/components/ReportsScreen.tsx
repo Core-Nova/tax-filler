@@ -1,16 +1,41 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Text } from '../../../components/ui';
+import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../hooks/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import { useFirm } from '../hooks/FirmProvider';
 import { type ReportParams, defaultParams, useReport } from '../hooks/useReport';
+import { useReportExport } from '../hooks/useReportExport';
 import { canSeeSettings } from '../model/more';
 import { REPORTS, type ReportName } from '../model/reports';
 import { FirmFrame, LoadGate } from './FirmParts';
+import { CapacitySettings } from './CapacitySettings';
 import { ReportBody, ReportControls } from './ReportsView';
+
+function ExportButton({ name, params }: { name: ReportName; params: ReportParams }) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const { state, start } = useReportExport(name, params);
+  return (
+    <View style={{ gap: space.xs }}>
+      <SecondaryButton
+        testID="report-export"
+        label={copyOf('firm.reports.export')}
+        onPress={start}
+      />
+      {state === 'done' || state === 'failed' ? (
+        <Text
+          color={state === 'done' ? colors.textSecondary : colors.error}
+          accessibilityRole="alert"
+        >
+          {copyOf(state === 'done' ? 'firm.reports.exported' : 'firm.reports.exportFailed')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 function ReportData({ name, params }: { name: ReportName; params: ReportParams }) {
   const copyOf = useCopy();
@@ -70,6 +95,8 @@ export function ReportsScreen() {
         <View>
           <ReportData name={name} params={params} />
         </View>
+        <ExportButton name={name} params={params} />
+        {canSeeSettings(me) ? <CapacitySettings people={directory.people} /> : null}
       </ScrollView>
     </FirmFrame>
   );

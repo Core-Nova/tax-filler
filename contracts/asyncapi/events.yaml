@@ -458,6 +458,12 @@ channels:
       A time entry was logged, changed or deleted: whose, which day, minutes, billable, job and client group; never its description (AX12, insights-service's hours, utilisation and WIP). Published by work-service through its outbox (AX12). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkTimeEntryChanged' }
+  workCapacityChanged:
+    address: work.capacity.changed.v1
+    description: |
+      A member's weekly working hours, or the firm's default for members without their own, were set or taken away (AF36, flag `firm.reports`): `memberId` is the account id (null: the firm's default), `weeklyHours` the hours of a week (null: the member's own hours were taken away, so the default applies). insights-service plans the week's capacity from them. Published by work-service through its outbox (AF36). Firm workspace event; payload carries ids and hours only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkCapacityChanged' }
   workMeetingChanged:
     address: work.meeting.changed.v1
     description: |
@@ -1395,6 +1401,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workTimeEntryChanged' }
     title: insights-service consumes work.time_entry.changed.v1 (AX12; durable `insights-work-time-entry-changed`)
+  work-service_publishWorkCapacityChanged:
+    action: send
+    channel: { $ref: '#/channels/workCapacityChanged' }
+    title: work-service publishes work.capacity.changed.v1 (AF36, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveWorkCapacityChanged:
+    action: receive
+    channel: { $ref: '#/channels/workCapacityChanged' }
+    title: insights-service consumes work.capacity.changed.v1 (AF36; durable `insights-work-capacity-changed`)
   work-service_publishWorkMeetingChanged:
     action: send
     channel: { $ref: '#/channels/workMeetingChanged' }
@@ -1900,6 +1914,11 @@ components:
       name: work.time_entry.changed.v1
       summary: "A time entry was logged, changed or deleted. Published by work-service through its outbox (AX12)."
       payload: { $ref: '#/components/schemas/WorkTimeEntryChanged' }
+    WorkCapacityChanged:
+      x-schema-version: 1
+      name: work.capacity.changed.v1
+      summary: "A member's weekly hours, or the firm's default, were set or taken away. Published by work-service through its outbox (AF36)."
+      payload: { $ref: '#/components/schemas/WorkCapacityChanged' }
     WorkMeetingChanged:
       x-schema-version: 1
       name: work.meeting.changed.v1
@@ -2785,6 +2804,18 @@ components:
         jobId: { type: [string, 'null'], format: uuid }
         clientId: { type: [string, 'null'], format: uuid }
         deleted: { type: boolean, description: The entry was deleted (the other fields are its last state) }
+    WorkCapacityChanged:
+      type: object
+      description: "A member's weekly working hours, or the firm's default, were set or taken away. Published by work-service through its outbox (AF36)."
+      required: [eventId, occurredAt, firmId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`' }
+        memberId: { type: [string, 'null'], format: uuid, description: 'The member (account id); null is the firm default' }
+        weeklyHours: { type: [number, 'null'], minimum: 0, maximum: 80, description: 'Hours of a week; null takes the member''s own hours away' }
     WorkMeetingChanged:
       type: object
       description: "A meeting was booked, changed, moved, cancelled or deleted; never its title, place or notes. Published by work-service through its outbox (AX12)."

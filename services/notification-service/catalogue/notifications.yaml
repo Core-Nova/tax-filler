@@ -183,6 +183,22 @@ notices:
         body: 'Your accountant asks you to review and approve something. Sign in to see it.',
       }
 
+  work.meeting.reminder:
+    audience: member
+    label: { bg: 'Напомняне за среща', en: 'Meeting reminder' }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/calendar
+    bg: { title: 'Предстои среща', body: 'Отворете календара, за да видите кога и къде е.' }
+    en: { title: 'A meeting is coming up', body: 'Open the calendar to see when and where.' }
+
+  work.meeting.reminder_contact:
+    audience: contact
+    label: { bg: 'Напомняне за среща', en: 'Meeting reminder' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal
+    bg: { title: 'Предстои среща', body: 'Влезте, за да видите кога и къде е срещата с вашия счетоводител.' }
+    en: { title: 'A meeting is coming up', body: 'Sign in to see when and where your meeting with your accountant is.' }
+
   compliance.aml.rereview_due:
     audience: member
     label: { bg: 'Предстоящ преглед по ЗМИП', en: 'AML review due' }
@@ -388,3 +404,69 @@ notices:
         body: 'Вече нямате достъп до данните на този клиент.',
       }
     en: { title: 'Access to a client ended', body: 'You no longer have access to that client.' }
+
+  # AF33: the daily expiry sweep of practice-service (powers of attorney, KEP certificates); to the client's lead and the holder. No names, no dates.
+
+  practice.poa.expiring_30:
+    audience: member
+    label: { bg: 'Пълномощно изтича след 30 дни', en: 'Power of attorney expires in 30 days' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/clients/{clientId}
+    bg: { title: 'Пълномощно изтича до 30 дни', body: 'Пълномощно на клиент изтича скоро. Отворете клиента, за да го подновите навреме.' }
+    en: { title: 'A power of attorney expires within 30 days', body: 'A client power of attorney expires soon. Open the client to renew it in time.' }
+
+  practice.poa.expiring_7:
+    audience: member
+    label: { bg: 'Пълномощно изтича след 7 дни', en: 'Power of attorney expires in 7 days' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/clients/{clientId}
+    bg: { title: 'Пълномощно изтича до 7 дни', body: 'Пълномощно на клиент изтича тази седмица. Подновете го, за да не спрат подаванията.' }
+    en: { title: 'A power of attorney expires within 7 days', body: 'A client power of attorney expires this week. Renew it so filing does not stop.' }
+
+  practice.poa.expiring_expired:
+    audience: member
+    label: { bg: 'Пълномощно е изтекло', en: 'Power of attorney expired' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/clients/{clientId}
+    bg: { title: 'Пълномощно е изтекло', body: 'Пълномощно на клиент е изтекло. Без ново не можете да подавате от негово име.' }
+    en: { title: 'A power of attorney has expired', body: 'A client power of attorney has expired. You cannot file for the client without a new one.' }
+
+  practice.kep.expiring_30:
+    audience: member
+    label: { bg: 'КЕП изтича след 30 дни', en: 'KEP certificate expires in 30 days' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/registers
+    bg: { title: 'КЕП изтича до 30 дни', body: 'Квалифициран електронен подпис изтича скоро. Отворете регистъра, за да го подновите навреме.' }
+    en: { title: 'A KEP certificate expires within 30 days', body: 'A qualified e-signature certificate expires soon. Open the register to renew it in time.' }
+
+  practice.kep.expiring_7:
+    audience: member
+    label: { bg: 'КЕП изтича след 7 дни', en: 'KEP certificate expires in 7 days' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/registers
+    bg: { title: 'КЕП изтича до 7 дни', body: 'Квалифициран електронен подпис изтича тази седмица. Подновете го, за да не спрат подаванията.' }
+    en: { title: 'A KEP certificate expires within 7 days', body: 'A qualified e-signature certificate expires this week. Renew it so filing does not stop.' }
+
+  practice.kep.expiring_expired:
+    audience: member
+    label: { bg: 'КЕП е изтекъл', en: 'KEP certificate expired' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/registers
+    bg: { title: 'КЕП е изтекъл', body: 'Квалифицираният електронен подпис е изтекъл. Без нов не можете да подписвате и подавате.' }
+    en: { title: 'A KEP certificate has expired', body: 'The qualified e-signature certificate has expired. You cannot sign or file without a new one.' }
+
+  work.budget.warning:
+    audience: member
+    label: { bg: 'Бюджетът на задача е почти изразходван', en: 'A job is close to its budget' }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/jobs/{jobId}
+    bg: { title: 'Задача наближава бюджета си', body: 'Отработеното време по задачата е близо до бюджета. Отворете я, за да прецените какво остава.' }
+    en: { title: 'A job is close to its budget', body: 'The time logged on a job is close to its budget. Open it to see what is left.' }
+
+  work.budget.exceeded:
+    audience: member
+    label: { bg: 'Бюджетът на задача е надвишен', en: 'A job is over its budget' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/jobs/{jobId}
+    bg: { title: 'Задача надвиши бюджета си', body: 'Отработеното време по задачата достигна или надвиши бюджета. Отворете я, за да я прегледате.' }
+    en: { title: 'A job is over its budget', body: 'The time logged on a job has reached or passed its budget. Open it to review it.' }

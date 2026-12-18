@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
@@ -71,7 +72,7 @@ class OutboxConfig {
             props.natsUrl,
             "practice-service-outbox",
             PracticeEvents.streamSpec,
-            listOf(AuditEvents.streamSpec, SearchEvents.streamSpec),
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec, SearchEvents.streamSpec),
         )
 
     @Bean

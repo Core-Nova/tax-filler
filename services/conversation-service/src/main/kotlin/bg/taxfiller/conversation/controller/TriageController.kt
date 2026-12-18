@@ -58,7 +58,7 @@ class TriageController(
                 coveredFor = params.coveredFor?.toString(),
             )
         val query = records.mapper.query(params.status, filters, PageParams(params.q, params.sort, params.limit, params.cursor))
-        return records.mapper.page(triage.list(records.mapper.caller(principal), query), TriageItemData::class.java)
+        return records.mapper.page(triage.list(records.mapper.caller(principal), query, params.overdue == true), TriageItemData::class.java)
     }
 
     @GetMapping("/{id}")
@@ -86,6 +86,15 @@ class TriageController(
         @Valid @RequestBody body: AssignInput,
     ): ResponseEntity<RecordEnvelope<TriageItemData>> =
         run(principal, id, ifMatch, TriageCommand(TriageItemKind.ASSIGN, mapOf("assigneeId" to body.assigneeId.toString())))
+
+    /** Waiting on the client (AF37, flag `firm.inbox_tools`; 404 while it is off). */
+    @PostMapping("/{id}/wait")
+    @Requires("triage.manage", resource = "triage_item")
+    fun wait(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    ): ResponseEntity<RecordEnvelope<TriageItemData>> = run(principal, id, ifMatch, TriageCommand(TriageItemKind.WAIT, emptyMap()))
 
     @PostMapping("/{id}/snooze")
     @Requires("triage.manage", resource = "triage_item")

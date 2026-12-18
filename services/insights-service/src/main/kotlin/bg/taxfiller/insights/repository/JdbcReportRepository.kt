@@ -1,9 +1,11 @@
 package bg.taxfiller.insights.repository
 
 import bg.taxfiller.insights.model.AmlLine
+import bg.taxfiller.insights.model.CapacityHours
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRow
 import bg.taxfiller.insights.model.FactCodes
+import bg.taxfiller.insights.model.HoursBilledLine
 import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
@@ -79,6 +81,16 @@ class JdbcReportRepository(
                     hours(rs.getLong("spent_minutes")),
                 )
             }.list()
+
+    override fun capacityHours(firmId: UUID): CapacityHours {
+        val rows =
+            jdbc
+                .sql("select member_sub, weekly_hours from capacity_fact where firm_id = :firm and weekly_hours is not null")
+                .param("firm", firmId)
+                .query { rs, _ -> rs.getString("member_sub") to rs.getBigDecimal("weekly_hours") }
+                .list()
+        return CapacityHours(rows.firstOrNull { it.first.isEmpty() }?.second, rows.filter { it.first.isNotEmpty() }.toMap())
+    }
 
     override fun activeMembers(firmId: UUID): List<String> =
         jdbc
@@ -211,7 +223,7 @@ class JdbcReportRepository(
         jdbc
             .sql(
                 """
-                select f.invoice_id, f.status, f.issued_on, f.paid_on
+                select f.invoice_id, f.client_id, f.status, f.issued_on, f.paid_on
                 from invoice_fact f
                 where f.firm_id = :firm and (f.issued_on between :from and :to or f.paid_on between :from and :to)
                     and $VISIBLE and $CLIENT
@@ -224,6 +236,32 @@ class JdbcReportRepository(
                     rs.getString("status"),
                     rs.getDate("issued_on")?.toLocalDate(),
                     rs.getDate("paid_on")?.toLocalDate(),
+                    uuid(rs, "client_id"),
+                )
+            }.list()
+
+    override fun hoursBilled(query: ReportQuery): List<HoursBilledLine> =
+        jdbc
+            .sql(
+                """
+                select f.client_id, sum(f.minutes) as logged,
+                    coalesce(sum(f.minutes) filter (where f.billable), 0) as billable,
+                    coalesce(sum(f.minutes) filter (where f.billable and j.status = :invoiced), 0) as billed
+                from time_entry_fact f
+                left join job_fact j on j.firm_id = f.firm_id and j.job_id = f.job_id
+                where f.firm_id = :firm and not f.deleted and f.client_id is not null and f.day between :from and :to
+                    and $VISIBLE and $CLIENT and (cast(:member as text) is null or f.member_id = cast(:member as text))
+                group by f.client_id
+                order by f.client_id
+                """.trimIndent(),
+            ).params(common(query))
+            .param("invoiced", INVOICED)
+            .query { rs, _ ->
+                HoursBilledLine(
+                    uuid(rs, "client_id")!!,
+                    hours(rs.getLong("logged")),
+                    hours(rs.getLong("billable")),
+                    hours(rs.getLong("billed")),
                 )
             }.list()
 

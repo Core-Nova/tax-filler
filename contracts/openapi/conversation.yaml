@@ -241,12 +241,13 @@ paths:
         Subjects and senders are sealed at rest, so `q` is a sender's e-mail address, matched exactly (through a keyed index), never a subject.
       x-permission: mail.read
       parameters:
-        - { name: status, in: query, required: false, description: "Status key (`new`, `assigned`, `snoozed`, `done`)", schema: { type: string } }
+        - { name: status, in: query, required: false, description: "Status key (`new`, `assigned`, `waiting`, `snoozed`, `done`; `waiting` only with the firm inbox tools, AF37)", schema: { type: string } }
         - { name: assignee, in: query, required: false, description: "Member id", schema: { type: string, format: uuid } }
         - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
         - { name: entity, in: query, required: false, description: "Entity id", schema: { type: string, format: uuid } }
         - { name: mailbox, in: query, required: false, description: "Mailbox id", schema: { type: string, format: uuid } }
         - { name: coveredFor, in: query, required: false, description: "Account id of a member who was away: the items the system gave to their cover instead (`data.coveredFor`), so the returning member sees what was handled", schema: { type: string, format: uuid } }
+        - { name: overdue, in: query, required: false, description: "`true`: only new or assigned items with no first reply past the firm's first-reply time (AF37, flag `firm.inbox_tools`; an empty page while it is off or no time is set)", schema: { type: boolean } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -356,6 +357,30 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/MailUnavailable' }
+  /v1/triage-items/{id}/wait:
+    post:
+      tags: [triage]
+      operationId: waitTriageItem
+      summary: Wait on the client
+      description: |
+        Moves `new` or `assigned` to `waiting` (AF37, flag `firm.inbox_tools`; 404 while it is off): the ball is in the client's court and no first-reply clock runs. Assign, snooze or done move it on; a client's chat message in the item's thread takes it back to `assigned` (or `new`).
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
   /v1/triage-items/{id}/snooze:
     post:
       tags: [triage]
@@ -1119,6 +1144,45 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/inbox/settings:
+    get:
+      tags: [triage]
+      operationId: getInboxSettings
+      summary: The firm's inbox settings
+      description: |
+        The hours a first reply to a new item may take (AF37, flag `firm.inbox_tools`). 404 while the flag is off, which is how the app learns the inbox tools are off.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboxSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [triage]
+      operationId: putInboxSettings
+      summary: Set the first-reply time
+      description: |
+        Sets `firstReplyHours` (1 to 720) or clears it with null. Overdue is computed when an item is read: its creation time plus these hours, while it is `new` or `assigned` with no reply of a member in its thread. Snoozed, waiting and done items are never overdue.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InboxSettings' }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboxSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/comments:
     get:
       tags: [comments]
@@ -1684,6 +1748,9 @@ components:
         assigneeId: { type: [string, 'null'], format: uuid }
         coveredFor: { type: string, format: uuid, readOnly: true, description: 'Account id of the member who was away when the system gave the item to their cover (AF05). Set by the service only, and kept when the item is reassigned later; left out when nobody was covered' }
         snoozedUntil: { type: [string, 'null'], format: date-time }
+        firstReplyAt: { type: string, format: date-time, readOnly: true, description: 'When a member first answered the item''s thread (AF37); set by the service' }
+        firstReplyDueAt: { type: string, format: date-time, readOnly: true, description: 'Computed when read: creation time plus the firm''s first-reply hours; left out while the inbox tools are off or no time is set' }
+        overdue: { type: boolean, readOnly: true, description: 'Computed when read: past `firstReplyDueAt` with no reply, while `new` or `assigned`' }
         resolution: { type: [string, 'null'], enum: [replied, task, filed, archived, null] }
         taskId: { type: [string, 'null'], format: uuid, description: 'The work-service task made by `to-task`' }
         taskTitle: { type: [string, 'null'], maxLength: 200, description: 'Personal data, sealed at rest: the title given to `to-task`; the task itself holds a reference back (`sourceRef`), never this text' }
@@ -1846,7 +1913,13 @@ components:
             data: { $ref: '#/components/schemas/TriageItemData' }
             status:
               properties:
-                key: { enum: [new, assigned, snoozed, done] }
+                key: { enum: [new, assigned, waiting, snoozed, done] }
+    InboxSettings:
+      type: object
+      additionalProperties: false
+      required: [firstReplyHours]
+      properties:
+        firstReplyHours: { type: [integer, 'null'], minimum: 1, maximum: 720, description: 'Hours a first reply may take; null: no first-reply time' }
     Thread:
       description: A thread record
       allOf:

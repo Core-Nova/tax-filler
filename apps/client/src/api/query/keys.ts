@@ -34,6 +34,7 @@ const firmHandBack = keyFactory('firmHandBack');
 const firmBilling = keyFactory('firmBilling');
 const templateLibrary = keyFactory('templateLibrary');
 const jobRequests = keyFactory('jobRequests');
+const firmInbox = keyFactory('firmInbox');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -87,6 +88,12 @@ export const queryKeys = {
   },
   /** What the cover took of the member's tasks and inbox while they were away (AF05). */
   firmHandBack: { all: firmHandBack.all, summary: () => firmHandBack.of('summary') },
+  /** The firm inbox tools (AF37): its settings, the canned replies and the internal notes of an item. */
+  firmInbox: {
+    all: firmInbox.all,
+    settings: () => firmInbox.of('settings'),
+    canned: () => firmInbox.of('canned'),
+  },
   /** The firm's billing settings (AF40: pause on overdue clients, direct-debit notice). */
   firmBilling: { all: firmBilling.all, settings: () => firmBilling.of('settings') },
   accountantWorkspace: {

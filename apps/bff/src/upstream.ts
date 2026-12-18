@@ -6,6 +6,8 @@ export interface UpstreamResponse {
   body: unknown;
   /** The upstream `ETag`, when it sent one (the firm record and firm settings routes pass it on). */
   etag?: string;
+  /** A file the service streamed (the CSV of a report, AF36): its bytes kept as sent, the byte order mark included. */
+  file?: { contentType: string; disposition: string; bytes: Buffer };
 }
 
 /** What goes with an answer besides its value: the If-Match header and the optional page view. */

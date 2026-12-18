@@ -1,6 +1,7 @@
 package bg.taxfiller.insights.repository
 
 import bg.taxfiller.insights.model.AbsenceSnapshot
+import bg.taxfiller.insights.model.CapacitySnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
@@ -147,6 +148,16 @@ class JdbcFactRepository(
             .update()
     }
 
+    override fun saveCapacity(capacity: CapacitySnapshot) {
+        jdbc
+            .sql(SAVE_CAPACITY)
+            .param("firm", capacity.firmId)
+            .param("member", capacity.memberId.orEmpty())
+            .param("hours", capacity.weeklyHours)
+            .param("at", Timestamp.from(capacity.at))
+            .update()
+    }
+
     override fun saveAbsence(absence: AbsenceSnapshot) {
         jdbc
             .sql(SAVE_ABSENCE)
@@ -287,6 +298,15 @@ class JdbcFactRepository(
                 job_id = excluded.job_id, client_id = excluded.client_id, deleted = excluded.deleted,
                 updated_at = excluded.updated_at
             where time_entry_fact.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        val SAVE_CAPACITY =
+            """
+            insert into capacity_fact (firm_id, member_sub, weekly_hours, updated_at)
+            values (:firm, :member, cast(:hours as numeric), :at)
+            on conflict (firm_id, member_sub) do update set
+                weekly_hours = excluded.weekly_hours, updated_at = excluded.updated_at
+            where capacity_fact.updated_at <= excluded.updated_at
             """.trimIndent()
 
         val SAVE_ABSENCE =

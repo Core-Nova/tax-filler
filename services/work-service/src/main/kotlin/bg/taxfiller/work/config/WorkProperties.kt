@@ -23,12 +23,18 @@ data class WorkProperties(
     /** First year of each currency of [country]'s money, from its packs' `pack.yaml` (CY06): `{1999: BGN, 2026: EUR}`. */
     val currencySince: Map<Int, String> = emptyMap(),
     val capacity: Capacity = Capacity(),
+    val budget: Budget = Budget(),
     val automations: Automations = Automations(),
     val requestReminders: RequestReminders = RequestReminders(),
 ) {
     data class Capacity(
         /** Working hours a member has on each working day (Monday to Friday), before absences. */
         val hoursPerDay: BigDecimal = BigDecimal.valueOf(DEFAULT_HOURS_PER_DAY),
+    )
+
+    /** Budget alerts (AF36, flag `firm.reports`): the shares of a job's budget hours at which its preparer and reviewer are told. */
+    data class Budget(
+        val alertPercents: List<Int> = listOf(80, 100),
     )
 
     data class Automations(

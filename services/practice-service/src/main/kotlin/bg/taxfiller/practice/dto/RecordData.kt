@@ -149,6 +149,11 @@ data class PoaData(
     val expiresOn: LocalDate? = null,
     val registeredOn: LocalDate? = null,
     val documentId: UUID? = null,
+    /** AF33: who holds the power: `member` (with [holderId], an active member's account id) or `firm` (the default). */
+    @field:Pattern(regexp = "member|firm") val holderKind: String? = null,
+    val holderId: UUID? = null,
+    /** AF33: what it covers, from `filing`, `eservices`, `representation`; none listed: it permits no filing. */
+    @field:Size(max = 3) val capabilities: List<String>? = null,
 )
 
 /** `KepData`: a KEP certificate of a member (account id) or a contact, with its expiry. `holderKind` defaults to member. */
@@ -158,6 +163,10 @@ data class KepData(
     @field:Pattern(regexp = "member|contact") val holderKind: String? = null,
     @field:Size(max = 80) val provider: String? = null,
     @field:NotNull val expiresOn: LocalDate? = null,
+    /** AF33: the issuer from the list `b_trust`, `infonotary`, `evrotrust`, `stampit`, `other` [verify]. */
+    @field:Pattern(regexp = "b_trust|infonotary|evrotrust|stampit|other") val issuer: String? = null,
+    /** AF33: the certificate's serial number or fingerprint (hex), to tell certificates apart; never a key or a PIN. */
+    @field:Pattern(regexp = "^[0-9A-Fa-f: ]{8,100}$") val serial: String? = null,
 )
 
 /** One answer of an intake form: the question's key and a text, number, yes/no or empty answer (personal data). */

@@ -91,6 +91,36 @@ data class RevenueRowDto(
     val unpaid: MoneyDto,
 )
 
+/** Contract `HoursBilledRow` (`hours-billed`, AF36): hours as decimal strings with two places. */
+data class HoursBilledRowDto(
+    val clientId: UUID,
+    val loggedHours: String,
+    val billableHours: String,
+    val billedHours: String,
+)
+
+/** Contract `ProfitabilityRow` (`profitability`, AF36): hours with two places; `issued` and `ratePerHour` are left out when there is no revenue (or no hours). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ProfitabilityRowDto(
+    val clientId: UUID,
+    val billableHours: String,
+    val billedHours: String,
+    val unbilledHours: String,
+    val issued: MoneyDto?,
+    val ratePerHour: MoneyDto?,
+)
+
+/** Contract `RevenueGroupRow` (`revenue-by-client`), one currency a row. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class RevenueGroupRowDto(
+    val clientId: UUID,
+    val currency: String,
+    val invoicesIssued: Int,
+    val issued: MoneyDto,
+    val invoicesPaid: Int,
+    val paid: MoneyDto,
+)
+
 /** Contract `JobDueRow` (`overdue-work`, `deadlines-upcoming`): `daysLeft` is negative for overdue work. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class JobDueRowDto(

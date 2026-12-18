@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.service
 
 import bg.taxfiller.practice.event.PracticeEventRecorder
+import bg.taxfiller.practice.model.Authorities
 import bg.taxfiller.practice.model.KepKind
 import bg.taxfiller.practice.model.PoaKind
 import bg.taxfiller.practice.model.PracticePermissions
@@ -10,6 +11,7 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.TransitionContext
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.RecordReader
+import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.DuplicateRecordException
 import bg.taxfiller.records.Transition
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -42,6 +44,7 @@ class PoaRules(
     private val clients: ClientReferences,
     private val events: PracticeEventRecorder,
     private val clock: Clock,
+    private val projection: AccessProjection,
 ) : NoRules(PoaKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
@@ -49,7 +52,39 @@ class PoaRules(
         val client = clients.requireClient(draft.caller, clientId, PracticePermissions.POA_WRITE)
         clients.requireEntity(draft.caller, client.id, uuidIn(draft.data, ENTITY_ID), ENTITY_ID)
         requireExpiryAfterSigning(draft.data)
-        return draft.data
+        return holderAndCapabilities(draft)
+    }
+
+    /**
+     * AF33: a power is held by the firm (the default) or by one member (`holderId`, an active member of the firm; an id the
+     * record already names is not checked again). `capabilities` come from the fixed list, sorted, no repeats.
+     */
+    private fun holderAndCapabilities(draft: Draft): ObjectNode {
+        val data = draft.data.deepCopy()
+        val kind = data.path(HOLDER_KIND).asText(Authorities.HOLDER_FIRM)
+        data.put(HOLDER_KIND, kind)
+        val holder = uuidIn(data, HOLDER_ID)
+        if (kind == Authorities.HOLDER_FIRM && data.has(HOLDER_ID)) throw ValidationFailedException(HOLDER_ID, "not_allowed")
+        if (kind == Authorities.HOLDER_MEMBER) {
+            if (holder == null) throw ValidationFailedException(HOLDER_ID, "required")
+            val unchanged =
+                draft.before
+                    ?.data
+                    ?.path(HOLDER_ID)
+                    ?.asText() == holder.toString()
+            if (!unchanged &&
+                !projection.isActiveMember(draft.caller.firmId, holder.toString())
+            ) {
+                throw ValidationFailedException(HOLDER_ID, "not_member")
+            }
+        }
+        if (data.has(CAPABILITIES)) {
+            val wanted = data.path(CAPABILITIES).map { it.asText() }
+            if (wanted.any { it !in Authorities.CAPABILITIES }) throw ValidationFailedException(CAPABILITIES, "invalid")
+            val sorted = data.putArray(CAPABILITIES)
+            wanted.distinct().sorted().forEach { sorted.add(it) }
+        }
+        return data
     }
 
     override fun moving(
@@ -97,6 +132,9 @@ class PoaRules(
 
     private companion object {
         const val ENTITY_ID = "entityId"
+        const val HOLDER_KIND = "holderKind"
+        const val HOLDER_ID = "holderId"
+        const val CAPABILITIES = "capabilities"
     }
 }
 

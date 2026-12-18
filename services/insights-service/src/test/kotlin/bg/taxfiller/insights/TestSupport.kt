@@ -91,3 +91,6 @@ class TestBeans {
 
 /** Synthetic ids only: a random UUID, never a real identifier. */
 fun someone(): String = UUID.randomUUID().toString()
+
+/** Firm reports (AF36) on as well: hours billed, revenue per client, profitability and the CSV export. */
+const val REPORTS_ON = "taxfiller.insights.flags.enabled=firm.insights,firm.reports"

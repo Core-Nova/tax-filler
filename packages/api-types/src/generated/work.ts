@@ -977,6 +977,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/capacity/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's weekly working hours (AF36)
+         * @description Behind the flag `firm.reports` (404 while it is off for the firm). The hours of a week the firm set for members without their own (`defaultWeeklyHours`; `firmDefaultSet` false when it has set none, then the configured 40) and the members' own hours. `GET /v1/capacity` takes a day as a fifth of a member's week, less their absences. Ids and hours only.
+         */
+        get: operations["getCapacitySettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/capacity/settings/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the firm's default weekly hours (AF36)
+         * @description Behind the flag `firm.reports`. `weeklyHours` is required: 0 to 80, at most two decimals (400 `validation_failed`). Announces `work.capacity.changed.v1`.
+         */
+        put: operations["setDefaultCapacity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/capacity/settings/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets one member's own weekly hours, or takes them away (AF36)
+         * @description Behind the flag `firm.reports`. `weeklyHours` 0 to 80 with at most two decimals, or null to take the member's own hours away (the firm's default applies again). Only an active member of the firm can be given hours (404 otherwise). Announces `work.capacity.changed.v1`.
+         */
+        put: operations["setMemberCapacity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/hand-back": {
         parameters: {
             query?: never;
@@ -1981,6 +2041,20 @@ export interface components {
         };
         HandBackResponse: {
             summary: components["schemas"]["HandBackSummary"] | null;
+        };
+        CapacitySettings: {
+            /** @example 40.00 */
+            defaultWeeklyHours: string;
+            firmDefaultSet: boolean;
+            members: {
+                /** Format: uuid */
+                memberId: string;
+                weeklyHours: string;
+            }[];
+        };
+        WeeklyHoursInput: {
+            /** @description Hours of a week; null (members only) takes the member's own hours away */
+            weeklyHours?: number | null;
         };
         CapacityReport: {
             rows: {
@@ -4575,6 +4649,87 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCapacitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacitySettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setDefaultCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeeklyHoursInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setMemberCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The member's account id */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeeklyHoursInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

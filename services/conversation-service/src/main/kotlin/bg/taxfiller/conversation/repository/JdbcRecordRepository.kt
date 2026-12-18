@@ -5,6 +5,8 @@ import bg.taxfiller.conversation.model.RecordTables
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.ResultSet
 import java.sql.Timestamp
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -140,6 +142,7 @@ class JdbcRecordRepository(
             "thread" to f.thread?.toString(),
             "category" to f.category,
             "coveredFor" to f.coveredFor,
+            "overdueBefore" to f.overdueBefore?.let { OffsetDateTime.ofInstant(it, ZoneOffset.UTC) },
             "anyIndex" to (q.indexes != null),
             "indexes" to (q.indexes?.ifEmpty { null } ?: listOf("")),
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
@@ -160,6 +163,7 @@ class JdbcRecordRepository(
             "and (cast(:thread as text) is null or t.data ->> 'threadId' = cast(:thread as text)) " +
             "and (cast(:category as text) is null or t.data ->> 'category' = cast(:category as text)) " +
             "and (cast(:coveredFor as text) is null or t.data ->> 'coveredFor' = cast(:coveredFor as text)) " +
+            "and (cast(:overdueBefore as timestamptz) is null or ($OVERDUE)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (not cast(:anyIndex as boolean) or t.label in (:indexes)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
@@ -229,6 +233,11 @@ class JdbcRecordRepository(
         private const val ASSIGNEE_MATCH =
             "(t.data ->> 'assigneeId' = cast(:assignee as text) or t.data ->> 'ownerId' = cast(:assignee as text) " +
                 "or t.data ->> 'authorId' = cast(:assignee as text))"
+
+        /** AF37: an open item nobody has answered, made before the firm's first-reply time (waiting and snoozed ones do not run the clock). */
+        private const val OVERDUE =
+            "t.status in ('new','assigned') and t.data ->> 'firstReplyAt' is null " +
+                "and t.created_at < cast(:overdueBefore as timestamptz)"
 
         private const val HIDDEN_CLIENT =
             "exists (select 1 from client_access ca where ca.firm_id = t.firm_id and ca.client_id = t.client_id " +

@@ -20,7 +20,7 @@ class TriageInputs(
     private val clients: ClientReferences,
     private val clock: Clock,
 ) {
-    /** 400 unless [key] is one of the bulk actions (`assign`, `snooze`, `done`, `priority`). */
+    /** 400 unless [key] is one of the bulk actions (`assign`, `wait`, `snooze`, `done`, `priority`). */
     fun requireBulkAction(key: String) {
         if (key !in BULK) throw ValidationFailedException(ACTION, "unknown")
     }
@@ -37,6 +37,7 @@ class TriageInputs(
                 data.put(TriageItemKind.ASSIGNEE_ID, uuid(input, TriageItemKind.ASSIGNEE_ID).toString())
                 data.remove(listOf(TriageItemKind.SNOOZED_UNTIL, TriageItemKind.RESOLUTION))
             }
+            TriageItemKind.WAIT -> data.remove(TriageItemKind.SNOOZED_UNTIL)
             TriageItemKind.SNOOZE -> data.put(TriageItemKind.SNOOZED_UNTIL, future(input).toString())
             TriageItemKind.CLOSE -> {
                 data.put(TriageItemKind.RESOLUTION, oneOf(input, TriageItemKind.RESOLUTION, RESOLUTIONS))
@@ -101,7 +102,7 @@ class TriageInputs(
         const val ACTION = "action"
         const val UNTIL = "until"
         const val TASK = "task"
-        val BULK = setOf(TriageItemKind.ASSIGN, TriageItemKind.SNOOZE, TriageItemKind.CLOSE, TriageItemKind.PRIORITY)
+        val BULK = setOf(TriageItemKind.ASSIGN, TriageItemKind.WAIT, TriageItemKind.SNOOZE, TriageItemKind.CLOSE, TriageItemKind.PRIORITY)
         val RESOLUTIONS = setOf("replied", "task", "filed", "archived")
         val PRIORITIES = setOf("normal", "urgent")
     }

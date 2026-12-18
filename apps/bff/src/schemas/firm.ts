@@ -10,6 +10,9 @@ const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const RecordIdParams = z.object({ id: Uuid });
 
+/** `?authority=` of the filing-authority view (AF33): the NRA or the NSSI, NRA by default. */
+export const FilingAuthorityQuery = z.object({ authority: z.enum(['nra', 'nssi']).default('nra') });
+
 /** The kinds of a firm file (document-service `FileKind`): the folders under a year. */
 const FileKinds = [
   'sales_invoices',
@@ -68,6 +71,8 @@ export const ListQuery = z.object({
     .regex(/^[a-z][a-z_]{0,39}$/)
     .optional(),
   deleted: z.enum(['true', 'false']).optional(),
+  /** Triage items past the firm's first-reply time (AF37). */
+  overdue: z.enum(['true']).optional(),
   /** Time entries, timesheets and invoices: the ISO week, the member and the invoice period. */
   week: z
     .string()
@@ -132,6 +137,12 @@ export const ReportQuery = z.object({
   member: Uuid.optional(),
 });
 
+/** The report's filters plus the CSV layout (AF36): the delimiter is a semicolon or a comma, decimals a point or a comma. */
+export const ReportExportQuery = ReportQuery.extend({
+  delimiter: z.enum(['semicolon', 'comma']).optional(),
+  decimal: z.enum(['point', 'comma']).optional(),
+});
+
 const ChecklistItem = z.object({ text: z.string().min(1).max(200), done: z.boolean() }).strip();
 
 /** A job's checklist as saved: the steps (at most 50); who ticked a step and when is the service's to set. */
@@ -145,6 +156,27 @@ export const CommentsQuery = z.object({
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+
+/** The commands of a triage item and what each takes (conversation-service decides the rest). */
+export const TRIAGE_COMMANDS = [
+  'assign',
+  'wait',
+  'snooze',
+  'done',
+  'file',
+  'priority',
+  'to-task',
+] as const;
+export const TriageCommandParams = z.object({
+  id: Uuid,
+  command: z.enum(TRIAGE_COMMANDS),
+});
+export const TriageCommandBody = z.record(z.unknown());
+
+/** `PUT /inbox/settings`: the hours a first reply may take, null for none. */
+export const InboxSettingsBody = z
+  .object({ firstReplyHours: z.number().int().min(1).max(720).nullable() })
+  .strict();
 
 export const CommentBody = z
   .object({

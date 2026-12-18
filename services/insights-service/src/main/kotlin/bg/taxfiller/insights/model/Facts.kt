@@ -70,6 +70,14 @@ data class TimeEntrySnapshot(
     val at: Instant,
 )
 
+/** The weekly hours of [memberId] (null: the firm's default) from work-service; null [weeklyHours] takes the member's own away (AF36). */
+data class CapacitySnapshot(
+    val firmId: UUID,
+    val memberId: String?,
+    val weeklyHours: BigDecimal?,
+    val at: Instant,
+)
+
 /** A member's absence from identity: the membership and the days only, never a reason. */
 data class AbsenceSnapshot(
     val firmId: UUID,

@@ -54,12 +54,43 @@ export interface paths {
          *     `satisfaction-by-client` (what clients rated, 1 to 5, in the period: per member, the job's preparer or the reply's
          *     author, or per client group; the average to two places, how many were good (4 or 5) and poor (1 or 2); from
          *     `conversation.feedback.rated.v1`; never the comment) follow the same member rule and answer 404 while `firm.feedback` is off for the firm.
+         *     (AF36, all behind the flag `firm.reports`, 404 while it is off for the firm) `hours-billed` (per client group: hours logged in the
+         *     period, the billable part, and the billable part on jobs already invoiced; it names members' time, so it follows the member rule above),
+         *     `revenue-by-client` (per client group and currency: invoices issued, credited ones left out, and paid in the period) and `profitability`
+         *     (per client group: billable, billed and unbilled hours, that is work in progress, the revenue issued in the period per currency and the revenue per billable hour;
+         *     a client with several currencies has a row each with the same hours; there is no cost rate, so no margin). `revenue-by-client` and
+         *     `profitability` need `invoice.read` and read the totals from billing-service like `revenue`; `profitability` keeps its hours when billing does not answer.
          *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
          *     unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
          *     `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
          *     366 days), `invalid_client`, `invalid_member`. Rows of clients the caller may not see are left out.
          */
         get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{name}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One management report as CSV (AF36)
+         * @description The same report, period and filters as `GET /v1/reports/{name}` (same permission and refusals), written as CSV: UTF-8 with a byte
+         *     order mark (Excel reads Cyrillic with it), CRLF line ends, a header of the row keys, a money value as two columns (`issued`,
+         *     `issuedCurrency`), plain decimal numbers. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
+         *     `'` (formula injection); text with the separator, a quote or a line break is quoted. Streamed as it is written. Rows hold ids and numbers,
+         *     never names. A report without rows is the byte order mark alone. Behind the flag `firm.reports` (404 while off for the firm). 400:
+         *     `invalid_delimiter`, `invalid_decimal` (a comma decimal needs the semicolon), and the report's own.
+         */
+        get: operations["exportReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -264,7 +295,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times" | "satisfaction-by-member" | "satisfaction-by-client";
+        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times" | "satisfaction-by-member" | "satisfaction-by-client" | "hours-billed" | "revenue-by-client" | "profitability";
         /** @description One report. `columns` names the keys of every row; the shape of `rows` follows `name`. */
         Report: {
             name: components["schemas"]["ReportName"];
@@ -274,7 +305,7 @@ export interface components {
             from?: string;
             /** Format: date */
             to?: string;
-            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"] | components["schemas"]["SatisfactionRow"])[];
+            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"] | components["schemas"]["SatisfactionRow"] | components["schemas"]["HoursBilledRow"] | components["schemas"]["RevenueGroupRow"] | components["schemas"]["ProfitabilityRow"])[];
             /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole. */
             partial?: string[];
             /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
@@ -422,6 +453,51 @@ export interface components {
             positive: number;
             /** @description Ratings of 1 or 2 */
             negative: number;
+        };
+        /** @description AF36 (`hours-billed`): hours of the period for one client group */
+        HoursBilledRow: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * @description All time logged in the period
+             * @example 6.00
+             */
+            loggedHours: string;
+            /** @example 5.00 */
+            billableHours: string;
+            /**
+             * @description The billable hours on jobs already invoiced
+             * @example 3.00
+             */
+            billedHours: string;
+        };
+        /** @description AF36 (`revenue-by-client`): one currency of one client group in the period */
+        RevenueGroupRow: {
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+            invoicesIssued: number;
+            issued: components["schemas"]["Money"];
+            invoicesPaid: number;
+            paid: components["schemas"]["Money"];
+        };
+        /** @description AF36 (`profitability`): work in progress and revenue of one client group, one row per currency of its revenue (one row without when it has none) */
+        ProfitabilityRow: {
+            /** Format: uuid */
+            clientId: string;
+            /** @example 5.00 */
+            billableHours: string;
+            /** @example 3.00 */
+            billedHours: string;
+            /**
+             * @description Work in progress: billable hours not yet on an invoiced job
+             * @example 2.00
+             */
+            unbilledHours: string;
+            issued?: components["schemas"]["Money"];
+            /** @description Revenue issued over the billable hours; left out when there are no hours */
+            ratePerHour?: components["schemas"]["Money"];
         };
         Planner: {
             /** Format: date */
@@ -590,6 +666,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    exportReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                client?: string;
+                member?: string;
+                /** @description Field separator (default `semicolon`) */
+                delimiter?: "semicolon" | "comma";
+                /** @description Decimal mark (default `point`; `comma` only with the semicolon) */
+                decimal?: "point" | "comma";
+            };
+            header?: never;
+            path: {
+                name: components["schemas"]["ReportName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file */
+            200: {
+                headers: {
+                    /** @description attachment; filename="report-<name>-<from>_<to>.csv" */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             400: components["responses"]["Problem"];

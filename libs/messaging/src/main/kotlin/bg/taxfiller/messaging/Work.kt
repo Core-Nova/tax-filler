@@ -33,6 +33,9 @@ object WorkEvents {
     /** AX12: a time entry was logged, changed or deleted (insights-service's hours, utilisation and WIP). */
     const val TIME_ENTRY_CHANGED = "work.time_entry.changed.v1"
 
+    /** AF36: a member's weekly hours, or the firm's default, were set or taken away (insights-service's capacity). */
+    const val CAPACITY_CHANGED = "work.capacity.changed.v1"
+
     /** A meeting was booked, changed, cancelled or deleted (for the planner; insights-service has no consumer yet). */
     const val MEETING_CHANGED = "work.meeting.changed.v1"
 
@@ -101,6 +104,20 @@ data class JobPlanned(
     val reviewerId: String?,
     val due: LocalDate?,
     val budgetHours: BigDecimal?,
+)
+
+/**
+ * Payload of `work.capacity.changed.v1` (AF36): the weekly working hours of member [memberId] (account id; null: the firm's
+ * default for members without their own) are now [weeklyHours]; null [weeklyHours] takes the member's own hours away, so the
+ * default applies again. Ids and hours only.
+ */
+data class CapacityChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val memberId: String?,
+    val weeklyHours: BigDecimal?,
 )
 
 /**

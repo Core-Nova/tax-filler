@@ -91,6 +91,22 @@ class CrmFlagGate(
     }
 }
 
+/** `firm.authorities` off: the filing-authority view (AF33) answers 404. */
+class AuthoritiesFlagGate(
+    private val flags: FeatureFlags,
+) : HandlerInterceptor {
+    override fun preHandle(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        handler: Any,
+    ): Boolean {
+        val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
+        val firm = principal?.let { FirmClaims.firmClaim(it) }
+        if (!flags.enabled(FeatureFlags.AUTHORITIES, firm, principal?.wsRoles.orEmpty())) throw NotFoundException()
+        return true
+    }
+}
+
 /**
  * The provider callback has no token, so the gate cannot know the firm: `ProposalSigningService` asks the flag itself
  * once it has found the proposal's firm.
@@ -132,6 +148,17 @@ class FlagConfig {
                 registry
                     .addInterceptor(CrmFlagGate(flags))
                     .addPathPatterns("/v1/leads/**", "/v1/leads", "/v1/related-people/**", "/v1/related-people")
+                    .order(Ordered.HIGHEST_PRECEDENCE + 1)
+            }
+        }
+
+    @Bean
+    fun authoritiesFlagGate(flags: FeatureFlags): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry
+                    .addInterceptor(AuthoritiesFlagGate(flags))
+                    .addPathPatterns("/v1/entities/*/filing-authority")
                     .order(Ordered.HIGHEST_PRECEDENCE + 1)
             }
         }

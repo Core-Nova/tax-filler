@@ -25,6 +25,7 @@ data class MailSendParts(
     val counters: ThreadCounters,
     val schedule: MailScheduleReader,
     val json: ObjectMapper,
+    val inbox: InboxHooks,
 )
 
 /**
@@ -175,6 +176,7 @@ class MailSendService(
         sealed.seal(MessageKind, mail.firmId, message.id, mapOf(MessageKind.BODY to body))
         store.activity.add(RecordRef(mail.firmId, MessageKind.type, message.id), HistoryLine(now, caller.actorId, HistoryKind.CREATED))
         parts.counters.messageAdded(caller, thread, now, unread = false)
+        parts.inbox.memberReplied(mail.firmId, threadId, mail.data.path(MailKind.AUTHOR_ID).asText(caller.sub), now)
     }
 
     private fun history(

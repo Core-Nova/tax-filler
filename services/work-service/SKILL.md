@@ -266,6 +266,20 @@ Server-kept `sentOn` (day it went out, reset on reopen), `autoReminders` (schedu
 - Tests: `DocumentRequestsTest` (flag on: lines, job waits and starts, two requests, cadence, once a day, reopen, portal list),
   `RequestTest` (flag off: job untouched, portal 404), `ServedContractTest`.
 
+## Capacity settings and budget alerts (AF36)
+
+Behind the flag `firm.reports` (off). `capacity_setting` (V9) holds the firm's weekly hours (`member_sub = ''`) and a member's
+own (0 to 80, two places); `GET /v1/capacity/settings` (`report.read`), `PUT /v1/capacity/settings/default` and
+`PUT /v1/capacity/settings/members/{memberId}` (`firm.manage`, an active member only, a null `weeklyHours` takes a member's own away); every
+change emits `work.capacity.changed.v1` (ids and hours). `GET /v1/capacity` takes a day as a fifth of the member's week
+(own, else firm, else `hours-per-day` times 5), less absences. A job's `budgetHours` is the budget of its engagement for the period (one job per
+engagement and period); when `spentHours` grows past 80 and 100 per cent of it, `BudgetAlerts` tells the preparer and reviewer once per
+job and percent (`budget_alert`, V9, `on conflict do nothing`; a jump past both sends the 100 per cent one), through the
+catalogue keys `work.budget.warning` and `work.budget.exceeded` (refs `jobId` and `percent`, never hours or names).
+The threshold list is `taxfiller.work.budget.alert-percents`. Not built: a budget in money, WIP in fees. Moving a
+job to another person is the existing bulk `assign` of jobs (AF04 rules). Tests `CapacitySettingsTest`,
+`CapacitySettingsFlagOffTest`, `BudgetAlertTest`.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

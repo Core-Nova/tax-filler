@@ -9,6 +9,7 @@ import { useCopy } from '../hooks/useCopy';
 import { useRecord } from '../hooks/useRecord';
 import { fieldsFor, openableType } from '../model/recordFields';
 import { REVIEW_MOVES } from '../model/jobReview';
+import { InboxToolsSection } from './InboxToolsSection';
 import { JobReviewSection } from './JobReviewSection';
 import { isAbout } from '../model/live';
 import { useLiveRefresh } from '../hooks/FirmLive';
@@ -37,6 +38,9 @@ function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
           />
           {type === 'jobs' ? (
             <JobReviewSection record={record} onAction={loaded.onAction} onReload={loaded.reload} />
+          ) : null}
+          {type === 'triage-items' ? (
+            <InboxToolsSection item={record} onReload={loaded.reload} />
           ) : null}
         </ScrollView>
       )}

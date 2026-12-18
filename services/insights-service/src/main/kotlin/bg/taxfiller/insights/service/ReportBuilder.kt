@@ -28,7 +28,7 @@ import java.time.temporal.ChronoUnit
  */
 class ReportBuilder(
     private val reports: ReportRepository,
-    private val hoursPerDay: BigDecimal,
+    val hoursPerDay: BigDecimal,
 ) {
     fun build(
         name: ReportName,
@@ -47,8 +47,22 @@ class ReportBuilder(
             ReportName.RESPONSE_TIMES -> responseTimes(query)
             ReportName.SATISFACTION_BY_MEMBER -> satisfaction(ReportName.SATISFACTION_BY_MEMBER, query, byMember = true)
             ReportName.SATISFACTION_BY_CLIENT -> satisfaction(ReportName.SATISFACTION_BY_CLIENT, query, byMember = false)
-            ReportName.AGING, ReportName.REVENUE -> throw IllegalArgumentException("${name.key} is built by MoneyReports")
+            ReportName.HOURS_BILLED -> hoursBilled(query)
+            ReportName.AGING, ReportName.REVENUE, ReportName.REVENUE_BY_CLIENT, ReportName.PROFITABILITY ->
+                throw IllegalArgumentException("${name.key} is built by MoneyReports")
         }
+
+    /** AF36: time logged against time billed (billable time on invoiced jobs) per client group. */
+    private fun hoursBilled(query: ReportQuery): Report {
+        val rows = reports.hoursBilled(query)
+        val totals =
+            mapOf(
+                "loggedHours" to sum(rows.map { it.loggedHours }),
+                "billableHours" to sum(rows.map { it.billableHours }),
+                "billedHours" to sum(rows.map { it.billedHours }),
+            )
+        return report(ReportName.HOURS_BILLED, query, rows, totals)
+    }
 
     private fun report(
         name: ReportName,
@@ -68,10 +82,12 @@ class ReportBuilder(
         val weeks = generateSequence(first) { it.plusWeeks(1) }.takeWhile { !it.isAfter(query.to) }.toList()
         val jobs = reports.openJobs(query)
         val absences = reports.absences(query.firmId, first, weeks.last().plusDays(WeekCapacity.DAYS_IN_WEEK - 1))
+        val capacity = reports.capacityHours(query.firmId)
         val rows =
             membersOf(query, jobs.map { it.memberId }).map { member ->
                 val own = jobs.filter { it.memberId == member }
-                val hours = weeks.map { weekOf(it, own, absences.filter { a -> a.memberId == member }) }
+                val perDay = capacity.perDay(member, hoursPerDay)
+                val hours = weeks.map { weekOf(it, own, absences.filter { a -> a.memberId == member }, perDay) }
                 WorkloadLine(
                     member,
                     own.size,
@@ -94,9 +110,10 @@ class ReportBuilder(
         monday: LocalDate,
         jobs: List<PlannedJob>,
         absences: List<MemberAbsence>,
+        hoursOfDay: BigDecimal = hoursPerDay,
     ) = WeekCapacity.of(
         monday,
-        hoursPerDay,
+        hoursOfDay,
         absences.map { AbsenceDays(it.from, it.to) },
         jobs
             .filter { job -> job.due?.let { !it.isBefore(monday) && !it.isAfter(monday.plusDays(WeekCapacity.DAYS_IN_WEEK - 1)) } == true }
@@ -106,10 +123,11 @@ class ReportBuilder(
     private fun utilisation(query: ReportQuery): Report {
         val billable = reports.billableMinutes(query)
         val absences = reports.absences(query.firmId, query.from, query.to)
+        val capacity = reports.capacityHours(query.firmId)
         val rows =
             membersOf(query, billable.keys).map { member ->
                 val away = absences.filter { it.memberId == member }.map { AbsenceDays(it.from, it.to) }
-                val available = WeekCapacity.available(query.from, query.to, hoursPerDay, away).capacityHours
+                val available = WeekCapacity.available(query.from, query.to, capacity.perDay(member, hoursPerDay), away).capacityHours
                 UtilisationLine(member, hours(billable[member] ?: 0), available.setScale(2, RoundingMode.HALF_UP))
             }
         val totals = mapOf("billableHours" to sum(rows.map { it.billableHours }), "availableHours" to sum(rows.map { it.availableHours }))

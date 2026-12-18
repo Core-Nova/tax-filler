@@ -1,6 +1,7 @@
 package bg.taxfiller.insights.repository
 
 import bg.taxfiller.insights.model.AbsenceSnapshot
+import bg.taxfiller.insights.model.CapacitySnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
@@ -40,6 +41,9 @@ interface FactRepository {
     fun saveFeedback(feedback: FeedbackSnapshot)
 
     fun saveTimeEntry(entry: TimeEntrySnapshot)
+
+    /** Keeps the newest weekly hours of a member or of the firm's default; a removal keeps its row with no hours (AF36). */
+    fun saveCapacity(capacity: CapacitySnapshot)
 
     /** Keeps [absence] unless it was removed already. */
     fun saveAbsence(absence: AbsenceSnapshot)

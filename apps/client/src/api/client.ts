@@ -243,6 +243,25 @@ export class Api {
     return { text: await res.text(), fileName };
   }
 
+  /**
+   * A text file the BFF streams (the CSV of a report): the text as sent, the byte order mark kept (`Response.text()`
+   * drops it, and Excel needs it to read Cyrillic), and the name from `Content-Disposition`.
+   */
+  async downloadFile(
+    path: string,
+    fallbackName: string,
+    extra?: RequestExtra,
+  ): Promise<ExportDownload> {
+    const res = await this.send('GET', path, undefined, { retries: 0, ...extra });
+    if (!res.ok) throw await this.problemOf(res);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const marked = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+    const text = new TextDecoder('utf-8').decode(bytes);
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+    return { text: marked && !text.startsWith('﻿') ? '﻿' + text : text, fileName };
+  }
+
   async signOut(): Promise<void> {
     await this.request('POST', '/api/v1/auth/logout');
     this.csrfToken = undefined;

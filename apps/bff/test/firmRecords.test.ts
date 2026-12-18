@@ -337,6 +337,54 @@ describe('firm record routes: operations and failures (AX13)', () => {
   });
 });
 
+describe('triage item commands and the overdue filter (AF37)', () => {
+  it('passes a command to conversation-service with If-Match and the body, and refuses an unknown one', async () => {
+    ctx = await firmApp();
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/triage-items/${JOB}/wait`,
+      headers: { ...write, 'if-match': '"3"' },
+      payload: {},
+    });
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      service: 'conversation',
+      call: {
+        method: 'POST',
+        path: `/v1/triage-items/${JOB}/wait`,
+        headers: { 'if-match': '"3"' },
+      },
+    });
+    const snooze = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/triage-items/${JOB}/snooze`,
+      headers: { ...write, 'if-match': '"3"' },
+      payload: { until: '2026-12-20T07:00:00Z' },
+    });
+    expect(snooze.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      body: { until: '2026-12-20T07:00:00Z' },
+    });
+    const unknown = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/triage-items/${JOB}/delete-everything`,
+      headers: { ...write, 'if-match': '"3"' },
+      payload: {},
+    });
+    expect(unknown.statusCode).toBe(404);
+  });
+
+  it('lists the overdue items and nothing else is added to the query', async () => {
+    ctx = await firmApp();
+    await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/triage-items?overdue=true&evil=1',
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/triage-items?overdue=true');
+  });
+});
+
 describe('firm record routes: validation, CSRF and service failures (AX13)', () => {
   it('validates shapes before calling anyone', async () => {
     ctx = await firmApp();
@@ -451,7 +499,7 @@ describe('record copy (AX13)', () => {
     poas: ['draft', 'signing', 'signed', 'active', 'renewing', 'revoked'],
     keps: ['valid', 'ordered'],
     mailboxes: ['setup', 'testing', 'live', 'paused'],
-    'triage-items': ['new', 'assigned', 'snoozed', 'done'],
+    'triage-items': ['new', 'assigned', 'waiting', 'snoozed', 'done'],
     messages: ['received', 'read', 'sent'],
     templates: ['draft', 'live', 'archived'],
     files: [
@@ -486,5 +534,53 @@ describe('record copy (AX13)', () => {
       ),
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe('who may file for an entity (AF33)', () => {
+  it('passes the view of practice-service on with the member token; the authority is checked; problems pass through', async () => {
+    ctx = await firmApp();
+    const path = `/v1/entities/${JOB}/filing-authority`;
+    const view = {
+      entityId: JOB,
+      authority: 'nssi',
+      asOf: '2026-12-18',
+      filers: [],
+      firmPower: null,
+    };
+    ctx.upstream.answers[`practice GET ${path}`] = { status: 200, body: view };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/entities/${JOB}/filing-authority?authority=nssi`,
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(view);
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      service: 'practice',
+      call: { method: 'GET', path: `${path}?authority=nssi` },
+    });
+    ctx.upstream.answers[`practice GET ${path}`] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    const off = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/entities/${JOB}/filing-authority`,
+      headers: { cookie },
+    });
+    expect(off.statusCode).toBe(404);
+    const bad = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/entities/${JOB}/filing-authority?authority=customs`,
+      headers: { cookie },
+    });
+    expect(bad.statusCode).toBe(400);
+    const notAnId = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/entities/nope/filing-authority',
+      headers: { cookie },
+    });
+    expect(notAnId.statusCode).toBe(404);
   });
 });

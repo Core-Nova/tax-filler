@@ -1,8 +1,12 @@
 import type { SaveResult } from '../model/types';
 
 /** Web: the browser saves the text as a file through a temporary link; nothing leaves the page. */
-export async function saveTextFile(fileName: string, text: string): Promise<SaveResult> {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+export async function saveTextFile(
+  fileName: string,
+  text: string,
+  mimeType = 'application/json',
+): Promise<SaveResult> {
+  const url = URL.createObjectURL(new Blob([text], { type: mimeType }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;

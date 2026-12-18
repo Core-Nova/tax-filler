@@ -72,10 +72,10 @@ export function useChecklist(jobId: string) {
 }
 
 /** The comment thread of a job and the form that adds to it, with @mentions of colleagues. */
-export function useComments(jobId: string, people: MemberName[]) {
+export function useComments(jobId: string, people: MemberName[], reference?: string) {
   const { api } = useFirm();
   const { lang } = useI18n();
-  const ref = jobRef(jobId);
+  const ref = reference ?? jobRef(jobId);
   const { state, reload } = useLoad(() => api.comments(ref), `${lang}:${ref}`);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);

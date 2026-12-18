@@ -2,6 +2,7 @@ package bg.taxfiller.work.event
 
 import bg.taxfiller.messaging.ApprovalAnswered
 import bg.taxfiller.messaging.ApprovalRequested
+import bg.taxfiller.messaging.CapacityChanged
 import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
@@ -183,6 +184,14 @@ interface WorkEventRecorder {
     fun timesheetApproved(
         actorId: String?,
         week: MemberWeek,
+    )
+
+    /** `work.capacity.changed.v1` (AF36): [memberId] null is the firm's default; null [weeklyHours] removes the member's own. */
+    fun capacityChanged(
+        actorId: String?,
+        firmId: UUID,
+        memberId: String?,
+        weeklyHours: BigDecimal?,
     )
 }
 
@@ -406,6 +415,16 @@ class OutboxWorkEventRecorder(
             WorkEvents.TIMESHEET_APPROVED,
             TimesheetApproved(id, clock.instant(), week.firmId, actorId, week.memberId, week.week, week.minutes),
         )
+    }
+
+    override fun capacityChanged(
+        actorId: String?,
+        firmId: UUID,
+        memberId: String?,
+        weeklyHours: BigDecimal?,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, WorkEvents.CAPACITY_CHANGED, CapacityChanged(id, clock.instant(), firmId, actorId, memberId, weeklyHours))
     }
 
     private fun add(

@@ -27,6 +27,7 @@ import type {
   RecordType,
   TransitionRequest,
 } from '@taxfiller/api-types';
+import type { FilingAuthority } from '../model/authorities';
 import { type Api, ApiError } from '../../../api/client';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import type { Outcome, Patch } from '../../records';
@@ -64,6 +65,19 @@ export interface ReportParams {
   member?: string;
 }
 
+/** The CSV layout of a report export (AF36): the field separator and the decimal mark (a comma needs the semicolon). */
+export interface ReportExportParams extends ReportParams {
+  delimiter?: 'semicolon' | 'comma';
+  decimal?: 'point' | 'comma';
+}
+
+/** The weekly hours of the firm and its members (`GET /api/firm/v1/capacity/settings`, AF36). */
+export interface CapacitySettings {
+  defaultWeeklyHours: string;
+  firmDefaultSet: boolean;
+  members: { memberId: string; weeklyHours: string }[];
+}
+
 /** The cover text and the way the signer is reached; both optional. */
 export interface SendProposalBody {
   message?: string;
@@ -81,6 +95,8 @@ export interface FirmApi {
   planner(week?: string): Promise<FirmScreen>;
   search(q: string): Promise<FirmSearchResult>;
   clientOverview(id: string): Promise<FirmScreen>;
+  /** AF33: who may file for an entity at an authority (flag `firm.authorities`; 404 when it is off or the client is hidden). */
+  filingAuthority(entityId: string, authority: 'nra' | 'nssi'): Promise<FilingAuthority>;
   list(type: RecordType, params?: ListParams): Promise<RecordPage>;
   get(type: RecordType, id: string): Promise<RecordEnvelope>;
   history(type: RecordType, id: string): Promise<HistoryPage>;
@@ -90,6 +106,13 @@ export interface FirmApi {
     id: string,
     version: number,
     body: TransitionRequest,
+  ): Promise<RecordEnvelope>;
+  /** Runs a command of a triage item (`POST /triage-items/{id}/{command}`, `If-Match`): assign, wait, snooze, done, ... */
+  triageCommand(
+    id: string,
+    version: number,
+    command: string,
+    input: Record<string, unknown>,
   ): Promise<RecordEnvelope>;
   remove(type: RecordType, id: string, version: number): Promise<void>;
   /** Creates a record of the type (one `Idempotency-Key` per call); the answer is the new record. */
@@ -102,6 +125,14 @@ export interface FirmApi {
    */
   invitePortalAccess(id: string, version: number): Promise<RecordEnvelope>;
   report(name: string, params?: ReportParams): Promise<FirmScreen>;
+  /** The report as a CSV (`GET /reports/{name}/export`, AF36): the text with its byte order mark, and the file name. */
+  exportReport(
+    name: string,
+    params?: ReportExportParams,
+  ): Promise<{ text: string; fileName: string }>;
+  capacitySettings(): Promise<CapacitySettings>;
+  /** The firm's default weekly hours (a number), or one member's own (a number, or null to take them away). */
+  setCapacityHours(memberId: string | null, weeklyHours: number | null): Promise<void>;
   checklist(jobId: string): Promise<Checklist>;
   saveChecklist(jobId: string, items: ChecklistItem[], version: number): Promise<Checklist>;
   comments(record: string): Promise<FirmCommentPage>;
@@ -192,9 +223,9 @@ function queryOf(params: ListParams): string {
   return text ? `?${text}` : '';
 }
 
-function reportQuery(params: ReportParams): string {
+function reportQuery(params: ReportExportParams): string {
   const query = new URLSearchParams();
-  for (const key of ['from', 'to', 'client', 'member'] as const) {
+  for (const key of ['from', 'to', 'client', 'member', 'delimiter', 'decimal'] as const) {
     const value = params[key];
     if (value) query.set(key, value);
   }
@@ -243,6 +274,12 @@ export class HttpFirmApi implements FirmApi {
 
   clientOverview(id: string) {
     return this.read<FirmScreen>(`/clients/${seg(id)}/overview`);
+  }
+
+  filingAuthority(entityId: string, authority: 'nra' | 'nssi') {
+    return this.read<FilingAuthority>(
+      `/entities/${seg(entityId)}/filing-authority?authority=${authority}`,
+    );
   }
 
   list(type: RecordType, params: ListParams = {}) {
@@ -300,6 +337,22 @@ export class HttpFirmApi implements FirmApi {
 
   report(name: string, params: ReportParams = {}) {
     return this.read<FirmScreen>(`/reports/${seg(name)}${reportQuery(params)}`);
+  }
+
+  exportReport(name: string, params: ReportExportParams = {}) {
+    return this.api.downloadFile(
+      `${BASE}/reports/${seg(name)}/export${reportQuery(params)}`,
+      `report-${name}.csv`,
+    );
+  }
+
+  capacitySettings() {
+    return this.read<CapacitySettings>('/capacity/settings');
+  }
+
+  async setCapacityHours(memberId: string | null, weeklyHours: number | null) {
+    const path = memberId ? `/members/${seg(memberId)}` : '/default';
+    await this.api.request<void>('PUT', `${BASE}/capacity/settings${path}`, { weeklyHours });
   }
 
   checklist(jobId: string) {
@@ -489,6 +542,15 @@ export class HttpFirmApi implements FirmApi {
 
   penalties(year?: number) {
     return this.read<PenaltyView>(`/penalties${year ? `?year=${year}` : ''}`);
+  }
+
+  triageCommand(id: string, version: number, command: string, input: Record<string, unknown>) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/triage-items/${seg(id)}/${seg(command)}`,
+      input,
+      { ifMatch: `"${version}"`, language: this.language() },
+    );
   }
 
   transition(type: RecordType, id: string, version: number, body: TransitionRequest) {

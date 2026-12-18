@@ -25,7 +25,9 @@ import bg.taxfiller.conversation.repository.AbsenceCoverStore
 import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.FeedbackStore
 import bg.taxfiller.conversation.repository.InboundMessages
+import bg.taxfiller.conversation.repository.InboxSettingsStore
 import bg.taxfiller.conversation.repository.JdbcAbsenceCoverStore
+import bg.taxfiller.conversation.repository.JdbcInboxSettings
 import bg.taxfiller.conversation.repository.MailScheduleReader
 import bg.taxfiller.conversation.repository.MailboxTokens
 import bg.taxfiller.conversation.repository.MemberDirectory
@@ -52,6 +54,10 @@ import bg.taxfiller.conversation.service.InboundEffects
 import bg.taxfiller.conversation.service.InboundMailService
 import bg.taxfiller.conversation.service.InboundPorts
 import bg.taxfiller.conversation.service.InboundSettings
+import bg.taxfiller.conversation.service.InboxHooks
+import bg.taxfiller.conversation.service.InboxSla
+import bg.taxfiller.conversation.service.InboxToolsParts
+import bg.taxfiller.conversation.service.InboxToolsService
 import bg.taxfiller.conversation.service.MailDelivery
 import bg.taxfiller.conversation.service.MailRules
 import bg.taxfiller.conversation.service.MailSendParts
@@ -82,6 +88,7 @@ import bg.taxfiller.conversation.service.ThreadCounters
 import bg.taxfiller.conversation.service.ThreadRules
 import bg.taxfiller.conversation.service.ThreadService
 import bg.taxfiller.conversation.service.ThreadTagging
+import bg.taxfiller.conversation.service.TriageExtras
 import bg.taxfiller.conversation.service.TriageInputs
 import bg.taxfiller.conversation.service.TriageService
 import bg.taxfiller.conversation.service.TriageTasks
@@ -179,13 +186,19 @@ class ConversationConfig {
     ): MailService = MailService(core, queries, commands, names)
 
     @Bean
-    fun mailSendService(
-        core: RecordCore,
+    fun mailSendParts(
         delivery: MailDelivery,
         counters: ThreadCounters,
         schedule: MailScheduleReader,
         json: ObjectMapper,
-    ): MailSendService = MailSendService(core, MailSendParts(delivery, counters, schedule, json))
+        inbox: InboxHooks,
+    ): MailSendParts = MailSendParts(delivery, counters, schedule, json, inbox)
+
+    @Bean
+    fun mailSendService(
+        core: RecordCore,
+        parts: MailSendParts,
+    ): MailSendService = MailSendService(core, parts)
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean
@@ -199,7 +212,30 @@ class ConversationConfig {
     ): RecordDataShape = RecordDataValidator(json, validator)
 
     @Bean
-    fun recordViews(sealed: SealedFields): RecordViews = RecordViews(sealed)
+    fun recordViews(
+        sealed: SealedFields,
+        sla: InboxSla,
+    ): RecordViews = RecordViews(sealed, sla)
+
+    /** The firm inbox tools (AF37, flag `firm.inbox_tools`): the settings, the first-reply clock and the thread hooks. */
+    @Bean
+    fun inboxSettings(jdbc: JdbcClient): InboxSettingsStore = JdbcInboxSettings(jdbc)
+
+    @Bean
+    fun inboxSla(
+        flags: FeatureFlags,
+        settings: InboxSettingsStore,
+        clock: Clock,
+    ): InboxSla = InboxSla(flags, settings, clock)
+
+    @Bean
+    fun inboxToolsService(
+        core: RecordCore,
+        sla: InboxSla,
+        settings: InboxSettingsStore,
+        members: MemberDirectory,
+        events: ConversationEventRecorder,
+    ): InboxToolsService = InboxToolsService(core, InboxToolsParts(sla, settings, members, events))
 
     @Bean
     fun recordCore(
@@ -244,7 +280,7 @@ class ConversationConfig {
         core: RecordCore,
         clients: ClientReferences,
         guard: PermissionGuard,
-        tasks: TriageTasks,
+        extras: TriageExtras,
         events: ConversationEventRecorder,
     ): TriageService =
         TriageService(
@@ -254,8 +290,14 @@ class ConversationConfig {
             ThreadTagging(core.store, core.clock),
             guard,
             events,
-            tasks,
+            extras,
         )
+
+    @Bean
+    fun triageExtras(
+        tasks: TriageTasks,
+        inbox: InboxToolsService,
+    ): TriageExtras = TriageExtras(tasks, inbox)
 
     @Bean
     fun snoozeSweepService(
@@ -371,7 +413,8 @@ class ConversationConfig {
         contacts: PortalContacts,
         feedback: FeedbackRequests,
         cover: CoverHooks,
-    ): ChatEvents = ChatEvents(events, contacts, feedback, cover)
+        inbox: InboxHooks,
+    ): ChatEvents = ChatEvents(events, contacts, feedback, cover, inbox)
 
     /** Client feedback (AF43): the requests for a rating, the work event that makes them and the portal's prompt and answer. */
     @Bean

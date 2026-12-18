@@ -6,11 +6,15 @@ import { space } from '../../../theme/tokens';
 import type { InboxNotice } from '../hooks/useInbox';
 import { useCopy } from '../hooks/useCopy';
 import { rowOf } from '../model/rows';
+import type { useInboxSettings } from '../hooks/useInboxTools';
+import { clockOf } from '../model/inbox';
 import { type TriageList, quickActions, triageLists } from '../model/triage';
+import { FirstReplySetting } from './FirstReplySetting';
 import { ChipButton, PartialNote, RowCard } from './FirmParts';
 
 interface InboxProps {
   screen: FirmScreen;
+  settings: ReturnType<typeof useInboxSettings>;
   list: TriageList;
   busy: string | null;
   notice: InboxNotice;
@@ -30,10 +34,17 @@ function ItemActions({
   onAction: InboxProps['onAction'];
 }) {
   const copyOf = useCopy();
+  const colors = useColors();
   const actions = quickActions(record);
-  if (actions.length === 0) return null;
+  const overdue = clockOf(record).overdue;
+  if (actions.length === 0 && !overdue) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {overdue ? (
+        <Text color={colors.error} variant="label" testID={`overdue-${record.id}`}>
+          {copyOf('firm.inbox.overdue')}
+        </Text>
+      ) : null}
       {actions.map((action) => (
         <ChipButton
           key={action.key}
@@ -49,11 +60,11 @@ function ItemActions({
 
 /** The triage inbox on a phone: three lists as switches, a virtualised list of mail, and the actions as buttons. */
 export function InboxView(props: InboxProps) {
-  const { screen, list, busy, notice, onSelect, onRetry, onOpen, onAction } = props;
+  const { screen, settings, list, busy, notice, onSelect, onRetry, onOpen, onAction } = props;
   const colors = useColors();
   const { lang } = useI18n();
   const copyOf = useCopy();
-  const lists = triageLists(screen);
+  const lists = triageLists(screen, settings.tools);
   const current = lists.find((l) => l.list === list) ?? lists[0]!;
   return (
     <>
@@ -68,6 +79,7 @@ export function InboxView(props: InboxProps) {
           />
         ))}
       </View>
+      <FirstReplySetting settings={settings} />
       {notice ? (
         <Text color={colors.error} accessibilityRole="alert" testID="inbox-notice">
           {copyOf(notice === 'changed' ? 'firm.inbox.changed' : 'firm.inbox.failed')}

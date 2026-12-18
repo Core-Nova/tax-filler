@@ -192,6 +192,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/triage-items/{id}/wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait on the client
+         * @description Moves `new` or `assigned` to `waiting` (AF37, flag `firm.inbox_tools`; 404 while it is off): the ball is in the client's court and no first-reply clock runs. Assign, snooze or done move it on; a client's chat message in the item's thread takes it back to `assigned` (or `new`).
+         */
+        post: operations["waitTriageItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/triage-items/{id}/snooze": {
         parameters: {
             query?: never;
@@ -641,6 +661,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbox/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's inbox settings
+         * @description The hours a first reply to a new item may take (AF37, flag `firm.inbox_tools`). 404 while the flag is off, which is how the app learns the inbox tools are off.
+         */
+        get: operations["getInboxSettings"];
+        /**
+         * Set the first-reply time
+         * @description Sets `firstReplyHours` (1 to 720) or clears it with null. Overdue is computed when an item is read: its creation time plus these hours, while it is `new` or `assigned` with no reply of a member in its thread. Snoozed, waiting and done items are never overdue.
+         */
+        put: operations["putInboxSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/comments": {
         parameters: {
             query?: never;
@@ -1080,6 +1124,18 @@ export interface components {
             readonly coveredFor?: string;
             /** Format: date-time */
             snoozedUntil?: string | null;
+            /**
+             * Format: date-time
+             * @description When a member first answered the item's thread (AF37); set by the service
+             */
+            readonly firstReplyAt?: string;
+            /**
+             * Format: date-time
+             * @description Computed when read: creation time plus the firm's first-reply hours; left out while the inbox tools are off or no time is set
+             */
+            readonly firstReplyDueAt?: string;
+            /** @description Computed when read: past `firstReplyDueAt` with no reply, while `new` or `assigned` */
+            readonly overdue?: boolean;
             /** @enum {string|null} */
             resolution?: "replied" | "task" | "filed" | "archived" | null;
             /**
@@ -1306,8 +1362,12 @@ export interface components {
             data?: components["schemas"]["TriageItemData"];
             status?: {
                 /** @enum {unknown} */
-                key?: "new" | "assigned" | "snoozed" | "done";
+                key?: "new" | "assigned" | "waiting" | "snoozed" | "done";
             };
+        };
+        InboxSettings: {
+            /** @description Hours a first reply may take; null: no first-reply time */
+            firstReplyHours: number | null;
         };
         /** @description A thread record */
         Thread: components["schemas"]["RecordEnvelope"] & {
@@ -1719,7 +1779,7 @@ export interface operations {
     listTriageItems: {
         parameters: {
             query?: {
-                /** @description Status key (`new`, `assigned`, `snoozed`, `done`) */
+                /** @description Status key (`new`, `assigned`, `waiting`, `snoozed`, `done`; `waiting` only with the firm inbox tools, AF37) */
                 status?: string;
                 /** @description Member id */
                 assignee?: string;
@@ -1731,6 +1791,8 @@ export interface operations {
                 mailbox?: string;
                 /** @description Account id of a member who was away: the items the system gave to their cover instead (`data.coveredFor`), so the returning member sees what was handled */
                 coveredFor?: string;
+                /** @description `true`: only new or assigned items with no first reply past the firm's first-reply time (AF37, flag `firm.inbox_tools`; an empty page while it is off or no time is set) */
+                overdue?: boolean;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */
@@ -1879,6 +1941,37 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["MailUnavailable"];
+        };
+    };
+    waitTriageItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The triage item after the command */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageItem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
         };
     };
     snoozeTriageItem: {
@@ -2851,6 +2944,57 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getInboxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putInboxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listComments: {

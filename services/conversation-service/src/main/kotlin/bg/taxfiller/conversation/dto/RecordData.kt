@@ -50,6 +50,10 @@ data class TriageItemData(
     val assigneeId: UUID? = null,
     val coveredFor: UUID? = null,
     val snoozedUntil: Instant? = null,
+    val firstReplyAt: Instant? = null,
+    /** Computed when read (AF37, flag `firm.inbox_tools`): creation time plus the firm's first-reply hours; never stored. */
+    val firstReplyDueAt: Instant? = null,
+    val overdue: Boolean? = null,
     @field:Pattern(regexp = "replied|task|filed|archived") val resolution: String? = null,
     val taskId: UUID? = null,
     @field:Size(max = 200) val taskTitle: String? = null,

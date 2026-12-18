@@ -83,6 +83,27 @@ your message." in Bulgarian or English; `awayLine` takes first names when a scre
 generic lines show. The absence form itself is in the Team screen (AX04). Copy `firm.handBack.*` (`firmWorkMessages.ts`),
 `portal.away.*` (`portalMessages.ts`). Tests: `absenceCover.test.tsx`.
 
+## Firm inbox tools (AF37)
+
+The inbox (`InboxScreen`) asks `GET /inbox/settings` once: an answer means the firm's tools are on (a 404 keeps the plain
+inbox). Then it adds the lists "Waiting on client" and "Overdue", the first-reply time (read by everyone, set by
+`firm.manage`), an overdue mark on a row and the `wait` button when the service offers it. The service's moves are
+commands: a row's action of kind `command` runs `POST /triage-items/{id}/{key}` (the older `transition` shape still
+works). An item's page (`InboxToolsSection` under the record panel) has: the first-reply clock, assign to a member, wait
+on the client, a snooze picker (tomorrow, in three days, next Monday, or a typed date, always 08:00 Europe/Sofia), a reply
+to the item's thread with the firm's canned replies (`{{client}}` is filled in here from the client name, never sent as
+a placeholder) and the internal notes: the comment thread of the item, shown with a banner "Internal: the client never
+sees these notes". Notes show even while the tools are off. Copy `i18n/firmInboxMessages.ts` (BG and EN). Tests
+`inboxTools.test.tsx`.
+
+## Report export and weekly hours (AF36)
+
+The Reports screen has three more reports (`hours-billed`, `revenue-by-client`, `profitability`), a "Download CSV" button
+(`useReportExport`: same filters as the screen; `Api.downloadFile` keeps the byte order mark, `saveTextFile` takes the mime type) and,
+for `firm.manage`, the weekly hours section (`CapacitySettings`: the firm's hours and each member's, shown only when
+`GET /capacity/settings` answers, so it is absent while `firm.reports` is off). Not built: a planner screen to reassign a job (the BFF
+bulk `assign` of jobs exists) and a budget per engagement in the UI. Tests `firmCapacityReports.test.tsx`.
+
 ## Saved payment methods and billing settings (AF40)
 
 Portal: the Account tab shows the chosen client group's saved card and direct-debit mandate (`PaymentMethodsSection`;

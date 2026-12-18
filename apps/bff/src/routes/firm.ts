@@ -5,6 +5,7 @@ import {
   RecordBody,
   RecordIdParams,
   ReportParams,
+  ReportExportQuery,
   ReportQuery,
   SearchQuery,
 } from '../schemas/firm.js';
@@ -88,6 +89,21 @@ function registerScreenRoutes(app: FastifyInstance, deps: FirmDeps) {
       reply,
       await screens.report(callerOf(req), params.data.name, query.data),
     );
+  });
+
+  app.get('/api/firm/v1/reports/:name/export', async (req, reply) => {
+    const params = ReportParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
+    const query = ReportExportQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const res = await screens.reportExport(callerOf(req), params.data.name, query.data);
+    if (!res.file) return passThrough(req, reply, res);
+    return reply
+      .code(200)
+      .header('content-type', res.file.contentType)
+      .header('content-disposition', res.file.disposition)
+      .header('cache-control', 'no-store')
+      .send(res.file.bytes);
   });
 
   app.get('/api/firm/v1/search', async (req, reply) => {

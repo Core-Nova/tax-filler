@@ -98,6 +98,8 @@ data class RecordFilters(
     val thread: UUID? = null,
     val category: String? = null,
     val coveredFor: String? = null,
+    /** Triage items created before this instant with no first reply, still open (AF37 overdue); null: no such filter. */
+    val overdueBefore: Instant? = null,
 )
 
 /** The list query of the contract: status, the filters, `q`, `sort` and the page. */

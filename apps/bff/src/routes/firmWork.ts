@@ -6,6 +6,7 @@ import {
   CommentsQuery,
   IdempotencyKey,
   IfMatch,
+  InboxSettingsBody,
   RecordIdParams,
 } from '../schemas/firm.js';
 import { passCall, type RecordProxy } from '../services/records.js';
@@ -45,6 +46,27 @@ export function registerFirmWorkRoutes(app: FastifyInstance, records: RecordProx
       headers: { 'if-match': ifMatch.data },
     };
     return upstreamOr502(req, reply, () => passCall(records, 'work', callerOf(req).token, call));
+  });
+
+  app.get('/api/firm/v1/inbox/settings', async (req, reply) => {
+    const call: RecordCall = { method: 'GET', path: '/v1/inbox/settings', headers: {} };
+    return upstreamOr502(req, reply, () =>
+      passCall(records, 'conversation', callerOf(req).token, call),
+    );
+  });
+
+  app.put('/api/firm/v1/inbox/settings', async (req, reply) => {
+    const body = InboxSettingsBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'PUT',
+      path: '/v1/inbox/settings',
+      body: body.data,
+      headers: {},
+    };
+    return upstreamOr502(req, reply, () =>
+      passCall(records, 'conversation', callerOf(req).token, call),
+    );
   });
 
   app.get('/api/firm/v1/comments', async (req, reply) => {

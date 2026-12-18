@@ -1,6 +1,7 @@
 package bg.taxfiller.insights.config
 
 import bg.taxfiller.insights.client.HttpBillingTotals
+import bg.taxfiller.insights.mapper.ReportCsvWriter
 import bg.taxfiller.insights.mapper.ReportDtoMapper
 import bg.taxfiller.insights.mapper.TodayDtoMapper
 import bg.taxfiller.insights.model.BearerTokenSource
@@ -26,6 +27,7 @@ import bg.taxfiller.insights.service.ReportSettings
 import bg.taxfiller.insights.service.SearchService
 import bg.taxfiller.insights.service.TodayService
 import bg.taxfiller.web.authz.PermissionGuard
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -137,6 +139,9 @@ class InsightsConfig {
 
     @Bean
     fun reportDtoMapper(): ReportDtoMapper = ReportDtoMapper()
+
+    @Bean
+    fun reportCsvWriter(json: ObjectMapper): ReportCsvWriter = ReportCsvWriter(json)
 }
 
 /** What the report and planner services share: firm transactions, permissions, settings and the clock. */

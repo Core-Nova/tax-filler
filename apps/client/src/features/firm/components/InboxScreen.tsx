@@ -2,6 +2,7 @@ import { type Href, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useCopy } from '../hooks/useCopy';
 import { useInbox } from '../hooks/useInbox';
+import { useInboxSettings } from '../hooks/useInboxTools';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import type { TriageList } from '../model/triage';
 import { FirmFrame, LoadGate } from './FirmParts';
@@ -12,6 +13,7 @@ export function InboxScreen() {
   const router = useRouter();
   const copyOf = useCopy();
   const inbox = useInbox();
+  const settings = useInboxSettings();
   useLiveRefresh(inbox.reload, ['triage-item', 'message']);
   const [list, setList] = useState<TriageList>('new');
   return (
@@ -20,6 +22,7 @@ export function InboxScreen() {
         {(screen) => (
           <InboxView
             screen={screen}
+            settings={settings}
             list={list}
             busy={inbox.busy}
             notice={inbox.notice}

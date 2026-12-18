@@ -500,6 +500,23 @@ conversation-service's `GET /v1/away` for the contact's own client (`chooseClien
 `{away: false}` while the flag is off). Ids and dates only: no name is looked up (no service has member names yet).
 Tests: `test/handBack.test.ts`, `test/portal.test.ts` (away).
 
+## Firm inbox tools (AF37)
+
+Passed through to conversation-service with the member's token, no state of its own: `POST /triage-items/{id}/{command}`
+(assign, wait, snooze, done, file, priority, to-task; `If-Match`, the body is the command's input; the service decides
+`not_a_member`, 404 for `wait` while `firm.inbox_tools` is off), `GET`/`PUT /inbox/settings` (404 while off), the
+`overdue=true` list filter and the `waiting` and `overdue` lists of the `triage` screen (empty when the tools are off).
+Comments on `conversation:triage-item:{id}` (existing `/comments`) are the internal notes; canned replies are the
+`templates` list with `kind=snippet`. Tests `firmRecords`, `firmScreens`, `firmWork`.
+
+## Report export and weekly hours (AF36)
+
+`GET /api/firm/v1/reports/{name}/export` (`from`, `to`, `client`, `member`, `delimiter` semicolon or comma, `decimal` point or comma) calls
+insights-service with `accept: text/csv`; `callJson` keeps a `text/csv` answer as bytes (`UpstreamResponse.file`, so the byte order mark
+survives) and the route sends it with the service's `Content-Disposition` and `Cache-Control: no-store`. A refusal comes back as the
+service said it (403, 404 while `firm.reports` is off). `GET /api/firm/v1/capacity/settings` and `PUT .../default`, `PUT .../members/{id}`
+pass to work-service with the member's token (body `{weeklyHours}`, 0 to 80). Test `firmReportsCapacity`.
+
 ## Firm event stream (AX13 slice B)
 
 `GET /api/firm/v1/events` (`routes/firmEvents.ts`, `services/firmEvents.ts` `FirmEventHub`, `services/eventAccess.ts`,

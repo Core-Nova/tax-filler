@@ -140,6 +140,8 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'mailboxes.action.test': { bg: 'Тест', en: 'Test' },
   'triage-items.status.new': { bg: 'Нов', en: 'New' },
   'triage-items.status.assigned': { bg: 'Възложен', en: 'Assigned' },
+  'triage-items.status.waiting': { bg: 'Чака клиента', en: 'Waiting on client' },
+  'triage-items.action.wait': { bg: 'Чака клиента', en: 'Wait on client' },
   'triage-items.status.snoozed': { bg: 'Отложен', en: 'Snoozed' },
   'triage-items.status.done': { bg: 'Обработен', en: 'Done' },
   'messages.status.received': { bg: 'Получено', en: 'Received' },

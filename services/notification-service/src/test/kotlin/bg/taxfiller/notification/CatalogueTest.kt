@@ -40,6 +40,13 @@ class CatalogueTest {
             "billing.invoice.overdue_lead" to Audience.MEMBER,
             "billing.invoice.debit_notice" to Audience.CONTACT,
             "billing.invoice.payment_failed" to Audience.CONTACT,
+            // AF33: practice-service AuthoritySweepService (key = practice.<poa|kep>.expiring_<30|7|expired>)
+            "practice.poa.expiring_30" to Audience.MEMBER,
+            "practice.poa.expiring_7" to Audience.MEMBER,
+            "practice.poa.expiring_expired" to Audience.MEMBER,
+            "practice.kep.expiring_30" to Audience.MEMBER,
+            "practice.kep.expiring_7" to Audience.MEMBER,
+            "practice.kep.expiring_expired" to Audience.MEMBER,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
     }
 
@@ -73,6 +80,7 @@ class CatalogueTest {
         catalogue.find("conversation.chat_message")!!.linkRefs() shouldBe listOf("threadId")
         catalogue.find("compliance.aml.rereview_due")!!.linkRefs() shouldBe listOf("amlFileId")
         catalogue.find("billing.invoice.reminder")!!.linkRefs() shouldBe listOf("invoiceId")
+        catalogue.find("practice.poa.expiring_7")!!.linkRefs() shouldBe listOf("clientId")
         catalogue.find("billing.invoice.overdue")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("billing.invoice.overdue_lead")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("billing.invoice.debit_notice")!!.linkRefs() shouldBe listOf("invoiceId")

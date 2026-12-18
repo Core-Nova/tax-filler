@@ -83,12 +83,14 @@ class TimesheetBook(
 
 /**
  * A job's `spentHours`: the minutes of its time entries in hours (two decimals), recounted in the transaction of every
- * entry change. A filed job keeps what it had. A changed sum gives the job a new version and a history line.
+ * entry change. A filed job keeps what it had. A changed sum gives the job a new version and a history line. A sum
+ * that grew may reach a share of the job's budget hours ([BudgetAlerts], AF36).
  */
 class JobTime(
     private val store: RecordStore,
     private val planning: PlanningReader,
     private val clock: Clock,
+    private val alerts: BudgetAlerts,
 ) {
     fun recount(
         caller: Caller,
@@ -109,6 +111,7 @@ class JobTime(
         store.writer.update(RecordTables.JOB, store.rows.toRow(job.copy(version = job.version + 1, data = data, updatedAt = now)))
         val line = HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = listOf(SPENT_HOURS))
         store.activity.add(RecordRef(caller.firmId, JobKind.type, jobId), line)
+        if (before == null || hours > before) alerts.check(caller, job, hours)
     }
 
     private companion object {

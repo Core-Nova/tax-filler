@@ -10,9 +10,9 @@ import bg.taxfiller.work.model.IsoWeeks
 import bg.taxfiller.work.model.JobKind
 import bg.taxfiller.work.model.StoredRecord
 import bg.taxfiller.work.model.ValidationFailedException
-import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.repository.PlanningReader
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.UUID
 
@@ -21,11 +21,12 @@ import java.util.UUID
  * Friday; public holidays are not known here) less the days of identity's absences, against the hours planned: the
  * budget not yet spent (`budgetHours` − `spentHours`, the time logged) of the member's open jobs (as preparer) due that
  * week. Members are the firm's active members, plus anyone preparing a job due in the range. At most 26 weeks. The
- * formula is libs/common's [WeekCapacity], shared with insights-service's planner.
+ * formula is libs/common's [WeekCapacity], shared with insights-service's planner. With the firm's capacity settings (AF36)
+ * a member's day is a fifth of their weekly hours: their own, else the firm's default, else [hoursPerDay] times five.
  */
 class CapacityService(
     private val transactions: FirmTransactions,
-    private val calendar: MemberCalendar,
+    private val stores: CapacityStores,
     private val planning: PlanningReader,
     private val store: RecordStore,
     private val hoursPerDay: BigDecimal,
@@ -43,10 +44,12 @@ class CapacityService(
         val last = weeks.last().plusDays(WeekCapacity.DAYS_IN_WEEK - 1)
         return transactions.inFirm(caller.firmId) {
             val jobs = planning.openJobsDue(caller.firmId, first, last).map(store.rows::toModel)
-            val absences = calendar.absences(caller.firmId, first, last)
+            val absences = stores.calendar.absences(caller.firmId, first, last)
+            val hours = stores.settings.settings(caller.firmId)
             membersOf(caller, query.member, jobs).flatMap { member ->
                 val away = absences.filter { it.first == member }.map { it.second }
-                weeks.map { monday -> line(member, monday, away, jobs) }
+                val perDay = hours.weeklyHours(member, hoursPerDay * WORKING_DAYS).divide(WORKING_DAYS, HOURS_SCALE, RoundingMode.HALF_UP)
+                weeks.map { monday -> line(member, monday, away, jobs, perDay) }
             }
         }
     }
@@ -58,7 +61,7 @@ class CapacityService(
     ): List<String> {
         if (member != null) return listOf(member.toString())
         val preparers = jobs.mapNotNull { it.data.path(JobKind.PREPARER_ID).asText(null) }
-        return (calendar.activeMembers(caller.firmId) + preparers).distinct().sorted()
+        return (stores.calendar.activeMembers(caller.firmId) + preparers).distinct().sorted()
     }
 
     private fun line(
@@ -66,6 +69,7 @@ class CapacityService(
         monday: LocalDate,
         away: List<MemberAbsenceRow>,
         jobs: List<StoredRecord>,
+        hoursPerDay: BigDecimal,
     ): CapacityLine {
         val sunday = monday.plusDays(WeekCapacity.DAYS_IN_WEEK - 1)
         val planned =
@@ -96,5 +100,7 @@ class CapacityService(
         const val BUDGET_HOURS = "budgetHours"
         const val SPENT_HOURS = "spentHours"
         const val MAX_WEEKS = 26
+        const val HOURS_SCALE = 4
+        val WORKING_DAYS: BigDecimal = BigDecimal.valueOf(5)
     }
 }

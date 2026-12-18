@@ -112,3 +112,50 @@ describe('job checklist and comment routes (AF10)', () => {
     expect(refused.json().code).toBe('mention_not_allowed');
   });
 });
+
+describe('inbox settings routes (AF37)', () => {
+  it('reads and sets the inbox settings of conversation-service (AF37); 404 comes back as the service said', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['conversation GET /v1/inbox/settings'] = {
+      status: 200,
+      body: { firstReplyHours: 4 },
+    };
+    const read = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/inbox/settings',
+      headers: { cookie },
+    });
+    expect(read.json()).toEqual({ firstReplyHours: 4 });
+    const set = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/firm/v1/inbox/settings',
+      headers: write,
+      payload: { firstReplyHours: 8 },
+    });
+    expect(set.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'PUT',
+      path: '/v1/inbox/settings',
+      body: { firstReplyHours: 8 },
+    });
+    for (const payload of [{ firstReplyHours: 0 }, { firstReplyHours: 'x' }, {}]) {
+      const bad = await ctx.app.inject({
+        method: 'PUT',
+        url: '/api/firm/v1/inbox/settings',
+        headers: write,
+        payload,
+      });
+      expect(bad.statusCode).toBe(400);
+    }
+    ctx.upstream.answers['conversation GET /v1/inbox/settings'] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    const off = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/inbox/settings',
+      headers: { cookie },
+    });
+    expect(off.statusCode).toBe(404);
+  });
+});

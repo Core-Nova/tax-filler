@@ -33,6 +33,18 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
     },
     call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {},
   );
+  if ((res.headers.get('content-type') ?? '').startsWith('text/csv') && res.ok) {
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return {
+      status: res.status,
+      body: undefined,
+      file: {
+        contentType: res.headers.get('content-type') ?? 'text/csv',
+        disposition: res.headers.get('content-disposition') ?? 'attachment',
+        bytes,
+      },
+    };
+  }
   const text = await res.text();
   let parsed: unknown;
   try {

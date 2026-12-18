@@ -6,13 +6,16 @@ import bg.taxfiller.insights.dto.AmlRowDto
 import bg.taxfiller.insights.dto.DeadlineOutcomeRowDto
 import bg.taxfiller.insights.dto.DeadlineRiskRowDto
 import bg.taxfiller.insights.dto.DocumentWaitRowDto
+import bg.taxfiller.insights.dto.HoursBilledRowDto
 import bg.taxfiller.insights.dto.JobDueRowDto
 import bg.taxfiller.insights.dto.MoneyDto
 import bg.taxfiller.insights.dto.PlannerCapacityDto
 import bg.taxfiller.insights.dto.PlannerDto
 import bg.taxfiller.insights.dto.PlannerItemDto
+import bg.taxfiller.insights.dto.ProfitabilityRowDto
 import bg.taxfiller.insights.dto.ReportDto
 import bg.taxfiller.insights.dto.ResponseTimeRowDto
+import bg.taxfiller.insights.dto.RevenueGroupRowDto
 import bg.taxfiller.insights.dto.RevenueRowDto
 import bg.taxfiller.insights.dto.SatisfactionRowDto
 import bg.taxfiller.insights.dto.SearchHitDto
@@ -25,10 +28,13 @@ import bg.taxfiller.insights.model.AmlLine
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRiskLine
 import bg.taxfiller.insights.model.DocumentWaitLine
+import bg.taxfiller.insights.model.HoursBilledLine
 import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.Planner
+import bg.taxfiller.insights.model.ProfitabilityLine
 import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ResponseTimeLine
+import bg.taxfiller.insights.model.RevenueGroupLine
 import bg.taxfiller.insights.model.RevenueLine
 import bg.taxfiller.insights.model.SatisfactionLine
 import bg.taxfiller.insights.model.SearchResult
@@ -98,6 +104,31 @@ class ReportDtoMapper {
                     money(line.unpaid),
                 )
             is AmlLine -> AmlRowDto(line.state, line.files)
+            is HoursBilledLine ->
+                HoursBilledRowDto(
+                    line.clientId,
+                    line.loggedHours.toPlainString(),
+                    line.billableHours.toPlainString(),
+                    line.billedHours.toPlainString(),
+                )
+            is ProfitabilityLine ->
+                ProfitabilityRowDto(
+                    line.clientId,
+                    line.billableHours.toPlainString(),
+                    line.billedHours.toPlainString(),
+                    line.unbilledHours.toPlainString(),
+                    line.issued?.let(::money),
+                    line.ratePerHour?.let(::money),
+                )
+            is RevenueGroupLine ->
+                RevenueGroupRowDto(
+                    line.clientId,
+                    line.issued.currency.name,
+                    line.invoicesIssued,
+                    money(line.issued),
+                    line.invoicesPaid,
+                    money(line.paid),
+                )
             is JobDueLine -> JobDueRowDto(line.jobId, line.clientId, line.preparerId, line.status, line.due, line.daysLeft)
             is DocumentWaitLine -> DocumentWaitRowDto(line.clientId, line.openRequests, line.waitingSince, line.waitingDays)
             is ResponseTimeLine ->

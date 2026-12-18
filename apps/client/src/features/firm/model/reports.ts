@@ -17,6 +17,9 @@ export const REPORTS = [
   'aging',
   'revenue',
   'aml',
+  'hours-billed',
+  'revenue-by-client',
+  'profitability',
 ] as const;
 
 export type ReportName = (typeof REPORTS)[number];
@@ -35,6 +38,9 @@ export const usesPeriod = (name: ReportName): boolean => !NO_PERIOD.includes(nam
 /** Reports that can be filtered to one client or one member. */
 const BY_CLIENT: ReportName[] = [
   'wip',
+  'hours-billed',
+  'revenue-by-client',
+  'profitability',
   'aging',
   'revenue',
   'deadlines-at-risk',
@@ -46,6 +52,7 @@ const BY_CLIENT: ReportName[] = [
 ];
 const BY_MEMBER: ReportName[] = [
   'workload',
+  'hours-billed',
   'utilisation',
   'deadlines',
   'overdue-work',
@@ -61,6 +68,7 @@ const BY_MEMBER: ReportName[] = [
  */
 const MEMBER_ROWS: ReportName[] = [
   'workload',
+  'hours-billed',
   'utilisation',
   'deadlines',
   'overdue-work',
@@ -172,7 +180,33 @@ export const COLUMNS: Record<ReportName, Column[]> = {
     { key: 'state', kind: 'enum' },
     { key: 'files', kind: 'number' },
   ],
+  'hours-billed': [
+    { key: 'clientId', kind: 'client' },
+    { key: 'loggedHours', kind: 'hours' },
+    { key: 'billableHours', kind: 'hours' },
+    { key: 'billedHours', kind: 'hours' },
+  ],
+  'revenue-by-client': [
+    { key: 'clientId', kind: 'client' },
+    { key: 'currency', kind: 'text' },
+    { key: 'invoicesIssued', kind: 'number' },
+    { key: 'issued', kind: 'money' },
+    { key: 'invoicesPaid', kind: 'number' },
+    { key: 'paid', kind: 'money' },
+  ],
+  profitability: [
+    { key: 'clientId', kind: 'client' },
+    { key: 'billableHours', kind: 'hours' },
+    { key: 'billedHours', kind: 'hours' },
+    { key: 'unbilledHours', kind: 'hours' },
+    { key: 'issued', kind: 'money' },
+    { key: 'ratePerHour', kind: 'money' },
+  ],
 };
+
+/** Reports that can be exported as CSV (every report of insights-service can; the file is built there). */
+export const exportFileName = (name: ReportName, from: string, to: string): string =>
+  `report-${name}-${from || 'all'}_${to || 'all'}.csv`;
 
 /** Names for the ids a report row holds (clients, members); the screen resolves them from the lists it has. */
 export interface Names {
@@ -254,4 +288,12 @@ export function validDay(text: string): boolean {
     text === '' ||
     (/^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`)))
   );
+}
+
+/** The weekly hours a person types: 0 to 80 with at most two decimals, point or comma; null when it is not that. */
+export function parseWeeklyHours(text: string): number | null {
+  const normal = text.trim().replace(',', '.');
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(normal)) return null;
+  const hours = Number(normal);
+  return hours >= 0 && hours <= 80 ? hours : null;
 }

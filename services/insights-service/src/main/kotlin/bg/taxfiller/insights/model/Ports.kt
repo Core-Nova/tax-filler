@@ -19,6 +19,9 @@ fun interface FeatureFlags {
 
         /** Client feedback (AF43): the satisfaction reports are behind it (404 while off). */
         const val FEEDBACK = "firm.feedback"
+
+        /** Firm reports (AF36): the job, deadline-month, hours and revenue reports and the CSV export are behind it (404 while off). */
+        const val REPORTS = "firm.reports"
     }
 }
 

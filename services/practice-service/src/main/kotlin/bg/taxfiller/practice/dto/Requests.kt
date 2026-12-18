@@ -152,3 +152,37 @@ data class StatusClientListParams(
     val limit: Int? = null,
     val cursor: String? = null,
 )
+
+/** One member who may file, and by which power of attorney (AF33). */
+data class FilerResponse(
+    val memberId: String,
+    val via: String,
+    val poaId: UUID,
+    val validTo: java.time.LocalDate?,
+)
+
+/** The firm's own valid power of attorney for the entity and authority (AF33). */
+data class FirmPowerResponse(
+    val poaId: UUID,
+    val validTo: java.time.LocalDate?,
+)
+
+/** `GET /v1/entities/{id}/filing-authority`: who may file for the entity at the authority on [asOf] (a Sofia date). */
+data class FilingAuthorityResponse(
+    val entityId: UUID,
+    val authority: String,
+    val asOf: java.time.LocalDate,
+    val filers: List<FilerResponse>,
+    val firmPower: FirmPowerResponse?,
+) {
+    companion object {
+        fun of(view: bg.taxfiller.practice.model.FilingAuthority) =
+            FilingAuthorityResponse(
+                view.entityId,
+                view.authority,
+                view.asOf,
+                view.filers.map { FilerResponse(it.memberId, it.via, it.poaId, it.validTo) },
+                view.firmPower?.let { FirmPowerResponse(it.poaId, it.validTo) },
+            )
+    }
+}

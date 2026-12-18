@@ -4,7 +4,7 @@ import { ApiError } from '../../../api/client';
 import { useI18n } from '../../../providers';
 import { useFirm } from './FirmProvider';
 import { useLoad } from './useLoad';
-import { quickRequest } from '../model/triage';
+import { commandBody, quickRequest } from '../model/triage';
 
 export type InboxNotice = 'failed' | 'changed' | null;
 
@@ -23,8 +23,18 @@ export function useInbox(now: () => Date = () => new Date()) {
       setBusy(record.id);
       setNotice(null);
       try {
-        const request = quickRequest(action, { memberId: me.memberId, now: clock.current() });
-        await api.transition('triage-items', record.id, record.version, request);
+        const ctx = { memberId: me.memberId, now: clock.current() };
+        // the service's triage moves are commands (`POST /triage-items/{id}/{key}`); a transition is the older shape
+        if (action.kind === 'command') {
+          await api.triageCommand(record.id, record.version, action.key, commandBody(action, ctx));
+        } else {
+          await api.transition(
+            'triage-items',
+            record.id,
+            record.version,
+            quickRequest(action, ctx),
+          );
+        }
       } catch (e) {
         setNotice(e instanceof ApiError && e.status === 409 ? 'changed' : 'failed');
       } finally {

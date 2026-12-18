@@ -1,6 +1,7 @@
 package bg.taxfiller.insights.event
 
 import bg.taxfiller.insights.model.AbsenceSnapshot
+import bg.taxfiller.insights.model.CapacitySnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.FactCodes
 import bg.taxfiller.insights.model.FeedbackSnapshot
@@ -19,6 +20,7 @@ import bg.taxfiller.messaging.AmlFileEvent
 import bg.taxfiller.messaging.ApprovalAnswered
 import bg.taxfiller.messaging.ApprovalRequested
 import bg.taxfiller.messaging.BillingEvents
+import bg.taxfiller.messaging.CapacityChanged
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.DeadlineAlert
@@ -177,6 +179,12 @@ class WorkEventsListener(
                 entry.occurredAt,
             ),
         )
+    }
+
+    /** `work.capacity.changed.v1` (AF36): a member's weekly hours, or the firm's default, set or taken away. */
+    fun onCapacityChanged(event: Event) {
+        val changed = json.readValue(event.data, CapacityChanged::class.java)
+        facts.capacity(CapacitySnapshot(changed.firmId, changed.memberId, changed.weeklyHours, changed.occurredAt))
     }
 
     fun onJobAssigned(event: Event) {

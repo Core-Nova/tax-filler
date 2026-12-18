@@ -76,9 +76,11 @@ class PlannerService(
         val members =
             query.member?.let { listOf(it) }
                 ?: (reports.activeMembers(query.firmId) + items.mapNotNull { it.memberId }).distinct().sorted()
+        val hours = reports.capacityHours(query.firmId)
         val capacity =
             members.map { member ->
-                val week = builder.weekOf(monday, jobs.filter { it.memberId == member }, absences.filter { it.memberId == member })
+                val own = jobs.filter { it.memberId == member }
+                val week = builder.weekOf(monday, own, absences.filter { it.memberId == member }, hours.perDay(member, builder.hoursPerDay))
                 PlannerCapacity(member, scaled(week.capacityHours), scaled(week.plannedHours), scaled(week.absenceHours))
             }
         val sorted = items.sortedWith(compareBy({ it.date }, { it.kind }, { it.refId }))

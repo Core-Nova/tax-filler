@@ -44,6 +44,9 @@ fun interface FeatureFlags {
         /** The firm templates library (AF38): task lists, checklists, messages and request lists; off, its routes answer 404. */
         const val TEMPLATES = "firm.templates"
 
+        /** Capacity settings, budget alerts and money reports (AF36); off, the capacity settings routes answer 404 and no budget alert goes out. */
+        const val REPORTS = "firm.reports"
+
         /** Absence cover (AF05): open tasks due during an absence go to the cover, and the member gets a hand-back summary. */
         const val ABSENCE_COVER = "firm.absence_cover"
 

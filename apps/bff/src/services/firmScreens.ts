@@ -247,6 +247,9 @@ function triagePart(key: string, params: Record<string, string>, language: Langu
  * member's own token, a deadline per call, and reports a failed part in `partial` instead of failing the screen. The
  * services filter by firm and client access; the BFF only joins and labels.
  */
+/** A CSV is built in one piece, so it gets more time than a screen's part. */
+const EXPORT_DEADLINE_FACTOR = 5;
+
 export class FirmScreenService {
   constructor(
     private readonly upstream: RecordUpstream,
@@ -289,6 +292,8 @@ export class FirmScreenService {
       { ...triagePart('new', { status: 'new' }, language), primary: true },
       triagePart('assigned-to-me', { status: 'assigned', assignee: memberId }, language),
       triagePart('snoozed', { status: 'snoozed' }, language),
+      triagePart('waiting', { status: 'waiting' }, language),
+      triagePart('overdue', { overdue: 'true' }, language),
     ]);
   }
 
@@ -319,6 +324,21 @@ export class FirmScreenService {
         primary: true,
       },
     ]);
+  }
+
+  /** The CSV of a report, as insights-service built it (AF36). Not a screen: the answer carries the file or the refusal. */
+  async reportExport(
+    caller: FirmCaller,
+    name: string,
+    filters: ReportFilters & { delimiter?: string | undefined; decimal?: string | undefined },
+  ): Promise<UpstreamResponse> {
+    const params = query({ ...filters });
+    return this.upstream.call('insights', caller.token, {
+      method: 'GET',
+      path: `/v1/reports/${encodeURIComponent(name)}/export${params ? `?${params}` : ''}`,
+      headers: { accept: 'text/csv' },
+      timeoutMs: this.options.timeoutMs * EXPORT_DEADLINE_FACTOR,
+    });
   }
 
   async clientOverview(caller: FirmCaller, clientId: string): Promise<ScreenOutcome<Screen>> {

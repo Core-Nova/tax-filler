@@ -28,8 +28,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/triage` | `triage.manage` | not compared |
 | GET | `/api/firm/v1/planner` | `job.read` | not compared |
 | GET | `/api/firm/v1/reports/{name}` | `report.read` | not compared |
+| GET | `/api/firm/v1/reports/{name}/export` | `report.read` | not compared |
+| GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
+| PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
+| PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/search` | `firm.read`; insights-service filters every hit by firm and the client_access projection. | not compared |
 | GET | `/api/firm/v1/clients/{id}/overview` | `client.read` | not compared |
+| GET | `/api/firm/v1/entities/{id}/filing-authority` | `client.read` | not compared |
 | GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
@@ -51,6 +56,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/render` | `firm.read`; work-service decides (`job.read`); the job's title, period, service and due date fill the job fields. A message is previewed here, then made as a draft e-mail with the filled text (`draft-mail`). | not compared |
 | POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/draft-mail` | `firm.read`; work-service fills the template with the job (`job.read`); conversation-service keeps the draft (`mail.send`) and answers the e-mail record, which is not sent. A template that is not a message is 400 `not_a_message`. `Idempotency-Key` is optional (a UUID). | not compared |
 | POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/apply` | `firm.read`; work-service decides (`job.write`): a task list makes tasks, a checklist adds steps, a request list makes a document request; a filed job is 409 `record_locked`, an archived template 409 `archived`. | not compared |
+| POST | `/api/firm/v1/triage-items/{id}/{command}` | `firm.read`; conversation-service decides (`triage.manage`); the BFF forwards the token and relays problems unchanged. | not compared |
+| GET | `/api/firm/v1/inbox/settings` | `firm.read`; conversation-service decides (`firm.read`); every member reads. | not compared |
+| PUT | `/api/firm/v1/inbox/settings` | `firm.read`; conversation-service decides (`firm.manage`); the BFF forwards the token and relays a 403 or 404 unchanged. | not compared |
 | GET | `/api/firm/v1/comments` | `firm.read`; conversation-service asks the record's owner whether the member may read it (404 when not). Mentions are member ids; the client resolves names from the `members` list. | not compared |
 | POST | `/api/firm/v1/comments` | `firm.read`; conversation-service decides (`comment.write`); a mention that is not an active member (or not assigned to a restricted client) is 400 `mention_not_allowed`. | not compared |
 | GET | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
@@ -352,6 +360,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/triage-items/{id}/history` | `mail.read` | @Requires |
 | POST | `/v1/triage-items/bulk` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/assign` | `triage.manage` | @Requires |
+| POST | `/v1/triage-items/{id}/wait` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/snooze` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/file` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/priority` | `triage.manage` | @Requires |
@@ -381,6 +390,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/templates/{id}` | `firm.manage` | @Requires |
 | POST | `/v1/templates/{id}/transitions` | `firm.manage` | @Requires |
 | GET | `/v1/templates/{id}/history` | `firm.read` | @Requires |
+| GET | `/v1/inbox/settings` | `firm.read` | @Requires |
+| PUT | `/v1/inbox/settings` | `firm.manage` | @Requires |
 | GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | @Requires |
 | POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | @Requires |
 | DELETE | `/v1/comments/{id}` | `comment.write` | @Requires |
@@ -582,6 +593,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | --- | --- | --- | --- |
 | GET | `/v1/today/{memberId}` | `job.read` | @Requires |
 | GET | `/v1/reports/{name}` | `report.read` | @Requires |
+| GET | `/v1/reports/{name}/export` | `report.read` | @Requires |
 | GET | `/v1/planner` | `report.read` | @Requires |
 | GET | `/v1/search` | `client.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
@@ -632,6 +644,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/entities/{id}` | `client.write` | @Requires |
 | PATCH | `/v1/entities/{id}` | `client.write` | @Requires |
 | POST | `/v1/entities/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/entities/{id}/filing-authority` | `client.read` | @Requires |
 | GET | `/v1/entities/{id}/history` | `client.read` | @Requires |
 | GET | `/v1/contacts` | `client.read` | @Requires |
 | POST | `/v1/contacts` | `client.write` | @Requires |
@@ -848,6 +861,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/checklists/{jobId}` | `job.read` | @Requires |
 | PUT | `/v1/checklists/{jobId}` | `job.write` | @Requires |
 | GET | `/v1/capacity` | `report.read` | @Requires |
+| GET | `/v1/capacity/settings` | `report.read` | @Requires |
+| PUT | `/v1/capacity/settings/default` | `firm.manage` | @Requires |
+| PUT | `/v1/capacity/settings/members/{memberId}` | `firm.manage` | @Requires |
 | GET | `/v1/hand-back` | `job.read` | @Requires |
 | GET | `/v1/automations` | `automation.manage` | @Requires |
 | POST | `/v1/automations` | `automation.manage` | @Requires |

@@ -193,6 +193,32 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   `conversation.chat_message`, refs `messageId`, `threadId`, `clientId`) to the client group's portal contacts
   (`portal_access`); none when it has none. A contact's message does not notify contacts.
 
+## Firm inbox tools (AF37, flag `firm.inbox_tools`, default off, read per firm)
+
+The shared inbox is the triage list. What already existed: assignment, snooze (the sweep wakes an item at its time),
+done, file to a client and entity, `to-task` (work-service task, ids only), team comments on any record (these are the
+internal notes: `conversation:triage-item:{id}` or `conversation:thread:{id}`; only members with `firm.read` read them,
+they are never a message, never in a portal route and never in an event) and snippet templates (the canned replies:
+`firm.manage` edits, every member reads, `{{client}}` is filled in by the app from the client name it already shows,
+never by this service). New, behind the flag (`CONVERSATION_FLAGS_ENABLED=firm.inbox_tools`; off, everything below is
+404 or absent and the inbox is as before):
+
+- **Waiting on the client:** status `waiting`, command `POST /v1/triage-items/{id}/wait` (from `new`/`assigned`; assign,
+  snooze and done move it on; V9 widens the status check). A contact's chat message in the item's thread takes a waiting
+  item back to `assigned` (or `new`), by the system. The `wait` action is offered only while the flag is on.
+- **Assignment to members only:** `assign` is 400 `input.assigneeId` `not_a_member` unless the account is an active
+  member (`member_status`, from identity's events; never another service's database). Bulk assign too.
+- **First-reply time:** `GET`/`PUT /v1/inbox/settings` (`firm.read` / `firm.manage`; the GET is 404 while the flag is
+  off, which is how the app learns the tools are off), table `inbox_settings` (V9, RLS), hours 1 to 720 or null. Nothing
+  is stored per item but `firstReplyAt` (set when a member's message or sent mail lands in the item's thread, `InboxHooks`);
+  `firstReplyDueAt` (creation plus hours) and `overdue` are computed when read, for `new`/`assigned` items with no
+  reply only (snoozed, waiting and done never run the clock). `GET /v1/triage-items?overdue=true` lists them (an empty
+  page without a time). No tax-year logic.
+- **Events:** only `conversation.triage.item_changed.v1` (status `waiting` included); ids and codes, never a note or a
+  reply text. Tests `InboxToolsTest`, `InboxToolsFlagOffTest`. Not built: sender-to-client matching (a client's e-mail
+  addresses live in practice-service), reply by mail from the inbox (the message route is used), a contact reply
+  reopening an item made from e-mail (such items stay `waiting` until a member moves them).
+
 ## Not built
 
 `conversation.mention.created.v1` (design; mentions go through `notify.requested`), provider events driving

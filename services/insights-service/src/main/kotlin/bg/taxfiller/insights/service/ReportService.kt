@@ -1,6 +1,8 @@
 package bg.taxfiller.insights.service
 
 import bg.taxfiller.insights.model.BadInputException
+import bg.taxfiller.insights.model.CsvFormat
+import bg.taxfiller.insights.model.FeatureFlags
 import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ReportName
 import bg.taxfiller.insights.model.ReportQuery
@@ -65,6 +67,45 @@ class ReportService(
     }
 
     /**
+     * AF36: the same report for the CSV export. The export is behind the flag `firm.reports` as a whole (404 while it is off
+     * for the firm), whatever report is asked for; access, period and filters are those of [report]. [delimiter] is
+     * `semicolon` (default, what Bulgarian Excel opens) or `comma`; [decimal] is `point` (default) or `comma`, which
+     * needs the semicolon (400 `invalid_delimiter`, `invalid_decimal`).
+     */
+    fun export(
+        principal: Principal,
+        name: String,
+        params: ReportParams,
+        delimiter: String?,
+        decimal: String?,
+    ): Pair<Report, CsvFormat> {
+        val format = formatOf(delimiter, decimal)
+        ReportName.of(name) ?: throw NotFoundException()
+        if (!permissions.enabled(principal, FeatureFlags.REPORTS)) throw NotFoundException()
+        return report(principal, name, params) to format
+    }
+
+    private fun formatOf(
+        delimiter: String?,
+        decimal: String?,
+    ): CsvFormat {
+        val separator =
+            when (delimiter?.trim()?.lowercase()) {
+                null, "", "semicolon" -> ';'
+                "comma" -> ','
+                else -> throw BadInputException("invalid_delimiter")
+            }
+        val commaDecimal =
+            when (decimal?.trim()?.lowercase()) {
+                null, "", "point" -> false
+                "comma" -> true
+                else -> throw BadInputException("invalid_decimal")
+            }
+        if (commaDecimal && separator == ',') throw BadInputException("invalid_decimal")
+        return CsvFormat(separator, commaDecimal)
+    }
+
+    /**
      * AF26: reports that name members show a role holding `firm.manage` (a partner) everyone, anyone else only their own
      * rows: the member filter is narrowed to the caller, and asking for another member is 403 `permission_missing`.
      */
@@ -119,6 +160,8 @@ class ReportService(
                 ReportName.AML to Permission.AML_READ,
                 ReportName.AGING to Permission.INVOICE_READ,
                 ReportName.REVENUE to Permission.INVOICE_READ,
+                ReportName.REVENUE_BY_CLIENT to Permission.INVOICE_READ,
+                ReportName.PROFITABILITY to Permission.INVOICE_READ,
             )
     }
 }

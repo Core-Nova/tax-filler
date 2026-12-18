@@ -5,6 +5,7 @@ import bg.taxfiller.conversation.model.RecordKind
 import bg.taxfiller.conversation.model.RecordView
 import bg.taxfiller.conversation.model.StoredRecord
 import bg.taxfiller.conversation.model.TransitionContext
+import bg.taxfiller.conversation.model.TriageItemKind
 import bg.taxfiller.records.ActionKind
 import bg.taxfiller.records.RecordAction
 import bg.taxfiller.records.RecordLockedException
@@ -17,6 +18,7 @@ import bg.taxfiller.records.RecordLockedException
  */
 class RecordViews(
     val sealed: SealedFields,
+    private val sla: InboxSla? = null,
 ) {
     fun view(
         kind: RecordKind,
@@ -29,7 +31,7 @@ class RecordViews(
         caller: Caller,
         records: List<StoredRecord>,
     ): List<RecordView> =
-        sealed.reveal(kind, records).map { record ->
+        decorated(kind, caller, sealed.reveal(kind, records)).map { record ->
             val lock = kind.ownLock(record)
             val actions =
                 when {
@@ -37,8 +39,22 @@ class RecordViews(
                     kind.movesWhenLocked -> moves(kind, caller, record)
                     else -> emptyList()
                 }
-            RecordView(kind.type, record, kind.machine.status(record.status), actions, lock)
+            RecordView(kind.type, record, kind.machine.status(record.status), actions.filter { allowed(kind, caller, it) }, lock)
         }
+
+    /** The triage items with their first-reply time and overdue flag (AF37), for the response only. */
+    private fun decorated(
+        kind: RecordKind,
+        caller: Caller,
+        records: List<StoredRecord>,
+    ): List<StoredRecord> = if (kind.type == TriageItemKind.type && sla != null) sla.decorate(caller, records) else records
+
+    /** The move `wait` exists only while the firm's inbox tools are on (AF37). */
+    private fun allowed(
+        kind: RecordKind,
+        caller: Caller,
+        action: RecordAction,
+    ): Boolean = kind.type != TriageItemKind.type || action.key != TriageItemKind.WAIT || sla?.enabled(caller.firmId) == true
 
     /** 409 `record_locked` when [record] no longer changes or moves. */
     fun requireUnlocked(

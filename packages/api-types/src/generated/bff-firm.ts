@@ -72,6 +72,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/reports/{name}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One report as a CSV file (AF36)
+         * @description insights-service's `GET /v1/reports/{name}/export` with the caller's token (flag `firm.reports`, 404 while off).
+         *     The file is UTF-8 with a byte order mark, one row per report row, no names (ids only), decimals as plain numbers,
+         *     cells that start with a formula character prefixed with an apostrophe. The BFF sends the bytes as they came.
+         */
+        get: operations["firmReportExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/capacity/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly working hours of the firm and its members (AF36)
+         * @description work-service's `GET /v1/capacity/settings` (flag `firm.reports`, 404 while off).
+         */
+        get: operations["firmCapacitySettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/capacity/settings/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets the firm's default weekly hours (AF36) */
+        put: operations["firmSetDefaultCapacity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/capacity/settings/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets or takes away one member's own weekly hours (AF36) */
+        put: operations["firmSetMemberCapacity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/search": {
         parameters: {
             query?: never;
@@ -98,6 +174,26 @@ export interface paths {
         };
         /** One client: group, entities, people, facts, open work, requests, invoices */
         get: operations["firmClientOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/entities/{id}/filing-authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may file for an entity at an authority (AF33, flag `firm.authorities`)
+         * @description Passed on from practice-service (contracts/openapi/practice.yaml `getFilingAuthority`) with the member's own token.
+         */
+        get: operations["firmFilingAuthority"];
         put?: never;
         post?: never;
         delete?: never;
@@ -393,6 +489,47 @@ export interface paths {
         put?: never;
         /** Use a template on a job */
         post: operations["applyFirmTemplateToJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/triage-items/{id}/{command}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a command on a triage item (assign, wait, snooze, done, file, priority, to-task)
+         * @description conversation-service `POST /v1/triage-items/{id}/{command}` with the caller's token and `If-Match`; the body is the command's input (`assigneeId`, `until`, `resolution`, `clientId`, ...) and is passed on as sent. Assignment to someone who is not an active member is 400 `not_a_member` and `wait` is 404 while `firm.inbox_tools` is off (AF37). The answer is the item, labelled.
+         */
+        post: operations["runTriageCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/inbox/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's inbox settings (first-reply time)
+         * @description conversation-service `GET /v1/inbox/settings`. 404 while `firm.inbox_tools` is off: the app then shows the plain inbox.
+         */
+        get: operations["getInboxSettings"];
+        /** Set the first-reply time of the inbox */
+        put: operations["putInboxSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1879,6 +2016,31 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        FilingAuthority: {
+            /** Format: uuid */
+            entityId: string;
+            /** @enum {string} */
+            authority: "nra" | "nssi";
+            /** Format: date */
+            asOf: string;
+            filers: {
+                /** @description The member's account id (token `sub`) */
+                memberId: string;
+                /** @enum {string} */
+                via: "member_poa" | "firm_poa";
+                /** Format: uuid */
+                poaId: string;
+                /** Format: date */
+                validTo?: string | null;
+            }[];
+            /** @description The firm's own valid power of attorney for the entity and authority */
+            firmPower?: {
+                /** Format: uuid */
+                poaId?: string;
+                /** Format: date */
+                validTo?: string | null;
+            } | null;
+        };
         /** @description A composed firm screen (fan-out over the services) */
         Screen: {
             sections: components["schemas"]["Section"][];
@@ -1926,6 +2088,10 @@ export interface components {
             editedAt?: string | null;
             /** Format: date-time */
             deletedAt?: string | null;
+        };
+        InboxSettings: {
+            /** @description Hours a first reply may take; null: none */
+            firstReplyHours: number | null;
         };
         CommentPage: {
             items: components["schemas"]["Comment"][];
@@ -2125,6 +2291,20 @@ export interface components {
              * @description The last day away
              */
             until?: string;
+        };
+        FirmCapacitySettings: {
+            /** @example 40.00 */
+            defaultWeeklyHours: string;
+            firmDefaultSet: boolean;
+            members: {
+                /** Format: uuid */
+                memberId: string;
+                weeklyHours: string;
+            }[];
+        };
+        FirmWeeklyHours: {
+            /** @description Null takes a member's own hours away; the firm default needs a number */
+            weeklyHours: number | null;
         };
         FirmHandBack: {
             summary: components["schemas"]["FirmHandBackSummary"] | null;
@@ -2603,6 +2783,125 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    firmReportExport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                client?: string;
+                member?: string;
+                delimiter?: "semicolon" | "comma";
+                /** @description comma needs the semicolon delimiter */
+                decimal?: "point" | "comma";
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV */
+            200: {
+                headers: {
+                    /** @description attachment; filename="report-<name>-<from>_<to>.csv" */
+                    "Content-Disposition"?: string;
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmCapacitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmCapacitySettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSetDefaultCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmWeeklyHours"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSetMemberCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmWeeklyHours"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     firmSearch: {
         parameters: {
             query: {
@@ -2655,6 +2954,35 @@ export interface operations {
                     "application/json": components["schemas"]["Screen"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmFilingAuthority: {
+        parameters: {
+            query?: {
+                authority?: "nra" | "nssi";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members who may file today */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingAuthority"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -3342,6 +3670,109 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    runTriageCommand: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                command: "assign" | "wait" | "snooze" | "done" | "file" | "priority" | "to-task";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The triage item after the command */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getInboxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putInboxSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     listComments: {
         parameters: {
             query: {
@@ -3438,6 +3869,8 @@ export interface operations {
                 kind?: string;
                 /** @description Files: the bin instead of the folders */
                 deleted?: "true" | "false";
+                /** @description Triage items: only those past the firm's first-reply time (AF37) */
+                overdue?: "true";
                 /** @description Time entries and timesheets: the ISO week */
                 week?: string;
                 /** @description Time entries and timesheets: the member */

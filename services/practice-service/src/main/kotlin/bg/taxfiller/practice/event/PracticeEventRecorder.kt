@@ -3,6 +3,8 @@ package bg.taxfiller.practice.event
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.EngagementChanged
+import bg.taxfiller.messaging.NotifyContract
+import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.PoaSigned
 import bg.taxfiller.messaging.PortalAccessChanged
@@ -99,6 +101,14 @@ interface PracticeEventRecorder {
         contactId: UUID,
         grant: PortalGrant,
         status: String,
+    )
+
+    /** The command `notify.requested` (AF33: an expiring power of attorney or KEP); [recipientIds] are member account ids, [refs] ids only. */
+    fun notifyRequested(
+        firmId: UUID,
+        eventKey: String,
+        recipientIds: List<String>,
+        refs: Map<String, String>,
     )
 
     /** What a record is called now, for the global search (AX12): its `label` is the name as practice shows it, never a sealed field. */
@@ -274,6 +284,17 @@ class OutboxPracticeEventRecorder(
     ) {
         val id = UUID.randomUUID()
         add(id, subject, ProposalChanged(id, clock.instant(), firmId, actorId, proposalId, clientId))
+    }
+
+    override fun notifyRequested(
+        firmId: UUID,
+        eventKey: String,
+        recipientIds: List<String>,
+        refs: Map<String, String>,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = NotifyRequested(id, clock.instant(), firmId, null, eventKey, recipientIds, refs)
+        outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(payload), clock.instant())
     }
 
     private fun add(

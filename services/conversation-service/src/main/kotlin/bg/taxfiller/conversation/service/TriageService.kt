@@ -22,10 +22,16 @@ import bg.taxfiller.web.ProblemException
 import bg.taxfiller.web.authz.PermissionGuard
 import java.util.UUID
 
-/** One triage command: its key (`assign`, `snooze`, `done`, `file`, `priority`, `to-task`) and its checked input. */
+/** One triage command: its key (`assign`, `wait`, `snooze`, `done`, `file`, `priority`, `to-task`) and its checked input. */
 data class TriageCommand(
     val key: String,
     val input: Map<String, Any?>,
+)
+
+/** The collaborators of the commands that came after the first ones: the task request and the inbox tools (AF37). */
+class TriageExtras(
+    val tasks: TriageTasks,
+    val inbox: InboxToolsService,
 )
 
 /**
@@ -43,8 +49,10 @@ class TriageService(
     private val threads: ThreadTagging,
     private val guard: PermissionGuard,
     private val events: ConversationEventRecorder,
-    private val tasks: TriageTasks,
+    extras: TriageExtras,
 ) {
+    private val tasks = extras.tasks
+    private val inbox = extras.inbox
     private val sealed = core.sealed
     private val store = core.store
     private val transactions = core.transactions
@@ -56,11 +64,13 @@ class TriageService(
     fun list(
         caller: Caller,
         query: RecordQuery,
+        overdue: Boolean = false,
     ): RecordPageView =
         queries.list(
             kind,
             caller,
             query.copy(
+                filters = if (overdue) query.filters.copy(overdueBefore = inbox.overdueBefore(caller)) else query.filters,
                 q = null,
                 indexes =
                     query.q
@@ -116,6 +126,8 @@ class TriageService(
         command: TriageCommand,
     ): StoredRecord {
         if (command.key == TriageItemKind.TO_TASK) tasks.check(command.input)
+        if (command.key == TriageItemKind.WAIT) inbox.requireOn(caller.firmId)
+        if (command.key == TriageItemKind.ASSIGN) assigneeOf(command)?.let { inbox.requireMember(caller, it) }
         val data = inputs.dataAfter(caller, current, command)
         val move = MOVES[command.key]
         val to =
@@ -146,6 +158,10 @@ class TriageService(
         return updated
     }
 
+    /** The assignee a command names, or null when it names none or a malformed one (the input check answers that). */
+    private fun assigneeOf(command: TriageCommand): UUID? =
+        (command.input[TriageItemKind.ASSIGNEE_ID] as? String)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
     private fun locked(
         caller: Caller,
         id: UUID,
@@ -156,6 +172,7 @@ class TriageService(
         val MOVES =
             mapOf(
                 TriageItemKind.ASSIGN to TriageItemKind.ASSIGN,
+                TriageItemKind.WAIT to TriageItemKind.WAIT,
                 TriageItemKind.SNOOZE to TriageItemKind.SNOOZE,
                 TriageItemKind.CLOSE to TriageItemKind.CLOSE,
                 TriageItemKind.TO_TASK to TriageItemKind.CLOSE,

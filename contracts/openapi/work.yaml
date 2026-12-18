@@ -2803,6 +2803,97 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/capacity/settings:
+    get:
+      tags:
+        - capacity
+      operationId: getCapacitySettings
+      summary: The firm's weekly working hours (AF36)
+      description: "Behind the flag `firm.reports` (404 while it is off for the firm). The hours of a week the firm set for
+        members without their own (`defaultWeeklyHours`; `firmDefaultSet` false when it has set none, then the
+        configured 40) and the members' own hours. `GET /v1/capacity` takes a day as a fifth of a member's week, less
+        their absences. Ids and hours only."
+      x-permission: report.read
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapacitySettings"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/capacity/settings/default:
+    put:
+      tags:
+        - capacity
+      operationId: setDefaultCapacity
+      summary: Sets the firm's default weekly hours (AF36)
+      description: "Behind the flag `firm.reports`. `weeklyHours` is required: 0 to 80, at most two decimals (400
+        `validation_failed`). Announces `work.capacity.changed.v1`."
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeeklyHoursInput"
+      responses:
+        "204":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/capacity/settings/members/{memberId}:
+    put:
+      tags:
+        - capacity
+      operationId: setMemberCapacity
+      summary: Sets one member's own weekly hours, or takes them away (AF36)
+      description: "Behind the flag `firm.reports`. `weeklyHours` 0 to 80 with at most two decimals, or null to take the
+        member's own hours away (the firm's default applies again). Only an active member of the firm can be given hours
+        (404 otherwise). Announces `work.capacity.changed.v1`."
+      x-permission: firm.manage
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          description: The member's account id
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeeklyHoursInput"
+      responses:
+        "204":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /v1/hand-back:
     get:
       tags:
@@ -5000,6 +5091,43 @@ components:
           oneOf:
             - $ref: "#/components/schemas/HandBackSummary"
             - type: 'null'
+    CapacitySettings:
+      type: object
+      required:
+        - defaultWeeklyHours
+        - firmDefaultSet
+        - members
+      properties:
+        defaultWeeklyHours:
+          type: string
+          pattern: '^[0-9]{1,2}\.[0-9]{2}$'
+          example: "40.00"
+        firmDefaultSet:
+          type: boolean
+        members:
+          type: array
+          items:
+            type: object
+            required:
+              - memberId
+              - weeklyHours
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              weeklyHours:
+                type: string
+                pattern: '^[0-9]{1,2}\.[0-9]{2}$'
+    WeeklyHoursInput:
+      type: object
+      properties:
+        weeklyHours:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 80
+          description: Hours of a week; null (members only) takes the member's own hours away
     CapacityReport:
       type: object
       required:

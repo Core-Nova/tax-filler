@@ -17,6 +17,8 @@ info:
     - `GET /v1/reports/{name}`: `wip`, `workload`, `aging`, `utilisation`, `deadlines-at-risk`, and (AX12) `deadlines`,
       `revenue`, `aml`, and (AF26) `overdue-work`, `deadlines-upcoming`, `documents-waiting`, `response-times`, and (AF43, behind the flag `firm.feedback`) `satisfaction-by-member`,
       `satisfaction-by-client`.
+    - `GET /v1/reports/{name}/export` (AF36, behind the flag `firm.reports`): any report as CSV. New reports (same flag):
+      `hours-billed`, `revenue-by-client`, `profitability`.
     - `GET /v1/planner?week=`: what falls on each day of a week, per member, and each member's capacity.
     - `GET /v1/search?q=`: the global search (Ctrl+K), PostgreSQL full text with trigram and `unaccent`.
 
@@ -98,6 +100,12 @@ paths:
         `satisfaction-by-client` (what clients rated, 1 to 5, in the period: per member, the job's preparer or the reply's
         author, or per client group; the average to two places, how many were good (4 or 5) and poor (1 or 2); from
         `conversation.feedback.rated.v1`; never the comment) follow the same member rule and answer 404 while `firm.feedback` is off for the firm.
+        (AF36, all behind the flag `firm.reports`, 404 while it is off for the firm) `hours-billed` (per client group: hours logged in the
+        period, the billable part, and the billable part on jobs already invoiced; it names members' time, so it follows the member rule above),
+        `revenue-by-client` (per client group and currency: invoices issued, credited ones left out, and paid in the period) and `profitability`
+        (per client group: billable, billed and unbilled hours, that is work in progress, the revenue issued in the period per currency and the revenue per billable hour;
+        a client with several currencies has a row each with the same hours; there is no cost rate, so no margin). `revenue-by-client` and
+        `profitability` need `invoice.read` and read the totals from billing-service like `revenue`; `profitability` keeps its hours when billing does not answer.
         Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
         unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
         `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
@@ -115,6 +123,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/reports/{name}/export:
+    get:
+      tags: [reports]
+      operationId: exportReport
+      summary: One management report as CSV (AF36)
+      description: |
+        The same report, period and filters as `GET /v1/reports/{name}` (same permission and refusals), written as CSV: UTF-8 with a byte
+        order mark (Excel reads Cyrillic with it), CRLF line ends, a header of the row keys, a money value as two columns (`issued`,
+        `issuedCurrency`), plain decimal numbers. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
+        `'` (formula injection); text with the separator, a quote or a line break is quoted. Streamed as it is written. Rows hold ids and numbers,
+        never names. A report without rows is the byte order mark alone. Behind the flag `firm.reports` (404 while off for the firm). 400:
+        `invalid_delimiter`, `invalid_decimal` (a comma decimal needs the semicolon), and the report's own.
+      x-permission: report.read
+      parameters:
+        - { name: name, in: path, required: true, schema: { $ref: '#/components/schemas/ReportName' } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: client, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: delimiter, in: query, required: false, description: 'Field separator (default `semicolon`)', schema: { type: string, enum: [semicolon, comma] } }
+        - { name: decimal, in: query, required: false, description: 'Decimal mark (default `point`; `comma` only with the semicolon)', schema: { type: string, enum: [point, comma] } }
+      responses:
+        '200':
+          description: The CSV file
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="report-<name>-<from>_<to>.csv"' }
+          content:
+            text/csv:
+              schema: { type: string }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -327,7 +369,7 @@ components:
             overdue: { type: integer, minimum: 0 }
     ReportName:
       type: string
-      enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml, overdue-work, deadlines-upcoming, documents-waiting, response-times, satisfaction-by-member, satisfaction-by-client]
+      enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml, overdue-work, deadlines-upcoming, documents-waiting, response-times, satisfaction-by-member, satisfaction-by-client, hours-billed, revenue-by-client, profitability]
     Report:
       type: object
       description: One report. `columns` names the keys of every row; the shape of `rows` follows `name`.
@@ -353,6 +395,9 @@ components:
               - $ref: '#/components/schemas/DocumentWaitRow'
               - $ref: '#/components/schemas/ResponseTimeRow'
               - $ref: '#/components/schemas/SatisfactionRow'
+              - $ref: '#/components/schemas/HoursBilledRow'
+              - $ref: '#/components/schemas/RevenueGroupRow'
+              - $ref: '#/components/schemas/ProfitabilityRow'
         partial:
           type: array
           description: Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole.
@@ -473,6 +518,37 @@ components:
         average: { type: string, pattern: '^[1-5](\.[0-9]{1,2})?$', example: '4.50', description: Average score, 1 to 5 }
         positive: { type: integer, minimum: 0, description: Ratings of 4 or 5 }
         negative: { type: integer, minimum: 0, description: Ratings of 1 or 2 }
+    HoursBilledRow:
+      type: object
+      description: 'AF36 (`hours-billed`): hours of the period for one client group'
+      required: [clientId, loggedHours, billableHours, billedHours]
+      properties:
+        clientId: { type: string, format: uuid }
+        loggedHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '6.00', description: All time logged in the period }
+        billableHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '5.00' }
+        billedHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '3.00', description: The billable hours on jobs already invoiced }
+    RevenueGroupRow:
+      type: object
+      description: 'AF36 (`revenue-by-client`): one currency of one client group in the period'
+      required: [clientId, currency, invoicesIssued, issued, invoicesPaid, paid]
+      properties:
+        clientId: { type: string, format: uuid }
+        currency: { type: string, enum: [BGN, EUR] }
+        invoicesIssued: { type: integer, minimum: 0 }
+        issued: { $ref: '#/components/schemas/Money' }
+        invoicesPaid: { type: integer, minimum: 0 }
+        paid: { $ref: '#/components/schemas/Money' }
+    ProfitabilityRow:
+      type: object
+      description: 'AF36 (`profitability`): work in progress and revenue of one client group, one row per currency of its revenue (one row without when it has none)'
+      required: [clientId, billableHours, billedHours, unbilledHours]
+      properties:
+        clientId: { type: string, format: uuid }
+        billableHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '5.00' }
+        billedHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '3.00' }
+        unbilledHours: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '2.00', description: 'Work in progress: billable hours not yet on an invoiced job' }
+        issued: { $ref: '#/components/schemas/Money' }
+        ratePerHour: { $ref: '#/components/schemas/Money', description: 'Revenue issued over the billable hours; left out when there are no hours' }
     Planner:
       type: object
       required: [weekStart, weekEnd, items, capacity]

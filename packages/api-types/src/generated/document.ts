@@ -306,6 +306,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/files/{fileId}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The normalised bank statement of a firm file (AF41, flag `firm.bank_import`)
+         * @description A firm file of kind `bank_statements` uploaded as camt.053 (XML) or MT940 (text) is read at `complete` into one
+         *     statement model per statement in the file; each reconciles (opening balance plus the signed transactions equals
+         *     the closing balance) or the whole file is refused. Money is a decimal string, never a float; nothing is converted.
+         *     `Cache-Control: private, no-store`. 404 while the flag is off for the firm, for a portal contact, for a file that
+         *     holds no statement (a PDF, another kind) and for one in the bin.
+         */
+        get: operations["fileStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -622,6 +646,55 @@ export interface components {
             to?: string;
             changes?: string[];
             note?: string;
+        };
+        FileStatement: {
+            /** Format: uuid */
+            fileId: string;
+            /** Format: date-time */
+            importedAt: string;
+            /** @enum {string} */
+            format: "camt.053" | "mt940";
+            /** @example 1 */
+            parserVersion: string;
+            statements: components["schemas"]["BankStatement"][];
+        };
+        BankStatement: {
+            /** @description The bank's statement id or reference */
+            statementId?: string;
+            /** @description The account */
+            iban: string;
+            currency: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /**
+             * @description Decimal string, negative for a debit balance
+             * @example 1250.40
+             */
+            openingBalance: string;
+            /**
+             * @description Decimal string; opening plus the transactions
+             * @example 1190.15
+             */
+            closingBalance: string;
+            transactions: components["schemas"]["BankTransaction"][];
+        };
+        BankTransaction: {
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            valueDate?: string;
+            /**
+             * @description Decimal string, credit positive, debit negative
+             * @example -60.25
+             */
+            amount: string;
+            currency: string;
+            counterpartyName?: string;
+            /** @description Only when checksum-valid */
+            counterpartyIban?: string;
+            reference?: string;
         };
         /**
          * @description The kind of a firm file, its folder under the year
@@ -1578,6 +1651,32 @@ export interface operations {
                     "application/pdf": string;
                     "image/jpeg": string;
                     "image/png": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    fileStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileStatement"];
                 };
             };
             401: components["responses"]["Problem"];

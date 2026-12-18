@@ -54,5 +54,8 @@ fun interface FeatureFlags {
 
         /** On for a firm, the CRM side of the client file: the lead pipeline, related people and the limit on pinned facts (AF39). */
         const val CRM = "firm.crm"
+
+        /** On for a firm, "who may file for an entity" and the daily expiry sweep of powers of attorney and KEP certificates (AF33). */
+        const val AUTHORITIES = "firm.authorities"
     }
 }

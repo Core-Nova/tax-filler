@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isRecordType, type RecordOperation, type RecordType } from '../models/records.js';
 import {
   BulkBody,
+  FilingAuthorityQuery,
   HistoryQuery,
   IdempotencyKey,
   IfMatch,
@@ -10,8 +11,10 @@ import {
   RecordIdParams,
   SendProposalBody,
   TransitionBody,
+  TriageCommandBody,
+  TriageCommandParams,
 } from '../schemas/firm.js';
-import { listQuery, type RecordHeaders, type RecordProxy } from '../services/records.js';
+import { listQuery, passCall, type RecordHeaders, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { invalid, problem } from './problem.js';
 
@@ -158,6 +161,26 @@ function registerSendRoute(app: FastifyInstance, records: RecordProxy) {
 }
 
 /**
+ * A triage item's commands (`POST /triage-items/{id}/{command}`): commands of conversation-service, not moves of a
+ * machine, so the generic transition route cannot carry them. Same headers and answer as a transition.
+ */
+function registerTriageCommandRoute(app: FastifyInstance, records: RecordProxy) {
+  app.post('/api/firm/v1/triage-items/:id/:command', async (req, reply) => {
+    const params = TriageCommandParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = TriageCommandBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(req, reply);
+    const op = {
+      kind: 'command',
+      id: params.data.id,
+      command: params.data.command,
+      body: body.data,
+    } as const;
+    return forward(req, reply, records, op, 'triage-items');
+  });
+}
+
+/**
  * Mailing a portal access's contact the invitation (`POST /portal-access/{id}/invite`): a command of practice-service,
  * so the generic transition route cannot carry it. `If-Match`, no body; the answer is the record with its invitation.
  */
@@ -170,6 +193,25 @@ function registerInviteRoute(app: FastifyInstance, records: RecordProxy) {
 }
 
 /**
+ * Who may file for an entity (`GET /entities/{id}/filing-authority?authority=nra|nssi`, AF33, flag `firm.authorities`):
+ * derived by practice-service from the powers of attorney, passed on with the member's own token (the service decides
+ * access and the flag; a restricted client or the flag off is its 404).
+ */
+function registerFilingAuthorityRoute(app: FastifyInstance, records: RecordProxy) {
+  app.get('/api/firm/v1/entities/:id/filing-authority', async (req, reply) => {
+    const id = idOf(req);
+    const query = FilingAuthorityQuery.safeParse(req.query);
+    if (!id) return notFound(req, reply);
+    if (!query.success) return invalid(req, reply);
+    const { token } = callerOf(req);
+    const path = `/v1/entities/${encodeURIComponent(id)}/filing-authority?authority=${query.data.authority}`;
+    return upstreamOr502(req, reply, () =>
+      passCall(records, 'practice', token, { method: 'GET', path, headers: {} }),
+    );
+  });
+}
+
+/**
  * The record routes of bff-firm.yaml (`firm-records`) for every `RecordType`: passed to the owning service
  * (RECORD_OWNERS) with the member's own token, `If-Match`, `Idempotency-Key` and the merge-patch body; the service
  * decides the record permission and its problems come back unchanged.
@@ -178,5 +220,7 @@ export function registerFirmRecordRoutes(app: FastifyInstance, records: RecordPr
   registerCollectionRoutes(app, records);
   registerItemRoutes(app, records);
   registerSendRoute(app, records);
+  registerTriageCommandRoute(app, records);
   registerInviteRoute(app, records);
+  registerFilingAuthorityRoute(app, records);
 }

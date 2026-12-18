@@ -375,6 +375,32 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/entities/{id}/filing-authority:
+    get:
+      tags: [entities]
+      operationId: getFilingAuthority
+      summary: Who may file for an entity
+      description: |
+        AF33, flag `firm.authorities` (off: 404). Derived from the powers of attorney of the entity, never stored: a power
+        counts when it is registered (`active`, or `renewing` until it runs out), not past its expiry, covers the
+        authority (`scope`: `tax_authority` and `vat` are NRA, `social_security` is NSSI, `general` both) and lists the
+        `filing` capability. A power held by a member counts for that member (`via` `member_poa`) while they are an active
+        member; the firm's power counts for the members assigned to the client group (`firm_poa`). The member's firm role
+        is not known here: whoever consults the view still checks the caller's own permission. A restricted client is 404.
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: authority, in: query, required: false, description: 'The authority (default `nra`)', schema: { type: string, enum: [nra, nssi], default: nra } }
+      responses:
+        '200':
+          description: Who may file today (a Sofia date)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilingAuthority' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/entities/{id}/history:
     get:
       tags: [entities]
@@ -3055,6 +3081,29 @@ components:
         counts:
           type: object
           additionalProperties: { type: integer }
+    FilingAuthority:
+      type: object
+      required: [entityId, authority, asOf, filers]
+      properties:
+        entityId: { type: string, format: uuid }
+        authority: { type: string, enum: [nra, nssi] }
+        asOf: { type: string, format: date }
+        filers:
+          type: array
+          items:
+            type: object
+            required: [memberId, via, poaId]
+            properties:
+              memberId: { type: string, description: The member's account id (token `sub`) }
+              via: { type: string, enum: [member_poa, firm_poa] }
+              poaId: { type: string, format: uuid }
+              validTo: { type: [string, 'null'], format: date }
+        firmPower:
+          type: [object, 'null']
+          description: The firm's own valid power of attorney for the entity and authority
+          properties:
+            poaId: { type: string, format: uuid }
+            validTo: { type: [string, 'null'], format: date }
     PoaData:
       type: object
       description: A power of attorney
@@ -3067,6 +3116,9 @@ components:
         expiresOn: { type: [string, 'null'], format: date }
         registeredOn: { type: [string, 'null'], format: date, description: When it was registered with the authority }
         documentId: { type: [string, 'null'], format: uuid, description: The scanned original in document-service }
+        holderKind: { type: string, enum: [member, firm], default: firm, description: "AF33: who holds the power: one member (with `holderId`) or the firm" }
+        holderId: { type: [string, 'null'], format: uuid, description: "AF33: the member's account id; an active member (400 `not_member`); only with `holderKind` member" }
+        capabilities: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, enum: [filing, eservices, representation] }, description: "AF33: what the power covers; none listed: it permits no filing" }
     Poa:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -3096,6 +3148,8 @@ components:
         holderId: { type: string, format: uuid, description: "A member's account id (token `sub`) or a contact id; never changes" }
         holderKind: { type: string, enum: [member, contact], default: member }
         provider: { type: string, maxLength: 80, example: Example Trust Services }
+        issuer: { type: string, enum: [b_trust, infonotary, evrotrust, stampit, other], description: "AF33: the issuer [verify the list]" }
+        serial: { type: string, pattern: '^[0-9A-Fa-f: ]{8,100}$', description: "AF33: serial number or fingerprint (hex), never a key or a PIN" }
         expiresOn: { type: string, format: date }
     Kep:
       allOf:
