@@ -1,7 +1,8 @@
 package bg.taxfiller.work
 
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
-import bg.taxfiller.testing.assertLayeredArchitecture
 import bg.taxfiller.work.model.RecordKinds
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -9,7 +10,7 @@ import org.junit.jupiter.api.Test
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.work")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.work")
     }
 
     @Test

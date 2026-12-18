@@ -1,0 +1,1994 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/features/firm/hooks/useJobReview.ts",
+    "to": "src/features/firm/components/JobReview.tsx",
+    "unresolvedTo": "../components/JobReview",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-hooks-below-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/hooks/useInterviewFrame.tsx",
+    "to": "src/features/questionnaire/components/SidePanel.tsx",
+    "unresolvedTo": "../components/SidePanel",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-hooks-below-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/hooks/useInterviewFrame.tsx",
+    "to": "src/features/questionnaire/components/StageDrawer.tsx",
+    "unresolvedTo": "../components/StageDrawer",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-hooks-below-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/hooks/useInterviewFrame.tsx",
+    "to": "src/features/questionnaire/components/StageList.tsx",
+    "unresolvedTo": "../components/StageList",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-hooks-below-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/account/components/AccountScreen.tsx",
+    "to": "src/features/accountantWorkspace/model/accountantWorkspace.ts",
+    "unresolvedTo": "../../accountantWorkspace/model/accountantWorkspace",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/account/model/tier.ts",
+    "to": "src/features/accountantProfile/model/accountantProfile.ts",
+    "unresolvedTo": "../../accountantProfile/model/accountantProfile",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/accountantProfile/components/AccountantProfileView.tsx",
+    "to": "src/features/account/model/format.ts",
+    "unresolvedTo": "../../account/model/format",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/accountantWorkspace/hooks/useAccountantWorkspaces.ts",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/api/decide.ts",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/api/decide.ts",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/components/ApprovalScreen.tsx",
+    "to": "src/features/finish/api/loaders.ts",
+    "unresolvedTo": "../../finish/api/loaders",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/components/ApprovalScreen.tsx",
+    "to": "src/features/finish/api/prepare.ts",
+    "unresolvedTo": "../../finish/api/prepare",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/components/ApprovalScreen.tsx",
+    "to": "src/features/finish/hooks/useCaseData.ts",
+    "unresolvedTo": "../../finish/hooks/useCaseData",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/components/ApprovalScreen.tsx",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/components/ApprovalView.tsx",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/model/approval.ts",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approval/model/approval.ts",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/approvalLink/components/LinkApprovalScreen.tsx",
+    "to": "src/features/finish/model/money.ts",
+    "unresolvedTo": "../../finish/model/money",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/auth/nativeSignIn.ts",
+    "to": "src/features/links/model/deepLink.ts",
+    "unresolvedTo": "../links/model/deepLink",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/AvailabilityScreen.tsx",
+    "to": "src/features/firm/hooks/FirmProvider.tsx",
+    "unresolvedTo": "../../firm/hooks/FirmProvider",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/AvailabilityScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/AvailabilityScreen.tsx",
+    "to": "src/features/firm/hooks/useDirectory.ts",
+    "unresolvedTo": "../../firm/hooks/useDirectory",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/AvailabilityScreen.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/AvailabilityScreen.tsx",
+    "to": "src/features/firm/model/more.ts",
+    "unresolvedTo": "../../firm/model/more",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/BookingHomeCard.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/BookingHomeCard.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/BookingHomeCard.tsx",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/BookingHomeCard.tsx",
+    "to": "src/features/portal/hooks/PortalProvider.tsx",
+    "unresolvedTo": "../../portal/hooks/PortalProvider",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/PortalBookingScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/components/PortalBookingScreen.tsx",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/hooks/usePortalBooking.ts",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/booking/hooks/usePortalBooking.ts",
+    "to": "src/features/portal/hooks/PortalProvider.tsx",
+    "unresolvedTo": "../../portal/hooks/PortalProvider",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/capture/hooks/useScanUpload.ts",
+    "to": "src/features/documents/hooks/uploadQueueInstance.ts",
+    "unresolvedTo": "../../documents/hooks/uploadQueueInstance",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/connection/components/ConnectionBanner.tsx",
+    "to": "src/features/questionnaire/api/connectivity.ts",
+    "unresolvedTo": "../../questionnaire/api/connectivity",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/cookieConsent/api/consentStorage.ts",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/cookieConsent/components/CookieConsent.tsx",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/cookieConsent/hooks/useCookieConsent.ts",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/delegation/components/ActingBanner.tsx",
+    "to": "src/features/accountantWorkspace/api/accountantWorkspaces.ts",
+    "unresolvedTo": "../../accountantWorkspace/api/accountantWorkspaces",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/delegation/components/ActingBanner.tsx",
+    "to": "src/features/accountantWorkspace/model/accountantWorkspace.ts",
+    "unresolvedTo": "../../accountantWorkspace/model/accountantWorkspace",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/documentRequests/components/DocumentRequestsPanel.tsx",
+    "to": "src/features/documents/model/uploadErrors.ts",
+    "unresolvedTo": "../../documents/model/uploadErrors",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/documents/hooks/uploadQueueInstance.ts",
+    "to": "src/features/questionnaire/api/persistentStore.ts",
+    "unresolvedTo": "../../questionnaire/api/persistentStore",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/documents/model/uploadQueue.ts",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/finish/hooks/useCaseData.ts",
+    "to": "src/features/questionnaire/model/stepMemory.ts",
+    "unresolvedTo": "../../questionnaire/model/stepMemory",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/components/PipelineView.tsx",
+    "to": "src/features/records/model/copy.ts",
+    "unresolvedTo": "../../records/model/copy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/components/PortalBrandingCard.tsx",
+    "to": "src/features/portal/model/branding.ts",
+    "unresolvedTo": "../../portal/model/branding",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/components/PortalBrandingCard.tsx",
+    "to": "src/features/portal/model/types.ts",
+    "unresolvedTo": "../../portal/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/hooks/useCopy.ts",
+    "to": "src/features/records/model/copy.ts",
+    "unresolvedTo": "../../records/model/copy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/hooks/useReportExport.ts",
+    "to": "src/features/account/api/saveFile.ts",
+    "unresolvedTo": "../../account/api/saveFile",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firmInvite/hooks/useJoinFirm.ts",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/history/components/HistoryView.tsx",
+    "to": "src/features/account/model/format.ts",
+    "unresolvedTo": "../../account/model/format",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/history/components/HistoryView.tsx",
+    "to": "src/features/finish/hooks/useCaseData.ts",
+    "unresolvedTo": "../../finish/hooks/useCaseData",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/history/hooks/useHistory.ts",
+    "to": "src/features/finish/hooks/useCaseData.ts",
+    "unresolvedTo": "../../finish/hooks/useCaseData",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/home/components/SignedInHome.tsx",
+    "to": "src/features/questionnaire/model/stepMemory.ts",
+    "unresolvedTo": "../../questionnaire/model/stepMemory",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/home/model/home.ts",
+    "to": "src/features/finish/model/targets.ts",
+    "unresolvedTo": "../../finish/model/targets",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/links/model/deepLink.ts",
+    "to": "src/features/firm/model/recordFields.ts",
+    "unresolvedTo": "../../firm/model/recordFields",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/notifications/components/ControlsSection.tsx",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/notifications/hooks/useNotificationSettings.ts",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/api/entityChoiceStore.ts",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/AccountScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/AccountScreen.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/AwayBanner.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/AwayBanner.tsx",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/DocumentsScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/DocumentsScreen.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/DocumentsView.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/FeedbackCard.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/FeedbackCard.tsx",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/HomeScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/HomeScreen.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/HomeView.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/HomeView.tsx",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/InvoicesScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/InvoicesScreen.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/InvoicesView.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/MessagesScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/MessagesView.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/MessagesView.tsx",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PaymentMethodsSection.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PortalEntry.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PortalHeader.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PortalParts.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PortalParts.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PortalShell.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/PortalShell.tsx",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/ProposalsScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/components/RequestChecklist.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/hooks/PortalProvider.tsx",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/hooks/useChat.ts",
+    "to": "src/features/firm/hooks/useLoad.ts",
+    "unresolvedTo": "../../firm/hooks/useLoad",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/hooks/useEntityChoice.ts",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../../questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/hooks/useUpload.ts",
+    "to": "src/features/documents/model/uploadErrors.ts",
+    "unresolvedTo": "../../documents/model/uploadErrors",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/documents.ts",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/invoices.ts",
+    "to": "src/features/finish/model/money.ts",
+    "unresolvedTo": "../../finish/model/money",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/invoices.ts",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/paymentMethods.ts",
+    "to": "src/features/finish/model/money.ts",
+    "unresolvedTo": "../../finish/model/money",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/paymentMethods.ts",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/proposals.ts",
+    "to": "src/features/finish/model/money.ts",
+    "unresolvedTo": "../../finish/model/money",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/proposals.ts",
+    "to": "src/features/firm/model/dates.ts",
+    "unresolvedTo": "../../firm/model/dates",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portalInvite/components/JoinPortalScreen.tsx",
+    "to": "src/features/firm/hooks/useCopy.ts",
+    "unresolvedTo": "../../firm/hooks/useCopy",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portalInvite/hooks/useJoinPortal.ts",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portalInvite/hooks/useJoinPortal.ts",
+    "to": "src/features/workspace/model/workspaces.ts",
+    "unresolvedTo": "../../workspace/model/workspaces",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portalInvite/hooks/usePublicBranding.ts",
+    "to": "src/features/portal/hooks/useBranding.ts",
+    "unresolvedTo": "../../portal/hooks/useBranding",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portalInvite/hooks/usePublicBranding.ts",
+    "to": "src/features/portal/model/types.ts",
+    "unresolvedTo": "../../portal/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/push/pushRegistration.ts",
+    "to": "src/features/firm/api/firmApi.ts",
+    "unresolvedTo": "../firm/api/firmApi",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/push/pushRegistration.ts",
+    "to": "src/features/notifications/api/notificationsApi.ts",
+    "unresolvedTo": "../notifications/api/notificationsApi",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/push/unregisterOnSignOut.ts",
+    "to": "src/features/notifications/api/notificationsApi.ts",
+    "unresolvedTo": "../notifications/api/notificationsApi",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/components/EstimateBanner.tsx",
+    "to": "src/features/finish/model/money.ts",
+    "unresolvedTo": "../../finish/model/money",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/components/ReliefsFound.tsx",
+    "to": "src/features/finish/model/money.ts",
+    "unresolvedTo": "../../finish/model/money",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/components/ReliefsFound.tsx",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/hooks/useReviewPeek.ts",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/questionnaire/model/reliefs.ts",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../../finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/records/components/PanelParts.tsx",
+    "to": "src/features/account/model/format.ts",
+    "unresolvedTo": "../../account/model/format",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/workspace/hooks/useWorkspaces.ts",
+    "to": "src/features/delegation/api/attempt.ts",
+    "unresolvedTo": "../../delegation/api/attempt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/model/plannerWeek.ts",
+    "to": "src/features/firm/api/plannerTypes.ts",
+    "unresolvedTo": "../api/plannerTypes",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-model-is-a-leaf"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/firm/model/portalAccess.ts",
+    "to": "src/features/firm/hooks/useRecordCalls.ts",
+    "unresolvedTo": "../hooks/useRecordCalls",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-model-is-a-leaf"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/paymentMethods.ts",
+    "to": "src/features/portal/api/paymentMethodsApi.ts",
+    "unresolvedTo": "../api/paymentMethodsApi",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-model-is-a-leaf"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/proposals.ts",
+    "to": "src/features/portal/api/proposalsApi.ts",
+    "unresolvedTo": "../api/proposalsApi",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-model-is-a-leaf"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/portal/model/uploadLine.ts",
+    "to": "src/features/portal/hooks/useUpload.ts",
+    "unresolvedTo": "../hooks/useUpload",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-model-is-a-leaf"
+    }
+  },
+  {
+    "type": "cycle",
+    "from": "src/components/buttons.tsx",
+    "to": "src/components/ui.tsx",
+    "unresolvedTo": "./ui",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/components/ui.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/components/buttons.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/components/buttons.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/components/buttons.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/components/ConfirmDialog.tsx",
+    "to": "src/components/buttons.tsx",
+    "unresolvedTo": "./buttons",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/components/buttons.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/components/ConfirmDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/components/ConfirmDialog.tsx",
+    "to": "src/components/ui.tsx",
+    "unresolvedTo": "./ui",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/components/ui.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/components/ConfirmDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/components/ConfirmDialog.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/components/ConfirmDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/components/ui.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/components/ui.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/firm/api/firmApi.ts",
+    "to": "src/features/records/index.ts",
+    "unresolvedTo": "../../records",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/components/ui.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/push/unregisterOnSignOut.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/push/pushRegistration.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/api/firmApi.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/firm/components/CalendarBoard.tsx",
+    "to": "src/features/firm/components/MeetingPanel.tsx",
+    "unresolvedTo": "./MeetingPanel",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/features/firm/components/MeetingPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/components/CalendarBoard.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/firm/components/JobReview.tsx",
+    "to": "src/features/firm/hooks/useJobReview.ts",
+    "unresolvedTo": "../hooks/useJobReview",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/features/firm/hooks/useJobReview.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/firm/components/JobReview.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/records/components/FieldParts.tsx",
+    "to": "src/components/ui.tsx",
+    "unresolvedTo": "../../../components/ui",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/components/ui.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/FieldParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/records/components/FieldParts.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../../../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/FieldParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/records/components/PanelParts.tsx",
+    "to": "src/components/ui.tsx",
+    "unresolvedTo": "../../../components/ui",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/components/ui.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/records/components/PanelParts.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../../../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/features/records/components/PanelParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/features/records/components/RecordPanel.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../../../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/auth/nativeSignIn.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/links/model/deepLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/model/recordFields.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/graphql/GraphqlProvider.tsx",
+    "to": "src/providers.tsx",
+    "unresolvedTo": "../providers",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/graphql/GraphqlProvider.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/providers.tsx",
+    "to": "src/features/push/unregisterOnSignOut.ts",
+    "unresolvedTo": "./features/push/unregisterOnSignOut",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/features/push/unregisterOnSignOut.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/push/pushRegistration.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/features/firm/api/firmApi.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/index.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/features/records/components/RecordPanel.tsx",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "src/providers.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/features/account/model/dataAccess.ts",
+    "unresolvedTo": "../features/account/model/dataAccess",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/features/account/model/types.ts",
+    "unresolvedTo": "../features/account/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/features/delegation/model/delegation.ts",
+    "unresolvedTo": "../features/delegation/model/delegation",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/features/finish/model/types.ts",
+    "unresolvedTo": "../features/finish/model/types",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/features/home/model/home.ts",
+    "unresolvedTo": "../features/home/model/home",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/features/questionnaire/model/saveStatus.ts",
+    "unresolvedTo": "../features/questionnaire/model/saveStatus",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/theme/themePreference.ts",
+    "to": "src/features/questionnaire/model/keyValueStore.ts",
+    "unresolvedTo": "../features/questionnaire/model/keyValueStore",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  }
+]

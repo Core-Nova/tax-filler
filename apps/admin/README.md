@@ -44,6 +44,7 @@ enforced by identity) and back to `/api/admin/auth/callback`.
 ```bash
 pnpm --filter @taxfiller/admin test         # vitest + Testing Library
 pnpm --filter @taxfiller/admin typecheck
+pnpm --filter @taxfiller/admin depcruise    # layer rules and cycles (CE03), baseline in .dependency-cruiser-known-violations.json
 pnpm --filter @taxfiller/admin build        # dist/
 ```
 

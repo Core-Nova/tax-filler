@@ -1,19 +1,19 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertDependsOnlyOnJurisdictionApi
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
-import bg.taxfiller.testing.assertLayeredArchitecture
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
-import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import org.junit.jupiter.api.Test
 
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture(BASE)
+        assertArchitecture(ServiceType.RULES_ENGINE, BASE)
     }
 
     @Test
@@ -38,22 +38,8 @@ class ArchitectureTest {
             .check(main)
     }
 
-    /** W10: rule-pack loading and the interview engine are a domain module the services use, never the other way round. */
-    @Test
-    fun `the rules module depends on no layer`() {
-        noClasses()
-            .that()
-            .resideInAPackage("$BASE.rules..")
-            .should()
-            .dependOnClassesThat()
-            .resideInAnyPackage(*LAYERS.map { "$BASE.$it.." }.toTypedArray())
-            .because("the rules module is used by services and knows nothing of HTTP, storage or wiring (W10)")
-            .check(main)
-    }
-
     private companion object {
         const val BASE = "bg.taxfiller.engine"
-        val LAYERS = listOf("controller", "service", "repository", "entity", "dto", "mapper", "client", "event", "config")
         val main: JavaClasses by lazy {
             ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages(BASE)
         }

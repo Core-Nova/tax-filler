@@ -1,13 +1,14 @@
 package bg.taxfiller.submission
 
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertDependsOnlyOnJurisdictionApi
-import bg.taxfiller.testing.assertLayeredArchitecture
 import org.junit.jupiter.api.Test
 
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.submission")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.submission")
     }
 
     @Test

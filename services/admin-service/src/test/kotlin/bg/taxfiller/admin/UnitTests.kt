@@ -11,7 +11,8 @@ import bg.taxfiller.messaging.FlagsChanged
 import bg.taxfiller.messaging.FlagsContract
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Role
-import bg.taxfiller.testing.assertLayeredArchitecture
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.web.ProblemException
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicReference
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.admin")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.admin")
     }
 }
 

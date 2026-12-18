@@ -1,13 +1,22 @@
 # libs/testing
 
-Test helpers shared by services. `assertLayeredArchitecture(basePackage)`: ArchUnit rules for
+Test helpers shared by services. `assertArchitecture(ServiceType.<type>, basePackage)` (CE03) is what each service's
+`ArchitectureTest` calls: the type is the folder's type in
+[service-types.yaml](../../docs/engineering/service-types.yaml) (`REST_SERVICE`, `RULES_ENGINE`), and
+`node scripts/check-layers.mjs` fails when a service asks for another type or for none. It runs
+`assertLayeredArchitecture` (below, frozen) and then the direction rules of the type, with no baseline
+(`architectureRulesFor`): a repository never imports a service or controller, a service never imports a
+controller, and the packages directly under the base have no cycles (edges that start in `config`, the
+wiring, or `event`, consumers calling a service, are ignored, as in the layer rules). A rules engine also keeps its `rules` module free of every layer package.
+
+`assertLayeredArchitecture(basePackage)`: ArchUnit rules for
 the layers in the [code guidelines](../../docs/engineering/code-guidelines.md) (controller, service,
 repository; controllers never touch repositories or entities; entities and DTOs never call upwards;
 services never see controllers). Layers are optional, so flat packages pass trivially.
 
 The rules run in freeze mode: violations already recorded in the module's
 `src/test/resources/archunit_store` are tolerated, new ones fail. Each service has an
-`ArchitectureTest` that calls the helper.
+`ArchitectureTest` that calls `assertArchitecture`.
 
 `assertEveryEndpointDeclaresAccess(basePackage)` (PV06) fails when a controller method declares none of `@Requires`,
 `@DecidedInService` and `@NoPermission` (matched by annotation name, no Spring or libs/security dependency); tax-engine and

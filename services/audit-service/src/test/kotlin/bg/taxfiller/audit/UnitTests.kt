@@ -10,8 +10,9 @@ import bg.taxfiller.audit.service.HashChain
 import bg.taxfiller.audit.service.RetentionService
 import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.security.authz.DecisionRecords
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
-import bg.taxfiller.testing.assertLayeredArchitecture
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -24,7 +25,7 @@ import java.time.LocalDate
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.audit")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.audit")
     }
 
     @Test

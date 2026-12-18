@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
-import bg.taxfiller.testing.assertLayeredArchitecture
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
@@ -21,7 +22,7 @@ class ArchitectureTest {
 
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture(BASE)
+        assertArchitecture(ServiceType.REST_SERVICE, BASE)
     }
 
     /** W09: every class sits in a layer package; the root holds only the application class and its `main`. */

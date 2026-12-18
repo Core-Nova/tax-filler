@@ -1,7 +1,8 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertDependsOnlyOnJurisdictionApi
-import bg.taxfiller.testing.assertLayeredArchitecture
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.Test
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.filing")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.filing")
     }
 
     @Test

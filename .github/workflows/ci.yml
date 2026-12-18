@@ -128,6 +128,9 @@ jobs:
       - name: Type check
         if: matrix.typecheck
         run: pnpm --filter "${{ matrix.name }}" run typecheck
+      # CE03: layer direction and cycles (dependency-cruiser), for every package with a depcruise script
+      - name: Layer checks
+        run: pnpm --filter "${{ matrix.name }}" run --if-present depcruise
       - name: Test
         if: matrix.test
         run: pnpm --filter "${{ matrix.name }}" run test

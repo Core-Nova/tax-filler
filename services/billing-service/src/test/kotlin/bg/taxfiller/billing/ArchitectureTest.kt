@@ -2,8 +2,9 @@ package bg.taxfiller.billing
 
 import bg.taxfiller.billing.model.InvoiceMath
 import bg.taxfiller.billing.model.RecordKinds
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
-import bg.taxfiller.testing.assertLayeredArchitecture
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -11,7 +12,7 @@ import java.math.BigDecimal
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.billing")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.billing")
     }
 
     @Test

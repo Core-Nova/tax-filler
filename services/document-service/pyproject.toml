@@ -118,15 +118,23 @@ source_modules = ["docscan"]
 forbidden_modules = ["docscan_bg"]
 
 [[tool.importlinter.contracts]]
-name = "api > events > services > repositories | clients > schemas | models (W11)"
+name = "api | worker entry > events > services > repositories | clients > schemas | models (W11, CE03)"
 type = "layers"
 layers = [
-    "docscan.api",
+    "docscan.api | docscan.worker",
     "docscan.events",
     "docscan.services",
     "docscan.repositories | docscan.clients",
     "docscan.schemas | docscan.models",
 ]
+
+[[tool.importlinter.contracts]]
+name = "no import cycles between sibling packages, at any depth (CE03)"
+type = "acyclic_siblings"
+ancestors = ["docscan", "docscan_bg"]
+# Baseline (CE03): the firm controllers take the request principal from docscan.api.principal while
+# docscan.api.app mounts their routers. Moving principal out of api removes this line; add no others.
+ignored_imports = ["docscan.firm.* -> docscan.api.principal"]
 
 [[tool.importlinter.contracts]]
 name = "shared modules import no layer (W11)"

@@ -27,7 +27,7 @@ pnpm --filter @taxfiller/bff dev          # tsx watch src/server.ts
 pnpm --filter @taxfiller/bff start        # tsx src/server.ts
 pnpm --filter @taxfiller/bff test         # vitest run
 pnpm --filter @taxfiller/bff typecheck    # tsc --noEmit
-pnpm --filter @taxfiller/bff depcruise    # layer rules: routes -> services -> clients
+pnpm --filter @taxfiller/bff depcruise    # layer rules: routes -> services -> clients, no cycles (CI too)
 ```
 
 Needs `pnpm infra:up` (Redis) and identity-service on :8081. Image: `apps/bff/Dockerfile`
@@ -96,5 +96,7 @@ gets no session. Proxies, each role-checked here and again upstream: `/api/admin
 ## Layers
 
 Target layout `routes/`, `services/`, `clients/`, `schemas/`, `models/`, `config/`; the rules are in
-`.dependency-cruiser.cjs` and bite as files move out of the flat `src/`. See the
+`.dependency-cruiser.cjs` and bite as files move out of the flat `src/`. Today's findings (8 routes importing
+`clients/records.ts`) are in `.dependency-cruiser-known-violations.json`: `depcruise` tolerates them, a new one
+fails; after fixing some, `pnpm --filter @taxfiller/bff depcruise:baseline` shrinks the list (CE03). See the
 [code guidelines](../../docs/engineering/code-guidelines.md).

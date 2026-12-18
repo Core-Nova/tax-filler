@@ -1,0 +1,112 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/features/accountants/components/AccountantsScreen.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../../session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/breakglass/components/AccessBanner.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../../session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/breakglass/components/ApprovalQueue.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../../session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/breakglass/components/BreakGlassScreen.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../../session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/packs/components/PendingChanges.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../../session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/system/components/FlagsSummary.tsx",
+    "to": "src/features/flags/hooks/useFlags.ts",
+    "unresolvedTo": "../../flags/hooks/useFlags",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/features/users/components/UsersScreen.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../../session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "feature-internals-are-private"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/AppShell.tsx",
+    "to": "src/features/session/components/UserMenu.tsx",
+    "unresolvedTo": "../features/session/components/UserMenu",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/AppShell.tsx",
+    "to": "src/features/session/hooks/useSession.tsx",
+    "unresolvedTo": "../features/session/hooks/useSession",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/AppShell.tsx",
+    "to": "src/features/session/model/access.ts",
+    "unresolvedTo": "../features/session/model/access",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "shared-code-never-imports-features"
+    }
+  }
+]

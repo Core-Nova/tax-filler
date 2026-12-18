@@ -5,8 +5,9 @@ import bg.taxfiller.compliance.model.RiskAnswers
 import bg.taxfiller.compliance.model.ScreeningRequest
 import bg.taxfiller.compliance.service.ManualScreening
 import bg.taxfiller.compliance.service.PlaceholderRiskScoring
+import bg.taxfiller.testing.ServiceType
+import bg.taxfiller.testing.assertArchitecture
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
-import bg.taxfiller.testing.assertLayeredArchitecture
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -15,7 +16,7 @@ import java.util.UUID
 class ArchitectureTest {
     @Test
     fun `layers follow the code guidelines`() {
-        assertLayeredArchitecture("bg.taxfiller.compliance")
+        assertArchitecture(ServiceType.REST_SERVICE, "bg.taxfiller.compliance")
     }
 
     @Test

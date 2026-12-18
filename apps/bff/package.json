@@ -8,8 +8,9 @@
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "graphql:gen": "tsx src/graphql/generate.ts",
-    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs --ignore-known",
+    "depcruise:baseline": "depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.1",
