@@ -3,6 +3,8 @@ plugins {
 }
 
 dependencies {
+    // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
+    testImplementation(libs.json.schema.validator)
     implementation(project(":libs:messaging"))
     // AC01: flag `accountant.taxpayer_access` through the shared flag client
     implementation(project(":libs:flags"))
