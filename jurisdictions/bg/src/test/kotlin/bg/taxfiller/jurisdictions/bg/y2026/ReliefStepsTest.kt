@@ -622,4 +622,17 @@ class ReliefStepsTest {
         c.allowed("voluntary_pension") shouldBe "500.00"
         c.reliefs.single().refs shouldBe listOf("item:e1", "item:e2")
     }
+
+    @Test
+    fun `an invalid relief amount is refused as invalid and is not also reported as missing`() {
+        for ((answer, detail) in listOf("L4" to "relief.voluntary_pension", "L5" to "relief.voluntary_insurance")) {
+            for (bad in listOf("-100.00", "abc")) {
+                val c = compute(employee("10000.00", "1000.00", mapOf(answer to "yes"), mapOf(detail to bad)))
+                c.codes().filter { it == "invalid_amount" || it == "relief_detail_missing" } shouldBe listOf("invalid_amount")
+                c.reliefs.shouldBeEmpty()
+            }
+            val absent = compute(employee("10000.00", "1000.00", mapOf(answer to "yes")))
+            absent.codes() shouldContain "relief_detail_missing"
+        }
+    }
 }

@@ -95,18 +95,26 @@ class Run2026(
     /** A non-negative amount from the case's details; null when absent (the caller says what is missing). */
     fun detail(key: String): BigDecimal? = parseAmount(input.details[key], "detail:$key")
 
+    /** True when the detail is present but not a valid amount (it has been refused with `invalid_amount`, so it is not missing). */
+    fun detailInvalid(key: String): Boolean {
+        val text = amountText(input.details[key])
+        return !text.isNullOrEmpty() && !AMOUNT.matches(text)
+    }
+
+    private fun amountText(raw: Any?): String? =
+        when (raw) {
+            null -> null
+            is String -> raw.trim()
+            is Int, is Long -> raw.toString()
+            else -> ""
+        }
+
     fun parseAmount(
         raw: Any?,
         ref: String,
     ): BigDecimal? {
-        val text =
-            when (raw) {
-                null -> return null
-                is String -> raw.trim()
-                is Int, is Long -> raw.toString()
-                else -> ""
-            }
-        if (text.isEmpty()) return null
+        val text = amountText(raw)
+        if (text.isNullOrEmpty()) return null
         val value = if (AMOUNT.matches(text)) text.toBigDecimal() else null
         if (value == null) error("invalid_amount", ref)
         return value

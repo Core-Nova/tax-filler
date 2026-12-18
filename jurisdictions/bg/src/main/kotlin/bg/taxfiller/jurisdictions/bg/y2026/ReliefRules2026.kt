@@ -43,6 +43,8 @@ internal fun missingDetail(
     detailKey: String,
     answerRef: String,
 ) {
+    // a detail that is present but not a valid amount was refused as invalid_amount; it is not missing
+    if (run.detailInvalid(detailKey)) return
     run.needDetail(detailKey, listOf(answerRef))
     run.warning("relief_detail_missing", answerRef)
 }

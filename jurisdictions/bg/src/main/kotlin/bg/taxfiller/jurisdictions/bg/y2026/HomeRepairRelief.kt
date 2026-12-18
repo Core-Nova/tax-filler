@@ -78,7 +78,7 @@ class HomeRepairRelief : ReliefRule {
     ): ReliefClaim? {
         val paid = run.detail(DETAIL)
         if (paid == null) {
-            run.warning("relief_detail_missing", "answer:L9")
+            if (!run.detailInvalid(DETAIL)) run.warning("relief_detail_missing", "answer:L9")
             return null
         }
         return ReliefClaim(paid, BigDecimal.ZERO, refs + "detail:$DETAIL")
