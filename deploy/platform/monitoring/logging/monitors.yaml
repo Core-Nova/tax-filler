@@ -1,0 +1,40 @@
+# What Prometheus scrapes of the log stack (Y13). Alloy exports the PII counters
+# (loki_process_custom_pii_masked_<kind>_total) and its own health; Loki exports ingestion and storage metrics. Both
+# Services are in the monitoring namespace, which the Y12 Prometheus selects (serviceMonitorSelectorNilUsesHelmValues: false).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: alloy
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [monitoring]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: loki
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [monitoring]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+    matchExpressions:
+      - { key: variant, operator: DoesNotExist } # the headless Service exposes the same port
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

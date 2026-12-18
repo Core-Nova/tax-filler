@@ -1,0 +1,16 @@
+# Our part of the log stack (Y13): the Alloy pipeline as a ConfigMap, the Loki data source for Grafana, scrape definitions
+# and alert rules. Loki and Alloy themselves come from their charts (loki-values.yaml, alloy-values.yaml;
+# scripts/vm-k8s-logging.sh installs both). Included by ../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - datasource.yaml
+  - monitors.yaml
+  - rules.yaml
+configMapGenerator:
+  # generated from log-patterns.json (pnpm logging:gen); Alloy's config reloader picks up a change
+  - name: alloy-config
+    files: [config.alloy=alloy/config.alloy]
+    options:
+      { disableNameSuffixHash: true, labels: { app.kubernetes.io/part-of: taxfiller-monitoring } }

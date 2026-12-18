@@ -230,10 +230,15 @@ describe('snapshot store and provider', () => {
     const anonymous = await clientFlagValues(store, client, { subject: null, roles: [] });
     expect(Object.keys(anonymous).sort()).toEqual([
       'account.consent_gate',
+      'accountant.client_approval_link',
       'accountant.network',
       'accountant.workspace_clients',
       'cookies.consent_banner',
+      'documents.camera_edge_detection',
+      'documents.camera_scanner',
       'documents.qr_handoff',
+      'notifications.account_events',
+      'notifications.push',
       'questionnaire.desktop_block_page',
       'questionnaire.guide',
       'questionnaire.question_urls',

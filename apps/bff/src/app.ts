@@ -41,6 +41,7 @@ import {
   type AccountantWorkspaceDeps,
   registerAccountantWorkspaceRoutes,
 } from './routes/accountantWorkspaces.js';
+import { type ApprovalLinkDeps, registerApprovalLinkRoutes } from './routes/approvalLinks.js';
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
@@ -119,6 +120,8 @@ export interface Deps {
   accountantWorkspaces?: AccountantWorkspaceDeps;
   /** The desktop-to-phone document hand-off (flag `documents.qr_handoff`); when absent those routes do not exist. */
   handoff?: HandoffDeps;
+  /** Client approval by one-time link (AC07, flag `accountant.client_approval_link`); when absent those routes do not exist. */
+  approvalLinks?: ApprovalLinkDeps;
   /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */
   portal?: PortalService;
   /** Where the logger writes (tests capture it); standard output when absent. */
@@ -140,6 +143,12 @@ const ANONYMOUS_POSTS = new Set([
   '/api/v1/auth/password-reset/requests',
   '/api/v1/auth/password-reset/confirm',
   '/api/v1/auth/client-claims/accept',
+  // AC07: the client's link page has no session of its own; the link token, the mailed code and the strict same-site
+  // approval cookie are the proof (a person signed in in the same browser must not need their CSRF token here)
+  '/api/v1/approval-links/open',
+  '/api/v1/approval-links/code',
+  '/api/v1/approval-links/verify',
+  '/api/v1/approval-links/decision',
   '/api/v1/estimate',
 ]);
 
@@ -337,6 +346,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.workspaces) registerWorkspaceRoutes(app, deps.workspaces, renewSession);
   if (deps.accountantWorkspaces) registerAccountantWorkspaceRoutes(app, deps.accountantWorkspaces);
   if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
+  if (deps.approvalLinks) registerApprovalLinkRoutes(app, deps.approvalLinks);
   if (deps.portal) registerPortalRoutes(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);

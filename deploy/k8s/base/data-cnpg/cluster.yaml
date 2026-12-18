@@ -1,0 +1,184 @@
+# Y09: the production PostgreSQL of the tax-filler data namespace, run by the CloudNativePG operator (installed by the
+# owner: scripts/vm-k8s-cnpg.sh; CRDs must exist before Argo CD syncs this folder). Primary plus one streaming replica, WAL
+# archive and nightly base backups to SeaweedFS through the Barman Cloud plugin (objectstore.yaml, backup.yaml).
+# Services keep using the old `postgres` StatefulSet until the cutover flag of the environment is set
+# (scripts/k8s-gen-overlays.mjs, `cnpg.cutover`; runbook section 7). Read-write service: pg-rw, read-only replicas: pg-ro.
+# One database and one login role per service, never shared: the role of a service owns its database only.
+# The `identity` database and its owner `identity_svc` are created by the bootstrap; the other thirteen by managed
+# roles and Database objects (databases.yaml). Role passwords come from Secrets pg-role-<service> (outside git).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '2' }
+spec:
+  description: tax-filler production PostgreSQL (one database per service)
+  instances: 2
+  # PostgreSQL 16 like the old StatefulSet (postgres:16-alpine): dumps copy over without a major upgrade.
+  # The minimal image has no barman tools (the plugin sidecar brings them) and no extra extensions: the services use none.
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-minimal-trixie@sha256:ab6a333b523a20ee222d0739d33d3f94241adda5c42025749aa96f706a847e2b
+  imagePullPolicy: IfNotPresent
+  # one node: the replica protects from a crashed or restarted instance, not from losing the node or the disk
+  # (runbook section 7, "What this does not protect")
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+  enableSuperuserAccess: false # the operator uses the local socket; no postgres password exists
+  startDelay: 300
+  stopDelay: 300
+  smartShutdownTimeout: 30
+  switchoverDelay: 300
+  failoverDelay: 0
+  logLevel: info
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { cpu: '1', memory: 768Mi }
+  postgresql:
+    parameters:
+      # every service keeps a pool of 10 connections and prod runs two to three replicas of each (the old server had 200)
+      max_connections: '200'
+      shared_buffers: 128MB
+      work_mem: 4MB
+      archive_timeout: 5min # bounds the data loss on a total failure: at most five minutes of WAL are not archived
+      log_checkpoints: 'on'
+      log_lock_waits: 'on'
+      # bound values of statements can hold personal or tax data: they never reach the logs (no personal data in logs rule)
+      log_parameter_max_length: '0'
+      log_parameter_max_length_on_error: '0'
+  bootstrap:
+    initdb:
+      database: identity
+      owner: identity_svc
+      secret: { name: pg-role-identity }
+      encoding: UTF8
+      localeCollate: C.UTF-8
+      localeCType: C.UTF-8
+  managed:
+    roles:
+      - name: filing_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-filing }
+      - name: document_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-document }
+      - name: submission_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-submission }
+      - name: audit_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-audit }
+      - name: notification_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-notification }
+      - name: admin_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-admin }
+      - name: practice_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-practice }
+      - name: work_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-work }
+      - name: conversation_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-conversation }
+      - name: compliance_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-compliance }
+      - name: billing_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-billing }
+      - name: insights_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-insights }
+      - name: engine_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-engine }
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: pg-backups
+  # not in git: monitoring is a PodMonitor applied with the platform (deploy/platform/cnpg/monitoring)
+  monitoring: { enablePodMonitor: false }

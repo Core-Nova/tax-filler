@@ -265,7 +265,8 @@ What not to do:
 - Never restore over running databases. Restore always goes into a fresh target (two throwaway containers
   `tf-rehearsal-pg-<stamp>` and `tf-rehearsal-s3-<stamp>`), then you switch deliberately.
 - Never point the scripts at the data of prod or staging: they refuse every namespace except `taxfiller-data`. Restoring
-  prod or staging data is **not covered by any script** (manual `pg_restore` into a new namespace, as in the backup document).
+  staging or dev data is **not covered by any script** (manual `pg_restore` into a new namespace, as in the backup document).
+  Prod has its own database cluster with a WAL archive and nightly backups once the owner installs it: section 7 (restore test 7.5).
 - Never copy a backup folder into a ticket, chat or fixture; it holds personal data.
 - Never run `pnpm k8s:down -- --data` or `pnpm infra:reset` without a verified backup.
 - Redis, NATS and Mailpit are not backed up (sessions, in-flight events, test mail).
@@ -297,40 +298,64 @@ and the S3 keys end to end (store and clients) has **no documented procedure** i
 
 ### 5.2 Field-encryption keys (personal data at rest)
 
-Used by filing-service (`FILING_FIELD_KEYS`, `FILING_FIELD_KEY_ACTIVE`), conversation-service (`CONVERSATION_BODY_KEYS`,
-`CONVERSATION_BODY_KEY_ACTIVE`), compliance-service (`COMPLIANCE_FIELD_KEYS`, `COMPLIANCE_FIELD_KEY_ACTIVE`) and
-notification-service (`NOTIFICATION_TOKEN_KEYS`, `NOTIFICATION_TOKEN_KEY_ACTIVE`). Format `kid1:base64key,kid2:base64key`,
-each key 32 bytes (AES-256-GCM); key ids match `[A-Za-z0-9_.-]{1,32}`.
+One procedure for every service that seals values with key ids (P07):
 
-What exists today (filing-service code, `KeyProvider` and `FieldCipher`): every encrypted value is stored with the id of
-the key that sealed it (column `<col>_kid` next to `<col>_enc`); decryption picks the key by that id; new values use the
-active id. So a key can be added without losing old data. **Re-encryption of old rows is not implemented**
-(filing SKILL: "there is no re-encryption job yet"); this is the open item P07. Consequences:
+| Service              | Key list (and active id)                                    | What the re-seal job moves                                                              |
+| -------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| filing-service       | `FILING_FIELD_KEYS` (`FILING_FIELD_KEY_ACTIVE`)             | every `<col>_kid` column (AC09 job, also to taxpayers' data keys, 5.2a)                 |
+| conversation-service | `CONVERSATION_BODY_KEYS` (`CONVERSATION_BODY_KEY_ACTIVE`)   | `sealed_content`, and the sender and subject search indexes of the same records         |
+| compliance-service   | `COMPLIANCE_FIELD_KEYS` (`COMPLIANCE_FIELD_KEY_ACTIVE`)     | `sealed_content`, and the owners' search index of AML files                             |
+| notification-service | `NOTIFICATION_TOKEN_KEYS` (`NOTIFICATION_TOKEN_KEY_ACTIVE`) | `device_token` (token and its lookup index)                                             |
+| identity-service     | `IDENTITY_MFA_KEYS` (`IDENTITY_MFA_KEY_ACTIVE`)             | `user_totp.secret_cipher`, `managed_client.display_name_cipher` and `email_cipher`      |
+| identity-service     | `IDENTITY_SIGNING_KEKS` (`IDENTITY_SIGNING_KEK_ACTIVE`)     | `signing_key.private_key_enc` (re-wrap; the signing keys themselves do not change, 5.3) |
+| document-service     | `DOCUMENT_DATA_KEKS` (`DOCUMENT_DATA_KEK_ACTIVE`)           | see 5.2a (KEK rewrap only)                                                              |
 
-1. Add a new key (do not remove the old one):
+Format of every list: `kid1:base64key,kid2:base64key`, each key 32 bytes (AES-256-GCM, `openssl rand -base64 32`); ids match
+`[A-Za-z0-9_.-]{1,32}` (`legacy` is reserved in identity). Every stored value names the key that sealed it, decryption
+picks the key by that id, new values use the active id. A **re-seal job** in each service (every 5 minutes, 200 rows per
+source per tick, compare-and-set, idempotent; `<SERVICE>_RESEAL_ENABLED`, `..._RESEAL_INTERVAL_MS`, `..._RESEAL_BATCH`)
+moves every value not sealed with the active id to it, and recomputes the keyed search indexes in the same transaction.
+Searches match the index under every configured key meanwhile, so nothing disappears from a list during a rotation. After
+each tick a service logs `sealed rows by key id service=… source=… active=… oldRows=… keys=k1:3,k2:40` (ids and counts
+only) and sets the gauge `taxfiller.sealed.rows.old_key{service,source}`; values no key opens are counted as
+`unreadable` and left as they are.
+
+Rotate (any of the lists above):
+
+1. Add the new key and make it active; **keep the old one in the list**:
 
    ```powershell
-   # in the VM; prints nothing secret to the screen except the new key line you append yourself
-   wsl -d Ubuntu-24.04 -- openssl rand -base64 32
+   wsl -d Ubuntu-24.04 -- openssl rand -base64 32    # the only time the new key is on screen; paste it into the file
    ```
 
-   Edit `deploy/k8s/overlays/<env>/app-secrets.env`: append `,k2:<new key>` to `FILING_FIELD_KEYS` and set
-   `FILING_FIELD_KEY_ACTIVE=k2`. Re-apply the Secret and restart filing-service (see 5.1).
+   In `deploy/k8s/overlays/<env>/app-secrets.env`: `CONVERSATION_BODY_KEYS=k1:<old>,k2:<new>`, `CONVERSATION_BODY_KEY_ACTIVE=k2`
+   (likewise for the others). Re-apply the Secret and restart the service (5.1). All replicas must have the new list
+   before any of them is made to seal with the new id: change the list and the active id in one restart only when the
+   service restarts all pods together; otherwise add the key first, restart, then switch the active id and restart again.
 
-2. New and re-saved values are now sealed with `k2`. Rows not touched keep `k1`: **keep `k1` in the list for as long as any row
-   uses it**. Removing a key that a row still names makes that row unreadable (`FieldCipherException`, unknown key id).
-3. Never rename a column that is part of the associated data (`details_enc` and the others named in the filing SKILL)
-   without re-sealing: the associated data is `caseId|column`.
-4. conversation-service: also rotate the keyed HMAC index of sender addresses; rotating the active body key leaves older
-   indexes unmatched, so a re-index is needed (conversation SKILL). The re-index job is **unverified**.
-5. compliance-service and notification-service use the same key-list pattern; their re-encryption paths were not checked: **unverified**.
-6. Do not lose keys: a backup without its keys is unreadable (section 4).
+2. Wait for the job: the log line (or gauge) shows `oldRows=0` for every source of the service, normally within a few
+   ticks. To check from outside, `pnpm keys:status` (compose PostgreSQL; `--k3s [namespace]` for a cluster, **unverified**)
+   lists every key id per column; `pnpm keys:status --retire k1` exits 1 while any value still names `k1`.
+3. Retire: remove `k1:<old>` from the list, re-apply, restart. Keep the removed key in the password manager for as long as
+   backups that still hold values sealed with it are kept (section 4): a backup without its keys is unreadable.
+4. If `unreadable` is not 0: a value names a key this deployment does not have (lost key, restored data from another
+   environment). Do not retire anything until it is explained; the job never deletes such a value.
 
-Retiring an old field key of filing-service is possible since AC09: its re-seal job (every 5 minutes) moves every value
-not sealed with the active field key (or the taxpayer's data key) to it. Check that no row names `k1` any more before
-removing it, for example `select count(*) from taxpayer_details where details_kid = 'k1'` (likewise the other `<col>_kid`
-columns of `case_history`, `tax_case.status_note_kid`, `document_request_item.note_kid`). The other services still have
-no re-encryption job (P07).
+Never rename a column or record type that is part of the associated data (filing: `caseId|column`; conversation and
+compliance: `firm|type|id`; notification: the device id; identity signing keys: the key's kid) without re-sealing.
+
+identity-service from the old single keys: `IDENTITY_MFA_KEY` (a passphrase) and `IDENTITY_SIGNING_KEK` keep working
+alone (values without a key id). To make them rotatable, set `IDENTITY_MFA_KEYS=m1:<new>` / `IDENTITY_MFA_KEY_ACTIVE=m1`
+and `IDENTITY_SIGNING_KEKS=s1:<new>` / `IDENTITY_SIGNING_KEK_ACTIVE=s1`, leaving the old variables in place; the job moves
+the old values (reported as key id `legacy`) to `m1` / `s1`. When `pnpm keys:status --retire legacy` passes, the old
+variables can be removed. Nobody enrols their second factor again and nobody is signed out (the signing keys are only
+re-wrapped). Rolling back: values sealed with `m1` need `IDENTITY_MFA_KEYS`; keep it.
+
+conversation-service's indexes are keyed HMACs under the body key itself (no separate index key): the re-seal job
+recomputes them with the value, so they retire with the body key. notification-service's
+`NOTIFICATION_ADDRESS_HASH_KEY` (suppression list and unsubscribe hashes) has no key id and **cannot be rotated** without
+losing the suppressions (the addresses are not stored): open item. Where `NOTIFICATION_TOKEN_KEYS` comes from in the
+cluster is still **unverified** (5.1).
 
 ### 5.2a Per-taxpayer data keys and their key-encryption keys (AC09)
 
@@ -388,10 +413,11 @@ Rotation is implemented and automatic (identity SKILL, "Signing keys"):
   Order: first publish the new key to the gateway (both keys in the block), later drop the old one. Known gap (api-gateway
   README): every environment gets the same key block; production needs its own before a real deployment.
 
-- `IDENTITY_SIGNING_KEK` itself cannot be rotated: **not implemented**. Changing or losing it makes the stored keys unreadable
-  and identity refuses to start; the only recovery is `delete from signing_key` (all access tokens invalid, everybody signs in
-  again, refresh tokens survive). A planned KEK rotation needs a re-wrap job first.
-- `IDENTITY_MFA_KEY` (second-factor secrets at rest): rotation procedure **unverified** (not found in the identity docs read).
+- `IDENTITY_SIGNING_KEK` (the key-encryption key of the stored private keys) and `IDENTITY_MFA_KEY` (second-factor
+  secrets and managed clients' fields at rest) rotate with the procedure of 5.2 (`IDENTITY_SIGNING_KEKS`,
+  `IDENTITY_MFA_KEYS`, P07): re-wrapping changes no signing key, so no token stops verifying and nobody signs in again.
+  Losing a KEK that still wraps a stored key makes that key unreadable and identity refuses to start; the only recovery is
+  `delete from signing_key` (all access tokens invalid, everybody signs in again, refresh tokens survive).
 
 ### 5.4 Gitea and Argo CD credentials
 
@@ -408,8 +434,8 @@ Rotation is implemented and automatic (identity SKILL, "Signing keys"):
 ### 6.1 What exists today
 
 No alerting is running yet: the monitoring stack (Prometheus, Grafana, rules, dashboards; item Y12) is written and checked offline
-but **not installed** (install: `pnpm vm vm-k8s-monitoring.sh`, section 6.2); Alertmanager is off by design, Loki and Promtail
-(Y13) are not installed. Today you have:
+but **not installed** (install: `pnpm vm vm-k8s-monitoring.sh`, section 6.2); Alertmanager is off by design, Loki and Grafana Alloy
+(Y13, section 6.4) are written and checked offline and not installed either. Today you have:
 
 - Health: `pnpm k8s:check`, `pnpm k8s:smoke`, `pnpm vm vm-k8s-apps-check.sh`, `/actuator/health/{liveness,readiness}` on every
   Kotlin service, `/api/v1/health` through Kong.
@@ -469,22 +495,353 @@ rule engine works.
 An alert marked "waits for" has no data until the service exports the metric, so it stays silent: silence there is not proof
 of health. The "service down", restart, memory, node, volume, certificate and clamd alerts do not depend on service metrics.
 
+### 6.4 Logs: Loki and Alloy (Y13)
+
+[deploy/platform/monitoring/README.md, "Logs (Y13)"](../../deploy/platform/monitoring/README.md#logs-y13) has the design, the memory
+estimate and the checks. **Written and validated offline; not installed.** Logs of the taxfiller namespaces only; whatever
+looks like personal data (ЕГН, IBAN, e-mail, phone number, JWT or bearer token) is **masked by Alloy before it is stored**
+and counted. This is the second line of defence: the rule stays that services do not log personal data.
+
+**Install** (owner; needs the Y12 stack, section 6.2):
+
+```powershell
+pnpm k8s:mem                                  # about 0.3 GB more; the VM should have 2 GB available
+pnpm logging:check                            # patterns, generated pipeline, helm template, kubeconform, alloy validate, Kyverno
+pnpm vm vm-k8s-logging.sh                     # charts by SHA-256, Loki, Alloy, then the ConfigMap, data source, monitors, rules
+pnpm vm vm-k8s-logging.sh --ours-only         # after `pnpm logging:gen` (changed pattern) or a rule change; Alloy reloads itself
+wsl -d Ubuntu-24.04 -- kubectl -n monitoring get pods     # loki-0 and alloy-<hash> (one per node) Ready
+```
+
+Read the logs: Grafana (https://grafana.taxfiller.localhost), Explore, data source **Loki**, or the last row of every
+"Service · <name>" dashboard. Labels: `namespace`, `app`, `pod`, `container`. Examples:
+
+```logql
+{namespace="taxfiller-prod", app="filing-service"} |= "ERROR"
+sum by (app) (count_over_time({namespace=~"taxfiller.*"} |~ `(?i)\b(error|exception)\b` [15m]))
+```
+
+`kubectl logs` still works and shows the raw, unmasked console output (use it with the care of section 6.1).
+
+**Retention**: 14 days, the volume is 5 Gi (`storage-loki-0`, kept when the release is removed). The period is a proposal for the
+DPO to confirm (DPIA draft, section 4, gap G13). To change it: `limits_config.retention_period` in
+`deploy/platform/monitoring/loki-values.yaml`, then `helm upgrade` through `pnpm vm vm-k8s-logging.sh`. To drop all logs now:
+`kubectl -n monitoring scale statefulset loki --replicas=0`, delete the claim `storage-loki-0`, scale back to 1 (this
+cannot be undone).
+
+**Check that no personal data arrives** (after every e2e run against the cluster, and when you change a pattern):
+
+```powershell
+# 1. e2e against the environment being checked (section 1.3), note the time
+pnpm e2e
+# 2. what did the pipeline mask during the run? Prometheus (Grafana Explore, data source Prometheus); the answer must be empty
+#    sum by (namespace, app) (increase({__name__=~"loki_process_custom_pii_masked_.+_total"}[1h])) > 0
+# 3. does a stored line still match a pattern? (it must not: masking runs before storing); prints kind and count only
+wsl -d Ubuntu-24.04 -- kubectl -n monitoring port-forward svc/loki 3100 &     # leave it open, or use a second terminal
+node scripts/log-pii-patterns.mjs --query-loki http://localhost:3100 --range 1h   # exit 1 when any count is above 0
+# 4. which services tried to log it? (their own redactor left [email], [iban], ... markers); a defect to fix, not an incident
+node scripts/log-pii-patterns.mjs --logql | tail -1                         # paste that query in Explore, data source Loki
+```
+
+Step 2 empty and step 3 all zero means: the pipeline saw no personal data and no stored line looks like it. Step 3 above zero
+with step 2 empty means the pipeline is broken (the generated config is not the one running: `kubectl -n monitoring get cm alloy-config
+-o yaml`, `kubectl -n monitoring logs ds/alloy`). The per-pattern queries are `node scripts/log-pii-patterns.mjs --logql`
+(the same expressions Alloy uses; `pnpm logging:test` runs them over sample lines).
+For a stronger check on the raw output, `node scripts/log-audit.mjs` (section 6.1) verifies the ЕГН and IBAN check digits and
+the e2e markers on a copy of the logs; Alloy matches by shape, so it flags more, never less.
+
+| Alert                                    | Fires when                                                                    | First check                                                                                                                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TaxfillerPersonalDataInLogs` (critical) | a masked-PII counter appeared or grew in the last hour; stays firing for 24 h | the labels name namespace, app and container: **a service logged personal data**, see below                                                   |
+| `TaxfillerLogPipelineDown` (warning)     | Alloy has an unavailable pod, or Loki has no ready pod, for 10 min            | `kubectl -n monitoring describe pod`, `logs ds/alloy`, `logs statefulset/loki`; Kyverno `policyreport` for a blocked image                    |
+| `TaxfillerLogsNotIngested` (warning)     | Loki received no bytes for 30 min while application pods run                  | Alloy logs: RBAC (`pods/log`), the `NODE_NAME` selector, the push URL; `kubectl -n monitoring port-forward svc/alloy 12345` then the Alloy UI |
+| `TaxfillerLokiVolumeFillingUp` (warning) | the Loki volume has under 15% free for 15 min                                 | the log volume panel of "Platform overview" and the noisiest service dashboard; lower the retention or fix the chatty service                 |
+
+**When `TaxfillerPersonalDataInLogs` fires**
+
+1. Do not paste or ship the raw logs of the named container: `kubectl logs` holds the unmasked line (Loki does not). Loki
+   holds only the masked line; the node's container log files hold the raw one until they rotate.
+2. Find the statement: copy a time window to a file, `node scripts/log-audit.mjs --file <copy>` (reports service, line and kind,
+   never the value), then find the log call in the code of that service (BFF and document-service do not have the Kotlin
+   `Redactor`). Delete the copy afterwards.
+3. Fix the statement (log ids, counts and statuses, never values), add a log-capture test to the service (P04), release.
+4. Decide whether it was real data (production namespaces) or a test value (dev, staging with synthetic values). Real data
+   in a production log is an incident for the DPO: who could read the logs meanwhile (Grafana users, `kubectl` users), how long, and the
+   raw container logs on the node; Loki never held it unmasked.
+5. A false positive (an id or a number that only looks like an ЕГН): prefer to change the log line; if the pattern is too wide,
+   narrow it in `deploy/platform/monitoring/log-patterns.json`, run `pnpm logging:gen`, `pnpm logging:test`, and
+   `pnpm vm vm-k8s-logging.sh --ours-only`. Never widen an allow list for real data.
+6. After the fix the alert clears when the counter disappears: `kubectl -n monitoring rollout restart daemonset/alloy` resets
+   the counters (a firing alert is kept for 24 h after the last increase).
+
 ### 6.3 Symptoms and first checks
 
-| Symptom                                             | First checks                                                                                                                                                                                                         |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Site does not open at `https://taxfiller.localhost` | Is the VM running (`wsl -l -v`, start the keep-alive, 1.1)? `pnpm k8s:check` (port 443 forward `taxfiller-port-holder`, ingress, certificate); CA trusted (`deploy/k8s/local-ca.crt`).                               |
-| Everything down after some minutes idle             | The VM stopped after the last WSL command ended: keep `wsl -d Ubuntu-24.04 -- sleep infinity` running, then `pnpm k8s:check`.                                                                                        |
-| Pod `CreateContainerConfigError`                    | A Secret key is missing: run `pnpm vm vm-k8s-env-secrets.sh <env>` (or `vm-k8s-apps.sh`), then restart. Typical after a release with new keys (identity, BFF, notification-service).                                 |
-| Pod `CrashLoopBackOff` right at start               | `kubectl logs --previous`. Identity refuses to start with a development key behind https, a wrong KEK, or a KEK that cannot open the stored key; filing, conversation and compliance refuse without their key lists. |
-| Pod `Pending`                                       | `kubectl describe pod`: quota or memory (`pnpm k8s:mem`; park unused environments, 1.2), or an unbound volume. Disk on drive C: under 3 GB makes the platform scripts refuse to start.                               |
-| Sign-in fails, all API calls 401                    | identity-service up? `pnpm k8s:smoke`. After a key rotation or a KEK problem: the gateway's key block differs from the JWKS: `pnpm gateway:keys --check`.                                                            |
-| Errors 413 on upload or other limits                | Kong limits (1 MB on `/api`, 64 KB on identity); uploads go to `s3.<env host>` with a 20 MB limit (deploy/README).                                                                                                   |
-| Upload rejected                                     | document-service malware scan (ClamAV in the data namespace, `clamav` pod; fail closed when no verdict) and hostile-upload checks: document-service README, "Hostile uploads".                                       |
-| Webhook calls answered 401                          | The optional webhook Secret (5.1) is absent or differs from the provider's.                                                                                                                                          |
-| Argo CD Application `OutOfSync` or `Degraded`       | `kubectl -n argocd get applications`; for dev a failed sync needs the next commit or a hard refresh (2.3); prod auto-syncs. Remember sync to Gitea is off (2.1).                                                     |
-| Calculation or rule problems for one tax year       | Rule pack version in the response (`packVersion`, `packChecksum`) against `history/manifest.json`; `pnpm rulepacks:check`; tax-engine logs; roll back the image (3.3).                                               |
-| A service cannot reach its database                 | `pnpm vm vm-k8s-apps-check.sh` (network policies), `postgres-0` in `taxfiller-data` Ready, the `data-credentials` Secret exists; the data and apps Applications do not wait for each other, services retry.          |
-| No mail in tests                                    | Mailpit (local stack and cluster); real e-mail delivery is not configured: **unverified**.                                                                                                                           |
-| Memory pressure, slow cluster                       | `pnpm k8s:mem`; `pnpm k8s:park` dev and staging; metrics-server may need 40 s scrape timeout (already set by `vm-k8s-install.sh`).                                                                                   |
-| Suspected personal data in logs                     | Stop sharing the logs, run `node scripts/log-audit.mjs` on a copy, report the service and line (never the value).                                                                                                    |
+| Symptom                                             | First checks                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site does not open at `https://taxfiller.localhost` | Is the VM running (`wsl -l -v`, start the keep-alive, 1.1)? `pnpm k8s:check` (port 443 forward `taxfiller-port-holder`, ingress, certificate); CA trusted (`deploy/k8s/local-ca.crt`).                                                                                                      |
+| Everything down after some minutes idle             | The VM stopped after the last WSL command ended: keep `wsl -d Ubuntu-24.04 -- sleep infinity` running, then `pnpm k8s:check`.                                                                                                                                                               |
+| Pod `CreateContainerConfigError`                    | A Secret key is missing: run `pnpm vm vm-k8s-env-secrets.sh <env>` (or `vm-k8s-apps.sh`), then restart. Typical after a release with new keys (identity, BFF, notification-service).                                                                                                        |
+| Pod `CrashLoopBackOff` right at start               | `kubectl logs --previous`. Identity refuses to start with a development key behind https, a wrong KEK, or a KEK that cannot open the stored key; filing, conversation and compliance refuse without their key lists.                                                                        |
+| Pod `Pending`                                       | `kubectl describe pod`: quota or memory (`pnpm k8s:mem`; park unused environments, 1.2), or an unbound volume. Disk on drive C: under 3 GB makes the platform scripts refuse to start.                                                                                                      |
+| Sign-in fails, all API calls 401                    | identity-service up? `pnpm k8s:smoke`. After a key rotation or a KEK problem: the gateway's key block differs from the JWKS: `pnpm gateway:keys --check`.                                                                                                                                   |
+| Errors 413 on upload or other limits                | Kong limits (1 MB on `/api`, 64 KB on identity); uploads go to `s3.<env host>` with a 20 MB limit (deploy/README).                                                                                                                                                                          |
+| Upload rejected                                     | document-service malware scan (ClamAV in the data namespace, `clamav` pod; fail closed when no verdict) and hostile-upload checks: document-service README, "Hostile uploads".                                                                                                              |
+| Webhook calls answered 401                          | The optional webhook Secret (5.1) is absent or differs from the provider's.                                                                                                                                                                                                                 |
+| Argo CD Application `OutOfSync` or `Degraded`       | `kubectl -n argocd get applications`; for dev a failed sync needs the next commit or a hard refresh (2.3); prod auto-syncs. Remember sync to Gitea is off (2.1).                                                                                                                            |
+| Calculation or rule problems for one tax year       | Rule pack version in the response (`packVersion`, `packChecksum`) against `history/manifest.json`; `pnpm rulepacks:check`; tax-engine logs; roll back the image (3.3).                                                                                                                      |
+| A service cannot reach its database                 | `pnpm vm vm-k8s-apps-check.sh` (network policies), `postgres-0` in `taxfiller-data` Ready (prod after the cutover: `kubectl -n taxfiller-prod-data get cluster pg`, 7.11), the `data-credentials` Secret exists; the data and apps Applications do not wait for each other, services retry. |
+| No mail in tests                                    | Mailpit (local stack and cluster); real e-mail delivery is not configured: **unverified**.                                                                                                                                                                                                  |
+| Memory pressure, slow cluster                       | `pnpm k8s:mem`; `pnpm k8s:park` dev and staging; metrics-server may need 40 s scrape timeout (already set by `vm-k8s-install.sh`).                                                                                                                                                          |
+| Suspected personal data in logs                     | Stop sharing the logs, run `node scripts/log-audit.mjs` on a copy, report the service and line (never the value). With the log stack installed: alert `TaxfillerPersonalDataInLogs`, section 6.4.                                                                                           |
+
+## 7. Production database: CloudNativePG (Y09)
+
+Cluster `pg` in `taxfiller-prod-data`: instances `pg-1` and `pg-2` (one primary, one streaming replica), PostgreSQL 16, services
+`pg-rw` (primary), `pg-ro` (replicas), `pg-r` (any). One database and one login role per service, `<name>` and `<name>_svc`,
+the same layout as the old server (`infra/postgres/init/01-service-databases.sh`); services never share a database. The WAL is
+archived continuously and a base backup is taken every night at 02:00 UTC (from the replica), both to the bucket `pg-backups` of the
+SeaweedFS in the same namespace through the Barman Cloud plugin; backups older than the recovery window of 30 days are deleted.
+Everything below is **owner-run**: nothing in the repository installs or applies it, and until the cutover (7.8) the services use the
+old `postgres-0`. Files and sizing: [deploy/platform/cnpg/README.md](../../deploy/platform/cnpg/README.md). Commands run from the
+repository root; `pnpm vm <script>` runs a script in the VM (keep `wsl -d Ubuntu-24.04 -- sleep infinity` running, 1.1).
+`kubectl` below means `wsl -d Ubuntu-24.04 -- kubectl` on Windows.
+
+### 7.1 What this does and does not protect
+
+| Protects from                                                                           | Does not protect from                                                                                                                                                 |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a crashed or restarted instance, a node-local pod problem: the replica takes over (7.6) | losing the VM or drive C: both instances (`local-path` volumes), SeaweedFS and its `pg-backups` bucket are on the same disk                                           |
+| a bad migration or deleted rows: restore to a point in time before it (7.5)             | losing the field-encryption keys: dumps hold ciphertext (section 5.2); keep the keys apart from every backup                                                          |
+| a damaged database volume: restore from the base backup plus WAL                        | data written in the last minutes before a total loss: replication is asynchronous and WAL is archived at least every 5 minutes (RPO up to 5 minutes, usually seconds) |
+
+Copy the archive off the machine on a schedule you trust: `pnpm backup -- --source k3s` mirrors every bucket of SeaweedFS
+(including `pg-backups`) and dumps the databases of the local-vm namespace only (it refuses prod). A copy of the bucket
+outside the VM is still an owner decision; none is configured.
+
+### 7.2 Install the operator (once)
+
+Prerequisites: `pnpm k8s:mem` shows 1.5 GB or more available (the new pods ask for about 1.2 GB in all); cert-manager runs;
+prod namespaces and Secrets exist (`pnpm vm vm-k8s-env-secrets.sh prod`); the monitoring stack (Y12) is optional and, when
+installed later, `vm-k8s-cnpg.sh --ours-only` adds the PodMonitors and alerts afterwards.
+
+```powershell
+pnpm vm vm-cnpg-check.sh      # offline first: renders both pinned charts, kubeconform with CRD schemas, promtool, Kyverno CLI
+pnpm vm vm-k8s-cnpg.sh        # helm (pinned, SHA-256), operator 1.30.2, Barman Cloud plugin 0.16.0, Secrets, monitoring if its CRDs exist
+wsl -d Ubuntu-24.04 -- kubectl -n cnpg-system get pods     # cnpg-cloudnative-pg and plugin-barman-cloud Ready
+```
+
+The script is idempotent and prints no secret. It makes `pg-role-<service>` (the role passwords: the same value as
+`SERVICE_DB_PASSWORD` in `taxfiller-prod/data-credentials`, so the services need no change) and `pg-backup-s3` (the SeaweedFS
+key of `taxfiller-prod-data/data-credentials`; SeaweedFS has one identity with all rights today, a key limited to `pg-backups`
+would be better: open item).
+
+### 7.3 Create the cluster (sync)
+
+Only with the owner's go-ahead (2.1): `pnpm git:sync`, then Argo CD syncs `taxfiller-prod-data` (waves: bucket Job and ObjectStore 1,
+Cluster 2, Databases and ScheduledBackup 3). The apps are untouched: the committed overlay still points them at `postgres-0`.
+
+```powershell
+wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-prod-data get cluster,pods,database,objectstore,scheduledbackup
+pnpm vm vm-cnpg-ops.sh status          # instances, replication, WAL archiver, backups
+pnpm vm vm-cnpg-migrate.sh acl         # closes CONNECT to PUBLIC on every database; prints a check at the end
+pnpm vm vm-cnpg-ops.sh backup          # the first base backup (the ScheduledBackup also takes one at once): waits for "completed"
+```
+
+Expected: cluster `Cluster in healthy state`, 2 instances ready, 13 `Database` objects `applied: true`, `pg_stat_archiver` shows
+archived WAL and `failed_count` 0, a Backup `completed`. Things that must be looked at on this first run, because only a real cluster
+can show them (**unverified** until then):
+
+- Kyverno (Enforce in this namespace) and Pod Security `restricted` admit the pods the operator and plugin create: the sidecar
+  container `plugin-barman-cloud` injected into each instance pod needs `readOnlyRootFilesystem`, no escalation, dropped capabilities.
+  `kubectl -n taxfiller-prod-data get events` shows a denial; the offline test `tests/cnpg` models the pod, a real pod may differ.
+- SeaweedFS accepts the S3 calls of barman-cloud (path style, multipart, checksums): the first backup and `pg_stat_archiver` show it.
+  The ObjectStore sets `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` for that reason.
+- The metric names in `deploy/platform/cnpg/monitoring/rules.yaml` exist: `kubectl -n taxfiller-prod-data port-forward pod/pg-1 9187`
+  then `curl localhost:9187/metrics | grep -E "cnpg_collector_up|cnpg_pg_replication_lag|cnpg_pg_stat_archiver|last_available_backup"`.
+- The prod data quota (3 Gi memory requested) holds the cluster, ClamAV and a restore test together:
+  `kubectl -n taxfiller-prod-data describe resourcequota quota`.
+
+### 7.4 Backups, WAL archive and retention
+
+- Schedule: `ScheduledBackup pg-nightly`, 02:00 UTC, target the replica. List: `kubectl -n taxfiller-prod-data get backup`.
+- On demand: `pnpm vm vm-cnpg-ops.sh backup` (before a risky migration or the data move).
+- Retention: `retentionPolicy: 30d` in the ObjectStore (a recovery window: the newest backup older than 30 days and all WAL since it
+  are kept); the sidecar prunes every 30 minutes after a backup completes. Change it in `deploy/k8s/base/data-cnpg/objectstore.yaml`.
+- Failure signals: alerts `TaxfillerPgWalArchiveFailing` (critical) and `TaxfillerPgBackupStale` (after the monitoring install), a `Backup`
+  in phase `failed` (`kubectl describe backup <name>`), `pnpm vm vm-cnpg-ops.sh status` (failed_count growing). A failing archive makes
+  WAL pile up on the instance volume (5 Gi): fix it the same day (SeaweedFS pod, Secret `pg-backup-s3`, sidecar logs:
+  `kubectl -n taxfiller-prod-data logs pg-1 -c plugin-barman-cloud`).
+
+### 7.5 First restore test (restore to a new cluster, point in time)
+
+Never restore over the running cluster. A throwaway cluster `pg-restore-test` (1 instance, no WAL archiving, so it cannot write into
+the archive of `pg`) is built from the backups:
+
+```powershell
+pnpm vm vm-cnpg-ops.sh restore-test                                # latest: base backup plus all archived WAL; compares row counts with the live cluster
+pnpm vm vm-cnpg-ops.sh restore-clean                               # delete it (and its volume) when done
+pnpm vm vm-cnpg-ops.sh restore-test --time '2026-12-18 14:30:00+00'  # point in time: a moment after a backup finished and before the last archived WAL
+wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-prod-data exec -it pg-restore-test-1 -c postgres -- psql -d identity
+pnpm vm vm-cnpg-ops.sh restore-clean
+```
+
+The time must lie between the end of the oldest kept base backup and the newest archived WAL, else the recovery job fails
+(`kubectl -n taxfiller-prod-data logs job/pg-restore-test-1-full-recovery`). Do this once after the first backup and write the
+duration down (the script prints when it is ready); repeat after every change to the backup setup and at least once a quarter.
+A real recovery of prod: stop the services (7.7 step 1), restore into a cluster with the final name by creating `Cluster pg` with
+`bootstrap.recovery` and `externalClusters` as in `deploy/platform/cnpg/restore-test.yaml` (after moving the damaged one aside), and
+add `plugins` again so the new timeline archives. Decide that with the owner: it is not scripted.
+
+### 7.6 Failover check
+
+```powershell
+pnpm vm vm-cnpg-ops.sh switchover   # planned: the replica is promoted, the old primary follows; marker rows before and after
+pnpm vm vm-cnpg-ops.sh failover     # unplanned: the primary pod is killed at once; prints the seconds to a new primary
+```
+
+Both write a marker table `cnpg_probe` in database `postgres` of the cluster (not in a service database); the commands print how
+to drop it. Run them outside business hours: connections to `pg-rw` drop for the length of the switch (about 10 to 30 s; the services
+reconnect on their own, their pools retry: **unverified** until measured). After the cutover repeat `failover` and watch
+`kubectl -n taxfiller-prod get pods` and `pnpm k8s:smoke`. Because the instances share one node, this proves the process
+recovery, not node loss.
+
+### 7.7 Move prod data from the old PostgreSQL to the cluster
+
+The old server is `postgres-0` (PostgreSQL 16.16, about 8 MB per database today). The data moves with one dump stream per database
+(`pg_dump -Fc | pg_restore --single-transaction`), not with `bootstrap.initdb.import`: the cluster in git stays the plain
+final shape, the databases are the declarative `Database` objects, and the copy can be repeated and compared. Roles are not copied:
+they exist already with the same password (7.2).
+
+1. **Rehearsal while prod runs** (reads only the old server, replaces the content of the new databases; allowed until the cutover):
+
+   ```powershell
+   pnpm vm vm-cnpg-migrate.sh status
+   pnpm vm vm-cnpg-migrate.sh copy --live     # note the time it takes
+   pnpm vm vm-cnpg-migrate.sh verify          # exact row counts per table, old against new: every line "ok"
+   ```
+
+   Databases that the old server lacks (today `admin`, `practice`, `work`, `conversation`, `compliance`, `billing`, `insights` and
+   `engine` are missing there, because the init script ran only on the first start and those services are not in prod yet) stay empty
+   on the new cluster; their service creates the schema on first start. The script prints that list.
+
+2. **Maintenance window.** Announce it, then stop the services (not the data stores). `pnpm k8s:park prod` is not suitable: it
+   would stop the databases too. Scale only the app namespace:
+   `kubectl -n taxfiller-prod scale deployment --all --replicas=0` (Argo CD ignores replicas; the HPAs rest at 0 replicas). Take a last
+   safety copy of the old server: `pnpm backup -- --source k3s` covers local-vm only, so use
+   `wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-prod-data exec postgres-0 -c postgres -- sh -c 'pg_dumpall -U "$POSTGRES_USER" --globals-only' > <file outside the repository>`
+   and one `pg_dump -Fc` per database the same way if you want a file at rest (the copy script keeps none); delete them afterwards.
+3. `pnpm vm vm-cnpg-migrate.sh copy` (refuses while a service has ready pods), then `pnpm vm vm-cnpg-migrate.sh verify`
+   and `pnpm vm vm-cnpg-migrate.sh acl --check`. Any "DIFFERENT" stops the window: scale the services back up (still on the old server).
+4. `pnpm vm vm-cnpg-ops.sh backup` so the migrated state is in the archive from the start.
+
+### 7.8 Cutover
+
+1. In `scripts/k8s-gen-overlays.mjs` set `ENVS.prod.cnpg.cutover` to `true`; `pnpm k8s:gen`; `pnpm k8s:render -- prod`;
+   `node --test scripts/cnpg.test.mjs scripts/k8s-gen-overlays.test.mjs`; commit locally (message in the usual style, no trailer).
+2. With the owner's go-ahead `pnpm git:sync`; Argo CD rewrites the ConfigMaps of the services and the document-service Deployments
+   (`taxfiller-prod-apps`). The services are still at 0: scale them up in wave order, then check:
+   `kubectl -n taxfiller-prod scale deployment identity-service tax-engine --replicas=2`, then the rest (`filing-service`,
+   `submission-service`, `document-service`, `notification-service`, `bff`, `client`, `kong`, ...; the HPA takes over at 2).
+3. `pnpm k8s:smoke`, `pnpm vm vm-k8s-apps-check.sh`, sign in and open a return. Watch `kubectl -n taxfiller-prod logs deploy/identity-service`
+   for connection errors, and `pnpm vm vm-cnpg-ops.sh status` for the replica.
+4. Keep the old `postgres-0` running and untouched for the rollback period (say 7 days), then 7.10.
+
+### 7.9 Rollback
+
+Before services have written to the cluster (steps 7.7 to 7.8.2): set `cutover` back to `false`, `pnpm k8s:gen`, commit, sync, scale
+up: the services return to `postgres-0`, which still holds all data. After the cutover and writes (days later): the new
+cluster has newer data than the old server, so a switch back loses it. Do not switch back; instead restore the cluster to a moment
+before the problem (7.5, point in time) after agreeing with the owner. `vm-cnpg-migrate.sh copy` refuses to run once the services
+use `pg-rw`, so the old data cannot overwrite the new by mistake.
+
+### 7.10 Retire the old server
+
+After the rollback period and one verified restore test: set `ENVS.prod.cnpg.retireOldPostgres` to `true`, `pnpm k8s:gen`,
+`pnpm k8s:render -- prod`, commit and sync. The overlay stops rendering the StatefulSet `postgres`, its Service and init ConfigMap;
+Argo CD does not prune data Applications, so delete them by hand
+(`kubectl -n taxfiller-prod-data delete statefulset postgres service postgres configmap postgres-init`). The volume
+`data-postgres-0` stays until you delete it (`kubectl -n taxfiller-prod-data delete pvc data-postgres-0`: the data is gone then).
+Scripts that name `postgres-0` (`scripts/backup.mjs` with `--source k3s`, which already refuses prod) have nothing to act on in
+prod afterwards; `TaxfillerStatefulSetDown` has one StatefulSet less to watch.
+
+### 7.11 Day to day
+
+- Status: `pnpm vm vm-cnpg-ops.sh status`. Logs: `kubectl -n taxfiller-prod-data logs pg-1 -c postgres` (instance manager and PostgreSQL),
+  `-c plugin-barman-cloud` (archive and backups), operator: `kubectl -n cnpg-system logs deploy/cnpg-cloudnative-pg`.
+- A service cannot connect: `kubectl -n taxfiller-prod-data get cluster pg`, `get endpoints pg-rw` (empty means no primary), the
+  Secret `pg-role-<service>` exists, NetworkPolicy `allow-from-taxfiller` admits 5432 from the app namespace, the `max_connections`
+  budget (200; each service pool is 10 per replica, a role is limited to 60 connections): `select usename, count(*) from pg_stat_activity group by 1`.
+- A new service database: add the service to the list in `infra/postgres/init/01-service-databases.sh`, `deploy/k8s/base/data/postgres.yaml`,
+  `scripts/lib/cnpg-lib.sh`, `scripts/vm-k8s-cnpg.sh`, add its role and a `Database` to `deploy/k8s/base/data-cnpg/`, its DB URL patch to
+  `scripts/k8s-gen-overlays.mjs`; run `pnpm vm vm-k8s-cnpg.sh --secrets-only` before the sync; `node --test scripts/cnpg.test.mjs` fails when a list is missed.
+- Minor PostgreSQL update: change `imageName` in `cluster.yaml` (and the same tag in `tests/cnpg/resources.yaml`), commit, sync: the operator
+  updates the replica first and then switches over (unsupervised). A major version needs a restore or an import into a new cluster, not an edit.
+- Operator update: new chart version and SHA-256 in `scripts/vm-k8s-cnpg.sh` and `scripts/vm-cnpg-check.sh` (the test compares them), check the plugin
+  is compatible (it needs the operator version it names), `pnpm vm vm-cnpg-check.sh`, then run the install script.
+- Password rotation of a service role: the role password is `SERVICE_DB_PASSWORD`; the procedure for changing it end to end is still
+  not documented (5.1). With the cluster, update `taxfiller-prod/data-credentials`, run `vm-k8s-cnpg.sh --secrets-only` (the operator applies
+  the new password, label `cnpg.io/reload`), then restart the services.
+- `local-path` volumes cannot be grown in place: a bigger database needs a restore into a cluster with a larger `storage.size` (7.5).
+  Plan it before `TaxfillerPvcFillingUp` fires.
+
+## 8. CI runner for Gitea Actions (Y05)
+
+Runs the `.github/workflows` of the repository on the local Gitea. **Owner-run and not installed.** Design, security
+reasoning and the workflow gaps: [deploy/ci-runner/README.md](../../deploy/ci-runner/README.md). The runner is a
+systemd service of the user `ci-runner` in the VM with its own rootless Docker; it is not in the cluster, has no
+kubeconfig and cannot reach the VM's own Docker engine. CI never deploys or pushes; nothing runs until commits are in
+Gitea (`pnpm git:sync` is off, so that is your decision).
+
+### 8.1 Install
+
+1. The VM and Gitea are up (`pnpm vm vm-check.sh`, `https://git.taxfiller.localhost` answers). Free memory first for a heavy
+   run: `pnpm k8s:park staging` (and `dev`), then `pnpm k8s:mem`. The runner's Docker is capped at 5 GB
+   (`CI_MEMORY_MAX=6G pnpm vm vm-ci-runner.sh install` to change it).
+2. `pnpm vm vm-ci-runner.sh install`. Idempotent. It: installs rootless Docker prerequisites, creates `ci-runner`, installs
+   the rootless daemon (memory cap), downloads `act_runner` (version and checksum in `deploy/ci-runner/versions.env`),
+   trusts the local CA, re-applies `deploy/platform/gitea` with Actions on (Gitea restarts once, a minute of
+   downtime), writes the configuration and unit, builds the job image (10 to 20 minutes the first time), fetches a
+   registration token from Gitea (never printed) and registers the runner for `taxfiller/tax-filler`, then starts
+   `act-runner.service`.
+3. The first install prints `NOTE: pin it: ACT_RUNNER_SHA256=...`. Paste the value into `deploy/ci-runner/versions.env`
+   and commit (`CI_RUNNER_REQUIRE_PIN=1` makes an unpinned install fail).
+4. `pnpm vm vm-ci-runner.sh status`: service `active`, rootless Docker answers, image present, `registered: yes`,
+   `actions on: true`, hosts entry equal to the ingress address. In Gitea: repository, Settings, Actions, Runners shows the
+   runner `taxfiller-vm-<host>` as idle.
+
+### 8.2 Operate
+
+- Logs: `wsl -d Ubuntu-24.04 -- journalctl -u act-runner -n 100` (runner), job logs in the Gitea run page.
+- After the VM restarts the service starts by itself; the hosts entry is re-applied by the unit. If `git.taxfiller.localhost`
+  stops resolving in jobs after the ingress Service was recreated: `pnpm vm vm-ci-runner.sh hosts`.
+- Disk: images and build cache of the runner's Docker grow; `pnpm vm vm-ci-runner.sh prune` drops what is older than 7 days.
+  The caches (Gradle, pnpm, uv) are the Docker volume `taxfiller-ci-cache`; to reset: `sudo -u ci-runner env
+  XDG_RUNTIME_DIR=/run/user/$(id -u ci-runner) DOCKER_HOST=unix:///run/user/$(id -u ci-runner)/docker.sock docker volume rm taxfiller-ci-cache`.
+- Upgrade act_runner or a toolchain: change `deploy/ci-runner/versions.env` (new `IMAGE_TAG` for the image), then `install`
+  (binary) or `build-image` followed by `install` (new image; the labels point at the tag).
+
+### 8.3 First run (what to check; these are the unverified parts)
+
+1. Push to Gitea yourself (your decision, not this runbook's), or in Gitea open Actions, `ci`, Run workflow (needs the
+   workflow file on the default branch of Gitea).
+2. `changes` job: the `Set up job` log shows image `taxfiller-ci-runner:1`; step `affected` prints the JSON and the outputs
+   are set. If the `kotlin` or `typescript` jobs do not appear although `changes` printed lists, the Gitea version
+   does not expand matrices from `needs` outputs: upgrade Gitea (`deployment.yaml` image) and note it in the Assumptions.
+3. A `kotlin` job with `needs` (postgres, nats): `docker compose up -d --wait` works and the tests reach `localhost`;
+   if not, the host network assumption of `config.yaml.tpl` does not hold on this setup.
+4. A `scan-images` job: Trivy finds the image through `DOCKER_SOCK`; a `scan-secrets` or `scan-deps` job: `docker run -v
+   "$PWD:/src"` sees the checkout (`bind_workdir`).
+5. Expected, not a defect: on a failing job the `upload-artifact@v4` step fails (README, "Workflow compatibility").
+
+### 8.4 Rotate the registration
+
+When the runner's credential may have leaked, or the token of a removed runner must be replaced:
+`pnpm vm vm-ci-runner.sh rotate`. It stops the service, deletes the old runner entry from Gitea (Gitea 1.24 or later; otherwise delete it
+in Settings, Actions, Runners), deletes `~ci-runner/act/.runner`, fetches a new registration token, registers and starts.
+Changing the Gitea admin password does not affect the runner (it holds only its own credential).
+
+### 8.5 Remove
+
+`pnpm vm vm-ci-runner.sh remove` stops and deletes the service, binary, configuration, hosts entry and Gitea runner
+entry; the user, its images and the cache volume stay for a quick reinstall. `remove --purge` also deletes the user
+`ci-runner` with everything it owns. Gitea Actions stay on in `deploy/platform/gitea/deployment.yaml` (no runner, no jobs);
+set `GITEA__actions__ENABLED` back to `'false'` and apply with `scripts/vm-k8s-gitea.sh` to switch them off.

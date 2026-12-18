@@ -103,6 +103,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/files/sort-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files waiting for a person to sort them (AF12), newest first
+         * @description Files in status `to_sort`: they arrived without a kind and the template rules could not place them (below the
+         *     confidence threshold, two kinds too close, an invoice whose direction is not known, no readable text). Each
+         *     carries the rules' best guess in `data.sorting` (`docType`, `confidence`, `reason`, `fields`). `counts` has the
+         *     number waiting (first page only). Behind the flags `firm.files` and `firm.document_sorting`: off, 404. Members
+         *     only; portal contacts get 403 or 404.
+         */
+        get: operations["listSortQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/sort-keywords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The keywords the firm taught for its kinds (AF12)
+         * @description Firm-level keyword rules a person added from the sort queue (no model, each is one more weighted phrase of the template rules). Behind `firm.document_sorting`.
+         */
+        get: operations["listSortKeywords"];
+        put?: never;
+        /**
+         * Teach the firm a keyword for a kind
+         * @description A short phrase (3 to 60 characters, at most 6 words, at least one letter, no run of 6 or more digits) that the
+         *     template rules then count for the kind on every later arrival. The same phrase for the same kind answers with the
+         *     keyword already there. At most 200 per firm (422 `keyword_limit`); 422 `keyword_not_allowed` for a phrase that
+         *     holds a number, 422 `unknown_kind`.
+         */
+        post: operations["addSortKeyword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/sort-keywords/{keywordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a keyword the firm taught */
+        delete: operations["removeSortKeyword"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A person gives a kind to a file in the sort queue, or corrects the kind the rules gave (AF12)
+         * @description The file must be in status `to_sort`, or `received` with its kind given by the rules (`data.sorting.decidedBy`
+         *     is `rules`); anything else is 409 `transition_not_allowed`. It becomes `received` with `kind`, and
+         *     `data.sorting.decidedBy` is `person`; the rules' guess stays for the record. The decision is kept as a labelled
+         *     example (ids and codes: the file, the kind chosen, the guess) and publishes `document.sorted`. With `learn` the firm
+         *     also learns a keyword for the kind (see `addSortKeyword` for what is allowed). Needs `If-Match`.
+         */
+        post: operations["sortFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files/{fileId}": {
         parameters: {
             query?: never;
@@ -623,6 +715,62 @@ export interface components {
              * @description In the bin since
              */
             deletedAt?: string;
+            sorting?: components["schemas"]["FileSorting"];
+        };
+        /**
+         * @description What the template rules found in an arriving file (AF12; members only, never shown to portal contacts). Present
+         *     once the sorting has run. No text of the document is kept: only the guess, why a person is needed and the few
+         *     fields filing needs (checksum-validated identifiers).
+         */
+        FileSorting: {
+            /**
+             * @description Who gave the kind; absent while the file waits
+             * @enum {string}
+             */
+            decidedBy?: "rules" | "person";
+            /** @description The rules' best guess: invoice, credit_note, debit_note, bank_statement, payroll_sheet, contract, nra_letter or firm_rule */
+            docType?: string;
+            confidence?: number;
+            /**
+             * @description Why the rules left the file for a person
+             * @enum {string}
+             */
+            reason?: "below_threshold" | "ambiguous" | "direction_unknown" | "no_text" | "unreadable";
+            /** @example BG-1 */
+            rulesVersion?: string;
+            /** @description Only what filing needs: number, date (ISO), issuer_eik, recipient_eik, amount (decimal string), period (YYYY-MM), period_from, period_to, iban, opening_balance, closing_balance */
+            fields?: {
+                [key: string]: string;
+            };
+        };
+        SortRequest: {
+            kind: components["schemas"]["FileKind"];
+            learn?: components["schemas"]["SortLearn"];
+        };
+        SortLearn: {
+            text: string;
+            /** @description Default 3 (the rules' `firm_keyword_weight`) */
+            weight?: number;
+        };
+        SortKeywordCreate: {
+            kind: components["schemas"]["FileKind"];
+            text: string;
+            weight?: number;
+        };
+        SortKeyword: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["FileKind"];
+            /** @description Lower case, single spaces */
+            text: string;
+            weight: number;
+            /** @description Account id (token `act.sub` */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SortKeywordList: {
+            items: components["schemas"]["SortKeyword"][];
         };
         File: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["FileData"];
@@ -1050,6 +1198,154 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listSortQueue: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                year?: number;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of files in status `to_sort` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listSortKeywords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The firm's keywords */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortKeywordList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    addSortKeyword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SortKeywordCreate"];
+            };
+        };
+        responses: {
+            /** @description The keyword */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortKeyword"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    removeSortKeyword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keywordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    sortFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SortRequest"];
+            };
+        };
+        responses: {
+            /** @description The file with its kind */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

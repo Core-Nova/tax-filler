@@ -4,6 +4,7 @@ import bg.taxfiller.conversation.event.ConversationEventConsumers
 import bg.taxfiller.conversation.event.MemberEventsListener
 import bg.taxfiller.conversation.event.PracticeEventsListener
 import bg.taxfiller.conversation.event.WorkEventsListener
+import bg.taxfiller.conversation.repository.AbsenceCoverStore
 import bg.taxfiller.conversation.service.AccessEventsService
 import bg.taxfiller.conversation.service.FeedbackJobEvents
 import bg.taxfiller.conversation.service.FirmTransactions
@@ -38,7 +39,8 @@ class EventListenersConfig {
         projection: AccessProjection,
         transactions: FirmTransactions,
         json: ObjectMapper,
-    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), json)
+        leads: AbsenceCoverStore,
+    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions, leads), json)
 
     @Bean
     fun workEventsListener(

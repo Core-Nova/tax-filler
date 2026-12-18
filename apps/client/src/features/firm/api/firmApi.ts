@@ -27,6 +27,7 @@ import type {
 import { type Api, ApiError } from '../../../api/client';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import type { Outcome, Patch } from '../../records';
+import type { FirmHandBack } from '../model/handBack';
 
 export interface ListParams {
   q?: string;
@@ -69,6 +70,8 @@ export interface FirmApi {
   me(): Promise<FirmMe>;
   firm(): Promise<FirmSettings>;
   today(): Promise<FirmScreen>;
+  /** AF05: what the cover took of my tasks and inbox while I was away (`summary` null: nothing to hand back). */
+  handBack(): Promise<FirmHandBack>;
   triage(): Promise<FirmScreen>;
   planner(week?: string): Promise<FirmScreen>;
   search(q: string): Promise<FirmSearchResult>;
@@ -207,6 +210,10 @@ export class HttpFirmApi implements FirmApi {
 
   today() {
     return this.read<FirmScreen>('/today');
+  }
+
+  handBack() {
+    return this.read<FirmHandBack>('/hand-back');
   }
 
   triage() {

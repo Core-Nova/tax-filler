@@ -53,6 +53,10 @@ taxfiller:
       # CONVERSATION_BODY_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
       body-keys: ${CONVERSATION_BODY_KEYS:}
       active-key: ${CONVERSATION_BODY_KEY_ACTIVE:}
+      # P07: moves sealed values and their keyed indexes to the active key, a batch per tick, and reports rows per key id
+      reseal-enabled: ${CONVERSATION_RESEAL_ENABLED:true}
+      reseal-interval-ms: ${CONVERSATION_RESEAL_INTERVAL_MS:300000}
+      reseal-batch: ${CONVERSATION_RESEAL_BATCH:200}
     snooze:
       # wakes snoozed triage items whose time has come
       sweep-enabled: ${CONVERSATION_SNOOZE_SWEEP_ENABLED:true}

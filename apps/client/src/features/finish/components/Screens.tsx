@@ -2,6 +2,7 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { useAuth, useI18n } from '../../../providers';
+import { ApprovalLinkPanel } from '../../approvalLink/components/ApprovalLinkPanel';
 import { CorrectionSection } from '../../corrections/components/CorrectionSection';
 import { fetchDetails, fetchMissing, fetchReview, nextAfter } from '../api/loaders';
 import { runApprove, runPrepare } from '../api/prepare';
@@ -175,6 +176,13 @@ export function ReviewScreen() {
           onChanged={() => void reload(true)}
           onContinue={() => open('/interview')}
           onOpenOriginal={(id) => open(`/review?case=${id}`)}
+        />
+      }
+      approvalLink={
+        <ApprovalLinkPanel
+          caseId={review.case.id}
+          status={review.case.status}
+          version={review.case.version}
         />
       }
       onOpenPrepared={() =>

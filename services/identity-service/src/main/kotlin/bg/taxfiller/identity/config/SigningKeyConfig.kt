@@ -6,10 +6,12 @@ import bg.taxfiller.identity.model.SigningKeySet
 import bg.taxfiller.identity.repository.SigningKeyRepository
 import bg.taxfiller.identity.service.AesGcmKeyWrapper
 import bg.taxfiller.identity.service.KeyWrapper
+import bg.taxfiller.identity.service.KeyedKeyWrapper
 import bg.taxfiller.identity.service.RsaSigningKeyGenerator
 import bg.taxfiller.identity.service.SigningKeyGenerator
 import bg.taxfiller.identity.service.SigningKeyService
 import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.security.envelope.KeyRing
 import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.JWKSelector
 import com.nimbusds.jose.jwk.JWKSet
@@ -104,13 +106,23 @@ class ActiveKeyJwkSource(
 /** Persisted signing keys with rotation (D08); see SigningKeyService for the life cycle and SKILL.md for the runbook. */
 @Configuration
 class SigningKeyConfig {
-    /** Refuses the development KEK behind https, and a KEK that is not 32 bytes of base64. */
+    /**
+     * Refuses the development KEK behind https, and a KEK that is not 32 bytes of base64. With `IDENTITY_SIGNING_KEKS`
+     * (P07) new keys name their KEK; `IDENTITY_SIGNING_KEK` then only opens keys wrapped before (the development KEK is
+     * not used at all behind https).
+     */
     @Bean
     fun keyWrapper(props: IdentityProperties): KeyWrapper {
-        check(!(props.issuer.startsWith("https://") && props.signing.kek == IdentityProperties.Signing.DEV_SIGNING_KEK)) {
-            "IDENTITY_SIGNING_KEK must be set when the issuer is https"
+        val https = props.issuer.startsWith("https://")
+        val signing = props.signing
+        val dev = signing.kek == IdentityProperties.Signing.DEV_SIGNING_KEK
+        if (signing.keks.isBlank()) {
+            check(!(https && dev)) { "IDENTITY_SIGNING_KEK must be set when the issuer is https" }
+            return KeyedKeyWrapper(null, AesGcmKeyWrapper.fromBase64(signing.kek))
         }
-        return AesGcmKeyWrapper.fromBase64(props.signing.kek)
+        val ring = KeyRing.parse(signing.keks, signing.activeKek, "IDENTITY_SIGNING_KEKS")
+        val legacy = if ((https && dev) || signing.kek.isBlank()) null else AesGcmKeyWrapper.fromBase64(signing.kek)
+        return KeyedKeyWrapper(ring, legacy)
     }
 
     @Bean

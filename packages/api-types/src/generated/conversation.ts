@@ -716,6 +716,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the client's lead is away today
+         * @description Behind the flag `firm.absence_cover` (off for the firm: `away` is false). `away` is true while the lead of client
+         *     group `client` (practice-service's assignment) has an absence running today (Europe/Sofia); `memberId` is the lead's
+         *     account id, `until` the last day away and `coverId` who replies (absent when nobody covers). A portal contact
+         *     reads it for their own client; a member with `mail.read`. Ids and a date only: the portal shows a first name when
+         *     the client screens have one.
+         */
+        get: operations["getAway"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the cover took of my inbox while I was away
+         * @description Behind the flag `firm.absence_cover` (off for the firm: `summary` is null). For the caller's own latest absence that
+         *     ended within 14 days: the triage items the cover took for them (`coveredFor` the caller: items woken by the sweep,
+         *     a contact's chat message while they were away and mail in a thread filed to their client), as ids and counts only.
+         *     `summary` is null when there was no such absence.
+         */
+        get: operations["getConversationHandBack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/feedback/{id}": {
         parameters: {
             query?: never;
@@ -1302,6 +1349,39 @@ export interface components {
              * @description Seven days after the first rating; absent until rated
              */
             changeableUntil?: string;
+        };
+        AwayNotice: {
+            away: boolean;
+            /**
+             * Format: uuid
+             * @description The lead's account id
+             */
+            memberId?: string;
+            /**
+             * Format: uuid
+             * @description Who replies while the lead is away
+             */
+            coverId?: string;
+            /**
+             * Format: date
+             * @description The last day away
+             */
+            until?: string;
+        };
+        ConversationHandBack: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uuid */
+            coverId: string | null;
+            triageItemIds: string[];
+            threadIds: string[];
+            itemsDone: number;
+            itemsOpen: number;
+        };
+        ConversationHandBackResponse: {
+            summary: components["schemas"]["ConversationHandBack"] | null;
         };
         FeedbackPrompt: {
             pending: components["schemas"]["Feedback"] | null;
@@ -2921,6 +3001,57 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getAway: {
+        parameters: {
+            query: {
+                /** @description Client group id */
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwayNotice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getConversationHandBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationHandBackResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -1,0 +1,338 @@
+# Template rules for the documents a Bulgarian accounting practice receives (AF12). Declarative, versioned:
+# change anything below and raise `version` (it is stored with every result). No model, no cloud: keywords with
+# weights, regular expressions, checksum validation. Text is lower-cased and the Latin lookalike letters are folded to
+# Cyrillic before matching (the adapter's fold_text), so write phrases and patterns in Cyrillic and use no Latin
+# letters in regex syntax ranges. Patterns run on that folded text; a captured value is read from the same span of
+# the unfolded text (Latin letters of an IBAN survive).
+# confidence = clamp((weight of keywords found + weight of fields found and valid - weight of negatives) / target)
+# Bank layout cues are synthetic [verify] against real statements of each bank before the rules are trusted.
+country: BG
+version: 1
+threshold: 0.65 # lowest confidence of an accepted answer
+margin: 0.15 # the best document type must lead the next one by this much
+min_words: 12 # fewer words than this is "no text"
+top_lines: 10 # `zone: top` keywords count only in the first lines
+firm_keyword_weight: 3 # default weight of a keyword a firm taught
+firm_target: 4 # target of a firm keyword on its own (kinds without built-in rules)
+months:
+  януари: 1
+  февруари: 2
+  март: 3
+  април: 4
+  май: 5
+  юни: 6
+  юли: 7
+  август: 8
+  септември: 9
+  октомври: 10
+  ноември: 11
+  декември: 12
+
+# Patterns shared by the document types (referenced as {name})
+macros:
+  date: '(\d{1,2}[./-]\d{1,2}[./-]\d{4})'
+  amount: '(-?\d{1,3}(?:[ .]\d{3})*[.,]\d{2}|-?\d+[.,]\d{2})'
+  eik: '(\d{9}(?:\d{4})?)'
+  eik_label: '(?:еик|булстат|ик по булстат|идентификационен код)'
+  iban: '(bg\s?\d{2}(?:[ ]?[^\W_]){18})'
+  noise: '(?:(?!получател|купувач|доставчик|издател|продавач)[\s\S])'
+
+doc_types:
+  invoice:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 9
+    keywords:
+      - { any: [фактура, данъчна фактура], weight: 3, zone: top }
+      - { any: [оригинал], weight: 1 }
+      - { any: [данъчна основа], weight: 2 }
+      - { any: [ддс], weight: 2, exact: true }
+      - { any: [ин по здд], weight: 1.5 }
+      - { any: [доставчик, продавач, издател], weight: 1.5 }
+      - { any: [получател, купувач], weight: 1.5 }
+      - { any: [дата на данъчно събитие, дата на издаване], weight: 1 }
+    negatives:
+      - { any: [кредитно известие, дебитно известие], weight: 9 }
+      - { any: [проформа, pro forma], weight: 12 }
+      - { any: [оферта, запитване], weight: 4 }
+      - { any: [банково извлечение, ведомост за заплати], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['(?:фактура)\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*(\d{4,10})'],
+        }
+      - {
+          name: date,
+          type: date,
+          patterns: ['(?:дата на издаване|дата на данъчно събитие|дата)\D{0,6}{date}'],
+        }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 2,
+          patterns: ['(?:доставчик|продавач|издател){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: recipient_eik,
+          type: eik,
+          patterns: ['(?:получател|купувач){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns:
+            ['(?:сума за плащане|общо за плащане|всичко за плащане|за плащане)\D{0,12}{amount}'],
+        }
+  credit_note:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 9
+    keywords:
+      - { any: [кредитно известие], weight: 5, zone: top }
+      - { any: [към фактура], weight: 2 }
+      - { any: [данъчна основа], weight: 1 }
+      - { any: [ддс], weight: 1, exact: true }
+      - { any: [доставчик, продавач, издател], weight: 1 }
+      - { any: [получател, купувач], weight: 1 }
+    negatives:
+      - { any: [дебитно известие], weight: 5 }
+      - { any: [банково извлечение, ведомост за заплати], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['кредитно известие\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*(\d{4,10})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване|дата)\D{0,6}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1.5,
+          patterns: ['(?:доставчик|продавач|издател){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: recipient_eik,
+          type: eik,
+          patterns: ['(?:получател|купувач){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns: ['(?:сума за възстановяване|общо за възстановяване|общо)\D{0,12}{amount}'],
+        }
+  debit_note:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 9
+    keywords:
+      - { any: [дебитно известие], weight: 5, zone: top }
+      - { any: [към фактура], weight: 2 }
+      - { any: [данъчна основа], weight: 1 }
+      - { any: [ддс], weight: 1, exact: true }
+      - { any: [доставчик, продавач, издател], weight: 1 }
+      - { any: [получател, купувач], weight: 1 }
+    negatives:
+      - { any: [кредитно известие], weight: 5 }
+      - { any: [банково извлечение, ведомост за заплати], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['дебитно известие\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*(\d{4,10})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване|дата)\D{0,6}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1.5,
+          patterns: ['(?:доставчик|продавач|издател){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: recipient_eik,
+          type: eik,
+          patterns: ['(?:получател|купувач){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns: ['(?:сума за плащане|общо за плащане|общо)\D{0,12}{amount}'],
+        }
+  bank_statement:
+    kinds: [bank_statements]
+    target: 9
+    keywords:
+      - {
+          any: [банково извлечение, извлечение по сметка, извлечение от банкова сметка, извлечение],
+          weight: 3,
+          zone: top,
+        }
+      - { any: [iban, ибан], weight: 1.5 }
+      - {
+          any:
+            [
+              начално салдо,
+              салдо в началото,
+              начален баланс,
+              начално състояние,
+              наличност в началото,
+            ],
+          weight: 2,
+        }
+      - {
+          any: [крайно салдо, салдо в края, краен баланс, крайно състояние, наличност в края],
+          weight: 2,
+        }
+      - { any: [вальор, дата на вальор], weight: 1 }
+      - { any: [дебит, кредит, обороти], weight: 0.5 }
+    negatives:
+      - { any: [фактура №, данъчна основа, получател на фактурата], weight: 3 }
+      - { any: [ведомост за заплати], weight: 4 }
+    fields:
+      - { name: iban, type: iban, evidence: 2, patterns: ['(?:iban|ибан|сметка)\D{0,12}{iban}'] }
+      - {
+          name: period_range,
+          type: date_range,
+          names: [period_from, period_to],
+          evidence: 1,
+          patterns: ['(?:за периода|период|от дата)\D{0,8}{date}\s*(?:-|–|—|до|по)\s*{date}'],
+        }
+      - {
+          name: opening_balance,
+          type: amount,
+          evidence: 0.5,
+          patterns:
+            [
+              '(?:начално салдо|салдо в началото(?: на периода)?|начален баланс|начално състояние|наличност в началото)\D{0,12}{amount}',
+            ],
+        }
+      - {
+          name: closing_balance,
+          type: amount,
+          evidence: 0.5,
+          patterns:
+            [
+              '(?:крайно салдо|салдо в края(?: на периода)?|краен баланс|крайно състояние|наличност в края)\D{0,12}{amount}',
+            ],
+        }
+    layouts:
+      - { id: unicredit_bulbank, cues: [уникредит булбанк, булбанк] }
+      - { id: dsk, cues: [банка дск, дск банк] }
+      - { id: ubb, cues: [обединена българска банка, убб] }
+      - { id: raiffeisen, cues: [райфайзенбанк] }
+      - { id: postbank, cues: [пощенска банка] }
+      - { id: fibank, cues: [първа инвестиционна банка, fibank] }
+      - { id: investbank, cues: [инвестбанк] }
+      - { id: allianz, cues: [алианц банк] }
+    layout_weight: 1
+  payroll_sheet:
+    kinds: [payroll]
+    target: 8
+    keywords:
+      - {
+          any:
+            [
+              ведомост за заплати,
+              ведомост за работни заплати,
+              ведомост за работна заплата,
+              ведомост,
+            ],
+          weight: 4,
+          zone: top,
+        }
+      - { any: [осигуровки, осигурителни вноски], weight: 1.5 }
+      - { any: [нетно възнаграждение, за получаване, нето], weight: 1.5 }
+      - { any: [брутно възнаграждение, бруто], weight: 1.5 }
+      - { any: [данък върху доходите, дзпо, данък общ доход], weight: 1 }
+      - { any: [работодател], weight: 1 }
+    negatives:
+      - { any: [фактура, банково извлечение], weight: 3 }
+    fields:
+      - {
+          name: period,
+          type: month_year,
+          evidence: 1.5,
+          patterns:
+            [
+              '(?:за месец|месец|за периода)\s*(\d{1,2})[./-](\d{4})',
+              '(?:за месец|месец|за)\s*([а-я]{3,10})\s+(\d{4})',
+            ],
+        }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:работодател|предприятие|фирма){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns: ['(?:общо за получаване|общо нетно|общо нето)\D{0,12}{amount}'],
+        }
+  contract:
+    kinds: [contracts]
+    target: 8
+    keywords:
+      - { any: [договор, трудов договор, граждански договор], weight: 3, zone: top }
+      - {
+          any: [между долуподписаните, страните по договора, настоящият договор, настоящия договор],
+          weight: 2,
+        }
+      - {
+          any:
+            [
+              възложител,
+              изпълнител,
+              наемодател,
+              наемател,
+              работодател,
+              работник,
+              служител,
+              продавач,
+              купувач,
+              заемодател,
+              заемател,
+            ],
+          weight: 2,
+        }
+      - { any: [предмет на договора, предмет на договор], weight: 2 }
+      - { any: [срок на договора, срок на действие, влиза в сила], weight: 1 }
+      - { any: [подпис, подписи, за възложителя, за изпълнителя], weight: 1 }
+    negatives:
+      - { any: [фактура №, данъчна основа, дата на данъчно събитие], weight: 4 }
+      - { any: [ведомост за заплати, банково извлечение], weight: 4 }
+    fields:
+      - {
+          name: date,
+          type: date,
+          evidence: 1,
+          patterns: ['(?:днес|дата|сключен на|от дата)\D{0,8}{date}'],
+        }
+      - {
+          name: number,
+          type: text,
+          patterns: ['договор\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*([0-9][0-9/-]{1,15})'],
+        }
+  nra_letter:
+    kinds: [nra_letters]
+    target: 9
+    keywords:
+      - { any: [национална агенция за приходите], weight: 3, zone: top }
+      - { any: [нап], weight: 1.5, exact: true }
+      - { any: [изх. №, изх.№, изх №, изходящ номер], weight: 2 }
+      - { any: [териториална дирекция, тд на нап, тд на], weight: 2 }
+      - { any: [съгласно чл, на основание чл], weight: 1 }
+      - { any: [задължено лице, данъчно задължено лице, уважаеми], weight: 1 }
+      - { any: [покана, съобщение, решение, акт за установяване], weight: 1 }
+    negatives:
+      - { any: [фактура №, данъчна основа], weight: 4 }
+      - { any: [ведомост за заплати, банково извлечение], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['(?:изх\.?\s*№|изходящ номер)\s*[:.]?\s*([^\W_][\w/()-]{3,25})'],
+        }
+      - { name: date, type: date, evidence: 1, patterns: ['(?:дата|от)\D{0,8}{date}'] }
+      - { name: recipient_eik, type: eik, patterns: ['{eik_label}\D{0,12}{eik}'] }

@@ -11,6 +11,8 @@ import {
   IfMatch,
   PaymentBody,
   RecordIdParams,
+  SortBody,
+  SortQueueQuery,
   TimesheetActionParams,
   TimesheetParams,
 } from '../schemas/firm.js';
@@ -68,6 +70,35 @@ function registerFileAndTimeRoutes(app: FastifyInstance, records: RecordProxy) {
       method: 'POST',
       path: `/v1/files/${params.data.id}/complete`,
       headers: {},
+    };
+    return send(req, reply, records, 'document', call);
+  });
+
+  /** AF12: the files the template rules could not place, newest first, with the rules' best guess. */
+  app.get('/api/firm/v1/files/sort-queue', async (req, reply) => {
+    const query = SortQueueQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(query.data)) {
+      if (value !== undefined) search.set(key, String(value));
+    }
+    const suffix = search.size > 0 ? `?${search.toString()}` : '';
+    const call: RecordCall = { method: 'GET', path: `/v1/files/sort-queue${suffix}`, headers: {} };
+    return send(req, reply, records, 'document', call);
+  });
+
+  /** AF12: a person gives a kind to a file in the sort queue (or corrects the rules); can teach a keyword. */
+  app.post('/api/firm/v1/files/:id/sort', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = SortBody.safeParse(req.body);
+    const ifMatch = ifMatchOf(req);
+    if (!body.success || !ifMatch) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'POST',
+      path: `/v1/files/${params.data.id}/sort`,
+      body: body.data,
+      headers: { 'if-match': ifMatch },
     };
     return send(req, reply, records, 'document', call);
   });

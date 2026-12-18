@@ -40,6 +40,9 @@ fun interface FeatureFlags {
  * open. Never logs or reports a value.
  */
 interface FieldCipher {
+    /** The key id new values are sealed with (the re-seal job moves every other id to it, P07). */
+    val activeKeyId: String
+
     /** The sealed form of [plaintext] and the id of the key it was sealed with. */
     fun seal(
         plaintext: String,
@@ -53,9 +56,13 @@ interface FieldCipher {
 
     /**
      * A keyed index of [value] (hex HMAC-SHA256 under a key derived from the active field key), so an exact value can
-     * be found without storing it. Rotating the active key leaves older indexes unmatched.
+     * be found without storing it. Records written before a rotation keep the index of their old key until the re-seal
+     * job recomputes it (P07); a search matches [indexes].
      */
     fun index(value: String): String
+
+    /** The index of [value] under every configured key, the active one first: what a search matches during a rotation. */
+    fun indexes(value: String): List<String>
 }
 
 /** A sealed value: the key id and base64 of IV and ciphertext. */

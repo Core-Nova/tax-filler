@@ -10,6 +10,37 @@ const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const RecordIdParams = z.object({ id: Uuid });
 
+/** The kinds of a firm file (document-service `FileKind`): the folders under a year. */
+const FileKinds = [
+  'sales_invoices',
+  'purchase_invoices',
+  'bank_statements',
+  'payroll',
+  'contracts',
+  'nra_letters',
+  'filings',
+  'other',
+] as const;
+
+/** AF12: the answer of a person to the sort queue; `learn` teaches the firm a keyword for the kind. */
+export const SortBody = z
+  .object({
+    kind: z.enum(FileKinds),
+    learn: z
+      .object({ text: z.string().min(3).max(60), weight: z.number().gt(0).max(5).optional() })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+/** AF12: the sort queue, newest first; other query parameters are dropped. */
+export const SortQueueQuery = z.object({
+  client: Uuid.optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().max(200).optional(),
+});
+
 export const ListQuery = z.object({
   q: z.string().max(200).optional(),
   sort: z

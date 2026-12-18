@@ -3735,6 +3735,226 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/approval-link:
+    post:
+      tags: [cases]
+      operationId: sendClientApprovalLink
+      summary: Mail the managed client a one-time link to approve this return (AC07, flag accountant.client_approval_link)
+      description: |
+        While acting as custodian of a managed client (AC10): the case is read with the custodian token and must be
+        `awaiting_client_approval` (else 409 `case_not_awaiting_approval`); the preparation of that version comes from
+        submission-service when there is one. identity-service, called with the person's own token, mails the link
+        (`<web app>/approve/<token>`, 7 days, single use) to the client's contact address and revokes an open link of the
+        case. The token never comes back here. Not in custody: 409 `custody_required`; flag off: 404 `not_found`;
+        identity's refusals pass through (`client_contact_missing`, `client_claimed`, `client_archived`).
+      security:
+        - sessionCookie: []
+      x-permission: client.invite
+      x-permission-note: 'decided by identity-service on the own token: a member of the solo workspace (`owner`, `preparer`)'
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '201':
+          description: Link sent; identity's link record (no token)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalLinkRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/approval-links:
+    get:
+      tags: [cases]
+      operationId: listClientApprovalLinks
+      summary: The approval links of this case, newest first (AC07)
+      description: |
+        The state the accountant sees: `open`, `used`, `revoked` or `locked`, `expired`, when it was used. Same rules as
+        sending (custody, flag); identity decides `workspace.read`.
+      security:
+        - sessionCookie: []
+      x-permission: workspace.read
+      x-permission-note: 'decided by identity-service on the own token'
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+      responses:
+        '200':
+          description: The links
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ApprovalLinkRecord' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/approval-links/open:
+    post:
+      tags: [cases]
+      operationId: openApprovalLinkPage
+      summary: The approval page's first call (AC07, public)
+      description: |
+        The web page `/approve/<token>` sends the token from its path in this body (the page sets `Referrer-Policy:
+        no-referrer`; the BFF never logs it). Changes nothing. 404 `approval_link_not_found`, 410 `approval_link_gone`.
+        All page routes: no session, no CSRF token, rate limited per address (`APPROVAL_LINK_RATE_LIMIT` per
+        `APPROVAL_LINK_RATE_WINDOW_SECONDS`, 429 `rate_limited` with `Retry-After`), `Cache-Control: no-store`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: relays to identity-service, where the mailed link token is the proof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalLinkTokenBody' }
+      responses:
+        '200':
+          description: The link state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiresAt, codeSent]
+                properties:
+                  expiresAt: { type: string, format: date-time }
+                  codeSent: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/approval-links/code:
+    post:
+      tags: [cases]
+      operationId: sendApprovalLinkCode
+      summary: Mail the 6-digit code to the client's address (AC07, public)
+      description: |
+        One a minute (429 `code_rate_limited` with `retryAfterSeconds` and `Retry-After`), five per link (429
+        `code_limit_reached`); 404 and 410 as `open`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the link token is the proof; the code goes only to the client''s own address'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalLinkTokenBody' }
+      responses:
+        '202':
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [codeExpiresAt]
+                properties:
+                  codeExpiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/approval-links/verify:
+    post:
+      tags: [cases]
+      operationId: verifyApprovalLinkCode
+      summary: Check the code; the right one uses the link and sets the approval cookie (AC07, public)
+      description: |
+        A wrong code 400 `code_invalid` with `attemptsLeft`; the fifth locks the link (410). The right one uses the link
+        (a second tab or a replay: 410) and sets the approval token (15 minutes) in cookie `tf_apl`: HttpOnly, Secure,
+        `SameSite=Strict`, path `/api/v1/approval-links`. The token itself is never in a body the page can read.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the link token and the mailed code are the two proofs'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, code]
+              additionalProperties: false
+              properties:
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{64}$' }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Verified; the cookie is set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiresAt]
+                properties:
+                  expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/approval-links/case:
+    get:
+      tags: [cases]
+      operationId: getApprovalLinkCase
+      summary: The return the link is bound to (AC07, approval cookie)
+      description: |
+        filing-service's `GET /v1/approval-link/case` with the approval token from the cookie (no cookie: 401
+        `approval_code_required`): year, currency, the headline result and the main form's rows. 410
+        `approval_link_revoked` once the return changed, `approval_link_used` after the decision.
+      security: []
+      x-permission: case.read
+      x-permission-note: 'decided by filing-service on the approval token'
+      responses:
+        '200':
+          description: The bound return
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/approval-links/decision:
+    post:
+      tags: [cases]
+      operationId: decideApprovalLink
+      summary: Approve, or decline with a reason (AC07, approval cookie)
+      description: |
+        filing-service's `POST /v1/approval-link/decision`. `decline` needs `reason` (1 to 500 characters, never logged).
+        Once: a replay is 410 `approval_link_used`. After a decision, or a 410, the cookie is cleared.
+      security: []
+      x-permission: filing.approve
+      x-permission-note: 'decided by filing-service on the approval token'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, decline] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [caseId, decision, status, version]
+                properties:
+                  caseId: { type: string, format: uuid }
+                  decision: { type: string, enum: [approve, decline] }
+                  status: { type: string }
+                  version: { type: integer }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/handoff/redeem:
     post:
       tags: [documents]
@@ -4187,6 +4407,26 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    ApprovalLinkTokenBody:
+      type: object
+      required: [token]
+      additionalProperties: false
+      properties:
+        token: { type: string, pattern: '^[A-Za-z0-9_-]{64}$', description: The token from the page path }
+    ApprovalLinkRecord:
+      type: object
+      required: [id, caseId, caseVersion, status, expired, expiresAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        taxpayerId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        caseVersion: { type: integer }
+        preparationId: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [open, used, revoked, locked] }
+        expired: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        usedAt: { type: [string, 'null'], format: date-time }
     AccountTier:
       type: object
       required: [tier, request, canDowngrade, downgradeBlockedBy]

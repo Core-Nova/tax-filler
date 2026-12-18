@@ -203,7 +203,7 @@ to and the worker consumes). Worker only: `SCAN_LEGACY_SUBJECT` (`true`, BG only
 Barcode decoding (K09) is off unless the flag `document.barcodes` is on (`DOCUMENT_FLAGS_ENABLED=document.barcodes` in the worker's
 environment; SKILL.md, Pipeline). zxing-cpp is a wheel for Windows, macOS and manylinux (x86-64 and arm64), so the image needs no
 extra package; segno and python-barcode (dev only) draw the synthetic codes of `tests/test_barcodes.py`.
-Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
+Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files"). Sorting arriving files by template rules (the sort queue) is off unless `firm.document_sorting` is on too (SKILL.md, "Firm document sorting"); `SCAN_ISOLATION=inline` reads their text in the API process (tests and tools only).
 Malware scan (P08): `CLAMD_HOST` (`localhost`), `CLAMD_PORT` (3310), `CLAMD_TIMEOUT_SECONDS` (30), used while the flag
 `document.malware_scan` is on (`DOCUMENT_FLAGS_ENABLED=document.malware_scan`; on in every cluster environment, off in local
 development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` starts clamd from docker-compose (profile
@@ -267,7 +267,7 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
 
 ## Database migrations
 
-Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0004_firm_files.py`, the last with forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
+Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0007_firm_document_sorting.py`; `0004` and `0007` have forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
 `docscan.migrations.runner.upgrade` at start of the API and the worker, under a PostgreSQL advisory lock, in the
 schema named by `DOCUMENT_DB_SCHEMA`. A database made by the earlier home-grown runner (it has `schema_migrations`
 but no `alembic_version`) is stamped at the matching revision instead of being recreated; `schema_migrations` is

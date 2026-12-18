@@ -1,0 +1,24 @@
+# Loki as a Grafana data source (Y13). The Grafana sidecar of the Y12 install loads every ConfigMap labelled
+# grafana_datasource in the monitoring namespace; no change to the kube-prometheus-stack values or a restart is needed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-loki
+  namespace: monitoring
+  labels:
+    grafana_datasource: '1'
+    app.kubernetes.io/part-of: taxfiller-monitoring
+data:
+  loki.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.monitoring.svc.cluster.local:3100
+        isDefault: false
+        editable: false
+        jsonData:
+          maxLines: 500
+          timeout: 30

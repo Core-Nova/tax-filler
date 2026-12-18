@@ -91,6 +91,8 @@ tags:
     description: Weekly timesheets
   - name: capacity
     description: Capacity
+  - name: absence-cover
+    description: Absence cover (AF05)
   - name: automations
     description: Automation rules
   - name: ops
@@ -2774,6 +2776,30 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/hand-back:
+    get:
+      tags:
+        - absence-cover
+      operationId: getHandBack
+      summary: What the cover took of my tasks while I was away
+      description: "Behind the flag `firm.absence_cover` (off for the firm: `summary` is null). For the caller's own
+        latest absence that ended within 14 days: the tasks the cover took for them (`coveredFor` the caller; the sweep
+        moves open tasks due while they are away, and what the system assigns goes to the cover too), as ids and counts
+        only. `summary` is null when there was no such absence. Reassigning a task back is an ordinary edit."
+      x-permission: job.read
+      responses:
+        "200":
+          description: The summary or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandBackResponse"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /v1/automations:
     get:
       tags:
@@ -4795,6 +4821,24 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/ChecklistItem"
+    HandBackSummary:
+      type: object
+      required: [from, to, coverId, taskIds, tasksDone, tasksOpen]
+      properties:
+        from: { type: string, format: date, description: First day of the absence }
+        to: { type: string, format: date, description: Last day of the absence }
+        coverId: { type: [string, 'null'], format: uuid, description: The covering member's account id }
+        taskIds: { type: array, items: { type: string, format: uuid } }
+        tasksDone: { type: integer, minimum: 0 }
+        tasksOpen: { type: integer, minimum: 0 }
+    HandBackResponse:
+      type: object
+      required: [summary]
+      properties:
+        summary:
+          oneOf:
+            - $ref: "#/components/schemas/HandBackSummary"
+            - type: 'null'
     CapacityReport:
       type: object
       required:

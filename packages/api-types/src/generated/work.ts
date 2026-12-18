@@ -957,6 +957,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the cover took of my tasks while I was away
+         * @description Behind the flag `firm.absence_cover` (off for the firm: `summary` is null). For the caller's own latest absence that ended within 14 days: the tasks the cover took for them (`coveredFor` the caller; the sweep moves open tasks due while they are away, and what the system assigns goes to the cover too), as ids and counts only. `summary` is null when there was no such absence. Reassigning a task back is an ordinary edit.
+         */
+        get: operations["getHandBack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/automations": {
         parameters: {
             query?: never;
@@ -1852,6 +1872,29 @@ export interface components {
         };
         ChecklistInput: {
             items: components["schemas"]["ChecklistItem"][];
+        };
+        HandBackSummary: {
+            /**
+             * Format: date
+             * @description First day of the absence
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last day of the absence
+             */
+            to: string;
+            /**
+             * Format: uuid
+             * @description The covering member's account id
+             */
+            coverId: string | null;
+            taskIds: string[];
+            tasksDone: number;
+            tasksOpen: number;
+        };
+        HandBackResponse: {
+            summary: components["schemas"]["HandBackSummary"] | null;
         };
         CapacityReport: {
             rows: {
@@ -4421,6 +4464,29 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getHandBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandBackResponse"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];

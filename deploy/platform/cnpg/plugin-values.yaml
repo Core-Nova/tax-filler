@@ -1,0 +1,8 @@
+# Y09: values of the plugin-barman-cloud chart (pinned in scripts/vm-k8s-cnpg.sh). The chart installs into the namespace
+# of the operator and a cert-manager Issuer and two Certificates for the gRPC link to the operator (cert-manager is
+# installed in this cluster).
+replicaCount: 1
+priorityClassName: taxfiller-platform
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 192Mi }

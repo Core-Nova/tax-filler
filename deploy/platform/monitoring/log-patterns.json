@@ -1,0 +1,48 @@
+{
+  "_comment": "Y13: personal-data patterns of the log pipeline. Single source: scripts/log-pii-patterns.mjs generates the Alloy stages (logging/alloy/config.alloy) from it and scripts/log-pii-patterns.test.mjs feeds sample lines through the very same expressions. RE2 syntax (Alloy is Go): no lookaround, no backreferences; exactly one capture group per expression, around the part that is replaced. Order matters: tokens first, then the specific shapes, the 10-digit shapes last.",
+  "namespaces": "taxfiller(-dev|-staging|-prod)?(-data)?",
+  "patterns": [
+    {
+      "kind": "token",
+      "what": "JWT (three base64url parts starting eyJ)",
+      "regex": "\\b(eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*)",
+      "replace": "[token]"
+    },
+    {
+      "kind": "bearer",
+      "what": "value after the word Bearer",
+      "regex": "(?i)\\bbearer\\s+([A-Za-z0-9._~+/=-]{8,})",
+      "replace": "[token]"
+    },
+    {
+      "kind": "iban",
+      "what": "IBAN shape (two letters, two digits, 2 to 8 groups of 4); the mod-97 checksum cannot be written in RE2, so this is a superset of valid IBANs",
+      "regex": "\\b([A-Z]{2}[0-9]{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?)\\b",
+      "replace": "[iban]"
+    },
+    {
+      "kind": "email",
+      "what": "e-mail address",
+      "regex": "\\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b",
+      "replace": "[email]"
+    },
+    {
+      "kind": "phone-intl",
+      "what": "international phone number: plus sign, then 9 to 15 digits with spaces or dashes",
+      "regex": "(\\+[1-9](?:[ -]?[0-9]){8,14})\\b",
+      "replace": "[phone]"
+    },
+    {
+      "kind": "egn",
+      "what": "ЕГН shape: 10 digits whose first six are a possible birth date (born 1920 to 1999 as YYMM with month 01-12, born 2000 or later as month 41-52) and a day 01-31; the check digit (mod 11) cannot be written in RE2, so this is a superset of valid ЕГН. Born before 1920 is left out on purpose: epoch seconds from 2027 look like that",
+      "regex": "\\b((?:[2-9][0-9](?:0[1-9]|1[0-2])|[0-9]{2}(?:4[1-9]|5[0-2]))(?:0[1-9]|[12][0-9]|3[01])[0-9]{4})\\b",
+      "replace": "[personal-number]"
+    },
+    {
+      "kind": "phone-bg",
+      "what": "Bulgarian mobile number in national form (08x or 09x, ten digits, optional spaces or dashes)",
+      "regex": "\\b(0[89][0-9]{2}[ -]?[0-9]{3}[ -]?[0-9]{3}|0[89][0-9][ -]?[0-9]{3}[ -]?[0-9]{4})\\b",
+      "replace": "[phone]"
+    }
+  ]
+}

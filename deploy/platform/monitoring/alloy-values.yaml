@@ -1,0 +1,63 @@
+# Y13: Grafana Alloy as a DaemonSet that ships the container logs of the taxfiller namespaces to Loki. Chart grafana/alloy
+# 1.17.0 (pinned by SHA-256 in scripts/vm-k8s-logging.sh), installed by the owner:
+#   pnpm vm vm-k8s-logging.sh
+# The pipeline (discovery, masking of personal data, counters) is logging/alloy/config.alloy, GENERATED from
+# log-patterns.json by scripts/log-pii-patterns.mjs and shipped as the ConfigMap `alloy-config` (kustomize in
+# deploy/platform/monitoring/logging). The chart does not create its own ConfigMap.
+# Logs are read through the Kubernetes API (pods/log), not from /var/log on the host: no host path and no root, so the pod
+# passes the restricted Pod Security level of the monitoring namespace and the Kyverno policies of Y11.
+alloy:
+  configMap:
+    create: false
+    name: alloy-config
+    key: config.alloy
+  enableReporting: false
+  stabilityLevel: generally-available
+  storagePath: /tmp/alloy
+  extraEnv:
+    - name: NODE_NAME
+      valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 192Mi }
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 473
+    runAsGroup: 473
+    capabilities: { drop: [ALL] }
+    seccompProfile: { type: RuntimeDefault }
+  mounts:
+    extra:
+      - name: alloy-data
+        mountPath: /tmp/alloy
+
+controller:
+  type: daemonset
+  priorityClassName: taxfiller-platform
+  volumes:
+    extra:
+      - name: alloy-data
+        emptyDir: { sizeLimit: 100Mi }
+
+configReloader:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 48Mi }
+
+crds: { create: false }
+serviceMonitor: { enabled: false } # ours: deploy/platform/monitoring/logging/monitors.yaml
+
+# only what the pipeline needs: pods and their logs (to find them and to read them), namespaces (labels). The chart's
+# default also reads Secrets and ConfigMaps cluster-wide and Prometheus Operator objects; none of that is used here.
+rbac:
+  create: true
+  rules:
+    - apiGroups: ['']
+      resources: [pods, pods/log]
+      verbs: [get, list, watch]
+  clusterRules:
+    - apiGroups: ['']
+      resources: [namespaces]
+      verbs: [get, list, watch]

@@ -20,7 +20,15 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
+    # AC07: the approval-link routes carry identity's approval token (its own audience), verified by the controller
+    public-paths:
+      - /actuator/health/**
+      - /actuator/info
+      - /v1/approval-link/**
   filing:
+    # AC07: the audience of identity's approval tokens (taxfiller.identity.approval-links.audience)
+    approval-links:
+      audience: taxfiller-approval-link
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
     # AC06: billing-service's client slots, read for a custodian's new case (the slotAvailable condition)
     slots:

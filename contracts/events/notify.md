@@ -40,6 +40,7 @@ listed key that is missing is refused. Each param has a kind:
 | `link` | `http` or `https` URL, up to 2048 characters, host in notification-service's allowed list, no credentials | as given |
 | `first_name` | letters, spaces, `'`, `.`, `-`; 1 to 60 characters | as given |
 | `date` | ISO date `yyyy-mm-dd` | `dd.mm.yyyy` |
+| `code` | 6 to 8 digits: a one-time code the reader types (AC07) | as given |
 
 There is no kind for amounts, identifiers (ЕГН, IBAN) or tax data. Do not put any in `params`,
 in a template or in `reason`.
@@ -67,6 +68,8 @@ in a template or in `reason`.
 | `firm_invitation` | `link`, `date` | identity-service, `POST /v1/invites` (AX04): link to `<web app>/firm/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting member's id (the invited person may have no account yet); `reason` `firm.invited` |
 | `portal_invitation` | `link`, `date` | identity-service, `POST /v1/contact-invites` (asked by practice-service): link to `<web app>/portal/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting member's id (the contact may have no account yet); `reason` `portal.invited` |
 | `client_claim_invitation` | `link`, `date` | identity-service, `POST /v1/workspaces/{id}/clients/{taxpayerId}/invite` (AC06): link to `<web app>/claim?code=...` where the managed taxpayer signs up with the contact address and the account becomes theirs; `date` the last day the code works (7 days, single use, a new invite replaces it); `recipient.userId` is the inviting member's id (the client has no account yet); `reason` `client.claim_invited` |
+| `client_approval_request` | `link`, `date` | identity-service, `POST /v1/workspaces/{id}/clients/{taxpayerId}/approval-links` (AC07, flag `accountant.client_approval_link`): to the managed client's contact address, link to `<web app>/approve/<token>` (7 days, single use, bound to one version of the return, a newer link revokes it), `date` the last day it works; `recipient.userId` is the managed taxpayer's id (no account); `reason` `approval_link.sent`; category `transactional`; no amounts, name or return content |
+| `approval_code` | `code` | identity-service, `POST /v1/approval-links/code` (AC07): the 6-digit code the link page asks for, to the same address; valid 10 minutes, at most one a minute and five per link; `recipient.userId` the managed taxpayer's id; `reason` `approval_link.code`; category `security` |
 
 ## Outcomes
 

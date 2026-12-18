@@ -1907,6 +1907,156 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ConflictProblem' }
+  /v1/workspaces/{id}/clients/{taxpayerId}/approval-links:
+    post:
+      tags: [workspace]
+      operationId: sendApprovalLink
+      summary: Mail a managed client a one-time link to approve the prepared return (AC07)
+      description: |
+        Flag `accountant.client_approval_link` (with `accountant.workspace_clients`; off: 404 `not_found`). Decided like the
+        AC06 invitation (`client.invite`: a member of the solo workspace `{id}` in person, `owner` or `preparer`; `viewer` 403
+        `permission_missing`; the accountant tier; an exchanged token, another workspace or a malformed id 404). The client
+        must be in custody: archived 409 `client_archived`, claimed 409 `client_claimed` (they approve with their own
+        account), without a contact address 409 `client_contact_missing`. The body is the preparation the link is bound to
+        (the BFF reads it from filing-service with the custodian token); filing-service checks it again at the decision.
+        Mails `client_approval_request` with `<web app>/approve/<token>` (256 random bits, stored as SHA-256, 7 days, single
+        use) to the contact address; an open link of the same case is revoked.
+      x-permission: client.invite
+      x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`), the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalLinkCreate' }
+      responses:
+        '201':
+          description: Link sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalLink' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found`, `client_not_found` or `not_found` (flag off)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`client_archived`, `client_claimed` or `client_contact_missing`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      tags: [workspace]
+      operationId: listApprovalLinks
+      summary: The approval links of a managed client, newest first (AC07)
+      description: |
+        Status per link (`open`, `used`, `revoked`, `locked`; `expired` true after its end), the binding and the times; never
+        the token or the address. `workspace.read` for any member of the solo workspace (viewers included). Flag as above.
+      x-permission: workspace.read
+      x-permission-note: "decided in the service: a member of the solo workspace, the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The links
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalLinks' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`workspace_not_found`, `client_not_found` or `not_found` (flag off)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/approval-links/open:
+    post:
+      tags: [workspace]
+      operationId: openApprovalLink
+      summary: What the approval link page shows before the code (AC07)
+      description: |
+        Public (no token, exempt from CSRF); the link token from the page path, in the body. Changes nothing, so a mail
+        scanner opening the link spends nothing. Unknown or malformed token 404 `approval_link_not_found`; used, revoked,
+        locked or expired 410 `approval_link_gone`. Flag off: 404 `not_found`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the link token mailed to the managed client is the proof; it reads only the link state'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalLinkToken' }
+      responses:
+        '200':
+          description: The link state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalLinkState' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /v1/approval-links/code:
+    post:
+      tags: [workspace]
+      operationId: sendApprovalCode
+      summary: Mail the 6-digit code to the link's address (AC07)
+      description: |
+        Public, like `open`. Mails `approval_code` (10 minutes) to the managed client's contact address; at most one a minute
+        (429 `code_rate_limited` with `retryAfterSeconds`) and five per link (429 `code_limit_reached`). 404 and 410 as `open`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the link token is the proof; the code goes only to the client''s own address'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalLinkToken' }
+      responses:
+        '202':
+          description: Code sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalCodeSent' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/approval-links/verify:
+    post:
+      tags: [workspace]
+      operationId: verifyApprovalCode
+      summary: Check the code; the right one uses the link and returns the approval token (AC07)
+      description: |
+        Public, like `open`. The code is compared in constant time; a wrong one 400 `code_invalid` (`attemptsLeft`), the
+        fifth wrong one locks the link (410). An expired or missing code 400 `code_expired`. The right one turns the link
+        `used` in one statement (`open` only), so of racing requests exactly one gets the token and the others 410; a replay
+        is 410 `approval_link_gone`. The approval token is a JWT for filing-service only: `aud` `taxfiller-approval-link`
+        (every service, identity included, refuses it as a bearer token), `sub` the managed taxpayer, `act.sub`
+        `link:<link id>`, `amr` `[link, otp]`, claim `apl` `{id, case, ver, prep, ws}`, 15 minutes. For the BFF only, which
+        keeps it in an HttpOnly cookie.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the link token and the code mailed to the client''s address are the two proofs'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalLinkVerify' }
+      responses:
+        '200':
+          description: The approval token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalTokenAnswer' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
   /v1/taxpayers/me:
     get:
       tags: [taxpayer]
@@ -3491,6 +3641,60 @@ components:
         status: { type: string, const: claimed }
         accountId: { type: string, format: uuid, description: "The new account's id: the managed taxpayer's id" }
         grantId: { type: [string, 'null'], format: uuid, description: "The workspace owner's grant; null for an archived client" }
+    ApprovalLinkCreate:
+      type: object
+      required: [caseId, caseVersion]
+      properties:
+        caseId: { type: string, format: uuid }
+        caseVersion: { type: integer, minimum: 0, description: The case version the link is bound to }
+        preparationId: { type: [string, 'null'], format: uuid, description: "submission-service's preparation of that version" }
+    ApprovalLink:
+      type: object
+      required: [id, taxpayerId, caseId, caseVersion, preparationId, status, expired, expiresAt, createdAt, usedAt]
+      properties:
+        id: { type: string, format: uuid }
+        taxpayerId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        caseVersion: { type: integer }
+        preparationId: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [open, used, revoked, locked] }
+        expired: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        usedAt: { type: [string, 'null'], format: date-time }
+    ApprovalLinks:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ApprovalLink' } }
+    ApprovalLinkToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 100, description: The token from the link's path; never in a URL here }
+    ApprovalLinkVerify:
+      type: object
+      required: [token, code]
+      properties:
+        token: { type: string, maxLength: 100 }
+        code: { type: string, maxLength: 12 }
+    ApprovalLinkState:
+      type: object
+      required: [expiresAt, codeSent]
+      properties:
+        expiresAt: { type: string, format: date-time }
+        codeSent: { type: boolean, description: A code that still works was sent }
+    ApprovalCodeSent:
+      type: object
+      required: [codeExpiresAt]
+      properties:
+        codeExpiresAt: { type: string, format: date-time }
+    ApprovalTokenAnswer:
+      type: object
+      required: [approvalToken, expiresAt]
+      properties:
+        approvalToken: { type: string, description: 'JWT, audience taxfiller-approval-link' }
+        expiresAt: { type: string, format: date-time }
     Workspaces:
       type: object
       required: [items]

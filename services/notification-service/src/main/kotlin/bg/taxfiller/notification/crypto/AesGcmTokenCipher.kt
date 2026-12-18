@@ -30,6 +30,9 @@ class TokenKeys(
 ) {
     fun key(keyId: String): SecretKey? = byId[keyId]
 
+    /** Every key id that opens, the active one first. */
+    val keyIds: List<String> get() = listOf(activeKeyId) + (byId.keys - activeKeyId)
+
     companion object {
         const val DEV_KEY_ID = "dev-insecure-key"
         private const val KEY_BYTES = 32
@@ -73,6 +76,8 @@ class AesGcmTokenCipher(
     private val keys: TokenKeys,
     private val random: SecureRandom = SecureRandom(),
 ) : TokenCipher {
+    override val activeKeyId: String get() = keys.activeKeyId
+
     override fun seal(
         token: String,
         binding: String,
@@ -103,8 +108,15 @@ class AesGcmTokenCipher(
         }
     }
 
-    override fun index(token: String): String {
-        val key = keys.key(keys.activeKeyId) ?: throw TokenCipherException("the active key is not available")
+    override fun index(token: String): String = indexWith(keys.activeKeyId, token)
+
+    override fun indexes(token: String): List<String> = keys.keyIds.map { indexWith(it, token) }
+
+    private fun indexWith(
+        keyId: String,
+        token: String,
+    ): String {
+        val key = keys.key(keyId) ?: throw TokenCipherException("the key is not available")
         val mac = Mac.getInstance(HMAC)
         mac.init(SecretKeySpec(key.encoded, HMAC))
         mac.update(INDEX_DOMAIN)
@@ -122,6 +134,8 @@ class AesGcmTokenCipher(
 
 /** Behind an https issuer without configured keys: every use is refused, so no token is kept unprotected. */
 class UnavailableTokenCipher : TokenCipher {
+    override val activeKeyId: String = ""
+
     override fun seal(
         token: String,
         binding: String,
@@ -133,4 +147,6 @@ class UnavailableTokenCipher : TokenCipher {
     ): String = throw TokenKeyUnavailableException()
 
     override fun index(token: String): String = throw TokenKeyUnavailableException()
+
+    override fun indexes(token: String): List<String> = throw TokenKeyUnavailableException()
 }

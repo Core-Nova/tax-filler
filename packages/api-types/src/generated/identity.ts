@@ -1321,6 +1321,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{id}/clients/{taxpayerId}/approval-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval links of a managed client, newest first (AC07)
+         * @description Status per link (`open`, `used`, `revoked`, `locked`; `expired` true after its end), the binding and the times; never
+         *     the token or the address. `workspace.read` for any member of the solo workspace (viewers included). Flag as above.
+         */
+        get: operations["listApprovalLinks"];
+        put?: never;
+        /**
+         * Mail a managed client a one-time link to approve the prepared return (AC07)
+         * @description Flag `accountant.client_approval_link` (with `accountant.workspace_clients`; off: 404 `not_found`). Decided like the
+         *     AC06 invitation (`client.invite`: a member of the solo workspace `{id}` in person, `owner` or `preparer`; `viewer` 403
+         *     `permission_missing`; the accountant tier; an exchanged token, another workspace or a malformed id 404). The client
+         *     must be in custody: archived 409 `client_archived`, claimed 409 `client_claimed` (they approve with their own
+         *     account), without a contact address 409 `client_contact_missing`. The body is the preparation the link is bound to
+         *     (the BFF reads it from filing-service with the custodian token); filing-service checks it again at the decision.
+         *     Mails `client_approval_request` with `<web app>/approve/<token>` (256 random bits, stored as SHA-256, 7 days, single
+         *     use) to the contact address; an open link of the same case is revoked.
+         */
+        post: operations["sendApprovalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approval-links/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the approval link page shows before the code (AC07)
+         * @description Public (no token, exempt from CSRF); the link token from the page path, in the body. Changes nothing, so a mail
+         *     scanner opening the link spends nothing. Unknown or malformed token 404 `approval_link_not_found`; used, revoked,
+         *     locked or expired 410 `approval_link_gone`. Flag off: 404 `not_found`.
+         */
+        post: operations["openApprovalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approval-links/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail the 6-digit code to the link's address (AC07)
+         * @description Public, like `open`. Mails `approval_code` (10 minutes) to the managed client's contact address; at most one a minute
+         *     (429 `code_rate_limited` with `retryAfterSeconds`) and five per link (429 `code_limit_reached`). 404 and 410 as `open`.
+         */
+        post: operations["sendApprovalCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approval-links/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the code; the right one uses the link and returns the approval token (AC07)
+         * @description Public, like `open`. The code is compared in constant time; a wrong one 400 `code_invalid` (`attemptsLeft`), the
+         *     fifth wrong one locks the link (410). An expired or missing code 400 `code_expired`. The right one turns the link
+         *     `used` in one statement (`open` only), so of racing requests exactly one gets the token and the others 410; a replay
+         *     is 410 `approval_link_gone`. The approval token is a JWT for filing-service only: `aud` `taxfiller-approval-link`
+         *     (every service, identity included, refuses it as a bearer token), `sub` the managed taxpayer, `act.sub`
+         *     `link:<link id>`, `amr` `[link, otp]`, claim `apl` `{id, case, ver, prep, ws}`, 15 minutes. For the BFF only, which
+         *     keeps it in an HttpOnly cookie.
+         */
+        post: operations["verifyApprovalCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/taxpayers/me": {
         parameters: {
             query?: never;
@@ -2617,6 +2718,64 @@ export interface components {
              * @description The workspace owner's grant; null for an archived client
              */
             grantId: string | null;
+        };
+        ApprovalLinkCreate: {
+            /** Format: uuid */
+            caseId: string;
+            /** @description The case version the link is bound to */
+            caseVersion: number;
+            /**
+             * Format: uuid
+             * @description submission-service's preparation of that version
+             */
+            preparationId?: string | null;
+        };
+        ApprovalLink: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taxpayerId: string;
+            /** Format: uuid */
+            caseId: string;
+            caseVersion: number;
+            /** Format: uuid */
+            preparationId: string | null;
+            /** @enum {string} */
+            status: "open" | "used" | "revoked" | "locked";
+            expired: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            usedAt: string | null;
+        };
+        ApprovalLinks: {
+            items: components["schemas"]["ApprovalLink"][];
+        };
+        ApprovalLinkToken: {
+            /** @description The token from the link's path; never in a URL here */
+            token: string;
+        };
+        ApprovalLinkVerify: {
+            token: string;
+            code: string;
+        };
+        ApprovalLinkState: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description A code that still works was sent */
+            codeSent: boolean;
+        };
+        ApprovalCodeSent: {
+            /** Format: date-time */
+            codeExpiresAt: string;
+        };
+        ApprovalTokenAnswer: {
+            /** @description JWT, audience taxfiller-approval-link */
+            approvalToken: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         Workspaces: {
             items: components["schemas"]["Workspace"][];
@@ -5172,6 +5331,170 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ConflictProblem"];
                 };
             };
+        };
+    };
+    listApprovalLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalLinks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found`, `client_not_found` or `not_found` (flag off) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    sendApprovalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                taxpayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalLinkCreate"];
+            };
+        };
+        responses: {
+            /** @description Link sent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalLink"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `workspace_not_found`, `client_not_found` or `not_found` (flag off) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `client_archived`, `client_claimed` or `client_contact_missing` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    openApprovalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalLinkToken"];
+            };
+        };
+        responses: {
+            /** @description The link state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalLinkState"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+        };
+    };
+    sendApprovalCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalLinkToken"];
+            };
+        };
+        responses: {
+            /** @description Code sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalCodeSent"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    verifyApprovalCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalLinkVerify"];
+            };
+        };
+        responses: {
+            /** @description The approval token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalTokenAnswer"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
         };
     };
     getMyTaxpayer: {

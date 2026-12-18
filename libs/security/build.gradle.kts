@@ -5,6 +5,8 @@ plugins {
 
 dependencies {
     api(libs.nimbus.jose)
+    // Counts of the key rotation job (P07); never a value.
+    implementation(libs.slf4j.api)
     testFixturesApi(libs.nimbus.jose)
     // Reads the shared decision vectors (contracts/permissions/vectors.yaml); same version Spring Boot manages.
     testImplementation(libs.snakeyaml)

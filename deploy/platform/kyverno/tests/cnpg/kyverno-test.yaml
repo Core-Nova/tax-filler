@@ -1,0 +1,47 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cnpg
+policies:
+  - ../../policies/image-registries.yaml
+  - ../../policies/image-tags.yaml
+  - ../../policies/resources.yaml
+  - ../../policies/pod-security.yaml
+resources:
+  - resources.yaml
+results:
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-cnpg-instance],
+      result: pass,
+    }
+  - {
+      policy: tf-disallow-latest-tag-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-cnpg-instance],
+      result: pass,
+    }
+  - {
+      policy: tf-require-resources-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-cnpg-instance],
+      result: pass,
+    }
+  - {
+      policy: tf-pod-security-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [ok-cnpg-instance],
+      result: pass,
+    }
+  - {
+      policy: tf-restrict-image-registries-enforce,
+      isValidatingPolicy: true,
+      kind: Pod,
+      resources: [bad-cnpg-lookalike-image],
+      result: fail,
+    }

@@ -134,7 +134,7 @@ class JdbcRecordRepository(
             "client" to f.client,
             "rating" to f.rating,
             "dueBefore" to f.dueBefore?.toString(),
-            "ownerIndex" to filter.ownerIndex,
+            "ownerIndexes" to filter.ownerIndexes?.joinToString(","),
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
         )
@@ -146,7 +146,8 @@ class JdbcRecordRepository(
             "and (cast(:client as uuid) is null or t.client_id = cast(:client as uuid)) " +
             "and (cast(:rating as text) is null or t.data ->> 'rating' = cast(:rating as text)) " +
             "and (cast(:dueBefore as text) is null or t.data ->> 'nextReview' < cast(:dueBefore as text)) " +
-            "and (cast(:ownerIndex as text) is null or t.data -> 'ownerIndex' @> jsonb_build_array(cast(:ownerIndex as text))) " +
+            "and (cast(:ownerIndexes as text) is null or " +
+            "jsonb_exists_any(t.data -> 'ownerIndex', string_to_array(cast(:ownerIndexes as text), ','))) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
     }
 

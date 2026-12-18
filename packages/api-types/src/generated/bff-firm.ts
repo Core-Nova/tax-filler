@@ -488,6 +488,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/files/sort-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The files the template rules could not place, for a person to sort (AF12) */
+        get: operations["listFirmSortQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/files/{id}/sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A person gives a kind to a file in the sort queue, or corrects the rules (AF12) */
+        post: operations["sortFirmFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/timesheets/{memberId}/{week}": {
         parameters: {
             query?: never;
@@ -721,6 +755,29 @@ export interface paths {
         };
         /** Who reached the firm's records (partners) */
         get: operations["firmAccessLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the cover took of my tasks and inbox while I was away
+         * @description AF05, flag `firm.absence_cover` (off for the firm: `summary` is null). work-service's and conversation-service's
+         *     `GET /v1/hand-back` with the caller's token, joined: for the caller's latest absence that ended within 14 days,
+         *     the ids and counts of what the cover took. A service that does not answer is named in `partial` and counted as
+         *     nothing. Shown on the Today screen until the member dismisses it.
+         */
+        get: operations["firmHandBack"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1139,6 +1196,28 @@ export interface paths {
          * @description Into `threadId`, else the chat of the client group (`client`, or the one whose entity is `entityId`).
          */
         post: operations["portalSendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the contact the client deals with is away
+         * @description conversation-service's `GET /v1/away` (AF05, flag `firm.absence_cover`: off, `away` is false): `away` is true while
+         *     the lead of the client group is away today; `until` is the last day away and `coverId` who replies. Ids and a date
+         *     only; the portal shows "away until, a colleague replies" (a first name when it has one).
+         */
+        get: operations["portalAway"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1826,6 +1905,44 @@ export interface components {
             comment?: string;
             /** Format: date-time */
             changeableUntil?: string;
+        };
+        PortalAway: {
+            away: boolean;
+            /**
+             * Format: uuid
+             * @description The lead's account id
+             */
+            memberId?: string;
+            /**
+             * Format: uuid
+             * @description Who replies while the lead is away
+             */
+            coverId?: string;
+            /**
+             * Format: date
+             * @description The last day away
+             */
+            until?: string;
+        };
+        FirmHandBack: {
+            summary: components["schemas"]["FirmHandBackSummary"] | null;
+            /** @description The services that did not answer */
+            partial: ("work" | "conversation")[];
+        };
+        FirmHandBackSummary: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uuid */
+            coverId: string | null;
+            taskIds: string[];
+            tasksDone: number;
+            tasksOpen: number;
+            triageItemIds: string[];
+            threadIds: string[];
+            itemsDone: number;
+            itemsOpen: number;
         };
         PortalFeedbackPrompt: {
             pending: components["schemas"]["PortalFeedback"] | null;
@@ -3381,6 +3498,87 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listFirmSortQueue: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                year?: number;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of files to sort */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    sortFirmFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other";
+                    learn?: {
+                        text: string;
+                        weight?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The file with its kind */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     getTimesheet: {
         parameters: {
             query?: never;
@@ -3951,6 +4149,29 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmHandBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmHandBack"];
+                };
+            };
+            401: components["responses"]["Problem"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
@@ -4798,6 +5019,34 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalAway: {
+        parameters: {
+            query?: {
+                /** @description Client group (required when the contact has several) */
+                client?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAway"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

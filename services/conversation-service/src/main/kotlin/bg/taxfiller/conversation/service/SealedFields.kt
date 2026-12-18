@@ -77,7 +77,15 @@ class SealedFields(
     fun addressIndex(address: String): String = textIndex(address)
 
     /** The search index of a whole text (trimmed, lower case): a thread's subject is found by it, never stored in the clear. */
-    fun textIndex(text: String): String = cipher.index(text.trim().lowercase(Locale.ROOT))
+    fun textIndex(text: String): String = cipher.index(normalised(text))
+
+    /** [addressIndex] under every configured key: what a search matches while a key rotation is under way (P07). */
+    fun addressIndexes(address: String): List<String> = textIndexes(address)
+
+    /** [textIndex] under every configured key, the active one first. */
+    fun textIndexes(text: String): List<String> = cipher.indexes(normalised(text))
+
+    private fun normalised(text: String): String = text.trim().lowercase(Locale.ROOT)
 
     private fun binding(
         firmId: UUID,

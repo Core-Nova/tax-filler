@@ -1,4 +1,4 @@
-// Y12: Grafana dashboards of the monitoring stack, generated from one template so every service has the same
+// Y12 (logs: Y13): Grafana dashboards of the monitoring stack, generated from one template so every service has the same
 // shape: RED (rate, errors, duration), JVM and the container (memory, CPU, restarts).
 //   node scripts/monitoring-dashboards.mjs            write deploy/platform/monitoring/dashboards/*.json and its kustomization
 //   node scripts/monitoring-dashboards.mjs --check    exit 1 when a file differs from the generator or a dashboard is malformed
@@ -6,6 +6,8 @@
 // Kinds of service: spring (Kotlin, Micrometer http_server_requests_seconds and jvm_*), node (the BFF), static
 // (nginx and Kong: container panels only), python (document-service API: container panels), worker (scan workers:
 // container panels and the queue depth). Panels on metrics that a service does not export yet stay empty ("No data").
+// Every service dashboard ends with a log row (Loki data source, installed by scripts/vm-k8s-logging.sh): the panels show
+// "No data" until the log stack is installed. Logs are masked by the Alloy pipeline before they reach Loki.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,17 +35,23 @@ export function services(appsDir = APPS) {
 }
 
 const DS = { type: 'prometheus', uid: '${ds}' };
+const LOKI = { type: 'loki', uid: '${loki}' };
 
 let nextId = 1;
-const target = (expr, legend) => ({ datasource: DS, expr, legendFormat: legend ?? '', refId: 'A' });
+const target = (expr, legend, ds = DS) => ({
+  datasource: ds,
+  expr,
+  legendFormat: legend ?? '',
+  refId: 'A',
+});
 
 function panel(
   title,
   exprs,
-  { unit = 'short', x, y, w = 12, h = 7, type = 'timeseries', desc } = {},
+  { unit = 'short', x, y, w = 12, h = 7, type = 'timeseries', desc, ds = DS, options } = {},
 ) {
   const targets = exprs.map(([expr, legend], i) => ({
-    ...target(expr, legend),
+    ...target(expr, legend, ds),
     refId: String.fromCharCode(65 + i),
   }));
   return {
@@ -51,9 +59,10 @@ function panel(
     type,
     title,
     ...(desc ? { description: desc } : {}),
-    datasource: DS,
+    datasource: ds,
     gridPos: { x, y, w, h },
     fieldConfig: { defaults: { unit }, overrides: [] },
+    ...(options ? { options } : {}),
     targets,
   };
 }
@@ -211,6 +220,49 @@ function containerPanels(s, y) {
   ];
 }
 
+/** Log row of a service: lines per minute and the lines themselves (Loki, label namespace and pod of the Alloy pipeline). */
+function logPanels(s, y) {
+  const sel = `namespace=~"$namespace", pod=~"${s}-[a-z0-9]+-[a-z0-9]+"`;
+  return [
+    row('Logs (Loki: after scripts/vm-k8s-logging.sh; personal data is masked before storing)', y),
+    panel(
+      'Log lines per minute by pod',
+      [[`sum by (pod) (count_over_time({${sel}}[1m]))`, '{{pod}}']],
+      {
+        ds: LOKI,
+        x: 0,
+        y: y + 1,
+        w: 8,
+        h: 10,
+      },
+    ),
+    panel(
+      'Warnings and errors (lines per minute)',
+      [
+        [
+          `sum by (pod) (count_over_time({${sel}} |~ \`(?i)\\b(warn|warning|error|fatal|exception)\\b\` [1m]))`,
+          '{{pod}}',
+        ],
+      ],
+      { ds: LOKI, x: 8, y: y + 1, w: 16, h: 10 },
+    ),
+    panel('Recent log lines', [[`{${sel}}`, '']], {
+      ds: LOKI,
+      type: 'logs',
+      x: 0,
+      y: y + 11,
+      w: 24,
+      h: 12,
+      options: {
+        showTime: true,
+        wrapLogMessage: true,
+        sortOrder: 'Descending',
+        enableLogDetails: true,
+      },
+    }),
+  ];
+}
+
 const NO_METRICS = {
   node: 'The BFF has no Prometheus endpoint yet: only the container panels show data (README, "Services without metrics").',
   python:
@@ -229,17 +281,22 @@ function workerPanels(y) {
   ];
 }
 
+const dsVariables = () => [
+  {
+    name: 'ds',
+    label: 'Data source',
+    type: 'datasource',
+    query: 'prometheus',
+    current: {},
+    hide: 0,
+  },
+  { name: 'loki', label: 'Logs', type: 'datasource', query: 'loki', current: {}, hide: 0 },
+];
+
 function templating(name) {
   return {
     list: [
-      {
-        name: 'ds',
-        label: 'Data source',
-        type: 'datasource',
-        query: 'prometheus',
-        current: {},
-        hide: 0,
-      },
+      ...dsVariables(),
       {
         name: 'namespace',
         label: 'Environment (namespace)',
@@ -280,7 +337,7 @@ export function dashboard({ name, kind }) {
     if (NO_METRICS[kind]) parts.push([(y) => [note(NO_METRICS[kind], y)], 3]);
     if (kind === 'worker') parts.push([workerPanels, 9]);
   }
-  parts.push([(y) => containerPanels(name, y), 15]);
+  parts.push([(y) => containerPanels(name, y), 15], [(y) => logPanels(name, y), 24]);
   const panels = stackPanels(parts);
   return {
     uid: `tf-${name}`.slice(0, 40),
@@ -396,8 +453,30 @@ export function overview() {
       ],
       { x: 12, y: 33 },
     ),
+    ...logOverviewPanels(40),
   ];
   return overviewDashboard(panels);
+}
+
+/** Log stack on the overview: the PII counters of the Alloy pipeline (should be empty) and the log volume. */
+function logOverviewPanels(y) {
+  return [
+    panel(
+      'Log lines masked as personal data (24 h, should be empty)',
+      [
+        [
+          'sum by (namespace, app) (increase({__name__=~"loki_process_custom_pii_masked_.+_total"}[24h])) > 0',
+          '{{namespace}} {{app}}',
+        ],
+      ],
+      { x: 0, y },
+    ),
+    panel(
+      'Log lines per second by namespace',
+      [['sum by (namespace) (rate({namespace=~"taxfiller.*"}[5m]))', '{{namespace}}']],
+      { ds: LOKI, x: 12, y },
+    ),
+  ];
 }
 
 /** The overview dashboard around its panels. */
@@ -412,18 +491,7 @@ function overviewDashboard(panels) {
     editable: false,
     refresh: '30s',
     time: { from: 'now-6h', to: 'now' },
-    templating: {
-      list: [
-        {
-          name: 'ds',
-          label: 'Data source',
-          type: 'datasource',
-          query: 'prometheus',
-          current: {},
-          hide: 0,
-        },
-      ],
-    },
+    templating: { list: dsVariables() },
     panels,
   };
 }

@@ -21,6 +21,9 @@ enum class ParamKind {
 
     /** Counts per kind of notice (AF20 digest): lines of `<count><TAB><label>`; no name, amount or text of a message. */
     COUNTS,
+
+    /** A one-time code of 6 to 8 digits (AC07: the approval link's second step); nothing else passes. */
+    CODE,
     ;
 
     companion object {

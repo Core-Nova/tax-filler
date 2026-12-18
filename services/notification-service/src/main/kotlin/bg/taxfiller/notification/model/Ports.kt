@@ -52,6 +52,9 @@ interface NoticeMetrics {
  * [binding] ties a sealed value to its row (the device id), so a value copied to another row fails to open.
  */
 interface TokenCipher {
+    /** The key id new tokens are sealed with (the re-seal job moves every other id to it, P07); empty when none may be used. */
+    val activeKeyId: String
+
     fun seal(
         token: String,
         binding: String,
@@ -62,7 +65,11 @@ interface TokenCipher {
         binding: String,
     ): String
 
+    /** The lookup index of [token] under the active key (HMAC), unique per device. */
     fun index(token: String): String
+
+    /** [index] under every configured key, the active one first: a device registered before a rotation is still found (P07). */
+    fun indexes(token: String): List<String>
 }
 
 /** A sealed token and the id of the key that sealed it. */

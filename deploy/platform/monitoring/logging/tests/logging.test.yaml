@@ -1,0 +1,68 @@
+# promtool test rules for logging/rules.yaml: run by scripts/vm-logging-check.sh against the PrometheusRule extracted from it.
+rule_files:
+  - taxfiller-log-alerts.yaml
+evaluation_interval: 1m
+tests:
+  # a service starts to log personal data: the counter appears at 1 and stays there (no increase can be computed from a
+  # series that starts at 1, the second branch of the expression catches it); the alert keeps firing afterwards
+  - interval: 1m
+    input_series:
+      - series: 'loki_process_custom_pii_masked_email_total{namespace="taxfiller-prod",app="bff",container="bff"}'
+        values: '_ _ _ 1 1 1 1 1 1 1'
+      - series: 'loki_process_custom_pii_masked_egn_total{namespace="taxfiller-dev",app="filing-service",container="filing-service"}'
+        values: '0 0 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TaxfillerPersonalDataInLogs
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: TaxfillerPersonalDataInLogs
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: taxfiller-prod, app: bff, container: bff }
+            exp_annotations:
+              summary: 'bff (bff) in taxfiller-prod logged text that looks like personal data'
+              description: 'The log pipeline masked it before storing, so Loki holds no copy; the service still wrote it to its console. Find the log statement and remove it (a service must not log personal data).'
+              runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'
+  # a counter that was already there and grows
+  - interval: 1m
+    input_series:
+      - series: 'loki_process_custom_pii_masked_iban_total{namespace="taxfiller",app="billing-service",container="billing-service"}'
+        values: '3 3 3 3 3 4 4 4'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: TaxfillerPersonalDataInLogs
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: critical,
+                namespace: taxfiller,
+                app: billing-service,
+                container: billing-service,
+              }
+            exp_annotations:
+              summary: 'billing-service (billing-service) in taxfiller logged text that looks like personal data'
+              description: 'The log pipeline masked it before storing, so Loki holds no copy; the service still wrote it to its console. Find the log statement and remove it (a service must not log personal data).'
+              runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'
+  # no counters, no alert
+  - interval: 1m
+    input_series:
+      - series: 'up{job="alloy"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TaxfillerPersonalDataInLogs
+        exp_alerts: []
+  # Alloy is missing a pod for 10 minutes
+  - interval: 1m
+    input_series:
+      - series: 'kube_daemonset_status_number_unavailable{namespace="monitoring",daemonset="alloy"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: TaxfillerLogPipelineDown
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: monitoring, daemonset: alloy }
+            exp_annotations:
+              summary: 'Log collection is down: Alloy or Loki has no ready pod'
+              description: 'Logs of the application pods are not reaching Loki; kubectl logs still works.'
+              runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'

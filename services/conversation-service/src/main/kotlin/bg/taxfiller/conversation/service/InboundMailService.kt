@@ -46,6 +46,7 @@ data class InboundEffects(
     val events: ConversationEventRecorder,
     val sealed: SealedFields,
     val json: ObjectMapper,
+    val cover: CoverHooks,
 )
 
 /** A record the system makes from inbound mail: its type, client group, `data` and the personal fields to seal. */
@@ -127,6 +128,7 @@ class InboundMailService(
         received(system, mailbox, mail.receivedAt, now)
         effects.events.messageReceived(null, MessageFacts(firmId, message.id, thread.id, thread.clientId, EMAIL))
         effects.events.triageItemCreated(null, firmId, item.id, EMAIL)
+        effects.cover.mailReceived(MailArrival(mailbox, thread, item, mail))
     }
 
     /** The thread of the message [InboundMessage.inReplyTo] answers (one more message, one more unread), else a new one. */

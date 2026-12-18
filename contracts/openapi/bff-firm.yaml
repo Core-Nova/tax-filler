@@ -930,6 +930,73 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/sort-queue:
+    get:
+      tags: [firm-records]
+      operationId: listFirmSortQueue
+      summary: 'The files the template rules could not place, for a person to sort (AF12)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`client.read`) and answers 404 while the flag `firm.document_sorting` is off for the firm. Files in status `to_sort`, newest first; each carries the rules'' best guess in `data.sorting`.'
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: false, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: One page of files to sort
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/sort:
+    post:
+      tags: [firm-records]
+      operationId: sortFirmFile
+      summary: 'A person gives a kind to a file in the sort queue, or corrects the rules (AF12)'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`). The file is `to_sort`, or `received` with its kind given by the rules; anything else is 409 `transition_not_allowed`. The decision is kept as a labelled example (ids and codes); `learn` also teaches the firm a keyword for the kind (422 `keyword_not_allowed` for a phrase with a long number).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [sales_invoices, purchase_invoices, bank_statements, payroll, contracts, nra_letters, filings, other] }
+                learn:
+                  type: object
+                  additionalProperties: false
+                  required: [text]
+                  properties:
+                    text: { type: string, minLength: 3, maxLength: 60 }
+                    weight: { type: number, exclusiveMinimum: 0, maximum: 5 }
+      responses:
+        '200':
+          description: The file with its kind
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/timesheets/{memberId}/{week}:
     get:
       tags: [firm-records]
@@ -1323,6 +1390,27 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/hand-back:
+    get:
+      tags: [firm-records]
+      operationId: firmHandBack
+      summary: 'What the cover took of my tasks and inbox while I was away'
+      description: |
+        AF05, flag `firm.absence_cover` (off for the firm: `summary` is null). work-service's and conversation-service's
+        `GET /v1/hand-back` with the caller's token, joined: for the caller's latest absence that ended within 14 days,
+        the ids and counts of what the cover took. A service that does not answer is named in `partial` and counted as
+        nothing. Shown on the Today screen until the member dismisses it.
+      x-permission: firm.read
+      x-permission-note: 'each service decides and answers only for the caller (`job.read`, `mail.read`)'
+      responses:
+        '200':
+          description: The summary, or null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmHandBack' }
+        '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/penalties:
@@ -1904,6 +1992,29 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/away:
+    get:
+      tags: [portal]
+      operationId: portalAway
+      summary: 'Whether the contact the client deals with is away'
+      description: |
+        conversation-service's `GET /v1/away` (AF05, flag `firm.absence_cover`: off, `away` is false): `away` is true while
+        the lead of the client group is away today; `until` is the last day away and `coverId` who replies. Ids and a date
+        only; the portal shows "away until, a colleague replies" (a first name when it has one).
+      x-permission: portal.read
+      parameters:
+        - { name: client, in: query, required: false, description: 'Client group (required when the contact has several)', schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The notice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAway' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/feedback/prompt:
     get:
@@ -2792,6 +2903,37 @@ components:
         score: { type: integer, minimum: 1, maximum: 5 }
         comment: { type: string, maxLength: 500 }
         changeableUntil: { type: string, format: date-time }
+    PortalAway:
+      type: object
+      required: [away]
+      properties:
+        away: { type: boolean }
+        memberId: { type: string, format: uuid, description: The lead's account id }
+        coverId: { type: string, format: uuid, description: Who replies while the lead is away }
+        until: { type: string, format: date, description: The last day away }
+    FirmHandBack:
+      type: object
+      required: [summary, partial]
+      properties:
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/FirmHandBackSummary'
+            - { type: 'null' }
+        partial: { type: array, items: { type: string, enum: [work, conversation] }, description: The services that did not answer }
+    FirmHandBackSummary:
+      type: object
+      required: [from, to, coverId, taskIds, tasksDone, tasksOpen, triageItemIds, threadIds, itemsDone, itemsOpen]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        coverId: { type: [string, 'null'], format: uuid }
+        taskIds: { type: array, items: { type: string, format: uuid } }
+        tasksDone: { type: integer, minimum: 0 }
+        tasksOpen: { type: integer, minimum: 0 }
+        triageItemIds: { type: array, items: { type: string, format: uuid } }
+        threadIds: { type: array, items: { type: string, format: uuid } }
+        itemsDone: { type: integer, minimum: 0 }
+        itemsOpen: { type: integer, minimum: 0 }
     PortalFeedbackPrompt:
       type: object
       required: [pending, recent]

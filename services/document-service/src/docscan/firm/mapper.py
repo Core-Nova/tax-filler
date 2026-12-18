@@ -43,13 +43,32 @@ EDITABLE = {
 }
 
 
-def file_data(row: dict[str, Any]) -> dict[str, Any]:
+def sorting_of(row: dict[str, Any]) -> dict[str, Any] | None:
+    """What the sorting rules found (AF12): the guess, its confidence, why a person is needed and
+    the few fields filing needs; None for a file nothing was run on."""
+    if row.get("sort_by") is None and row.get("sort_reason") is None:
+        return None
+    sorting: dict[str, Any] = {
+        "decidedBy": row.get("sort_by"),
+        "docType": row.get("sort_doc_type"),
+        "confidence": row.get("sort_confidence"),
+        "reason": row.get("sort_reason"),
+        "rulesVersion": row.get("sort_rules_version"),
+        "fields": row.get("sort_fields") or {},
+    }
+    return {k: v for k, v in sorting.items() if v is not None}
+
+
+def file_data(row: dict[str, Any], with_sorting: bool = True) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for column, name in DATA_COLUMNS:
         value = row.get(column)
         if value is not None:
             data[name] = str(value) if column.endswith("_id") and column != "uploaded_by" else value
     data["folder"] = f"{row['year']}/{row['kind'] or 'to_sort'}"
+    sorting = sorting_of(row) if with_sorting else None
+    if sorting is not None:
+        data["sorting"] = sorting
     if row.get("deleted_at") is not None:
         data["deletedAt"] = iso(row["deleted_at"])
     return data
@@ -74,14 +93,14 @@ def actions_of(row: dict[str, Any], may_write: bool) -> list[dict[str, Any]]:
     return actions
 
 
-def to_envelope(row: dict[str, Any], may_write: bool) -> dict[str, Any]:
+def to_envelope(row: dict[str, Any], may_write: bool, with_sorting: bool = True) -> dict[str, Any]:
     path = f"{PATH}/{row['id']}"
     return Envelope(
         id=str(row["id"]),
         type=RECORD_TYPE,
         version=row["version"],
         firm_id=str(row["firm_id"]),
-        data=file_data(row),
+        data=file_data(row, with_sorting),
         status=FILES.status(row["status"]),
         actions=actions_of(row, may_write),
         lock=lock_of(row),

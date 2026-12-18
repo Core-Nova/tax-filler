@@ -1,0 +1,35 @@
+# Y09: where the WAL archive and the base backups of cluster pg go: bucket pg-backups of the SeaweedFS in this namespace
+# (S3 API, http://seaweedfs:8333, path-style addressing). Credentials: Secret pg-backup-s3 (outside git; made from
+# data-credentials by scripts/vm-k8s-cnpg.sh). Backups sit on the same VM disk as the database: they protect from a
+# damaged database, not from losing the disk (runbook section 7 says what to copy off the machine).
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: pg-backups
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '1' }
+spec:
+  # recovery window: the newest backup older than 30 days and every WAL since it are kept, older ones are deleted after
+  # the next backup completes
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://pg-backups/
+    endpointURL: http://seaweedfs:8333
+    s3Credentials:
+      accessKeyId: { name: pg-backup-s3, key: ACCESS_KEY_ID }
+      secretAccessKey: { name: pg-backup-s3, key: ACCESS_SECRET_KEY }
+    wal:
+      compression: gzip
+      maxParallel: 2
+    data:
+      compression: gzip
+      jobs: 2
+  instanceSidecarConfiguration:
+    retentionPolicyIntervalSeconds: 1800
+    env:
+      # SeaweedFS is not AWS: send checksums only where the S3 API requires them (boto3 1.36+ default breaks other servers)
+      - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
+      - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+      limits: { memory: 256Mi }

@@ -1,0 +1,196 @@
+"""The template rules of firm document sorting (AF12): a declarative, versioned YAML file per
+country
+(``rules/<CC>/v<N>.yaml``) loaded into immutable rule objects.
+
+Phrases and patterns are folded like the text they run on (lower case, then the adapter's lookalike
+folding), so a rule is written once in Cyrillic and also matches OCR output that mixes in Latin
+lookalikes. Loading refuses a rule file that breaks the schema, so a bad edit fails a test, not a
+scan.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+RULES_DIR = Path(__file__).resolve().parent / "rules"
+FIELD_TYPES = frozenset({"text", "date", "amount", "eik", "iban", "month_year", "date_range"})
+# What the sorting keeps of a document: only what filing needs (and the checksums say were read
+# right).
+ALLOWED_FIELDS = frozenset(
+    {"number", "date", "issuer_eik", "recipient_eik", "amount", "period", "period_from",
+     "period_to", "iban", "opening_balance", "closing_balance", "bank"}
+)  # fmt: skip
+_MACRO = re.compile(r"\{([a-z_]+)\}")
+_FLAGS = re.MULTILINE
+
+
+class RulesError(ValueError):
+    """The rule file is not valid."""
+
+
+@dataclass(frozen=True)
+class Keyword:
+    pattern: re.Pattern[str]
+    weight: float
+    top_only: bool
+
+
+@dataclass(frozen=True)
+class FieldRule:
+    name: str
+    type: str
+    patterns: tuple[re.Pattern[str], ...]
+    evidence: float = 0.0
+    names: tuple[str, ...] = ()  # date_range: the two fields it fills
+
+
+@dataclass(frozen=True)
+class Layout:
+    id: str
+    cues: re.Pattern[str]
+
+
+@dataclass(frozen=True)
+class DocTypeRule:
+    doc_type: str
+    kinds: tuple[str, ...]
+    target: float
+    keywords: tuple[Keyword, ...]
+    negatives: tuple[Keyword, ...]
+    fields: tuple[FieldRule, ...]
+    layouts: tuple[Layout, ...] = ()
+    layout_weight: float = 0.0
+
+
+@dataclass(frozen=True)
+class RuleSet:
+    country: str
+    version: int
+    threshold: float
+    margin: float
+    min_words: int
+    top_lines: int
+    firm_keyword_weight: float
+    firm_target: float
+    months: Mapping[str, int]
+    doc_types: tuple[DocTypeRule, ...]
+
+    @property
+    def label(self) -> str:
+        """Stored with every result: the country and the version of the rules that decided."""
+        return f"{self.country}-{self.version}"
+
+
+def phrase_pattern(phrases: list[str], fold: Callable[[str], str], exact: bool) -> re.Pattern[str]:
+    """One pattern for several phrases: words joined by any whitespace, a word boundary on the left
+    (so a phrase also matches its inflections) and on the right when ``exact``."""
+    alternatives = []
+    for phrase in phrases:
+        words = fold(phrase.lower()).split()
+        if not words:
+            raise RulesError("an empty phrase")
+        alternatives.append(r"\s+".join(re.escape(w) for w in words))
+    tail = r"(?!\w)" if exact else ""
+    return re.compile(r"(?<!\w)(?:" + "|".join(alternatives) + ")" + tail)
+
+
+def _keywords(raw: Any, fold: Callable[[str], str]) -> tuple[Keyword, ...]:
+    out = []
+    for item in raw or []:
+        phrases = item.get("any")
+        if not isinstance(phrases, list) or not phrases:
+            raise RulesError(f"a keyword needs 'any': {item!r}")
+        weight = float(item["weight"])
+        if weight <= 0:
+            raise RulesError("a keyword weight is positive")
+        pattern = phrase_pattern(phrases, fold, bool(item.get("exact")))
+        out.append(Keyword(pattern, weight, item.get("zone", "any") == "top"))
+    return tuple(out)
+
+
+def _macro(macros: Mapping[str, str], match: re.Match[str]) -> str:
+    return macros.get(match.group(1), match.group(0))
+
+
+def _expand(pattern: str, macros: Mapping[str, str]) -> str:
+    return _MACRO.sub(partial(_macro, macros), pattern)
+
+
+def _field(raw: dict[str, Any], macros: Mapping[str, str], fold: Callable[[str], str]) -> FieldRule:
+    ftype = raw.get("type")
+    if ftype not in FIELD_TYPES:
+        raise RulesError(f"unknown field type {ftype!r}")
+    names = tuple(raw.get("names") or ())
+    produced = names if ftype == "date_range" else (raw["name"],)
+    for name in produced:
+        if name not in ALLOWED_FIELDS:
+            raise RulesError(f"field {name!r} is not one filing needs")
+    try:
+        patterns = tuple(re.compile(fold(_expand(p, macros)), _FLAGS) for p in raw["patterns"])
+    except re.error as exc:
+        raise RulesError(f"field {raw['name']}: {exc}") from exc
+    return FieldRule(raw["name"], ftype, patterns, float(raw.get("evidence", 0)), names)
+
+
+def _doc_type(
+    key: str, raw: dict[str, Any], macros: Mapping[str, str], fold: Callable[[str], str]
+) -> DocTypeRule:
+    layouts = tuple(
+        Layout(item["id"], phrase_pattern(item["cues"], fold, False))
+        for item in raw.get("layouts", [])
+    )
+    return DocTypeRule(
+        doc_type=key,
+        kinds=tuple(raw["kinds"]),
+        target=float(raw["target"]),
+        keywords=_keywords(raw.get("keywords"), fold),
+        negatives=_keywords(raw.get("negatives"), fold),
+        fields=tuple(_field(f, macros, fold) for f in raw.get("fields", [])),
+        layouts=layouts,
+        layout_weight=float(raw.get("layout_weight", 0)),
+    )
+
+
+def parse_rules(text: str, fold: Callable[[str], str], kinds: frozenset[str]) -> RuleSet:
+    """The rule set of a YAML document; ``kinds`` are the folder kinds a firm file may have."""
+    raw = yaml.safe_load(text)
+    if not isinstance(raw, dict) or not isinstance(raw.get("doc_types"), dict):
+        raise RulesError("a rule file has a doc_types mapping")
+    macros = {k: str(v) for k, v in (raw.get("macros") or {}).items()}
+    doc_types = tuple(_doc_type(k, v, macros, fold) for k, v in sorted(raw["doc_types"].items()))
+    for rule in doc_types:
+        unknown = set(rule.kinds) - kinds
+        if unknown:
+            raise RulesError(f"{rule.doc_type}: unknown kinds {sorted(unknown)}")
+        if rule.target <= 0:
+            raise RulesError(f"{rule.doc_type}: target is positive")
+    return RuleSet(
+        country=str(raw["country"]).upper(),
+        version=int(raw["version"]),
+        threshold=float(raw["threshold"]),
+        margin=float(raw["margin"]),
+        min_words=int(raw["min_words"]),
+        top_lines=int(raw["top_lines"]),
+        firm_keyword_weight=float(raw["firm_keyword_weight"]),
+        firm_target=float(raw["firm_target"]),
+        months={fold(k.lower()): int(v) for k, v in (raw.get("months") or {}).items()},
+        doc_types=doc_types,
+    )
+
+
+def rules_path(country: str, version: int | None = None) -> Path:
+    """``rules/<CC>/v<N>.yaml``; the highest version when ``version`` is None."""
+    folder = RULES_DIR / country.upper()
+    if version is not None:
+        return folder / f"v{version}.yaml"
+    found = sorted(folder.glob("v*.yaml"), key=lambda p: int(p.stem[1:]))
+    if not found:
+        raise RulesError(f"no sorting rules for country {country!r}")
+    return found[-1]

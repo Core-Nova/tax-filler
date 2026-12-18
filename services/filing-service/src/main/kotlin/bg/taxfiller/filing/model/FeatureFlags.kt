@@ -22,5 +22,11 @@ interface FeatureFlags {
          * it. Switch it on only after every pod runs a release that reads `dek:1` values.
          */
         const val TAXPAYER_KEYS = "privacy.taxpayer_keys"
+
+        /**
+         * AC07: a managed client decides on the prepared return through a one-time link (`/v1/approval-link/...`, with the
+         * approval token identity-service issues after the link and the mailed code). Off (default): those routes are 404.
+         */
+        const val CLIENT_APPROVAL_LINK = "accountant.client_approval_link"
     }
 }

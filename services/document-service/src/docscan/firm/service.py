@@ -32,6 +32,8 @@ from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
 from .mapper import EDITABLE, file_data, lock_of, to_envelope
 from .model import BOOKED, FILES, RECEIVED, REJECTED, TO_SORT, UPLOADING, Activity, FileQuery
 from .repository import FileRepository
+from .sort_model import Arrival
+from .sorting import SortingService
 from .upload import creation_problem, inspect
 
 log = logging.getLogger("docscan.firm.files")
@@ -70,6 +72,7 @@ class FileService:
             bus,
         )
         self.uploads = UploadInspector(settings, storage)  # the malware gate is wired in app
+        self.sorting: SortingService | None = None  # AF12, flag firm.document_sorting (config)
 
     # ---------------------------------------------------------------- reading
     def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
@@ -87,7 +90,10 @@ class FileService:
         return row
 
     def view(self, principal: Principal, row: dict[str, Any]) -> dict[str, Any]:
-        return to_envelope(row, self.access.may(principal, WRITE, _target(row)))
+        # what the sorting rules found is for the firm's members, not for portal contacts
+        return to_envelope(
+            row, self.access.may(principal, WRITE, _target(row)), not is_contact(principal)
+        )
 
     def get(self, principal: Principal, file_id: str) -> dict[str, Any]:
         return self.view(principal, self._visible(principal, file_id, READ))
@@ -216,11 +222,23 @@ class FileService:
             raise ProblemError(problem.status, problem.code, problem.message)
         await self._publish_received(principal, row)
         status = RECEIVED if row["kind"] else TO_SORT
-        changes = {"status": status, "page_count": pages}
-        line = Activity(principal.audit_actor, "transition", UPLOADING, status)
-        done = await to_thread.run_sync(self._save, row, changes, [line])
+        changes: dict[str, Any] = {"status": status, "page_count": pages}
+        lines = [Activity(principal.audit_actor, "transition", UPLOADING, status)]
+        arrival = await self._sort_on_arrival(row)
+        if arrival is not None:
+            changes.update(arrival.changes)
+            lines += arrival.lines
+        done = await to_thread.run_sync(self._save, row, changes, lines)
         await self._announce(principal, done)
+        if self.sorting is not None:
+            await self.sorting.announce(arrival, principal.audit_actor)
         return await to_thread.run_sync(self.view, principal, done)
+
+    async def _sort_on_arrival(self, row: dict[str, Any]) -> Arrival | None:
+        """AF12: a file that came without a kind is sorted by the template rules (None: off)."""
+        if self.sorting is None or row["kind"]:
+            return None
+        return await to_thread.run_sync(self.sorting.arrival, row)
 
     def _reject(self, principal: Principal, row: dict[str, Any], reason: str) -> None:
         line = Activity(principal.audit_actor, "transition", UPLOADING, REJECTED)

@@ -30,6 +30,7 @@ data class IdentityProperties(
     val breakGlass: BreakGlass = BreakGlass(),
     val firms: Firms = Firms(),
     val managedClients: ManagedClients = ManagedClients(),
+    val approvalLinks: ApprovalLinks = ApprovalLinks(),
     val google: Google = Google(),
     val flags: Flags = Flags(),
     val consents: Consents = Consents(),
@@ -71,9 +72,15 @@ data class IdentityProperties(
         val redirectUris: List<String> = emptyList(),
     )
 
-    /** Second factor settings. [encryptionKey] protects TOTP secrets at rest; the default is for development only. */
+    /**
+     * Second factor settings. [encryptionKey] protects TOTP secrets at rest; the default is for development only. P07:
+     * [keys] (`IDENTITY_MFA_KEYS`, `kid:base64key,...`, 32 bytes each) with [activeKey] seal new values with a key id,
+     * so the key can be rotated; the passphrase then only opens values written before (until the re-seal job moved them).
+     */
     data class Mfa(
         val encryptionKey: String = "dev-mfa-encryption-key",
+        val keys: String = "",
+        val activeKey: String = "",
         val issuerLabel: String = "TaxFiller",
         val maxFailedAttempts: Int = 5,
         val lockMinutes: Long = 5,
@@ -84,10 +91,13 @@ data class IdentityProperties(
      * the default is public and refused behind https. Timings: a key signs for [rotationPeriod], its successor is published
      * [activationDelay] before it signs, and the replaced key stays published for [retireAfter] (must exceed the access token
      * lifetime, and the 30 minutes an id token lives). [checkInterval] is how often every replica looks at the table, [cacheTtl] how long it
-     * trusts what it read.
+     * trusts what it read. P07: [keks] (`IDENTITY_SIGNING_KEKS`, `kid:base64key,...`) with [activeKek] wrap new keys
+     * with a KEK id, so the KEK can be rotated; [kek] then only opens keys wrapped before (until the re-seal job re-wrapped them).
      */
     data class Signing(
         val kek: String = DEV_SIGNING_KEK,
+        val keks: String = "",
+        val activeKek: String = "",
         val rotationPeriod: java.time.Duration = java.time.Duration.ofDays(30),
         val activationDelay: java.time.Duration = java.time.Duration.ofHours(1),
         val retireAfter: java.time.Duration = java.time.Duration.ofHours(2),
@@ -153,6 +163,23 @@ data class IdentityProperties(
         val claimDays: Long = 7,
         val claimPath: String = "/claim",
         val grantPastYears: Int = 5,
+    )
+
+    /**
+     * Client approval by one-time link (AC07): a link works for [days] and points to [path]`/<token>` on `publicBaseUrl`;
+     * the code mailed when it opens works for [codeMinutes], at most one every [codeInterval] and [maxCodes] per link;
+     * [maxFailures] wrong codes lock the link. The approval token is for [audience] only (filing-service), lives
+     * [tokenMinutes] and is never accepted by another service (their audience is `audience`).
+     */
+    data class ApprovalLinks(
+        val days: Long = 7,
+        val path: String = "/approve",
+        val codeMinutes: Long = 10,
+        val codeInterval: java.time.Duration = java.time.Duration.ofSeconds(60),
+        val maxCodes: Int = 5,
+        val maxFailures: Int = 5,
+        val tokenMinutes: Long = 15,
+        val audience: String = "taxfiller-approval-link",
     )
 
     /**

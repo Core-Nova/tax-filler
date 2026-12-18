@@ -1,0 +1,12 @@
+# Y09: values of the cloudnative-pg chart (pinned in scripts/vm-k8s-cnpg.sh). The operator watches every namespace, but
+# only the Clusters in taxfiller-prod-data exist today.
+replicaCount: 1
+priorityClassName: taxfiller-platform
+crds:
+  create: true
+resources:
+  requests: { cpu: 50m, memory: 96Mi }
+  limits: { memory: 256Mi }
+monitoring:
+  # our PodMonitors (deploy/platform/cnpg/monitoring) cover the operator and the instances
+  podMonitorEnabled: false

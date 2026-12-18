@@ -22,11 +22,12 @@ class ThreadService(
             ThreadKind,
             caller,
             query.copy(
-                q =
+                q = null,
+                indexes =
                     query.q
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() }
-                        ?.let(sealed::textIndex),
+                        ?.let(sealed::textIndexes),
             ),
         )
 }

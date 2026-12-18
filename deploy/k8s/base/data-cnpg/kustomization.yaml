@@ -1,0 +1,12 @@
+# Y09: CloudNativePG cluster `pg` for one environment's data namespace. Listed by the overlays that have `cnpg` in the
+# table of scripts/k8s-gen-overlays.mjs (prod); not part of ../data, so local-vm, dev and staging are unchanged.
+# Needs the operator and the Barman Cloud plugin (CRDs) installed first: scripts/vm-k8s-cnpg.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster.yaml
+  - databases.yaml
+  - objectstore.yaml
+  - backup.yaml
+  - bucket-job.yaml
+  - networkpolicy.yaml

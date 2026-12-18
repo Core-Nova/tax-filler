@@ -389,6 +389,32 @@ The note (at most 200 characters) is sealed with `FieldCipher` (associated data 
   cancelling and receiving write none. notification-service turns it into the client's e-mail (flag
   `email.accountant_network`). Test: `DocumentRequestTest`.
 
+## Client approval by link (AC07)
+
+A managed client approves (or declines) the prepared return without an account, with identity's approval token from the
+link and the e-mailed code. Flag `accountant.client_approval_link`, targeted on the taxpayer (off: 404 `not_found`). Code:
+`controller/ApprovalLinkController` (`GET /v1/approval-link/case`, `POST /v1/approval-link/decision`),
+`service/ApprovalLinkCaseService`, `repository/LinkDecisionRepository` (table `link_decision`, V27),
+`config/ApprovalLinkConfig` (`NimbusApprovalLinkTokens`), `mapper/ApprovalLinkMapper`. Tests: `ApprovalLinkCaseTest`,
+`ApprovalLinkCaseOffTest`.
+
+- **Token**: in header `X-Approval-Token`, never `Authorization` (the shared bearer filter would refuse it, and the paths
+  are public to that filter). Verified here: RS256 against identity's JWKS, issuer, audience
+  `taxfiller.filing.approval-links.audience` (`taxfiller-approval-link`), required `sub`, `exp`, `iat`, `act`, `apl`, and
+  `act.sub` = `link:<apl.id>`. Missing or invalid: 401.
+- **Binding**, checked on every call against the case row (locked for the decision): the token's `apl.case` (never a URL
+  value), same taxpayer and workspace (else 404 `case_not_found`), status `awaiting_client_approval` and version equal to
+  `apl.ver`. Any data write bumps the version and voids the approval, so a link to a changed return is 410
+  `approval_link_revoked`.
+- **Single decision**: the `link_decision` row (primary key the link id) is inserted under the case lock; a second
+  decision or a replay is 410 `approval_link_used`. `approve` is the taxpayer's approval (`approvedBy` the taxpayer,
+  `case.approved` as for an in-person approval) and the return goes on to submission as any approved one. `decline` needs
+  a reason (1 to 500 characters; stored only as the sealed status note) and moves the case to `in_progress`.
+- **Audit**: each read and decision records an allow with the taxpayer as subject, actor `link:<id>`, relationship owner
+  and bundle `approval_link`; when the record is lost or audit is unavailable the call is refused (503).
+- The page shows the year, currency, headline result and the main form's rows of the stored result; no name, identifier
+  or answer. The PDF is not shown yet: submission-service would have to accept the approval audience.
+
 ## Rules
 
 - Authorize on the token's `sub` = `taxpayer_id`; record `act` as `answered_by`.

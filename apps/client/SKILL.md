@@ -59,6 +59,20 @@ in `JobReviewSection`: preview, make tasks / steps / request, or a draft e-mail)
 (`firm.tplib.*`). The older conversation `TemplatesScreen` (`/firm/templates`) stays. Sending a draft e-mail is not
 reachable from the client yet. Tests: `templateLibraryModels.test.ts`, `templateLibraryScreens.test.tsx`.
 
+## Absence cover (AF05)
+
+Both parts show only what the BFF answers (flag `firm.absence_cover` is read by the services). **Today**: `HandBackCard`
+(`features/firm/components`) above the blocks, from `GET /api/firm/v1/hand-back` through TanStack Query
+(`hooks/useHandBack.ts`, `queryKeys.firmHandBack`, not repeated on failure): "While you were away" with the period, the
+number of tasks and of inbox items the cover took (and how many are still open), buttons to the first task and the first
+item (`/firm/record/tasks|triage-items/<id>`), and "Hide" for the session (`model/handBack.ts`, nothing is shown when the
+cover took nothing). **Portal Messages**: `AwayBanner` above the chat (`features/portal`, `hooks/useAway.ts`,
+`model/away.ts`, `queryKeys.portal.away(client)`): "Your accountant is away until 10.12.2026. A colleague will reply to
+your message." in Bulgarian or English; `awayLine` takes first names when a screen has them
+(`portal.away.both` "Георги отсъства до 10.12. Даниела отговаря") but no service gives member names yet, so today only the
+generic lines show. The absence form itself is in the Team screen (AX04). Copy `firm.handBack.*` (`firmWorkMessages.ts`),
+`portal.away.*` (`portalMessages.ts`). Tests: `absenceCover.test.tsx`.
+
 ## Saved payment methods and billing settings (AF40)
 
 Portal: the Account tab shows the chosen client group's saved card and direct-debit mandate (`PaymentMethodsSection`;
@@ -525,6 +539,20 @@ order; answers announce position and selected state; links and icon buttons have
 works by keyboard alone (Tab order question → drop zone → primary button → stage
 list → side panel; arrows within a question; number keys only inside the
 focused question).
+
+## Client approval by link (AC07)
+
+Flag `accountant.client_approval_link`. Code: `features/approvalLink/` (model `approvalLink.ts`, api `approvalLinkApi.ts`,
+hook `useLinkApproval.ts`, `components/LinkApprovalScreen.tsx`, `components/ApprovalLinkPanel.tsx`), route
+`app/approve/[token].tsx`, text `i18n/approvalLinkMessages.ts`; test `test/approvalLink.test.tsx`.
+
+- **`/approve/<token>`** (public, from the mail): open, "send me a code", the 6-digit code, then the year, the result and
+  the main form's rows, and **Approve** or **Decline** with a reason (1 to 500 characters). The token goes only in request
+  bodies, never in an API URL; the page adds `<meta name="referrer" content="no-referrer">`. A used, revoked, locked or
+  expired link ends on "ask your accountant for a new link". No account, no session: the approval cookie is the BFF's.
+- **Accountant panel** on the review (`approvalLink` slot of `ReviewView`): only in custody (`me.acting.kind` `custody`),
+  with the flag on, while the return is `awaiting_client_approval`; shows the newest link's state (sent, used, locked,
+  expired, replaced, for an older version) and sends a new one.
 
 ## Touch, layout and code quality (MB05, MB07)
 

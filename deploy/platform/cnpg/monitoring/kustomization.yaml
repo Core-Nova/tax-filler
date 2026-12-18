@@ -1,0 +1,7 @@
+# Y09: what Prometheus (Y12) scrapes and alerts on for CloudNativePG. Applied by scripts/vm-k8s-cnpg.sh once the
+# monitoring CRDs exist (not by Argo CD: the data Application must not depend on the monitoring stack).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - podmonitors.yaml
+  - rules.yaml

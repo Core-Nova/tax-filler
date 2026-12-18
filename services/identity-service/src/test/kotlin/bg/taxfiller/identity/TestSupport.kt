@@ -188,6 +188,39 @@ class CapturingPortalInvitationNotifier : PortalInvitationNotifier {
             .substringAfter("code=")
 }
 
+/** Captures the approval links and codes (AC07) identity-service would have asked notification-service to send. */
+class CapturingApprovalLinkNotifier : ApprovalLinkNotifier {
+    data class Sent(
+        val taxpayerId: UUID,
+        val email: String,
+        val link: String?,
+        val code: String?,
+    )
+
+    val sent = CopyOnWriteArrayList<Sent>()
+
+    override fun requestLink(
+        taxpayerId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) {
+        sent.add(Sent(taxpayerId, email, link, null))
+    }
+
+    override fun requestCode(
+        taxpayerId: UUID,
+        email: String,
+        code: String,
+    ) {
+        sent.add(Sent(taxpayerId, email, null, code))
+    }
+
+    fun tokenFor(taxpayerId: UUID): String = sent.last { it.taxpayerId == taxpayerId && it.link != null }.link!!.substringAfterLast('/')
+
+    fun codeFor(taxpayerId: UUID): String = sent.last { it.taxpayerId == taxpayerId && it.code != null }.code!!
+}
+
 /** Captures the claim links to managed clients (AC06) identity-service would have asked notification-service to send. */
 class CapturingClaimNotifier : ClientClaimNotifier {
     val sent = CopyOnWriteArrayList<CapturingFirmInvitationNotifier.Sent>()
@@ -346,6 +379,10 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingClaimNotifier(): CapturingClaimNotifier = CapturingClaimNotifier()
+
+    @Bean
+    @Primary
+    fun capturingApprovalLinkNotifier(): CapturingApprovalLinkNotifier = CapturingApprovalLinkNotifier()
 
     @Bean
     @Primary

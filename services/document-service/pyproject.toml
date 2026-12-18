@@ -127,6 +127,21 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "firm document sorting (AF12): controller > service > repository"
+type = "layers"
+layers = [
+    "docscan.firm.sort_controller",
+    "docscan.firm.sorting",
+    "docscan.firm.sort_repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "the sorting rules engine knows no layer (AF12)"
+type = "forbidden"
+source_modules = ["docscan.firmsort"]
+forbidden_modules = ["docscan.api", "docscan.firm"]
+
+[[tool.importlinter.contracts]]
 name = "pipeline is independent of the layers"
 type = "forbidden"
 source_modules = ["docscan.pipeline"]

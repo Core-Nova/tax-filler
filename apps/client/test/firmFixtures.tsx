@@ -51,6 +51,7 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     me: never(),
     firm: never(),
     today: never(),
+    handBack: never(),
     triage: never(),
     planner: never(),
     search: never(),

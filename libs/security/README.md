@@ -54,6 +54,11 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   the active KEK, associated data `dek|<owner>`; `needsRewrap` after a rotation), `AesGcm` (`iv | ciphertext | tag`) and
   `TtlCache` (bounded, time to live, for unwrapped keys). Used by filing-service's per-taxpayer data keys; tests
   `EnvelopeTest`. Never logs a key.
+- `rotation/` (P07, Spring-free): `ResealSource` (one kind of sealed row: `due` rows not on the active key after a cursor,
+  `reseal` one with compare-and-set giving `ResealOutcome` `RESEALED`/`CHANGED`/`UNREADABLE`, `usage` rows per key id),
+  `KeyRotationJob` (a batch per source per `tick`, its own cursor per source, `resealAll` for tests and manual runs,
+  `report` logging `sealed rows by key id` and handing `KeyUsage` to a `KeyUsageSink`). The SQL stays in the services
+  (conversation, compliance, notification, identity). Ids and counts only. Test `KeyRotationJobTest`.
 - Configuration is read by the services: `taxfiller.security.jwks-uri` (`IDENTITY_JWKS_URI`),
   `issuer` (`IDENTITY_ISSUER`), `audience`.
 - Related: [identity-service](../../services/identity-service/README.md), [libs/web](../web/README.md).

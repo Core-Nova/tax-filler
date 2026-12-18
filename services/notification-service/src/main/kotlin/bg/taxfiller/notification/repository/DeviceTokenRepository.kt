@@ -11,6 +11,9 @@ import java.util.UUID
 interface DeviceTokenRepository {
     fun findByIndex(tokenIndex: String): DeviceTokenEntity?
 
+    /** The device whose index is one of [tokenIndexes] (the token's index under every configured key, P07). */
+    fun findByAnyIndex(tokenIndexes: Collection<String>): DeviceTokenEntity?
+
     fun forAccount(accountId: UUID): List<DeviceTokenEntity>
 
     fun insert(token: DeviceTokenEntity)
@@ -42,6 +45,18 @@ class JdbcDeviceTokenRepository(
             .query(::map)
             .optional()
             .orElse(null)
+
+    override fun findByAnyIndex(tokenIndexes: Collection<String>): DeviceTokenEntity? =
+        if (tokenIndexes.isEmpty()) {
+            null
+        } else {
+            jdbc
+                .sql("select * from device_token where token_index in (:indexes) order by last_seen_at desc, id limit 1")
+                .param("indexes", tokenIndexes.toList())
+                .query(::map)
+                .optional()
+                .orElse(null)
+        }
 
     override fun forAccount(accountId: UUID): List<DeviceTokenEntity> =
         jdbc

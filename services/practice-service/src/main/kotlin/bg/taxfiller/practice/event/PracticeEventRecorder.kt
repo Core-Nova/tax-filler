@@ -25,6 +25,13 @@ data class EngagementFacts(
     val period: String,
 )
 
+/** What `practice.client.access_changed.v1` says about a client after an assignment changed: who may see it, and the lead. */
+data class AccessFacts(
+    val restricted: Boolean,
+    val memberIds: List<String>,
+    val leadId: String?,
+)
+
 /**
  * Records practice-service's events in the caller's transaction through its outbox; the relay publishes them with the
  * event id as the message id. Ids and status codes only: never a name, an e-mail, an amount or a note. [actorId] is
@@ -43,8 +50,7 @@ interface PracticeEventRecorder {
         firmId: UUID,
         actorId: String,
         clientId: UUID,
-        restricted: Boolean,
-        memberIds: List<String>,
+        access: AccessFacts,
     )
 
     fun engagementCreated(
@@ -135,11 +141,11 @@ class OutboxPracticeEventRecorder(
         firmId: UUID,
         actorId: String,
         clientId: UUID,
-        restricted: Boolean,
-        memberIds: List<String>,
+        access: AccessFacts,
     ) {
         val id = UUID.randomUUID()
-        val payload = ClientAccessChanged(id, clock.instant(), firmId, actorId, clientId, restricted, memberIds)
+        val payload =
+            ClientAccessChanged(id, clock.instant(), firmId, actorId, clientId, access.restricted, access.memberIds, access.leadId)
         add(id, PracticeEvents.CLIENT_ACCESS_CHANGED, payload)
     }
 

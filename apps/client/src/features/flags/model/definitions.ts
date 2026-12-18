@@ -91,6 +91,13 @@ export const FLAG_DEFINITIONS = {
       'Managed clients of an accountant workspace in the app (list, create, invite, switch, export)',
     removeBy: '2027-09-30',
   },
+  'accountant.client_approval_link': {
+    default: false,
+    owner: 'accountant',
+    description:
+      'A managed client approves the prepared return by a one-time e-mailed link and code (AC07)',
+    removeBy: '2027-09-30',
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAG_DEFINITIONS;

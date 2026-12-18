@@ -40,6 +40,9 @@ fun interface FeatureFlags {
 
         /** The firm templates library (AF38): task lists, checklists, messages and request lists; off, its routes answer 404. */
         const val TEMPLATES = "firm.templates"
+
+        /** Absence cover (AF05): open tasks due during an absence go to the cover, and the member gets a hand-back summary. */
+        const val ABSENCE_COVER = "firm.absence_cover"
     }
 }
 

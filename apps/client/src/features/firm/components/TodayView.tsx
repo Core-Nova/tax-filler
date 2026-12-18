@@ -7,6 +7,7 @@ import { useCopy } from '../hooks/useCopy';
 import { rowOf } from '../model/rows';
 import { type TodayBlock, todayBlocks } from '../model/today';
 import { PartialNote, RowCard } from './FirmParts';
+import { HandBackCard } from './HandBackCard';
 
 interface BlockProps {
   block: TodayBlock;
@@ -77,7 +78,10 @@ function BlockCard({ block, onRetry, onOpen }: BlockProps) {
   );
 }
 
-/** Today as stacked blocks: my work, waiting for my review, risk, my time this week (and unpaid invoices). */
+/**
+ * Today as stacked blocks: my work, waiting for my review, risk, my time this week (and unpaid invoices), under the
+ * hand-back card when the member is back from an absence (AF05).
+ */
 export function TodayView({
   screen,
   onRetry,
@@ -94,6 +98,7 @@ export function TodayView({
       tabIndex={0}
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
+      ListHeaderComponent={<HandBackCard onOpen={onOpen} />}
       data={todayBlocks(screen)}
       keyExtractor={(block) => block.key}
       renderItem={({ item }) => <BlockCard block={item} onRetry={onRetry} onOpen={onOpen} />}

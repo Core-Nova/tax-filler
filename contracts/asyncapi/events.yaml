@@ -548,6 +548,18 @@ channels:
       A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentReceived' }
+  documentSorted:
+    address: document.sorted
+    description: |
+      A firm file got its kind (AF12, flag `firm.document_sorting`): the template rules of document-service placed it on arrival (`decidedBy` rules), or a person sorted it from the sort queue or corrected the rules (`decidedBy` person). Ids and codes only: the kind, the best guess of the document type and the version of the rules; never a field read from the document, a name or an amount. Published by document-service straight to the bus (no outbox there: a failed publish is logged and never fails the change). No consumer yet. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentSorted' }
+  documentToSort:
+    address: document.to_sort
+    description: |
+      A firm file arrived without a kind and the template rules could not place it (AF12, flag `firm.document_sorting`): it waits in the sort queue for a person. `reason` is a code (`below_threshold`, `ambiguous`, `direction_unknown`, `no_text`, `unreadable`); `docType` is the rules' best guess, if any. Ids and codes only. Published by document-service straight to the bus; a failed publish is logged and never fails the upload. No consumer yet. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentToSort' }
   notifyRequested:
     address: notify.requested
     description: |
@@ -1567,6 +1579,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/documentReceived' }
     title: document-service publishes document.received (AX11, stream DOCUMENT, on firm file complete; Nats-Msg-Id = eventId, a UUID derived from the file id)
+  document-service_publishDocumentSorted:
+    action: send
+    channel: { $ref: '#/channels/documentSorted' }
+    title: document-service publishes document.sorted (AF12, stream DOCUMENT; on arrival when the rules place the file, and when a person sorts or corrects it; Nats-Msg-Id = eventId, deterministic for the rules' decision)
+  document-service_publishDocumentToSort:
+    action: send
+    channel: { $ref: '#/channels/documentToSort' }
+    title: document-service publishes document.to_sort (AF12, stream DOCUMENT; on arrival when the rules cannot place the file; Nats-Msg-Id = eventId)
   work-service_receiveDocumentReceived:
     action: receive
     channel: { $ref: '#/channels/documentReceived' }
@@ -1945,6 +1965,16 @@ components:
       name: document.received
       summary: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
       payload: { $ref: '#/components/schemas/DocumentReceived' }
+    DocumentSorted:
+      x-schema-version: 1
+      name: document.sorted
+      summary: "A firm file got its kind: placed by the template rules on arrival, or sorted or corrected by a person (AF12, flag `firm.document_sorting`). Ids and codes only."
+      payload: { $ref: '#/components/schemas/DocumentSorted' }
+    DocumentToSort:
+      x-schema-version: 1
+      name: document.to_sort
+      summary: "A firm file arrived without a kind and the template rules could not place it: it waits in the sort queue for a person (AF12). Ids and codes only."
+      payload: { $ref: '#/components/schemas/DocumentToSort' }
     NotifyRequested:
       x-schema-version: 1
       name: notify.requested
@@ -2430,6 +2460,7 @@ components:
         clientId: { type: string, format: uuid }
         restricted: { type: boolean, description: 'Only `memberIds` (and roles holding `client.restricted.read`) may see the client' }
         memberIds: { type: array, items: { type: string, format: uuid }, description: 'Account ids (token `sub`) assigned after the change: lead, backup, team' }
+        leadId: { type: [string, 'null'], format: uuid, description: 'The lead among `memberIds` (AF05: whose absence the client sees); absent or null when the assignment was deleted' }
     PracticeEngagementCreated:
       type: object
       description: "An engagement started (recurring jobs and fee schedule follow). Published by practice-service through its outbox (AX06)."
@@ -2946,6 +2977,36 @@ components:
         documentId: { type: string, format: uuid }
         requestItemId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
+    DocumentSorted:
+      type: object
+      description: "A firm file got its kind: placed by the template rules on arrival, or sorted or corrected by a person (AF12, flag `firm.document_sorting`). Ids and codes only; no field read from the document."
+      required: [eventId, occurredAt, firmId, documentId, clientId, kind, decidedBy]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'The person who sorted the file (token `act.sub`, else `sub`); null when the rules placed it' }
+        documentId: { type: string, format: uuid, description: The firm file }
+        clientId: { type: string, format: uuid }
+        kind: { type: string, enum: [sales_invoices, purchase_invoices, bank_statements, payroll, contracts, nra_letters, filings, other] }
+        docType: { type: [string, 'null'], description: 'The rules'' best guess of the document type (invoice, credit_note, debit_note, bank_statement, payroll_sheet, contract, nra_letter, firm_rule); null when the rules had none' }
+        decidedBy: { type: string, enum: [rules, person] }
+        rulesVersion: { type: [string, 'null'], description: 'Country and version of the template rules that ran, e.g. `BG-1`' }
+    DocumentToSort:
+      type: object
+      description: "A firm file arrived without a kind and the template rules could not place it: it waits in the sort queue for a person (AF12). Ids and codes only."
+      required: [eventId, occurredAt, firmId, documentId, clientId, reason]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'Token `act.sub`, else `sub`, of whoever uploaded the file' }
+        documentId: { type: string, format: uuid, description: The firm file }
+        clientId: { type: string, format: uuid }
+        reason: { type: string, enum: [below_threshold, ambiguous, direction_unknown, no_text, unreadable] }
+        docType: { type: [string, 'null'], description: The rules' best guess of the document type, if any }
     NotifyRequested:
       type: object
       description: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."

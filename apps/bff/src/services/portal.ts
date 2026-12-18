@@ -372,6 +372,12 @@ export class PortalService {
     );
   }
 
+  /** AF05: whether the lead of the client group is away today (flag `firm.absence_cover` in conversation-service). */
+  away(caller: PortalCaller, clientId: string): Promise<UpstreamResponse> {
+    const path = `/v1/away?client=${encodeURIComponent(clientId)}`;
+    return this.call('conversation', caller, { method: 'GET', path, headers: {} });
+  }
+
   /** AF43: the rating the contact is asked for now (at most one a day) and the latest one still open to change. */
   feedbackPrompt(caller: PortalCaller): Promise<UpstreamResponse> {
     return this.call('conversation', caller, {

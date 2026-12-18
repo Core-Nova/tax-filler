@@ -380,6 +380,32 @@ describe('portal routes: invoices and conversation (AX13 slice B)', () => {
   });
 });
 
+describe('portal away notice (AF05)', () => {
+  it("asks conversation-service for the contact's own client with the contact token and passes the notice on", async () => {
+    ctx = await portalApp();
+    const notice = { away: true, memberId: MEMBER, coverId: JOB, until: '2026-12-10' };
+    ctx.upstream.answers['conversation GET /v1/away'] = { status: 200, body: notice };
+    const res = await ctx.app.inject({ url: '/api/portal/v1/away', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(notice);
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'conversation',
+      token: contactToken,
+      call: { method: 'GET', path: `/v1/away?client=${CLIENT}` },
+    });
+  });
+
+  it('a client the contact has no access to never reaches the service', async () => {
+    ctx = await portalApp();
+    const res = await ctx.app.inject({
+      url: `/api/portal/v1/away?client=${OTHER_CLIENT}`,
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(ctx.upstream.seen).toHaveLength(0);
+  });
+});
+
 describe('portal feedback (AF43)', () => {
   const FEEDBACK = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
   const asked = {

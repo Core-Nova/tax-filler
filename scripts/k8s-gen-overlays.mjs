@@ -118,7 +118,7 @@ const ADMIN_ALLOW = ['127.0.0.0/8', '10.42.0.0/16', '172.16.0.0/12'];
 const adminHost = (env) => `admin.${env.host}`;
 // Browser uploads: SeaweedFS S3 behind ingress-nginx on this host (base/data/s3-ingress.yaml).
 const s3Host = (env) => `s3.${env.host}`;
-const ENVS = {
+export const ENVS = {
   dev: {
     host: 'dev.taxfiller.localhost',
     replicas: 1,
@@ -145,10 +145,31 @@ const ENVS = {
     quota: { cpu: '4', memory: '8Gi', limitMemory: '22Gi', pods: 50 },
     ha: true,
     adminAllow: ADMIN_ALLOW,
+    // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
+    // old one until the owner has copied the data (docs/operations/runbook.md, section 7) and sets `cutover: true`:
+    // then the database URLs name pg-rw. `retireOldPostgres: true` (later, after the rollback period) removes the old
+    // StatefulSet, Service and init ConfigMap from the overlay (the volume stays: data Applications never prune).
+    cnpg: { cutover: false, retireOldPostgres: false },
+    // the cluster adds two instances (384 Mi requested, 768 Mi limit each), their volumes and a backup-bucket Job
+    dataQuota: {
+      cpu: '2',
+      memory: '3Gi',
+      limitMemory: '8Gi',
+      pods: 16,
+      storage: '28Gi',
+      claims: 10,
+    },
   },
 };
 // ClamAV (P08) needs 1 GiB of requests and 1.5 GiB of limit on its own (signatures in memory).
-const DATA_QUOTA = { cpu: '1', memory: '2Gi', limitMemory: '5Gi', pods: 12 };
+const DATA_QUOTA = {
+  cpu: '1',
+  memory: '2Gi',
+  limitMemory: '5Gi',
+  pods: 12,
+  storage: '12Gi',
+  claims: 8,
+};
 const DATA_MAX_CONTAINER_MEMORY = '2Gi';
 // Flags document-service turns on in every generated environment (P08: the malware scan of uploads).
 const DOCUMENT_FLAGS = 'document.malware_scan';
@@ -177,14 +198,22 @@ function annotate(kind, name, wave) {
   return `  - target: { kind: ${kind}, name: ${name} }\n    patch: |-\n      ${JSON.stringify(doc)}\n`;
 }
 
-/** JDBC URL of database n in the env's data namespace. */
-function jdbcUrl(data, n) {
-  return `jdbc:postgresql://postgres.${data}.svc:5432/${n}`;
+/**
+ * Host of the PostgreSQL the services of an environment use: the single `postgres` StatefulSet, or (Y09, prod, after the
+ * cutover flag is set) the read-write Service `pg-rw` of the CloudNativePG cluster in the same data namespace.
+ */
+export function pgHost(env, data) {
+  return env.cnpg?.cutover ? `pg-rw.${data}.svc` : `postgres.${data}.svc`;
+}
+
+/** JDBC URL of database n on the PostgreSQL host `host`. */
+function jdbcUrl(host, n) {
+  return `jdbc:postgresql://${host}:5432/${n}`;
 }
 
 /** The ConfigMap patch of one firm service: its database URL first, then the shared and own operations. */
-function firmPatch(name, db, ops, data) {
-  const own = replaceOp(`/data/${name.toUpperCase()}_DB_URL`, jdbcUrl(data, db));
+function firmPatch(name, db, ops, host) {
+  const own = replaceOp(`/data/${name.toUpperCase()}_DB_URL`, jdbcUrl(host, db));
   return jsonPatch({ kind: 'ConfigMap', name: `${name}-service-config` }, [own, ...ops]);
 }
 
@@ -193,7 +222,7 @@ function firmUrl(app, name, port) {
 }
 
 /** Config patches of the six firm services (AX06 to AX12): database, NATS, identity keys and the hops between them. */
-function firmConfigPatches(app, data, issuer, jwks) {
+function firmConfigPatches(app, data, issuer, jwks, pg) {
   const nats = replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`);
   const common = [issuer, jwks, nats];
   return [
@@ -201,13 +230,13 @@ function firmConfigPatches(app, data, issuer, jwks) {
       'practice',
       'practice',
       [...common, replaceOp('/data/PRACTICE_IDENTITY_URL', firmUrl(app, 'identity', 8081))],
-      data,
+      pg,
     ),
     firmPatch(
       'work',
       'work',
       [...common, replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`)],
-      data,
+      pg,
     ),
     firmPatch(
       'conversation',
@@ -226,25 +255,26 @@ function firmConfigPatches(app, data, issuer, jwks) {
         replaceOp('/data/CONVERSATION_SMTP_HOST', `mailpit.${data}.svc`),
         replaceOp('/data/CONVERSATION_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
       ],
-      data,
+      pg,
     ),
-    firmPatch('compliance', 'compliance', common, data),
+    firmPatch('compliance', 'compliance', common, pg),
     firmPatch(
       'insights',
       'insights',
       [...common, replaceOp('/data/INSIGHTS_BILLING_URL', firmUrl(app, 'billing', 8096))],
-      data,
+      pg,
     ),
     firmPatch(
       'billing',
       'billing',
       [...common, replaceOp('/data/BILLING_PRACTICE_URL', firmUrl(app, 'practice', 8091))],
-      data,
+      pg,
     ),
   ].join('');
 }
 
 function configPatches(env, app, data) {
+  const pg = pgHost(env, data);
   const url = `https://${env.host}`;
   const identity = `http://identity-service.${app}.svc:8081`;
   const issuer = replaceOp('/data/IDENTITY_ISSUER', url);
@@ -277,7 +307,7 @@ function configPatches(env, app, data) {
     jsonPatch({ kind: 'ConfigMap', name: 'filing-service-config' }, [
       issuer,
       jwks,
-      replaceOp('/data/FILING_DB_URL', jdbcUrl(data, 'filing')),
+      replaceOp('/data/FILING_DB_URL', jdbcUrl(pg, 'filing')),
       replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
       replaceOp('/data/BILLING_URL', `http://billing-service.${app}.svc:8096`),
       replaceOp('/data/TAXFILLER_FILING_NATSURL', `nats://nats.${data}.svc:4222`),
@@ -285,7 +315,7 @@ function configPatches(env, app, data) {
     jsonPatch({ kind: 'ConfigMap', name: 'submission-service-config' }, [
       issuer,
       jwks,
-      replaceOp('/data/SUBMISSION_DB_URL', jdbcUrl(data, 'submission')),
+      replaceOp('/data/SUBMISSION_DB_URL', jdbcUrl(pg, 'submission')),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
     ]),
@@ -303,7 +333,7 @@ function configPatches(env, app, data) {
       jsonPatch({ kind: 'Deployment', name: n }, [
         replaceOp(
           '/spec/template/spec/containers/0/env/1/value',
-          `host=postgres.${data}.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)`,
+          `host=${pg} port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)`,
         ),
       ]),
     ),
@@ -314,7 +344,7 @@ function configPatches(env, app, data) {
       issuer,
       jwks,
       replaceOp('/data/NOTIFICATION_IDENTITY_URL', identity),
-      replaceOp('/data/NOTIFICATION_DB_URL', jdbcUrl(data, 'notification')),
+      replaceOp('/data/NOTIFICATION_DB_URL', jdbcUrl(pg, 'notification')),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
       replaceOp('/data/MAIL_FROM', `Tax Filler <no-reply@${env.host}>`),
@@ -323,7 +353,7 @@ function configPatches(env, app, data) {
     jsonPatch({ kind: 'ConfigMap', name: 'identity-service-config' }, [
       issuer,
       replaceOp('/data/PUBLIC_BASE_URL', url),
-      replaceOp('/data/IDENTITY_DB_URL', jdbcUrl(data, 'identity')),
+      replaceOp('/data/IDENTITY_DB_URL', jdbcUrl(pg, 'identity')),
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp(
@@ -335,11 +365,11 @@ function configPatches(env, app, data) {
     jsonPatch({ kind: 'ConfigMap', name: 'tax-engine-config' }, [
       issuer,
       jwks,
-      replaceOp('/data/ENGINE_DB_URL', jdbcUrl(data, 'engine')),
+      replaceOp('/data/ENGINE_DB_URL', jdbcUrl(pg, 'engine')),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/S3_ENDPOINT', `http://seaweedfs.${data}.svc:8333`),
     ]),
-    ...firmConfigPatches(app, data, issuer, jwks),
+    ...firmConfigPatches(app, data, issuer, jwks, pg),
     jsonPatch({ kind: 'Ingress', name: 'taxfiller' }, [
       replaceOp('/spec/tls/0/hosts/0', env.host),
       replaceOp('/spec/rules/0/host', env.host),
@@ -364,7 +394,7 @@ function configPatches(env, app, data) {
   ].join('');
 }
 
-const quotaYaml = (q, extra = '') => `${'apiVersion: v1'}
+const quotaYaml = (q, extra = () => '') => `${'apiVersion: v1'}
 kind: ResourceQuota
 metadata:
   name: quota
@@ -375,7 +405,7 @@ spec:
     requests.cpu: '${q.cpu}'
     requests.memory: ${q.memory}
     limits.memory: ${q.limitMemory}
-${extra}`;
+${extra(q)}`;
 
 const limitRangeYaml = (maxMemory) => `apiVersion: v1
 kind: LimitRange
@@ -516,6 +546,30 @@ patches:
 ${configPatches(env, app, data)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
+/** Resources and patches for the CloudNativePG cluster of an environment (Y09), or empty strings without `env.cnpg`. */
+export function cnpgDataParts(env) {
+  if (!env.cnpg) return { resources: '', patches: '' };
+  const patches = [
+    smPatch('Cluster', { spec: { priorityClassName: env.priority } }).replace(
+      '"apiVersion":"v1"',
+      '"apiVersion":"postgresql.cnpg.io/v1"',
+    ),
+  ];
+  if (env.cnpg.retireOldPostgres) {
+    for (const [kind, apiVersion, name] of [
+      ['StatefulSet', 'apps/v1', 'postgres'],
+      ['Service', 'v1', 'postgres'],
+      ['ConfigMap', 'v1', 'postgres-init'],
+    ]) {
+      const doc = { apiVersion, kind, metadata: { name }, $patch: 'delete' };
+      patches.push(
+        `  - target: { kind: ${kind}, name: ${name} }\n    patch: |-\n      ${JSON.stringify(doc)}\n`,
+      );
+    }
+  }
+  return { resources: '  - ../../../base/data-cnpg\n', patches: patches.join('') };
+}
+
 function dataKustomization(env, app, data) {
   const priority = ['StatefulSet', 'Deployment', 'Job']
     .map((kind) =>
@@ -544,21 +598,22 @@ function dataKustomization(env, app, data) {
   ].join('');
   const s3Waves =
     annotate('Certificate', 'taxfiller-s3-tls', -1) + annotate('Ingress', 'seaweedfs-s3', 4);
+  const cnpg = cnpgDataParts(env);
   return `${header(env.name)}apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ${data}
 resources:
   - ../../../base/data
-  - namespace.yaml
+${cnpg.resources}  - namespace.yaml
   - quota.yaml
   - limitrange.yaml
 labels:
   - pairs: { taxfiller.io/env: ${env.name} }
 patches:
-${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-document-service-to-clamav' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}`;
+${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-document-service-to-clamav' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}${cnpg.patches}`;
 }
 
-function files(name, env, digests = null) {
+export function files(name, env, digests = null) {
   const app = `taxfiller-${name}`;
   const data = `taxfiller-${name}-data`;
   const e = { ...env, name, digests };
@@ -594,16 +649,22 @@ NOTIFICATION_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32
+# P07, optional: the same two with key ids, for rotation (runbook 5.2): <key id>:<base64 of 32 bytes>,...; once set,
+# new values name their key and the two keys above only open older values until the re-seal job moved them
+# IDENTITY_MFA_KEYS=m1:CHANGE_ME_B64_32
+# IDENTITY_MFA_KEY_ACTIVE=m1
+# IDENTITY_SIGNING_KEKS=s1:CHANGE_ME_B64_32
+# IDENTITY_SIGNING_KEK_ACTIVE=s1
 # sign in with Google (GS14): the OAuth client secret from the owner's Google project; leave the line out while the flag
 # identity.google_sign_in is off (the key is optional). Not a CHANGE_ME: it is issued by Google, never generated here.
 # GOOGLE_CLIENT_SECRET=
-# filing-service field encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
+# filing-service field encryption: <key id>:<base64 of 32 bytes>; keep an old id listed until pnpm keys:status shows no value on it
 FILING_FIELD_KEYS=k1:CHANGE_ME_B64_32
 FILING_FIELD_KEY_ACTIVE=k1
-# conversation-service message body encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
+# conversation-service message body encryption: <key id>:<base64 of 32 bytes>; keep an old id listed until pnpm keys:status shows no value on it
 CONVERSATION_BODY_KEYS=k1:CHANGE_ME_B64_32
 CONVERSATION_BODY_KEY_ACTIVE=k1
-# compliance-service field encryption (AML answers and owners): <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
+# compliance-service field encryption (AML answers and owners): <key id>:<base64 of 32 bytes>; keep an old id listed until pnpm keys:status shows no value on it
 COMPLIANCE_FIELD_KEYS=k1:CHANGE_ME_B64_32
 COMPLIANCE_FIELD_KEY_ACTIVE=k1
 `,
@@ -616,8 +677,8 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
     'data/kustomization.yaml': dataKustomization(e, app, data),
     'data/namespace.yaml': namespaceYaml(data, e, 'data'),
     'data/quota.yaml': quotaYaml(
-      DATA_QUOTA,
-      "    requests.storage: 12Gi\n    persistentvolumeclaims: '8'\n",
+      env.dataQuota ?? DATA_QUOTA,
+      (q) => `    requests.storage: ${q.storage}\n    persistentvolumeclaims: '${q.claims}'\n`,
     ),
     'data/limitrange.yaml': limitRangeYaml(DATA_MAX_CONTAINER_MEMORY),
   };
@@ -632,10 +693,17 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
 // namespace: each source in deploy/platform/kyverno/policy-src becomes an Audit policy for the namespaces that only
 // report and a policy named <name>-enforce (Deny) for the namespaces of the environments with `policyMode: 'Enforce'`.
 // A source with the marker "# @@AUDIT_ONLY@@" (image signatures) stays Audit for all of them. local-vm (namespaces
-// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp and monitoring (Y12) are platform pieces we own: they only report.
+// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12) and cnpg-system (Y09) are platform pieces we own: they only report.
 // Output: deploy/platform/kyverno/policies (generated, do not edit).
 const KYVERNO_DIR = 'deploy/platform/kyverno';
-const KYVERNO_EXTRA_AUDIT = ['taxfiller', 'taxfiller-data', 'gitea', 'headlamp', 'monitoring'];
+const KYVERNO_EXTRA_AUDIT = [
+  'taxfiller',
+  'taxfiller-data',
+  'gitea',
+  'headlamp',
+  'monitoring',
+  'cnpg-system',
+];
 
 const envNamespaces = (n) => [`taxfiller-${n}`, `taxfiller-${n}-data`];
 

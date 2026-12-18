@@ -49,7 +49,8 @@ with its sealed text; it is not a notice. Every system notice (sign-in, reminder
   `subject.yaml`, `params.yaml`; `templates/_layout/` is the shared frame. A new email is a new
   folder, not code. See the service README for the rules (placeholders, button, no images).
 - **Unknown template: refused.** Params are checked against `params.yaml`: a param not listed is
-  refused, a listed one is checked by kind (`link` on an allowed host, `first_name`, `date`).
+  refused, a listed one is checked by kind (`link` on an allowed host, `first_name`, `date`, `code`: 6 to 8 digits, a
+  one-time code the reader types, AC07's `approval_code`).
   There is no kind for amounts or identifiers, on purpose.
 - **Idempotent by `messageId`** through `message_log`. Refused messages are logged and acknowledged;
   provider failures retry (in process, then via the queue, then `dead`). A delivery first takes a 60 s lease (`message_log.claimed_until`, V6):
@@ -157,7 +158,11 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   credentials in the repository). Addresses and phone numbers come from `RecipientDirectory` at send time and are
   never stored or logged (section "The recipient's address" below).
 - **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
-  associated data) plus an HMAC index to find a re-registration; never returned, logged or put in an event.
+  associated data) plus an HMAC index to find a re-registration (looked up under every configured key, P07); never
+  returned, logged or put in an event. Key rotation (runbook 5.2): the re-seal job (`DeviceTokenReseal`, every 5 min,
+  `NOTIFICATION_RESEAL_*`) re-seals tokens and their index under the active key (compare-and-set); a stale twin of a
+  device already under the active key is deleted. Log line `sealed rows by key id`, gauge
+  `taxfiller.sealed.rows.old_key`. `NOTIFICATION_ADDRESS_HASH_KEY` has no key id and is not rotatable. Test `KeyRotationTest`.
 - **HTTP** (SELF, `account.manage`, owner in person; a person's own routes below are open whatever `firm.notifications` says
   (O06, "Push through Expo" below); the firm routes of AF20 differ): `GET|PUT /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
   (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`.

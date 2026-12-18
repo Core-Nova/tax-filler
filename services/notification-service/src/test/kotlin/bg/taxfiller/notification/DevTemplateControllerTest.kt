@@ -34,10 +34,10 @@ class DevTemplateControllerTest {
         mvc.get("/dev/templates").andExpect {
             status { isOk() }
             jsonPath("$[*].name") { value(org.hamcrest.Matchers.hasItems("verify_email", "password_reset")) }
-            jsonPath("$[0].name") { value("break_glass_opened") }
+            jsonPath("$[0].name") { value("approval_code") }
             jsonPath("$[0].locales[0]") { value("bg") }
             jsonPath("$[0].locales[1]") { value("en") }
-            jsonPath("$[0].params[0].kind") { value("date") }
+            jsonPath("$[0].params[0].kind") { value("code") }
         }
     }
 

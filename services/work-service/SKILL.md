@@ -119,6 +119,17 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   preparer this way; no event names a preparer today, so the jobs the system makes are still unassigned. The record
   keeps the absent member's account id in the read-only `coveredFor` (tasks and jobs; it stays when the record is
   reassigned), and the lists of both filter on it: what the cover handled, for the member who is back.
+  **Flag `firm.absence_cover`** (AF05, default off, read per firm; `WORK_FLAGS_ENABLED`): the **sweep**
+  (`AbsenceCoverService.sweep`, every 15 minutes, off with `taxfiller.work.automations.sweep-enabled`) gives open or
+  started **tasks** that fall due from today to the last day of an absence to the cover, whoever assigned them
+  (history line `system`, `coveredFor` keeps the member who was away, so a task moves once and the hand-back finds it);
+  the cover is the same `AbsenceCover` rule and `member_absence` projection, a cover who may not see a restricted client
+  gets none of its tasks, tasks without a due date or due after the absence stay. The sweep finds firms with an absence
+  running through the select-only policy `app.absence_sweep = 'on'` on `member_absence` (V7), then works in each firm's
+  own transaction. `GET /v1/hand-back` (`job.read`, the caller's own, flag off: `summary` null): for the caller's latest
+  absence that ended within 14 days, the ids of the tasks with `coveredFor` the caller changed since it began, and the
+  counts done and open. Nothing is handed back automatically: the member reassigns a task with an ordinary edit.
+  Tests `AbsenceHandBackTest`.
 - **Money.** A job's `fee` is in the currency of its period's year (`CurrencyCalendar` from `taxfiller.work.currency-since`, written from the packs, CY06; `wrong_currency`).
 - **Events** through the outbox (`outbox_event`, relay every 2 s, stream `WORK`, `work.>`): `work.job.status_changed.v1`
   on every move (client, from, to, preparer and reviewer), `work.job.assigned.v1` when preparer or reviewer change,
@@ -214,7 +225,7 @@ Tables `firm_template`, `firm_template_version`, `template_use` (V6, forced RLS 
   the job's due date, else today in Europe/Sofia), checklist appends steps not yet present, request list makes a
   document request for the job's client on the portal channel; a message is not applicable (400 `not_applicable`);
   a filed job answers 409 `record_locked`. `.../render` previews any kind for a job (`job.read`); `POST
-  /v1/templates/preview` previews an unsaved draft.
+/v1/templates/preview` previews an unsaved draft.
 - `POST /v1/templates/seed` (`firm.manage`) adds six synthetic Bulgarian templates and skips names that exist.
 - Tests: `TemplateTextTest`, `TemplateTest`, `TemplateFlagOffTest`, `ServedContractTest`.
 

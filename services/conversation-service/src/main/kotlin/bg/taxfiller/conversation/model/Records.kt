@@ -108,6 +108,8 @@ data class RecordQuery(
     val sort: String? = null,
     val limit: Int = DEFAULT_LIMIT,
     val cursor: String? = null,
+    /** Keyed indexes one of which the record's `label` must equal (a sender or subject under every key, P07); null: no such filter. */
+    val indexes: List<String>? = null,
 ) {
     companion object {
         const val DEFAULT_LIMIT = 50

@@ -46,7 +46,14 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
+import org.springframework.security.oauth2.core.OAuth2Error
+import org.springframework.security.oauth2.core.OAuth2TokenValidator
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
+import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtValidators
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer
@@ -147,6 +154,9 @@ class SecurityConfig(
                         "/v1/password-reset/requests",
                         "/v1/password-reset/confirm",
                         "/v1/client-claims/accept",
+                        "/v1/approval-links/open",
+                        "/v1/approval-links/code",
+                        "/v1/approval-links/verify",
                     ).permitAll()
                     .requestMatchers("/actuator/health/**", "/actuator/info", "/error", VERSION_PATH)
                     .permitAll()
@@ -173,6 +183,9 @@ class SecurityConfig(
                         "/v1/password-reset/requests",
                         "/v1/password-reset/confirm",
                         "/v1/client-claims/accept",
+                        "/v1/approval-links/open",
+                        "/v1/approval-links/code",
+                        "/v1/approval-links/verify",
                     ).ignoringRequestMatchers(bearerRequests)
             }.headers { SecurityHeaders.apply(it, https) }
             // no CORS at all: browsers only navigate here, the BFF calls identity server to server (see SKILL.md)
@@ -206,7 +219,14 @@ class SecurityConfig(
     // the signing keys and the JWKS source live in SigningKeyConfig (persisted, rotated, D08)
 
     @Bean
-    fun jwtDecoder(jwkSource: JWKSource<SecurityContext>): JwtDecoder = OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource)
+    fun jwtDecoder(jwkSource: JWKSource<SecurityContext>): JwtDecoder {
+        val decoder = OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource) as NimbusJwtDecoder
+        // AC07: an approval token (its own audience, for filing-service) is never a bearer token here
+        decoder.setJwtValidator(
+            DelegatingOAuth2TokenValidator(JwtValidators.createDefault(), ApprovalAudienceRefused(props.approvalLinks.audience)),
+        )
+        return decoder
+    }
 
     @Bean
     fun authorizationServerSettings(): AuthorizationServerSettings = AuthorizationServerSettings.builder().issuer(props.issuer).build()
@@ -316,4 +336,16 @@ class LoginAttemptListener(
         const val MAX_FAILURES = 5
         val LOCK_FOR: Duration = Duration.ofMinutes(15)
     }
+}
+
+/** Refuses a token whose audience is [audience] (AC07: the approval token is for filing-service only). */
+class ApprovalAudienceRefused(
+    private val audience: String,
+) : OAuth2TokenValidator<Jwt> {
+    override fun validate(token: Jwt): OAuth2TokenValidatorResult =
+        if (audience in token.audience.orEmpty()) {
+            OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token", "This token is not for this service", null))
+        } else {
+            OAuth2TokenValidatorResult.success()
+        }
 }

@@ -1,0 +1,50 @@
+# Alerts for the CloudNativePG cluster pg. Metric names are the ones of the operator's default exporter queries
+# (cnpg_collector_*, cnpg_pg_*); check them against a live /metrics at the first install (runbook section 7).
+# A failed or missing backup is also visible without them: `kubectl -n taxfiller-prod-data get backup`.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: taxfiller-cnpg
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  groups:
+    - name: taxfiller-cnpg
+      rules:
+        - alert: TaxfillerPgInstanceDown
+          expr: cnpg_collector_up{namespace="taxfiller-prod-data"} == 0
+          for: 3m
+          labels: { severity: critical }
+          annotations:
+            summary: 'PostgreSQL instance {{ $labels.pod }} is not answering'
+            description: 'The exporter of {{ $labels.pod }} reports the database down. kubectl -n taxfiller-prod-data get pods -l cnpg.io/cluster=pg; runbook section 7.'
+        - alert: TaxfillerPgReplicaMissing
+          expr: count(cnpg_collector_up{namespace="taxfiller-prod-data"} == 1) < 2
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Cluster pg has fewer than two healthy instances'
+            description: 'No replica to fail over to. kubectl -n taxfiller-prod-data get cluster pg; runbook section 7.'
+        - alert: TaxfillerPgReplicationLag
+          expr: max by (pod) (cnpg_pg_replication_lag{namespace="taxfiller-prod-data"}) > 30
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Replica {{ $labels.pod }} is {{ $value }} s behind'
+            description: 'A failover now would lose that much. Check the replica logs and the disk.'
+        - alert: TaxfillerPgWalArchiveFailing
+          expr: |
+            increase(cnpg_pg_stat_archiver_failed_count{namespace="taxfiller-prod-data"}[30m]) > 0
+            and on (pod) (cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time)
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: 'WAL archiving of {{ $labels.pod }} fails'
+            description: 'The archive in SeaweedFS (bucket pg-backups) is not receiving WAL: point-in-time recovery has a gap and WAL piles up on the volume. Logs of container plugin-barman-cloud, SeaweedFS health, Secret pg-backup-s3.'
+        - alert: TaxfillerPgBackupStale
+          expr: time() - max(cnpg_collector_last_available_backup_timestamp{namespace="taxfiller-prod-data"}) > 36 * 3600
+          for: 30m
+          labels: { severity: warning }
+          annotations:
+            summary: 'No successful base backup of cluster pg in 36 hours'
+            description: 'The nightly ScheduledBackup pg-nightly did not produce a completed Backup. kubectl -n taxfiller-prod-data get backup; describe the newest. The metric comes from the instance manager; if it is absent the alert stays silent: then rely on the Backup list.'

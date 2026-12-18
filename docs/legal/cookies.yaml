@@ -38,6 +38,20 @@ cookies:
     httpOnly: true
     secure: tls
     sameSite: Lax
+  - id: bff-approval-link
+    names: ['tf_apl']
+    setBy: apps/bff (routes/approvalLinks.ts)
+    category: essential
+    purpose:
+      bg: Пази потвърждението с код, докато одобрите или откажете декларацията по еднократната връзка (без лични данни).
+      en: Keeps the code check while you approve or decline the return from a one-time link (no personal data).
+    lifetime:
+      bg: до 15 минути; изтрива се след решението
+      en: up to 15 minutes; removed after the decision
+    path: /api/v1/approval-links
+    httpOnly: true
+    secure: tls
+    sameSite: Strict
   - id: bff-admin-session
     names: ['__Host-tf_admin', 'tf_admin']
     setBy: apps/bff (routes/adminAuth.ts, adminCookieName in config.ts)

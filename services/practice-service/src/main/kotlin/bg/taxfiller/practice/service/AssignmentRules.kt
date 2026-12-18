@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.service
 
+import bg.taxfiller.practice.event.AccessFacts
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.AssignmentKind
 import bg.taxfiller.practice.model.PracticePermissions
@@ -41,7 +42,13 @@ class AssignmentRules(
                 ?.asBoolean(false) ?: false
         val members = change.after?.let(::members).orEmpty()
         projection.clientAccessChanged(record.firmId, record.clientId, restricted, members.toSet())
-        events.clientAccessChanged(record.firmId, change.caller.actorId, record.clientId, restricted, members)
+        val lead =
+            change.after
+                ?.data
+                ?.path(LEAD_ID)
+                ?.asText("")
+                ?.takeIf { it.isNotBlank() }
+        events.clientAccessChanged(record.firmId, change.caller.actorId, record.clientId, AccessFacts(restricted, members, lead))
     }
 
     /** Lead, backup and team: the account ids with access, sorted and without repeats. */

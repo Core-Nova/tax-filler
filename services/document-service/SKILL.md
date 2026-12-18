@@ -230,8 +230,50 @@ the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and
 `DOCUMENT_FLAGS_ENABLED` (comma-separated keys, default none; `FlagStore.enable` takes only the flags this service
 reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_ENABLED` do): `firm.files` is on in
 `deploy/k8s/overlays/local-vm` only, and in the dev stack when the variable is set in the shell. Until an admin-service
-snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Not built yet: emptying the bin after 30 days, scanning firm files with the
-templates, inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Sorting firm files by template rules is AF12 (below). Not built yet: emptying the bin after 30 days,
+inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+
+## Firm document sorting (AF12, flag `firm.document_sorting`)
+
+A firm file that arrives without a kind is sorted by template rules: no LLM, no cloud OCR, nothing learned by a model.
+Needs `firm.files`; targeting key is the firm. Off, a file without a kind waits in `to_sort` as before and the sort routes
+answer 404.
+
+- **Rules** (`src/docscan/firmsort/rules/<CC>/v<N>.yaml`, BG v1): per document type (invoice, credit note, debit note,
+  bank statement, payroll sheet, contract, NRA letter) keywords with weights (`any` phrases, `zone: top` for the title,
+  `exact`), negatives (a proforma is not an invoice, a credit note is not an invoice), regex fields with checksum
+  validation (ЕИК through the adapter's identifier rule with OCR-lookalike repair, IBAN mod 97) and `evidence` weights,
+  bank layout cues (UniCredit Bulbank, ДСК, ОББ, Райфайзен, Пощенска; synthetic, `[verify]` against real statements).
+  Text is lower-cased and folded with the adapter's `fold_text`, so Latin lookalikes in OCR output still match. Raise
+  `version` on every change: it is stored with each result (`BG-1`). `rules.py` refuses a file that breaks the schema, a
+  field filing does not need (`ALLOWED_FIELDS`: number, date, issuer and recipient ЕИК, amount, period, IBAN, balances) or
+  a kind that is not a firm kind.
+- **Confidence** = (keyword weight + valid-field evidence + the firm's own keywords - negatives) / the type's target,
+  clamped to 0..1. A kind is given only at or above `threshold` (0.65) and `margin` (0.15) ahead of the best type of
+  another kind (`engine.py`). An invoice also needs its direction (sales or purchase): known from the client's own
+  identifier (`own_identifiers`), a firm keyword for `sales_invoices` or `purchase_invoices`; today document-service has no
+  client identifiers, so invoices wait with reason `direction_unknown` and the guess `invoice` until a person picks the
+  side (wiring the client's ЕИК from practice-service is the follow-up).
+- **Pipeline**: `complete` -> `firmsort/read.py` (text layer of the first 2 pages, else the existing Tesseract path, in the
+  scan sandbox child process unless `SCAN_ISOLATION=inline`) -> `FirmSorter.sort` -> `received` with kind, `period` (if
+  empty) and `data.sorting` (`decidedBy: rules`), or `to_sort` with the best guess and the `reason` (`below_threshold`,
+  `ambiguous`, `direction_unknown`, `no_text`, `unreadable`). The text itself is never stored, logged or sent; only the few
+  fields filing needs are kept (`firm_file.sort_fields`) and shown to members (never to portal contacts).
+- **Sort queue** (`firm/sorting.py`, `firm/sort_controller.py`): `GET /v1/files/sort-queue`; `POST /v1/files/{id}/sort`
+  (`{kind, learn?: {text, weight?}}`, `If-Match`) gives the kind to a file in `to_sort`, or corrects one the rules sorted, and
+  keeps the decision as a labelled example (`sort_example`: ids and codes only); `learn` also stores a firm-level keyword
+  (`sort_keyword`: 3 to 60 characters, at most 6 words, no run of 6 digits, 200 per firm) that every later arrival counts,
+  so a taught kind with no built-in rule (`filings`, `other`) can be given by the firm's phrase alone. Keywords:
+  `GET/POST /v1/files/sort-keywords`, `DELETE /v1/files/sort-keywords/{id}`.
+- **Events** (ids and codes only): `document.sorted` (`kind`, `docType`, `decidedBy` rules or person, `rulesVersion`) and
+  `document.to_sort` (`reason`, `docType`), published straight to the bus; a failed publish is logged and never fails the
+  change. Migration `0007_firm_document_sorting.py` (expand only; forced row-level security on `sort_example` and
+  `sort_keyword`).
+- Tests: `tests/test_firmsort.py` (rules, near-misses, golden accuracy over generated texts: 192 positives with 15 % OCR
+  letter noise on half of them and 168 negatives, recall 1.000, no wrong kind, no false accept), `tests/test_firmsort_read.py`
+  (text layer and Tesseract on synthetic pages), `tests/service/test_firm_sorting.py` (the flow against PostgreSQL, S3 and
+  NATS). Samples are generated by `tests/firmsort_samples.py` from fake companies and valid-checksum identifiers
+  (reserved `TEST` bank code), never real data.
 
 ## Broker CSV (K19, parser only)
 
@@ -270,7 +312,7 @@ serves old versions over HTTP yet.
 ## Events
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
-`document.deleted`. Consumes `user.deleted`, `case.closed` (retention clock).
+`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.closed` (retention clock).
 On `user.deleted {userId}` the worker deletes the user's originals and page images in S3 (and anything left under
 `taxpayers/<userId>/`), then the rows (extractions cascade), shreds the taxpayer's data key (AC09), then publishes `user.erasure_completed {eventId, occurredAt, userId,
 service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.

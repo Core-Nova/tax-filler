@@ -367,6 +367,17 @@ class FilingTestBeans {
     @Bean
     fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
 
+    /** AC07: identity's approval tokens, signed in tests with the same throwaway key and their own audience. */
+    @Bean
+    @Primary
+    fun testApprovalLinkTokens(tokens: TestTokens): bg.taxfiller.filing.model.ApprovalLinkTokens =
+        bg.taxfiller.filing.config.NimbusApprovalLinkTokens(
+            com.nimbusds.jose.jwk.source
+                .ImmutableJWKSet(tokens.jwkSet),
+            tokens.issuer,
+            "taxfiller-approval-link",
+        )
+
     @Bean
     @Primary
     fun fakeEngine(): FakeEngine = FakeEngine()

@@ -1,0 +1,66 @@
+# Alert rules of the log stack (Y13). Same conventions as ../rules.yaml: no Alertmanager, firing alerts are read in Grafana
+# and Prometheus; docs/operations/runbook.md section 6.4 has the first check for each. Unit tests: tests/logging.test.yaml.
+# The PII counters come from the Alloy pipeline (logging/alloy/config.alloy, generated from ../log-patterns.json): one
+# counter loki_process_custom_pii_masked_<kind>_total per pattern, labelled by the log's namespace, app, pod and container.
+# A counter appears only after the first masked line; Prometheus cannot compute an increase from a series that starts at 1,
+# hence the second branch of the expression. The alert is kept firing for 24 hours so that it is seen (nobody is paged).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: taxfiller-log-alerts
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  groups:
+    - name: taxfiller.logs
+      rules:
+        - alert: TaxfillerPersonalDataInLogs
+          expr: |
+            sum by (namespace, app, container) (
+              increase({__name__=~"loki_process_custom_pii_masked_.+_total"}[1h])
+            ) > 0
+            or
+            sum by (namespace, app, container) (
+              {__name__=~"loki_process_custom_pii_masked_.+_total"}
+              unless
+              {__name__=~"loki_process_custom_pii_masked_.+_total"} offset 1h
+            ) > 0
+          for: 0m
+          keep_firing_for: 24h
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ $labels.app }} ({{ $labels.container }}) in {{ $labels.namespace }} logged text that looks like personal data'
+            description: 'The log pipeline masked it before storing, so Loki holds no copy; the service still wrote it to its console. Find the log statement and remove it (a service must not log personal data).'
+            runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'
+        - alert: TaxfillerLogPipelineDown
+          expr: |
+            kube_daemonset_status_number_unavailable{namespace="monitoring", daemonset="alloy"} > 0
+            or
+            (kube_statefulset_status_replicas_ready{namespace="monitoring", statefulset="loki"} == 0
+              and on (namespace, statefulset) kube_statefulset_replicas{namespace="monitoring", statefulset="loki"} > 0)
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Log collection is down: Alloy or Loki has no ready pod'
+            description: 'Logs of the application pods are not reaching Loki; kubectl logs still works.'
+            runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'
+        - alert: TaxfillerLogsNotIngested
+          expr: |
+            sum(rate(loki_distributor_bytes_received_total[10m])) == 0
+            and on () sum(kube_pod_status_ready{namespace=~"taxfiller(-dev|-staging|-prod)?", condition="true"}) > 0
+          for: 30m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Loki received no log bytes for 30 minutes while application pods are running'
+            description: 'Alloy may be running but unable to read or push logs (RBAC, the node name selector, the Loki URL).'
+            runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'
+        - alert: TaxfillerLokiVolumeFillingUp
+          expr: |
+            kubelet_volume_stats_available_bytes{namespace="monitoring", persistentvolumeclaim=~"storage-loki-.*"}
+            / kubelet_volume_stats_capacity_bytes{namespace="monitoring", persistentvolumeclaim=~"storage-loki-.*"} < 0.15
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: 'The Loki volume has under 15% free'
+            description: 'Retention is 14 days; a chatty service fills the volume sooner. Look at the log volume panel and the noisiest service dashboard.'
+            runbook: 'docs/operations/runbook.md#64-logs-loki-and-alloy-y13'

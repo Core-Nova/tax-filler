@@ -1,34 +1,110 @@
-# NOT INSTALLED (waits for more disk, item Y02). Loki, single binary, filesystem storage, plus Promtail:
-#   helm repo add grafana https://grafana.github.io/helm-charts
-#   helm upgrade --install loki grafana/loki -n monitoring -f deploy/platform/monitoring/loki-values.yaml
-#   helm upgrade --install promtail grafana/promtail -n monitoring \
-#     --set config.clients[0].url=http://loki-gateway.monitoring.svc/loki/api/v1/push
-# Not rendered or validated yet (no helm in the VM). Logs must stay free of personal and tax data
-# (CLAUDE.md non-negotiables); retention is short on purpose.
+# Y13: Loki, single binary, filesystem storage on one local-path volume. Chart grafana/loki 7.7.0 (pinned by SHA-256 in
+# scripts/vm-k8s-logging.sh), installed by the owner:
+#   pnpm vm vm-k8s-logging.sh            (never by Argo CD; nothing installs it by itself)
+# Checked offline by `pnpm vm vm-logging-check.sh` (helm template, kubeconform, Kyverno CLI, promtool).
+# Why this shape:
+# - Storage: filesystem, not SeaweedFS. Logs are 14 days of small volume on one node; the S3 path would add a second
+#   stateful dependency in another namespace (SeaweedFS lives in the data namespaces, with its own backup and network
+#   rules) and the memory of a bucket client for no gain. Loki is a single replica; if a node loss means 14 days of logs
+#   are gone, that is acceptable (logs are for "what happened", the audit trail is audit-service).
+# - No gateway (nginx), caches, canary, test pod, rules sidecar, self-monitoring: each is another pod or image.
+#   Alloy and Grafana talk to the Service `loki` on 3100 directly.
+# - Retention 336h (14 days), enforced by the compactor; see deploy/platform/monitoring/README.md, "Logs (Y13)".
+# - Logs must stay free of personal and tax data (CLAUDE.md); Alloy masks what slips through (log-patterns.json).
 deploymentMode: SingleBinary
+
 loki:
   auth_enabled: false
-  commonConfig: { replication_factor: 1 }
-  storage: { type: filesystem }
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
   schemaConfig:
     configs:
       - from: '2024-04-01'
         store: tsdb
         object_store: filesystem
         schema: v13
-        index: { prefix: index_, period: 24h }
-  limits_config: { retention_period: 72h }
+        index:
+          prefix: index_
+          period: 24h
+  limits_config:
+    retention_period: 336h
+    reject_old_samples: true
+    reject_old_samples_max_age: 168h
+    max_query_lookback: 336h
+    ingestion_rate_mb: 4
+    ingestion_burst_size_mb: 8
+    per_stream_rate_limit: 2MB
+    per_stream_rate_limit_burst: 4MB
+    max_line_size: 64KB
+    max_line_size_truncate: true
+    volume_enabled: true
+  compactor:
+    working_directory: /var/loki/compactor
+    retention_enabled: true
+    retention_delete_delay: 2h
+    delete_request_store: filesystem
+  ingester:
+    chunk_encoding: snappy
+  querier:
+    max_concurrent: 2
+  analytics:
+    reporting_enabled: false
+  image:
+    pullPolicy: IfNotPresent
+  podSecurityContext:
+    fsGroup: 10001
+    fsGroupChangePolicy: OnRootMismatch
+    runAsGroup: 10001
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile: { type: RuntimeDefault }
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+
 singleBinary:
   replicas: 1
   priorityClassName: taxfiller-platform
   resources:
     requests: { cpu: 50m, memory: 200Mi }
     limits: { memory: 512Mi }
-  persistence: { enabled: true, storageClass: local-path, size: 3Gi }
+  extraEnv:
+    - name: GOMEMLIMIT
+      value: 450MiB
+  persistence:
+    enabled: true
+    storageClass: local-path
+    size: 5Gi
+    # a deleted release keeps its logs until someone removes the claim on purpose
+    whenDeleted: Retain
+    whenScaled: Retain
+    enableStatefulSetAutoDeletePVC: false
+
+gateway: { enabled: false }
 read: { replicas: 0 }
 write: { replicas: 0 }
 backend: { replicas: 0 }
+ingester: { replicas: 0 }
+querier: { replicas: 0 }
+queryFrontend: { replicas: 0 }
+queryScheduler: { replicas: 0 }
+distributor: { replicas: 0 }
+compactor: { replicas: 0 }
+indexGateway: { replicas: 0 }
+bloomCompactor: { replicas: 0 }
+bloomGateway: { replicas: 0 }
 chunksCache: { enabled: false }
 resultsCache: { enabled: false }
 lokiCanary: { enabled: false }
 test: { enabled: false }
+minio: { enabled: false }
+sidecar:
+  rules: { enabled: false }
+monitoring:
+  dashboards: { enabled: false }
+  rules: { enabled: false }
+  serviceMonitor: { enabled: false } # ours: deploy/platform/monitoring/logging/monitors.yaml
+  selfMonitoring: { enabled: false }

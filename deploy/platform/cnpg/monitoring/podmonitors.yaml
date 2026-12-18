@@ -1,0 +1,33 @@
+# The instance exporter (port 9187, named `metrics` by the operator) of every pod of cluster pg, and the operator itself.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cnpg-instances
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [taxfiller-prod-data]
+  selector:
+    matchLabels: { cnpg.io/cluster: pg }
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+      relabelings:
+        - { sourceLabels: [__meta_kubernetes_pod_label_cnpg_io_cluster], targetLabel: cnpg_cluster }
+        - { sourceLabels: [__meta_kubernetes_namespace], targetLabel: environment }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cnpg-operator
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [cnpg-system]
+  selector:
+    matchLabels: { app.kubernetes.io/name: cloudnative-pg }
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 60s

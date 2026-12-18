@@ -61,11 +61,12 @@ class TriageService(
             kind,
             caller,
             query.copy(
-                q =
+                q = null,
+                indexes =
                     query.q
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() }
-                        ?.let(sealed::addressIndex),
+                        ?.let(sealed::addressIndexes),
             ),
         )
 

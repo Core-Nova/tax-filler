@@ -140,6 +140,8 @@ class JdbcRecordRepository(
             "thread" to f.thread?.toString(),
             "category" to f.category,
             "coveredFor" to f.coveredFor,
+            "anyIndex" to (q.indexes != null),
+            "indexes" to (q.indexes?.ifEmpty { null } ?: listOf("")),
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -159,6 +161,7 @@ class JdbcRecordRepository(
             "and (cast(:category as text) is null or t.data ->> 'category' = cast(:category as text)) " +
             "and (cast(:coveredFor as text) is null or t.data ->> 'coveredFor' = cast(:coveredFor as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
+            "and (not cast(:anyIndex as boolean) or t.label in (:indexes)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
     }

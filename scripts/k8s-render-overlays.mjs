@@ -20,6 +20,7 @@ const TARGETS = [
   'deploy/platform/priorityclasses',
   'deploy/platform/kyverno',
   'deploy/platform/monitoring/rendered',
+  'deploy/platform/cnpg/monitoring',
   'deploy/argocd/install',
   'deploy/argocd/apps',
 ];

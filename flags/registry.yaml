@@ -198,6 +198,20 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF05): absence cover. On for a firm: work-service moves open tasks due while their assignee is away
+  # to the cover (sweep) and answers the hand-back summary, conversation-service routes a client's new messages to the
+  # cover, answers the client's "away" notice and sends one e-mail auto-reply per thread and absence; the BFF and the
+  # app only pass on what they answer (off: no banner, no card). Absences themselves (identity-service, AX04) work
+  # without it. Read by work-service (WORK_FLAGS_ENABLED) and conversation-service (CONVERSATION_FLAGS_ENABLED);
+  # targeting key is the firm.
+  firm.absence_cover:
+    description: Absence cover - tasks due during an absence, new client messages and e-mail auto-replies go to the cover, an away notice for the client and a hand-back summary for the member who returns
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX09): compliance-service as a whole; off, every /v1 route of the service answers 404. Targeting
   # key is the firm (token `ws`).
   firm.compliance:
@@ -267,6 +281,17 @@ flags:
   # key is the firm (token `ws`).
   firm.files:
     description: document-service firm files (per client group, entity, year and kind; upload, sort, check, book, bin, history) for firm members and portal contacts
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF12): document-service sorts the firm files that arrive without a kind by template rules (no LLM,
+  # no cloud OCR); what it cannot place waits in the sort queue for a person. Off, a file without a kind goes to
+  # `to_sort` as before and the sort routes answer 404. Needs `firm.files`. Targeting key is the firm (token `ws`).
+  firm.document_sorting:
+    description: document-service sorts uploaded firm files into invoices, bank statements, payroll, contracts and NRA letters by template rules, and queues the rest for a person to sort
     owner: firm
     type: boolean
     default: false
@@ -448,6 +473,20 @@ flags:
   # the export still answers 501. `client: true` so the AC11 screens show the client list only when it is on.
   accountant.workspace_clients:
     description: Managed clients of an accountant workspace in the app (list, create, invite, switch, export)
+    owner: accountant
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-09-30'
+
+  # AC07 client approval by one-time link for managed clients. identity-service (IDENTITY_FLAGS_ENABLED, not targeted:
+  # issuing `/v1/workspaces/{id}/clients/{taxpayerId}/approval-links`, the link page's steps `/v1/approval-links/...`),
+  # filing-service (FILING_FLAGS_ENABLED, targeting key the taxpayer: the link's case read and decision
+  # `/v1/approval-link/...`) and the BFF (`/api/v1/cases/{id}/approval-link`, `/api/v1/approval-links/...`). Needs
+  # `accountant.workspace_clients` on as well. Off (default): those routes answer 404. `client: true` so the
+  # accountant's approval screen offers "send the approval link" only when it is on.
+  accountant.client_approval_link:
+    description: A managed client approves the prepared return by a one-time e-mail link with a code (no account)
     owner: accountant
     type: boolean
     default: false

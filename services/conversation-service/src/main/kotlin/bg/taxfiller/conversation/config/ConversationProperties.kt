@@ -4,6 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 private const val DEFAULT_MAX_BYTES = 1_048_576
 private const val DEFAULT_SKEW_SECONDS = 300L
+private const val DEFAULT_RESEAL_INTERVAL_MS = 300_000L
+private const val DEFAULT_RESEAL_BATCH = 200
 
 /**
  * `taxfiller.conversation`: NATS, the consumers, the outbox relay, the flags this environment turns on, the inbound
@@ -58,6 +60,10 @@ data class ConversationProperties(
         val bodyKeys: String = "",
         /** The key id new values are sealed with; empty = the first of [bodyKeys]. */
         val activeKey: String = "",
+        /** The re-seal job (P07): moves sealed values and their keyed indexes to the active key; tests switch it off and call it. */
+        val resealEnabled: Boolean = true,
+        val resealIntervalMs: Long = DEFAULT_RESEAL_INTERVAL_MS,
+        val resealBatch: Int = DEFAULT_RESEAL_BATCH,
     )
 
     data class Snooze(

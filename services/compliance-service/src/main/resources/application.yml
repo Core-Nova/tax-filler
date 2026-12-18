@@ -38,6 +38,10 @@ taxfiller:
       # COMPLIANCE_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
       field-keys: ${COMPLIANCE_FIELD_KEYS:}
       active-key: ${COMPLIANCE_FIELD_KEY_ACTIVE:}
+      # P07: moves sealed values and the owners' keyed indexes to the active key, a batch per tick; reports rows per key id
+      reseal-enabled: ${COMPLIANCE_RESEAL_ENABLED:true}
+      reseal-interval-ms: ${COMPLIANCE_RESEAL_INTERVAL_MS:300000}
+      reseal-batch: ${COMPLIANCE_RESEAL_BATCH:200}
     review:
       # [verify] Placeholders until checked against ЗМИП and its rules: the next review after an approval, by rating
       # (ISO-8601 periods), and the oldest register extract the `reg` check takes.

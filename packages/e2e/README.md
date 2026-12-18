@@ -85,6 +85,40 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
   is started from Home (`start-BG-2025`, needs the registry to list 2025 as open) and every later screen is reached inside the app
   (`goInApp`), because a full page load goes back to the default return.
 
+## Isolation specs (AC12)
+
+`tests/isolation/` (desktop project): one accountant (own solo workspace, accountant tier), a managed client (made by the
+workspace, AC06), a personal client who gave a grant (PV10) and a third person with nothing to do with either. Each has a case
+and a typed document with a marker only they hold, so a leak is a marker or id in a body. Helpers in `world.ts` (the people,
+`bff`, `expectRefused`), `probes.ts` (every case and document route against another person's ids, guessed ids included).
+
+- `isolation.spec.ts` (read-only): the accountant's lists (own cases, grants, workspace clients) hold their own clients only; acting
+  for the managed client (custodian token) and under the grant: the other client's and the stranger's case, documents, values,
+  review, details, history, guessed ids and a foreign document id under an own case are 403/404; the account export is
+  refused; the managed client's export and the firm search carry nothing of the others; the stranger is refused on all ids and on
+  the workspace routes (list, slots, export, switch, the accountant's grant); "who saw my data" lists the accountant for the client and
+  not for the stranger.
+- `lifecycle.spec.ts` (mutating, serial): the grant revoked ends access within the five minutes a token lives (annotation
+  `revocation` records the seconds; services follow revoked grants, so normally seconds); the managed client archived: the exchange refuses at once
+  and the token handed out ends within five minutes (`custody-ended`); a claimed client (mailed code, own account) sees only their own
+  case and document, custody is over (the exchange is refused), the accountant reaches the data through the grant the claim gave
+  and the client's access list names the accountant. The archive and revoke tests can take up to about 5 minutes each.
+
+Needs (set in the shell before `pnpm dev:stack -- --e2e`, plus the dev admin of `dev-admins.env`):
+
+| Service                                          | Variable                                                      | Flags                                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| identity                                         | `IDENTITY_FLAGS_ENABLED`                                      | `identity.custodian_exchange,accountant.workspace_clients` (and `identity.google_sign_in` as before)               |
+| filing                                           | `FILING_FLAGS_ENABLED`                                        | `accountant.taxpayer_access`                                                                                       |
+| document                                         | `DOCUMENT_FLAGS_ENABLED`                                      | `accountant.taxpayer_access` (and `firm.files` as before)                                                          |
+| billing                                          | `BILLING_FLAGS_ENABLED`                                       | `accountant.slots` (staff set the workspace's slots with the dev admin; a custodian opens a case only with a slot) |
+| notification                                     | `NOTIFICATION_FLAGS_ENABLED`                                  | as before (`email.accountant_network`); the claim mail must reach Mailpit                                          |
+| BFF (client flag, from admin-service's snapshot) | admin API `PUT /api/admin/flags/accountant.workspace_clients` | on, else every managed-client route is 404                                                                         |
+
+The BFF reads `accountant.workspace_clients` from admin-service, not from an environment variable: turn it on there for the
+environment the stack uses. Without the flags the specs fail in `beforeAll` (creating the client or the case) with the
+answer shown.
+
 ## Configuration
 
 `E2E_TARGET=local` (default) or `cluster` derives every URL, the session cookie name and Mailpit

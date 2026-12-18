@@ -8,14 +8,15 @@ import java.util.UUID
 /**
  * One page of a list: the contract's filters, where it starts, and whose view it is. Records of restricted clients
  * are left out unless [viewerSub] is assigned to them or [seeRestricted] (the caller holds `client.restricted.read`).
- * [ownerIndex] is the keyed index of `q` (an owner's whole name or identifier), never the text itself.
+ * [ownerIndexes] are the keyed indexes of `q` (an owner's whole name or identifier) under every configured key, never
+ * the text itself; a record matches when its `ownerIndex` holds one of them.
  */
 data class ListFilter(
     val query: RecordQuery,
     val offset: Int,
     val viewerSub: String,
     val seeRestricted: Boolean,
-    val ownerIndex: String? = null,
+    val ownerIndexes: List<String>? = null,
 )
 
 /** Reads the record tables. Every query filters by firm as well; row-level security is the second line. */

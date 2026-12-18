@@ -426,6 +426,24 @@ shared `ActingService`; dep `accountantWorkspaces` in `buildApp`; test `test/acc
   when not acting. `DELETE /api/v1/clients/{grantId}/session` still ends only that grant's context.
 - No client screens: AC11.
 
+## Client approval by link (AC07)
+
+Flag `accountant.client_approval_link`. Code: `routes/approvalLinks.ts`, `services/approvalLinks.ts`,
+`clients/approvalLinks.ts`, `schemas/approvalLinks.ts`; test `test/approvalLinks.test.ts`.
+
+- **Accountant** (custody session, under `/api/v1/cases/` so the case calls use the custodian token):
+  `POST /api/v1/cases/:id/approval-link` reads the case (must be `awaiting_client_approval`, else 409
+  `case_not_awaiting_approval`) and the preparation of that version, then asks identity with the person's **own** token
+  (`session.accessToken`) to mail the link. Not in custody: 409 `custody_required`. `GET /api/v1/cases/:id/approval-links`
+  shows the links of the case. The link token never reaches the BFF or the app.
+- **Client page** (no session, in `ANONYMOUS_POSTS`, rate limited per address by `APPROVAL_LINK_RATE_LIMIT` per
+  `APPROVAL_LINK_RATE_WINDOW_SECONDS`): `open`, `code` and `verify` under `/api/v1/approval-links/` take the link token
+  in the body. A right code sets the approval token in cookie `tf_apl` (HttpOnly, Secure, `SameSite=Strict`, path
+  `/api/v1/approval-links`, as long as the token lives); it is never in a body. `GET case` and `POST decision` send it to
+  filing in `X-Approval-Token`. After a decision, or a 410, the cookie is cleared. Problems carry only `retryAfterSeconds`
+  and `attemptsLeft` besides the code. Nothing of the token, code, reason or address is logged.
+- The link page needs a browser (cookie); the phone app's bearer mode has no cookie, so a mail link is opened on the web.
+
 ## Firm workspace (AX13 slice A)
 
 `/api/firm/v1` per [bff-firm.yaml](../../contracts/openapi/bff-firm.yaml) (dep `firm` in `buildApp`): `routes/firm.ts`
@@ -470,6 +488,17 @@ member's token (it decides; 404 while `firm.templates` is off). The prefix is no
 generic record route of conversation-service's message templates. `draft-mail` renders in work-service, reads the
 job for its client, and creates a draft in conversation-service (`POST /v1/mail`); `400 not_a_message` for other kinds.
 Test: `test/firmTemplates.test.ts`.
+
+## Absence cover (AF05)
+
+Flag `firm.absence_cover` is read by work-service and conversation-service, not by the BFF: it passes on what they answer.
+`GET /api/firm/v1/hand-back` (`routes/handBack.ts`, `services/handBack.ts`) calls work-service's and conversation-service's
+`GET /v1/hand-back` with the member's token and joins the two: `{summary: {from, to, coverId, taskIds, tasksDone,
+tasksOpen, triageItemIds, threadIds, itemsDone, itemsOpen} | null, partial: ['work' | 'conversation']}`. A 404 (service or
+flag off) is "nothing"; a failure or timeout is named in `partial` and counted as zero. `GET /api/portal/v1/away` is
+conversation-service's `GET /v1/away` for the contact's own client (`chooseClient`, 404 for a client without access;
+`{away: false}` while the flag is off). Ids and dates only: no name is looked up (no service has member names yet).
+Tests: `test/handBack.test.ts`, `test/portal.test.ts` (away).
 
 ## Firm event stream (AX13 slice B)
 

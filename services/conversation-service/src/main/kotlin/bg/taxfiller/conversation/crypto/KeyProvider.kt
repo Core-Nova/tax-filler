@@ -14,6 +14,9 @@ interface KeyProvider {
 
     /** The key with this id, or null when this deployment does not know it. */
     fun key(keyId: String): SecretKey?
+
+    /** Every key id this deployment can open, the active one first. */
+    val keyIds: List<String>
 }
 
 /** Keys read from `CONVERSATION_BODY_KEYS` (`kid1:base64key,kid2:base64key`); `CONVERSATION_BODY_KEY_ACTIVE` names the one used for new values. */
@@ -30,6 +33,8 @@ class EnvKeyProvider(
     }
 
     override fun key(keyId: String): SecretKey? = byId[keyId]
+
+    override val keyIds: List<String> get() = listOf(activeKeyId) + (byId.keys - activeKeyId)
 
     private companion object {
         val KEY_ID = Regex("^[A-Za-z0-9_.-]{1,32}$")
@@ -74,6 +79,8 @@ object DevelopmentKeyProvider : KeyProvider {
     override val activeKeyId: String = DEV_KEY_ID
 
     override fun key(keyId: String): SecretKey? = key.takeIf { keyId == DEV_KEY_ID }
+
+    override val keyIds: List<String> = listOf(DEV_KEY_ID)
 }
 
 /** Chooses the provider for a deployment. */

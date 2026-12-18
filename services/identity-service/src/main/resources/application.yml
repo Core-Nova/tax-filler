@@ -81,9 +81,15 @@ taxfiller:
           - http://localhost:8082/auth/callback
     mfa:
       encryption-key: ${IDENTITY_MFA_KEY:dev-mfa-encryption-key}
+      # P07: kid1:base64key,kid2:base64key (32 bytes each); set, new values name their key and IDENTITY_MFA_KEY only opens older ones
+      keys: ${IDENTITY_MFA_KEYS:}
+      active-key: ${IDENTITY_MFA_KEY_ACTIVE:}
     # D08: persisted token signing keys. KEK = base64 of 32 bytes (openssl rand -base64 32); the default is public and refused behind https
     signing:
       kek: ${IDENTITY_SIGNING_KEK:aWRlbnRpdHktZGV2LXNpZ25pbmcta2VrLUlOU0VDVVI=}
+      # P07: KEKs with ids (kid:base64key,...); set, new keys name their KEK and IDENTITY_SIGNING_KEK only opens older ones
+      keks: ${IDENTITY_SIGNING_KEKS:}
+      active-kek: ${IDENTITY_SIGNING_KEK_ACTIVE:}
       rotation-period: 30d
       activation-delay: 1h
       retire-after: 2h
@@ -92,6 +98,11 @@ taxfiller:
       cache-ttl: 60s
     sessions:
       purge-interval: PT1H # ISO-8601, read by @Scheduled too
+    # P07: moves MFA values and signing keys to the active MFA key / KEK, a batch per tick; reports values per key id
+    crypto:
+      reseal-enabled: ${IDENTITY_RESEAL_ENABLED:true}
+      reseal-interval: PT5M # ISO-8601, read by @Scheduled
+      reseal-batch: 200
     # M14: services that must confirm (user.erasure_completed) before an erasure counts as complete
     erasure:
       expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service}

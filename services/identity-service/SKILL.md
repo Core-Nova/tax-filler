@@ -174,6 +174,11 @@ deliver (see `scripts/smoke-identity.mjs`).
   ends with ten single-use recovery codes (Argon2id hashes). Five wrong codes lock code checks for
   five minutes; a time step is usable once. TOTP secrets are AES-GCM encrypted with
   `IDENTITY_MFA_KEY`; the service refuses to start with the development key when the issuer is https.
+  P07: with `IDENTITY_MFA_KEYS` (`kid:base64key,...`, active `IDENTITY_MFA_KEY_ACTIVE`) new values are stored as
+  `kid:base64` (`KeyedSecretCipher`; the same cipher seals managed clients' label and address) and the passphrase only
+  opens older, unprefixed values (key id `legacy`); the re-seal job (`KeyRotationConfig`, every 5 min,
+  `taxfiller.identity.crypto.*`) moves `user_totp` and `managed_client` values to the active key, so the key rotates
+  without anybody enrolling again (runbook 5.2, test `KeyRotationTest`).
 - Clients: `taxfiller-bff` (users), `taxfiller-admin` (admin panel, staff only: refused at the
   authorize endpoint and again when the token is issued unless the account is staff and used the
   second factor), `taxfiller-mobile` (the phone app, public, PKCE; section "The phone app: public client (G10)"), `taxfiller-bff-service` (client credentials,
@@ -466,6 +471,38 @@ Code: `controller/ManagedClientController`, `controller/ClientClaimController`, 
   silently. Claimed clients are their own accounts; their `managed_client` rows go with the workspace. Transfer to
   another workspace, or deleting managed clients, is not built (owner decision). A downgrade to personal is not blocked:
   the clients stay, the custodian exchange then refuses with `tier_required`.
+
+## Client approval links (AC07)
+
+A managed client (no account) approves the return their accountant prepared through a one-time link and an e-mailed code.
+Flag `accountant.client_approval_link` together with `accountant.workspace_clients` (off: 404 `not_found`). Code:
+`controller/ApprovalLinkController`, `service/ApprovalLinkService` (issue, list), `service/ApprovalLinkVerificationService`
+(open, code, verify), `repository/ApprovalLinkRepository` (table `approval_link`, V23), `model/ApprovalLinks`
+(token and code helpers), `config/ApprovalLinkConfig` (`JwtApprovalTokenIssuer`), `ApprovalLinkNotifier` (templates
+`client_approval_request`, `approval_code`). Settings `taxfiller.identity.approval-links.*` (`days` 7, `path` `/approve`,
+`code-minutes` 10, `code-interval` 60 s, `max-codes` 5, `max-failures` 5, `token-minutes` 15, `audience`
+`taxfiller-approval-link`). Tests: `ApprovalLinkTest`, `ApprovalLinkOffTest`.
+
+- **Why identity**: it holds the client's encrypted address, mints tokens and `amr`, and has the AC06 claim precedent. The
+  link token is mailed straight from here and never returned to the accountant (a public client could otherwise approve
+  for the client).
+- **Issue** (`POST /v1/workspaces/{id}/clients/{taxpayerId}/approval-links`, `client.invite` as for the claim invite): the
+  body is the binding (`caseId`, `caseVersion`, `preparationId`), read by the BFF from filing with the custodian token.
+  Refused for an archived (409 `client_archived`) or claimed client (409 `client_claimed`: they approve in person) or one
+  without an address (409 `client_contact_missing`). The token is `base64url(link id ‖ 32 random bytes)` (64 characters);
+  only its SHA-256 is stored, and the lookup is by id plus a constant-time hash compare. An open link of the same case is
+  revoked. `GET` lists the links' state (never the token or the address), `workspace.read`.
+- **Page steps** (public, CSRF-exempt, the token in the body): `open` changes nothing (a mail scanner spends nothing);
+  `code` mails a 6-digit code (stored hashed, 10 minutes, one a minute, five per link, 429 otherwise); `verify` compares in
+  constant time. A wrong code returns `attemptsLeft`, and the fifth wrong one locks the link (`locked`, 410). The counts
+  commit because the service returns outcomes instead of throwing. The right code turns the link `used` in one statement
+  (`where status = 'open'`, so exactly one of racing requests wins; a replay is 410 `approval_link_gone`) and returns the
+  **approval token**.
+- **Approval token**: an RS256 JWT with the identity keys, audience only `taxfiller-approval-link` (every service's bearer
+  check wants `taxfiller-api`; identity's own resource server refuses this audience through `ApprovalAudienceRefused`),
+  `sub` the managed taxpayer, `act.sub` `link:<id>`, `amr` `[link, otp]`, `apl` `{id, case, ver, prep, ws}`, 15 minutes and
+  never past the link's end. Only filing-service accepts it (`/v1/approval-link/*`).
+- Not built: revoking links when the case changes (filing refuses a stale binding with 410 instead), the PDF on the page.
 
 ## Firm tenancy (AX04)
 
@@ -794,10 +831,12 @@ signs and verifies with the same keys.
   waiting key at the next check; to force a new key set the active key's `activated_at` into the past (older than
   `rotation-period`) and wait one check interval, then activate as above. Emergency (key leaked): do both, then
   `update signing_key set retire_at = now() where state = 'published'` once the new key signs; tokens signed with the old key stop
-  verifying at once. **Rotating the KEK itself is not implemented**: changing `IDENTITY_SIGNING_KEK` makes the stored keys
-  unreadable and identity stops at start. If it was lost or changed: `delete from signing_key` (all tokens invalid, everybody signs
-  in again; refresh tokens survive because they are opaque) and restart. A planned KEK rotation needs a re-wrap job (read with
-  the old KEK, write with the new) first.
+  verifying at once. **Rotating the KEK** (P07, runbook 5.2): set `IDENTITY_SIGNING_KEKS` (`kid:base64key,...`) and
+  `IDENTITY_SIGNING_KEK_ACTIVE`, keeping `IDENTITY_SIGNING_KEK` while unprefixed keys remain (`KeyedKeyWrapper`: new private
+  halves are stored `kekId:base64`, the signing kid stays the associated data); the re-seal job re-wraps `private_key_enc` under
+  the active KEK (compare-and-set; a key retired meanwhile is left), so no signing key changes and nobody is signed out. Remove the
+  old KEK when `pnpm keys:status --retire <id>` passes. A KEK lost while it still wraps a key: `delete from signing_key` (all tokens
+  invalid, everybody signs in again; refresh tokens survive because they are opaque) and restart.
 
 ## Data export (M14)
 

@@ -23,6 +23,14 @@
         "query": "prometheus",
         "current": {},
         "hide": 0
+      },
+      {
+        "name": "loki",
+        "label": "Logs",
+        "type": "datasource",
+        "query": "loki",
+        "current": {},
+        "hide": 0
       }
     ]
   },
@@ -426,6 +434,70 @@
           "expr": "prometheus_tsdb_head_series",
           "legendFormat": "series",
           "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Log lines masked as personal data (24 h, should be empty)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (namespace, app) (increase({__name__=~\"loki_process_custom_pii_masked_.+_total\"}[24h])) > 0",
+          "legendFormat": "{{namespace}} {{app}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Log lines per second by namespace",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum by (namespace) (rate({namespace=~\"taxfiller.*\"}[5m]))",
+          "legendFormat": "{{namespace}}",
+          "refId": "A"
         }
       ]
     }

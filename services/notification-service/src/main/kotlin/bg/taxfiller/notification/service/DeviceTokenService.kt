@@ -42,7 +42,7 @@ class DeviceTokenService(
         val now = clock.instant()
         val registration =
             tx.inTransaction {
-                val known = repository.findByIndex(index)
+                val known = repository.findByAnyIndex(cipher.indexes(token))
                 if (known != null) {
                     repository.refresh(known.id, accountId, platform, now)
                     Registration(mapper.toModel(known.copy(accountId = accountId, platform = platform, lastSeenAt = now)), false)

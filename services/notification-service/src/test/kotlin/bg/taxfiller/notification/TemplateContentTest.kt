@@ -43,6 +43,8 @@ class TemplateContentTest {
                 "notification_digest",
                 "documents_requested",
                 "return_awaiting_approval",
+                "client_approval_request",
+                "approval_code",
             )
     }
 

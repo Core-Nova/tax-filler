@@ -1,0 +1,7 @@
+Hello,
+
+your accountant on Tax Filler prepared your tax return and asks you to approve it before it is filed. Open the link, review the return and approve it or send it back with a comment. We will send a code to this address to confirm it is you:
+
+{{link}}
+
+The link is valid until {{date}} inclusive and can be used once. Do not forward it. If you did not expect this message, ignore it.

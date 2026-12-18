@@ -1,0 +1,172 @@
+# Y09: one Database per service except identity (created by the cluster bootstrap), each owned by the service's own role.
+# databaseReclaimPolicy retain: deleting an object here never drops the database.
+# CONNECT stays open to every role until `pnpm vm vm-cnpg-migrate.sh acl` has run (the Database object cannot revoke it);
+# the runbook runs it right after the first sync and the check in the same script reports a role that can still connect elsewhere.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-filing
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: filing
+  owner: filing_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-document
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: document
+  owner: document_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-submission
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: submission
+  owner: submission_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-audit
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: audit
+  owner: audit_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-notification
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: notification
+  owner: notification_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-admin
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: admin
+  owner: admin_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-practice
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: practice
+  owner: practice_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-work
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: work
+  owner: work_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-conversation
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: conversation
+  owner: conversation_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-compliance
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: compliance
+  owner: compliance_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-billing
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: billing
+  owner: billing_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-insights
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: insights
+  owner: insights_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-engine
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: engine
+  owner: engine_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain

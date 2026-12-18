@@ -56,7 +56,11 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   share) are never in `data`, history lines, events or logs: one JSON object per file in `sealed_content`,
   AES-256-GCM under the field key (`COMPLIANCE_FIELD_KEYS`, `kid:base64` like conversation-service; the development
   key is refused behind an https issuer), bound to firm, type and id, opened into a copy of `data` for the response.
-  `q` is an owner's whole name or identifier, matched through keyed HMAC indexes (`ownerIndex`, never in a response).
+  `q` is an owner's whole name or identifier, matched through keyed HMAC indexes (`ownerIndex`, never in a response),
+  under every configured key (P07). Key rotation (runbook 5.2): the re-seal job (`SealedContentReseal`, every 5 min,
+  `COMPLIANCE_RESEAL_*`) moves `sealed_content` rows to the active key and recomputes `ownerIndex` in the row's firm
+  transaction (compare-and-set; cross-firm reads through the select-only policy `app.sweep = 'reseal'`, V3); log line
+  `sealed rows by key id` and gauge `taxfiller.sealed.rows.old_key`. Test `KeyRotationTest`.
   Deleting a draft erases its sealed row.
 - **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws`, `FirmClaims`, `SoloWorkspaceTest`). Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
   every table except `outbox_event` has forced RLS on `firm_id`. The `/{id}` loader reads in the caller's firm and the

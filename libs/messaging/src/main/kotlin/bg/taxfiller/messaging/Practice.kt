@@ -44,7 +44,8 @@ data class ClientStatusChanged(
 
 /**
  * Payload of `practice.client.access_changed.v1`: [memberIds] are the account ids (token `sub`) assigned to the client
- * after the change; when [restricted], only they (and roles holding `client.restricted.read`) may see it.
+ * after the change; when [restricted], only they (and roles holding `client.restricted.read`) may see it. [leadId] is
+ * the lead among them.
  */
 data class ClientAccessChanged(
     val eventId: UUID,
@@ -54,6 +55,8 @@ data class ClientAccessChanged(
     val clientId: UUID,
     val restricted: Boolean,
     val memberIds: List<String>,
+    /** The assignment's lead (account id), for whom a client's messages wait; null after the assignment was deleted (AF05). */
+    val leadId: String? = null,
 )
 
 /**

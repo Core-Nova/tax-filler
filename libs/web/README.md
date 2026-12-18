@@ -17,7 +17,7 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   writes its `audit.admin` line). Tests: `RequiresTest`.
 - Version (PV22, `Version.kt`): `GET /version` in every service, public whatever `taxfiller.security.public-paths` says
   (the bearer filter adds `/version`; identity-service permits it in its own chain). Answers `{service, version, commit,
-  builtAt}` from `spring.application.name` and the environment variables `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`,
+builtAt}` from `spring.application.name` and the environment variables `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`,
   `TAXFILLER_BUILT_AT` (defaults `dev`, `unknown`, `unknown`); a service may define its own `VersionInfoSource`.
   Tests: `VersionTest`.
 - Revoked grants (PV11): the auto-configured `PermissionGuard` takes the service's `RevokedGrants` bean (libs/security;
@@ -30,10 +30,12 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   `taxfiller.authz.decision.records{service,outcome}`. A record that does not exist is recorded through
   `notFound`/`requireFound`. When a staff member's or delegate's record cannot be written the guard throws
   `AuditUnavailableException` (503 `audit_unavailable`). Request id and trace id come from the log context (MDC).
+- `KeyUsageGauges` (P07): a libs/security `KeyUsageSink` on a `MeterRegistry`, gauge `taxfiller.sealed.rows.old_key{service,source}`
+  (values still sealed with a key other than the active one); the services' key rotation jobs report into it.
 - API version prefix and deprecation (PV14, `versioning/`): `ApiVersionConfigurer` serves every `@RestController`
   under `/v1` (`taxfiller.web.api-prefix`, empty turns it off; this library's own tests do), except classes marked
   `@Unversioned` (login pages and other paths browsers open directly, dev helpers). Services write controller paths
   without the prefix; public paths, Spring Security matchers and clients name `/v1/...`. `@DeprecatedEndpoint(since,
-  sunset, successor)` on a method or controller makes `DeprecationInterceptor` add `Deprecation: @<unix seconds>`,
+sunset, successor)` on a method or controller makes `DeprecationInterceptor` add `Deprecation: @<unix seconds>`,
   `Sunset: <HTTP date>` and `Link: <successor>; rel="successor-version"`; `DeprecationHeaders.of(...)` builds the same
   headers for code that sets them itself. Tests: `ApiVersioningTest`. Rules: [contracts/README.md](../../contracts/README.md#versioning-pv14).

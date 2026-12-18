@@ -45,6 +45,8 @@ tags:
     description: Conversations per client group, tagged by entity
   - name: messages
     description: Messages and client chat
+  - name: absence-cover
+    description: Absence cover (AF05)
   - name: mail
     description: The firm's outbound e-mail
   - name: templates
@@ -1239,6 +1241,52 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/away:
+    get:
+      tags: [absence-cover]
+      operationId: getAway
+      summary: Whether the client's lead is away today
+      description: |
+        Behind the flag `firm.absence_cover` (off for the firm: `away` is false). `away` is true while the lead of client
+        group `client` (practice-service's assignment) has an absence running today (Europe/Sofia); `memberId` is the lead's
+        account id, `until` the last day away and `coverId` who replies (absent when nobody covers). A portal contact
+        reads it for their own client; a member with `mail.read`. Ids and a date only: the portal shows a first name when
+        the client screens have one.
+      x-permission: mail.read
+      x-permission-note: 'decided in service on the client named in the query; a portal contact reads it with `portal.read` on their own client'
+      parameters:
+        - { name: client, in: query, required: true, description: Client group id, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The notice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AwayNotice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/hand-back:
+    get:
+      tags: [absence-cover]
+      operationId: getConversationHandBack
+      summary: What the cover took of my inbox while I was away
+      description: |
+        Behind the flag `firm.absence_cover` (off for the firm: `summary` is null). For the caller's own latest absence that
+        ended within 14 days: the triage items the cover took for them (`coveredFor` the caller: items woken by the sweep,
+        a contact's chat message while they were away and mail in a thread filed to their client), as ids and counts only.
+        `summary` is null when there was no such absence.
+      x-permission: mail.read
+      responses:
+        '200':
+          description: The summary or null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationHandBackResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/feedback/{id}:
     put:
       tags: [feedback]
@@ -1828,6 +1876,33 @@ components:
         score: { type: integer, minimum: 1, maximum: 5, description: Absent until rated }
         comment: { type: string, maxLength: 500, description: The contact's own comment, when there is one }
         changeableUntil: { type: string, format: date-time, description: Seven days after the first rating; absent until rated }
+    AwayNotice:
+      type: object
+      required: [away]
+      properties:
+        away: { type: boolean }
+        memberId: { type: string, format: uuid, description: The lead's account id }
+        coverId: { type: string, format: uuid, description: Who replies while the lead is away }
+        until: { type: string, format: date, description: The last day away }
+    ConversationHandBack:
+      type: object
+      required: [from, to, coverId, triageItemIds, threadIds, itemsDone, itemsOpen]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        coverId: { type: [string, 'null'], format: uuid }
+        triageItemIds: { type: array, items: { type: string, format: uuid } }
+        threadIds: { type: array, items: { type: string, format: uuid } }
+        itemsDone: { type: integer, minimum: 0 }
+        itemsOpen: { type: integer, minimum: 0 }
+    ConversationHandBackResponse:
+      type: object
+      required: [summary]
+      properties:
+        summary:
+          oneOf:
+            - { $ref: '#/components/schemas/ConversationHandBack' }
+            - { type: 'null' }
     FeedbackPrompt:
       type: object
       required: [pending, recent]

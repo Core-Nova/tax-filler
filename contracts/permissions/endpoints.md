@@ -60,6 +60,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/api/firm/v1/{records}/{id}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}/{id}/transitions` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/files/{id}/complete` | `firm.read`; document-service decides (`job.write`). The file is created with `POST /files` (the answer carries the pre-signed `upload` address), the bytes are sent there, then this call makes it `to_sort` or `received`; it is idempotent. 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or `too_many_pages` turn the file into `rejected`. | not compared |
+| GET | `/api/firm/v1/files/sort-queue` | `firm.read`; document-service decides (`client.read`) and answers 404 while the flag `firm.document_sorting` is off for the firm. Files in status `to_sort`, newest first; each carries the rules' best guess in `data.sorting`. | not compared |
+| POST | `/api/firm/v1/files/{id}/sort` | `firm.read`; document-service decides (`job.write`). The file is `to_sort`, or `received` with its kind given by the rules; anything else is 409 `transition_not_allowed`. The decision is kept as a labelled example (ids and codes); `learn` also teaches the firm a keyword for the kind (422 `keyword_not_allowed` for a phrase with a long number). | not compared |
 | GET | `/api/firm/v1/timesheets/{memberId}/{week}` | `firm.read`; work-service decides: a member reads their own week; another member's week needs `time.approve`. | not compared |
 | POST | `/api/firm/v1/timesheets/{memberId}/{week}/{action}` | `firm.read`; work-service decides: `submit` is the member's own week (`time.submit`); `approve` and `sendback` need `time.approve`. A week that is not in the right status is 409 `transition_not_allowed`. | not compared |
 | PUT | `/api/firm/v1/aml-files/{id}/answers` | `firm.read`; compliance-service decides (`aml.write`); a submitted, approved or rejected file is 409 `record_locked`. | not compared |
@@ -77,6 +79,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/notifications/inbox` | `firm.read`; notification-service answers for the caller only, with the catalogue text in the caller's language. | not compared |
 | POST | `/api/firm/v1/notifications/inbox/{id}/read` | `firm.read`; notification-service: idempotent; 404 when the id is not the caller's. | not compared |
 | GET | `/api/firm/v1/access-log` | `firm.read`; audit-service decides (`audit.read.firm`, the partner role only): another firm role is 403, no active firm 404. Entries hold codes and opaque ids, never a name. | not compared |
+| GET | `/api/firm/v1/hand-back` | `firm.read`; each service decides and answers only for the caller (`job.read`, `mail.read`) | not compared |
 | GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{country}/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
 | POST | `/api/firm/v1/proposals/{id}/send` | `firm.read`; practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`). | not compared |
 | POST | `/api/firm/v1/portal-access/{id}/invite` | `firm.read`; practice-service decides (`client.write`); the BFF forwards the token and relays a 400, 403, 404, 409 or 503 unchanged. firm.read is the floor: a firm member. | not compared |
@@ -102,6 +105,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/api/portal/v1/payment-methods/{id}` | `portal.pay` | not compared |
 | GET | `/api/portal/v1/messages` | `portal.read` | not compared |
 | POST | `/api/portal/v1/messages` | `portal.message` | not compared |
+| GET | `/api/portal/v1/away` | `portal.read` | not compared |
 | GET | `/api/portal/v1/feedback/prompt` | `portal.read` | not compared |
 | PUT | `/api/portal/v1/feedback/{id}` | `portal.message` | not compared |
 | GET | `/api/portal/v1/documents` | `portal.read` | not compared |
@@ -237,6 +241,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/workspaces/{id}/clients/{taxpayerId}/switch` | `workspace.read` | not compared |
 | GET | `/api/v1/workspaces/{id}/clients/{taxpayerId}/export` | `workspace.read` | not compared |
 | POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
+| POST | `/api/v1/cases/{id}/approval-link` | `client.invite`; decided by identity-service on the own token: a member of the solo workspace (`owner`, `preparer`) | not compared |
+| GET | `/api/v1/cases/{id}/approval-links` | `workspace.read`; decided by identity-service on the own token | not compared |
+| POST | `/api/v1/approval-links/open` | none (anonymous: relays to identity-service, where the mailed link token is the proof) | not compared |
+| POST | `/api/v1/approval-links/code` | none (anonymous: the link token is the proof; the code goes only to the client's own address) | not compared |
+| POST | `/api/v1/approval-links/verify` | none (anonymous: the link token and the mailed code are the two proofs) | not compared |
+| GET | `/api/v1/approval-links/case` | `case.read`; decided by filing-service on the approval token | not compared |
+| POST | `/api/v1/approval-links/decision` | `filing.approve` (in person); decided by filing-service on the approval token | not compared |
 | POST | `/api/v1/handoff/redeem` | `document.upload` | not compared |
 | DELETE | `/api/v1/delegations/{id}` | `grant.revoke`; decided by identity-service per record (the accountant holding the grant may end it too) | not compared |
 | GET | `/api/v1/clients` | `grant.read.own` | not compared |
@@ -363,6 +374,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/comments/{id}` | `comment.write` | @Requires |
 | PATCH | `/v1/comments/{id}` | `comment.write` | @Requires |
 | GET | `/v1/feedback/prompt` | `portal.read` | @DecidedInService |
+| GET | `/v1/away` | `mail.read`; decided in service on the client named in the query; a portal contact reads it with `portal.read` on their own client | @DecidedInService |
+| GET | `/v1/hand-back` | `mail.read` | @Requires |
 | PUT | `/v1/feedback/{id}` | `portal.message` | @DecidedInService |
 | POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
@@ -380,6 +393,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
 | GET | `/v1/files` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
 | POST | `/v1/files` | `job.write`; Portal contacts: portal.upload on the client (and entity). | not compared |
+| GET | `/v1/files/sort-queue` | `client.read` | not compared |
+| GET | `/v1/files/sort-keywords` | `client.read` | not compared |
+| POST | `/v1/files/sort-keywords` | `job.write` | not compared |
+| DELETE | `/v1/files/sort-keywords/{keywordId}` | `job.write` | not compared |
+| POST | `/v1/files/{fileId}/sort` | `job.write` | not compared |
 | GET | `/v1/files/{fileId}` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
 | DELETE | `/v1/files/{fileId}` | `job.write` | not compared |
 | PATCH | `/v1/files/{fileId}` | `job.write` | not compared |
@@ -428,6 +446,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}/correction` | `case.read` | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
+| GET | `/v1/approval-link/case` | `case.read`; decided in the service on the approval token: the taxpayer of the bound case, through the link | @DecidedInService |
+| POST | `/v1/approval-link/decision` | `filing.approve` (in person); decided in the service on the approval token: the taxpayer of the bound case, through the link | @DecidedInService |
 
 ## identity-service ([identity.yaml](../openapi/identity.yaml))
 
@@ -497,6 +517,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/workspaces/{id}/clients/{taxpayerId}/unarchive` | `client.archive`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
 | POST | `/v1/workspaces/{id}/clients/{taxpayerId}/invite` | `client.invite`; decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier | @DecidedInService |
 | POST | `/v1/client-claims/accept` | none (anonymous: the single-use code mailed to the contact address is the proof; it reads nothing else) | @NoPermission |
+| GET | `/v1/workspaces/{id}/clients/{taxpayerId}/approval-links` | `workspace.read`; decided in the service: a member of the solo workspace, the accountant tier | @DecidedInService |
+| POST | `/v1/workspaces/{id}/clients/{taxpayerId}/approval-links` | `client.invite`; decided in the service: a member of the solo workspace (`owner`, `preparer`), the accountant tier | @DecidedInService |
+| POST | `/v1/approval-links/open` | none (anonymous: the link token mailed to the managed client is the proof; it reads only the link state) | @NoPermission |
+| POST | `/v1/approval-links/code` | none (anonymous: the link token is the proof; the code goes only to the client's own address) | @NoPermission |
+| POST | `/v1/approval-links/verify` | none (anonymous: the link token and the code mailed to the client's address are the two proofs) | @NoPermission |
 | GET | `/v1/taxpayers/me` | `account.manage` (in person) | @Requires |
 | GET | `/v1/members` | `firm.read` | @Requires |
 | GET | `/v1/members/{id}` | `firm.read` | @Requires |
@@ -795,6 +820,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/checklists/{jobId}` | `job.read` | @Requires |
 | PUT | `/v1/checklists/{jobId}` | `job.write` | @Requires |
 | GET | `/v1/capacity` | `report.read` | @Requires |
+| GET | `/v1/hand-back` | `job.read` | @Requires |
 | GET | `/v1/automations` | `automation.manage` | @Requires |
 | POST | `/v1/automations` | `automation.manage` | @Requires |
 | GET | `/v1/automations/{id}` | `automation.manage` | @Requires |

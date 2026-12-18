@@ -17,3 +17,5 @@ export type CheckoutLink = Schemas['CheckoutLink'];
 /** AF43: a request for a rating and its answer, and the prompt (what to ask now, the latest answer still open to change). */
 export type PortalFeedback = Schemas['PortalFeedback'];
 export type PortalFeedbackPrompt = Schemas['PortalFeedbackPrompt'];
+/** AF05: whether the contact the client deals with is away today, until when and who replies. */
+export type PortalAway = Schemas['PortalAway'];

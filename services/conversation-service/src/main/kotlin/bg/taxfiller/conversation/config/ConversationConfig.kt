@@ -21,20 +21,27 @@ import bg.taxfiller.conversation.model.RecordDataShape
 import bg.taxfiller.conversation.model.RecordKinds
 import bg.taxfiller.conversation.model.RecordReads
 import bg.taxfiller.conversation.model.TriageItemKind
+import bg.taxfiller.conversation.repository.AbsenceCoverStore
 import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.FeedbackStore
 import bg.taxfiller.conversation.repository.InboundMessages
+import bg.taxfiller.conversation.repository.JdbcAbsenceCoverStore
 import bg.taxfiller.conversation.repository.MailScheduleReader
 import bg.taxfiller.conversation.repository.MailboxTokens
 import bg.taxfiller.conversation.repository.MemberDirectory
 import bg.taxfiller.conversation.repository.PortalContacts
 import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
+import bg.taxfiller.conversation.service.AbsenceCoverPorts
+import bg.taxfiller.conversation.service.AbsenceCoverService
+import bg.taxfiller.conversation.service.AutoReplyMail
 import bg.taxfiller.conversation.service.ChatEvents
 import bg.taxfiller.conversation.service.ClientReferences
 import bg.taxfiller.conversation.service.CommentEffects
 import bg.taxfiller.conversation.service.CommentPorts
 import bg.taxfiller.conversation.service.CommentService
+import bg.taxfiller.conversation.service.CoverHooks
+import bg.taxfiller.conversation.service.CoverLookup
 import bg.taxfiller.conversation.service.FeedbackJobEvents
 import bg.taxfiller.conversation.service.FeedbackParts
 import bg.taxfiller.conversation.service.FeedbackRequestService
@@ -86,6 +93,7 @@ import jakarta.validation.Validator
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.mail.javamail.JavaMailSender
 import java.time.Clock
 import java.time.Duration
@@ -273,7 +281,8 @@ class ConversationConfig {
         events: ConversationEventRecorder,
         sealed: SealedFields,
         json: ObjectMapper,
-    ): InboundEffects = InboundEffects(flags, events, sealed, json)
+        cover: CoverHooks,
+    ): InboundEffects = InboundEffects(flags, events, sealed, json, cover)
 
     @Bean
     fun inboundMailService(
@@ -324,12 +333,45 @@ class ConversationConfig {
         json: ObjectMapper,
     ): MessageParts = MessageParts(shape, access, counters, chat, json)
 
+    /** Absence and cover (AF05, flag `firm.absence_cover`): a client's messages go to the cover while the lead is away. */
+    @Bean
+    fun absenceCoverStore(jdbc: JdbcClient): AbsenceCoverStore = JdbcAbsenceCoverStore(jdbc)
+
+    @Bean
+    fun coverLookup(
+        store: AbsenceCoverStore,
+        absences: AbsenceProjection,
+        flags: FeatureFlags,
+    ): CoverLookup = CoverLookup(store, absences, flags)
+
+    @Bean
+    fun autoReplyMail(
+        sender: MailSender,
+        props: ConversationProperties,
+    ): AutoReplyMail = AutoReplyMail(sender, props.mail.messageIdDomain)
+
+    @Bean
+    fun absenceCoverPorts(
+        lookup: CoverLookup,
+        events: ConversationEventRecorder,
+        mail: AutoReplyMail,
+        access: ThreadAccess,
+        json: ObjectMapper,
+    ): AbsenceCoverPorts = AbsenceCoverPorts(lookup, events, mail, access, json)
+
+    @Bean
+    fun absenceCoverService(
+        core: RecordCore,
+        ports: AbsenceCoverPorts,
+    ): AbsenceCoverService = AbsenceCoverService(core, ports)
+
     @Bean
     fun chatEvents(
         events: ConversationEventRecorder,
         contacts: PortalContacts,
         feedback: FeedbackRequests,
-    ): ChatEvents = ChatEvents(events, contacts, feedback)
+        cover: CoverHooks,
+    ): ChatEvents = ChatEvents(events, contacts, feedback, cover)
 
     /** Client feedback (AF43): the requests for a rating, the work event that makes them and the portal's prompt and answer. */
     @Bean

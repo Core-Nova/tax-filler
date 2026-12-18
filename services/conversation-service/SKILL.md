@@ -52,7 +52,12 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   (`CONVERSATION_BODY_KEYS`, `kid:base64` like filing-service; the development key is refused behind an https
   issuer), bound to firm, type and id. `RecordViews` opens them into a copy of `data` for the response only. Triage
   `q` is an exact sender address matched through a keyed HMAC index (`label`); subjects are never searched.
-  Rotating the active key leaves older indexes unmatched (re-index when rotating).
+  Key rotation (P07, runbook 5.2): searches match the index under every configured key, and the re-seal job
+  (`SealedContentReseal`, every 5 min, `CONVERSATION_RESEAL_*`) moves `sealed_content` rows to the active key and
+  recomputes the sender and subject indexes of the same records in the row's firm transaction (compare-and-set on the
+  payload; cross-firm reads through the select-only policy `app.sweep = 'reseal'`, V6). The index stays derived from the
+  body key (no separate index key): it retires with it. Log line `sealed rows by key id` and gauge
+  `taxfiller.sealed.rows.old_key` after each tick. Test `KeyRotationTest`.
 - **Clients.** A mailbox has no client. An item gets one by `file` (the client is decided through the decision
   function: a hidden restricted client is 400 `not_found` on `input.clientId`), which also moves the thread and its
   messages to that client and adds the entity to the thread's `entityIds`.
@@ -75,6 +80,22 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   (the cover finds them with `assignee=`). `coveredFor` stays when the item is reassigned (a later absence replaces it)
   and is a list filter. `to-task` sends `assigneeChosen: false` only when the assignee came from the item and is not the
   caller, and then work-service applies the same rule to the task.
+- **Away client messages** (AF05, flag `firm.absence_cover`, default off, read per firm; `CONVERSATION_FLAGS_ENABLED`;
+  `AbsenceCoverService`, V7). The member a client deals with is the **lead** of its assignment: practice's
+  `practice.client.access_changed.v1` now carries `leadId` (null after the assignment is deleted) and the existing
+  consumer keeps it in `client_lead`. While the lead has an absence running today with a cover that may take the client
+  (the `AbsenceCover` rule): a **portal contact's chat message** makes a triage item of its own for the cover (`assigned`,
+  `coveredFor` the lead, thread and message ids, no subject, `conversation.triage.item_created.v1` channel `chat` and
+  `item_changed.v1`); **inbound mail in a thread already filed to the client** (a reply; mail of an unknown sender has no
+  client yet) arrives assigned to the cover the same way; the sender of that mail gets **one auto-reply per thread and
+  absence** (`absence_notice`, claimed before the hand-over and given back when the mail server refuses; from the
+  mailbox's own address, `In-Reply-To` the arriving message, bilingual text with the last day away and no name; never to
+  `no-reply`, `postmaster` or `mailer-daemon` addresses). Without a cover only the auto-reply and the notice happen.
+  `GET /v1/away?client=` (a contact with `portal.read` on the client, a member with `mail.read`; flag off or nobody away:
+  `{away: false}`) gives `away`, `memberId`, `coverId` and `until` (ids and a date: first names are not in any
+  service yet, so the portal shows a text without names). `GET /v1/hand-back` (`mail.read`, the caller's own, flag off:
+  `summary` null): the triage items with `coveredFor` the caller changed since their latest absence of the last 14 days
+  began (ids, thread ids, counts done and open). Tests `AbsenceNoticeTest`.
 - **Events** through the outbox (relay every 2 s, stream `CONVERSATION`, `conversation.>`):
   `conversation.message.received.v1` (message, thread, client when filed, channel) and
   `conversation.triage.item_created.v1` (item, channel) per inbound message, `conversation.message.received.v1` with

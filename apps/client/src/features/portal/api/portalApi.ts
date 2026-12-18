@@ -1,6 +1,7 @@
 import type { Api } from '../../../api/client';
 import type {
   CheckoutLink,
+  PortalAway,
   PortalFeedback,
   PortalFeedbackPrompt,
   PortalAccount,
@@ -46,6 +47,8 @@ export interface PortalApi {
   invoice(id: string): Promise<RecordEnvelope>;
   pay(id: string): Promise<CheckoutLink>;
   approve(id: string): Promise<RecordEnvelope>;
+  /** AF05: whether the lead of the client group is away today (`away` is false while the firm has it off). */
+  away(client?: string): Promise<PortalAway>;
   /** AF43: the rating asked for now (one a day at most) and the latest one still open to change. */
   feedbackPrompt(): Promise<PortalFeedbackPrompt>;
   /** AF43: rates a filed job or a firm reply (1 to 5), or changes the rating within 7 days. */
@@ -144,6 +147,10 @@ export class HttpPortalApi implements PortalApi {
     return this.api.request<CheckoutLink>('POST', `${BASE}/invoices/${seg(id)}/pay`, undefined, {
       language: this.language(),
     });
+  }
+
+  away(client?: string) {
+    return this.read<PortalAway>(`/away${queryOf(client)}`);
   }
 
   feedbackPrompt() {

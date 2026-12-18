@@ -78,6 +78,11 @@ taxfiller:
       token-key-active: ${NOTIFICATION_TOKEN_KEY_ACTIVE:}
       max-attempts: 5
       first-retry-seconds: 30
+    crypto:
+      # P07: moves device tokens (and their lookup index) to the active token key, a batch per tick; reports devices per key id
+      reseal-enabled: ${NOTIFICATION_RESEAL_ENABLED:true}
+      reseal-interval-ms: ${NOTIFICATION_RESEAL_INTERVAL_MS:300000}
+      reseal-batch: ${NOTIFICATION_RESEAL_BATCH:200}
     # U11, U12: bounces and complaints, one-click unsubscribe. A blank secret switches its part off (the webhook refuses
     # every call, no hash is made, no link goes into a mail). Set all three from secrets; never commit values.
     email:

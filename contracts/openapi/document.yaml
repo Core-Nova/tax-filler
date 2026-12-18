@@ -39,6 +39,17 @@ info:
     client and entity; they change nothing. A file of another firm, or one the caller may not see, is 404
     `not_found`. A file uploaded for a request item publishes `document.received` (ids only). With the flag off for
     the firm, every `/v1/files` route answers 404.
+
+    **Document sorting (AF12, flag `firm.document_sorting`, needs `firm.files`).** A file that arrives without a kind
+    is read (text layer, else local Tesseract; no LLM, no cloud OCR) and sorted by declarative template rules per kind:
+    invoice, credit and debit note, bank statement, payroll sheet, contract, NRA letter. At or above the confidence
+    threshold and clear of the next kind it gets its kind and the status `received`, with `data.sorting` (the guess,
+    confidence, version of the rules, and only the fields filing needs, checksum-validated). Otherwise it stays
+    `to_sort` and shows in `GET /v1/files/sort-queue` for a person, who answers with `POST /v1/files/{fileId}/sort`;
+    that is kept as a labelled example (ids and codes) and can teach the firm a keyword for the kind
+    (`/v1/files/sort-keywords`). An invoice also needs its direction (sales or purchase): until the client's own
+    identifier is known to the service it waits as `direction_unknown`. Events: `document.sorted` and
+    `document.to_sort`, ids and codes only. Off, the sort routes answer 404 and a file without a kind waits as before.
 servers:
   - url: http://localhost:8085
 security:
@@ -266,6 +277,123 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/sort-queue:
+    get:
+      operationId: listSortQueue
+      summary: The files waiting for a person to sort them (AF12), newest first
+      description: |
+        Files in status `to_sort`: they arrived without a kind and the template rules could not place them (below the
+        confidence threshold, two kinds too close, an invoice whose direction is not known, no readable text). Each
+        carries the rules' best guess in `data.sorting` (`docType`, `confidence`, `reason`, `fields`). `counts` has the
+        number waiting (first page only). Behind the flags `firm.files` and `firm.document_sorting`: off, 404. Members
+        only; portal contacts get 403 or 404.
+      x-permission: client.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: false, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of files in status `to_sort`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/sort-keywords:
+    get:
+      operationId: listSortKeywords
+      summary: The keywords the firm taught for its kinds (AF12)
+      description: Firm-level keyword rules a person added from the sort queue (no model, each is one more weighted phrase of the template rules). Behind `firm.document_sorting`.
+      x-permission: client.read
+      responses:
+        '200':
+          description: The firm's keywords
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SortKeywordList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      operationId: addSortKeyword
+      summary: Teach the firm a keyword for a kind
+      description: |
+        A short phrase (3 to 60 characters, at most 6 words, at least one letter, no run of 6 or more digits) that the
+        template rules then count for the kind on every later arrival. The same phrase for the same kind answers with the
+        keyword already there. At most 200 per firm (422 `keyword_limit`); 422 `keyword_not_allowed` for a phrase that
+        holds a number, 422 `unknown_kind`.
+      x-permission: job.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SortKeywordCreate' }
+      responses:
+        '201':
+          description: The keyword
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SortKeyword' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/sort-keywords/{keywordId}:
+    delete:
+      operationId: removeSortKeyword
+      summary: Remove a keyword the firm taught
+      x-permission: job.write
+      parameters:
+        - { name: keywordId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/sort:
+    post:
+      operationId: sortFile
+      summary: A person gives a kind to a file in the sort queue, or corrects the kind the rules gave (AF12)
+      description: |
+        The file must be in status `to_sort`, or `received` with its kind given by the rules (`data.sorting.decidedBy`
+        is `rules`); anything else is 409 `transition_not_allowed`. It becomes `received` with `kind`, and
+        `data.sorting.decidedBy` is `person`; the rules' guess stays for the record. The decision is kept as a labelled
+        example (ids and codes: the file, the kind chosen, the guess) and publishes `document.sorted`. With `learn` the firm
+        also learns a keyword for the kind (see `addSortKeyword` for what is allowed). Needs `If-Match`.
+      x-permission: job.write
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SortRequest' }
+      responses:
+        '200':
+          description: The file with its kind
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/files/{fileId}:
     get:
@@ -907,6 +1035,62 @@ components:
         failureReason: { type: string, description: 'Why the upload was rejected (`rejected` only)' }
         folder: { type: string, example: 2026/bank_statements, description: '`<year>/<kind>`, or `<year>/to_sort` without a kind' }
         deletedAt: { type: string, format: date-time, description: In the bin since }
+        sorting: { $ref: '#/components/schemas/FileSorting' }
+    FileSorting:
+      type: object
+      description: |
+        What the template rules found in an arriving file (AF12; members only, never shown to portal contacts). Present
+        once the sorting has run. No text of the document is kept: only the guess, why a person is needed and the few
+        fields filing needs (checksum-validated identifiers).
+      properties:
+        decidedBy: { type: string, enum: [rules, person], description: 'Who gave the kind; absent while the file waits' }
+        docType: { type: string, description: 'The rules'' best guess: invoice, credit_note, debit_note, bank_statement, payroll_sheet, contract, nra_letter or firm_rule' }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        reason: { type: string, enum: [below_threshold, ambiguous, direction_unknown, no_text, unreadable], description: Why the rules left the file for a person }
+        rulesVersion: { type: string, example: BG-1 }
+        fields:
+          type: object
+          description: 'Only what filing needs: number, date (ISO), issuer_eik, recipient_eik, amount (decimal string), period (YYYY-MM), period_from, period_to, iban, opening_balance, closing_balance'
+          additionalProperties: { type: string }
+    SortRequest:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { $ref: '#/components/schemas/FileKind' }
+        learn: { $ref: '#/components/schemas/SortLearn' }
+    SortLearn:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 3, maxLength: 60 }
+        weight: { type: number, exclusiveMinimum: 0, maximum: 5, description: 'Default 3 (the rules'' `firm_keyword_weight`)' }
+    SortKeywordCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, text]
+      properties:
+        kind: { $ref: '#/components/schemas/FileKind' }
+        text: { type: string, minLength: 3, maxLength: 60 }
+        weight: { type: number, exclusiveMinimum: 0, maximum: 5 }
+    SortKeyword:
+      type: object
+      required: [id, kind, text, weight, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/FileKind' }
+        text: { type: string, description: 'Lower case, single spaces' }
+        weight: { type: number }
+        createdBy: { type: string, description: Account id (token `act.sub`, else `sub`) }
+        createdAt: { type: string, format: date-time }
+    SortKeywordList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SortKeyword' }
     File:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

@@ -1080,6 +1080,68 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VersionInfo' }
+  /v1/approval-link/case:
+    get:
+      tags: [cases]
+      operationId: getApprovalLinkCase
+      summary: The return a managed client's approval link is bound to (AC07)
+      description: |
+        Flag `accountant.client_approval_link` (targeted on the taxpayer; off: 404 `not_found`). No bearer token: the
+        approval token identity-service issued after the link and the mailed code comes in `X-Approval-Token` (audience
+        `taxfiller-approval-link`, which the shared bearer filter refuses everywhere else); missing or invalid 401. The case
+        is the token's `apl.case`, never a URL value: another taxpayer's or workspace's 404 `case_not_found`; a case no longer
+        in `awaiting_client_approval` at the bound version (any change bumps the version) 410 `approval_link_revoked`; a
+        link that already decided 410 `approval_link_used`. Answers the year, country, currency, version, when it was sent,
+        the headline values of the stored result of that version (`result`, null when none is stored) and the main form's
+        rows; no name, identifier or answer. Records the read (`case.read`, actor `link:<id>`).
+      security: []
+      x-permission: case.read
+      x-permission-note: 'decided in the service on the approval token: the taxpayer of the bound case, through the link'
+      parameters:
+        - { $ref: '#/components/parameters/ApprovalToken' }
+      responses:
+        '200':
+          description: The bound return
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkCase' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /v1/approval-link/decision:
+    post:
+      tags: [cases]
+      operationId: decideApprovalLink
+      summary: The managed client approves or declines through the link (AC07)
+      description: |
+        As `GET /v1/approval-link/case` for the token and the binding. `approve` moves the case to `approved` as the
+        taxpayer's approval (`approvedBy` the taxpayer, `case.approved` with the taxpayer as actor); `decline` sends it back
+        to `in_progress` with the `reason` (required, at most 500 characters) as the status note, like the send-back. One
+        decision per link (table `link_decision`, primary key, under the case row lock): a replay or a racing second
+        decision is 410 `approval_link_used`. The decision record names the taxpayer as subject and `link:<id>` as actor
+        (bundle `approval_link`); when it cannot be written the decision is refused (503 `audit_unavailable`). From
+        `approved` the return goes on as any approved one.
+      security: []
+      x-permission: filing.approve
+      x-permission-note: 'decided in the service on the approval token: the taxpayer of the bound case, through the link'
+      parameters:
+        - { $ref: '#/components/parameters/ApprovalToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkDecisionRequest' }
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkDecision' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
 components:
   securitySchemes:
     bearer:
@@ -1125,6 +1187,12 @@ components:
       required: false
       description: 'The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`.'
       schema: { type: string }
+    ApprovalToken:
+      name: X-Approval-Token
+      in: header
+      required: false
+      description: "identity-service's approval token of a link (AC07); never a bearer token"
+      schema: { type: string }
   responses:
     AuditUnavailable:
       description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
@@ -1156,6 +1224,51 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    LinkDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, decline] }
+        reason: { type: [string, 'null'], maxLength: 500, description: Required with decline; never logged or put in an event }
+    LinkDecision:
+      type: object
+      required: [caseId, decision, status, version]
+      properties:
+        caseId: { type: string, format: uuid }
+        decision: { type: string, enum: [approve, decline] }
+        status: { type: string, description: '`approved`, or `in_progress` after a decline' }
+        version: { type: integer }
+    LinkCase:
+      type: object
+      required: [caseId, taxYear, country, currency, version, status, preparedAt, preparationId, result, formRows]
+      properties:
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        country: { type: string }
+        currency: { type: string }
+        version: { type: integer }
+        status: { type: string }
+        preparedAt: { type: [string, 'null'], format: date-time }
+        preparationId: { type: [string, 'null'], format: uuid }
+        result:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/LinkResult' }
+        formRows:
+          type: array
+          description: The main form's rows of the stored result (`code`, `formRow`, `label`, `value`)
+          items: { type: object, additionalProperties: true }
+    LinkResult:
+      type: object
+      description: Headline values of the stored result, decimal strings; `result` below zero is a refund
+      properties:
+        totalBase: { type: [string, 'null'] }
+        taxableBase: { type: [string, 'null'] }
+        taxDue: { type: [string, 'null'] }
+        withheld: { type: [string, 'null'] }
+        credits: { type: [string, 'null'] }
+        advancePaid: { type: [string, 'null'] }
+        result: { type: [string, 'null'] }
     LocalText:
       type: object
       description: |

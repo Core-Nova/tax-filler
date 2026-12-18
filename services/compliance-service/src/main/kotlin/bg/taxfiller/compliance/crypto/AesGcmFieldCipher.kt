@@ -24,6 +24,8 @@ class AesGcmFieldCipher(
     private val keys: KeyProvider,
     private val random: SecureRandom = SecureRandom(),
 ) : FieldCipher {
+    override val activeKeyId: String get() = keys.activeKeyId
+
     override fun seal(
         plaintext: String,
         binding: String,
@@ -60,8 +62,15 @@ class AesGcmFieldCipher(
         }
     }
 
-    override fun index(value: String): String {
-        val key = keys.key(keys.activeKeyId) ?: throw FieldCipherException("the active key is not available")
+    override fun index(value: String): String = indexWith(keys.activeKeyId, value)
+
+    override fun indexes(value: String): List<String> = keys.keyIds.map { indexWith(it, value) }
+
+    private fun indexWith(
+        keyId: String,
+        value: String,
+    ): String {
+        val key = keys.key(keyId) ?: throw FieldCipherException("the key is not available")
         val mac = Mac.getInstance(HMAC)
         mac.init(SecretKeySpec(key.encoded, HMAC))
         mac.update(INDEX_DOMAIN)

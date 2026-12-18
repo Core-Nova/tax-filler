@@ -1,0 +1,42 @@
+# Y09: a throwaway cluster restored from the backups of cluster pg (a copy of the data for a restore test or a look at an
+# earlier moment). Not part of any Kustomization and not applied by Argo CD: scripts/vm-cnpg-ops.sh restore-test fills the
+# placeholders and applies it, `restore-clean` deletes it. One instance, no WAL archiving (no `plugins`: it must not write
+# into the archive of pg), smaller resources. __TARGET__ (a comment line) is empty (restore to the end of the archive) or a recoveryTarget
+# with targetTime.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: __NAME__
+  namespace: __NAMESPACE__
+  labels: { taxfiller.io/restore-test: 'true' }
+spec:
+  description: restore test of cluster pg (delete when done)
+  instances: 1
+  imageName: __IMAGE__
+  imagePullPolicy: IfNotPresent
+  enableSuperuserAccess: false
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: '1', memory: 512Mi }
+  priorityClassName: taxfiller-prod
+  postgresql:
+    parameters:
+      max_connections: '50'
+      shared_buffers: 64MB
+  bootstrap:
+    recovery:
+      source: pg-source
+      database: identity
+      owner: identity_svc
+      secret: { name: pg-role-identity }
+      # __TARGET__
+  externalClusters:
+    - name: pg-source
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: pg-backups
+          serverName: pg

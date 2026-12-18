@@ -42,6 +42,13 @@ export const portalMessages = {
     'portal.upload.done': 'Файлът е качен.',
     'portal.upload.failed': 'Не успяхме да качим файла. Опитай отново.',
     'portal.upload.refused': 'Този файл не може да се качи. Приемаме PDF, JPEG и PNG.',
+    'portal.away.both': '{member} отсъства до {date}. {cover} отговаря на съобщенията ви.',
+    'portal.away.member': '{member} отсъства до {date}. Колега ще отговори на съобщението ви.',
+    'portal.away.memberAlone': '{member} отсъства до {date}. Ще ви отговорим при завръщането.',
+    'portal.away.generic':
+      'Вашият счетоводител отсъства до {date}. Колега ще отговори на съобщението ви.',
+    'portal.away.genericAlone':
+      'Вашият счетоводител отсъства до {date}. Ще ви отговорим при завръщането.',
     'portal.messages.empty': 'Още няма съобщения.',
     'portal.messages.write': 'Съобщение до фирмата',
     'portal.messages.send': 'Изпрати',
@@ -92,6 +99,13 @@ export const portalMessages = {
     'portal.upload.done': 'The file is uploaded.',
     'portal.upload.failed': 'We could not upload the file. Try again.',
     'portal.upload.refused': 'This file cannot be uploaded. We take PDF, JPEG and PNG.',
+    'portal.away.both': '{member} is away until {date}. {cover} replies to your messages.',
+    'portal.away.member': '{member} is away until {date}. A colleague will reply to your message.',
+    'portal.away.memberAlone': '{member} is away until {date}. We will reply when they are back.',
+    'portal.away.generic':
+      'Your accountant is away until {date}. A colleague will reply to your message.',
+    'portal.away.genericAlone':
+      'Your accountant is away until {date}. We will reply when they are back.',
     'portal.messages.empty': 'No messages yet.',
     'portal.messages.write': 'Message to the firm',
     'portal.messages.send': 'Send',

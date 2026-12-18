@@ -10,11 +10,16 @@ from docscan.api.bus import Bus
 from docscan.api.config import Settings
 from docscan.api.db import Database
 from docscan.api.storage import Storage
+from docscan.firmsort.engine import build_sorter
+from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
 from docscan.flags import FlagClient
 
 from .access import AccessFollower, FileAccess
+from .model import KINDS
 from .repository import AccessRepository, FileRepository, FirmDatabase
 from .service import FileService
+from .sort_repository import SortRepository
+from .sorting import SortingService
 
 
 @dataclass(frozen=True)
@@ -28,7 +33,30 @@ def build_file_service(
 ) -> FileService:
     firm_db = FirmDatabase(db)
     access = FileAccess(AccessRepository(firm_db), deps.flags, deps.audit)
-    return FileService(settings, FileRepository(firm_db), access, storage, bus)
+    service = FileService(settings, FileRepository(firm_db), access, storage, bus)
+    service.sorting = build_sorting_service(
+        settings, firm_db, access, storage, (deps.flags, bus, None)
+    )
+    service.sorting.files = service
+    return service
+
+
+def build_sorting_service(
+    settings: Settings,
+    firm_db: FirmDatabase,
+    access: FileAccess,
+    storage: Storage,
+    shared: tuple[FlagClient, Bus | None, TextReader | None],
+) -> SortingService:
+    """AF12: the template rules of the scanner's country (loaded once, here), the text reader (a
+    child process with limits unless ``SCAN_ISOLATION=inline``) and the firm's keywords."""
+    flags, bus, reader = shared
+    chosen = reader or (
+        InProcessReader() if settings.scan_isolation == "inline" else SandboxedReader()
+    )
+    sorter = build_sorter(frozenset(KINDS))
+    return SortingService(settings, SortRepository(firm_db), access, storage,
+                          (flags, chosen, sorter, bus))  # fmt: skip
 
 
 def build_access_follower(settings: Settings, db: Database) -> AccessFollower:

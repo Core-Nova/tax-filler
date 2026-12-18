@@ -62,7 +62,12 @@ class SealedFields(
     }
 
     /** The search index of a whole text (trimmed, lower case): an owner's name or identifier, never stored in the clear. */
-    fun textIndex(text: String): String = cipher.index(text.trim().lowercase(Locale.ROOT))
+    fun textIndex(text: String): String = cipher.index(normalised(text))
+
+    /** [textIndex] under every configured key, the active one first: what a search matches during a rotation (P07). */
+    fun textIndexes(text: String): List<String> = cipher.indexes(normalised(text))
+
+    private fun normalised(text: String): String = text.trim().lowercase(Locale.ROOT)
 
     private fun binding(
         firmId: UUID,

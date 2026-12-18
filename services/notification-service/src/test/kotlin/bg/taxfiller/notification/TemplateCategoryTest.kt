@@ -21,6 +21,7 @@ class TemplateCategoryTest {
             "email_change_confirm",
             "email_changed_notice",
             "break_glass_opened",
+            "approval_code",
         )
     }
 

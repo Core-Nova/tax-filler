@@ -3,6 +3,9 @@ package bg.taxfiller.compliance.config
 import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Period
 
+private const val DEFAULT_RESEAL_INTERVAL_MS = 300_000L
+private const val DEFAULT_RESEAL_BATCH = 200
+
 /**
  * `taxfiller.compliance`: NATS, the consumers, the outbox relay, the flags this environment turns on, the field keys,
  * the review rules and the retention period (`[verify]` placeholders) and the sweeps.
@@ -24,6 +27,10 @@ data class ComplianceProperties(
         val fieldKeys: String = "",
         /** The key id new values are sealed with; empty = the first of [fieldKeys]. */
         val activeKey: String = "",
+        /** The re-seal job (P07): moves sealed values and the owners' indexes to the active key; tests switch it off and call it. */
+        val resealEnabled: Boolean = true,
+        val resealIntervalMs: Long = DEFAULT_RESEAL_INTERVAL_MS,
+        val resealBatch: Int = DEFAULT_RESEAL_BATCH,
     )
 
     /** `[verify]`: the next review after an approval by rating, and the oldest register extract the `reg` check takes. */

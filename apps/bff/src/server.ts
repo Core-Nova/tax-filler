@@ -22,6 +22,11 @@ import {
   IdentityManagedClients,
 } from './services/accountantWorkspaces.js';
 import { HandoffService } from './services/handoff.js';
+import { ApprovalLinkService } from './services/approvalLinks.js';
+import {
+  HttpFilingApprovalLinkClient,
+  HttpIdentityApprovalLinksClient,
+} from './clients/approvalLinks.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
@@ -217,6 +222,22 @@ const app = await buildApp({
     limiter,
     limit: config.HANDOFF_RATE_LIMIT,
     windowSeconds: config.HANDOFF_RATE_WINDOW_SECONDS,
+  },
+  approvalLinks: {
+    links: new ApprovalLinkService({
+      identity: new HttpIdentityApprovalLinksClient(config.IDENTITY_INTERNAL_URL),
+      filing: new HttpFilingApprovalLinkClient(config.FILING_URL),
+      cases: finishFiling,
+      submission,
+      acting,
+      enabled: async (userId, roles) =>
+        (await flags.forSubject({ userId, roles })).flags['accountant.client_approval_link'] ===
+        true,
+    }),
+    limiter,
+    limit: config.APPROVAL_LINK_RATE_LIMIT,
+    windowSeconds: config.APPROVAL_LINK_RATE_WINDOW_SECONDS,
+    cookieSecure: config.COOKIE_SECURE,
   },
   notifications: new RecordProxy(firmUpstream),
   firm: {

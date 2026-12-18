@@ -1,0 +1,18 @@
+# Y09: nightly base backup of cluster pg at 02:00 (six fields: second minute hour day month weekday; the time zone of the
+# operator pod, UTC), taken from the replica so the primary is not loaded. The first one is taken as soon as the
+# cluster is up (immediate). The WAL is archived continuously (Cluster plugins), so a restore can stop at any moment
+# between the oldest kept backup and the newest archived WAL (point in time). Retention is in objectstore.yaml.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: pg-nightly
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  schedule: '0 0 2 * * *'
+  immediate: true
+  backupOwnerReference: self
+  cluster: { name: pg }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
+  target: prefer-standby

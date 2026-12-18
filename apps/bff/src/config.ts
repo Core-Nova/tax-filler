@@ -72,6 +72,9 @@ const Schema = z.object({
   /** Hand-off codes a person may create or try in one window. */
   HANDOFF_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   HANDOFF_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  /** The client's approval-link page (AC07): calls per address and window over open, code and verify. */
+  APPROVAL_LINK_RATE_LIMIT: z.coerce.number().int().positive().default(20),
+  APPROVAL_LINK_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(600),
   /** true behind the gateway: the client address is then read from X-Forwarded-For. */
   TRUST_PROXY: bool,
   /** admin-service: the feature flag snapshot comes from here. */

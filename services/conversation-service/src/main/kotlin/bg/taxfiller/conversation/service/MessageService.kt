@@ -49,6 +49,7 @@ data class ChatEvents(
     val events: ConversationEventRecorder,
     val contacts: PortalContacts,
     val feedback: FeedbackRequests,
+    val cover: CoverHooks,
 )
 
 /**
@@ -135,6 +136,7 @@ class MessageService(
                 caller.eventActorId,
                 MessageFacts(caller.firmId, message.id, thread.id, thread.clientId, ThreadKind.CHAT),
             )
+            parts.chat.cover.chatReceived(caller.firmId, thread, message)
         } else {
             notifyContacts(caller, message, thread)
         }

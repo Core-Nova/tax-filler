@@ -2,9 +2,10 @@ package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.repository.AuthorizationSessionRepository
-import bg.taxfiller.identity.service.AesGcmSecretCipher
+import bg.taxfiller.identity.service.KeyedSecretCipher
 import bg.taxfiller.identity.service.SecretCipher
 import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.security.envelope.KeyRing
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -20,13 +21,21 @@ import java.time.Clock
 /** Wiring for the second factor and the session store. */
 @Configuration
 class MfaConfig {
-    /** Refuses the development key outside local http runs: every cluster environment has an https issuer. */
+    /**
+     * Refuses the development key outside local http runs: every cluster environment has an https issuer. With
+     * `IDENTITY_MFA_KEYS` (P07) new values name their key; the passphrase then only opens older values, and the public
+     * development passphrase is not used at all behind https.
+     */
     @Bean
     fun secretCipher(props: IdentityProperties): SecretCipher {
-        check(!(props.issuer.startsWith("https://") && props.mfa.encryptionKey == DEV_KEY)) {
-            "IDENTITY_MFA_KEY must be set when the issuer is https"
+        val https = props.issuer.startsWith("https://")
+        val mfa = props.mfa
+        if (mfa.keys.isBlank()) {
+            check(!(https && mfa.encryptionKey == DEV_KEY)) { "IDENTITY_MFA_KEY must be set when the issuer is https" }
+            return KeyedSecretCipher(null, mfa.encryptionKey)
         }
-        return AesGcmSecretCipher(props.mfa.encryptionKey)
+        val ring = KeyRing.parse(mfa.keys, mfa.activeKey, "IDENTITY_MFA_KEYS")
+        return KeyedSecretCipher(ring, mfa.encryptionKey.takeUnless { https && it == DEV_KEY })
     }
 
     @Bean

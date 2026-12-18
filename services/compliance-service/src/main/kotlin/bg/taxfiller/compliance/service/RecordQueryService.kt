@@ -34,7 +34,7 @@ class RecordQueryService(
     ): RecordPageView {
         val checked = checked(kind, query)
         val offset = offsetOf(checked.cursor)
-        val index = checked.q?.let { views.sealed.textIndex(it) }
+        val index = checked.q?.let { views.sealed.textIndexes(it) }
         val filter = ListFilter(checked, offset, caller.sub, caller.may(CompliancePermissions.CLIENT_RESTRICTED_READ), index)
         return transactions.inFirm(caller.firmId) {
             val rows = store.reader.page(kind.table, caller.firmId, filter)

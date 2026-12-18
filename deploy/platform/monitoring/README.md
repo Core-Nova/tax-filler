@@ -2,17 +2,18 @@
 
 Prometheus, Grafana, kube-state-metrics and the Prometheus operator (kube-prometheus-stack, slim), plus our scrape
 definitions, alert rules and dashboards. **Written and validated offline; not installed** in the running cluster: the owner
-runs the install script. Loki and Promtail (Y13) have their own values file (`loki-values.yaml`) and are not part of this.
+runs the install script. The log stack (Y13: Loki and Grafana Alloy) is a second, separate install, see "Logs (Y13)" below.
 
-| File                                                             | What                                                                                                  |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `kube-prometheus-stack-values.yaml`                              | values for chart 96.6.0 (pinned by SHA-256 in the scripts); what is left out is listed there          |
-| `namespace.yaml`                                                 | namespace `monitoring`, Pod Security `restricted` (enforced)                                          |
-| `monitors.yaml`                                                  | ServiceMonitors (Kotlin services, BFF), PodMonitors (scan workers, cert-manager)                      |
-| `rules.yaml`, `tests/rules.test.yaml`                            | PrometheusRule with our alerts; promtool unit tests                                                   |
-| `dashboards/`                                                    | one JSON per service plus the platform overview, **generated** by `scripts/monitoring-dashboards.mjs` |
-| `grafana-admin.env`                                              | git-ignored, made by the install script (Grafana admin user and password)                             |
-| `scripts/vm-k8s-monitoring.sh`, `scripts/vm-monitoring-check.sh` | install (owner) and offline checks                                                                    |
+| File                                                                     | What                                                                                                  |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `kube-prometheus-stack-values.yaml`                                      | values for chart 96.6.0 (pinned by SHA-256 in the scripts); what is left out is listed there          |
+| `namespace.yaml`                                                         | namespace `monitoring`, Pod Security `restricted` (enforced)                                          |
+| `monitors.yaml`                                                          | ServiceMonitors (Kotlin services, BFF), PodMonitors (scan workers, cert-manager)                      |
+| `rules.yaml`, `tests/rules.test.yaml`                                    | PrometheusRule with our alerts; promtool unit tests                                                   |
+| `dashboards/`                                                            | one JSON per service plus the platform overview, **generated** by `scripts/monitoring-dashboards.mjs` |
+| `grafana-admin.env`                                                      | git-ignored, made by the install script (Grafana admin user and password)                             |
+| `scripts/vm-k8s-monitoring.sh`, `scripts/vm-monitoring-check.sh`         | install (owner) and offline checks                                                                    |
+| `loki-values.yaml`, `alloy-values.yaml`, `log-patterns.json`, `logging/` | log stack (Y13): see "Logs (Y13)" below                                                               |
 
 ## Install and open
 
@@ -117,3 +118,91 @@ Prometheus data source) and in the platform overview. The table of our alerts wi
 - The admission webhook of the operator is off (single node, no extra Jobs and certificates).
 - The control-plane scrapes (etcd, scheduler, controller manager, proxy) are off: k3s runs them inside one process.
 - The `monitoring` namespace is enforced `restricted`; Kyverno only audits it, like gitea and headlamp.
+
+## Logs (Y13)
+
+Loki (chart `grafana/loki` 7.7.0, single binary, filesystem storage) and Grafana Alloy (chart `grafana/alloy` 1.17.0, DaemonSet)
+collect the container logs of the taxfiller namespaces (`taxfiller`, `-dev`, `-staging`, `-prod` and their `-data`
+namespaces; nothing from `monitoring`, `kube-system`, `gitea`, `argocd`) and make them readable in Grafana (data source
+Loki, Explore, and a log row on every service dashboard). **Written and validated offline; not installed**: the owner runs
+the install script after Y12 is installed.
+
+| File                                                       | What                                                                                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `loki-values.yaml`, `alloy-values.yaml`                    | chart values (pinned by SHA-256 in the scripts); the reasons for each choice are in the file headers                       |
+| `log-patterns.json`                                        | the personal-data expressions: **single source** of the Alloy masking stages, of the tests and of the LogQL of the runbook |
+| `logging/alloy/config.alloy`                               | the Alloy pipeline, **generated** from `log-patterns.json` by `scripts/log-pii-patterns.mjs` (`pnpm logging:gen`)          |
+| `logging/` (kustomize)                                     | ConfigMap `alloy-config`, Grafana data source `Loki`, ServiceMonitors, alert rules (`rules.yaml`)                          |
+| `logging/tests/logging.test.yaml`                          | promtool unit tests of the log alerts                                                                                      |
+| `scripts/vm-k8s-logging.sh`, `scripts/vm-logging-check.sh` | install (owner) and offline checks                                                                                         |
+
+```bash
+pnpm logging:check                  # patterns: drift of the generated file, tests; then vm-logging-check.sh
+pnpm k8s:mem                        # Loki and Alloy ask for about 0.3 GB (limits: 0.7 GB)
+pnpm vm vm-k8s-logging.sh           # needs the Y12 stack; charts checked by SHA-256, then helm install of both, then `kubectl apply -k logging`
+pnpm vm vm-k8s-logging.sh --ours-only    # only our part (after `pnpm logging:gen`, a rule change)
+```
+
+`vm-logging-check.sh` does what `vm-monitoring-check.sh` does for Y12: `helm template` of both charts (9 and 5 objects) plus
+our 5, `kubeconform -strict`, `promtool check rules` and `test rules`, **`alloy validate`** of the generated pipeline
+(container `grafana/alloy:v1.23.0`, the chart's appVersion), and the Kyverno CLI with the policies of Y11 (images, resources,
+pod security) on the rendered StatefulSet and DaemonSet. The image prefixes `docker.io/grafana/loki:` and
+`docker.io/grafana/alloy:` are in the image allow list (`policy-src/image-registries.yaml`); the config reloader image of
+Alloy was already allowed (`quay.io/prometheus-operator/`).
+
+### How the pipeline works
+
+1. `discovery.kubernetes` lists the pods **of its own node** (`NODE_NAME`), `discovery.relabel` keeps the taxfiller
+   namespaces and sets the labels `namespace`, `pod`, `container`, `app`. Four labels, no more (Loki streams stay few).
+2. `loki.source.kubernetes` reads the logs **through the Kubernetes API** (`pods/log`), not from `/var/log` on the host. That
+   is why the DaemonSet needs no `hostPath` and no root, and passes the `restricted` Pod Security level and Kyverno. The
+   price: a little more API-server work than file tailing; at this size it does not matter. Its RBAC is narrowed to pods,
+   pod logs and namespaces (the chart's default also reads Secrets and ConfigMaps cluster-wide). The cluster-wide read of
+   `pods/log` stays: to restrict it to the taxfiller namespaces, install Roles per namespace (`rbac.namespaces`), which
+   must then be repeated when an environment is added.
+3. `loki.process` runs one `stage.match` per pattern of `log-patterns.json`: a line that matches is **counted**
+   (`loki_process_custom_pii_masked_<kind>_total`, labelled with the log's namespace, app, pod, container; never with the
+   text) and the matching part is **replaced** (`[email]`, `[iban]`, `[personal-number]`, `[phone]`, `[token]`, the same
+   words as the Kotlin `Redactor` in `libs/web`, so a masked value looks the same wherever it was masked). Masked, not
+   dropped: the rest of the line still helps to find the fault.
+4. `loki.write` pushes to `http://loki.monitoring.svc.cluster.local:3100`. Loki has no authentication (`auth_enabled: false`,
+   single tenant) and no ingress; only Grafana and Alloy in the cluster reach it (Grafana is behind its own login).
+
+Defence in depth, not a replacement: the rule is that **services do not log personal data**. The Kotlin services already
+mask with the `Redactor` before the line leaves the JVM (those show as `[email]` in Loki and do not count here); the BFF and
+document-service do not, so a hit in Alloy is most often one of them. Every hit raises `TaxfillerPersonalDataInLogs`.
+
+### What the expressions can and cannot do
+
+Alloy's expressions are RE2 (no look-around, no arithmetic). So: **ЕГН** is matched by shape (ten digits whose first six
+are a possible birth date), not by the mod-11 check digit; **IBAN** by shape, not by mod 97. That over-masks: every valid number is caught, and some invalid ones too. `scripts/log-audit.mjs` (P04) does check the
+digits on a copy of the logs. People born before 1920 are not matched on purpose: epoch seconds from 2027 look like such a
+number. Phone numbers: international (`+` and 9 to 15 digits) and Bulgarian mobile in national form (`08x`, `09x`). Names
+and addresses cannot be recognised by a pattern at all; the rule and the log-capture tests of the services cover those.
+`scripts/log-pii-patterns.test.mjs` runs sample lines, a sweep over every well-formed ЕГН from 1920 to 2026, and a
+cross-check against the log audit's own detector through the same expressions Alloy gets. Unverified until the first install: that
+Alloy puts the log's labels on the custom metrics (the alert works without them but then names no service).
+
+### Retention and storage
+
+14 days (`limits_config.retention_period: 336h`, enforced by Loki's compactor; `reject_old_samples` after 7 days,
+`max_query_lookback` 14 days), a 5 Gi `local-path` volume on drive C:, kept when the release is removed (delete the claim
+`storage-loki-0` on purpose to drop the logs). Why 14 days: it covers the longest gap between a release and someone
+reading about it (two weekends and a holiday), and a defect is almost always found within that time. Longer is not needed
+for the audit trail (that is audit-service, five years by the DPIA); shorter would lose the evidence for a Monday
+investigation after a long weekend. The DPIA draft (`docs/legal/dpia-draft.md`, section 4, "Logs and traces" and gap G13)
+has no stated period yet; **14 days is a proposal for the DPO to confirm** (the logs are meant to hold no personal data, so
+the period is a proportionality question about operational data, not a statutory one). The privacy notice makes no promise
+about log retention. Prometheus keeps 3 days; Loki is longer because a log line is read when a person reports a problem,
+not when a threshold is crossed.
+
+Storage is the filesystem, not SeaweedFS: SeaweedFS lives in the data namespaces with its own backup and network rules, and
+sending logs there would give the log stack a dependency on the data stores it is meant to help diagnose. One replica on one
+volume: a node loss loses the logs, which is acceptable (the audit trail does not live here). Volume of a normal day: a few
+hundred MB at most with INFO logging in four environments; the alert `TaxfillerLokiVolumeFillingUp` warns below 15% free.
+
+### Memory
+
+Requests / limits: Loki 200 Mi / 512 Mi (`GOMEMLIMIT` 450 MiB), Alloy 64 Mi / 192 Mi, its config reloader 16 Mi / 48 Mi: about
+0.3 GB requested, up to 0.75 GB at the limits, on top of the Y12 stack. On 2026-12-18 the VM had 6.0 GB available (`pnpm k8s:mem`:
+9.7 of 15.8 GB used).

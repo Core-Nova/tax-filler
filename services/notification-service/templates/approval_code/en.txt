@@ -1,0 +1,7 @@
+Hello,
+
+here is the code to approve your return:
+
+{{code}}
+
+Enter it on the page you opened. The code is valid for 10 minutes. Do not share it with anyone, your accountant included. If you did not open the approval link, ignore this message.

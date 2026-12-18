@@ -19,7 +19,9 @@ from .model import Activity, FileQuery, Viewer
 FILE_TYPE = "file"
 EDITABLE_COLUMNS = frozenset(
     {"client_id", "entity_id", "year", "kind", "period", "name", "note", "shared", "status",
-     "locked_at", "deleted_at", "page_count", "failure_reason", "size"}
+     "locked_at", "deleted_at", "page_count", "failure_reason", "size",
+     "sort_by", "sort_doc_type", "sort_confidence", "sort_reason", "sort_rules_version",
+     "sort_fields"}
 )  # fmt: skip
 PORTAL_RIGHTS = frozenset({"sign", "pay", "upload", "approve"})
 

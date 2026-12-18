@@ -99,6 +99,7 @@ describe('GET /api/v1/flags without admin-service', () => {
         'account.consent_gate': false,
         'accountant.network': false,
         'accountant.workspace_clients': false,
+        'accountant.client_approval_link': false,
       },
       revision: -1,
     });

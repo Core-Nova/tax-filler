@@ -10,7 +10,7 @@ NAME="${1:?usage: vm-scan-image.sh <image name> [tag]}"
 TAG="${2:-dev}"
 mkdir -p "$R/build/scan"
 docker run --rm \
-  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock" \
   -v taxfiller-trivy-cache:/root/.cache \
   -v "$R/build/scan":/out \
   "$IMAGE" image --scanners vuln --format json --output "/out/trivy-$NAME.json" --quiet "taxfiller/$NAME:$TAG"

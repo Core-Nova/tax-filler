@@ -55,6 +55,7 @@ class AssignmentTest : PracticeTestBase() {
         val access = outboxEvents(PracticeEvents.CLIENT_ACCESS_CHANGED, client.id).last()
         access["restricted"].asBoolean() shouldBe true
         access["memberIds"].map { it.asText() } shouldContainExactly listOf(lead.sub)
+        access["leadId"].asText() shouldBe lead.sub // AF05: whose absence the client sees
         access.has("name") shouldBe false
     }
 
@@ -76,6 +77,7 @@ class AssignmentTest : PracticeTestBase() {
         val last = outboxEvents(PracticeEvents.CLIENT_ACCESS_CHANGED, client.id).last()
         last["restricted"].asBoolean() shouldBe false
         last["memberIds"].size() shouldBe 0
+        last["leadId"].isNull shouldBe true
         get("assignments/${created.id}/history", partner).status shouldBe 404
     }
 

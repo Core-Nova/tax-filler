@@ -211,6 +211,14 @@ function registerConversationRoutes(app: FastifyInstance, portal: PortalService)
     );
   });
 
+  app.get('/api/portal/v1/away', async (req, reply) => {
+    const query = ClientQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const clientId = clientOr(req, reply, query.data.client);
+    if (!clientId) return reply;
+    return upstreamOr502(req, reply, () => portal.away(portalCallerOf(req), clientId));
+  });
+
   app.post('/api/portal/v1/messages', async (req, reply) => {
     const query = ClientQuery.safeParse(req.query);
     const body = MessageBody.safeParse(req.body);

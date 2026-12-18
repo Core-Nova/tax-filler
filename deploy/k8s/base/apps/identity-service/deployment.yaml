@@ -73,6 +73,29 @@ spec:
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEY } }
             - name: IDENTITY_SIGNING_KEK # base64 of 32 bytes; identity refuses to start with the development KEK behind https
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_SIGNING_KEK } }
+            # P07, optional: key lists with ids (kid:base64key,...) that replace the two keys above for new values, so they
+            # can be rotated (runbook 5.2); the keys above then only open older values until the re-seal job moved them
+            - name: IDENTITY_MFA_KEYS
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEYS, optional: true } }
+            - name: IDENTITY_MFA_KEY_ACTIVE
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: IDENTITY_MFA_KEY_ACTIVE, optional: true },
+                }
+            - name: IDENTITY_SIGNING_KEKS
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: IDENTITY_SIGNING_KEKS, optional: true },
+                }
+            - name: IDENTITY_SIGNING_KEK_ACTIVE
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: IDENTITY_SIGNING_KEK_ACTIVE, optional: true },
+                }
             - name: GOOGLE_CLIENT_SECRET # optional; identity refuses to start without it when the Google flag is on behind https
               valueFrom:
                 secretKeyRef: { name: app-credentials, key: GOOGLE_CLIENT_SECRET, optional: true }

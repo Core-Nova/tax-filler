@@ -35,6 +35,8 @@ export interface ReviewViewProps {
   onHistory?: (() => void) | undefined;
   /** The correction panel (PV20): mark filed, correct a filed return, or a correction's banner; shown first. */
   correction?: ReactNode;
+  /** "Send the approval link" for a managed client (AC07); shown after the correction panel. */
+  approvalLink?: ReactNode;
   onHome: () => void;
   /** Window width; read from the device when not given (tests give it). */
   width?: number;
@@ -199,6 +201,7 @@ function Notices({ props }: { props: ReviewViewProps }) {
   return (
     <>
       {props.correction ?? null}
+      {props.approvalLink ?? null}
       {review.missingCount > 0 ? (
         <LinkButton
           testID="review-missing"

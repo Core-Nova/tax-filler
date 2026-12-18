@@ -12,7 +12,7 @@ import java.time.format.DateTimeParseException
 
 /**
  * Checks request parameters against the template's allowed list and kind, and returns the values
- * to print. Anything outside links, first names and dates is refused, which keeps amounts,
+ * to print. Anything outside links, first names, dates, counts and digit codes is refused, which keeps amounts,
  * identifiers and tax data out of email by construction.
  */
 class ParamValidator(
@@ -36,6 +36,7 @@ class ParamValidator(
             ParamKind.FIRST_NAME -> value.trim().takeIf { FIRST_NAME.matches(it) }
             ParamKind.DATE -> formatDate(value)
             ParamKind.COUNTS -> value.takeIf(::isCounts)
+            ParamKind.CODE -> value.takeIf { CODE.matches(it) }
         } ?: throw RefusedException(RefusalCode.PARAM_INVALID)
 
     private fun isAllowedLink(value: String): Boolean {
@@ -65,6 +66,7 @@ class ParamValidator(
         const val MAX_COUNT_LINES = 60
         val COUNT_LINE = Regex("^[0-9]{1,4}\t[\\p{L}\\p{N}][\\p{L}\\p{N} ,.'()/:-]{0,79}$")
         val SAFE_LINK = Regex("^[A-Za-z0-9\\-._~:/?#\\[\\]@!$&()*+,;=%]+$")
+        val CODE = Regex("^[0-9]{6,8}$")
         val FIRST_NAME = Regex("^\\p{L}[\\p{L} '.\\-]{0,59}$")
         val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }

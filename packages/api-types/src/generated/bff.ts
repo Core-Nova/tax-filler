@@ -2512,6 +2512,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/approval-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail the managed client a one-time link to approve this return (AC07, flag accountant.client_approval_link)
+         * @description While acting as custodian of a managed client (AC10): the case is read with the custodian token and must be
+         *     `awaiting_client_approval` (else 409 `case_not_awaiting_approval`); the preparation of that version comes from
+         *     submission-service when there is one. identity-service, called with the person's own token, mails the link
+         *     (`<web app>/approve/<token>`, 7 days, single use) to the client's contact address and revokes an open link of the
+         *     case. The token never comes back here. Not in custody: 409 `custody_required`; flag off: 404 `not_found`;
+         *     identity's refusals pass through (`client_contact_missing`, `client_claimed`, `client_archived`).
+         */
+        post: operations["sendClientApprovalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/approval-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval links of this case, newest first (AC07)
+         * @description The state the accountant sees: `open`, `used`, `revoked` or `locked`, `expired`, when it was used. Same rules as
+         *     sending (custody, flag); identity decides `workspace.read`.
+         */
+        get: operations["listClientApprovalLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-links/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The approval page's first call (AC07, public)
+         * @description The web page `/approve/<token>` sends the token from its path in this body (the page sets `Referrer-Policy:
+         *     no-referrer`; the BFF never logs it). Changes nothing. 404 `approval_link_not_found`, 410 `approval_link_gone`.
+         *     All page routes: no session, no CSRF token, rate limited per address (`APPROVAL_LINK_RATE_LIMIT` per
+         *     `APPROVAL_LINK_RATE_WINDOW_SECONDS`, 429 `rate_limited` with `Retry-After`), `Cache-Control: no-store`.
+         */
+        post: operations["openApprovalLinkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-links/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail the 6-digit code to the client's address (AC07, public)
+         * @description One a minute (429 `code_rate_limited` with `retryAfterSeconds` and `Retry-After`), five per link (429
+         *     `code_limit_reached`); 404 and 410 as `open`.
+         */
+        post: operations["sendApprovalLinkCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-links/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the code; the right one uses the link and sets the approval cookie (AC07, public)
+         * @description A wrong code 400 `code_invalid` with `attemptsLeft`; the fifth locks the link (410). The right one uses the link
+         *     (a second tab or a replay: 410) and sets the approval token (15 minutes) in cookie `tf_apl`: HttpOnly, Secure,
+         *     `SameSite=Strict`, path `/api/v1/approval-links`. The token itself is never in a body the page can read.
+         */
+        post: operations["verifyApprovalLinkCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-links/case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The return the link is bound to (AC07, approval cookie)
+         * @description filing-service's `GET /v1/approval-link/case` with the approval token from the cookie (no cookie: 401
+         *     `approval_code_required`): year, currency, the headline result and the main form's rows. 410
+         *     `approval_link_revoked` once the return changed, `approval_link_used` after the decision.
+         */
+        get: operations["getApprovalLinkCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-links/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, or decline with a reason (AC07, approval cookie)
+         * @description filing-service's `POST /v1/approval-link/decision`. `decline` needs `reason` (1 to 500 characters, never logged).
+         *     Once: a replay is 410 `approval_link_used`. After a decision, or a 410, the cookie is cleared.
+         */
+        post: operations["decideApprovalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/handoff/redeem": {
         parameters: {
             query?: never;
@@ -2754,6 +2909,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ApprovalLinkTokenBody: {
+            /** @description The token from the page path */
+            token: string;
+        };
+        ApprovalLinkRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taxpayerId?: string;
+            /** Format: uuid */
+            caseId: string;
+            caseVersion: number;
+            /** Format: uuid */
+            preparationId?: string | null;
+            /** @enum {string} */
+            status: "open" | "used" | "revoked" | "locked";
+            expired: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            usedAt?: string | null;
+        };
         AccountTier: {
             /** @enum {string} */
             tier: "personal" | "accountant";
@@ -8412,6 +8591,233 @@ export interface operations {
             404: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    sendClientApprovalLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link sent; identity's link record (no token) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalLinkRecord"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listClientApprovalLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ApprovalLinkRecord"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    openApprovalLinkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalLinkTokenBody"];
+            };
+        };
+        responses: {
+            /** @description The link state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        expiresAt: string;
+                        codeSent: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    sendApprovalLinkCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalLinkTokenBody"];
+            };
+        };
+        responses: {
+            /** @description Code sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        codeExpiresAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    verifyApprovalLinkCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verified; the cookie is set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getApprovalLinkCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bound return */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    decideApprovalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approve" | "decline";
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        caseId: string;
+                        /** @enum {string} */
+                        decision: "approve" | "decline";
+                        status: string;
+                        version: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     redeemDocumentHandoff: {

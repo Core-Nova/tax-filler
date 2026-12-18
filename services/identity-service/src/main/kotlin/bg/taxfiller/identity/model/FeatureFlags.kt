@@ -26,5 +26,11 @@ interface FeatureFlags {
          * routes answer 404 `not_found`.
          */
         const val MANAGED_CLIENTS = "accountant.workspace_clients"
+
+        /**
+         * AC07: client approval by one-time link for managed clients (`/v1/workspaces/{id}/clients/{taxpayerId}/approval-links`
+         * and the public `/v1/approval-links/open|code|verify`). Off: those routes answer 404 `not_found`.
+         */
+        const val CLIENT_APPROVAL_LINK = "accountant.client_approval_link"
     }
 }

@@ -67,3 +67,10 @@ data class DigestEntity(
     val hour: Int,
     val lastDay: java.time.LocalDate?,
 )
+
+/** A device token as the re-seal job (P07) sees it: the device id (the associated data), the key id and the sealed token. */
+data class SealedDeviceToken(
+    val id: UUID,
+    val keyId: String,
+    val tokenSealed: String,
+)

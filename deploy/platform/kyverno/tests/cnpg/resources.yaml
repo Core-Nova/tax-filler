@@ -1,0 +1,66 @@
+# Y09: the pod CloudNativePG creates for an instance of cluster pg in taxfiller-prod-data (Deny namespace): init container
+# bootstrap-controller (operator image, copies the instance manager), the postgres container and the Barman Cloud plugin
+# sidecar. Values follow what the operator writes (security context, resources of the Cluster and of the ObjectStore); a
+# real pod must be compared with this at the first install (runbook section 7).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ok-cnpg-instance
+  namespace: taxfiller-prod-data
+  labels: { cnpg.io/cluster: pg, cnpg.io/podRole: instance }
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    fsGroup: 26
+    seccompProfile: { type: RuntimeDefault }
+  initContainers:
+    - name: bootstrap-controller
+      image: ghcr.io/cloudnative-pg/cloudnative-pg:1.30.2
+      resources:
+        requests: { cpu: 100m, memory: 384Mi }
+        limits: { cpu: '1', memory: 768Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities: { drop: ['ALL'] }
+  containers:
+    - name: postgres
+      image: ghcr.io/cloudnative-pg/postgresql:16.16-minimal-trixie@sha256:ab6a333b523a20ee222d0739d33d3f94241adda5c42025749aa96f706a847e2b
+      resources:
+        requests: { cpu: 100m, memory: 384Mi }
+        limits: { cpu: '1', memory: 768Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities: { drop: ['ALL'] }
+    - name: plugin-barman-cloud
+      image: ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.16.0
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 256Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities: { drop: ['ALL'] }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-cnpg-lookalike-image
+  namespace: taxfiller-prod-data
+spec:
+  containers:
+    - name: postgres
+      image: ghcr.io/cloudnative-pg-evil/postgresql:16.16
+      resources:
+        requests: { cpu: 100m, memory: 384Mi }
+        limits: { cpu: '1', memory: 768Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities: { drop: ['ALL'] }

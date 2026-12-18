@@ -83,6 +83,8 @@ EVENT_VERSIONS: dict[str, int] = {
     "billing.firm_invoice.overdue.v1": 1,
     "billing.firm_invoice.credited.v1": 1,
     "document.received": 1,
+    "document.sorted": 1,
+    "document.to_sort": 1,
     "notify.requested": 1,
     "work.job.planned.v1": 1,
     "work.time_entry.changed.v1": 1,

@@ -55,7 +55,8 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
 - **Locks.** A former client is locked (`client_former`), and so is every record of it (edits, moves, deletes,
   creates under it: 409 `record_locked`); the client's own `takeback` still works.
 - **Access projection.** Assignment changes update this service's `client_access` in the same transaction and publish
-  `practice.client.access_changed.v1` (`restricted`, `memberIds`). `identity.member.joined.v1` /
+  `practice.client.access_changed.v1` (`restricted`, `memberIds`, and since AF05 `leadId`, the assignment's lead or null
+  after a delete). `identity.member.joined.v1` /
   `identity.member.deactivated.v1` feed `member_status` (durables `practice-identity-member-joined`,
   `practice-identity-member-deactivated`): a deactivated member is refused at once (`member_inactive`). The guard
   reads the projection through `FirmScopedFacts` (binds the decision's firm).

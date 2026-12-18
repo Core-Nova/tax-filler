@@ -37,7 +37,13 @@ spec:
             - { name: GITEA__security__INSTALL_LOCK, value: 'true' }
             - { name: GITEA__service__DISABLE_REGISTRATION, value: 'true' }
             - { name: GITEA__service__REQUIRE_SIGNIN_VIEW, value: 'true' }
-            - { name: GITEA__actions__ENABLED, value: 'false' }
+            # Gitea Actions (Y05): on, so the runner of scripts/vm-ci-runner.sh can register; without a runner nothing runs.
+            # Actions named in a workflow are fetched read-only from github.com (the default). Artifacts and logs are
+            # kept briefly: the volume is 2 Gi.
+            - { name: GITEA__actions__ENABLED, value: 'true' }
+            - { name: GITEA__actions__DEFAULT_ACTIONS_URL, value: github }
+            - { name: GITEA__actions__ARTIFACT_RETENTION_DAYS, value: '3' }
+            - { name: GITEA__actions__LOG_RETENTION_DAYS, value: '30' }
             - { name: GITEA__session__PROVIDER, value: file }
             - { name: GITEA__cache__ADAPTER, value: memory }
             - { name: GITEA__queue__TYPE, value: level }

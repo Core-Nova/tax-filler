@@ -30,6 +30,7 @@ const delegations = keyFactory('delegations');
 const documents = keyFactory('documents');
 const accountantWorkspace = keyFactory('accountantWorkspace');
 const portal = keyFactory('portal');
+const firmHandBack = keyFactory('firmHandBack');
 const firmBilling = keyFactory('firmBilling');
 const templateLibrary = keyFactory('templateLibrary');
 
@@ -61,6 +62,8 @@ export const queryKeys = {
     all: portal.all,
     /** The rating the contact is asked for (AF43). */
     feedback: () => portal.of('feedback'),
+    /** Whether the contact the client deals with is away (AF05), per client group. */
+    away: (client: string) => portal.of('away', client),
     /** The saved cards and mandates of the contact's client groups (AF40). */
     paymentMethods: () => portal.of('payment-methods'),
     /** The payments of one invoice with saved methods (AF40). */
@@ -74,6 +77,8 @@ export const queryKeys = {
     fields: () => templateLibrary.of('fields'),
     uses: (target: string) => templateLibrary.of('uses', target),
   },
+  /** What the cover took of the member's tasks and inbox while they were away (AF05). */
+  firmHandBack: { all: firmHandBack.all, summary: () => firmHandBack.of('summary') },
   /** The firm's billing settings (AF40: pause on overdue clients, direct-debit notice). */
   firmBilling: { all: firmBilling.all, settings: () => firmBilling.of('settings') },
   accountantWorkspace: {

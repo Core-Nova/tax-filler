@@ -1,0 +1,50 @@
+# Y09: the data namespace denies all ingress (../data/networkpolicy.yaml). The services reach PostgreSQL on 5432 through
+# allow-from-taxfiller (their namespace, every pod of this one). What the CloudNativePG cluster needs on top:
+#  - the instances talk to each other (replication 5432, status 8000),
+#  - the operator in cnpg-system reads the status endpoint (8000) and connects for role and database reconciliation,
+#  - Prometheus in monitoring scrapes the exporter (9187),
+#  - the plugin sidecars of any cluster here (also a restore-test cluster) write the archive to SeaweedFS (8333).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-cnpg-instances
+  namespace: taxfiller-data
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: cnpg.io/cluster, operator: Exists }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: cnpg.io/cluster, operator: Exists }
+      ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 8000 }
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cnpg-system } }
+      ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 8000 }
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports:
+        - { protocol: TCP, port: 9187 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-cnpg-to-s3
+  namespace: taxfiller-data
+spec:
+  podSelector:
+    matchLabels: { app: seaweedfs }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: cnpg.io/cluster, operator: Exists }
+      ports:
+        - { protocol: TCP, port: 8333 }

@@ -757,10 +757,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/approval-link/case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The return a managed client's approval link is bound to (AC07)
+         * @description Flag `accountant.client_approval_link` (targeted on the taxpayer; off: 404 `not_found`). No bearer token: the
+         *     approval token identity-service issued after the link and the mailed code comes in `X-Approval-Token` (audience
+         *     `taxfiller-approval-link`, which the shared bearer filter refuses everywhere else); missing or invalid 401. The case
+         *     is the token's `apl.case`, never a URL value: another taxpayer's or workspace's 404 `case_not_found`; a case no longer
+         *     in `awaiting_client_approval` at the bound version (any change bumps the version) 410 `approval_link_revoked`; a
+         *     link that already decided 410 `approval_link_used`. Answers the year, country, currency, version, when it was sent,
+         *     the headline values of the stored result of that version (`result`, null when none is stored) and the main form's
+         *     rows; no name, identifier or answer. Records the read (`case.read`, actor `link:<id>`).
+         */
+        get: operations["getApprovalLinkCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approval-link/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The managed client approves or declines through the link (AC07)
+         * @description As `GET /v1/approval-link/case` for the token and the binding. `approve` moves the case to `approved` as the
+         *     taxpayer's approval (`approvedBy` the taxpayer, `case.approved` with the taxpayer as actor); `decline` sends it back
+         *     to `in_progress` with the `reason` (required, at most 500 characters) as the status note, like the send-back. One
+         *     decision per link (table `link_decision`, primary key, under the case row lock): a replay or a racing second
+         *     decision is 410 `approval_link_used`. The decision record names the taxpayer as subject and `link:<id>` as actor
+         *     (bundle `approval_link`); when it cannot be written the decision is refused (503 `audit_unavailable`). From
+         *     `approved` the return goes on as any approved one.
+         */
+        post: operations["decideApprovalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LinkDecisionRequest: {
+            /** @enum {string} */
+            decision: "approve" | "decline";
+            /** @description Required with decline; never logged or put in an event */
+            reason?: string | null;
+        };
+        LinkDecision: {
+            /** Format: uuid */
+            caseId: string;
+            /** @enum {string} */
+            decision: "approve" | "decline";
+            /** @description `approved`, or `in_progress` after a decline */
+            status: string;
+            version: number;
+        };
+        LinkCase: {
+            /** Format: uuid */
+            caseId: string;
+            taxYear: number;
+            country: string;
+            currency: string;
+            version: number;
+            status: string;
+            /** Format: date-time */
+            preparedAt: string | null;
+            /** Format: uuid */
+            preparationId: string | null;
+            result: null | components["schemas"]["LinkResult"];
+            /** @description The main form's rows of the stored result (`code`, `formRow`, `label`, `value`) */
+            formRows: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description Headline values of the stored result, decimal strings; `result` below zero is a refund */
+        LinkResult: {
+            totalBase?: string | null;
+            taxableBase?: string | null;
+            taxDue?: string | null;
+            withheld?: string | null;
+            credits?: string | null;
+            advancePaid?: string | null;
+            result?: string | null;
+        };
         /**
          * @description A server text in each of its languages (CY19): BCP-47 language tag to text, as tax-engine's `LocalText`
          *     (contracts/openapi/tax-engine.yaml). The languages are the rule pack's, the default first; a Bulgarian pack
@@ -1524,6 +1620,8 @@ export interface components {
         View: "block";
         /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
         IfMatch: string;
+        /** @description identity-service's approval token of a link (AC07); never a bearer token */
+        ApprovalToken: string;
     };
     requestBodies: never;
     headers: never;
@@ -2703,6 +2801,64 @@ export interface operations {
                     "application/json": components["schemas"]["VersionInfo"];
                 };
             };
+        };
+    };
+    getApprovalLinkCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description identity-service's approval token of a link (AC07); never a bearer token */
+                "X-Approval-Token"?: components["parameters"]["ApprovalToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bound return */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkCase"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+        };
+    };
+    decideApprovalLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description identity-service's approval token of a link (AC07); never a bearer token */
+                "X-Approval-Token"?: components["parameters"]["ApprovalToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDecision"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
         };
     };
 }

@@ -85,6 +85,11 @@ missing refuses `slotAvailable`; AC08: billing-service serves them, `GET /v1/wor
    `case.create` (`slotAvailable`) and `client.archive`, `workspace.read`, `slots.read` (`tierAccountant`); never the
    in-person ones (the client approves by a one-time link, AC07). Its `ws` must be the record's workspace, else
    `workspace_mismatch`. Another taxpayer's record (another `sub`) has no relationship: `not_found`.
+   **Approval link (AC07)**: filing-service decides `case.read` and `filing.approve` on its two `/v1/approval-link/*`
+   routes itself, on identity's approval token (header `X-Approval-Token`, audience `taxfiller-approval-link`, which
+   every bearer check refuses): `sub` the managed taxpayer, `act.sub` `link:<id>`, `amr` `[link, otp]` and the binding
+   `apl` (case, version, workspace). Allowed as `owner` with bundle `approval_link` and actor `link:<id>`; the binding
+   must still match the case (same taxpayer and workspace, `awaiting_client_approval`, same version).
 2. **workspace**: a person in person whose `ws` has **no** `ws_roles` (their own workspace, AC03; a firm's `ws` always
    has roles, so it is never taken for one) and equals the record's workspace. Bundle: `workspace.read`,
    `workspace.manage`, `client.create`, `client.archive`, `client.invite`, `slots.read`, all `tierAccountant`. It

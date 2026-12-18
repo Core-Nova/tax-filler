@@ -12,6 +12,7 @@ import { delegationMessages } from './delegationMessages';
 import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
 import { handoffPanelMessages } from './handoffPanelMessages';
+import { approvalLinkMessages } from './approvalLinkMessages';
 import { correctionMessages } from './correctionMessages';
 import { historyMessages } from './historyMessages';
 import { errorMessages } from './errorMessages';
@@ -272,6 +273,7 @@ export const messages = {
     ...correctionMessages.bg,
     ...firmInviteMessages.bg,
     ...handoffPanelMessages.bg,
+    ...approvalLinkMessages.bg,
     ...recordMessages.bg,
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
@@ -525,6 +527,7 @@ export const messages = {
     ...correctionMessages.en,
     ...firmInviteMessages.en,
     ...handoffPanelMessages.en,
+    ...approvalLinkMessages.en,
     ...recordMessages.en,
     ...firmMessages.en,
     ...firmWorkMessages.en,
