@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Card, LinkButton, Text } from '../../../components/ui';
 import { QuestionRenderer } from '../../../interview/QuestionRenderer';
 import { backTarget } from '../../../interview/logic';
+import { useShortcuts } from '../../../interview/shortcuts';
 import type { AnswerValue, Question, Step } from '../../../interview/types';
 import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
@@ -89,6 +90,7 @@ export function QuestionScreen(props: QuestionScreenProps) {
   const { t, lang } = useI18n();
   const guideOn = useFlag('questionnaire.guide');
   const [helpOpen, setHelpOpen] = useState(false);
+  useShortcuts({ back: onGoBack }, backTarget(step) !== undefined && !busy);
   const stage = stageOf(step, question, lang);
   const frame = useInterviewFrame({
     step,

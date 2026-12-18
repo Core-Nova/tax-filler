@@ -267,6 +267,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/sessions/sign-out-others` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/reauthentication` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/password` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/email-change` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/email-change/confirm` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/me/tier` | `account.manage` (in person) | not compared |
@@ -565,6 +568,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/users/me` | `account.delete` (in person) | @Requires |
 | POST | `/v1/users/me/reauthentication` | `account.delete` (in person) | @Requires |
 | POST | `/v1/users/me/reauthentication/password` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/password` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/email-change` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/email-change/confirm` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |

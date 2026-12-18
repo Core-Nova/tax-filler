@@ -1,0 +1,54 @@
+# The taxpayer Home in one request (ADR 0003): who is signed in, the stages, the returns and portal to-dos.
+query HomeScreen {
+  me {
+    id
+    roles
+    tier
+    via
+    csrfToken
+  }
+  home {
+    case {
+      id
+      taxYear
+      status
+      version
+    }
+    stages {
+      id
+      state
+    }
+    progress {
+      answered
+      total
+    }
+    missingCount
+    next {
+      screen
+      key
+    }
+  }
+  cases {
+    id
+    taxYear
+    country
+    jurisdiction
+    currency
+    status
+    version
+    kind
+    originalCaseId
+    filedAt
+  }
+  portalHome {
+    todos {
+      kind
+      id
+      title
+      due
+      status
+      actions
+    }
+    partial
+  }
+}

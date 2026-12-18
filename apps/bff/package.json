@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.1",
+    "@graphql-yoga/plugin-persisted-operations": "4.1.1",
     "@nats-io/jetstream": "^3.5.0",
     "@nats-io/transport-node": "^3.5.0",
     "@openfeature/server-sdk": "^1.17.0",
@@ -23,6 +24,8 @@
     "@taxfiller/authz": "workspace:*",
     "@taxfiller/flags": "workspace:*",
     "fastify": "^5.1.0",
+    "graphql": "16.15.0",
+    "graphql-yoga": "6.1.1",
     "ioredis": "^5.4.1",
     "jose": "^5.9.6",
     "zod": "^3.23.8"

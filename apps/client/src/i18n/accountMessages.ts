@@ -1,6 +1,6 @@
 /**
- * Text of the account and privacy screen: signed-in devices, "Download my data" and "Delete my
- * account", plus the farewell screen. Merged into `messages` in messages.ts. `{name}` marks a value
+ * Text of the account and privacy screen: signed-in devices, "Change password" and "Change email" (G17a),
+ * "Download my data" and "Delete my account", plus the farewell screen. Merged into `messages` in messages.ts. `{name}` marks a value
  * the screen puts in. The tone is "ти", plain and calm; no exclamation marks.
  */
 export const accountMessages = {
@@ -26,7 +26,29 @@ export const accountMessages = {
     'account.sessions.othersEnded':
       'Излязохме от другите устройства ({count}). Това остава отворено.',
     'account.reauth.why':
-      'За да промениш начина, по който влизаш, въведи отново паролата си. Така сме сигурни, че си ти.',
+      'За да промениш данните, с които влизаш, въведи отново паролата си. Така сме сигурни, че си ти.',
+    'account.password.title': 'Парола',
+    'account.password.open': 'Смени паролата',
+    'account.password.intro':
+      'Избери нова парола. След смяната ще излезем от другите ти устройства, а това остава отворено.',
+    'account.password.newLabel': 'Нова парола',
+    'account.password.hint': 'Поне {min} знака.',
+    'account.password.save': 'Запази новата парола',
+    'account.password.done':
+      'Паролата е сменена. Излязохме от другите ти устройства ({count}) и ти изпратихме съобщение за промяната.',
+    'account.email.title': 'Имейл',
+    'account.email.open': 'Смени имейла',
+    'account.email.intro':
+      'Напиши новия си имейл. Ще изпратим връзка на него. Имейлът се сменя, когато отвориш връзката, докато си влязъл в профила си.',
+    'account.email.newLabel': 'Нов имейл',
+    'account.email.send': 'Изпрати връзка',
+    'account.email.sent':
+      'Ако адресът може да се използва, на него има връзка за потвърждение. Тя работи до {when}.',
+    'account.email.confirming': 'Сменяме имейла ти',
+    'account.email.changed':
+      'Имейлът ти е сменен. Излязохме от другите ти устройства ({count}) и известихме стария адрес.',
+    'account.email.signInFirst':
+      'За да смениш имейла, първо влез в профила си. След това отвори отново връзката от писмото.',
     'account.reauth.passwordLabel': 'Паролата ти',
     'account.reauth.confirm': 'Потвърди',
     'account.reauth.cancel': 'Откажи',
@@ -130,6 +152,10 @@ export const accountMessages = {
     'error.too_many_attempts': 'Твърде много опити. Опитай по-късно.',
     'error.session_not_found': 'Това устройство вече не е в списъка.',
     'error.export_rate_limited': 'Данните могат да се свалят до 3 пъти на час. Опитай по-късно.',
+    'error.no_password': 'Нямаш парола, защото влизаш с Google. Задай парола с „Забравена парола“.',
+    'error.same_email': 'Това вече е имейлът на профила ти.',
+    'error.email_unavailable': 'Този имейл не може да се използва. Избери друг.',
+    'error.too_many_requests': 'Твърде много заявки. Опитай след час.',
   },
   en: {
     'home.account': 'Account and privacy',
@@ -154,6 +180,28 @@ export const accountMessages = {
       'We signed out your other devices ({count}). This one stays signed in.',
     'account.reauth.why':
       'To change how you sign in, type your password again. This way we know it is you.',
+    'account.password.title': 'Password',
+    'account.password.open': 'Change password',
+    'account.password.intro':
+      'Choose a new password. After the change we sign out your other devices; this one stays signed in.',
+    'account.password.newLabel': 'New password',
+    'account.password.hint': 'At least {min} characters.',
+    'account.password.save': 'Save the new password',
+    'account.password.done':
+      'Your password is changed. We signed out your other devices ({count}) and sent you a message about the change.',
+    'account.email.title': 'Email',
+    'account.email.open': 'Change email',
+    'account.email.intro':
+      'Type your new email. We send a link to it. The email changes when you open the link while signed in to your account.',
+    'account.email.newLabel': 'New email',
+    'account.email.send': 'Send link',
+    'account.email.sent':
+      'If the address can be used, it has a confirmation link. The link works until {when}.',
+    'account.email.confirming': 'Changing your email',
+    'account.email.changed':
+      'Your email is changed. We signed out your other devices ({count}) and told the old address.',
+    'account.email.signInFirst':
+      'To change your email, sign in to your account first. Then open the link from the email again.',
     'account.reauth.passwordLabel': 'Your password',
     'account.reauth.confirm': 'Confirm',
     'account.reauth.cancel': 'Cancel',
@@ -261,5 +309,10 @@ export const accountMessages = {
     'error.session_not_found': 'That device is no longer in the list.',
     'error.export_rate_limited':
       'You can download your data up to 3 times an hour. Try again later.',
+    'error.no_password':
+      'You have no password because you sign in with Google. Set one with "Forgot password".',
+    'error.same_email': 'This is already your account email.',
+    'error.email_unavailable': 'This email cannot be used. Choose another one.',
+    'error.too_many_requests': 'Too many requests. Try again in an hour.',
   },
 } as const;

@@ -415,6 +415,155 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/password:
+    post:
+      tags: [accounts]
+      operationId: changeMyPassword
+      summary: Change the password while signed in (G17a)
+      description: |
+        The owner in person sets a new password. The current password is not asked: the token's session (`sid`) must have
+        signed in or re-authenticated within the last 5 minutes (else 403 `reauthentication_required`; the client asks for
+        the password through `POST /v1/users/me/reauthentication/password` and tries again). The new password follows the
+        registration rules (length 10 to 128, not the address, not a common choice). Afterwards every other session of the
+        account ends (their ids are answered so the BFF ends its sessions of them), this one stays, open password-reset
+        links end and the `password_changed` notice goes to the account's address. `Cache-Control: no-store`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword]
+              properties:
+                newPassword: { type: string, maxLength: 128 }
+      responses:
+        '200':
+          description: Changed; the sessions that ended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EndedSessions' }
+        '400':
+          description: "`weak_password` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`reauthentication_required`, or `owner_in_person_required` for a delegated token"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`no_password`: the account has no password (it sets one through the password reset)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/email-change:
+    post:
+      tags: [accounts]
+      operationId: requestMyEmailChange
+      summary: Ask to change the account's e-mail (G17a)
+      description: |
+        The owner in person names a new address; needs a recent sign-in of the token's session as the password change does.
+        A single-use link (`<web app>/account?emailChange=<token>`, 24 hours, template `email_change_confirm`) goes to the
+        NEW address; nothing changes until it is confirmed. A new request ends the older open one. Like registration, the
+        answer is the same whether or not another account has the address: a taken address, or one asked for 3 times in
+        the last hour by any account, simply gets no link. An account may ask 3 times an hour (429 after that). The
+        address is never logged. `Cache-Control: no-store`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Accepted; a link went out if the address can be used
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, expiresAt]
+                properties:
+                  status: { type: string, enum: [verification_sent] }
+                  expiresAt: { type: string, format: date-time }
+        '400':
+          description: "`same_email` (the account already has it) or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`reauthentication_required`, or `owner_in_person_required` for a delegated token"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: "`too_many_requests`: the account asked too often in the last hour"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/email-change/confirm:
+    post:
+      tags: [accounts]
+      operationId: confirmMyEmailChange
+      summary: Confirm an e-mail change with the link sent to the new address (G17a)
+      description: |
+        The owner in person, signed in to the same account, sends the token of the link. The address switches (verified),
+        every other session ends (their ids are answered), open password-reset links end and the `email_changed_notice`
+        goes to the OLD address. Recorded in the audit trail as the owner's `account.manage` decision (ids only).
+        `Cache-Control: no-store`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Changed; the sessions that ended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EndedSessions' }
+        '400':
+          description: "`invalid_token` (unknown, used, replaced, expired or another account's link) or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`email_unavailable` (another account took the address meanwhile) or `session_required`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/users/me/export:
     get:
       tags: [accounts]
@@ -3188,6 +3337,12 @@ components:
       headers:
         WWW-Authenticate: { schema: { type: string } }
   schemas:
+    EndedSessions:
+      type: object
+      description: The ids of the other sessions that ended (G17a), so the BFF ends its own sessions of them too.
+      required: [ended]
+      properties:
+        ended: { type: array, items: { type: string } }
     BreakGlassRequest:
       type: object
       required: [ticket, reason, userId]

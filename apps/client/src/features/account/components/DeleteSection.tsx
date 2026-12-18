@@ -34,7 +34,11 @@ function ProofStep(props: DeleteSectionProps) {
         <Text color={colors.success} accessibilityRole="alert" testID="delete-google-confirmed">
           {t('account.delete.googleConfirmed')}
         </Text>
-        {error ? <Text color={colors.error}>{errorText(error)}</Text> : null}
+        {error ? (
+          <Text color={colors.error} accessibilityRole="alert">
+            {errorText(error)}
+          </Text>
+        ) : null}
       </View>
     );
   }

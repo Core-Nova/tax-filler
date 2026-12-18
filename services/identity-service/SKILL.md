@@ -102,6 +102,8 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - `POST /v1/password-reset/requests`, `POST /v1/password-reset/confirm`: public, password reset (D12)
 - `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere` — own sessions (D11);
   `POST /v1/users/me/sessions/sign-out-others`, `POST /v1/users/me/reauthentication/password` — G17, "Recent sign-in" below
+- `POST /v1/users/me/password`, `POST /v1/users/me/email-change`, `POST /v1/users/me/email-change/confirm` — G17a, "Changing the
+  password and the e-mail" below
 - Account tier (AC02, section "Account tiers" below): `GET /v1/users/me/tier`, `POST /v1/users/me/tier/upgrade|downgrade`
 - Accountant verification (N01, section "Accountant profile and verification" below): `GET|POST /v1/users/me/accountant-profile`,
   `GET /v1/admin/accountants`, `POST /v1/admin/accountants/{userId}/approve|reject|suspend`
@@ -707,6 +709,25 @@ the grace window covers the replay.
   before V24) is never recent. `POST /v1/users/me/sessions/sign-out-others` ends every session but the token's own and answers
   the ids that ended (the BFF ends its sessions of them); a token without `sid` is 409 `session_required`, a foreign `sid` ends
   nothing. Tests `RecentSignInTest`, `AccountReauthenticationTest` (G17 case).
+- **Changing the password and the e-mail (G17a)** (`AccountChangeController` → `PasswordChangeService`, `EmailChangeService`;
+  `EmailChangeRepository`, table `email_change`, V25). Owner in person (`account.manage` on SELF).
+  `POST /v1/users/me/password {newPassword}`: no current password; `RecentSignIn.require` (else 403 `reauthentication_required`);
+  404, 409 `no_password` (a Google-only account sets one through the reset) and 400 `weak_password` (`UserService.isAcceptablePassword`)
+  come first. Then the new Argon2id hash, the failed-login counter cleared, open reset links ended, every other session ended
+  (`UserSessions.revokeOthers`, answered as `{ended: [sid]}` for the BFF) and `password_changed` to the account's address.
+  `POST /v1/users/me/email-change {email}`: 400 `same_email`, then `RecentSignIn.require`, then 429 `too_many_requests` past 3
+  requests an hour per account; always 202 `{status: "verification_sent", expiresAt}` after that. A new request ends the older open
+  one. The link (`<publicBaseUrl>/account?emailChange=<token>`, 32 random bytes, only the SHA-256 stored, 24 h) goes to the NEW
+  address (`EmailChangeNotifier`, template `email_change_confirm`, params `link` and `date` = last day, Europe/Sofia, reason
+  `email_change.requested`) only when no other account has the address and the address was asked for fewer than 3 times in the
+  last hour by any account: like registration, the caller cannot tell a taken address from a free one.
+  `POST /v1/users/me/email-change/confirm {token}`: the same account signed in (the link alone is not enough; a token of another
+  account is 400 `invalid_token` like an unknown, used, replaced or expired one); 409 `session_required` without `sid`, 409
+  `email_unavailable` when an account took the address meanwhile (also on the unique index). The address switches (verified),
+  open reset links end, every other session ends (`{ended}`), `email_changed_notice` (`SecurityNotifier.emailChanged`, reason
+  `email.changed`) goes to the OLD address. The audit trail is the `account.manage` decision record the `@Requires` check
+  writes (ids only); logs carry the user id and counts only. Rows are purged two days after they were made and erased with the
+  account (`DEPENDENT_TABLES`). Test `AccountChangeTest`.
 - **Own sessions (D11)** `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere`
   (`OwnSessionController` → `OwnSessionService` → `UserSessions`, the same code as the admin endpoints). Owner in person: a token
   with `act` gets 403 `owner_in_person_required` (as the second-factor endpoints do), and a session id of another account is
@@ -884,13 +905,14 @@ Never the password hash, the second-factor secret, recovery codes or tokens. Own
 ## Security notices (U06, U07)
 
 `SecurityNotifier` (`service/`) asks notification-service, through the same after-commit `EmailCommandSender`, for `password_changed`
-(after a completed reset), `two_factor_changed` (second factor activated, recovery codes replaced), `sign_in_method_changed`
+(after a completed reset or a change while signed in, G17a), `two_factor_changed` (second factor activated, recovery codes replaced), `sign_in_method_changed`
 (Google linked or unlinked, GS07) and `new_sign_in`. Params are the
 day (Europe/Sofia) and a link to `<publicBaseUrl>/account/security`; never a device, place, address or code. A sign-in counts as new
 when its coarse "Browser on System" label (`UserAgentSummary`) is not yet in `known_device` for the account and the account already had
 another one: the first sign-in is silent. `known_device` keeps `sha256(userId|label)` and a date, no User-Agent or IP; erased with the
-account. There is no e-mail change flow and no second-factor disable endpoint yet: `email_change_confirm`, `email_changed_notice` exist
-as templates only. Test: `SecurityNoticesTest`.
+account. G17a sends `email_change_confirm` (to the new address) and `email_changed_notice` (to the old one), section "Changing the
+password and the e-mail"; a password changed while signed in sends `password_changed` as the reset does. There is no second-factor
+disable endpoint yet. Tests: `SecurityNoticesTest`, `AccountChangeTest`.
 
 ## Sign in with Google (GS, [ADR 0002](../../docs/adr/0002-google-sign-in-through-identity-service.md))
 

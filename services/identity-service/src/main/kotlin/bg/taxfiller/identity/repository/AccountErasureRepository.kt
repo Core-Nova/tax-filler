@@ -119,6 +119,7 @@ class AccountErasureRepository(
                 "account_reauthentication",
                 "accountant_profile",
                 "workspace_member",
+                "email_change",
             )
     }
 }

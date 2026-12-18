@@ -2,7 +2,7 @@ import type { ConsentDecision, ExportPart, PartResult } from '../models/account.
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
-/** identity-service calls for the account screen: own sessions and account deletion. */
+/** identity-service calls for the account screen: own sessions, password and e-mail changes, account deletion. */
 export interface IdentityAccountClient {
   sessions(token: string): Promise<UpstreamResponse>;
   revokeSession(token: string, sessionId: string): Promise<UpstreamResponse>;
@@ -11,6 +11,12 @@ export interface IdentityAccountClient {
   signOutOthers(token: string): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/reauthentication/password` (G17): the password again, so this session counts as signed in recently. */
   reauthenticateWithPassword(token: string, password: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/password` (G17a): the new password; answers the ids of the other sessions that ended. */
+  changePassword(token: string, newPassword: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/email-change` (G17a): a link to the new address. */
+  requestEmailChange(token: string, email: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/email-change/confirm` (G17a): the link's token; answers the ids of the other sessions that ended. */
+  confirmEmailChange(token: string, linkToken: string): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me` with the password typed again, or without one after a re-authentication with Google. */
   deleteAccount(token: string, password: string | undefined): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/reauthentication`: the one-use address of identity's confirmation page. */
@@ -47,6 +53,15 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
   reauthenticateWithPassword(token: string, password: string) {
     return this.call(token, 'POST', '/v1/users/me/reauthentication/password', { password });
+  }
+  changePassword(token: string, newPassword: string) {
+    return this.call(token, 'POST', '/v1/users/me/password', { newPassword });
+  }
+  requestEmailChange(token: string, email: string) {
+    return this.call(token, 'POST', '/v1/users/me/email-change', { email });
+  }
+  confirmEmailChange(token: string, linkToken: string) {
+    return this.call(token, 'POST', '/v1/users/me/email-change/confirm', { token: linkToken });
   }
   deleteAccount(token: string, password: string | undefined) {
     return this.call(token, 'DELETE', '/v1/users/me', password === undefined ? {} : { password });

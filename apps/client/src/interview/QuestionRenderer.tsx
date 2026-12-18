@@ -5,6 +5,7 @@ import { useColors, useI18n } from '../providers';
 import { size, space } from '../theme/tokens';
 import { MultiChoice, SingleChoice } from './choices';
 import { consume, isEditableTarget, isOtherControl, isPlainEnter, useKeydown } from './keyboard';
+import { useShortcuts } from './shortcuts';
 import {
   AmountField,
   CountryField,
@@ -183,6 +184,8 @@ export function QuestionRenderer({
     consume(e);
     submit(raw);
   }, !inline && needsContinue);
+  // Alt+Right continues from anywhere, also from inside a field (it types nothing)
+  useShortcuts({ next: () => !busy && !multiEmpty && submit(raw) }, !inline && needsContinue);
   const errorLine = errorCode ? (
     <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
       {`⚠ ${errorText(errorCode)}`}

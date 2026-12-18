@@ -21,6 +21,17 @@ export const DeleteAccountBody = z
 /** `POST /api/v1/account/reauthentication` (G17): the password typed again; identity checks it, the BFF only bounds its size. */
 export const ReauthenticateBody = z.object({ password: z.string().min(1).max(128) }).strict();
 
+/** `POST /api/v1/account/password` (G17a): the new password; identity applies the password rules, the BFF only bounds its size. */
+export const ChangePasswordBody = z.object({ newPassword: z.string().min(1).max(128) }).strict();
+
+/** `POST /api/v1/account/email-change` (G17a): the new address, trimmed; identity decides whether it can be used. */
+export const EmailChangeBody = z.object({ email: z.string().trim().email().max(254) }).strict();
+
+/** `POST /api/v1/account/email-change/confirm` (G17a): the token of the link sent to the new address. */
+export const EmailChangeConfirmBody = z
+  .object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) })
+  .strict();
+
 /** `POST /api/v1/account/consents` (D15): a decision on one purpose; identity checks the purpose and the version. */
 export const ConsentBody = z
   .object({

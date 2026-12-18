@@ -13,6 +13,22 @@ const run = async (call: () => Promise<UpstreamResponse>): Promise<Outcome<unkno
   passThrough(await attempt(call));
 
 /**
+ * The identity session ids an account change ended (G17, G17a), so their BFF sessions end too. Anything but a list of
+ * strings from identity is a bad upstream answer (502): nothing is guessed.
+ */
+async function endedSessions(
+  call: () => Promise<UpstreamResponse>,
+): Promise<Outcome<{ ended: string[] }>> {
+  const outcome = await run(call);
+  if (!outcome.ok) return outcome;
+  const ended = asObject(outcome.value).ended;
+  if (!Array.isArray(ended) || !ended.every((id) => typeof id === 'string')) {
+    return { ok: false, status: 502, code: 'upstream_error' };
+  }
+  return { ok: true, status: 200, value: { ended } };
+}
+
+/**
  * Sessions and account deletion, passed on to identity-service with the caller's own token. Identity
  * decides: owner only, fresh password for the deletion (or a fresh Google sign-in for an account without one). The password goes through and is never kept
  * or logged (this class has no logger).
@@ -45,18 +61,27 @@ export class AccountService {
   signOutEverywhere(token: string) {
     return run(() => this.identity.signOutEverywhere(token));
   }
-  /**
-   * "Sign out all other devices" (G17): the identity session ids that ended, so their BFF sessions end too. Anything but a
-   * list of strings from identity is a bad upstream answer (502): nothing is guessed.
-   */
-  async signOutOthers(token: string): Promise<Outcome<{ ended: string[] }>> {
-    const outcome = await run(() => this.identity.signOutOthers(token));
+  /** "Sign out all other devices" (G17): the identity session ids that ended. */
+  signOutOthers(token: string): Promise<Outcome<{ ended: string[] }>> {
+    return endedSessions(() => this.identity.signOutOthers(token));
+  }
+  /** "Change password" (G17a): the new password is passed on, never kept or logged; answers the other sessions that ended. */
+  changePassword(token: string, newPassword: string): Promise<Outcome<{ ended: string[] }>> {
+    return endedSessions(() => this.identity.changePassword(token, newPassword));
+  }
+  /** "Change e-mail" (G17a): identity sends the link to the new address; the address is never kept or logged here. */
+  async requestEmailChange(token: string, email: string): Promise<Outcome<unknown>> {
+    const outcome = await run(() => this.identity.requestEmailChange(token, email));
     if (!outcome.ok) return outcome;
-    const ended = asObject(outcome.value).ended;
-    if (!Array.isArray(ended) || !ended.every((id) => typeof id === 'string')) {
+    const { status, expiresAt } = asObject(outcome.value);
+    if (status !== 'verification_sent' || typeof expiresAt !== 'string') {
       return { ok: false, status: 502, code: 'upstream_error' };
     }
-    return { ok: true, status: 200, value: { ended } };
+    return { ok: true, status: 202, value: { status, expiresAt } };
+  }
+  /** The link's token from the new address (G17a); answers the other sessions that ended. */
+  confirmEmailChange(token: string, linkToken: string): Promise<Outcome<{ ended: string[] }>> {
+    return endedSessions(() => this.identity.confirmEmailChange(token, linkToken));
   }
   /** The password typed again (G17); passed on and never kept or logged. */
   reauthenticateWithPassword(token: string, password: string) {

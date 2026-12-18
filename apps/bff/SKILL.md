@@ -317,7 +317,14 @@ callback keeps), `POST /api/v1/account/sessions/sign-out-everywhere` (also destr
 devices: the stores keep a per-person index, `SessionStore.sessionsOf`), `POST /api/v1/account/sessions/sign-out-others` (G17:
 identity answers the ids that ended and their BFF sessions end at once; this one stays; answers `{ended: n}`),
 `POST /api/v1/account/reauthentication` (G17: `{password}` passed on, never logged; makes this sign-in recent for 5 minutes,
-which linking or unlinking Google needs), `POST /api/v1/account/deletion` (`{password}`, or `{}` for an account without a password after
+which linking or unlinking Google, changing the password and asking for an e-mail change need),
+`POST /api/v1/account/password` (G17a: strict `{newPassword}` 1 to 128 characters, passed on, never logged; identity's
+`reauthentication_required`, `weak_password`, `no_password` pass through; the other devices' BFF sessions end, answers `{ended: n}`),
+`POST /api/v1/account/email-change` (G17a: strict `{email}`, trimmed, at most 254; answers only `{status, expiresAt}`, the same
+for a taken address; `same_email`, `too_many_requests` pass through; the address is never logged),
+`POST /api/v1/account/email-change/confirm` (G17a: strict `{token}`, base64url up to 200 characters; ends the other devices'
+BFF sessions, answers `{ended: n}`; `invalid_token`, `email_unavailable` pass through; test `test/accountChanges.test.ts`),
+`POST /api/v1/account/deletion` (`{password}`, or `{}` for an account without a password after
 `POST /api/v1/account/deletion/reauthentication`, whose identity address is checked like the link address: issuer origin,
 path `/login/google/confirm`; on 202 destroys every BFF session of the person; identity's codes `wrong_password`,
 `reauthentication_required`, `too_many_attempts`, `owner_in_person_required` pass through) and

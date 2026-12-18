@@ -5,6 +5,15 @@ import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui'
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
 import { breakpoints, radius, space } from '../../../theme/tokens';
+import {
+  canPrint,
+  printBreak,
+  printHide,
+  printOnly,
+  printPage,
+  printSection,
+  printThePage,
+} from '../../../web/print';
 import { formatMoney } from '../model/money';
 import { canSubmit } from '../model/review';
 import type {
@@ -359,6 +368,44 @@ function PrepareButton({ props }: { props: ReviewViewProps }) {
       hint={props.review.canPrepare && !ready ? t('review.ackFirst') : undefined}
       onPress={props.onPrepare}
     />
+  );
+}
+
+/**
+ * What the paper copy starts with (shown only when printing): the app, the return's year and, until it is
+ * filed, the line "Draft, not filed". Hidden on screen by the print stylesheet.
+ */
+export function PrintHeader({ review }: { review: Review }) {
+  const { t } = useI18n();
+  const filed = review.case.status === 'filed';
+  return (
+    <View testID="review-print-header" {...printOnly}>
+      <Text variant="title" accessibilityRole="header" aria-level={1}>
+        {`${t('app.name')} · ${t('review.title')}`}
+      </Text>
+      <Text testID="review-print-year">{`${t('review.printYear')}: ${review.case.taxYear}`}</Text>
+      {filed ? null : (
+        <Text variant="label" testID="review-print-draft">
+          {t('review.printDraft')}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** "Print": opens the browser's print dialog; web only, and not part of the printed page. */
+function PrintButton() {
+  const { t } = useI18n();
+  if (!canPrint) return null;
+  return (
+    <View {...printHide}>
+      <LinkButton
+        testID="review-print"
+        align="flex-start"
+        label={t('review.print')}
+        onPress={printThePage}
+      />
+    </View>
   );
 }
 

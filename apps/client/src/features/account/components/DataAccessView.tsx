@@ -21,7 +21,12 @@ function AccessItem({ entry }: { entry: DataAccessEntry }) {
           {formatWhen(entry.time, lang)}
         </Text>
         {entry.result === 'deny' ? (
-          <Text variant="label" color={colors.error} testID={`access-refused-${entry.decisionId}`}>
+          <Text
+            variant="label"
+            color={colors.error}
+            accessibilityRole="alert"
+            testID={`access-refused-${entry.decisionId}`}
+          >
             {t('account.access.refused')}
           </Text>
         ) : null}

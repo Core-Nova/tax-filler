@@ -1,7 +1,7 @@
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { Screen } from '../../../components/ui';
+import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
@@ -9,6 +9,8 @@ import { isAccountantTier } from '../../accountantWorkspace/model/accountantWork
 import { useAccountTier } from '../hooks/useAccountTier';
 import { useConsents } from '../hooks/useConsents';
 import { useDataExport } from '../hooks/useDataExport';
+import { useEmailChange } from '../hooks/useEmailChange';
+import { usePasswordChange } from '../hooks/usePasswordChange';
 import { useSessions } from '../hooks/useSessions';
 import { useSignInMethods } from '../hooks/useSignInMethods';
 import {
@@ -17,17 +19,42 @@ import {
   type GoogleNotice,
   noticeOf,
 } from '../model/signIn';
-import { AccountView } from './AccountView';
+import { emailChangeTokenOf } from '../model/accountChanges';
+import { AccountView, type AccountViewProps } from './AccountView';
 
-/** Signed in: the account screen. Anyone else goes back to the start. */
+/** The link of an e-mail change opened while signed out (G17a): it needs the signed-in account, so say so and stay. */
+function SignInFirst() {
+  const router = useRouter();
+  const { t } = useI18n();
+  return (
+    <Screen
+      footer={
+        <LinkButton
+          testID="account-home"
+          label={t('account.home')}
+          onPress={() => router.replace('/')}
+        />
+      }
+    >
+      <Text accessibilityRole="alert" testID="email-confirm-sign-in-first">
+        {t('account.email.signInFirst')}
+      </Text>
+    </Screen>
+  );
+}
+
+/** Signed in: the account screen. Anyone else goes back to the start (or is told to sign in for an e-mail link). */
 export function AccountScreen() {
   const { state } = useAuth();
   const router = useRouter();
   const colors = useColors();
   const { t } = useI18n();
+  const { emailChange } = useLocalSearchParams<{ emailChange?: string | string[] }>();
+  const emailLink = emailChangeTokenOf(emailChange) !== undefined;
   useEffect(() => {
-    if (state.status === 'signedOut') router.replace('/');
-  }, [state.status, router]);
+    if (state.status === 'signedOut' && !emailLink) router.replace('/');
+  }, [state.status, router, emailLink]);
+  if (state.status === 'signedOut' && emailLink) return <SignInFirst />;
   if (state.status !== 'signedIn') {
     return (
       <Screen>
@@ -52,6 +79,23 @@ function useDeletionReturn(onReturn: (value: DeletionReturn) => void) {
   }, [deletion, onReturn, router]);
 }
 
+/** The token of `?emailChange=` (the link sent to the new address, G17a): confirmed once, the query cleared. */
+function useEmailChangeReturn(onToken: (token: string) => void) {
+  const router = useRouter();
+  const { emailChange } = useLocalSearchParams<{ emailChange?: string | string[] }>();
+  // the query is cleared asynchronously: a render before that must not confirm the same link again
+  const handled = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (emailChange === undefined) return;
+    const token = emailChangeTokenOf(emailChange);
+    if (token && token !== handled.current) {
+      handled.current = token;
+      onToken(token);
+    }
+    router.setParams({ emailChange: undefined });
+  }, [emailChange, onToken, router]);
+}
+
 /** The one-time notice from `?google=` (identity's return): kept in state, the query is cleared. */
 function useGoogleNotice() {
   const router = useRouter();
@@ -63,6 +107,47 @@ function useGoogleNotice() {
     router.setParams({ google: undefined });
   }, [google, router]);
   return { notice, dismiss: useCallback(() => setNotice(undefined), []) };
+}
+
+/** "Change password" and "Change e-mail" (G17a) as the view wants them; also confirms an e-mail link the screen was opened with. */
+function useAccountChanges(
+  onSetPassword: () => void,
+): Pick<AccountViewProps, 'password' | 'email'> {
+  const password = usePasswordChange();
+  const email = useEmailChange();
+  const { confirmLink } = email;
+  useEmailChangeReturn(useCallback((token: string) => void confirmLink(token), [confirmLink]));
+  return {
+    password: {
+      state: password.state,
+      onOpen: password.open,
+      onValue: password.setValue,
+      onSubmit: () => void password.submit(),
+      onClose: password.close,
+      onSetPassword,
+      reauth: {
+        state: password.reauth.state,
+        onPassword: password.reauth.setPassword,
+        onConfirm: () => void password.reauth.confirm(),
+        onCancel: password.close,
+      },
+    },
+    email: {
+      state: email.state,
+      onOpen: email.open,
+      onValue: email.setValue,
+      onSubmit: () => void email.submit(),
+      onClose: email.close,
+      reauth: {
+        state: email.reauth.state,
+        onPassword: email.reauth.setPassword,
+        onConfirm: () => void email.reauth.confirm(),
+        onCancel: email.close,
+      },
+      confirmation: email.confirmation,
+      onDismissConfirmation: email.dismissConfirmation,
+    },
+  };
 }
 
 function SignedInAccount() {
@@ -83,6 +168,7 @@ function SignedInAccount() {
   const data = useDataExport();
   const consents = useConsents();
   const deletion = useAccountDeletion(afterDeletion);
+  const changes = useAccountChanges(useCallback(() => router.push('/forgot-password'), [router]));
   const network = useFlag('accountant.network');
   const notices = useFlag('notifications.account_events');
   const tier = useAccountTier();
@@ -119,6 +205,8 @@ function SignedInAccount() {
           onCancel: signIn.cancel,
         },
       }}
+      password={changes.password}
+      email={changes.email}
       notice={{ value: notice, onDismiss: dismiss }}
       data={{ state: data.state, onStart: () => void data.start() }}
       consents={{

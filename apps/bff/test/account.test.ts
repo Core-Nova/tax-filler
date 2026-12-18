@@ -75,6 +75,15 @@ class FakeIdentity implements IdentityAccountClient {
   reauthenticateWithPassword(_t: string, password: string) {
     return this.pick('reauthenticateWithPassword', password);
   }
+  changePassword(_t: string, newPassword: string) {
+    return this.pick('changePassword', newPassword);
+  }
+  requestEmailChange(_t: string, email: string) {
+    return this.pick('requestEmailChange', email);
+  }
+  confirmEmailChange(_t: string, linkToken: string) {
+    return this.pick('confirmEmailChange', linkToken);
+  }
   deleteAccount(_t: string, password: string | undefined) {
     return this.pick('deleteAccount', password);
   }

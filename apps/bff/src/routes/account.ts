@@ -2,9 +2,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
 import { consentChannel } from '../models/account.js';
 import {
+  ChangePasswordBody,
   ConsentBody,
   DataAccessQuery,
   DeleteAccountBody,
+  EmailChangeBody,
+  EmailChangeConfirmBody,
   ReauthenticateBody,
   SessionParams,
 } from '../schemas/account.js';
@@ -53,15 +56,7 @@ function registerSessionRoutes(
   // G17: identity ends every other session and names them; their BFF sessions end now too, this one stays
   app.post('/api/v1/account/sessions/sign-out-others', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-    const outcome = await account.signOutOthers(req.auth.token);
-    if (!outcome.ok) return send(req, reply, outcome);
-    const { userId } = req.auth;
-    await Promise.all(outcome.value.ended.map((sid) => endSessionsOf(userId, sid)));
-    return send(req, reply, {
-      ok: true,
-      status: 200,
-      value: { ended: outcome.value.ended.length },
-    });
+    return sendEnded(req, reply, await account.signOutOthers(req.auth.token), endSessionsOf);
   });
 
   // G17: the password again, so this session counts as signed in recently for changes of sign-in methods
@@ -82,6 +77,51 @@ function registerSessionRoutes(
     const outcome = await account.signOutEverywhere(req.auth.token);
     if (outcome.ok) await endAllSessions(req, reply);
     return send(req, reply, outcome);
+  });
+}
+
+/**
+ * After a change that ended identity's other sessions (G17a): their BFF sessions end now too, this one stays; the answer
+ * says how many devices were signed out.
+ */
+async function sendEnded(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  outcome: Outcome<{ ended: string[] }>,
+  endSessionsOf: AccountDeps['endSessionsOf'],
+) {
+  if (!outcome.ok || !req.auth) return send(req, reply, outcome);
+  const { userId } = req.auth;
+  await Promise.all(outcome.value.ended.map((sid) => endSessionsOf(userId, sid)));
+  return send(req, reply, { ok: true, status: 200, value: { ended: outcome.value.ended.length } });
+}
+
+/**
+ * "Change password" and "Change e-mail" (G17a). Identity asks for a recent sign-in (403 `reauthentication_required`, the app
+ * then asks for the password and tries again). Passwords, addresses and link tokens are passed on and never logged.
+ */
+function registerChangeRoutes(app: FastifyInstance, { account, endSessionsOf }: AccountDeps): void {
+  app.post('/api/v1/account/password', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = ChangePasswordBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const outcome = await account.changePassword(req.auth.token, body.data.newPassword);
+    return sendEnded(req, reply, outcome, endSessionsOf);
+  });
+
+  app.post('/api/v1/account/email-change', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = EmailChangeBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, await account.requestEmailChange(req.auth.token, body.data.email));
+  });
+
+  app.post('/api/v1/account/email-change/confirm', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = EmailChangeConfirmBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const outcome = await account.confirmEmailChange(req.auth.token, body.data.token);
+    return sendEnded(req, reply, outcome, endSessionsOf);
   });
 }
 
@@ -176,10 +216,11 @@ function registerDataAccessRoute(app: FastifyInstance, dataAccess: DataAccessSer
   });
 }
 
-/** The account and privacy routes: own sessions, "Download my data", "Delete my account" and "Who saw my data". */
+/** The account and privacy routes: own sessions, password and e-mail changes, "Download my data", "Delete my account" and "Who saw my data". */
 export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): void {
   registerSessionRoutes(app, deps);
   registerSignInMethodRoutes(app, deps);
+  registerChangeRoutes(app, deps);
   registerConsentRoutes(app, deps);
   registerDeletionRoute(app, deps);
   registerExportRoute(app, deps);

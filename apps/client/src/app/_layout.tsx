@@ -15,6 +15,7 @@ import { ConnectionBanner } from '../features/connection/components/ConnectionBa
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
 import { PlatformProvider } from '../platform';
+import { ShortcutsHost } from '../components/ShortcutsHost';
 import { ThemedStack, ThemedStatusBar } from '../components/ThemedChrome';
 import { Providers, useUpdateRequired } from '../providers';
 
@@ -60,6 +61,7 @@ export default function RootLayout() {
           <UpdateGate />
           <ConsentGate />
           <LinkGate />
+          <ShortcutsHost />
         </Providers>
       </PlatformProvider>
     </SafeAreaProvider>

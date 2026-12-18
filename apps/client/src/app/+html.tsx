@@ -1,6 +1,7 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 import { palette } from '../theme/tokens';
+import { printCss } from '../web/print';
 
 /**
  * The web page around the app. It declares both colour schemes so scrollbars and form controls are drawn for the
@@ -10,7 +11,8 @@ import { palette } from '../theme/tokens';
 export default function Root({ children }: PropsWithChildren) {
   const css = `
 html { background-color: ${palette.light.background}; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { html { background-color: ${palette.dark.background}; } }`;
+@media (prefers-color-scheme: dark) { html { background-color: ${palette.dark.background}; } }
+${printCss()}`;
   return (
     <html lang="en">
       <head>

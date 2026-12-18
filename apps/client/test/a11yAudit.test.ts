@@ -43,10 +43,7 @@ describe('static accessibility audit (R08)', () => {
   });
 
   it('every screen component is clean', () => {
-    // features/account belongs to the account work; its findings are listed in SKILL.md (R08)
-    const found = auditClient(join(__dirname, '..')).filter(
-      (f) => !f.file.startsWith('src/features/account/'),
-    );
+    const found = auditClient(join(__dirname, '..'));
     expect(lines(found)).toEqual([]);
   });
 });

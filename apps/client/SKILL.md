@@ -796,5 +796,11 @@ Owner checks on a device (cannot be verified in jsdom):
       return it to the opener on close; reading order of the desktop review (result, cards, warnings, button).
 - [ ] Web: browser zoom 200 percent and text-only zoom; NVDA or VoiceOver for the same list.
 
-Open findings in `src/features/account` (not edited in R08, excluded from the audit test): `DataAccessView.tsx:24` and
-`DeleteSection.tsx:37` show error text in `colors.error` without an alert role or live region.
+The two account findings (`DataAccessView`, `DeleteSection` error texts) now have alert roles, and `src/features/account`
+is part of the audit test.
+
+Account changes (G17a): "Change password" and "Change e-mail" sections on the Account screen (`PasswordChangeSection`,
+`EmailChangeSection`, hooks `usePasswordChange`, `useEmailChange`, rules in `model/accountChanges.ts`); a
+`reauthentication_required` answer opens `ReauthPrompt` and retries. The `?emailChange=<token>` link on `/account`
+confirms once while signed in as the same account, then clears the query. The Appearance section (`ThemeSection`, R07)
+sits after the export section. Copy in `i18n/accountMessages.ts`. Tests `accountChanges.test.tsx`, `themeMode.test.tsx`.

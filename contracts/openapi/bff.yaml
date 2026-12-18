@@ -2561,6 +2561,121 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/password:
+    post:
+      tags: [account]
+      operationId: changeAccountPassword
+      summary: Change the password while signed in (G17a)
+      description: >-
+        Passed on to identity-service `POST /v1/users/me/password`; the password is never kept or logged. Needs a sign-in
+        of this session within 5 minutes (else 403 `reauthentication_required`: the app asks for the password with
+        `POST /api/v1/account/reauthentication` and tries again). 400 `weak_password`, 409 `no_password` (an account
+        without one sets it through the password reset). Every other device is signed out (its BFF sessions end too);
+        answers how many.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [newPassword]
+              properties:
+                newPassword: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Changed; how many other devices were signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EndedCount' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/email-change:
+    post:
+      tags: [account]
+      operationId: requestAccountEmailChange
+      summary: Ask to change the account's e-mail (G17a)
+      description: >-
+        Passed on to identity-service `POST /v1/users/me/email-change`; the address is never logged. Needs a recent
+        sign-in as the password change does. A link goes to the new address (24 hours); the answer is the same whether or
+        not the address can be used. 400 `same_email`, 429 `too_many_requests` (3 an hour per account).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Accepted; a link went out if the address can be used
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, expiresAt]
+                properties:
+                  status: { type: string, enum: [verification_sent] }
+                  expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/email-change/confirm:
+    post:
+      tags: [account]
+      operationId: confirmAccountEmailChange
+      summary: Confirm an e-mail change with the token of the link (G17a)
+      description: >-
+        Passed on to identity-service `POST /v1/users/me/email-change/confirm`, signed in to the same account; the token is
+        never logged. The address switches, every other device is signed out (its BFF sessions end too) and the old
+        address gets a notice; answers how many devices were signed out. 400 `invalid_token`, 409 `email_unavailable`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: Changed; how many other devices were signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EndedCount' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/accountant/profile:
     get:
       tags: [account]
@@ -4618,6 +4733,12 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    EndedCount:
+      type: object
+      description: How many other devices were signed out by an account change (G17a).
+      required: [ended]
+      properties:
+        ended: { type: integer, minimum: 0 }
     ApprovalLinkTokenBody:
       type: object
       required: [token]

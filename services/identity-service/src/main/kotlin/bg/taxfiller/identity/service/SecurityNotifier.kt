@@ -34,4 +34,24 @@ interface SecurityNotifier {
         at: Instant,
         linked: Boolean,
     )
+
+    /** The account's e-mail was changed (G17a); [oldEmail] is the address it had, where this notice goes. */
+    fun emailChanged(
+        userId: UUID,
+        oldEmail: String,
+        at: Instant,
+    )
+}
+
+/**
+ * Asks for the confirmation e-mail of an e-mail change (G17a, template `email_change_confirm`) to the NEW address: [link]
+ * confirms it, [lastDay] is the last day it works.
+ */
+interface EmailChangeNotifier {
+    fun requestConfirmation(
+        userId: UUID,
+        newEmail: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    )
 }

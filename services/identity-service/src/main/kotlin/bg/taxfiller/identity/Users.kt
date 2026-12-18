@@ -163,6 +163,19 @@ class UserRepository(
         jdbc.sql("update app_user set password_hash = ?, updated_at = now() where id = ?").params(passwordHash, id).update()
     }
 
+    /**
+     * Gives the account a new address, verified (the link to it was opened, G17a). Throws [DuplicateKeyException] when
+     * another account has the address meanwhile; false when the account is gone.
+     */
+    fun changeEmail(
+        id: UUID,
+        email: String,
+    ): Boolean =
+        jdbc
+            .sql("update app_user set email = ?, email_verified = true, updated_at = now() where id = ? and status <> 'deleted'")
+            .params(email, id)
+            .update() == 1
+
     fun saveToken(
         tokenHash: String,
         userId: UUID,

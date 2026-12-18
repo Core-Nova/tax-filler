@@ -6,9 +6,17 @@ import type { ExportState } from '../hooks/useDataExport';
 import type { SessionsState } from '../hooks/useSessions';
 import { ConsentsSection, type ConsentsSectionProps } from './ConsentsSection';
 import { DeleteSection, type DeleteSectionProps } from './DeleteSection';
+import {
+  EmailChangeSection,
+  type EmailChangeSectionProps,
+  EmailConfirmBanner,
+} from './EmailChangeSection';
+import type { EmailConfirmState } from '../hooks/useEmailChange';
+import { ThemeSection } from '../../settings/components/ThemeSection';
 import { ExportSection } from './ExportSection';
 import type { GoogleNotice } from '../model/signIn';
 import { GoogleNoticeBanner } from './GoogleNoticeBanner';
+import { PasswordChangeSection, type PasswordChangeSectionProps } from './PasswordChangeSection';
 import { SessionsSection } from './SessionsSection';
 import { SignInMethodsSection, type SignInMethodsProps } from './SignInMethodsSection';
 import { TierSection, type TierSectionProps } from './TierSection';
@@ -26,6 +34,15 @@ export interface AccountViewProps {
     onRetry: () => void;
   };
   signIn: SignInMethodsProps;
+  /** "Change password" (G17a); absent in tests that do not look at it. */
+  password?: PasswordChangeSectionProps | undefined;
+  /** "Change e-mail" (G17a) and the result of opening its link. */
+  email?:
+    | (EmailChangeSectionProps & {
+        confirmation: EmailConfirmState;
+        onDismissConfirmation: () => void;
+      })
+    | undefined;
   /** The one-time result of linking Google, from the return address. */
   notice: { value: GoogleNotice | undefined; onDismiss: () => void };
   data: { state: ExportState; onStart: () => void };
@@ -83,10 +100,12 @@ function NotificationsSection({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** The account and privacy screen: devices, "Download my data", "Who saw my data", "Delete my account". Separate from the route so a test can render it. */
+/** The account and privacy screen: password and e-mail, devices, "Download my data", "Who saw my data", "Delete my account". Separate from the route so a test can render it. */
 export function AccountView({
   sessions,
   signIn,
+  password,
+  email,
   notice,
   data,
   consents,
@@ -108,10 +127,16 @@ export function AccountView({
           {t('account.title')}
         </Text>
         <GoogleNoticeBanner {...notice} />
+        {email ? (
+          <EmailConfirmBanner value={email.confirmation} onDismiss={email.onDismissConfirmation} />
+        ) : null}
         <SignInMethodsSection {...signIn} />
+        {password ? <PasswordChangeSection {...password} /> : null}
+        {email ? <EmailChangeSection {...email} /> : null}
         <SessionsSection {...sessions} />
         <ConsentsSection {...consents} />
         <ExportSection {...data} />
+        <ThemeSection />
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         <DataAccessSection onOpen={onDataAccess} />
         {tier ? <TierSection {...tier} /> : null}
