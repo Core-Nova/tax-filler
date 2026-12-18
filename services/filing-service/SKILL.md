@@ -461,6 +461,15 @@ link and the e-mailed code. Flag `accountant.client_approval_link`, targeted on 
 
 ## Tests
 
+- Unit tests (TP04e, `src/test/kotlin/bg/taxfiller/filing/unit/`, no Spring context and no database): the status tables
+  (`CaseTransitionsTest`: allowed, endpoint and drop tables, permissions, data lock, who may tidy), `CaseStatusServiceTest`
+  (every refusal and the good move, with the access check and repositories mocked), `InterviewServiceTest` (next step,
+  answer, obsolete answers, pack pin, saved outcome, with a stub `EngineClient`), `CaseDocumentsServiceTest`,
+  `DocumentConfirmationServiceTest`, `ProposalIntakeTest`, `FieldValuesTest` (also `FieldCorrections`), `DetailsRulesTest`,
+  `CaseInputAndMissingTest`, `CorrectionPrefillTest`, `CorrectionAndRequestsTest`, `DeadlineReminderServiceTest` and the
+  mapper tests. Concrete repositories are mocked with Mockito (`anyK()` and `captureK()` in `UnitFixtures.kt` for Kotlin
+  non-null parameters); interfaces (`EngineClient`, `CaseUsageEvents`, `CaseEventRecorder`, `Identifiers`) have in-memory
+  stand-ins there. SQL-level rules (lock, version bump, approval marks cleared by a change) stay in the Spring tests.
 - State-machine tests (`StatusMachineTest`, `CaseTransitionTableTest`): every illegal transition is rejected (table-driven over all
   pairs), a data write drops ready and prepared cases to `in_progress`; approval is voided
   by any change (`ClientApprovalTest`: send to the client, approve in person, send back with a note, the drop from
