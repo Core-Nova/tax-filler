@@ -181,9 +181,11 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 - **Templates** hold placeholders, never client data, so they are not sealed; `variables` is server-kept (the
   placeholders of subject and body); a snippet has no subject (`not_allowed`). Read with `firm.read` (every member),
   changed with `firm.manage`. A mail created with a live `templateId` takes the subject and body it leaves out from the
-  template, `{{client}}` and `{{entity}}` filled by `ClientNames` (`HttpClientNames`: practice-service's
+  template, `{{client}}` and `{{entity}}` filled by `ClientNames` (`HttpClientNames` over the generated `GetClientGroupApi`/`GetEntityApi`, F02a: practice-service's
   `GET /v1/clients/{id}` and `/v1/entities/{id}` `data.name`, the caller's token forwarded, outside the database
-  transaction); a name practice does not give leaves its placeholder for the author.
+  transaction); a name practice does not give (or an answer not of the contract's shape) leaves its placeholder for the author.
+  `HttpContactDirectory` (sender match) uses the generated `MatchContactsByEmailApi` the same way; `HttpRecordReads` stays hand-written
+  (its owner URLs come from `comments.records` per kind).
 - **`to-task`** (triage): done with resolution `task` (only from new/assigned/snoozed), `taskId` chosen here, an
   optional `title` sealed on the item as `taskTitle`, and the command `work.create_task` (stream WORK) with ids, codes
   and the due date only: `taskId`, `source` `triage`, `sourceRef` `conversation:triage-item:{id}`, client, entity,

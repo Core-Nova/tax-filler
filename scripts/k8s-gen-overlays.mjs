@@ -359,7 +359,6 @@ function configPatches(env, app, data) {
       issuer,
       replaceOp('/data/PUBLIC_BASE_URL', url),
       replaceOp('/data/IDENTITY_DB_URL', jdbcUrl(pg, 'identity')),
-      replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp(
         '/data/TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0',

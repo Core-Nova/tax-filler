@@ -90,7 +90,7 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   makes the jobs from it). History lines of provider moves name the signer contact.
 - **Portal invitation.** `POST /v1/portal-access/{id}/invite` (`PortalInviteService`, `client.write`, `If-Match`; status
   `invited`, else 409; an active contact with an `email`, else 400) calls identity-service `POST /v1/contact-invites` with
-  the caller's token (`HttpPortalInvitations`; 503 `identity_unavailable`, nothing changed) and keeps the invitation's id
+  the caller's token (`HttpPortalInvitations` over the generated `CreateContactInviteApi`, F02a; an answer not of the contract's shape counts as unavailable; 503 `identity_unavailable`, nothing changed) and keeps the invitation's id
   in `data.invitationId`. The contact accepts at identity-service with their own account and verified address;
   `identity.firm.contact_joined.v1` (durable `practice-identity-contact-joined`, `PortalJoinService`) then activates the
   access, only for the event's firm, while it is `invited`, not locked, and waits for exactly that invitation; anything

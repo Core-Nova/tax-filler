@@ -1,0 +1,142 @@
+# F02a: every environment variable conversation-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/conversation-service/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: conversation-service
+keys:
+  CONVERSATION_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/conversation',
+    }
+  CONVERSATION_DB_USER:
+    { property: spring.datasource.username, type: string, default: 'conversation_svc' }
+  CONVERSATION_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  CONVERSATION_SMTP_HOST: { property: spring.mail.host, type: string, default: 'localhost' }
+  CONVERSATION_SMTP_PORT: { property: spring.mail.port, type: int, default: '1025' }
+  CONVERSATION_SMTP_USER: { property: spring.mail.username, type: string, default: '' }
+  CONVERSATION_SMTP_PASSWORD:
+    { property: spring.mail.password, type: string, default: '', secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  NATS_URL:
+    { property: taxfiller.conversation.nats-url, type: url, default: 'nats://localhost:4222' }
+  CONVERSATION_CONSUMERS_ENABLED:
+    { property: taxfiller.conversation.consumers-enabled, type: boolean, default: 'true' }
+  CONVERSATION_OUTBOX_RELAY_ENABLED:
+    { property: taxfiller.conversation.outbox.relay-enabled, type: boolean, default: 'true' }
+  CONVERSATION_INBOUND_SECRET:
+    {
+      property: taxfiller.conversation.inbound.signing-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  CONVERSATION_INBOUND_MAX_BYTES:
+    { property: taxfiller.conversation.inbound.max-bytes, type: int, default: '1048576' }
+  CONVERSATION_INBOUND_DOMAIN:
+    {
+      property: taxfiller.conversation.inbound.domain,
+      type: string,
+      default: 'inbound.taxfiller.localhost',
+    }
+  CONVERSATION_BODY_KEYS:
+    { property: taxfiller.conversation.crypto.body-keys, type: string, default: '', secret: true }
+  CONVERSATION_BODY_KEY_ACTIVE:
+    { property: taxfiller.conversation.crypto.active-key, type: string, default: '' }
+  CONVERSATION_RESEAL_ENABLED:
+    { property: taxfiller.conversation.crypto.reseal-enabled, type: boolean, default: 'true' }
+  CONVERSATION_RESEAL_INTERVAL_MS:
+    { property: taxfiller.conversation.crypto.reseal-interval-ms, type: int, default: '300000' }
+  CONVERSATION_RESEAL_BATCH:
+    { property: taxfiller.conversation.crypto.reseal-batch, type: int, default: '200' }
+  CONVERSATION_SNOOZE_SWEEP_ENABLED:
+    { property: taxfiller.conversation.snooze.sweep-enabled, type: boolean, default: 'true' }
+  CONVERSATION_COMMENT_RECORDS:
+    {
+      property: taxfiller.conversation.comments.records,
+      type: list,
+      default: 'work:job=http://localhost:8092/v1/jobs,work:task=http://localhost:8092/v1/tasks,practice:client=http://localhost:8091/v1/clients,practice:entity=http://localhost:8091/v1/entities',
+    }
+  CONVERSATION_MAIL_SCHEDULE_ENABLED:
+    { property: taxfiller.conversation.mail.schedule-enabled, type: boolean, default: 'true' }
+  CONVERSATION_MESSAGE_ID_DOMAIN:
+    {
+      property: taxfiller.conversation.mail.message-id-domain,
+      type: string,
+      default: 'mail.taxfiller.localhost',
+    }
+  CONVERSATION_PRACTICE_URL:
+    {
+      property:
+        [taxfiller.conversation.mail.practice-url, taxfiller.conversation.firm-mail.contacts-url],
+      type: url,
+      default: 'http://localhost:8091',
+    }
+  CONVERSATION_FIRM_MAIL_DOMAIN:
+    {
+      property: taxfiller.conversation.firm-mail.domain,
+      type: string,
+      default: 'mail.taxfiller.localhost',
+    }
+  CONVERSATION_SPF_INCLUDE:
+    {
+      property: taxfiller.conversation.firm-mail.spf-include,
+      type: string,
+      default: 'spf.mail.taxfiller.localhost',
+    }
+  CONVERSATION_DKIM_TARGET:
+    {
+      property: taxfiller.conversation.firm-mail.dkim-target,
+      type: string,
+      default: 'dkim.mail.taxfiller.localhost',
+    }
+  CONVERSATION_DMARC_REPORTS:
+    {
+      property: taxfiller.conversation.firm-mail.dmarc-reports,
+      type: string,
+      default: 'dmarc@mail.taxfiller.localhost',
+    }
+  CONVERSATION_RAW_MAIL_MAX_BYTES:
+    { property: taxfiller.conversation.firm-mail.max-bytes, type: int, default: '26214400' }
+  CONVERSATION_ATTACHMENT_MAX_BYTES:
+    {
+      property: taxfiller.conversation.firm-mail.max-attachment-bytes,
+      type: int,
+      default: '10485760',
+    }
+  CONVERSATION_MAILPIT_POLL_ENABLED:
+    {
+      property: taxfiller.conversation.firm-mail.mailpit-poll-enabled,
+      type: boolean,
+      default: 'false',
+    }
+  CONVERSATION_MAILPIT_URL:
+    {
+      property: taxfiller.conversation.firm-mail.mailpit-url,
+      type: url,
+      default: 'http://localhost:8025',
+    }
+  CONVERSATION_DOCUMENTS_URL:
+    { property: taxfiller.conversation.firm-mail.documents-url, type: url, default: '' }
+  CONVERSATION_TOKEN_URI:
+    { property: taxfiller.conversation.firm-mail.token-uri, type: url, default: '' }
+  CONVERSATION_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.conversation.firm-mail.client-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  CONVERSATION_FLAGS_ENABLED:
+    { property: taxfiller.conversation.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.conversation.flags.environment, type: string, default: 'local' }

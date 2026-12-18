@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.config
 
+import bg.taxfiller.contracts.practice.PracticeRestClient
 import bg.taxfiller.conversation.client.HttpClientNames
 import bg.taxfiller.conversation.client.HttpRecordReads
 import bg.taxfiller.conversation.client.SmtpMailSender
@@ -107,6 +108,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.mail.javamail.JavaMailSender
+import org.springframework.web.client.RestClient
 import java.time.Clock
 import java.time.Duration
 
@@ -181,7 +183,10 @@ class ConversationConfig {
 
     /** The names a template's `{{client}}` and `{{entity}}` take, from practice-service with the caller's token. */
     @Bean
-    fun clientNames(props: ConversationProperties): ClientNames = HttpClientNames(props.mail.practiceUrl)
+    fun clientNames(props: ConversationProperties): ClientNames {
+        val practice = PracticeRestClient(RestClient.builder().baseUrl(props.mail.practiceUrl.trimEnd('/')).build())
+        return HttpClientNames(practice, practice)
+    }
 
     @Bean
     fun mailService(

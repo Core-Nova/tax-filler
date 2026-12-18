@@ -310,11 +310,6 @@ patches:
         },
         {
           "op": "replace",
-          "path": "/data/MAIL_HOST",
-          "value": "mailpit.taxfiller-staging-data.svc"
-        },
-        {
-          "op": "replace",
           "path": "/data/NATS_URL",
           "value": "nats://nats.taxfiller-staging-data.svc:4222"
         },

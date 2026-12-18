@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.config
 
+import bg.taxfiller.contracts.identity.IdentityRestClient
 import bg.taxfiller.practice.client.HttpPortalInvitations
 import bg.taxfiller.practice.event.PortalJoinListener
 import bg.taxfiller.practice.event.PracticeEventRecorder
@@ -22,6 +23,10 @@ import org.springframework.http.HttpHeaders
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 import java.time.Clock
+import java.time.Duration
+
+private val IDENTITY_CONNECT_TIMEOUT: Duration = Duration.ofSeconds(2)
+private val IDENTITY_READ_TIMEOUT: Duration = Duration.ofSeconds(5)
 
 /** The bearer token of the request on this thread (already verified), to ask identity-service as the caller. */
 class RequestBearerToken : BearerTokenSource {
@@ -63,7 +68,8 @@ class PortalConfig {
     ): RecordRules = PortalAccessRules(clients, store.reader, announcer, clock)
 
     @Bean
-    fun portalInvitations(props: PracticeProperties): PortalInvitations = HttpPortalInvitations(props.identityUrl)
+    fun portalInvitations(props: PracticeProperties): PortalInvitations =
+        HttpPortalInvitations(IdentityRestClient(timedRestClient(props.identityUrl, IDENTITY_CONNECT_TIMEOUT, IDENTITY_READ_TIMEOUT)))
 
     @Bean
     fun bearerTokenSource(): BearerTokenSource = RequestBearerToken()

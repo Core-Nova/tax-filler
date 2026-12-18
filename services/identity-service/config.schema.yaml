@@ -1,0 +1,127 @@
+# F02a: every environment variable identity-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/identity-service/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: identity-service
+keys:
+  IDENTITY_COOKIE_NAME:
+    { property: server.servlet.session.cookie.name, type: string, default: 'identity_session' }
+  IDENTITY_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/identity',
+    }
+  IDENTITY_DB_USER: { property: spring.datasource.username, type: string, default: 'identity_svc' }
+  IDENTITY_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  IDENTITY_ISSUER:
+    { property: taxfiller.identity.issuer, type: url, default: 'http://localhost:8081' }
+  IDENTITY_COOKIE_SECURE: { property: taxfiller.identity.cookie-secure, type: boolean, default: '' }
+  PUBLIC_BASE_URL:
+    { property: taxfiller.identity.public-base-url, type: url, default: 'http://localhost:8082' }
+  NATS_URL: { property: taxfiller.identity.nats-url, type: url, default: 'nats://localhost:4222' }
+  BFF_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.bff.secret,
+      type: string,
+      default: 'dev-bff-client-secret',
+      secret: true,
+    }
+  ADMIN_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.admin.secret,
+      type: string,
+      default: 'dev-admin-client-secret',
+      secret: true,
+    }
+  TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0:
+    { property: taxfiller.identity.clients.bff.redirect-uris.0, type: url, binding: relaxed }
+  ADMIN_REDIRECT_URI:
+    {
+      property: taxfiller.identity.clients.admin.redirect-uris.0,
+      type: url,
+      default: 'http://localhost:8080/api/admin/auth/callback',
+    }
+  BFF_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.bff-service.secret,
+      type: string,
+      default: 'dev-bff-service-secret',
+      secret: true,
+    }
+  NOTIFICATION_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.notification-service.secret,
+      type: string,
+      default: 'dev-notification-service-secret',
+      secret: true,
+    }
+  FILING_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.filing-service.secret,
+      type: string,
+      default: 'dev-filing-service-secret',
+      secret: true,
+    }
+  CONVERSATION_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.conversation-service.secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  IDENTITY_MFA_KEY:
+    {
+      property: taxfiller.identity.mfa.encryption-key,
+      type: string,
+      default: 'dev-mfa-encryption-key',
+      secret: true,
+    }
+  IDENTITY_MFA_KEYS:
+    { property: taxfiller.identity.mfa.keys, type: string, default: '', secret: true }
+  IDENTITY_MFA_KEY_ACTIVE:
+    { property: taxfiller.identity.mfa.active-key, type: string, default: '' }
+  IDENTITY_SIGNING_KEK:
+    {
+      property: taxfiller.identity.signing.kek,
+      type: string,
+      default: 'aWRlbnRpdHktZGV2LXNpZ25pbmcta2VrLUlOU0VDVVI=',
+      secret: true,
+    }
+  IDENTITY_SIGNING_KEKS:
+    { property: taxfiller.identity.signing.keks, type: string, default: '', secret: true }
+  IDENTITY_SIGNING_KEK_ACTIVE:
+    { property: taxfiller.identity.signing.active-kek, type: string, default: '' }
+  IDENTITY_RESEAL_ENABLED:
+    { property: taxfiller.identity.crypto.reseal-enabled, type: boolean, default: 'true' }
+  ERASURE_EXPECTED_SERVICES:
+    {
+      property: taxfiller.identity.erasure.expected-services,
+      type: list,
+      default: 'filing-service,submission-service,document-service,notification-service',
+    }
+  DEV_ADMINS_FILE:
+    { property: taxfiller.identity.dev-seed.file, type: string, default: 'dev-admins.env' }
+  TERMS_VERSION:
+    { property: taxfiller.identity.consents.purposes.terms.version, type: string, default: 'draft' }
+  PRIVACY_VERSION:
+    {
+      property: taxfiller.identity.consents.purposes.privacy.version,
+      type: string,
+      default: 'draft',
+    }
+  GOOGLE_ISSUER:
+    {
+      property: taxfiller.identity.google.issuer,
+      type: url,
+      default: 'https://accounts.google.com',
+    }
+  GOOGLE_CLIENT_ID: { property: taxfiller.identity.google.client-id, type: string, default: '' }
+  GOOGLE_CLIENT_SECRET:
+    { property: taxfiller.identity.google.client-secret, type: string, default: '', secret: true }
+  IDENTITY_GRANT_COUNTRIES:
+    { property: taxfiller.identity.delegation.countries, type: list, default: 'BG' }
+  IDENTITY_FLAGS_ENABLED: { property: taxfiller.identity.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.identity.flags.environment, type: string, default: 'local' }

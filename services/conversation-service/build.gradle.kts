@@ -7,6 +7,7 @@ dependencies {
     implementation(project(":libs:records"))
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))
+    implementation(project(":libs:contract-clients"))
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     // the firm's own e-mail to its clients (slice C): SMTP, Mailpit locally
     implementation("org.springframework.boot:spring-boot-starter-mail")

@@ -930,3 +930,10 @@ client id: either missing makes every Google path 404 and hides the button.
   `mock-oidc`, `ghcr.io/navikt/mock-oauth2-server`): `GOOGLE_ISSUER=http://localhost:8189/google`, any client id and secret, flag
   on; its login page takes any subject and makes `<subject>@example.test` with `email_verified` true [verify against the mock's
   token-callback docs].
+
+## Configuration schema (F02a)
+
+`config.schema.yaml` declares every environment variable the service takes (property, type, default, secret);
+`pnpm config:check` compares it with `application.yml`, the deployment, the overlays' patches and the secret templates
+([docs/engineering/configuration.md](../../docs/engineering/configuration.md)). Identity makes no service-to-service call
+with a token, so it has no client of `libs/contract-clients`; it is their target (`ContactInvite`, `ContactPoints`, `Workspace`).

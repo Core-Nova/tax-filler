@@ -68,12 +68,21 @@ The other hops already have their generated interface; each hand-written client 
 3. Make the test stubs answer the contract's full shape (required fields included): a stub that the contract would
    not produce is a test of something that cannot happen.
 
-Follow-ups, in rough order of value: work-service `TaxEngineDeadlineSource` (same operation as filing),
-practice-service `HttpPortalInvitations`, conversation-service `HttpClientNames`, `HttpRecordReads` and
-`HttpContactDirectory` (F02a, left to the agents editing those services). A client that needs its own timeouts builds the
-`RestClient` in `config/` (insights-service `timedRestClient`) and hands it to the generated `<Target>RestClient`.
-notification-service `HttpRecipientDirectory` runs on `java.net.http` with its
-own time limits and a retry on 401, so it would use only the generated `ContactPoints` class (with its own
-`ObjectMapper`) and keep its transport; its check that `email` is present (null allowed) needs a
-`@JsonProperty(required = true)` the generator does not emit yet. The BFF uses packages/api-types, not this library;
+Also migrated (F02a): practice-service `HttpPortalInvitations` (`CreateContactInviteApi`), conversation-service
+`HttpClientNames` (`GetClientGroupApi`, `GetEntityApi`) and `HttpContactDirectory` (`MatchContactsByEmailApi`).
+
+Left, with the reason:
+
+- work-service `TaxEngineDeadlineSource` (same operation as filing): work-service is being edited by another agent.
+- conversation-service `HttpRecordReads` (`GetJobApi`, `GetTaskApi` exist): its owners come from
+  `CONVERSATION_COMMENT_RECORDS`, one full record URL per kind (`work:job=http://.../v1/jobs`, also practice records), so
+  moving it means changing that setting to service URLs and the deployment with it. Left as it is until that is decided.
+- notification-service `HttpRecipientDirectory` runs on `java.net.http` with its own time limits, one retry on 401 and
+  errors without causes, so it would use only the generated `ContactPoints` class (with its own `ObjectMapper`) and keep
+  its transport; its check that `email` is present (null allowed) needs a `@JsonProperty(required = true)` the generator
+  does not emit yet.
+- conversation-service `HttpAttachmentFiler` (target document-service, Python: no generated client).
+
+A client that needs its own timeouts builds the `RestClient` in `config/` (insights-service and practice-service
+`timedRestClient`) and hands it to the generated `<Target>RestClient`. The BFF uses packages/api-types, not this library;
 document-service (Python) makes no hop to another service.

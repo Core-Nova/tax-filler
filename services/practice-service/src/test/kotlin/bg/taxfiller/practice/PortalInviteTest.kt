@@ -1,7 +1,9 @@
 package bg.taxfiller.practice
 
+import bg.taxfiller.contracts.identity.IdentityRestClient
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.practice.client.HttpPortalInvitations
+import bg.taxfiller.practice.config.timedRestClient
 import bg.taxfiller.practice.model.IdentityUnavailableException
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
@@ -10,6 +12,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
+import java.time.Duration
 import java.util.UUID
 
 /** The invitation to the client portal: who may send it, which acceptance counts, and how a contact's access ends. */
@@ -170,15 +173,19 @@ class PortalInviteTest : PracticeTestBase() {
         get("clients/${newClient(partner).id}", contact).status shouldBe 404
     }
 
+    private fun invitations(url: String) =
+        HttpPortalInvitations(IdentityRestClient(timedRestClient(url, Duration.ofSeconds(2), Duration.ofSeconds(5))))
+
     @Test
     fun `the HTTP client forwards the token and keeps only the id, and every failure is an outage`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val id = UUID.randomUUID()
         var status = 201
         var seen = ""
+        var answer = """{"id":"$id","portalAccessId":"${UUID.randomUUID()}","expiresAt":"2026-12-25T10:00:00Z"}"""
         server.createContext("/v1/contact-invites") { exchange ->
             seen = exchange.requestHeaders.getFirst("Authorization") + " " + exchange.requestBody.readBytes().decodeToString()
-            val bytes = """{"id":"$id"}""".toByteArray()
+            val bytes = answer.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -186,16 +193,19 @@ class PortalInviteTest : PracticeTestBase() {
         server.start()
         try {
             val access = UUID.randomUUID()
-            val client = HttpPortalInvitations("http://127.0.0.1:${server.address.port}/")
+            val client = invitations("http://127.0.0.1:${server.address.port}/")
             client.invite(access, "contact@example.test", "token-1") shouldBe id
             seen shouldBe """Bearer token-1 {"portalAccessId":"$access","email":"contact@example.test"}"""
             listOf(400, 403, 500).forEach {
                 status = it
                 shouldThrow<IdentityUnavailableException> { client.invite(access, "contact@example.test", "token-1") }
             }
+            status = 201
+            answer = """{"id":"$id"}"""
+            shouldThrow<IdentityUnavailableException> { client.invite(access, "contact@example.test", "token-1") }
         } finally {
             server.stop(0)
         }
-        shouldThrow<IdentityUnavailableException> { HttpPortalInvitations("http://127.0.0.1:1").invite(id, "contact@example.test", null) }
+        shouldThrow<IdentityUnavailableException> { invitations("http://127.0.0.1:1").invite(id, "contact@example.test", null) }
     }
 }

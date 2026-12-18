@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.config
 
+import bg.taxfiller.contracts.practice.PracticeRestClient
 import bg.taxfiller.conversation.client.HttpAttachmentFiler
 import bg.taxfiller.conversation.client.HttpContactDirectory
 import bg.taxfiller.conversation.client.JndiDnsLookup
@@ -42,6 +43,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.scheduling.annotation.EnableScheduling
+import org.springframework.web.client.RestClient
 import java.time.Clock
 import java.time.Duration
 
@@ -122,7 +124,7 @@ class FirmMailConfig {
         val mail = props.firmMail
         val tokens = tokens(mail, Scopes.CONTACTS_MATCH, clock)
         if (mail.contactsUrl.isBlank() || tokens == null) return ContactDirectory { _, _ -> null }
-        return HttpContactDirectory(mail.contactsUrl, tokens)
+        return HttpContactDirectory(PracticeRestClient(RestClient.builder().baseUrl(mail.contactsUrl.trimEnd('/')).build()), tokens)
     }
 
     /**
