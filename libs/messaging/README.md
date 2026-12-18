@@ -65,6 +65,15 @@ Never log message data: events can carry personal data.
 
 - Build and test: `.\gradlew.bat :libs:messaging:build` (needs `pnpm infra:up`, NATS on localhost:4222)
 - Source: `src/main/kotlin/bg/taxfiller/messaging`
+- Integration tests (TP04g): `src/test/kotlin/bg/taxfiller/messaging/integration/NatsMessagingIntegrationTest` run the lib's
+  `Bus`, `JetStreamCommandPublisher`, `DurableConsumer`, `ConsumerRunner` and `RevokedGrantFeed` against the real server of
+  `pnpm infra:up`: delivery with message id and stamped `schemaVersion`, dedup by message id, redelivery after a throwing
+  handler and after the ack wait, give-up after the maximum deliveries, the idempotency store (also after a failure), request
+  and reply with the `_INBOX.<user>.` prefix, the ordered feed and the tolerant reader (newer version, unknown fields). Address
+  `NATS_URL` (default `nats://localhost:4222`), credentials `NATS_USER` / `NATS_PASSWORD` (anonymous compose `dev` user when
+  unset; the inbox test logs in as `filing-service` with its development password from `infra/nats/nats.conf`). Without
+  a reachable server every test is skipped with a reason. Each test creates its own stream, subjects and consumers (unique
+  names per run) and deletes them.
 - Configuration: the NATS address is given by the service that uses it (local default
   `nats://localhost:4222`, see the [repository README](../../README.md)). `Bus.connect` logs in as `NATS_USER` with
   `NATS_PASSWORD` (`NatsCredentials`, P06a) and then uses the reply inbox `_INBOX.<user>.`, the only one its NATS user may
