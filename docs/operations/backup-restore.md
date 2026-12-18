@@ -80,6 +80,59 @@ and the script says so. To restore from an archive, pass its file name (`pnpm ba
 same passphrase file (`BACKUP_GPG_PASSPHRASE_FILE`) or, for age, `BACKUP_AGE_IDENTITY=<private key file>`. The passphrase or the
 private key is the only secret; store it in the password manager, not next to the archive.
 
+## Off-machine copy (OP10)
+
+A backup on the same disk or in the same VM dies with it. `scripts/backup-offsite.mjs` copies the **encrypted** archive to a
+second place and proves the copy. **Choosing the destination (a NAS, or which EU object-storage provider) is the owner's
+decision**; nothing is chosen or installed yet, the code supports both kinds below.
+
+| Kind | Destination                                                                       | Settings                                                                                            |
+| ---- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `fs` | a folder mounted from another machine (NAS, SMB share)                            | `BACKUP_OFFSITE_PATH`                                                                               |
+| `s3` | S3-compatible object storage (path style, AWS Signature V4, no SDK or CLI needed) | `BACKUP_OFFSITE_S3_ENDPOINT` (https), `_BUCKET`, `_PREFIX`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY` |
+
+Common: `BACKUP_OFFSITE_KIND`, `BACKUP_OFFSITE_LOCATION` (required; free text that must contain "EU" or "EEA", for example
+`EU, Sofia, NAS`: it states where the data physically is and is documented, **not verified** by the script),
+`BACKUP_OFFSITE_KEEP` (newest archives kept at the destination, default 14). Template: `deploy/backup-offsite.env.example`;
+copy it to the git-ignored `deploy/backup-offsite.env` (or point `BACKUP_OFFSITE_ENV_FILE` at another file). Variables set in the
+environment win over the file. Keys are read from there only, never printed or logged, and an error message never contains them.
+
+```
+pnpm backup -- --encrypt --offsite      backup, encrypt, copy off the machine, verify, prune the destination
+pnpm backup:offsite                     copy the newest encrypted archive in BACKUP_DIR (or: pnpm backup:offsite <file>)
+pnpm backup:offsite -- --dry-run        say what would be copied and removed; copies and removes nothing
+```
+
+Rules, each covered by `scripts/backup-offsite.test.mjs` (`pnpm backup:test`):
+
+- **Only encrypted archives leave the machine.** The file must be named `<stamp>.tar.gz.gpg|age` and its first bytes must be an
+  age header or an OpenPGP message, otherwise the script refuses (a gzip renamed to `.gpg` is refused too). `--offsite` without
+  `--encrypt` stops before the backup runs.
+- **The copy counts when it is read back.** The archive is written as `<name>.partial` (fs) or as one signed PUT (s3), then read
+  back from the destination; size and sha256 must equal the source. A bad copy is removed and the run fails.
+- **Retention after success only**: the newest `BACKUP_OFFSITE_KEEP` archives stay, older `<stamp>.tar.gz.gpg|age` files under the
+  destination (and prefix) are removed; other files are never touched. The new copy is never removed by retention.
+- **Exit code**: 0 on success, 1 on any refused archive, bad configuration, failed copy or failed verification. A plain `http`
+  endpoint is refused unless it is localhost.
+- The S3 upload is one streamed PUT (limit 5 GB per object on most providers); above that, use a provider tool for the copy and
+  keep the verification here in mind.
+
+**Schedule.** Run `pnpm backup -- --encrypt --offsite` from a scheduled task (Windows Task Scheduler, or cron in the VM with the
+VM kept awake as in CLAUDE.md), daily, then `pnpm backup:prune` for the local folder. Alert on a non-zero exit code or on no new
+archive at the destination within 36 hours (the destination's own listing is the proof). With a provider, give the key write,
+read and delete under the prefix only, and add object lock or versioning on the provider side if it offers them.
+
+**Restore from the off-machine copy.** Fetch the archive (copy it from the NAS share, or download it with the provider's tool),
+check it against what you expect (`sha256sum`), put it in `BACKUP_DIR`, and run `pnpm backup:restore <stamp>.tar.gz.gpg`
+with `BACKUP_GPG_PASSPHRASE_FILE` (or for age `BACKUP_AGE_IDENTITY`); the restore goes into a fresh throwaway target and is
+verified as above. Rehearse this path once after setting the destination up, and again after any key or destination change.
+
+**Key custody warning.** The archive is useless without the passphrase or the age private key, and the key must **not** live only
+on this machine or in the same place as the archive: if the machine is lost, an off-machine copy without the key is just noise.
+Keep the key in the password manager and one more sealed copy elsewhere (second person, safe), apart from the archives and from
+the data keys of the application (see "Encrypted fields stay encrypted"). Losing the key loses every archive encrypted with it;
+rotating it means older archives still need the old key.
+
 ## k3s (local-vm overlay)
 
 `pnpm backup -- --source k3s` and `pnpm backup:rehearse -- --source k3s` do the same against the pods of namespace

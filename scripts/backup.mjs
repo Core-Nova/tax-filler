@@ -10,7 +10,9 @@
 //   pnpm backup:cleanup [stamp]       remove the throwaway containers of a rehearsal (all of them without a stamp)
 //
 // Options: --source compose|k3s (k3s: local-vm namespace taxfiller-data only), --encrypt (gpg or age archive),
-//          --keep (rehearse: leave the target running). Environment: BACKUP_DIR (default <repo>/backups),
+//          --keep (rehearse: leave the target running), --offsite (after --encrypt: copy the archive off the machine,
+//          verify it, prune; settings BACKUP_OFFSITE_*, see scripts/backup-offsite.mjs and deploy/backup-offsite.env.example).
+//          Environment: BACKUP_DIR (default <repo>/backups),
 //          BACKUP_KEEP, BACKUP_PG_CONTAINER, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY, POSTGRES_SUPERUSER,
 //          BACKUP_GPG_PASSPHRASE_FILE, BACKUP_AGE_RECIPIENT, BACKUP_SAMPLE (objects checked, default 20).
 // The scripts only read the source. They never write to the running databases or to the source bucket.
@@ -36,6 +38,7 @@ import {
   THROWAWAY_PREFIX,
 } from './lib/backup-lib.mjs';
 import { S3Lite } from './lib/s3-lite.mjs';
+import { runOffsite } from './backup-offsite.mjs';
 
 const PG_IMAGE = 'postgres:16-alpine';
 const S3_IMAGE = 'chrislusf/seaweedfs:latest';
@@ -638,6 +641,20 @@ async function pruneBackups() {
   );
 }
 
+/** backup [--encrypt] [--offsite]: an unencrypted archive never goes off the machine (backup-offsite.mjs checks again). */
+async function backupCommand(kind, encrypt, offsite) {
+  if (offsite && !encrypt)
+    throw new Error('--offsite needs --encrypt: an unencrypted backup never leaves the machine');
+  const b = await backup(kind);
+  const archive = encrypt ? await encryptArchive(b.stamp) : null;
+  if (!offsite) return 0;
+  if (!archive)
+    throw new Error(
+      '--offsite refused: no encrypted archive (set BACKUP_AGE_RECIPIENT or BACKUP_GPG_PASSPHRASE_FILE)',
+    );
+  return runOffsite({ archive });
+}
+
 async function main(argv) {
   const [cmd, ...rest] = argv;
   const flag = hasFlag.bind(null, rest);
@@ -649,11 +666,8 @@ async function main(argv) {
   const stop = target().kind === 'wsl' ? keepAwake() : () => {};
   try {
     switch (cmd) {
-      case 'backup': {
-        const b = await backup(kind);
-        if (flag('encrypt')) await encryptArchive(b.stamp);
-        return 0;
-      }
+      case 'backup':
+        return backupCommand(kind, flag('encrypt'), flag('offsite'));
       case 'restore':
         return (await restoreAndVerify(await loadBackup(positional), { keep: true })) ? 0 : 1;
       case 'rehearse': {

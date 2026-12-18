@@ -19,6 +19,8 @@ deploy/platform/priorityclasses   cluster-wide priorities (applied by script, no
 deploy/platform/monitoring    Prometheus, Grafana (grafana.taxfiller.localhost), monitors, alerts, dashboards (Y12): written and checked offline, NOT installed; Loki values (Y13)
 deploy/platform/cnpg          CloudNativePG for prod (Y09): operator and plugin values, monitoring, restore template; the cluster itself is base/data-cnpg: written and checked offline, NOT installed
 Restore rehearsal and PITR test (Y10, no cluster needed): `pnpm restore:rehearse`, see docs/operations/backup-restore.md
+
+Off-machine backup copy (OP10): `pnpm backup:offsite`; settings in git-ignored `deploy/backup-offsite.env` (template `deploy/backup-offsite.env.example`); only encrypted archives are copied, see docs/operations/backup-restore.md.
 deploy/platform/kyverno       admission policies (signed images, no latest, limits, non-root, read-only root): written and tested, NOT installed
 deploy/argocd/install         Argo CD v3.6.1, non-HA, no dex, no notifications   https://argocd.taxfiller.localhost
 deploy/argocd/apps            AppProject "taxfiller" and the ApplicationSet that creates the six Applications
