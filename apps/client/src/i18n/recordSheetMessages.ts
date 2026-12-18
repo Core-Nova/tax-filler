@@ -4,6 +4,16 @@
  */
 export const recordSheetMessages = {
   bg: {
+    'firm.updates.title': 'Новини',
+    'firm.updates.open': 'Новини',
+    'firm.updates.openCount': 'Новини, {n} нови',
+    'firm.updates.tabs': 'Раздели на новините',
+    'firm.updates.tab.all': 'Всички',
+    'firm.updates.tab.team': 'Екип',
+    'firm.updates.tab.clients': 'Клиенти',
+    'firm.updates.newCount': '{n} нови',
+    'firm.updates.new': 'Ново:',
+    'firm.updates.empty': 'Тук няма новини.',
     'firm.sheet.label': 'Запис',
     'firm.sheet.close': 'Затвори',
     'firm.sheet.tabs': 'Раздели на записа',
@@ -21,6 +31,16 @@ export const recordSheetMessages = {
     'firm.sheet.how.where': 'Стъпките се правят от раздел „Детайли“.',
   },
   en: {
+    'firm.updates.title': 'Updates',
+    'firm.updates.open': 'Updates',
+    'firm.updates.openCount': 'Updates, {n} new',
+    'firm.updates.tabs': 'Sections of the updates',
+    'firm.updates.tab.all': 'All',
+    'firm.updates.tab.team': 'Team',
+    'firm.updates.tab.clients': 'Clients',
+    'firm.updates.newCount': '{n} new',
+    'firm.updates.new': 'New:',
+    'firm.updates.empty': 'Nothing here.',
     'firm.sheet.label': 'Record',
     'firm.sheet.close': 'Close',
     'firm.sheet.tabs': 'Sections of the record',

@@ -278,6 +278,8 @@ describe('Job review', () => {
   it('lists the comments with the author name and sends a comment with its @mention ids', async () => {
     const addComment = ok(comment);
     renderFirm(<RecordScreen type="jobs" id="j1" />, reviewApi(reviewJob([]), { addComment }));
+    await waitFor(() => dom.getByTestId('sheet-tab-comments'));
+    click('sheet-tab-comments');
     await waitFor(() => dom.getByTestId('comment-c1'));
     await waitFor(() => expect(text('comment-c1')).toContain('Boris Sample'));
     expect(text('comment-c1')).toContain('Please look at line 3');
@@ -295,6 +297,8 @@ describe('Job review', () => {
   it('a refused mention is shown and the text stays', async () => {
     const addComment = vi.fn().mockRejectedValue(new ApiError(400, 'mention_not_allowed'));
     renderFirm(<RecordScreen type="jobs" id="j1" />, reviewApi(reviewJob([]), { addComment }));
+    await waitFor(() => dom.getByTestId('sheet-tab-comments'));
+    click('sheet-tab-comments');
     await waitFor(() => dom.getByTestId('comment-input'));
     type('comment-input', 'Hello');
     click('comment-send');

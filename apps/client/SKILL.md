@@ -953,3 +953,27 @@ Not changed, for the owner:
   tools as on the full screen), History the `api.history` lines, Comments the existing thread (`useComments`; jobs and
   inbox items only, other types say they have none), How it works the status, lock and the allowed transitions and
   commands from the record envelope. No new BFF routes. Text: `i18n/recordSheetMessages.ts`.
+- Phone, tablet, native and flag off: `RecordScreen` (`/firm/record/<type>/<id>`) shows the same four tabs full screen
+  (`RecordTabBar` + `RecordTabsBody`, shared with the sheet; `test/updatesSheet.test.tsx`). Comments (a job's thread,
+  an inbox item's) are therefore on the Comments tab there too, no longer under the details.
+- `SideSheet` (`components/SideSheet.tsx`) is the shell both sheets use (title, Close, Esc, focus in and back, scrolling
+  body) and `SheetTabBar` the tab row (test ids `sheet-tab-<key>`, an optional count spoken in the tab's label).
+
+### Updates in a side sheet (AF45)
+
+- In the frame (same flag) the top bar has an Updates opener (`UpdatesButton`, `updates-open`) before the search entry,
+  with the unread count; its accessible label is `Updates, N new` (no count when none, and none when the read failed:
+  never a zero). `?updates=<all|team|clients>` on the list's address opens `UpdatesSheet` (`model/updates.ts`:
+  `parseUpdates`, `updatesHref`); a link or a reload opens it, Close or Esc drops the parameter. A record sheet wins
+  if both are in the address. The list is a sibling, so it is never remounted (tested).
+- Data is the in-app notice inbox the Notifications screen already reads (`api.inbox`, `markNoticeRead`; `useUpdates`,
+  read once by `WorkspaceFrame` so the count and the sheet agree). Tabs: All, Team (`conversation.`, `job.`, `task.`,
+  `review.`, `handback.`, `firm.` events) and Clients (`portal.`, `document.`, `client.`, `meeting.`, `booking.`,
+  `invoice.`); other events (security, account) are in All only. Each tab shows its own unread count; each unread
+  notice has Mark read. The prefixes are a client-side guess at the event keys: **gap**, the notice has no category or
+  actor field, so a server-side `audience` (team or client) on `NotificationInboxItem` would replace the prefixes.
+  Also a gap: the notice's `path` is not followed yet (the demo opens the record from the row).
+- On a phone Updates stays its own screen: Notifications, with its inbox section (no unread count on the phone tab bar).
+- Create and edit: the client has no centred create dialog today. Edit is inline in the record panel (Details tab, on
+  the sheet and on the full screen alike) and the `interview` forms are full screen; nothing is clearly wrong, so
+  nothing was changed. A centred create dialog on the web frame belongs to the item that adds the create flows.

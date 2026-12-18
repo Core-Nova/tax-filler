@@ -14,6 +14,7 @@ import { useAuth, useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
 import { tabBarOptions } from '../../../components/tabBarOptions';
 import { parseSheet } from '../model/recordSheet';
+import { parseUpdates } from '../model/updates';
 import { useFlag } from '../../flags/useFlag';
 import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
@@ -107,7 +108,7 @@ function FirmBody() {
   const { width } = useWindowDimensions();
   const flagOn = useFlag('firm.workspace_frame');
   const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
-  const params = useGlobalSearchParams<{ record?: string }>();
+  const params = useGlobalSearchParams<{ record?: string; updates?: string }>();
   const tabs = <FirmTabs frame={framed} />;
   if (framed) {
     return (
@@ -117,6 +118,7 @@ function FirmBody() {
           pathname={pathname}
           onNavigate={(href) => router.navigate(href as Href)}
           sheet={parseSheet(params.record)}
+          updatesTab={parseUpdates(params.updates)}
           onCloseSheet={() => router.replace(pathname as Href)}
         >
           {tabs}

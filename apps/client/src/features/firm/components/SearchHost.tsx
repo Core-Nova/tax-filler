@@ -14,10 +14,13 @@ const isSearchKey = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && e.key.toLo
 export function SearchHost({
   children,
   topBar = false,
+  leading = null,
 }: {
   children: ReactNode;
   /** The wide frame (AF44): the entry point is a search field in a top bar with a border, not a text button. */
   topBar?: boolean;
+  /** Controls placed before the search entry point in the top bar (the Updates opener of the wide frame). */
+  leading?: ReactNode;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -37,6 +40,7 @@ export function SearchHost({
         style={{
           flexDirection: 'row',
           justifyContent: 'flex-end',
+          alignItems: 'center',
           paddingHorizontal: space.md,
           backgroundColor: colors.surface,
           ...(topBar
@@ -44,6 +48,7 @@ export function SearchHost({
             : {}),
         }}
       >
+        {leading}
         <Tap
           testID="search-open"
           accessibilityRole="search"

@@ -1,60 +1,32 @@
 import type { RecordType } from '@taxfiller/api-types';
 import { type Href, Redirect, useRouter } from 'expo-router';
-import { useCallback, useContext } from 'react';
-import { ScrollView } from 'react-native';
+import { useCallback, useContext, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { LinkButton, Text } from '../../../components/ui';
-import { useI18n } from '../../../providers';
-import { RecordPanel } from '../../records';
+import { space } from '../../../theme/tokens';
 import { SheetFrameContext } from '../hooks/useOpenRecord';
-import { sheetHref } from '../model/recordSheet';
+import { type SheetTab, sheetHref } from '../model/recordSheet';
 import { useCopy } from '../hooks/useCopy';
-import { useRecord } from '../hooks/useRecord';
-import { fieldsFor, openableType } from '../model/recordFields';
-import { REVIEW_MOVES } from '../model/jobReview';
-import { InboxToolsSection } from './InboxToolsSection';
-import { JobReviewSection } from './JobReviewSection';
-import { TimerCard } from './TimerControl';
-import { isAbout } from '../model/live';
-import { useLiveRefresh } from '../hooks/FirmLive';
-import { eventTypeOf } from '../model/live';
-import { FirmFrame, LoadGate } from './FirmParts';
+import { openableType } from '../model/recordFields';
+import { FirmFrame } from './FirmParts';
+import { RecordTabBar, RecordTabsBody } from './RecordSheetTabs';
 
+/** The four tabs of the side sheet, full screen (phone, tablet, web without the frame). */
 function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
   const router = useRouter();
-  const { lang } = useI18n();
   const goBack = useCallback(() => router.back(), [router]);
-  const loaded = useRecord(type, id, goBack);
-  useLiveRefresh(loaded.reload, [eventTypeOf(type) ?? type], (event) => isAbout(event, type, id));
+  const [tab, setTab] = useState<SheetTab>('details');
   return (
-    <LoadGate load={loaded.state} onRetry={loaded.reload}>
-      {({ record, history }) => (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }}>
-          <RecordPanel
-            record={record}
-            fields={fieldsFor(type, record)}
-            history={history}
-            onSave={loaded.onSave}
-            onAction={loaded.onAction}
-            onReload={loaded.reload}
-            language={lang}
-            {...(type === 'jobs' ? { hideActions: REVIEW_MOVES } : {})}
-          />
-          {type === 'jobs' || type === 'tasks' ? (
-            <TimerCard target={type === 'jobs' ? { jobId: id } : { taskId: id }} />
-          ) : null}
-          {type === 'jobs' ? (
-            <JobReviewSection record={record} onAction={loaded.onAction} onReload={loaded.reload} />
-          ) : null}
-          {type === 'triage-items' ? (
-            <InboxToolsSection item={record} onReload={loaded.reload} />
-          ) : null}
-        </ScrollView>
-      )}
-    </LoadGate>
+    <View style={{ flex: 1, gap: space.md }} testID="record-tabs">
+      <RecordTabBar tab={tab} onTab={setTab} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md }}>
+        <RecordTabsBody type={type} id={id} tab={tab} onGone={goBack} />
+      </ScrollView>
+    </View>
   );
 }
 
-/** A firm record on its own full screen: the record panel with its next steps, edit and history. */
+/** A firm record on its own full screen with the sheet's four tabs: Details, Comments, History and How it works (AF45). */
 export function RecordScreen({ type, id }: { type: string; id: string }) {
   const router = useRouter();
   const copyOf = useCopy();

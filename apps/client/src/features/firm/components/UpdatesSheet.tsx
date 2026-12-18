@@ -1,0 +1,109 @@
+import { View } from 'react-native';
+import { Text } from '../../../components/ui';
+import { useColors } from '../../../providers';
+import { space } from '../../../theme/tokens';
+import { useCopy } from '../hooks/useCopy';
+import type { Updates } from '../hooks/useUpdates';
+import { momentText } from '../model/settings';
+import { UPDATE_TABS, type UpdateTab, isUnread, updatesOf } from '../model/updates';
+import { LoadGate } from './FirmParts';
+import { ChipButton } from './FirmParts';
+import { SheetTabBar, SideSheet, type TabSpec } from './SideSheet';
+
+function useTabs(updates: Updates): TabSpec[] {
+  const copyOf = useCopy();
+  return UPDATE_TABS.map((key) => {
+    const fresh = updatesOf(updates.items, key).filter(isUnread).length;
+    return {
+      key,
+      label: copyOf(`firm.updates.tab.${key}`),
+      ...(fresh > 0
+        ? {
+            badge: {
+              text: String(fresh),
+              spoken: copyOf('firm.updates.newCount', { n: String(fresh) }),
+            },
+          }
+        : {}),
+    };
+  });
+}
+
+function UpdateRows({ updates, tab }: { updates: Updates; tab: UpdateTab }) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const rows = updatesOf(updates.items, tab);
+  if (rows.length === 0) {
+    return <Text testID="updates-empty">{copyOf('firm.updates.empty')}</Text>;
+  }
+  return (
+    <View accessibilityRole="list" style={{ gap: space.md }}>
+      {rows.map((n) => (
+        <View
+          key={n.id}
+          accessibilityRole="listitem"
+          testID={`update-${n.id}`}
+          style={{ gap: space.xs }}
+        >
+          <Text variant="answer">
+            {isUnread(n) ? (
+              <Text variant="caption" color={colors.brand}>{`${copyOf('firm.updates.new')} `}</Text>
+            ) : null}
+            {n.title}
+          </Text>
+          <Text>{n.body}</Text>
+          <Text variant="caption" color={colors.textSecondary}>
+            {momentText(n.createdAt)}
+          </Text>
+          {isUnread(n) ? (
+            <ChipButton
+              testID={`update-read-${n.id}`}
+              label={copyOf('firm.notif.markRead')}
+              onPress={() => void updates.markRead(n.id).catch(() => undefined)}
+            />
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Updates in the right side sheet of the wide frame (AF45): the member's in-app notices in All, Team and Clients tabs,
+ * each tab with its count of unread ones. The data is the notification inbox the Notifications screen reads (no new
+ * route); `updates` is read once by the frame so the opener's count and the sheet agree.
+ */
+export function UpdatesSheet({
+  updates,
+  tab,
+  onTab,
+  onClose,
+}: {
+  updates: Updates;
+  tab: UpdateTab;
+  onTab: (tab: UpdateTab) => void;
+  onClose: () => void;
+}) {
+  const copyOf = useCopy();
+  const tabs = useTabs(updates);
+  return (
+    <SideSheet
+      testID="updates-sheet"
+      title={copyOf('firm.updates.title')}
+      onClose={onClose}
+      focusKey="updates"
+      tabs={
+        <SheetTabBar
+          tabs={tabs}
+          selected={tab}
+          label={copyOf('firm.updates.tabs')}
+          onSelect={(key) => onTab(key as UpdateTab)}
+        />
+      }
+    >
+      <LoadGate load={updates.state} onRetry={updates.reload}>
+        {() => <UpdateRows updates={updates} tab={tab} />}
+      </LoadGate>
+    </SideSheet>
+  );
+}

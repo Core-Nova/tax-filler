@@ -16,6 +16,13 @@ import { CommentsCard } from './JobReview';
 import { JobReviewSection } from './JobReviewSection';
 import { InboxToolsSection } from './InboxToolsSection';
 import { TimerCard } from './TimerControl';
+import { LoadGate } from './FirmParts';
+import { SheetTabBar } from './SideSheet';
+import { fieldsFor } from '../model/recordFields';
+import { eventTypeOf, isAbout } from '../model/live';
+import { useLiveRefresh } from '../hooks/FirmLive';
+import { useRecord } from '../hooks/useRecord';
+import { SHEET_TABS, type SheetTab } from '../model/recordSheet';
 
 export interface SheetData {
   type: RecordType;
@@ -126,5 +133,60 @@ export function HowTab({ record }: { record: RecordEnvelope }) {
       ))}
       <Text color={colors.textSecondary}>{copyOf('firm.sheet.how.where')}</Text>
     </View>
+  );
+}
+
+/** The four tabs of a record, on the side sheet and on the phone's full screen alike. */
+export function RecordTabBar({ tab, onTab }: { tab: SheetTab; onTab: (tab: SheetTab) => void }) {
+  const copyOf = useCopy();
+  return (
+    <SheetTabBar
+      tabs={SHEET_TABS.map((key) => ({ key, label: copyOf(`firm.sheet.tab.${key}`) }))}
+      selected={tab}
+      label={copyOf('firm.sheet.tabs')}
+      onSelect={(key) => onTab(key as SheetTab)}
+    />
+  );
+}
+
+function TabPanel({ tab, data }: { tab: SheetTab; data: SheetData }) {
+  const { type, record } = data;
+  if (tab === 'comments') return <CommentsTab type={type} id={record.id} />;
+  if (tab === 'history') return <HistoryTab data={data} />;
+  if (tab === 'how') return <HowTab record={record} />;
+  return <DetailsTab data={data} />;
+}
+
+/** Reads the record (and keeps it fresh from live events) and shows the chosen tab; `onGone` runs when it is gone. */
+export function RecordTabsBody({
+  type,
+  id,
+  tab,
+  onGone,
+}: {
+  type: RecordType;
+  id: string;
+  tab: SheetTab;
+  onGone: () => void;
+}) {
+  const loaded = useRecord(type, id, onGone);
+  useLiveRefresh(loaded.reload, [eventTypeOf(type) ?? type], (event) => isAbout(event, type, id));
+  return (
+    <LoadGate load={loaded.state} onRetry={loaded.reload}>
+      {({ record, history }) => (
+        <TabPanel
+          tab={tab}
+          data={{
+            type,
+            record,
+            history,
+            fields: fieldsFor(type, record),
+            onSave: loaded.onSave,
+            onAction: loaded.onAction,
+            onReload: loaded.reload,
+          }}
+        />
+      )}
+    </LoadGate>
   );
 }
