@@ -96,6 +96,43 @@ The scripts refuse every namespace except `taxfiller-data`. The data of `prod.ta
 (`taxfiller-prod-data`) and staging are never read or written by them. The restore target is the same throwaway
 container pair as for compose, so a k3s rehearsal never touches the cluster either.
 
+## Restore rehearsal and point-in-time recovery (Y10)
+
+`pnpm restore:rehearse` (offline tests, then `pnpm vm vm-restore-rehearsal.sh` in the VM; options `--rows N`, `--archive-timeout S`,
+`--keep`, `--image IMG`; `pnpm vm vm-restore-rehearsal.sh cleanup` removes leftovers of a killed run). It proves what the dump-based
+rehearsal above cannot: that a **base backup plus archived WAL** restores, and that it restores to a **chosen moment**.
+
+**Which path runs.** CloudNativePG (Y09) is written but not installed (`kubectl get cluster.postgresql.cnpg.io` fails: no such
+resource type), so the script takes the self-contained path: a throw-away `postgres:16-alpine` container with WAL archiving to a
+volume, `pg_basebackup` (plain format, WAL streamed), then recovery in new containers with `restore_command` and
+`recovery_target_time`. It is the mechanism CloudNativePG uses underneath, but the operator, the Barman plugin and SeaweedFS are not
+exercised. Once the owner has installed the operator, run the same test against the real cluster with `pnpm vm vm-cnpg-ops.sh backup`
+and `restore-test --time T` (runbook 7.5) and record those timings next to these.
+
+Steps: start the source (own network and volumes, no published port, no password, nothing of the app stack); write 100000 marker rows;
+base backup; write 50 `before` rows; take the target time from the server clock; write 30 `after` rows; write one `tail` row and wait
+until its WAL segment is in the archive without forcing a switch (the observed RPO window); restore **(a)** to the end of the archive and
+compare rows per phase and one md5 over every row with the source, **(b)** to the target time and assert exactly the `base` and `before`
+rows (100050) and no `after` or `tail` row. Everything created carries the label `taxfiller.y10-rehearsal=<run id>` and is removed on
+exit (trap), also after a failure; the trap and `cleanup` remove only labelled containers, volumes and networks. The script never
+connects to the compose stack, the k3s databases or any bucket, and prints counts and timings only. Offline test:
+`node --test scripts/restore-rehearsal.test.mjs` (line endings, strict mode, trap, label-only removal, no host paths, function size, syntax, arguments).
+
+Measured 2026-12-18 on the development machine (VM, 100000 rows, `archive_timeout` 5 s, whole run about 28 s, PASS):
+
+| What                                              | Measured                                                       |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| Base backup                                       | 1.5 s                                                          |
+| Restore to the end of the archive (RTO)           | 6.0 s, empty volume to promoted and queryable                  |
+| Restore to the recorded timestamp                 | 5.4 s                                                          |
+| Observed RPO window (last commit to archived WAL) | 1.8 s; the bound is `archive_timeout` (5 s here)               |
+| Checks                                            | full restore identical to the source; PITR holds only `before` |
+
+Reading it: the RPO of WAL archiving is bounded by `archive_timeout` plus the time to ship the segment (set it explicitly on the
+production cluster if the target is lower than the default); RTO grows with the size of the base backup and the WAL replayed, so
+repeat with `--rows 5000000` for a figure closer to prod, and add the time to notice, decide and repoint the services. These
+figures are for a small database on one disk: they show that the procedure works, not that prod meets a target.
+
 ## Retention (development)
 
 Keep the newest 7 backups (`pnpm backup:prune`, `BACKUP_KEEP`). Run `pnpm backup` before risky local work (a migration

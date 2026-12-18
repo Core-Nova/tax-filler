@@ -253,7 +253,8 @@ Full procedure, tools and timings: [backup-restore.md](backup-restore.md). Summa
    read only). Output goes to `backups/<UTC stamp>/` (git-ignored): `pg/<db>.dump` per database, `pg/globals.sql`
    (contains password hashes: treat the folder as a secret), `s3/<bucket>/...`, and `manifest.json` with row counts,
    Flyway history and checksums. `pnpm backup -- --encrypt` also writes a `.gpg` archive (passphrase file outside the repository).
-2. Prove it works: `pnpm backup:rehearse` (backup, restore into a throwaway target, verify, remove the target).
+2. Prove it works: `pnpm backup:rehearse` (backup, restore into a throwaway target, verify, remove the target) and, for WAL
+   archiving and point-in-time recovery, `pnpm restore:rehearse` (Y10, throw-away PostgreSQL container, measured RTO and RPO).
 3. Restore into a fresh target and inspect:
 
    ```powershell
@@ -443,11 +444,11 @@ Which service calls which, with what token, is [contracts/service-calls.yaml](..
 ([contracts README](../../contracts/README.md#service-to-service-calls-p06)). A service that calls another with its own
 token holds one OAuth client in identity-service (client credentials, one scope; the token's `aud` is only the target):
 
-| Client (identity)                | Scope / target                       | Secret key in `app-credentials` (read by)                                  |
-| -------------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
-| `taxfiller-bff-service`          | `flags:read` / admin-service         | `BFF_SERVICE_CLIENT_SECRET` (identity; the BFF as `FLAGS_CLIENT_SECRET`)   |
-| `taxfiller-notification-service` | `contact-points:read` / identity     | `NOTIFICATION_SERVICE_CLIENT_SECRET` (identity, notification-service)      |
-| `taxfiller-filing-service`       | `deadlines:read` / tax-engine        | `FILING_SERVICE_CLIENT_SECRET` (identity, filing-service)                  |
+| Client (identity)                | Scope / target                   | Secret key in `app-credentials` (read by)                                |
+| -------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| `taxfiller-bff-service`          | `flags:read` / admin-service     | `BFF_SERVICE_CLIENT_SECRET` (identity; the BFF as `FLAGS_CLIENT_SECRET`) |
+| `taxfiller-notification-service` | `contact-points:read` / identity | `NOTIFICATION_SERVICE_CLIENT_SECRET` (identity, notification-service)    |
+| `taxfiller-filing-service`       | `deadlines:read` / tax-engine    | `FILING_SERVICE_CLIENT_SECRET` (identity, filing-service)                |
 
 Rotate one (a leak, a person who knew it left, or yearly):
 
@@ -758,6 +759,9 @@ wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-prod-data exec -it pg-restore-test-1
 pnpm vm vm-cnpg-ops.sh restore-clean
 ```
 
+A scripted rehearsal that needs no cluster (base backup, WAL archive, restore to the end and to a timestamp, assertions, cleanup) is
+`pnpm restore:rehearse` ([backup-restore.md](backup-restore.md), Y10); it ran on a throw-away container because the operator is not installed.
+
 The time must lie between the end of the oldest kept base backup and the newest archived WAL, else the recovery job fails
 (`kubectl -n taxfiller-prod-data logs job/pg-restore-test-1-full-recovery`). Do this once after the first backup and write the
 duration down (the script prints when it is ready); repeat after every change to the backup setup and at least once a quarter.
@@ -889,7 +893,7 @@ Gitea (`pnpm git:sync` is off, so that is your decision).
   stops resolving in jobs after the ingress Service was recreated: `pnpm vm vm-ci-runner.sh hosts`.
 - Disk: images and build cache of the runner's Docker grow; `pnpm vm vm-ci-runner.sh prune` drops what is older than 7 days.
   The caches (Gradle, pnpm, uv) are the Docker volume `taxfiller-ci-cache`; to reset: `sudo -u ci-runner env
-  XDG_RUNTIME_DIR=/run/user/$(id -u ci-runner) DOCKER_HOST=unix:///run/user/$(id -u ci-runner)/docker.sock docker volume rm taxfiller-ci-cache`.
+XDG_RUNTIME_DIR=/run/user/$(id -u ci-runner) DOCKER_HOST=unix:///run/user/$(id -u ci-runner)/docker.sock docker volume rm taxfiller-ci-cache`.
 - Upgrade act_runner or a toolchain: change `deploy/ci-runner/versions.env` (new `IMAGE_TAG` for the image), then `install`
   (binary) or `build-image` followed by `install` (new image; the labels point at the tag).
 
@@ -903,7 +907,7 @@ Gitea (`pnpm git:sync` is off, so that is your decision).
 3. A `kotlin` job with `needs` (postgres, nats): `docker compose up -d --wait` works and the tests reach `localhost`;
    if not, the host network assumption of `config.yaml.tpl` does not hold on this setup.
 4. A `scan-images` job: Trivy finds the image through `DOCKER_SOCK`; a `scan-secrets` or `scan-deps` job: `docker run -v
-   "$PWD:/src"` sees the checkout (`bind_workdir`).
+"$PWD:/src"` sees the checkout (`bind_workdir`).
 5. Expected, not a defect: on a failing job the `upload-artifact@v4` step fails (README, "Workflow compatibility").
 
 ### 8.4 Rotate the registration
@@ -939,14 +943,14 @@ owner must first decide where it runs. That decision is open and is not covered 
 
 ### 9.1 Before the season
 
-| When                          | What                                                                                                                       |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Mid-December                  | Feature freeze (business impact). After it only fixes, rule-pack data and capacity changes ship.                           |
-| Before 10 January             | Rule packs for the year ready and released (9.1.1), load test run (9.1.5), on-call rota set (9.1.7).                        |
-| January to February           | Capacity changes (9.1.2 to 9.1.4) in place, alerts installed and tested (9.1.6), backup and restore rehearsed (9.1.8).     |
-| 1 March                       | The app starts showing the discount and the days left: first rise in load. Re-check dashboards daily from here.            |
-| Week before 31 March          | Second load test on the exact deployed version; no releases in the last 3 working days before 31 March (9.2.4).            |
-| Week before 30 April          | Same again for the deadline. This is the larger peak.                                                                      |
+| When                 | What                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Mid-December         | Feature freeze (business impact). After it only fixes, rule-pack data and capacity changes ship.                       |
+| Before 10 January    | Rule packs for the year ready and released (9.1.1), load test run (9.1.5), on-call rota set (9.1.7).                   |
+| January to February  | Capacity changes (9.1.2 to 9.1.4) in place, alerts installed and tested (9.1.6), backup and restore rehearsed (9.1.8). |
+| 1 March              | The app starts showing the discount and the days left: first rise in load. Re-check dashboards daily from here.        |
+| Week before 31 March | Second load test on the exact deployed version; no releases in the last 3 working days before 31 March (9.2.4).        |
+| Week before 30 April | Same again for the deadline. This is the larger peak.                                                                  |
 
 Dates are the plan, not a law: move them with the NRA calendar (the pre-filled return came on 10 March in 2026).
 
@@ -1088,13 +1092,13 @@ How a message is sent (notification-service, e-mail) is also **unverified** for 
 
 ### 9.3 After the season
 
-| When                           | What                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 to 7 May                     | Keep the season settings; the late filers, corrections and refunds still come. A correction of the return is allowed until 30 September. |
-| After the first quiet week     | Scale down (9.3.1), unpark nothing you do not need. Keep the last peak numbers.                                                            |
-| May                            | Review (9.3.2). Rotate keys that were left in the season (section 5). Plan the next year's capacity from the numbers.                      |
-| 30 June                        | End of the window for sole traders; after it the load is at its lowest. Quarterly declarations (31 July, 31 October) are the off-season work. |
-| September to November          | Prepare the next year: pack, template, load test, rota; feature freeze in mid-December again.                                              |
+| When                       | What                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 to 7 May                 | Keep the season settings; the late filers, corrections and refunds still come. A correction of the return is allowed until 30 September.      |
+| After the first quiet week | Scale down (9.3.1), unpark nothing you do not need. Keep the last peak numbers.                                                               |
+| May                        | Review (9.3.2). Rotate keys that were left in the season (section 5). Plan the next year's capacity from the numbers.                         |
+| 30 June                    | End of the window for sole traders; after it the load is at its lowest. Quarterly declarations (31 July, 31 October) are the off-season work. |
+| September to November      | Prepare the next year: pack, template, load test, rota; feature freeze in mid-December again.                                                 |
 
 **9.3.1 Scale down.** Revert the generator changes of 9.1.2 and 9.1.4 (`scripts/k8s-gen-overlays.mjs`, `pnpm k8s:gen`, `pnpm k8s:render`),
 scale the scan workers back by hand if they were scaled by hand (`kubectl ... scale ... --replicas=1`), park what is not needed

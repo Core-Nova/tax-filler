@@ -18,6 +18,7 @@
     "backup:prune": "node scripts/backup.mjs prune",
     "backup:cleanup": "node scripts/backup.mjs cleanup",
     "backup:test": "node --test scripts/backup.test.mjs",
+    "restore:rehearse": "node --test scripts/restore-rehearsal.test.mjs && node scripts/lib/linux-host.mjs vm-restore-rehearsal.sh",
     "infra:up": "node scripts/infra.mjs up",
     "infra:down": "node scripts/infra.mjs down",
     "infra:reset": "node scripts/infra.mjs reset",
