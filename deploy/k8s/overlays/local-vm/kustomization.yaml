@@ -14,6 +14,13 @@ secretGenerator:
   - name: app-credentials
     namespace: taxfiller
     envs: [app-secrets.env]
+  # P06a: one NATS password per service, for the NATS server (data) and the services (apps); keys in nats-secrets.env.example
+  - name: nats-credentials
+    namespace: taxfiller-data
+    envs: [nats-secrets.env]
+  - name: nats-credentials
+    namespace: taxfiller
+    envs: [nats-secrets.env]
 # The firm services switch their features on only through env flags (default off: 404). This local-vm environment is for
 # development, so they are on here; the generated environments (dev, staging, prod) leave them off. The malware scan of
 # uploads (document.malware_scan, P08) is on here and in every generated environment (ClamAV in the data namespace).

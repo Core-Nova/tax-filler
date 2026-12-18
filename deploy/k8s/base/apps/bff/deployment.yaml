@@ -71,6 +71,11 @@ spec:
               valueFrom: { secretKeyRef: { name: app-credentials, key: ADMIN_CLIENT_SECRET } }
             - name: FLAGS_CLIENT_SECRET # client-credentials secret of taxfiller-bff-service in identity
               valueFrom: { secretKeyRef: { name: app-credentials, key: BFF_SERVICE_CLIENT_SECRET } }
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: bff
+            - name: NATS_PASSWORD
+              valueFrom: { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_BFF } }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:
             preStop:

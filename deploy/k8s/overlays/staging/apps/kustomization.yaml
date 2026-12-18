@@ -448,6 +448,16 @@ patches:
           "op": "replace",
           "path": "/data/CONVERSATION_PRACTICE_URL",
           "value": "http://practice-service.taxfiller-staging.svc:8091"
+        },
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_TOKEN_URI",
+          "value": "http://identity-service.taxfiller-staging.svc:8081/oauth2/token"
+        },
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_DOCUMENTS_URL",
+          "value": "http://document-service.taxfiller-staging.svc:8085"
         }
       ]
   - target: { kind: ConfigMap, name: compliance-service-config }

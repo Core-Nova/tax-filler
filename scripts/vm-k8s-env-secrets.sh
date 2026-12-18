@@ -14,7 +14,7 @@ APP="taxfiller-$ENV"
 DATA="taxfiller-$ENV-data"
 [ -d "$DIR" ] || { echo "no overlay $DIR" >&2; exit 1; }
 
-for f in secrets.env app-secrets.env; do
+for f in secrets.env app-secrets.env nats-secrets.env; do
   [ -f "$DIR/$f" ] || { : > "$DIR/$f"; echo "created $f"; }
   # add the keys the example has and the file lacks (a release that needs new secrets), random values
   [ -s "$DIR/$f" ] && [ -n "$(tail -c1 "$DIR/$f")" ] && echo >> "$DIR/$f"
@@ -24,6 +24,8 @@ for f in secrets.env app-secrets.env; do
     grep -q "^$key=" "$DIR/$f" && continue
     # a 32-byte AES key in base64 (filing field encryption); must be replaced before the plain CHANGE_ME
     if [[ "$line" == *CHANGE_ME_B64_32* ]]; then line="${line//CHANGE_ME_B64_32/$(openssl rand -base64 32)}"; fi
+    # a NATS password (P06a): NATS parses it from the environment, so it must start with a letter
+    if [[ "$line" == *CHANGE_ME_NATS* ]]; then line="${line//CHANGE_ME_NATS/nats-$(openssl rand -hex 16)}"; fi
     if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
     printf '%s\n' "$line" >> "$DIR/$f"
     echo "added $key to $f"
@@ -48,3 +50,7 @@ keep_secret() { # namespace name env-file
 keep_secret "$DATA" data-credentials "$DIR/secrets.env"
 keep_secret "$APP" data-credentials "$DIR/secrets.env"
 make_secret "$APP" app-credentials "$DIR/app-secrets.env"
+# P06a: the NATS passwords, read by the NATS server (data namespace) and by each service (its own key); re-applied each
+# run, then restart NATS and the services to use a changed password (runbook 5.5)
+make_secret "$DATA" nats-credentials "$DIR/nats-secrets.env"
+make_secret "$APP" nats-credentials "$DIR/nats-secrets.env"

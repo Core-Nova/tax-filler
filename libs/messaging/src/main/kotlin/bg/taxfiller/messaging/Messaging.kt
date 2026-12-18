@@ -79,13 +79,42 @@ class JdbcIdempotencyStore(
     }
 }
 
+/**
+ * This service's NATS user (P06a): read from `NATS_USER` and `NATS_PASSWORD`. Without a user the client connects
+ * anonymously (docker compose: the development server maps anonymous clients to an unrestricted user). With one, the
+ * reply inbox is `_INBOX.<user>.`, the only inbox the server lets this user subscribe to (deploy/README.md "NATS users").
+ */
+data class NatsCredentials(
+    val user: String?,
+    val password: String?,
+) {
+    val inboxPrefix: String? get() = user?.let { "_INBOX.$it" }
+
+    override fun toString(): String = "NatsCredentials(user=$user)"
+
+    companion object {
+        val NONE = NatsCredentials(null, null)
+
+        fun fromEnvironment(env: (String) -> String? = System::getenv): NatsCredentials =
+            NatsCredentials(env("NATS_USER")?.ifBlank { null }, env("NATS_PASSWORD")?.ifBlank { null })
+    }
+}
+
 object Bus {
     /** Connects with unlimited reconnects; the client buffers publishes while the server is away. */
     fun connect(
         url: String,
         name: String,
-    ): Connection =
-        Nats.connect(
+        credentials: NatsCredentials = NatsCredentials.fromEnvironment(),
+    ): Connection = Nats.connect(options(url, name, credentials))
+
+    /** The connection options; with a user, its password and its own reply inbox. */
+    fun options(
+        url: String,
+        name: String,
+        credentials: NatsCredentials,
+    ): Options {
+        val builder =
             Options
                 .Builder()
                 .server(url)
@@ -93,8 +122,12 @@ object Bus {
                 .maxReconnects(-1)
                 .reconnectWait(Duration.ofSeconds(1))
                 .connectionTimeout(Duration.ofSeconds(5))
-                .build(),
-        )
+        val user = credentials.user ?: return builder.build()
+        return builder
+            .userInfo(user, credentials.password.orEmpty())
+            .inboxPrefix(credentials.inboxPrefix)
+            .build()
+    }
 
     /** Creates the stream when it does not exist yet; an existing stream is left as its owner made it. */
     fun ensureStream(

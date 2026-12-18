@@ -155,13 +155,13 @@ describe('firm event hub (AX13 slice B)', () => {
     expect(hub.size).toBe(1);
   });
 
-  it('reads the firm streams of the bus', async () => {
+  it('subscribes to the firm event subjects of the bus', async () => {
     const got: { handler?: BusHandler } = {};
-    const streams: string[] = [];
+    const subjects: string[] = [];
     const hub = new FirmEventHub(new FakeAccess(), { bufferSize: 10, bufferMs: 60_000 });
     await hub.listen({
       subscribe: async (names, h) => {
-        streams.push(...names);
+        subjects.push(...names);
         got.handler = h;
       },
     });
@@ -177,7 +177,7 @@ describe('firm event hub (AX13 slice B)', () => {
     });
     handler('notify.requested', { firmId: FIRM, id: JOB });
     await settle();
-    expect(streams).toContain('BILLING');
+    expect(subjects).toContain('billing.firm_invoice.paid.v1');
     expect(a.frames).toEqual([
       `id: ${Date.parse('2026-12-09T10:00:00Z')}-${KEY}\ndata: {"type":"invoice.changed","id":"${JOB}"}\n\n`,
     ]);

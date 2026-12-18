@@ -63,6 +63,14 @@ spec:
           envFrom:
             - configMapRef: { name: conversation-service-config }
           env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: conversation-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                {
+                  secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_CONVERSATION_SERVICE },
+                }
             - name: CONVERSATION_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
             # message bodies are sealed with these keys; the service refuses to start with the development key behind https

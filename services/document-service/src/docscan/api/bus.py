@@ -25,6 +25,20 @@ from .config import Settings
 DAY = 24 * 3600
 
 
+def connect_options(s: Settings) -> dict[str, Any]:
+    """Options of ``nats.connect``. With a user (P06a): its password and its own reply inbox
+    ``_INBOX.<user>``, the only inbox the server lets it subscribe to, so no service reads another's
+    replies."""
+    options: dict[str, Any] = {"connect_timeout": 5, "max_reconnect_attempts": -1}
+    if s.nats_user:
+        options |= {
+            "user": s.nats_user,
+            "password": s.nats_password,
+            "inbox_prefix": f"_INBOX.{s.nats_user}",
+        }
+    return options
+
+
 class Bus:
     def __init__(self, settings: Settings):
         self.s = settings
@@ -32,7 +46,7 @@ class Bus:
         self.js: Any = None
 
     async def connect(self) -> None:
-        self.nc = await nats.connect(self.s.nats_url, connect_timeout=5, max_reconnect_attempts=-1)
+        self.nc = await nats.connect(self.s.nats_url, **connect_options(self.s))
         self.js = self.nc.jetstream()
         await self.ensure_stream(self.s.stream, self.s.stream_subjects, max_age=7 * DAY)
         # decision records (audit.decision.v1); same settings as libs/messaging AuditEvents

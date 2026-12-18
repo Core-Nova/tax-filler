@@ -131,7 +131,10 @@ const portalAccess = new RedisPortalAccessStore(redis);
 let bus: NatsFirmBus | undefined;
 if (config.NATS_URL) {
   const log = (entry: object) => console.warn(JSON.stringify(entry));
-  void NatsFirmBus.connect(config.NATS_URL, log)
+  void NatsFirmBus.connect(config.NATS_URL, log, {
+    user: config.NATS_USER,
+    password: config.NATS_PASSWORD,
+  })
     .then(async (connected) => {
       bus = connected;
       await hub.listen(connected);

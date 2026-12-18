@@ -21,6 +21,16 @@ keys:
   PUBLIC_BASE_URL:
     { property: taxfiller.identity.public-base-url, type: url, default: 'http://localhost:8082' }
   NATS_URL: { property: taxfiller.identity.nats-url, type: url, default: 'nats://localhost:4222' }
+  # P06a: the service's NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/messaging NatsCredentials,
+      secret: true,
+    }
   BFF_CLIENT_SECRET:
     {
       property: taxfiller.identity.clients.bff.secret,

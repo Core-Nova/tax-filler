@@ -61,6 +61,12 @@ spec:
           envFrom:
             - configMapRef: { name: identity-service-config }
           env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: identity-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_IDENTITY_SERVICE } }
             - name: IDENTITY_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
             - name: BFF_CLIENT_SECRET

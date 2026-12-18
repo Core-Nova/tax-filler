@@ -26,23 +26,14 @@ export type BusHandler = (subject: string, payload: unknown) => void;
 
 /** Where firm events come from (NATS JetStream in production, a fake in tests). */
 export interface FirmEventBus {
-  subscribe(streams: string[], handler: BusHandler): Promise<void>;
+  /** Receives every new message on these subjects (each replica sees each one). */
+  subscribe(subjects: string[], handler: BusHandler): Promise<void>;
 }
 
 /** Feeds the portal access projection (`practice.portal.access_changed.v1`), acknowledging each applied event. */
 export interface PortalAccessFeed {
   consumePortalAccess(apply: (event: PortalAccessChanged) => Promise<void>): Promise<void>;
 }
-
-/** The streams the BFF reads firm events from (contracts/asyncapi/events.yaml, "Streams"). */
-export const FIRM_EVENT_STREAMS = [
-  'WORK',
-  'PRACTICE',
-  'CONVERSATION',
-  'COMPLIANCE',
-  'BILLING',
-  'MEMBERS',
-];
 
 /** Subject → the event type sent and the payload field holding the record id. */
 export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }> = {
@@ -84,6 +75,12 @@ export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }>
   'identity.member.absence_set.v1': { type: 'absence.changed', idField: 'absenceId' },
   'identity.member.absence_removed.v1': { type: 'absence.changed', idField: 'absenceId' },
 };
+
+/**
+ * The subjects the BFF subscribes to: exactly the events above. Its NATS user may subscribe to these and nothing else
+ * (P06a: the `bff_receive...` operations of contracts/asyncapi/events.yaml; scripts/nats-auth.test.mjs keeps both equal).
+ */
+export const FIRM_EVENT_SUBJECTS = Object.keys(FIRM_EVENT_TYPES);
 
 const DEACTIVATED = 'identity.member.deactivated.v1';
 const ACCESS_CHANGED = 'practice.client.access_changed.v1';

@@ -468,8 +468,40 @@ Behind an https issuer identity-service and notification-service refuse to start
 secret key to the `app-secrets.env.example` template in `scripts/k8s-gen-overlays.mjs`, then `pnpm k8s:gen` and
 `pnpm contracts:check`.
 
-NATS has no per-service credentials yet: any pod of the app namespace may connect (the data namespace admits only it).
-Not done in P06; see the call map's header and deploy/README.md.
+#### NATS users (P06a)
+
+One NATS user per service, permissions generated from `contracts/asyncapi/events.yaml`
+([deploy/README.md](../../deploy/README.md#nats-users-p06a)). Passwords: Secret `nats-credentials` (data and app
+namespace), keys `NATS_PASSWORD_<USER>`, from the git-ignored `deploy/k8s/overlays/<env>/nats-secrets.env`.
+
+**First rollout to an environment** (needs every image rebuilt: the clients must send the user and use their own reply
+inbox, an old image is refused once NATS has users). Not yet done on any environment (2026-12-18: rendered and validated
+only; the local-vm cluster runs NATS without users):
+
+1. Rebuild and push every image that talks to NATS (in the VM): `scripts/docker-build-all.sh --push` (or one by one:
+   identity-service tax-engine filing-service submission-service document-service notification-service practice-service
+   work-service conversation-service compliance-service insights-service billing-service bff).
+2. local-vm: `pnpm vm vm-k8s-apps.sh --restart` creates `nats-secrets.env` (random `nats-<hex>` values), applies the
+   overlay (the new `nats-config` ConfigMap restarts NATS with users, the Secret `nats-credentials` in both namespaces) and
+   restarts every Deployment onto the new images. Other environments: `pnpm vm vm-k8s-env-secrets.sh <env>` first, then the
+   commit through Argo CD as usual.
+3. Check: `wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-data logs statefulset/nats | grep -i violation` is empty (a line
+   names the user and the subject it was refused), every Deployment is ready (`pnpm vm vm-k8s-apps-check.sh`), and
+   `pnpm k8s:smoke` passes (an upload is scanned: document-service publishes and the worker consumes).
+4. Going back: re-apply the previous `nats.yaml` (args `-js -sd /data -m 8222`, no config file); old and new images both
+   work against a server without users.
+
+**Rotate one password** (leak, or yearly): new value in `nats-secrets.env` (`nats-` followed by `openssl rand -hex 16`;
+never in chat, a ticket or a commit), `pnpm vm vm-k8s-env-secrets.sh <env>` (local-vm: `pnpm vm vm-k8s-apps.sh`), then
+`kubectl -n <data ns> rollout restart statefulset/nats` and right after it `kubectl -n <app ns> rollout restart
+deployment/<service>`. Between the two restarts the service cannot reconnect (it retries every second and buffers
+publishes; outboxes keep their rows until NATS answers).
+
+**Check the permissions without a cluster**: `pnpm vm vm-nats-auth-check.sh test` (`nats-server -t` on both generated
+configs), `pnpm vm vm-nats-auth-check.sh start` (a throwaway NATS on port 14222 with the development passwords), then
+the probes: `$env:NATS_AUTH_CHECK_URL='nats://localhost:14222'; .\gradlew.bat :libs:messaging:test --tests
+'*NatsPermissionsProbeTest'` (jnats: own durable, refused foreign durable and subject, ordered consumer, insights rebuild),
+`pnpm vm vm-nats-auth-check.sh logs` (only the refusals the probe expects), `pnpm vm vm-nats-auth-check.sh stop`.
 
 ## 6. Read alerts
 

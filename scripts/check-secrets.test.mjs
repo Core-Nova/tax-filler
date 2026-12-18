@@ -12,6 +12,8 @@ test('allows development defaults and placeholders', () => {
     'secret = "changeme"',
     'POSTGRES_PASSWORD: ${POSTGRES_SUPERPASS:-dev-postgres}',
     "'redis-cli -a ${REDIS_PASSWORD:-dev-redis} --no-auth-warning ping'",
+    'password: $NATS_PASSWORD_BFF',
+    'password: $NATS_PASSWORD_DOCUMENT_SERVICE',
     'PASS="${SERVICE_DB_PASSWORD:-dev-service}"',
     'val token = newToken()',
     'val token = mailer.tokenFor(email)',

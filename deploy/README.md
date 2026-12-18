@@ -43,7 +43,8 @@ Rollouts are zero-downtime by configuration (`maxUnavailable: 0`, a 5 s `preStop
 
 Secrets are not in git. `scripts/vm-k8s-env-secrets.sh <env>` creates the namespaces and the Secrets
 `data-credentials` and `app-credentials` from random values kept in the git-ignored
-`overlays/<env>/secrets.env` and `app-secrets.env` (keys listed in the `.example` files). Sealed
+`overlays/<env>/secrets.env` and `app-secrets.env` (keys listed in the `.example` files), and `nats-credentials` (both
+namespaces) from `nats-secrets.env` (P06a, NATS users). Sealed
 Secrets (S13) will replace this later. Staging and dev have no Secrets yet, which is part of why they
 stay quiet: their pods cannot start until you create them.
 
@@ -186,10 +187,38 @@ NetworkPolicy cannot name the outside hosts identity (Google) and the providers 
 memory budget cannot carry one, and the token check already authenticates every call. Rotating a client secret:
 [runbook 5.5](../docs/operations/runbook.md#55-service-credentials-service-to-service-calls-p06).
 
-NATS has no per-service users yet: every pod of the app namespace may connect and use any subject (the data namespace
-admits only the app namespace). Planned (not done in P06): one NATS user per service (password in `app-credentials`, in
-the connection URL), publish and subscribe permissions per service from `contracts/asyncapi/events.yaml`, JetStream API
-limited to the service's own streams and consumers; it needs every Deployment's NATS URL and a full-stack check.
+NATS: one user per service, see the next section.
+
+## NATS users (P06a)
+
+Every service logs in to NATS as its own user (`identity-service`, ..., `bff`; document-service's API and workers share
+`document-service`), and the server lets it do only what `contracts/asyncapi/events.yaml` says it does:
+
+- publish its send subjects, and subscribe to its core subjects (the BFF's firm events) and its own reply inbox
+  `_INBOX.<user>.>` (every client sets that inbox prefix, so no service reads replies meant for another, such as the
+  messages of another service's consumer);
+- JetStream API: `$JS.API.INFO`; `STREAM.INFO` and `STREAM.CREATE` of the streams it uses (streams are created by
+  whoever starts first; never UPDATE, DELETE or PURGE); per durable consumer named in the contract `CONSUMER.CREATE`,
+  `DURABLE.CREATE`, `INFO`, `MSG.NEXT` and `$JS.ACK.<stream>.<durable>.>`; per ordered consumer (the revoked-grant
+  caches) `CONSUMER.CREATE.<stream>` and `CONSUMER.CREATE.<stream>.*.<its subject>` plus flow control `$JS.FC.<stream>.>`;
+  insights-service also a named `<durable>-rebuild` consumer per durable (its rebuild), which it deletes after reading.
+
+The server config is **generated**: `scripts/lib/nats-auth.mjs`, run by `pnpm k8s:gen`, writes
+`base/data/nats/nats.conf` (ConfigMap `nats-config`; passwords `$NATS_PASSWORD_<USER>` from the Secret `nats-credentials`
+in the data namespace; no anonymous clients) and `infra/nats/nats.conf` for docker compose (the same users with the
+public passwords `dev-nats-<user>`, and anonymous clients become the unrestricted user `dev`, so tests and services started
+without `NATS_USER` keep working). `scripts/nats-auth.test.mjs` (in `pnpm contracts:check`) checks that the permissions are
+exactly the contract's, that the committed configs are current and that every Deployment talking to NATS sets its user.
+A new publish or consumer: add its operation to the contract, run `pnpm k8s:gen`, roll out NATS and the service.
+
+Credentials are user and password, because the Kotlin (jnats), Node (`@nats-io/transport-node`) and Python (nats-py)
+clients all take them as two connect options with no files to mount (nkeys or `.creds` would need a key file per pod and
+key handling in three clients for no gain inside one cluster). Each Deployment sets `NATS_USER` (plain) and `NATS_PASSWORD`
+(Secret `nats-credentials`, key `NATS_PASSWORD_<USER>`); `NATS_URL` stays without credentials, so the password never
+appears in a URL that a client or a log might print. The keys are in `overlays/<env>/nats-secrets.env.example`
+(generated); `scripts/vm-k8s-env-secrets.sh` and `scripts/vm-k8s-apps.sh` fill the git-ignored `nats-secrets.env` with
+`nats-<32 hex digits>` (NATS parses the variable, so a password must start with a letter) and create `nats-credentials`
+in both namespaces of the environment. Rolling it out and rotating a password: runbook 5.5.
 
 ## Disk and what is not installed
 

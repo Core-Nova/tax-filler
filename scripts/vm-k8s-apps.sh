@@ -10,7 +10,7 @@ REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 OVERLAY="$REPO/deploy/k8s/overlays/local-vm"
 APPS="identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web kong"
 
-for f in secrets.env app-secrets.env; do
+for f in secrets.env app-secrets.env nats-secrets.env; do
   if [ ! -f "$OVERLAY/$f" ]; then
     : > "$OVERLAY/$f"
     echo "created $f from the example"
@@ -24,6 +24,8 @@ for f in secrets.env app-secrets.env; do
     # a 32-byte AES key in base64 (filing field encryption); replaced before the plain CHANGE_ME, as in
     # vm-k8s-env-secrets.sh (else the key would be hex plus "_B64_32" and filing-service would not start)
     if [[ "$line" == *CHANGE_ME_B64_32* ]]; then line="${line//CHANGE_ME_B64_32/$(openssl rand -base64 32)}"; fi
+    # a NATS password (P06a): NATS parses it from the environment, so it must start with a letter
+    if [[ "$line" == *CHANGE_ME_NATS* ]]; then line="${line//CHANGE_ME_NATS/nats-$(openssl rand -hex 16)}"; fi
     if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
     printf '%s\n' "$line" >> "$OVERLAY/$f"
     echo "added $key to $f"

@@ -50,6 +50,12 @@ spec:
           envFrom:
             - configMapRef: { name: insights-service-config }
           env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: insights-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_INSIGHTS_SERVICE } }
             - name: INSIGHTS_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port

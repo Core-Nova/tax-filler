@@ -32,7 +32,11 @@ spec:
       containers:
         - name: nats
           image: nats:2.10-alpine
-          args: ['-js', '-sd', '/data', '-m', '8222']
+          # P06a: one user per service, permissions generated from contracts/asyncapi/events.yaml (nats/nats.conf,
+          # pnpm k8s:gen); each password comes from the Secret nats-credentials (scripts/vm-k8s-env-secrets.sh)
+          args: ['-c', '/etc/nats/nats.conf']
+          envFrom:
+            - secretRef: { name: nats-credentials }
           ports:
             - { name: client, containerPort: 4222 }
             - { name: monitor, containerPort: 8222 }
@@ -49,6 +53,10 @@ spec:
             capabilities: { drop: [ALL] }
           volumeMounts:
             - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/nats, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: nats-config }
   volumeClaimTemplates:
     - metadata: { name: data }
       spec:

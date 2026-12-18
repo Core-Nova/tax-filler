@@ -30,6 +30,16 @@ keys:
     { property: taxfiller.engine.registry.cache-seconds, type: int, default: '15' }
   NATS_URL:
     { property: taxfiller.engine.registry.nats-url, type: url, default: 'nats://localhost:4222' }
+  # P06a: the service's NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/messaging NatsCredentials,
+      secret: true,
+    }
   S3_ENDPOINT:
     {
       property: taxfiller.engine.registry.bundles.endpoint,

@@ -48,6 +48,11 @@ spec:
           envFrom:
             - configMapRef: { name: __name__-config }
           env:
+            # P06a: the service's NATS user; add its operations to contracts/asyncapi/events.yaml and run pnpm k8s:gen
+            - name: NATS_USER
+              value: __name__
+            - name: NATS_PASSWORD
+              valueFrom: { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD___NAME__ } }
             - name: __NAME___DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port

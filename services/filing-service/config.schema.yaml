@@ -64,3 +64,13 @@ keys:
   FILING_RESEAL_BATCH: { property: taxfiller.filing.crypto.reseal-batch, type: int, default: '200' }
   # document.extracted / document.failed events and the notify publisher (FilingProperties.natsUrl)
   TAXFILLER_FILING_NATSURL: { property: taxfiller.filing.nats-url, type: url, binding: relaxed }
+  # P06a: the service's NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/messaging NatsCredentials,
+      secret: true,
+    }

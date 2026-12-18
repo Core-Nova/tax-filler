@@ -1,7 +1,7 @@
 import {
   compareSeq,
   firmEventOf,
-  FIRM_EVENT_STREAMS,
+  FIRM_EVENT_SUBJECTS,
   type FirmEvent,
   type FirmEventBus,
 } from '../models/firmEvents.js';
@@ -53,7 +53,7 @@ export class FirmEventHub {
 
   /** Starts reading the firm event streams of the bus. */
   async listen(bus: FirmEventBus): Promise<void> {
-    await bus.subscribe(FIRM_EVENT_STREAMS, (subject, payload) => {
+    await bus.subscribe(FIRM_EVENT_SUBJECTS, (subject, payload) => {
       const event = firmEventOf(subject, payload, this.now());
       if (event) this.publish(event);
     });

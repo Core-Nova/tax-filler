@@ -20,7 +20,8 @@ const rules = [
     // key = value where the key name suggests a secret and the value is not a dev default,
     // a variable reference or a placeholder
     // ":-" covers shell defaults such as ${REDIS_PASSWORD:-dev-redis}
-    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*(["']?)(?!dev-|-|\$\{|\{vault:|<|change[-_]?me|example|null|true|false|password\b|\s|["'])([^\s"',;}]{8,})/i,
+    // "$NAME" is a variable reference (the NATS server config reads passwords as `$NATS_PASSWORD_<USER>`)
+    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*(["']?)(?!dev-|-|\$\{|\$[A-Z][A-Z0-9_]+\b|\{vault:|<|change[-_]?me|example|null|true|false|password\b|\s|["'])([^\s"',;}]{8,})/i,
     // Fixtures in test files use fake values such as `token: 'access-mobile'`: skip this rule there
     skipInTests: true,
     // In program code an unquoted right-hand side is an expression (a call, a variable),

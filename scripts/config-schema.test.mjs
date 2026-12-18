@@ -182,3 +182,18 @@ test('a scaffold lists every variable of application.yml and guesses secrets fro
   );
   assert.match(text, /FILING_ENGINE_TOKEN_URL: \{ property: [^}]*default: "[^"]*" \}/);
 });
+
+test('a key a library reads from the environment itself (binding env) needs no application.yml, but names its reader', () => {
+  const keys = {
+    ...SCHEMA.keys,
+    NATS_USER: {
+      type: 'string',
+      default: '',
+      binding: 'env',
+      reader: 'libs/messaging NatsCredentials',
+    },
+    NATS_PASSWORD: { type: 'string', binding: 'env', secret: true },
+  };
+  const problems = ymlProblems({ ...SCHEMA, keys }, placeholders(YML));
+  assert.deepEqual(problems, ['NATS_PASSWORD: binding env names its reader']);
+});

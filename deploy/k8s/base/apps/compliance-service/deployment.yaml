@@ -48,6 +48,12 @@ spec:
           envFrom:
             - configMapRef: { name: compliance-service-config }
           env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: compliance-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_COMPLIANCE_SERVICE } }
             - name: COMPLIANCE_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
             # AML answers and beneficial owners are sealed with these keys; the service refuses to start with the development key behind https

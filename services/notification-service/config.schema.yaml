@@ -42,6 +42,16 @@ keys:
     { property: taxfiller.notification.nats.enabled, type: boolean, default: 'true' }
   NATS_URL:
     { property: taxfiller.notification.nats.url, type: url, default: 'nats://localhost:4222' }
+  # P06a: the service's NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/messaging NatsCredentials,
+      secret: true,
+    }
   NOTIFICATION_ERASURE_ENABLED:
     { property: taxfiller.notification.erasure.enabled, type: boolean, default: 'true' }
   NOTIFICATION_NOTICES_ENABLED:

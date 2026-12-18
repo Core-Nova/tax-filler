@@ -53,6 +53,11 @@ spec:
           envFrom:
             - configMapRef: { name: tax-engine-config }
           env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: tax-engine
+            - name: NATS_PASSWORD
+              valueFrom: { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_TAX_ENGINE } }
             - name: ENGINE_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
             - name: S3_ACCESS_KEY

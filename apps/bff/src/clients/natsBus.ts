@@ -5,7 +5,7 @@ import {
   jetstreamManager,
   type JetStreamClient,
 } from '@nats-io/jetstream';
-import { connect, type NatsConnection } from '@nats-io/transport-node';
+import { connect, type ConnectionOptions, type NatsConnection } from '@nats-io/transport-node';
 import type { BusHandler, FirmEventBus, PortalAccessFeed } from '../models/firmEvents.js';
 import type { PortalAccessChanged } from '../models/portal.js';
 
@@ -14,6 +14,27 @@ const PORTAL_SUBJECT = 'practice.portal.access_changed.v1';
 /** One durable consumer shared by every BFF replica: each portal access change is applied once, to Redis. */
 const PORTAL_CONSUMER = 'bff-portal-access';
 const RETRY_MS = 30_000;
+
+/** The BFF's NATS user (P06a); empty user: anonymous. */
+export interface NatsAuth {
+  user: string;
+  password: string;
+}
+
+/**
+ * Connection options. With a user: its password and its own reply inbox `_INBOX.<user>`, the only inbox the server lets
+ * it subscribe to (so no service reads another's replies).
+ */
+export function connectionOptions(servers: string, auth: NatsAuth): ConnectionOptions {
+  const options: ConnectionOptions = {
+    servers,
+    name: 'bff',
+    maxReconnectAttempts: -1,
+    waitOnFirstConnect: true,
+  };
+  if (!auth.user) return options;
+  return { ...options, user: auth.user, pass: auth.password, inboxPrefix: `_INBOX.${auth.user}` };
+}
 const SECOND_NS = 1_000_000_000;
 
 /** Logs a stream name and an error name only (never a payload). */
@@ -30,9 +51,10 @@ function parsed(data: Uint8Array): unknown {
 }
 
 /**
- * The BFF's NATS JetStream reader. Firm events: one ordered (ephemeral) consumer per stream and replica, new messages
- * only, so every replica sees every event for its own open streams. Portal access: one durable consumer for all
- * replicas, from the start of the stream, acknowledged after the store applied it.
+ * The BFF's NATS reader. Firm events: a plain subscription per subject and replica, new messages only, so every replica
+ * sees every event for its own open streams (P06a: not an ordered JetStream consumer, whose random name would need a
+ * permission to pull from any consumer of the stream). Portal access: one durable consumer for all replicas, from the
+ * start of the stream, acknowledged after the store applied it.
  */
 export class NatsFirmBus implements FirmEventBus, PortalAccessFeed {
   private closed = false;
@@ -43,32 +65,19 @@ export class NatsFirmBus implements FirmEventBus, PortalAccessFeed {
     private readonly log: BusLogger,
   ) {}
 
-  static async connect(servers: string, log: BusLogger): Promise<NatsFirmBus> {
-    const nc = await connect({
-      servers,
-      name: 'bff',
-      maxReconnectAttempts: -1,
-      waitOnFirstConnect: true,
-    });
+  static async connect(servers: string, log: BusLogger, auth: NatsAuth): Promise<NatsFirmBus> {
+    const nc = await connect(connectionOptions(servers, auth));
     return new NatsFirmBus(nc, jetstream(nc), log);
   }
 
-  async subscribe(streams: string[], handler: BusHandler): Promise<void> {
-    await Promise.all(streams.map((stream) => this.follow(stream, handler)));
-  }
-
-  /** Reads one stream; a stream that does not exist yet (its service never started) is tried again later. */
-  private async follow(stream: string, handler: BusHandler): Promise<void> {
-    try {
-      const consumer = await this.js.consumers.get(stream, { deliver_policy: DeliverPolicy.New });
-      const messages = await consumer.consume();
+  subscribe(subjects: string[], handler: BusHandler): Promise<void> {
+    for (const subject of subjects) {
+      const sub = this.nc.subscribe(subject);
       void (async () => {
-        for await (const m of messages) handler(m.subject, parsed(m.data));
+        for await (const m of sub) handler(m.subject, parsed(m.data));
       })();
-    } catch (e) {
-      this.log({ msg: 'firm event stream not readable, retrying', stream, err: errName(e) });
-      if (!this.closed) setTimeout(() => void this.follow(stream, handler), RETRY_MS).unref();
     }
+    return Promise.resolve();
   }
 
   async consumePortalAccess(apply: (event: PortalAccessChanged) => Promise<void>): Promise<void> {

@@ -44,6 +44,36 @@ info:
     document events carry field values for filing-service (proposals) and no page text or OCR output;
     `notify.email.requested` carries the address to deliver to (never stored or logged by notification-service).
     admin-service drops every id on receipt.
+x-nats:
+  # P06a: what scripts/nats-auth.mjs needs to turn the operations into one NATS user per service. The operation id
+  # names the service (`documentService_...` and `document-service_...` are both document-service); `groups` lists the
+  # services behind an operation id that names several. Receive operations name their durable consumer in the title
+  # ("durable `name`"); one without a durable says how it reads in `x-consumer`: `ordered` (an ephemeral ordered push
+  # consumer, JetStream) or `core` (a plain NATS subscription, new messages only).
+  streams:
+    DOCUMENT: ['document.>']
+    IDENTITY: ['user.>']
+    FILING: ['case.>']
+    NOTIFY: ['notify.>']
+    FLAGS: ['flags.>']
+    AUDIT: ['audit.>']
+    GRANTS: ['identity.grant.>']
+    TAXPAYERS: ['identity.taxpayer.>']
+    MEMBERS: ['identity.firm.>', 'identity.member.>']
+    PRACTICE: ['practice.>']
+    WORK: ['work.>']
+    CONVERSATION: ['conversation.>']
+    COMPLIANCE: ['compliance.>']
+    BILLING: ['billing.>']
+    SEARCH: ['search.>']
+  groups:
+    flagReaders: []
+    firmServices: [work-service, practice-service, billing-service, compliance-service, conversation-service]
+    automations: [work-service]
+    search-feed: [practice-service, work-service, billing-service, document-service]
+  # insights-service's rebuild reads a stream again through a named consumer `<durable>-rebuild` per durable, deleted after
+  # the read (NatsStreamReplay)
+  replayConsumers: [insights-service]
 defaultContentType: application/json
 servers:
   local:
@@ -61,7 +91,7 @@ channels:
       `SCAN_COUNTRY` (default BG) names it. The consumer's pending count is exposed as `docscan_scan_pending`
       (Prometheus) for KEDA.
     parameters:
-      country: { description: 'ISO 3166-1 alpha-2, upper case (BG)' }
+      country: { description: 'ISO 3166-1 alpha-2, upper case (BG); the enum lists the countries with a scanner worker (scripts/k8s-gen-overlays.mjs SCAN_COUNTRIES)', enum: [BG] }
     messages:
       scanJob: { $ref: '#/components/messages/DocumentScanJob' }
   documentScan:
@@ -623,12 +653,16 @@ channels:
 operations:
   documentService_publishScan:
     action: send
-    channel: { $ref: '#/channels/documentScan' }
-    title: document-service API queues a scan (Nats-Msg-Id `scan:<documentId>`, `scan:<documentId>:<attempt>` when re-queued)
+    channel: { $ref: '#/channels/documentScanRequested' }
+    title: document-service API queues a scan for the country (CY14; Nats-Msg-Id `scan:<documentId>`, `scan:<documentId>:<attempt>` when re-queued)
+  documentService_receiveScanRequested:
+    action: receive
+    channel: { $ref: '#/channels/documentScanRequested' }
+    title: document-service worker of the country (CY14; durable `document-scan-{country}`, shared by the country's replicas)
   documentService_receiveScan:
     action: receive
     channel: { $ref: '#/channels/documentScan' }
-    title: document-service worker (durable `document-scan`)
+    title: document-service BG worker drains the deprecated country-less subject (durable `document-scan`)
   documentService_publishUploaded:
     action: send
     channel: { $ref: '#/channels/documentUploaded' }
@@ -801,14 +835,17 @@ operations:
     action: receive
     channel: { $ref: '#/channels/grantRevoked' }
     title: filing-service keeps a revoked-grant cache (ordered consumer per instance, replays 10 minutes)
+    x-consumer: ordered
   submissionService_receiveGrantRevoked:
     action: receive
     channel: { $ref: '#/channels/grantRevoked' }
     title: submission-service keeps a revoked-grant cache (ordered consumer per instance, replays 10 minutes)
+    x-consumer: ordered
   documentService_receiveGrantRevoked:
     action: receive
     channel: { $ref: '#/channels/grantRevoked' }
     title: document-service keeps a revoked-grant cache (ordered consumer per instance, replays 10 minutes)
+    x-consumer: ordered
   filingService_publishDataAccessed:
     action: send
     channel: { $ref: '#/channels/caseDataAccessed' }
@@ -901,6 +938,34 @@ operations:
     action: send
     channel: { $ref: '#/channels/auditDecision' }
     title: document-service, every access decision (published directly, no outbox; Nats-Msg-Id = decisionId)
+  tax-engine_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: tax-engine, every access decision (registry decisions; outbox, Nats-Msg-Id = decisionId)
+  practice-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: practice-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
+  work-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: work-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
+  conversation-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: conversation-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
+  compliance-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: compliance-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
+  billing-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: billing-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
+  insights-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: insights-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
   auditService_receiveDecision:
     action: receive
     channel: { $ref: '#/channels/auditDecision' }
@@ -913,6 +978,7 @@ operations:
     action: receive
     channel: { $ref: '#/channels/flagsChanged' }
     title: services and the BFF that use libs/flags and `@taxfiller/flags` refresh their snapshot
+    x-consumer: core
   identity-service_publishIdentityFirmCreated:
     action: send
     channel: { $ref: '#/channels/identityFirmCreated' }
@@ -1688,11 +1754,200 @@ operations:
   search-feed_publishSearchDocRemoved:
     action: send
     channel: { $ref: '#/channels/searchDocRemoved' }
-    title: practice-, work- and document-service publish search.doc.removed.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
+    title: practice-, work-, billing- and document-service publish search.doc.removed.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
   insights-service_receiveSearchDocRemoved:
     action: receive
     channel: { $ref: '#/channels/searchDocRemoved' }
     title: insights-service consumes search.doc.removed.v1 (AX12, consumer built; durable `insights-search-doc-removed`)
+  bff_receivePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: the BFF keeps the portal access projection in Redis (AX13 slice B; durable `bff-portal-access`, shared by every replica)
+  bff_receiveWorkJobStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkJobAssigned:
+    action: receive
+    channel: { $ref: '#/channels/workJobAssigned' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkJobPlanned:
+    action: receive
+    channel: { $ref: '#/channels/workJobPlanned' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkRequestSent:
+    action: receive
+    channel: { $ref: '#/channels/workRequestSent' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkRequestCompleted:
+    action: receive
+    channel: { $ref: '#/channels/workRequestCompleted' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkApprovalRequested:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalRequested' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkApprovalAnswered:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalAnswered' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkMeetingChanged:
+    action: receive
+    channel: { $ref: '#/channels/workMeetingChanged' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkDeadlineDueSoon:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineDueSoon' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkDeadlineMissed:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineMissed' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkTimeEntryChanged:
+    action: receive
+    channel: { $ref: '#/channels/workTimeEntryChanged' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkTimesheetSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetSubmitted' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkTimesheetApproved:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetApproved' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeEngagementCreated:
+    action: receive
+    channel: { $ref: '#/channels/practiceEngagementCreated' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeEngagementEnded:
+    action: receive
+    channel: { $ref: '#/channels/practiceEngagementEnded' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeProposalSent:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSent' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeProposalSigned:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSigned' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticePoaSigned:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaSigned' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticePoaExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaExpiring' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeKepExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practiceKepExpiring' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveConversationTriageItemCreated:
+    action: receive
+    channel: { $ref: '#/channels/conversationTriageItemCreated' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveConversationTriageItemChanged:
+    action: receive
+    channel: { $ref: '#/channels/conversationTriageItemChanged' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveConversationMessageReceived:
+    action: receive
+    channel: { $ref: '#/channels/conversationMessageReceived' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveComplianceAmlSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlSubmitted' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveComplianceAmlHighRisk:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlHighRisk' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveComplianceAmlApproved:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlApproved' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveComplianceAmlRereviewDue:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlRereviewDue' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveBillingFirmInvoiceIssued:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveBillingFirmInvoicePaid:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoicePaid' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveBillingFirmInvoiceOverdue:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveBillingFirmInvoiceCredited:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveIdentityMemberAbsenceSet:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveIdentityMemberAbsenceRemoved:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceRemoved' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
 components:
   messages:
     DocumentScanJob:

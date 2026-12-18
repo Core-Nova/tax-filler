@@ -2,7 +2,8 @@
 // services/<name>/config.schema.yaml declares every environment variable the service takes: the property it sets,
 // a type, the default, and whether it is a secret. `pnpm config:check` then fails when
 //   - application.yml reads a variable (`${NAME:default}`) the schema does not declare, or with another property or default
-//   - the schema declares a variable nothing reads (not in application.yml and not `binding: relaxed`)
+//   - the schema declares a variable nothing reads (not in application.yml and not `binding: relaxed` or `binding: env`
+//     with the `reader` that takes it from the environment itself)
 //   - the deployment (deploy/k8s/base/apps/<name>/deployment.yaml) or an overlay patch sets an undeclared variable
 //   - a secret is set as a plain value (ConfigMap or `value:`) instead of from a Secret
 //   - a Secret key the deployment reads is missing from an overlay's secret template (app-secrets.env.example, ...)
@@ -21,6 +22,7 @@ const OVERLAYS = 'deploy/k8s/overlays';
 export const SECRET_TEMPLATES = {
   'app-credentials': 'app-secrets.env.example',
   'data-credentials': 'secrets.env.example',
+  'nats-credentials': 'nats-secrets.env.example',
 };
 /** Spring Boot's own properties may be set through relaxed binding without a declaration of their own. */
 const FRAMEWORK = /^(SERVER|SPRING|MANAGEMENT|LOGGING|JAVA_TOOL)_/;
@@ -159,6 +161,9 @@ export function ymlProblems(schema, found) {
     if (entry.binding === 'relaxed') {
       if (!properties(entry).some((p) => relaxedEnv(p) === env))
         problems.push(`${env}: not the relaxed form of ${properties(entry).join(', ')}`);
+    } else if (entry.binding === 'env') {
+      // read straight from the environment by a library, not through Spring (NATS_USER: libs/messaging NatsCredentials)
+      if (!entry.reader) problems.push(`${env}: binding env names its reader`);
     } else if (!read.has(env))
       problems.push(`${env}: declared, but application.yml does not read it`);
     if (

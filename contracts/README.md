@@ -61,8 +61,11 @@ target verifies (issuer, signature, expiry, `aud`) and checks:
 
 A client token on an endpoint that declares neither `@ServiceCall` nor a catalogue permission is refused (403
 `service_route_required`). The NetworkPolicies of the app namespace are generated from the same map
-(`deploy/k8s/base/apps/policies/service-calls.yaml`): deny all ingress, then exactly these hops. NATS connections are
-not yet authenticated per service (see [deploy/README.md](../deploy/README.md#service-to-service-calls-p06)).
+(`deploy/k8s/base/apps/policies/service-calls.yaml`): deny all ingress, then exactly these hops. NATS has one user per
+service (P06a) whose permissions are generated from the operations of `asyncapi/events.yaml` and its `x-nats` block
+(streams, groups of services behind one operation id, `x-consumer: ordered|core` for a receive without a durable): see
+[deploy/README.md](../deploy/README.md#nats-users-p06a). A new publish or consumer needs its operation here first, then
+`pnpm k8s:gen`; without it the service's NATS user is refused.
 
 Index of every document: [docs/README.md](../docs/README.md).
 

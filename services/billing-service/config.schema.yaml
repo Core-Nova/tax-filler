@@ -22,6 +22,16 @@ keys:
   IDENTITY_ISSUER:
     { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
   NATS_URL: { property: taxfiller.billing.nats-url, type: url, default: 'nats://localhost:4222' }
+  # P06a: the service's NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/messaging NatsCredentials,
+      secret: true,
+    }
   BILLING_CONSUMERS_ENABLED:
     { property: taxfiller.billing.consumers-enabled, type: boolean, default: 'true' }
   BILLING_PRACTICE_URL:

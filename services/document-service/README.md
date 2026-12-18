@@ -192,7 +192,8 @@ that is JetStream's queue group, each job goes to exactly one replica. Subjects 
 
 Environment variables read in `src/docscan/api/config.py` (defaults are for local development):
 `PORT` (8085), `DOCUMENT_DB_URL`, `DOCUMENT_DB_SCHEMA`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
-`S3_BUCKET` (`documents`), `S3_REGION`, `S3_PREFIX`, `NATS_URL`, `DOCUMENT_STREAM`,
+`S3_BUCKET` (`documents`), `S3_REGION`, `S3_PREFIX`, `NATS_URL`, `NATS_USER` and `NATS_PASSWORD` (P06a: the API and the
+workers log in as NATS user `document-service`, reply inbox `_INBOX.document-service`; empty: anonymous), `DOCUMENT_STREAM`,
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
 (AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),

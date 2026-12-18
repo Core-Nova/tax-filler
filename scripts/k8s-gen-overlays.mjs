@@ -15,9 +15,16 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POLICY_FILE, loadCallMap, networkPolicies } from './lib/service-calls.mjs';
+import {
+  DEV_CONF,
+  K8S_CONF,
+  loadCatalogue,
+  natsConf,
+  natsUsers,
+  secretsExample,
+} from './lib/nats-auth.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const overlays = path.join(root, 'deploy/k8s/overlays');
 const RELEASE_FILE = path.join(root, 'deploy/k8s/releases/prod.json');
 const checkOnly = process.argv.includes('--check');
 
@@ -255,6 +262,8 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
         ),
         replaceOp('/data/CONVERSATION_SMTP_HOST', `mailpit.${data}.svc`),
         replaceOp('/data/CONVERSATION_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
+        replaceOp('/data/CONVERSATION_TOKEN_URI', `${firmUrl(app, 'identity', 8081)}/oauth2/token`),
+        replaceOp('/data/CONVERSATION_DOCUMENTS_URL', firmUrl(app, 'document', 8085)),
       ],
       pg,
     ),
@@ -677,6 +686,7 @@ CONVERSATION_BODY_KEY_ACTIVE=k1
 COMPLIANCE_FIELD_KEYS=k1:CHANGE_ME_B64_32
 COMPLIANCE_FIELD_KEY_ACTIVE=k1
 `,
+    'nats-secrets.env.example': secretsExample(natsUsers(loadCatalogue(root))),
     'apps/kustomization.yaml': appsKustomization(e, app, data),
     'apps/kong.yml': `# Generated from base/apps/kong/kong.yml for ${name}. Do not edit.\n${kong}`,
     'apps/namespace.yaml': namespaceYaml(app, e, 'apps'),
@@ -696,6 +706,30 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
     out['apps/hpa.yaml'] = hpaYaml();
   }
   return out;
+}
+
+/** Writes `content` to `rel` (from the repository root), or in check mode reports it stale; true when stale. */
+function emit(rel, content) {
+  const file = path.join(root, rel);
+  const same = existsSync(file) && readFileSync(file, 'utf8') === content;
+  if (checkOnly) {
+    if (!same) console.error(`stale: ${rel}`);
+    return !same;
+  }
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, content);
+  return false;
+}
+
+/** Files made from the contracts rather than the environment table: NetworkPolicies (P06), NATS users (P06a). */
+function contractFiles() {
+  const users = natsUsers(loadCatalogue(root));
+  return {
+    [POLICY_FILE]: networkPolicies(loadCallMap(root)),
+    [K8S_CONF]: natsConf(users, 'k8s'),
+    [DEV_CONF]: natsConf(users, 'dev'),
+    'deploy/k8s/overlays/local-vm/nats-secrets.env.example': secretsExample(users),
+  };
 }
 
 // Kyverno (Y11): the policies are cluster-wide, one set for all environments, so the environment is chosen by
@@ -785,38 +819,14 @@ function main() {
     for (const [rel, content] of Object.entries(
       files(name, env, name === 'prod' ? releases : null),
     )) {
-      const file = path.join(overlays, name, rel);
-      const same = existsSync(file) && readFileSync(file, 'utf8') === content;
-      if (checkOnly && !same) {
-        stale++;
-        console.error(`stale: deploy/k8s/overlays/${name}/${rel}`);
-      }
-      if (checkOnly) continue;
-      mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, content);
+      if (emit(`deploy/k8s/overlays/${name}/${rel}`, content)) stale++;
     }
   }
   for (const [rel, content] of Object.entries(kyvernoFiles())) {
-    const file = path.join(root, KYVERNO_DIR, rel);
-    const same = existsSync(file) && readFileSync(file, 'utf8') === content;
-    if (checkOnly && !same) {
-      stale++;
-      console.error(`stale: ${KYVERNO_DIR}/${rel}`);
-    }
-    if (checkOnly) continue;
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
+    if (emit(`${KYVERNO_DIR}/${rel}`, content)) stale++;
   }
-  // P06: the app namespace's ingress NetworkPolicies, from the service-to-service call map
-  {
-    const file = path.join(root, POLICY_FILE);
-    const content = networkPolicies(loadCallMap(root));
-    const same = existsSync(file) && readFileSync(file, 'utf8') === content;
-    if (checkOnly && !same) {
-      stale++;
-      console.error(`stale: ${POLICY_FILE}`);
-    }
-    if (!checkOnly) writeFileSync(file, content);
+  for (const [rel, content] of Object.entries(contractFiles())) {
+    if (emit(rel, content)) stale++;
   }
   if (checkOnly && stale) {
     console.error('overlays are out of date: run `pnpm k8s:gen`');

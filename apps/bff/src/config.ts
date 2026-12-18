@@ -58,6 +58,12 @@ const Schema = z.object({
    * no portal contacts (the portal answers 404).
    */
   NATS_URL: z.string().default('nats://localhost:4222'),
+  /**
+   * The BFF's NATS user and password (P06a; Secret nats-credentials, key NATS_PASSWORD_BFF). Empty: anonymous, as the
+   * docker compose server allows; the cluster's server refuses anonymous clients.
+   */
+  NATS_USER: z.string().default(''),
+  NATS_PASSWORD: z.string().default(''),
   /** How long a member's "may see this client" answer is kept for the event stream. */
   FIRM_EVENT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   /** tax-engine: the public `POST /v1/estimate` (no token) and `GET /v1/jurisdictions` (the caller's token). */

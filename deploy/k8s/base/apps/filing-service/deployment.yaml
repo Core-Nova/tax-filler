@@ -56,6 +56,12 @@ spec:
           envFrom:
             - configMapRef: { name: filing-service-config }
           env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: filing-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_FILING_SERVICE } }
             - name: FILING_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
             - name: FILING_FIELD_KEYS # filing refuses to start with the development key behind https

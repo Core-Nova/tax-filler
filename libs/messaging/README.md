@@ -66,7 +66,10 @@ Never log message data: events can carry personal data.
 - Build and test: `.\gradlew.bat :libs:messaging:build` (needs `pnpm infra:up`, NATS on localhost:4222)
 - Source: `src/main/kotlin/bg/taxfiller/messaging`
 - Configuration: the NATS address is given by the service that uses it (local default
-  `nats://localhost:4222`, see the [repository README](../../README.md)).
+  `nats://localhost:4222`, see the [repository README](../../README.md)). `Bus.connect` logs in as `NATS_USER` with
+  `NATS_PASSWORD` (`NatsCredentials`, P06a) and then uses the reply inbox `_INBOX.<user>.`, the only one its NATS user may
+  read; without `NATS_USER` it connects anonymously (docker compose only). `NatsPermissionsProbeTest` runs the jnats calls of
+  the services against the generated users when `NATS_AUTH_CHECK_URL` is set (runbook 5.5).
 
 ## Event versions (PV15)
 

@@ -50,6 +50,12 @@ spec:
             # appended after DOCUMENT_DB_URL: the overlay generator patches env/1 by index
             - { name: SCAN_COUNTRY, value: BG }
             - { name: METRICS_PORT, value: '9102' }
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: document-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_DOCUMENT_SERVICE } }
           resources: # OCR of a 30 page scan is memory hungry; 1Gi is the LimitRange maximum
             requests: { cpu: 200m, memory: 256Mi }
             limits: { memory: 1Gi }
