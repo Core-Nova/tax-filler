@@ -3,7 +3,6 @@ package bg.taxfiller.compliance
 import bg.taxfiller.messaging.ComplianceEvents
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -70,10 +69,6 @@ class AmlFileIntegrationTest : ComplianceTestBase() {
     }
 
     @Test
-    @Disabled(
-        "BUG compliance-service: a race on one client's second file ends in 500 internal_error " +
-            "(the aml_file_open index) instead of 409 duplicate",
-    )
     fun `the files refused in that race answer 409 duplicate`() {
         val accountant = accountant(newFirm())
         val client = someone()

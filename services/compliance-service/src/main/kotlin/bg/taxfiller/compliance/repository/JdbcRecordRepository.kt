@@ -3,6 +3,8 @@ package bg.taxfiller.compliance.repository
 import bg.taxfiller.compliance.entity.RecordRow
 import bg.taxfiller.compliance.entity.SealedRow
 import bg.taxfiller.compliance.model.RecordTables
+import bg.taxfiller.records.DuplicateRecordException
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.ResultSet
 import java.sql.Timestamp
@@ -83,6 +85,18 @@ class JdbcRecordRepository(
             .list()
 
     override fun insert(
+        table: String,
+        row: RecordRow,
+    ) {
+        try {
+            insertRow(table, row)
+        } catch (e: DuplicateKeyException) {
+            // a unique index (aml_file_open: one open file per client) lost a race the rules' own check could not see
+            throw DuplicateRecordException()
+        }
+    }
+
+    private fun insertRow(
         table: String,
         row: RecordRow,
     ) {

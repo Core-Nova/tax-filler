@@ -60,7 +60,7 @@ Shares are a percent of the project's own tests. Contract is a minimum of one te
 
 ## 3. Today against the targets
 
-Counted 2026-12-18 from [test inventory](test-inventory.md); shares are rounded. Cells outside the target are marked with `!`.
+Counted 2026-12-18 from [test inventory](test-inventory.md), where a Kotlin test class that extends a `@SpringBootTest` base class counts as integration; shares are rounded. Cells outside the target are marked with `!`.
 
 | Project | Unit % | Integration % | Contract % | Total | Gap |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -69,14 +69,14 @@ Counted 2026-12-18 from [test inventory](test-inventory.md); shares are rounded.
 | submission-service | 34 ! | 64 ! | 2 | 53 | Form 2001 row logic mostly tested through the database |
 | admin-service | 16 ! | 84 ! | 0 ! | 45 | Flag rules not unit tested; no contract test |
 | audit-service | 46 | 51 ! | 3 | 35 | Slightly integration heavy |
-| tax-engine | 48 ! | 50 ! | 2 | 210 | Rule packs mostly run through Spring; pure rule unit tests missing |
-| billing-service | 96 ! | 3 ! | 1 | 78 | Money and numbering barely tested against PostgreSQL |
-| identity-service | 92 ! | 8 ! | 0 ! | 357 | Delegation and tenancy lack real-database tests; no contract test |
-| compliance-service | 94 ! | 3 ! | 3 | 35 | AML files lack real-database tests |
-| work-service | 86 ! | 12 ! | 1 | 193 | Job pipeline permissions lack database tests |
-| practice-service | 89 ! | 10 ! | 1 | 107 | Restricted-client access lacks database tests |
-| conversation-service | 69 ! | 30 | 1 | 122 | Unit slightly high |
-| insights-service | 73 ! | 26 ! | 2 | 62 | Unit slightly high |
+| tax-engine | 49 ! | 49 ! | 2 | 214 | Rule packs mostly run through Spring; pure rule unit tests missing |
+| billing-service | 8 ! | 91 ! | 1 | 87 | Almost everything runs through Spring and PostgreSQL; pure money and numbering unit tests missing |
+| identity-service | 7 ! | 93 ! | 0 ! | 357 | Delegation and tenancy rules lack pure unit tests; no contract test |
+| compliance-service | 12 ! | 86 ! | 2 | 42 | AML rating and review rules lack pure unit tests |
+| work-service | 10 ! | 89 ! | 1 | 193 | Job pipeline rules lack pure unit tests |
+| practice-service | 3 ! | 96 ! | 1 | 107 | Restricted-client rules lack pure unit tests |
+| conversation-service | 14 ! | 85 ! | 1 | 122 | Unit far too low |
+| insights-service | 19 ! | 79 ! | 2 | 62 | Unit too low |
 | document-service | 100 ! | 0 ! | 0 ! | 628 | No queue or storage test; contract 2 of 628 |
 | apps/bff | 99 ! | 0 ! | 1 ! | 719 | No integration level; few contract tests for 719 tests |
 | apps/client | 99 | 0 | 1 | 1535 | Accessibility: 3 tests (0.2%), target 2-5% |
@@ -92,15 +92,15 @@ Counted 2026-12-18 from [test inventory](test-inventory.md); shares are rounded.
 
 | # | Gap | Why it matters |
 | --- | --- | --- |
-| 1 | billing-service and compliance-service: 3% integration | Money and AML records never checked against PostgreSQL. |
-| 2 | identity-service, work-service, practice-service: 8-12% integration, identity has no contract test | The wrong person: delegation, tenancy and restricted clients. |
+| 1 | billing-service and compliance-service: 8-12% unit, about 90% integration | Money and AML rules are only exercised through Spring and PostgreSQL; add pure unit tests. |
+| 2 | identity-service, work-service, practice-service: 3-10% unit, identity has no contract test | The wrong person: delegation, tenancy and restricted clients need fast unit tests. |
 | 3 | document-service: no integration test (NATS, S3), 2 contract tests | Worker redelivery and storage failures untested. |
 | 4 | apps/bff: no integration, 1% contract | The only API the client calls. |
 | 5 | filing-service: 12% unit | The status machine and approval rules carry the filing. |
 | 6 | apps/client and apps/admin: 3 accessibility tests in total | WCAG target is 2-5%; admin has none. |
 | 7 | libs/messaging: no real-NATS test | Every event consumer depends on it. |
 | 8 | api-gateway: 0 tests; load: 1 k6 script | Routing, limits and season peak unchecked. |
-| 9 | tax-engine: 48% unit, 50% integration | Pure rule unit tests are cheaper and run on every commit. |
+| 9 | tax-engine: 49% unit, 49% integration | Pure rule unit tests are cheaper and run on every commit. |
 | 10 | No contract test in admin-service, notification-service, identity-service | Served OpenAPI may drift from `contracts/`. |
 
 ## 4. How it is measured

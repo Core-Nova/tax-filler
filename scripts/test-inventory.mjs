@@ -13,7 +13,8 @@
 //   accessibility  axe, a11y or accessib in the path
 //   contract       contract or pact in the path
 //   integration    Testcontainers, @SpringBootTest, supertest, a database or broker client in the source, or an
-//                  integration folder or name in the path
+//                  integration folder or name in the path; a Kotlin test class that extends (directly or through
+//                  other base classes) a class of the same project's test sources whose file has such a marker
 //   unit           everything else
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -52,6 +53,8 @@ function countMatches(text, regex) {
   return (text.match(regex) ?? []).length;
 }
 
+const KOTLIN_CLASS = /\bclass\s+(\w+)((?:(?!\bclass\b)[^{])*)/g;
+
 /** Language and counting regex of a root-relative `/` path, or null when the file is not a test file. */
 export function describeFile(path) {
   const name = path.split('/').pop();
@@ -73,13 +76,58 @@ export function projectOf(path) {
   return parts[0];
 }
 
-/** Level of a test file from its path and source, by the rules in the header of this script. */
-export function classify(path, source) {
+/** Root-relative `/` path of a Kotlin file below src/test* (test or support class), else false. */
+function isKotlinTestSource(path) {
+  return /(^|\/)src\/test[^/]*\/.*\.kt$/.test(path);
+}
+
+/** Classes declared in a Kotlin source: [{ name, supers }] where supers are the type names after `:` in the header. */
+export function declaredClasses(source) {
+  return [...source.matchAll(KOTLIN_CLASS)].map((m) => {
+    const colon = m[2].indexOf(':');
+    const supers = colon < 0 ? [] : (m[2].slice(colon + 1).match(/\b[A-Z]\w*/g) ?? []);
+    return { name: m[1], supers };
+  });
+}
+
+/**
+ * Names of the classes of one project that bring up an integration environment: those in a file whose source has an
+ * integration marker, and, transitively, those that extend one of them. `sources` is the project's Kotlin test
+ * sources as [{ source }].
+ */
+export function integrationClasses(sources) {
+  const classes = sources.flatMap(({ source }) =>
+    declaredClasses(source).map((c) => ({ ...c, marked: INTEGRATION_SOURCE.test(source) })),
+  );
+  const found = new Set(classes.filter((c) => c.marked).map((c) => c.name));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of classes) {
+      if (found.has(c.name) || !c.supers.some((name) => found.has(name))) continue;
+      found.add(c.name);
+      grew = true;
+    }
+  }
+  return found;
+}
+
+/** True when a Kotlin source declares a class that extends one of the integration classes. */
+function extendsIntegration(source, integration) {
+  return declaredClasses(source).some((c) => c.supers.some((name) => integration.has(name)));
+}
+
+/**
+ * Level of a test file from its path and source, by the rules in the header of this script. `integration` is the set
+ * of integration base classes of the file's project (see integrationClasses); it may be left out.
+ */
+export function classify(path, source, integration = new Set()) {
   if (path.startsWith('packages/e2e/')) return 'end-to-end';
   if (path.startsWith('perf/')) return 'load';
   if (/axe|a11y|accessib/i.test(path)) return 'accessibility';
   if (/contract|pact/i.test(path)) return 'contract';
   if (/integration/i.test(path) || INTEGRATION_SOURCE.test(source)) return 'integration';
+  if (path.endsWith('.kt') && extendsIntegration(source, integration)) return 'integration';
   return 'unit';
 }
 
@@ -90,22 +138,38 @@ export function countTests(info, source) {
 }
 
 /** Collects root-relative `/` paths of all files below dir that describeFile accepts. */
-function collectFiles(root, dir, found) {
+function collectFiles(root, dir, found, kotlin = []) {
   for (const entry of readdirSync(dir).sort()) {
     if (SKIP_DIRS.has(entry)) continue;
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) collectFiles(root, full, found);
+    if (statSync(full).isDirectory()) collectFiles(root, full, found, kotlin);
     else {
       const rel = relative(root, full).split(sep).join('/');
       if (describeFile(rel)) found.push(rel);
+      if (isKotlinTestSource(rel)) kotlin.push(rel);
     }
   }
+}
+
+/** Integration base classes per project: Map of project to the Set from integrationClasses. */
+function integrationByProject(root, kotlinFiles) {
+  const byProject = new Map();
+  for (const path of kotlinFiles) {
+    const project = projectOf(path);
+    if (!byProject.has(project)) byProject.set(project, []);
+    byProject.get(project).push({ source: readFileSync(join(root, path), 'utf8') });
+  }
+  return new Map(
+    [...byProject].map(([project, sources]) => [project, integrationClasses(sources)]),
+  );
 }
 
 /** Inventory of a repository: rows of { project, language, counts per level, total }, sorted. */
 export function inventory(root) {
   const files = [];
-  collectFiles(root, root, files);
+  const kotlinFiles = [];
+  collectFiles(root, root, files, kotlinFiles);
+  const bases = integrationByProject(root, kotlinFiles);
   const rows = new Map();
   for (const path of files) {
     const info = describeFile(path);
@@ -118,7 +182,7 @@ export function inventory(root) {
       rows.set(key, { project: projectOf(path), language: info.language, counts, total: 0 });
     }
     const row = rows.get(key);
-    row.counts[classify(path, source)] += n;
+    row.counts[classify(path, source, bases.get(projectOf(path)))] += n;
     row.total += n;
   }
   return [...rows.values()].sort(
@@ -173,8 +237,8 @@ export function render(rows) {
     '`pnpm test:inventory -- --check` fails when this file is stale. Counts are static (test declarations found',
     'in the source, nothing is run); a parameterised test counts once. Levels follow the rules in the header of the',
     'script: end-to-end is `packages/e2e`, load is a k6 script under `perf/` (one per script), accessibility and',
-    'contract come from the file path, integration from Testcontainers, `@SpringBootTest`, supertest or an',
-    '`integration` path, and the rest is unit. See [testing](../../skills/design/testing/SKILL.md) for what each level is for.',
+    'contract come from the file path, integration from Testcontainers, `@SpringBootTest`, supertest, an',
+    '`integration` path or a Kotlin base class of the same project that has such a marker, and the rest is unit. See [testing](../../skills/design/testing/SKILL.md) for what each level is for.',
     '',
     '## Per language',
     '',
