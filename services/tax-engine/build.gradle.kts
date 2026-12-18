@@ -36,7 +36,7 @@ dependencies {
 pitest {
     pitestVersion.set("1.17.0")
     junit5PluginVersion.set("1.2.1")
-    targetClasses.set(listOf("bg.taxfiller.engine.Conditions*"))
+    targetClasses.set(listOf("bg.taxfiller.engine.rules.Conditions*"))
     excludedClasses.set(listOf("bg.taxfiller.engine.config.*", "bg.taxfiller.engine.controller.*", "*Test*"))
     targetTests.set(listOf("bg.taxfiller.engine.InterviewTest", "bg.taxfiller.engine.PackVersionsTest"))
     threads.set(4)

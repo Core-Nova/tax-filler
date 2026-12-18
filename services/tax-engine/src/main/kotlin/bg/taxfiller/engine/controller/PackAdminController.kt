@@ -1,6 +1,5 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.PackChangeDto
 import bg.taxfiller.engine.dto.PackRegistryResponse
 import bg.taxfiller.engine.dto.PublishReleasedRequest
@@ -11,6 +10,7 @@ import bg.taxfiller.engine.model.PackChange
 import bg.taxfiller.engine.model.PackStatus
 import bg.taxfiller.engine.model.RegistryErrors
 import bg.taxfiller.engine.model.StatusRequest
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.PackPublishService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires

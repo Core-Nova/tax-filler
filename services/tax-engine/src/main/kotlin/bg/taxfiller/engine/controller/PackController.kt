@@ -1,8 +1,9 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.PackHeaderResponse
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.RulePacks
+import bg.taxfiller.engine.service.PackHeaderService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.NoPermission
 import org.springframework.web.bind.annotation.GetMapping
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @RestController
 class PackController(
+    private val service: PackHeaderService,
     private val packs: RulePacks,
 ) {
     @GetMapping("/{country}/{year}/pack")
@@ -23,17 +25,5 @@ class PackController(
         @PathVariable country: String,
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): PackHeaderResponse {
-        val key = packs.key(country, year)
-        val header = packs.header(key)
-        return PackHeaderResponse(
-            country = key.country.value,
-            taxYear = key.taxYear,
-            packVersion = header.version,
-            packChecksum = packs.checksum(key),
-            currency = header.currency.currencyCode,
-            languages = header.languages,
-            filingDeadline = header.filingDeadline,
-        )
-    }
+    ): PackHeaderResponse = service.header(packs.key(country, year))
 }

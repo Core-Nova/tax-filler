@@ -1,6 +1,5 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.ConvertedAmounts
 import bg.taxfiller.engine.dto.CorrectionItem
 import bg.taxfiller.engine.dto.DeadlineItem
@@ -12,6 +11,7 @@ import bg.taxfiller.engine.rules.DeadlineCalendar
 import bg.taxfiller.engine.rules.DeadlineOccurrence
 import bg.taxfiller.engine.rules.DeadlinePack
 import bg.taxfiller.engine.rules.PenaltyRange
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import org.springframework.stereotype.Service
 

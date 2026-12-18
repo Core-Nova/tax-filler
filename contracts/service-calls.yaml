@@ -148,7 +148,7 @@ calls:
     auth: user
     route: POST /v1/{country}/{year}/interview/next, POST /v1/{country}/{year}/interview/validate, POST /v1/{country}/{year}/documents/required, POST /v1/{country}/{year}/compute, POST /v1/{country}/{year}/missing, GET /v1/{country}/{year}/documents/fields/{docType}
     caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/HttpEngineClient.kt
-    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/EngineApplication.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/InterviewController.kt
     mapping: '@PostMapping("/{country}/{year}/interview/next")'
     data: rule-pack # @NoPermission: stateless, the answers travel in the request and nothing is stored; any valid person's token
   - id: work-deadlines

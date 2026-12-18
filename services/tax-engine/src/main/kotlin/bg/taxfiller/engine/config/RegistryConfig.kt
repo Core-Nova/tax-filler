@@ -1,6 +1,5 @@
 package bg.taxfiller.engine.config
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.client.BundleStore
 import bg.taxfiller.engine.client.S3BundleStore
 import bg.taxfiller.engine.controller.PackServingGate
@@ -9,6 +8,7 @@ import bg.taxfiller.engine.model.PackStatus
 import bg.taxfiller.engine.model.RegistrySettings
 import bg.taxfiller.engine.repository.JdbcPackRegistryRepository
 import bg.taxfiller.engine.repository.PackRegistryRepository
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.JurisdictionService
 import bg.taxfiller.jurisdiction.CountryCode
 import org.springframework.boot.context.properties.EnableConfigurationProperties

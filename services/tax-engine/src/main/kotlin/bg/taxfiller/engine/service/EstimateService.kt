@@ -1,11 +1,11 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.Adapters
-import bg.taxfiller.engine.PackPaths
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.EstimateResponse
 import bg.taxfiller.engine.model.Amounts
 import bg.taxfiller.engine.model.EstimateInput
+import bg.taxfiller.engine.rules.Adapters
+import bg.taxfiller.engine.rules.PackPaths
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.EstimateRequest
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus

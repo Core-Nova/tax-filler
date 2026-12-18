@@ -1,13 +1,13 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.Adapters
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.MissingResponse
 import bg.taxfiller.engine.dto.ValidationResponse
 import bg.taxfiller.engine.mapper.NeutralMapper
 import bg.taxfiller.engine.model.CaseInput
 import bg.taxfiller.engine.model.Missing
 import bg.taxfiller.engine.model.MissingKind
+import bg.taxfiller.engine.rules.Adapters
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.CalculationInput
 import bg.taxfiller.jurisdiction.CalculationResult
 import bg.taxfiller.jurisdiction.CaseDocumentItem

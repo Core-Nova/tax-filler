@@ -1,7 +1,5 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.PackBundles
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.client.BundleStore
 import bg.taxfiller.engine.model.ChangeKind
 import bg.taxfiller.engine.model.ChangeState
@@ -15,6 +13,8 @@ import bg.taxfiller.engine.model.RegistryView
 import bg.taxfiller.engine.model.ReleasedVersion
 import bg.taxfiller.engine.model.StatusRequest
 import bg.taxfiller.engine.repository.PackRegistryRepository
+import bg.taxfiller.engine.rules.PackBundles
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.JurisdictionRegistry
 import bg.taxfiller.web.ConflictException

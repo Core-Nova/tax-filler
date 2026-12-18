@@ -1,8 +1,8 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.PackDetailsResponse
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.PackDetailsService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.NoPermission

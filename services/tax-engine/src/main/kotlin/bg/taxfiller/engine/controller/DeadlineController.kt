@@ -1,8 +1,8 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.DeadlinesResponse
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.DeadlineService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes

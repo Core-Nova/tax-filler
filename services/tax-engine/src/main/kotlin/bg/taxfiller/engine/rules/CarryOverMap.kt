@@ -1,7 +1,5 @@
 package bg.taxfiller.engine.rules
 
-import bg.taxfiller.engine.RulePack
-import bg.taxfiller.engine.file
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import org.yaml.snakeyaml.Yaml
 

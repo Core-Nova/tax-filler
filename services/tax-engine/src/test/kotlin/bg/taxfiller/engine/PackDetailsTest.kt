@@ -1,5 +1,7 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.engine.rules.PackPaths
+import bg.taxfiller.engine.rules.RulePack
 import bg.taxfiller.security.TestTokens
 import org.hamcrest.Matchers.hasSize
 import org.junit.jupiter.api.Test

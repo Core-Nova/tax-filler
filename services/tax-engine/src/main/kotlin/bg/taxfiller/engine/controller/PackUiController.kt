@@ -1,9 +1,9 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.PackUi
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.PackUiResponse
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.RulePacks
+import bg.taxfiller.engine.service.PackHeaderService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.NoPermission
 import org.springframework.web.bind.annotation.GetMapping
@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @RestController
 class PackUiController(
+    private val service: PackHeaderService,
     private val packs: RulePacks,
 ) {
     @GetMapping("/{country}/{year}/ui")
@@ -24,14 +25,5 @@ class PackUiController(
         @PathVariable country: String,
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): PackUiResponse {
-        val key = packs.key(country, year)
-        val pack = packs.jurisdictionPack(key)
-        return PackUiResponse(
-            country = key.country.value,
-            taxYear = key.taxYear,
-            packVersion = pack.header.version,
-            messages = PackUi.parse(pack.read(PackUi.FILE)),
-        )
-    }
+    ): PackUiResponse = service.ui(packs.key(country, year))
 }

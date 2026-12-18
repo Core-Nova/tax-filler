@@ -1,5 +1,7 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.engine.rules.PackChecksum
+import bg.taxfiller.engine.rules.PackPaths
 import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper

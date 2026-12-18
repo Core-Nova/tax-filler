@@ -1,7 +1,5 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.PackBundles
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.model.JurisdictionFlags
 import bg.taxfiller.engine.model.JurisdictionListing
 import bg.taxfiller.engine.model.OpenJurisdiction
@@ -11,6 +9,8 @@ import bg.taxfiller.engine.model.RegisteredPack
 import bg.taxfiller.engine.model.RegistryErrors
 import bg.taxfiller.engine.model.RegistrySettings
 import bg.taxfiller.engine.repository.PackRegistryRepository
+import bg.taxfiller.engine.rules.PackBundles
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.JurisdictionRegistry
 import bg.taxfiller.security.Principal

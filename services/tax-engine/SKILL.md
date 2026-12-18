@@ -25,6 +25,36 @@ Given a case's answers and items, for a tax year:
 
 Pure function: same input and rule-pack version → same output, forever.
 
+## Code layout (W10)
+
+`bg.taxfiller.engine` holds only `EngineApplication`; everything else sits in a layer of
+[code guideline 1](../../docs/engineering/code-guidelines.md#1-layered-architecture) or in the domain module `rules/`.
+
+```
+controller/   HTTP only: InterviewController, DocumentsController, ComputationController, EstimateController,
+              PackController (header), PackUiController, PackDetailsController, DeadlineController, CarryOverController,
+              JurisdictionController, PackAdminController, LegacyYearController (deprecated /v1/{year} alias),
+              PackServingGate (interceptor). Each resolves the path with RulePacks.key and calls one service method.
+service/      InterviewService, DocumentService, PackHeaderService (header and ui), ComputationService,
+              EstimateService, DeadlineService, CarryOverService, PackDetailsService, JurisdictionService,
+              PackPublishService
+repository/   pack registry (PackRegistryRepository, JdbcPackRegistryRepository)
+dto/          request and response shapes of contracts/openapi/tax-engine.yaml
+model/        domain types (computation input, registry, EngineAccess reasons)
+mapper/       NeutralMapper, RegistryMapper
+client/       BundleStore (S3)
+event/        registry start-up and audit outbox
+config/       wiring (jurisdiction registry, flags, JSON, registry, outbox, authz)
+rules/        domain module, used by services: RulePacks (loading, caches, start-up validation), PackPaths,
+              PackHeaders, PackChecksum, PackVersions, PackLanguages, PackUi, PackBundles, ClasspathPack, Adapters
+              (the calculator of a jurisdiction), the interview engine (Questions: RulePack and Conditions;
+              Interview; Documents), LocalTextJson, DeadlinePack, DeadlineCalendar, CarryOverMap
+```
+
+`ArchitectureTest` enforces the layer rules (libs/testing), that the root package holds only the application class and
+that `rules/` depends on no layer package. The interview step, required documents and document fields of `rules/` are
+served as they are: their JSON is the contract shape.
+
 ## Rule pack layout
 
 ```
@@ -236,7 +266,7 @@ adapter [jurisdictions/bg](../../jurisdictions/bg/SKILL.md) since CY04; this ser
   `taxfiller.engine.countries` (`ENGINE_COUNTRIES`, default `BG`; a listed country without an adapter stops the start).
   Adapters are `runtimeOnly` dependencies (`verifyModuleBoundaries` refuses any other configuration; `ArchitectureTest`
   refuses any use of an adapter package).
-- `Adapters` gives a service the `TaxCalculator` of a jurisdiction with its `JurisdictionPack` (`ClasspathPack`: header,
+- `rules/Adapters` gives a service the `TaxCalculator` of a jurisdiction with its `JurisdictionPack` (`ClasspathPack`: header,
   checksum, files of `rulepacks/<country>/<year>/`); a jurisdiction no adapter serves is 404 `year_not_supported`. At
   start it hands every served pack to its adapter once (an estimate case), so a bad `parameters.yaml`, `messages.yaml` or
   `form.yaml`, or a pack asking for another adapter version, stops the service.

@@ -1,4 +1,4 @@
-package bg.taxfiller.engine
+package bg.taxfiller.engine.rules
 
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import org.springframework.core.io.Resource

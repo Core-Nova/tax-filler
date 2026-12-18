@@ -1,8 +1,8 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.DetailFieldItem
 import bg.taxfiller.engine.dto.PackDetailsResponse
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.DetailField
 import bg.taxfiller.jurisdiction.DetailsSchema
 import bg.taxfiller.jurisdiction.JurisdictionKey

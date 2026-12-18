@@ -120,12 +120,13 @@ for the decision records of the admin endpoints. Tests use a throwaway schema pe
 
 ## Quality gates
 
-detekt baseline `detekt-baseline.xml`; ArchUnit freeze store in `src/test/resources/archunit_store`.
+detekt baseline `detekt-baseline.xml`; ArchUnit freeze store in `src/test/resources/archunit_store` (empty: no frozen
+violations). Package layout (W10: layers plus the domain module `rules/`): [SKILL.md](SKILL.md#code-layout-w10).
 
 ## Mutation testing (H27)
 
-`:services:tax-engine:pitest` (PIT with the JUnit 5 plugin) mutates `bg.taxfiller.engine.rules.*`, `bg.taxfiller.engine.form.*`
-and the condition evaluator `Conditions`, and runs the unit and golden tests against each mutant (no Spring context).
+`:services:tax-engine:pitest` (PIT with the JUnit 5 plugin) mutates the condition evaluator
+`bg.taxfiller.engine.rules.Conditions` (`targetClasses` in `build.gradle.kts`), and runs the unit and golden tests against each mutant (no Spring context).
 Controllers and config are excluded. Threshold in `build.gradle.kts`: 70% (`mutationThreshold`); measured on 2026-11-17: 73%
 (700 of 961 mutations killed, 78 without coverage). It is not wired into `check` because it is slow; run it after a change to
 rule code and raise the threshold when the score rises. Report: `build/reports/pitest/index.html`.

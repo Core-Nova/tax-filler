@@ -1,10 +1,10 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.RulePacks
 import bg.taxfiller.engine.dto.MissingResponse
 import bg.taxfiller.engine.dto.ValidationResponse
 import bg.taxfiller.engine.model.CaseInput
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.ComputationService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.NoPermission

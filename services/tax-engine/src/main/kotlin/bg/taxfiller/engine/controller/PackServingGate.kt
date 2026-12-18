@@ -1,7 +1,7 @@
 package bg.taxfiller.engine.controller
 
-import bg.taxfiller.engine.PackPaths
-import bg.taxfiller.engine.RulePacks
+import bg.taxfiller.engine.rules.PackPaths
+import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.JurisdictionService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse

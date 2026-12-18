@@ -1,7 +1,5 @@
 package bg.taxfiller.engine.rules
 
-import bg.taxfiller.engine.LocalTextJson
-import bg.taxfiller.engine.file
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.databind.ObjectMapper

@@ -1,6 +1,6 @@
 package bg.taxfiller.engine.config
 
-import bg.taxfiller.engine.LocalTextJson
+import bg.taxfiller.engine.rules.LocalTextJson
 import com.fasterxml.jackson.databind.Module
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
