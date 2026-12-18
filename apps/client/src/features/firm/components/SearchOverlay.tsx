@@ -41,7 +41,7 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
           <ActivityIndicator color={colors.brand} accessibilityLabel={copyOf('firm.loading')} />
         ) : null}
         {search.state.status === 'error' ? (
-          <View testID="search-error" style={{ gap: space.xs }}>
+          <View testID="search-error" accessibilityRole="alert" style={{ gap: space.xs }}>
             <Text color={colors.error}>{copyOf('firm.search.failed')}</Text>
             <LinkButton
               testID="search-retry"

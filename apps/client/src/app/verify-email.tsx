@@ -30,7 +30,9 @@ export default function VerifyEmail() {
   if (status === 'working') {
     return (
       <Screen>
-        <Text variant="title">{t('verify.working')}</Text>
+        <Text variant="title" accessibilityRole="header" aria-live="polite">
+          {t('verify.working')}
+        </Text>
         <ActivityIndicator color={colors.brand} />
       </Screen>
     );

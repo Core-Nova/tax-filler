@@ -71,10 +71,15 @@ function Row({ item, onRetry, onCancel }: { item: DropItem } & Handlers) {
   const failed = item.state === 'failed';
   return (
     <View role="listitem" testID={`drop-row-${item.id}`} style={{ gap: space.xs }}>
+      {/* a11y-ok: the mark and the words carry the state, colour is extra */}
       <Text variant="label" color={failed ? colors.error : colors.text}>
         {`${MARK[item.state]} ${item.name}`}
       </Text>
-      <Text variant="caption" color={failed ? colors.error : colors.textSecondary}>
+      <Text
+        variant="caption"
+        color={failed ? colors.error : colors.textSecondary}
+        accessibilityRole={failed ? 'alert' : 'text'}
+      >
         {failed && item.code ? `${words}: ${errorText(item.code)}` : words}
       </Text>
       {item.state === 'uploading' ? (

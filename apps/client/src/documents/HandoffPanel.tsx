@@ -23,6 +23,7 @@ export function QrView({ qr, label }: { qr: Qr; label: string }) {
       testID="handoff-qr"
       style={{
         width: side,
+        // a11y-ok: a QR code drawn from views, no text inside
         height: side,
         padding: QUIET * CELL,
         backgroundColor: fixed.scanPage,
@@ -30,6 +31,7 @@ export function QrView({ qr, label }: { qr: Qr; label: string }) {
       }}
     >
       {qr.rows.map((row, y) => (
+        // a11y-ok: one row of the QR code, no text
         <View key={y} style={{ height: CELL, width: qr.size * CELL }}>
           {row.runs.map(([x, n]) => (
             <View

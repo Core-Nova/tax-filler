@@ -158,6 +158,7 @@ function RecordRow({
         </Text>
       ))}
       {info.warn ? (
+        // a11y-ok: the warning text carries the meaning, colour is extra
         <Text
           variant="caption"
           color={info.severe ? colors.error : colors.warning}

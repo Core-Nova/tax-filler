@@ -294,7 +294,7 @@ function ChildCard(p: CardProps) {
           {title}
         </Text>
         {hasError && !p.open ? (
-          <Text variant="caption" color={colors.error}>
+          <Text variant="caption" color={colors.error} accessibilityRole="alert">
             {t('children.incomplete')}
           </Text>
         ) : null}

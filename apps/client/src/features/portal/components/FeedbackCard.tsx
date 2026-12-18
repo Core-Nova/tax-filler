@@ -62,7 +62,12 @@ export function FeedbackCard() {
           </View>
         ) : null}
         {problem ? (
-          <Text variant="caption" color={colors.error} testID="feedback-problem">
+          <Text
+            variant="caption"
+            color={colors.error}
+            accessibilityRole="alert"
+            testID="feedback-problem"
+          >
             {copyOf(
               problem === 'feedback_closed' ? 'portal.feedback.closed' : 'portal.feedback.failed',
             )}

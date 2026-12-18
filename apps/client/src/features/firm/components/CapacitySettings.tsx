@@ -80,7 +80,9 @@ export function CapacitySettings({ people }: { people: MemberName[] }) {
   return (
     <Card>
       <View style={{ gap: space.md }} testID="capacity-settings">
-        <Text variant="title">{copyOf('firm.capacity.title')}</Text>
+        <Text variant="title" accessibilityRole="header">
+          {copyOf('firm.capacity.title')}
+        </Text>
         <HoursRow
           testID="capacity-default"
           label={copyOf('firm.capacity.default')}

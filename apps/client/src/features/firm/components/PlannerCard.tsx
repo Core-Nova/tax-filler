@@ -62,7 +62,10 @@ function MemberBlock({
   const others = people.filter((person) => person.id !== member.memberId);
   return (
     <View style={{ gap: space.sm }} testID={`planner-member-${member.memberId}`}>
-      <Text variant="title">{name}</Text>
+      <Text variant="title" accessibilityRole="header">
+        {name}
+      </Text>
+      {/* a11y-ok: the percentage text carries the meaning, colour is extra */}
       <Text color={over ? colors.error : colors.textSecondary}>
         {copyOf('firm.planner.load', {
           planned: member.plannedHours,
@@ -91,7 +94,9 @@ export function PlannerCard({ people, canMove }: { people: MemberName[]; canMove
   return (
     <Card>
       <View style={{ gap: space.md }} testID="planner-card">
-        <Text variant="title">{copyOf('firm.planner.title')}</Text>
+        <Text variant="title" accessibilityRole="header">
+          {copyOf('firm.planner.title')}
+        </Text>
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
           <SecondaryButton
             testID="planner-prev"
@@ -118,7 +123,9 @@ export function PlannerCard({ people, canMove }: { people: MemberName[]; canMove
         ))}
         {state.plan.unassigned.length > 0 ? (
           <View style={{ gap: space.sm }} testID="planner-unassigned">
-            <Text variant="title">{copyOf('firm.planner.unassigned')}</Text>
+            <Text variant="title" accessibilityRole="header">
+              {copyOf('firm.planner.unassigned')}
+            </Text>
             {state.plan.unassigned.map((item) => (
               <ItemRow key={item.id} item={item} others={people} onMove={canMove ? move : null} />
             ))}

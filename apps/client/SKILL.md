@@ -759,3 +759,42 @@ button appears only when something is due and nothing blocks it and needs a seco
   bundle 1102 KB raw, 291 KB gzip; all JS 749 KB gzip in 81 files; budget = measured + 10% (321 KB, 825 KB). Not in CI
   yet: `scripts/ci-affected.mjs` runs only `typecheck` and `test` per package, so it needs its own job. Do not run it
   with `CI` set to an empty string.
+
+## Accessibility pass R08
+
+Large text and screen reader, after the keyboard and layout work of Q04 and Z02. Two guards run in `pnpm --filter @taxfiller/client test`:
+
+- `test/a11yAudit.test.ts` (engine `test/support/a11yAudit.ts`, reads the TypeScript syntax trees of `src/app`, `src/components`,
+  `src/interview`, `src/documents` and every `src/features/*/components`). It fails on: a pressable (`Tap`, `Pressable`, `Touchable*`)
+  without a name (label or text child) or role; a `TextInput` or `AnswerTile` without a name; an image without `alt`, a label or
+  `accessible={false}`; a `Text` with a heading variant (`question`, `questionLarge`, `greeting`, `title`) and no role; error text
+  (`colors.error`) that is neither a role nor inside an alert or live region; `allowFontScaling={false}`; and a fixed `height` on a box
+  that holds text. A line is excused by a comment `a11y-ok: <reason>` on it or the line above (used for QR cells, the measured band
+  of the desktop review, and colour that only repeats words).
+- `test/fontScale.test.tsx`: sign-in, home, a questionnaire step, review and firm Today rendered with the font scale at 2.0
+  (`PixelRatio.getFontScale`, `Dimensions`); no box with text may have a fixed height or max height (`test/support/clipping.ts`
+  reads what react-native-web wrote). jsdom does no layout, so this is a structure check, not a picture.
+
+Checklist (done in the code):
+
+- [x] Text scales: no `allowFontScaling={false}` and no `maxFontSizeMultiplier` anywhere, so nothing is capped; the only fixed sizes
+      are icons, the shutter button and progress bars, none of which hold text.
+- [x] Every screen title has `accessibilityRole="header"` (planner, capacity, proposals, verify e-mail, link approval fixed in R08).
+- [x] Async results are announced: save indicator (polite live region), upload summary (polite), failed upload row (alert), bulk
+      upload lines (polite), feedback and search failures (alert), link approval result and verify-email wait (polite).
+- [x] Modals (help sheet, stage drawer, capture sheet) are `role="dialog"` with a name, `aria-modal` / `accessibilityViewIsModal`,
+      a visible title as heading and a close button after the content; the scrim has a labelled close button too.
+- [x] The page thumbnails of a scan are decorative (`alt=""`) inside a labelled button.
+
+Owner checks on a device (cannot be verified in jsdom):
+
+- [ ] Android: Settings, Display, Font size at the largest, and Display size at the largest; walk sign-in, home, a question, review and
+      firm Today: no clipped or overlapping text, buttons still reachable, the review button band grows.
+- [ ] iOS: Settings, Accessibility, Larger Text at the largest accessibility size; same walk; check the tab bar labels.
+- [ ] TalkBack and VoiceOver: titles are announced as headings and the headings rotor/list works; the answer tiles read their state;
+      the save status, upload progress and errors are spoken without moving focus; the help sheet and stage drawer trap focus and
+      return it to the opener on close; reading order of the desktop review (result, cards, warnings, button).
+- [ ] Web: browser zoom 200 percent and text-only zoom; NVDA or VoiceOver for the same list.
+
+Open findings in `src/features/account` (not edited in R08, excluded from the audit test): `DataAccessView.tsx:24` and
+`DeleteSection.tsx:37` show error text in `colors.error` without an alert role or live region.

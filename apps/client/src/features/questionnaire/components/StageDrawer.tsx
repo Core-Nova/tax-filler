@@ -30,6 +30,7 @@ export function StageDrawer({
           testID="stage-drawer"
           role="dialog"
           aria-modal
+          accessibilityViewIsModal
           aria-label={t('frame.stagesOpen')}
           style={{
             width: size.stageList + 2 * space.lg,

@@ -33,6 +33,8 @@ export function Text({
   style?: TextStyle;
   children: ReactNode;
   accessibilityRole?: 'header' | 'text' | 'alert';
+  /** Announces changes of this text (a status or a result) without moving focus; web: aria-live. */
+  'aria-live'?: 'polite' | 'assertive' | 'off';
   /** Heading level on web (1 by default for a header); a greeting is level 2. */
   'aria-level'?: number;
   testID?: string;

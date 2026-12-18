@@ -182,6 +182,7 @@ export function BulkUploadBox({
         <Text
           key={`${line.name}-${i}`}
           testID={`bulk-line-${i}`}
+          aria-live="polite"
           color={line.state === 'failed' || line.state === 'refused' ? colors.error : undefined}
         >
           {`${line.name}: ${copyOf(`firm.doc.bulk.${line.state}`)}`}

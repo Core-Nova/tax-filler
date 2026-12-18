@@ -134,7 +134,7 @@ function Summary({ theCase }: { theCase: LinkCase }) {
         {t('approvalLink.year').replace('{year}', String(theCase.taxYear))}
       </Text>
       {shown ? (
-        <Text variant="question" testID="link-result">
+        <Text variant="question" accessibilityRole="header" aria-live="polite" testID="link-result">
           {`${t(`approvalLink.result.${kind}` as 'approvalLink.result.pay')} ${shown}`}
         </Text>
       ) : null}

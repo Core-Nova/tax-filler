@@ -37,7 +37,7 @@ function Thumb({
         overflow: 'hidden',
       }}
     >
-      <Image source={{ uri: page.uri }} accessibilityIgnoresInvertColors style={THUMB} />
+      <Image source={{ uri: page.uri }} alt="" accessibilityIgnoresInvertColors style={THUMB} />
     </Tap>
   );
 }

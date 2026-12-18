@@ -188,7 +188,9 @@ export function ProposalScreen({ id }: { id: string }) {
       ) : null}
       {proposal && row ? (
         <View style={{ gap: space.lg }}>
-          <Text variant="title">{row.title}</Text>
+          <Text variant="title" accessibilityRole="header">
+            {row.title}
+          </Text>
           <Text variant="label" testID="proposal-status">
             {copyOf(`portal.proposals.status.${row.status}`)}
           </Text>

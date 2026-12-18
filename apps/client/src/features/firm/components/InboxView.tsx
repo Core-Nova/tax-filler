@@ -41,6 +41,7 @@ function ItemActions({
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {overdue ? (
+        // a11y-ok: the word "overdue" carries the meaning, colour is extra
         <Text color={colors.error} variant="label" testID={`overdue-${record.id}`}>
           {copyOf('firm.inbox.overdue')}
         </Text>

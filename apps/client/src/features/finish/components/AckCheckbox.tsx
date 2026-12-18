@@ -30,6 +30,7 @@ export function AckCheckbox({
         gap: space.md,
       }}
     >
+      {/* a11y-ok: the tick glyph, not a heading; the row is the checkbox */}
       <Text variant="title" color={checked ? colors.brand : colors.textSecondary}>
         {checked ? '☑' : '☐'}
       </Text>

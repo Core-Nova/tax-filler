@@ -182,6 +182,7 @@ function LogRow({
       <Text variant="caption" color={colors.textSecondary}>
         {`${momentText(row.time)} · ${actionLabel(copyOf, row.permission)} · ${row.permission} · ${row.service} · ${row.resourceType}`}
       </Text>
+      {/* a11y-ok: the words allowed or denied carry the meaning, colour is extra */}
       <Text variant="caption" color={row.allowed ? colors.textSecondary : colors.error}>
         {copyOf(row.allowed ? 'firm.log.allowed' : 'firm.log.denied')}
       </Text>

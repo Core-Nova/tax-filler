@@ -60,6 +60,7 @@ export function ResultCard({ result, currency }: { result: Review['result']; cur
       }}
     >
       {zero ? (
+        // a11y-ok: a result statement, not a heading
         <Text variant="title" testID="review-result-words">
           {t('review.zero')}
         </Text>
@@ -435,6 +436,7 @@ function DesktopReview({ props }: { props: ReviewViewProps }) {
             position: 'absolute',
             top: 0,
             right: 0,
+            // a11y-ok: measured from the band (onLayout), so it grows with the font size
             height: bandHeight,
             width: BUTTON_WIDTH,
             justifyContent: 'center',
