@@ -38,3 +38,8 @@ export function canWithdraw(purpose: ConsentPurpose): boolean {
 export function canGive(purpose: ConsentPurpose): boolean {
   return !purpose.required && purpose.status !== 'given';
 }
+
+/** The version as shown to people: an unpublished text ("draft") has a translated name, dated versions show as they are. */
+export function versionLabel(version: string, t: (key: 'consents.draftVersion') => string): string {
+  return version === 'draft' ? t('consents.draftVersion') : version;
+}

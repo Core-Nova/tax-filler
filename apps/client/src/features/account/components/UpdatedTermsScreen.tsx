@@ -8,7 +8,7 @@ import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { setConsentAcceptanceRequired } from '../model/consentGate';
-import { type ConsentPurpose, pendingAcceptance, purposeName } from '../model/consents';
+import { type ConsentPurpose, pendingAcceptance, purposeName, versionLabel } from '../model/consents';
 
 type Load = { status: 'loading' } | { status: 'ready'; pending: ConsentPurpose[] };
 
@@ -55,7 +55,7 @@ function PendingList({ pending }: { pending: ConsentPurpose[] }) {
         const key = purposeName(p.purpose);
         return (
           <Text key={p.purpose} variant="answer" testID={`updated-terms-${p.purpose}`}>
-            {`${key ? t(key) : p.purpose}, ${fill(t('consents.version'), { version: p.currentVersion }).toLowerCase()}`}
+            {`${key ? t(key) : p.purpose}, ${fill(t('consents.version'), { version: versionLabel(p.currentVersion, t) }).toLowerCase()}`}
           </Text>
         );
       })}

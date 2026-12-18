@@ -219,7 +219,12 @@ test.describe('firm month end to end', () => {
     await page.goto(`${APP_URL}/firm`);
     await expect(page.getByTestId('today-list')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('count-my-work-triage')).toHaveText('1', { timeout: 30_000 });
-    await expect(page.getByTestId('today-time')).toContainText('2.25');
+    // the hours reach the read models by events a moment after the timesheet (step 6) and the page does not
+    // refetch by itself: reload until they are in
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByTestId('today-time')).toContainText('2.25', { timeout: 5_000 });
+    }).toPass({ timeout: 60_000 });
 
     const ctx: BrowserContext = await browser.newContext({
       viewport: page.viewportSize(),

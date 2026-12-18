@@ -135,6 +135,14 @@ describe('consents section of the account screen', () => {
     expect(screen.queryByTestId('consent-terms-outdated')).toBeNull();
   });
 
+  it('an unpublished text shows a translated name, never the raw "draft"', async () => {
+    renderDom(<AccountScreen />);
+    await waitFor(() => expect(screen.getByTestId('consent-privacy-status')).toBeTruthy());
+    const status = screen.getByTestId('consent-privacy-status').textContent ?? '';
+    expect(status).toContain('Версия чернова');
+    expect(status).not.toContain('draft');
+  });
+
   it('marks an older accepted version', async () => {
     replies[`GET ${URL_}`] = { status: 200, body: OUTDATED };
     renderDom(<AccountScreen />);

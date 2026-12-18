@@ -11,6 +11,7 @@ import {
   canWithdraw,
   purposeName,
   statusName,
+  versionLabel,
 } from '../model/consents';
 import { formatWhen } from '../model/format';
 
@@ -27,10 +28,10 @@ export interface ConsentsSectionProps {
 function detailLine(
   p: ConsentPurpose,
   lang: Language,
-  t: (key: 'consents.version' | 'consents.when') => string,
+  t: (key: 'consents.version' | 'consents.when' | 'consents.draftVersion') => string,
 ) {
   if (!p.version) return '';
-  const version = fill(t('consents.version'), { version: p.version });
+  const version = fill(t('consents.version'), { version: versionLabel(p.version, t) });
   return p.decidedAt
     ? `${version} ${fill(t('consents.when'), { when: formatWhen(p.decidedAt, lang) })}`
     : version;
@@ -58,7 +59,7 @@ function PurposeRow({
       </Text>
       {purpose.requiresAcceptance ? (
         <Text variant="caption" testID={`consent-${purpose.purpose}-outdated`}>
-          {fill(t('consents.outdated'), { version: purpose.currentVersion })}
+          {fill(t('consents.outdated'), { version: versionLabel(purpose.currentVersion, t) })}
         </Text>
       ) : null}
       {purpose.required ? (
