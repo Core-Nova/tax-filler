@@ -39,7 +39,7 @@ function errorCodes(result: unknown): string[] {
 }
 
 function finishOperation(
-  ctx: GraphqlContext,
+  ctx: Partial<GraphqlContext>,
   operation: string,
   span: TraceSpan | undefined,
   result: unknown,
@@ -47,7 +47,10 @@ function finishOperation(
   const codes = errorCodes(result);
   span?.end(codes.length > 0 ? { error: 'GraphQLError' } : {});
   // the root logger: the route's own logger is held at warn so the request URL (query string) is never written
-  ctx.req.server.log.info({ reqId: ctx.req.id, operation, errorCodes: codes }, 'graphql operation');
+  ctx.req?.server.log.info(
+    { reqId: ctx.req.id, operation, errorCodes: codes },
+    'graphql operation',
+  );
 }
 
 /**
@@ -57,7 +60,7 @@ function finishOperation(
 export function operationPlugin(): Plugin<GraphqlContext> {
   return {
     onExecute: ({ args, executeFn, setExecuteFn }) => {
-      const ctx = args.contextValue as GraphqlContext;
+      const ctx = args.contextValue as Partial<GraphqlContext>;
       const operation = operationNameOf(args.document, args.operationName);
       const trace = currentTrace();
       const span = telemetry().serverSpan('GRAPHQL', operation, trace?.traceparent);

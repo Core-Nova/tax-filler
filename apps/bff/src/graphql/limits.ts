@@ -17,7 +17,8 @@ export const ROOT_FIELD_COST = 10;
 export function requestError(message: string, code: string, node?: OperationDefinitionNode) {
   return new GraphQLError(message, {
     ...(node ? { nodes: node } : {}),
-    extensions: { code, http: { status: 400 } },
+    // spec false: a 400 also for `application/json` callers (Yoga would answer 200 to those)
+    extensions: { code, http: { status: 400, spec: false } },
   });
 }
 

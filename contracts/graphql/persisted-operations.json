@@ -1,0 +1,10 @@
+{
+  "b37c4bed74b1c4787cfacaa1a009a0687e660e99ee1a71aefa47b8db92e720cc": {
+    "name": "FirmToday",
+    "file": "operations/FirmToday.graphql"
+  },
+  "f56f075933bf58681dac778205eca5073b7cebb1e84fbb300a6fa87081c596d6": {
+    "name": "HomeScreen",
+    "file": "operations/HomeScreen.graphql"
+  }
+}

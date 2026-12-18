@@ -665,3 +665,42 @@ Tests: `entityRetention.test.ts`.
 ## Booking routes (AF17)
 
 `routes/booking.ts`: firm `GET|PUT /api/firm/v1/booking/settings` and `PUT /booking/hours/{memberId}` (zod-bounded bodies, passed to work-service with the member's token), and portal `GET /api/portal/v1/booking/slots`, `GET|POST /booking/meetings`, `POST /booking/meetings/{id}/reschedule` and `/cancel`. The portal routes pick the client with `chooseClient` (`client` query or body field, mapped to `clientId`) and call work-service with the contact's own token; work-service answers 404 while `firm.booking` or `firm.calendar` is off. The older `/api/portal/v1/meetings` routes stay 501. Tests: `booking.test.ts`.
+
+## GraphQL pilot (GQ02, GQ03)
+
+Read-only pilot of [ADR 0003](../../docs/adr/0003-rest-bff-vs-graphql.md); REST stays the API of record. `src/graphql/`:
+GraphQL Yoga at `GET|POST /api/graphql`, registered with the flag service and answering 404 `not_found` while flag
+`bff.graphql` is off for the caller (the to-do item called it `api.graphql`; the ADR's name is used). Fields: `me`,
+`home`, `cases`, `portalHome` (taxpayer Home) and `firmToday` (firm Today).
+
+- **Contract:** [contracts/graphql/schema.graphql](../../contracts/graphql/schema.graphql) (SDL first) and one
+  operation per file in `contracts/graphql/operations/`. `pnpm --filter @taxfiller/bff graphql:gen` writes
+  `src/graphql/generated.ts` (schema and allow list; the image holds no `contracts/`) and
+  `contracts/graphql/persisted-operations.json` (id to name, for the client). An id is the SHA-256 (hex) of graphql-js
+  `print()` of the operation. `graphqlLimits.test.ts` fails when either file is out of date.
+- **Resolvers** (`resolvers.ts`) call the same service functions as the REST routes, with the caller's token:
+  HomeService.home, filing `listCases` plus `withLanguages` (with the acting token while an accountant acts, as the
+  acting hook does on `/api/v1/cases`), PortalService.home, FirmScreenService.today. No business logic and no access
+  rule of their own.
+- **The shared decider** (`guard.ts`), run by every resolver: signed in (else `unauthenticated` 401), the firm gate
+  (`firmClaimsOf`) and the portal gate (`portalClaimsOf`, active accesses), exactly as the REST gates. A refusal makes
+  the field null and adds an error whose `extensions` are `{ code, status }` of the REST answer; the other fields still
+  answer (like `fanOut`'s `partial`).
+- **Safety** (`settings.ts`, `limits.ts`): persisted operations only when `NODE_ENV=production` or
+  `GRAPHQL_PERSISTED_ONLY=true` (a query text is 400 `persisted_query_required`, an unknown id 400
+  `persisted_query_unknown`; ids in `extensions.persistedQuery.sha256Hash`); introspection refused in production;
+  depth at most 6 and cost at most 200 (1 per field, 10 more per top-level field: 400 `query_too_deep`,
+  `query_too_costly`); any mutation or subscription is 400 `read_only`. No GraphiQL, no batching, no CORS of Yoga's
+  own (the app's one-origin rule applies).
+- **Session and CSRF:** the app's hook authenticates (cookie or bearer) and checks `x-csrf-token` on a cookie POST, as
+  on every REST route.
+- **Logs and traces:** the route's logger is held at warn, so the URL (a GET query string) is never logged; one info
+  line per operation with its name and error codes only. One span `GRAPHQL <operation name>` per operation, the
+  parent of the service calls.
+- **Not batched:** `home` and `cases` each list the cases (as REST does for the same screen); a per-request loader
+  needs HomeService to take its filing client per call.
+- **Gateway:** routes `bff-graphql-bearer` and `bff-graphql` in `deploy/k8s/base/apps/kong/kong.yml` (64 KB body,
+  120 requests a minute).
+- **Tests:** `graphql.test.ts` (flag off, REST parity for Home and Today, refusals, CSRF, read-only, spans and logs),
+  `graphqlLimits.test.ts` (depth, cost, persisted only, introspection, generated files). `vitest.config.ts` makes the
+  tests load the same graphql build as Node (two copies would break `instanceof GraphQLError`).

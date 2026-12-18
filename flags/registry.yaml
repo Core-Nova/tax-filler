@@ -741,3 +741,15 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # GraphQL pilot (ADR 0003, GQ02 to GQ05): GraphQL Yoga in the BFF at /api/graphql, read-only, serving the taxpayer Home
+  # and the firm Today screen from contracts/graphql/schema.graphql through the same service functions as the REST
+  # routes. Off, /api/graphql answers 404. Client so the app knows whether to ask it (GQ04). The to-do item named it
+  # `api.graphql`; the ADR's name is used. Removed with the pilot if GQ06 confirms REST.
+  bff.graphql:
+    description: The read-only GraphQL pilot at /api/graphql for the Home and firm Today screens; off, the route answers 404
+    owner: bff
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'

@@ -52,6 +52,8 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/api(/|$)',
     '~/api/firm/v1/events$',
     '~/api/firm/v1/events$',
+    '~/api/graphql$',
+    '~/api/graphql$',
     '~/login(/|$)',
     '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
     '~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$',

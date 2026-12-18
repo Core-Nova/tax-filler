@@ -51,6 +51,7 @@ import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
 import { registerSecurityHeaders } from './securityHeaders.js';
 import { registerClientVersionCheck } from './clientVersion.js';
 import { registerFlagRoutes } from './routes/flags.js';
+import { registerGraphqlRoute } from './graphql/route.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
@@ -361,6 +362,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.approvalLinks) registerApprovalLinkRoutes(app, deps.approvalLinks);
   if (deps.portal) registerPortalRoutes(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
+  if (deps.flags) registerGraphqlRoute(app, deps);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);
