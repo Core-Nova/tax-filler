@@ -111,6 +111,6 @@ the move to re-review by the system, `keepUntil` set and removed by practice's e
 sealed fields and history, the sweep policies read-only), `AmlFileTest` (create, retry, duplicate, permissions, other firm and restricted clients, header edits, submit and its
 missing checks, locks, both guards, approval dates, high risk and the partner, rejection, re-review, delete rule,
 events), `AmlPartsTest` (answers and rating, checks and the extract's age, owners sealed and found by index, idempotent
-adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts, relay), `FlagOffTest`,
+adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts, relay), `AmlFileIntegrationTest` (TP04a: races on approve, submit and a client's second file, writes by another firm and reception, four eyes for partners, rating moves with answers; one case `@Disabled` for a known 500 in the second-file race), `FlagOffTest`,
 `ServedContractTest`, `ArchitectureTest` (layers, `@Requires`, the placeholder scoring, manual screening). Against the local PostgreSQL
 `compliance` database, each JVM in a throwaway schema; made-up names, identifiers of zeros and random UUIDs only.
