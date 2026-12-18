@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CookieConsent } from '../src/features/cookieConsent/components/CookieConsent';
-import { CookieSettingsFooter } from '../src/features/cookieConsent/components/CookieSettingsFooter';
+import { LegalFooter } from '../src/features/legal/components/LegalFooter';
 import { resetConsent } from '../src/features/cookieConsent/model/consentStore';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
@@ -11,13 +11,16 @@ import { contrast, palette } from '../src/theme/tokens';
 import { renderDom } from './dom';
 import { auditClient } from './support/a11yAudit';
 
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
+vi.mock('expo-router', () => ({ useRouter: () => router }));
+
 const clock = () => new Date('2026-12-18T10:00:00.000Z');
 
 async function mount() {
   renderDom(
     <>
       <CookieConsent store={createMemoryStore()} clock={clock} />
-      <CookieSettingsFooter />
+      <LegalFooter />
     </>,
   );
   await screen.findByTestId('cookie-banner');
@@ -62,6 +65,7 @@ describe('V09 cookie consent accessibility', () => {
       'cookie-accept',
       'cookie-decline',
       'cookie-open-settings',
+      'cookie-notice-link',
     ]);
     for (const stop of stops) {
       expect(stop.getAttribute('tabindex') === '-1').toBe(false);
@@ -85,11 +89,11 @@ describe('V09 cookie consent accessibility', () => {
     expect(screen.getByTestId('cookie-settings').getAttribute('role')).toBe('region');
   });
 
-  it('the footer link is a named link in a contentinfo landmark', async () => {
+  it('the footer link sits in the legal footer navigation as a named link', async () => {
     await mount();
-    const footer = screen.getByTestId('cookie-footer');
-    expect(footer.getAttribute('role')).toBe('contentinfo');
+    const footer = screen.getByTestId('legal-footer');
     const link = screen.getByTestId('cookie-footer-link');
+    expect(footer.contains(link)).toBe(true);
     expect(link.getAttribute('role')).toBe('link');
     expect(link.id).toBe('cookie-settings-link');
   });

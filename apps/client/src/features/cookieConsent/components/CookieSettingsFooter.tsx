@@ -1,7 +1,6 @@
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 import { LinkButton } from '../../../components/ui';
-import { useColors, useI18n } from '../../../providers';
-import { space, stroke } from '../../../theme/tokens';
+import { useI18n } from '../../../providers';
 import { useConsentActive } from '../hooks/useCookieConsent';
 import { openCookieSettings } from '../model/consentStore';
 
@@ -14,32 +13,18 @@ export function focusCookieSettingsLink(): void {
 }
 
 /**
- * The web footer link "Cookie settings": reopens the settings panel so a choice can be changed or withdrawn as easily
- * as it was given. Only with flag `cookies.consent_banner` on, in a browser. V08 puts its own footer on the page; this
- * link then moves into it.
+ * The link "Cookie settings" in the web legal footer (`LegalFooter`): reopens the settings panel so a choice can be
+ * changed or withdrawn as easily as it was given. Only with flag `cookies.consent_banner` on, in a browser.
  */
-export function CookieSettingsFooter() {
-  const colors = useColors();
+export function CookieSettingsLink() {
   const { t } = useI18n();
   if (!useConsentActive()) return null;
   return (
-    <View
-      testID="cookie-footer"
-      role="contentinfo"
-      style={{
-        borderTopWidth: stroke.hairline,
-        borderTopColor: colors.border,
-        paddingHorizontal: space.lg,
-        alignItems: 'flex-start',
-      }}
-    >
-      <LinkButton
-        testID="cookie-footer-link"
-        nativeID={COOKIE_LINK_ID}
-        label={t('cookies.footer')}
-        onPress={openCookieSettings}
-        align="flex-start"
-      />
-    </View>
+    <LinkButton
+      testID="cookie-footer-link"
+      nativeID={COOKIE_LINK_ID}
+      label={t('cookies.footer')}
+      onPress={openCookieSettings}
+    />
   );
 }

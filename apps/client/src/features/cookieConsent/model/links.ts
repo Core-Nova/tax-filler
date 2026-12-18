@@ -1,2 +1,2 @@
-/** Where "Cookie notice" points: the legal page of the cookie notice (V08). */
-export const COOKIE_NOTICE_HREF: '/legal/cookies' | null = '/legal/cookies';
+/** Where "Cookie notice" points: the cookies page of the legal pages (V08). */
+export const COOKIE_NOTICE_HREF = '/legal/cookies';

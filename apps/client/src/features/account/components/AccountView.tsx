@@ -146,11 +146,11 @@ export function AccountView({
         <ConsentsSection {...consents} />
         <ExportSection {...data} />
         <ThemeSection />
-        <CookieSettingsSection />
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />
         <LegalSection />
+        <CookieSettingsSection />
         {tier ? <TierSection {...tier} /> : null}
         {onWorkspace ? (
           <SecondaryButton

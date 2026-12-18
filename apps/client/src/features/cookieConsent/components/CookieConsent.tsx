@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, View, useWindowDimensions } from 'react-native';
+import { type Href, useRouter } from 'expo-router';
 import { Area } from '../../../components/buttons';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, size, space, stroke } from '../../../theme/tokens';
 import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import { COOKIE_NOTICE_HREF } from '../model/links';
 import { type CookieConsentController, useCookieConsent } from '../hooks/useCookieConsent';
 import {
   CONSENT_PURPOSES,
@@ -45,6 +47,7 @@ function ChoiceButtons({ onAccept, onDecline }: { onAccept: () => void; onDeclin
 function Banner({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
   const { t } = useI18n();
   const colors = useColors();
+  const router = useRouter();
   return (
     <View
       testID="cookie-banner"
@@ -63,6 +66,12 @@ function Banner({ onAccept, onDecline }: { onAccept: () => void; onDecline: () =
         testID="cookie-open-settings"
         label={t('cookies.settings')}
         onPress={openCookieSettings}
+        align="flex-start"
+      />
+      <LinkButton
+        testID="cookie-notice-link"
+        label={t('cookies.notice')}
+        onPress={() => router.push(COOKIE_NOTICE_HREF as Href)}
         align="flex-start"
       />
     </View>

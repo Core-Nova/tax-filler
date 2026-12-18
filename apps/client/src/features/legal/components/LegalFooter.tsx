@@ -2,6 +2,7 @@ import { type Href, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
+import { CookieSettingsLink } from '../../cookieConsent';
 import { space } from '../../../theme/tokens';
 import { LEGAL_DOCUMENTS, type LegalDocumentKey, legalPath } from '../model/documents';
 
@@ -44,6 +45,7 @@ export function LegalFooter() {
           </Text>
         </Tap>
       ))}
+      <CookieSettingsLink />
     </View>
   );
 }

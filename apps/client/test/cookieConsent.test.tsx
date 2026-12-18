@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { Appearance, Platform } from 'react-native';
 import { AccountView } from '../src/features/account/components/AccountView';
 import { CookieConsent } from '../src/features/cookieConsent/components/CookieConsent';
-import { CookieSettingsFooter } from '../src/features/cookieConsent/components/CookieSettingsFooter';
+import { LegalFooter } from '../src/features/legal/components/LegalFooter';
 import { CookieSettingsSection } from '../src/features/cookieConsent/components/CookieSettingsSection';
 import {
   CONSENT_POLICY_VERSION,
@@ -22,6 +22,9 @@ import { setFlagOverride } from '../src/features/flags/useFlag';
 import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
 import { messages } from '../src/i18n/messages';
 import { renderDom } from './dom';
+
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
+vi.mock('expo-router', () => ({ useRouter: () => router }));
 
 const NOW = new Date('2026-12-18T10:00:00.000Z');
 const clock = () => NOW;
@@ -59,7 +62,7 @@ async function mount(initial?: string, ui?: (s: ReturnType<typeof spyStore>) => 
     ) : (
       <>
         <CookieConsent store={s.store} clock={clock} />
-        <CookieSettingsFooter />
+        <LegalFooter />
       </>
     ),
   );
@@ -85,7 +88,7 @@ describe('flag off', () => {
     const s = await mount(record());
     await act(async () => undefined);
     expect(screen.queryByTestId('cookie-consent')).toBeNull();
-    expect(screen.queryByTestId('cookie-footer')).toBeNull();
+    expect(screen.queryByTestId('cookie-footer-link')).toBeNull();
     expect(screen.queryByTestId('cookie-section')).toBeNull();
     expect(s.calls).toEqual([]);
     expect(isAllowed('analytics')).toBe(false);
@@ -115,6 +118,13 @@ describe('first visit', () => {
         'false',
       );
     }
+  });
+
+  it('links to the cookie notice page', async () => {
+    await mount();
+    await screen.findByTestId('cookie-banner');
+    await click('cookie-notice-link');
+    expect(router.push).toHaveBeenCalledWith('/legal/cookies');
   });
 
   it('Accept stores the record with the clock time and hides the banner', async () => {
@@ -214,13 +224,13 @@ describe('phones', () => {
     const s = await mount(undefined, (x) => (
       <>
         <CookieConsent store={x.store} clock={clock} />
-        <CookieSettingsFooter />
+        <LegalFooter />
         <CookieSettingsSection />
       </>
     ));
     await act(async () => undefined);
     expect(screen.queryByTestId('cookie-consent')).toBeNull();
-    expect(screen.queryByTestId('cookie-footer')).toBeNull();
+    expect(screen.queryByTestId('cookie-footer-link')).toBeNull();
     expect(screen.queryByTestId('cookie-section')).toBeNull();
     expect(s.calls).toEqual([]);
     expect(applicablePurposes(false)).toEqual([]);
