@@ -97,6 +97,14 @@ flags:
     client: true
     removeBy: '2027-06-30'
 
+  legal.consent_banner:
+    description: Cookie consent banner on the web with equal Accept and Decline, settings per purpose, a stored decision and a footer link to change it (V09); off, nothing is shown or stored and no non-essential cookie or third-party request exists
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
   accountant.network:
     description: Accountant network, find an accountant and invite one to a return
     owner: accountant

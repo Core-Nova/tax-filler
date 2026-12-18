@@ -12,6 +12,7 @@ import {
   EmailConfirmBanner,
 } from './EmailChangeSection';
 import type { EmailConfirmState } from '../hooks/useEmailChange';
+import { CookieSettingsSection } from '../../cookieConsent';
 import { ThemeSection } from '../../settings/components/ThemeSection';
 import {
   EmailPreferencesSection,
@@ -144,6 +145,7 @@ export function AccountView({
         <ConsentsSection {...consents} />
         <ExportSection {...data} />
         <ThemeSection />
+        <CookieSettingsSection />
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />

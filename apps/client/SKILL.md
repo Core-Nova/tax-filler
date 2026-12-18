@@ -1143,3 +1143,15 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
 The decision is the record `{version, decidedAt, purposes}` in the browser's `localStorage` (key `tf_cookie_consent`, `api/consentStorage.ts`; the web keystore adapter keeps nothing between visits, so it cannot hold it). It has no identifier and nothing is sent to a server (no BFF endpoint: the cookie notice asks for no server-side proof). `decidedAt` comes from an injected `Clock` (`systemClock` by default). Raising `CONSENT_POLICY_VERSION` makes every older record count as no decision, and the banner asks again. The footer link (`CookieSettingsFooter`, web, flag on) and the Account row (`CookieSettingsSection`) reopen the settings, which start from the stored choice; saving withdraws or grants.
 
 **Non-essential code must ask first:** `import { isAllowed } from '../cookieConsent'` and call `isAllowed('analytics')` (synchronous, also outside React) before it stores anything in the browser, sets a cookie, or calls a third party. It is false with no stored decision, after a version change, after "Откажи", and before the stored record has been read. Never read `localStorage` or the record directly. A new purpose goes in `CONSENT_PURPOSES` with its two texts in `i18n/cookieConsentMessages.ts` and, if it sets a cookie, an entry in `docs/legal/cookies.yaml` and a policy-version bump. `COOKIE_NOTICE_HREF` (`model/links.ts`) is where the "Cookie notice" link will point once V08's legal pages exist (TODO(V08)); the banner shows no link until then. Tests: `test/cookieConsent.test.tsx`, `test/a11yCookieConsent.test.tsx`.
+
+## Cookie consent (V09)
+
+Flag `legal.consent_banner` (off by default, web only). With it on, `features/cookieConsent` shows a banner in the page
+flow with "Приеми" and "Откажи" as two buttons of the same kind and a quieter "Настройки" link; the decision is a
+versioned record `{version, decidedAt, purposes}` in `localStorage` under `tf_cookie_consent` (no identifier, no server
+call). A footer link and a row on the Account screen reopen the settings. On a phone nothing is shown: no purpose applies.
+
+Rule: any non-essential code (analytics, third-party requests) must ask `isAllowed(purpose)` from
+`features/cookieConsent` first. It answers false without a stored decision, after "Откажи", and when
+`CONSENT_POLICY_VERSION` has changed; a new purpose goes in `CONSENT_PURPOSES`, gets a `docs/legal/cookies.yaml` entry
+and bumps the version. `COOKIE_NOTICE_HREF` stays null until the legal pages exist (V08).

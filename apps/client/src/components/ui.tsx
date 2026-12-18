@@ -265,6 +265,7 @@ export function LinkButton({
   label,
   onPress,
   testID,
+  nativeID,
   accessibilityLabel,
   color,
   align = 'center',
@@ -272,6 +273,8 @@ export function LinkButton({
   label: string;
   onPress: () => void;
   testID?: string;
+  /** The element id on the web (a place to send focus back to). */
+  nativeID?: string;
   /** When the visible text carries decoration (a chevron) the spoken name stays plain. */
   accessibilityLabel?: string;
   color?: string;
@@ -281,6 +284,7 @@ export function LinkButton({
   return (
     <Tap
       testID={testID}
+      nativeID={nativeID}
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}

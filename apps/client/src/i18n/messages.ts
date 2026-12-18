@@ -51,6 +51,7 @@ import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
 import { captureMessages } from './captureMessages';
 import { uploadQueueMessages } from './uploadQueueMessages';
 import { themeMessages } from './themeMessages';
+import { cookieConsentMessages } from './cookieConsentMessages';
 import { shortcutMessages } from './shortcutMessages';
 import { workspaceMessages } from './workspaceMessages';
 
@@ -329,6 +330,7 @@ export const messages = {
     ...updateMessages.bg,
     ...errorMessages.bg,
     ...themeMessages.bg,
+    ...cookieConsentMessages.bg,
     ...shortcutMessages.bg,
   },
   en: {
@@ -604,6 +606,7 @@ export const messages = {
     ...updateMessages.en,
     ...errorMessages.en,
     ...themeMessages.en,
+    ...cookieConsentMessages.en,
     ...shortcutMessages.en,
   },
 } as const;

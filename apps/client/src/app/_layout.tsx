@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConsentGate } from '../features/account/components/ConsentGate';
+import { CookieConsent, CookieSettingsFooter } from '../features/cookieConsent';
 import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
@@ -57,6 +58,8 @@ export default function RootLayout() {
             <View style={{ flex: 1 }}>
               <ThemedStack />
             </View>
+            <CookieConsent />
+            <CookieSettingsFooter />
           </View>
           <UpdateGate />
           <ConsentGate />

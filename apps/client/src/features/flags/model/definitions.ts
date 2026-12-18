@@ -78,6 +78,13 @@ export const FLAG_DEFINITIONS = {
     description: 'Cookie consent banner in the web app',
     removeBy: '2027-06-30',
   },
+  'legal.consent_banner': {
+    default: false,
+    owner: 'client',
+    description:
+      'Cookie consent banner on the web with equal Accept and Decline, settings per purpose, a stored decision and a footer link to change it (V09); off, nothing is shown or stored and no non-essential cookie or third-party request exists',
+    removeBy: '2027-06-30',
+  },
   'account.consent_gate': {
     default: false,
     owner: 'identity',
