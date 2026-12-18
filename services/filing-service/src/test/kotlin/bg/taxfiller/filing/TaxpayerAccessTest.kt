@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.messaging.RevokedGrantCache
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens

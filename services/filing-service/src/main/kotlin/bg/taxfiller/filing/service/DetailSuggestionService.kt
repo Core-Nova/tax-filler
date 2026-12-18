@@ -1,8 +1,8 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.Item
-import bg.taxfiller.filing.ItemRepository
+import bg.taxfiller.filing.model.Item
 import bg.taxfiller.filing.model.TaxpayerDetails
+import bg.taxfiller.filing.repository.ItemRepository
 import org.springframework.stereotype.Service
 import java.util.UUID
 

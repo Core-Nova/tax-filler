@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.model
 
-import bg.taxfiller.filing.TaxCase
 import com.fasterxml.jackson.databind.JsonNode
 import java.time.Instant
 

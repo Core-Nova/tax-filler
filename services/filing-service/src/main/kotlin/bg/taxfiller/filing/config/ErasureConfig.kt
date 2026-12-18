@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.config
 
-import bg.taxfiller.filing.FilingProperties
 import bg.taxfiller.filing.event.ErasureEventRecorder
 import bg.taxfiller.filing.event.OutboxErasureEventRecorder
 import bg.taxfiller.filing.event.UserDeletedConsumer

@@ -50,7 +50,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: { matchLabels: { app: filing-service } } # filing-reminder-deadlines, filing-correction-windows, filing-jurisdictions
+        - podSelector: { matchLabels: { app: filing-service } } # filing-reminder-deadlines, filing-correction-windows, filing-jurisdictions, filing-engine
         - podSelector: { matchLabels: { app: work-service } } # work-deadlines
         - podSelector: { matchLabels: { app: bff } } # bff-tax-engine
       ports:

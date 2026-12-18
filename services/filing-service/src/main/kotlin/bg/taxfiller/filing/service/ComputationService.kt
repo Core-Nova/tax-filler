@@ -1,14 +1,14 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.EngineClient
-import bg.taxfiller.filing.EngineUnavailableException
-import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.client.EngineClient
+import bg.taxfiller.filing.client.EngineUnavailableException
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.StoredComputation
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.filing.repository.PackStamp
 import bg.taxfiller.security.Principal

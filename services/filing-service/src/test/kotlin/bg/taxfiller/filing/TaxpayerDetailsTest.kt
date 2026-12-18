@@ -1,5 +1,9 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.DocumentValues
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
+import bg.taxfiller.filing.repository.ItemRepository
 import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
@@ -302,14 +306,16 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         val document = UUID.randomUUID()
         items.replaceForDocument(
             case.id,
-            document,
-            "sb_45_1",
-            document.toString(),
-            mapOf(
-                "employee_name" to "${person.firstName} ${person.middleName} ${person.familyName}",
-                "employee_egn" to person.egn,
-                "payout_iban" to person.iban,
-                "taxable_income" to "100.00",
+            DocumentValues(
+                document,
+                "sb_45_1",
+                document.toString(),
+                mapOf(
+                    "employee_name" to "${person.firstName} ${person.middleName} ${person.familyName}",
+                    "employee_egn" to person.egn,
+                    "payout_iban" to person.iban,
+                    "taxable_income" to "100.00",
+                ),
             ),
             UUID.fromString(owner),
         )
@@ -380,10 +386,15 @@ class DetailsSuggestionMaskingTest : CaseApiTestBase() {
         val document = UUID.randomUUID()
         items.replaceForDocument(
             case.id,
-            document,
-            "sb_45_1",
-            document.toString(),
-            mapOf("employee_egn" to person.egn, "payout_iban" to person.iban),
+            DocumentValues(
+                document,
+                "sb_45_1",
+                document.toString(),
+                mapOf(
+                    "employee_egn" to person.egn,
+                    "payout_iban" to person.iban,
+                ),
+            ),
             UUID.fromString(owner),
         )
         return case

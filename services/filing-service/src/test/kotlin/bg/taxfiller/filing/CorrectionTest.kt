@@ -6,6 +6,7 @@ import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CorrectionPhase
 import bg.taxfiller.filing.model.CorrectionWindow
 import bg.taxfiller.filing.model.EngineJurisdiction
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.security.Scopes
 import com.sun.net.httpserver.HttpServer
 import io.kotest.matchers.collections.shouldContainExactly

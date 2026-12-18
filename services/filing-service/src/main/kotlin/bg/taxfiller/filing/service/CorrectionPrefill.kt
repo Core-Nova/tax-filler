@@ -1,11 +1,12 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.ItemRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
+import bg.taxfiller.filing.model.DocumentValues
 import bg.taxfiller.filing.model.HistoryChange
 import bg.taxfiller.filing.model.HistoryKind
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
+import bg.taxfiller.filing.repository.ItemRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.web.ConflictException
 import org.springframework.stereotype.Component
@@ -65,7 +66,7 @@ class CorrectionPrefill(
         items.forCase(from).groupBy { it.documentId }.forEach { (documentId, fields) ->
             val first = fields.first()
             val values = fields.mapNotNull { f -> f.value?.let { f.key to it } }.toMap()
-            items.replaceForDocument(to, documentId, first.docType, first.source, values, actor)
+            items.replaceForDocument(to, DocumentValues(documentId, first.docType, first.source, values), actor)
         }
     }
 

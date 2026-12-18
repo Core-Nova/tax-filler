@@ -49,7 +49,7 @@ data class LinkDecision(
 
 /** What the link page shows (AC07): the bound case, the stored result of its version (null: none stored) and the preparation. */
 data class LinkCaseView(
-    val case: bg.taxfiller.filing.TaxCase,
+    val case: TaxCase,
     val computation: StoredComputation?,
     val preparationId: UUID?,
 )

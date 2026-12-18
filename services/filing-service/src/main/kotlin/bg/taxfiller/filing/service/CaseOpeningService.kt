@@ -1,12 +1,12 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.EngineUnavailableException
-import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.client.EngineUnavailableException
 import bg.taxfiller.filing.model.JurisdictionList
 import bg.taxfiller.filing.model.JurisdictionSource
 import bg.taxfiller.filing.model.NewCase
 import bg.taxfiller.filing.model.RegisteredJurisdiction
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ProblemException

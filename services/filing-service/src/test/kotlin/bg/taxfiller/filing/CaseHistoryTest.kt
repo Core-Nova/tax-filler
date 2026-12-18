@@ -191,7 +191,7 @@ class CaseHistoryTest : StatusTestBase() {
         // the event is written, then the surrounding transaction fails: the event goes with it
         runCatching {
             TransactionTemplate(transactions).execute {
-                cases.saveAnswer(case.id, "Q3", "x", UUID.fromString(owner), null, null)
+                cases.saveAnswer(case.id, "Q3", "x", UUID.fromString(owner), null)
                 count(case.id) shouldBe before + 1
                 error("fail after the history entry was written")
             }
@@ -204,15 +204,15 @@ class CaseHistoryTest : StatusTestBase() {
         val first = newCase(user())
         val second = newCase(user())
         val actor = UUID.randomUUID()
-        cases.saveAnswer(first.id, "Q1", "a", actor, null, null)
-        cases.saveAnswer(second.id, "Q1", "a", actor, null, null)
+        cases.saveAnswer(first.id, "Q1", "a", actor, null)
+        cases.saveAnswer(second.id, "Q1", "a", actor, null)
         runCatching {
             TransactionTemplate(transactions).execute {
-                cases.saveAnswer(first.id, "Q3", "x", actor, null, null)
+                cases.saveAnswer(first.id, "Q3", "x", actor, null)
                 error("roll back")
             }
         }
-        cases.saveAnswer(first.id, "Q3", "y", actor, null, null)
+        cases.saveAnswer(first.id, "Q3", "y", actor, null)
 
         seqs(first.id) shouldContainExactly listOf(1, 2)
         seqs(second.id) shouldContainExactly listOf(1)

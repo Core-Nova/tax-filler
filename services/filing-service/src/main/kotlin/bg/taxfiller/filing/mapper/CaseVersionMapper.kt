@@ -1,7 +1,7 @@
 package bg.taxfiller.filing.mapper
 
-import bg.taxfiller.filing.CaseResponse
 import bg.taxfiller.filing.dto.AnswerDiffDto
+import bg.taxfiller.filing.dto.CaseResponse
 import bg.taxfiller.filing.dto.CaseTimelineDto
 import bg.taxfiller.filing.dto.FormRowDiffDto
 import bg.taxfiller.filing.dto.RestoreResponseDto

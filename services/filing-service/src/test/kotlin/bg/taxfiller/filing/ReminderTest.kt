@@ -2,8 +2,10 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.client.EmailRequester
 import bg.taxfiller.filing.config.ReminderProperties
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.repository.ReminderRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
+import bg.taxfiller.filing.service.ProposalIntake
 import bg.taxfiller.filing.service.ReminderService
 import bg.taxfiller.messaging.EmailRequested
 import io.kotest.matchers.collections.shouldHaveSize

@@ -1,7 +1,5 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.CaseStatus
@@ -10,6 +8,8 @@ import bg.taxfiller.filing.model.LinkCaseView
 import bg.taxfiller.filing.model.LinkClaims
 import bg.taxfiller.filing.model.LinkDecision
 import bg.taxfiller.filing.model.LinkDecisionKind
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.filing.repository.LinkDecisionRepository
 import bg.taxfiller.security.authz.AuditOutcome

@@ -1,7 +1,6 @@
 package bg.taxfiller.filing.config
 
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
-import bg.taxfiller.filing.FilingProperties
 import bg.taxfiller.filing.client.TaxEngineCorrectionWindows
 import bg.taxfiller.filing.model.CorrectionWindowSource
 import org.springframework.beans.factory.annotation.Value

@@ -1,6 +1,6 @@
 package bg.taxfiller.filing.controller
 
-import bg.taxfiller.filing.CaseResponse
+import bg.taxfiller.filing.dto.CaseResponse
 import bg.taxfiller.filing.dto.DocumentValuesResponse
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.service.DocumentEntryService

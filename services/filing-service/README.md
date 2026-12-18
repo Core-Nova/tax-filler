@@ -49,5 +49,6 @@ reminders.
 
 ## Quality gates
 
-detekt baseline `detekt-baseline.xml` (12 entries at 2026-11-16); ArchUnit freeze store in
-`src/test/resources/archunit_store`.
+detekt baseline `detekt-baseline.xml` (5 entries, test sources only, at 2026-12-18); ArchUnit freeze store in
+`src/test/resources/archunit_store` (empty) and the module's own rules in `ArchitectureTest`. Package layout: SKILL.md,
+"Layout".

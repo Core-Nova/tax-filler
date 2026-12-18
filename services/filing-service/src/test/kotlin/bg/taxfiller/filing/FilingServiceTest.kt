@@ -1,11 +1,16 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.client.EngineClient
+import bg.taxfiller.filing.client.EngineUnavailableException
+import bg.taxfiller.filing.event.CaseUsageEvents
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineJurisdiction
+import bg.taxfiller.filing.model.FieldCounts
 import bg.taxfiller.filing.model.JurisdictionList
 import bg.taxfiller.filing.model.JurisdictionSource
 import bg.taxfiller.filing.model.NewCase
 import bg.taxfiller.filing.model.RegisteredJurisdiction
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier

@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.model
 
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.security.authz.Resource
 
 /** A case as the shared decision function reads it, and the resource types `@Requires` names for cases. */

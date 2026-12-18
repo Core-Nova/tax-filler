@@ -1,5 +1,8 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
+import bg.taxfiller.filing.service.ProposalIntake
 import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.messaging.Bus
 import bg.taxfiller.messaging.FutureEvents
@@ -166,7 +169,7 @@ class DocumentsTest : DocumentsTestBase() {
     fun `required documents come from the engine with the case answers and the callers token`() {
         val owner = user()
         val case = newCase(owner)
-        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null, null)
+        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null)
         val auth = bearer(owner)
         mvc.get("/v1/cases/${case.id}/documents/required") { header("Authorization", auth) }.andExpect {
             status { isOk() }
@@ -656,7 +659,7 @@ class DocumentsTest : DocumentsTestBase() {
         val owner = user()
         val case = newCase(owner)
         val auth = bearer(owner)
-        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null, null)
+        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null)
         val named = UUID.randomUUID()
         val unnamed = UUID.randomUUID()
         manual(

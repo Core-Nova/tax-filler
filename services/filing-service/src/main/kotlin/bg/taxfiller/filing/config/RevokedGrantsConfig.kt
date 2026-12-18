@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.config
 
-import bg.taxfiller.filing.FilingProperties
 import bg.taxfiller.filing.event.RevokedGrantFollower
 import bg.taxfiller.messaging.RevokedGrantCache
 import bg.taxfiller.messaging.RevokedGrantFeed

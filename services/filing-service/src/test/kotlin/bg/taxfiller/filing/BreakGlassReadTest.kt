@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
@@ -81,8 +82,8 @@ class BreakGlassReadTest : CaseApiTestBase() {
     private fun caseWithStaleAnswer(owner: String): TaxCase {
         val case = newCase(owner)
         val actor = UUID.fromString(owner)
-        cases.saveAnswer(case.id, "Q1", "b", actor, null, null)
-        cases.saveAnswer(case.id, "Q2", "x", actor, null, null)
+        cases.saveAnswer(case.id, "Q1", "b", actor, null)
+        cases.saveAnswer(case.id, "Q2", "x", actor, null)
         return cases.find(case.id)!!
     }
 

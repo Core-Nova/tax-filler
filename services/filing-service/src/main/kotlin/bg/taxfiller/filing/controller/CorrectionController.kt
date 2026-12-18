@@ -1,6 +1,6 @@
 package bg.taxfiller.filing.controller
 
-import bg.taxfiller.filing.CaseResponse
+import bg.taxfiller.filing.dto.CaseResponse
 import bg.taxfiller.filing.dto.CorrectionStateDto
 import bg.taxfiller.filing.mapper.CorrectionMapper
 import bg.taxfiller.filing.model.CaseResources

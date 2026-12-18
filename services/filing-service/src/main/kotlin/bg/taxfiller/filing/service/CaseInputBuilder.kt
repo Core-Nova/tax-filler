@@ -1,11 +1,11 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.Item
-import bg.taxfiller.filing.ItemRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineItem
+import bg.taxfiller.filing.model.Item
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
+import bg.taxfiller.filing.repository.ItemRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import org.springframework.stereotype.Component
 

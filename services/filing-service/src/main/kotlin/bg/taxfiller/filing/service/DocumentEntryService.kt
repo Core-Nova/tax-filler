@@ -1,16 +1,16 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.EngineClient
-import bg.taxfiller.filing.ItemRepository
-import bg.taxfiller.filing.ProposalRepository
-import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.client.EngineClient
 import bg.taxfiller.filing.dto.DocumentValuesResponse
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.event.CaseHistoryRecorder
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.HistoryChange
 import bg.taxfiller.filing.model.HistoryKind
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
+import bg.taxfiller.filing.repository.ItemRepository
+import bg.taxfiller.filing.repository.ProposalRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException

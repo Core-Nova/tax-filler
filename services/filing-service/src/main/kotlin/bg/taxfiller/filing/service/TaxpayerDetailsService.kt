@@ -1,7 +1,5 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.ChildDetails
@@ -12,7 +10,9 @@ import bg.taxfiller.filing.model.DetailsView
 import bg.taxfiller.filing.model.HistoryChange
 import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.model.Masking
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.TaxpayerDetails
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission

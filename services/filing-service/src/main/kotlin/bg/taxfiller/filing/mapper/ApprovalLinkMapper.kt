@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.mapper
 
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.dto.LinkCaseResponse
 import bg.taxfiller.filing.dto.LinkDecisionRequest
 import bg.taxfiller.filing.dto.LinkDecisionResponse
@@ -8,6 +7,7 @@ import bg.taxfiller.filing.dto.LinkResultDto
 import bg.taxfiller.filing.model.LinkCaseView
 import bg.taxfiller.filing.model.LinkDecision
 import bg.taxfiller.filing.model.LinkDecisionKind
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.web.ProblemException
 import com.fasterxml.jackson.databind.JsonNode
 import org.springframework.http.HttpStatus

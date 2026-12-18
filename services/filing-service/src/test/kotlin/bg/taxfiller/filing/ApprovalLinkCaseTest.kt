@@ -3,6 +3,7 @@ package bg.taxfiller.filing
 import bg.taxfiller.filing.model.LinkClaims
 import bg.taxfiller.filing.model.LinkDecision
 import bg.taxfiller.filing.model.LinkDecisionKind
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.service.ApprovalLinkCaseService
 import com.nimbusds.jwt.JWTClaimsSet
 import io.kotest.matchers.shouldBe

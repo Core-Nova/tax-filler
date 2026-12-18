@@ -36,7 +36,7 @@ data class JurisdictionList(
 }
 
 /**
- * Reads tax-engine's registry with the caller's token. Throws [bg.taxfiller.filing.EngineUnavailableException] when
+ * Reads tax-engine's registry with the caller's token. Throws [bg.taxfiller.filing.client.EngineUnavailableException] when
  * the engine cannot answer: there is no built-in fallback list (a stale or invented year would open cases the registry
  * never allowed).
  */

@@ -2,6 +2,7 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.client.CachedJurisdictions
+import bg.taxfiller.filing.client.EngineUnavailableException
 import bg.taxfiller.filing.client.TaxEngineJurisdictions
 import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.JurisdictionList

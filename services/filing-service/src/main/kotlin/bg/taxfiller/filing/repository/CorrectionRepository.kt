@@ -1,6 +1,6 @@
 package bg.taxfiller.filing.repository
 
-import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.model.TaxCase
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository

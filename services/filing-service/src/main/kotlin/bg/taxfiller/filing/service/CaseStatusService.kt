@@ -1,11 +1,11 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.filing.model.StatusChange
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission

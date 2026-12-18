@@ -17,6 +17,28 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 - [computation/README.md](../../contracts/computation/README.md): the computation it snapshots
 - [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it consumes and publishes
 
+## Layout (W08)
+
+Package `bg.taxfiller.filing`, one layer per sub-package (code guideline 1); the root holds only `FilingApplication`.
+
+| Package | Holds |
+| --- | --- |
+| `controller/` | HTTP in and out only: `CaseController` (cases, interview, answers), `DocumentController` (required list, documents, proposals, confirm, typed values) and the other endpoints; each calls one service method |
+| `service/` | Business rules and transactions: `InterviewService`, `CaseDocumentsService`, `DocumentConfirmationService`, `ProposalIntake` (document events to proposals), `FieldValues` and `FieldCorrections` (pure checks), and the rest |
+| `repository/` | SQL, one aggregate each: `CaseRepository` (`tax_case`, `answer`; rows read by `TaxCaseRows`), `ProposalRepository`, `ItemRepository`, … |
+| `entity/` | Row shapes that do not leave the repository/service boundary |
+| `dto/` | Wire shapes of `contracts/openapi/filing.yaml`: `CaseDtos` (`CaseResponse`, `InterviewResponse`, …), `DocumentDtos`, … |
+| `model/` | Domain types: `TaxCase`, `ApprovalMark`, `UsageMarker`, `Proposal`, `Item`, `DocumentValues`, `WriteContext`, … |
+| `mapper/` | Pure model to DTO functions: `InterviewMapper`, `DocumentMapper`, … |
+| `client/` | Other services behind interfaces: `EngineClient` (`HttpEngineClient`), the jurisdiction, deadline and billing clients |
+| `event/` | JetStream consumers and publishers that call a service: `DocumentEventConsumer`, `CaseUsageEvents` (`NatsCaseUsageEvents`), the outbox relay, … |
+| `config/` | Wiring and properties: `FilingProperties`, `EngineClientConfig`, `UsageEventsConfig`, … |
+| `crypto/`, `migration/` | Field encryption and the start-up data migration |
+
+`ArchitectureTest` enforces it: the shared layer rules (frozen store, empty) plus the module's own rules (root package,
+repository never sees a service, controller or DTO; controllers never reach clients, repositories or entities; mappers and
+models depend on no service, repository or client).
+
 ## Responsibilities
 
 - Own the **tax case**: one taxpayer, one tax year, one form family.
@@ -432,7 +454,7 @@ link and the e-mailed code. Flag `accountant.client_approval_link`, targeted on 
 - Answers are keyed by stable question keys defined in the rule pack; never by
   screen position.
 - Opening a past year's case uses that year's rule pack and currency, always.
-- Stop screen (J20, migration V9): when an interview step ends in a rule pack outcome, `CaseController.step` saves `{key, reason, questionKey, packVersion}` on `tax_case` (`outcome_*` columns, keys only, no version bump) and returns it as `Case.outcome` in every case response; it is cleared when an answer change leaves a question unanswered, and a `?at=` revisit leaves it as it is.
+- Stop screen (J20, migration V9): when an interview step ends in a rule pack outcome, `InterviewService.step` saves `{key, reason, questionKey, packVersion}` on `tax_case` (`outcome_*` columns, keys only, no version bump) and returns it as `Case.outcome` in every case response; it is cleared when an answer change leaves a question unanswered, and a `?at=` revisit leaves it as it is.
 - Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump); the pin `pack_version` is not moved (CY09, see "Jurisdiction of a case"). Answers are never dropped for a version change. **Obsolete answers (PV17, V14):** an answer the engine lists in `obsolete` (an earlier answer made its question not apply) is no longer deleted: `answer.obsolete_at` is set, `CaseRepository.answers` leaves it out (so interview, documents, computation, export never see it) and `obsoleteAnswerKeys` lists it. Answering the question again replaces the value and clears the mark; a kept answer is never revived by itself. Answers to keys the pack no longer declares stay stored and are ignored, as before.
 - Deleting a user erases identity and answers but keeps a minimal filing record
   where the law requires retention (see `skills/design/design-considerations`).

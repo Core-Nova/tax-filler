@@ -3,7 +3,6 @@ package bg.taxfiller.filing.client
 import bg.taxfiller.contracts.taxengine.Jurisdiction
 import bg.taxfiller.contracts.taxengine.JurisdictionsDefault
 import bg.taxfiller.contracts.taxengine.ListJurisdictionsApi
-import bg.taxfiller.filing.EngineUnavailableException
 import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.JurisdictionList
 import bg.taxfiller.filing.model.JurisdictionSource

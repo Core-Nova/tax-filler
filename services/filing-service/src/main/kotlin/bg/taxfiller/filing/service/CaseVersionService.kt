@@ -1,7 +1,5 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.entity.CaseHistoryRow
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.ActorRole
@@ -11,9 +9,11 @@ import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.HistoryChange
 import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.model.RestoreOutcome
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.TimelineEntry
 import bg.taxfiller.filing.model.VersionComparison
 import bg.taxfiller.filing.repository.CaseHistoryRepository
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission

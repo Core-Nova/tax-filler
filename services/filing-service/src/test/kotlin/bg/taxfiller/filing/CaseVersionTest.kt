@@ -281,7 +281,7 @@ class CaseVersionTest : StatusTestBase() {
     @Test
     fun `entries written outside a request are recorded as system`() {
         val case = newCase(user())
-        cases.saveAnswer(case.id, "Q1", "a", UUID.randomUUID(), null, null)
+        cases.saveAnswer(case.id, "Q1", "a", UUID.randomUUID(), null)
         jdbc
             .sql("select actor_role from case_history where case_id = ? and kind = ?")
             .params(case.id, HistoryKind.ANSWER_SET.wire)

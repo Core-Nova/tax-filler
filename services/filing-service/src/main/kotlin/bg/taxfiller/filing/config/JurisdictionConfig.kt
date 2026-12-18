@@ -1,7 +1,6 @@
 package bg.taxfiller.filing.config
 
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
-import bg.taxfiller.filing.FilingProperties
 import bg.taxfiller.filing.client.BundledPacks
 import bg.taxfiller.filing.client.CachedJurisdictions
 import bg.taxfiller.filing.client.RegistryCountryRules

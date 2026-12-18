@@ -1,7 +1,5 @@
 package bg.taxfiller.filing.model
 
-import bg.taxfiller.filing.TaxCase
-
 /** What the taxpayer typed in "Your details", before validation. Blank text and missing values mean "not given". */
 data class DetailsInput(
     val firstName: String?,

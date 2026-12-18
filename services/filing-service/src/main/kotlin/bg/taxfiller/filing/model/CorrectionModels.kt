@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.model
 
-import bg.taxfiller.filing.TaxCase
 import java.time.LocalDate
 import java.util.UUID
 

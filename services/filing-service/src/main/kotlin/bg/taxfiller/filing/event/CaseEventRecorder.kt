@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.event
 
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.model.CaseApprovalStep
 import bg.taxfiller.filing.model.CaseDataAccessed
 import bg.taxfiller.filing.model.CaseDocumentsRequested
@@ -8,6 +7,7 @@ import bg.taxfiller.filing.model.CaseEventSubjects
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseStatusChanged
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.WorkspaceCaseCreated
 import bg.taxfiller.filing.repository.OutboxRepository
 import bg.taxfiller.messaging.CaseEvent

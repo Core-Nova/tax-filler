@@ -1,9 +1,9 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.FeatureFlags
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.Permission

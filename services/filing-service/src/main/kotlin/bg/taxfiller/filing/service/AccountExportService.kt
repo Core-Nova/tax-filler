@@ -1,12 +1,12 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.ItemRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.CaseExport
 import bg.taxfiller.filing.model.DocumentExport
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.ComputationRepository
+import bg.taxfiller.filing.repository.ItemRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
 import org.slf4j.LoggerFactory

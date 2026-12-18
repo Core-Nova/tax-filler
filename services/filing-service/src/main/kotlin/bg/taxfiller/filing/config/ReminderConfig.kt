@@ -70,7 +70,7 @@ data class ReminderProperties(
 @EnableConfigurationProperties(ReminderProperties::class)
 class ReminderConfig {
     @Bean(destroyMethod = "close")
-    fun notifyPublisher(props: bg.taxfiller.filing.FilingProperties): JetStreamCommandPublisher =
+    fun notifyPublisher(props: FilingProperties): JetStreamCommandPublisher =
         JetStreamCommandPublisher(props.natsUrl, "filing-service-notify", NotifyContract.streamSpec)
 
     @Bean
@@ -99,7 +99,7 @@ class ReminderConfig {
 
     @Bean
     fun deadlineSource(
-        filing: bg.taxfiller.filing.FilingProperties,
+        filing: FilingProperties,
         props: ReminderProperties,
         tokens: ServiceTokenSource,
     ): DeadlineSource =

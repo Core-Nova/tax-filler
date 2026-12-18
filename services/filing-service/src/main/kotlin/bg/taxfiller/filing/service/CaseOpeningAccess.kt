@@ -1,11 +1,11 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.FeatureFlags
 import bg.taxfiller.filing.model.RegisteredJurisdiction
 import bg.taxfiller.filing.model.SlotFactsSource
 import bg.taxfiller.filing.model.SlotsUnavailableException
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.AuditOutcome
 import bg.taxfiller.security.authz.Decision

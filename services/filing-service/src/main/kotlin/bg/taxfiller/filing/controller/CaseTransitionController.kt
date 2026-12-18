@@ -1,10 +1,10 @@
 package bg.taxfiller.filing.controller
 
-import bg.taxfiller.filing.CaseResponse
-import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.dto.CaseResponse
 import bg.taxfiller.filing.dto.TransitionRequest
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.StatusChange
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.service.CaseStatusService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires

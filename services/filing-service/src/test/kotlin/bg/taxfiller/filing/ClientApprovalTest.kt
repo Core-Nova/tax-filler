@@ -1,6 +1,7 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.model.CaseStatus
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.messaging.RevokedGrantCache
 import bg.taxfiller.security.Scopes

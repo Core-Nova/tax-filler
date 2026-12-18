@@ -1,7 +1,7 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.EngineClient
-import bg.taxfiller.filing.EngineUnavailableException
+import bg.taxfiller.filing.client.EngineClient
+import bg.taxfiller.filing.client.EngineUnavailableException
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.MissingEntry
 import bg.taxfiller.filing.model.MissingResult

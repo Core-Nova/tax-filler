@@ -2,6 +2,8 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.service.ProposalIntake
 import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import bg.taxfiller.security.Scopes
 import com.fasterxml.jackson.databind.JsonNode

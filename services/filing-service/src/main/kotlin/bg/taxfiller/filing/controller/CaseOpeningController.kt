@@ -1,7 +1,7 @@
 package bg.taxfiller.filing.controller
 
-import bg.taxfiller.filing.CaseResponse
-import bg.taxfiller.filing.CreateCaseRequest
+import bg.taxfiller.filing.dto.CaseResponse
+import bg.taxfiller.filing.dto.CreateCaseRequest
 import bg.taxfiller.filing.service.CaseOpeningService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.DecidedInService

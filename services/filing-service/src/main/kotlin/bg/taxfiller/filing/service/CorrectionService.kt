@@ -1,13 +1,13 @@
 package bg.taxfiller.filing.service
 
-import bg.taxfiller.filing.CaseRepository
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CorrectionBlock
 import bg.taxfiller.filing.model.CorrectionPhase
 import bg.taxfiller.filing.model.CorrectionState
 import bg.taxfiller.filing.model.CorrectionWindowSource
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CaseRepository
 import bg.taxfiller.filing.repository.CorrectionRepository
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission

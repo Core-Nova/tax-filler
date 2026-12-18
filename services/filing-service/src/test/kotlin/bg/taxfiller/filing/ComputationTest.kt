@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.DocumentValues
 import bg.taxfiller.security.Scopes
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -130,21 +131,23 @@ class ComputationTest : CaseApiTestBase() {
         val typed = UUID.randomUUID()
         items.replaceForDocument(
             case.id,
-            scanned,
-            "sb_45_1",
-            scanned.toString(),
-            mapOf(
-                "employer_eik" to "123456789",
-                "taxable_income" to "1000.00",
-                "employee_name" to "Тест Тестов",
-                "employee_egn" to person.egn,
-                "payout_iban" to person.iban,
-                "iban" to person.iban,
-                "flag" to true,
+            DocumentValues(
+                scanned,
+                "sb_45_1",
+                scanned.toString(),
+                mapOf(
+                    "employer_eik" to "123456789",
+                    "taxable_income" to "1000.00",
+                    "employee_name" to "Тест Тестов",
+                    "employee_egn" to person.egn,
+                    "payout_iban" to person.iban,
+                    "iban" to person.iban,
+                    "flag" to true,
+                ),
             ),
             UUID.fromString(owner),
         )
-        items.replaceForDocument(case.id, typed, "other", "typed", mapOf("amount" to "5.00"), UUID.fromString(owner))
+        items.replaceForDocument(case.id, DocumentValues(typed, "other", "typed", mapOf("amount" to "5.00")), UUID.fromString(owner))
 
         getJson("/v1/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } }
 

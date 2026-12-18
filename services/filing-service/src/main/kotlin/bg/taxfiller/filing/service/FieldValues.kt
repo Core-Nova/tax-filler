@@ -1,15 +1,11 @@
-package bg.taxfiller.filing
+package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.model.Identifiers
+import bg.taxfiller.filing.model.InvalidFieldValue
 import bg.taxfiller.jurisdiction.IdentifierKind
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
-
-/** A value the user typed or confirmed is not acceptable; [code] is the stable error code. */
-class InvalidFieldValue(
-    val code: String,
-) : RuntimeException(code)
 
 /**
  * Checks a value by the field type the rule pack declares (text, money, date, year, eik, egn, iban,

@@ -1,6 +1,7 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.event.UserDeletedListener
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FutureEvents
 import io.kotest.matchers.collections.shouldHaveSize

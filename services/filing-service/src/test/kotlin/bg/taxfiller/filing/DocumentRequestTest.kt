@@ -1,6 +1,7 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.model.HistoryKind
+import bg.taxfiller.filing.service.ProposalIntake
 import bg.taxfiller.security.Scopes
 import com.fasterxml.jackson.databind.JsonNode
 import io.kotest.matchers.collections.shouldHaveSize

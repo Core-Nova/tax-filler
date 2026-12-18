@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.client.HttpEngineClient
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineJurisdiction
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -34,7 +35,7 @@ class HttpEngineClientTest {
     @AfterEach
     fun stop() = server.stop(0)
 
-    private fun client() = HttpEngineClient(FilingProperties("http://127.0.0.1:${server.address.port}"))
+    private fun client() = HttpEngineClient("http://127.0.0.1:${server.address.port}")
 
     private val bg2026 = EngineJurisdiction("BG", 2026)
 

@@ -1,5 +1,8 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.DocumentValues
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.ItemRepository
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -36,7 +39,11 @@ class AccountExportTest : StatusTestBase() {
         source: String,
     ): UUID {
         val doc = UUID.randomUUID()
-        items.replaceForDocument(case.id, doc, "sb_45_1", source, mapOf("employer_name" to "Тест ЕООД"), UUID.fromString(owner))
+        items.replaceForDocument(
+            case.id,
+            DocumentValues(doc, "sb_45_1", source, mapOf("employer_name" to "Тест ЕООД")),
+            UUID.fromString(owner),
+        )
         return doc
     }
 

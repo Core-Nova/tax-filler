@@ -1,5 +1,8 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.event.NatsCaseUsageEvents
+import bg.taxfiller.filing.model.FieldCounts
+import bg.taxfiller.filing.service.ProposalIntake
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ProposalConfirmed
 import com.fasterxml.jackson.module.kotlin.readValue

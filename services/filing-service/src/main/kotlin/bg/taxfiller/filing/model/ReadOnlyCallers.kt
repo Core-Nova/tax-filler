@@ -1,6 +1,5 @@
 package bg.taxfiller.filing.model
 
-import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes
 

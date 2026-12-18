@@ -1,7 +1,6 @@
 package bg.taxfiller.filing.mapper
 
-import bg.taxfiller.filing.CaseResponse
-import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.dto.CaseResponse
 import bg.taxfiller.filing.dto.ChildrenDeclarationResponse
 import bg.taxfiller.filing.dto.ComputationResponse
 import bg.taxfiller.filing.dto.DetailsFields
@@ -15,6 +14,7 @@ import bg.taxfiller.filing.model.DetailsView
 import bg.taxfiller.filing.model.Masking
 import bg.taxfiller.filing.model.MissingResult
 import bg.taxfiller.filing.model.StoredComputation
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.TaxpayerDetails
 import org.springframework.stereotype.Component
 

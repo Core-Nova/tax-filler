@@ -1,5 +1,7 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.service.ProposalIntake
 import bg.taxfiller.security.Scopes
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
