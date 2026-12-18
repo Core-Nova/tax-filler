@@ -115,8 +115,8 @@ class ConsentTest : IdentityTestBase() {
         jdbc
             .sql(
                 "insert into consent_record (user_id, purpose, version, decision, channel, decided_at) " +
-                    "values (?, 'terms', '2026-01', 'given', 'web', now()), (?, 'privacy', ?, 'given', 'web', now())",
-            ).params(id, id, privacy)
+                    "values (?, 'terms', '2026-01', 'given', 'web', ?), (?, 'privacy', ?, 'given', 'web', ?)",
+            ).params(id, java.sql.Timestamp.from(clock.instant()), id, privacy, java.sql.Timestamp.from(clock.instant()))
             .update()
         consents(id).andExpect {
             jsonPath("$.requiresAcceptance") { value(true) }

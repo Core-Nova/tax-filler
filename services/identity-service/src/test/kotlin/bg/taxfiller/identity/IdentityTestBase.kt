@@ -6,6 +6,7 @@ import bg.taxfiller.identity.repository.WorkspaceRepository
 import bg.taxfiller.security.Role
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
@@ -53,6 +54,17 @@ abstract class IdentityTestBase {
     @Autowired lateinit var props: IdentityProperties
 
     @Autowired lateinit var clock: MutableClock
+
+    /**
+     * The context, and so the clock, is shared by many test classes, and several of them move it. Every test starts from the
+     * real current instant (so it agrees with the database's now()) and from an empty reset-request counter table (its
+     * rows carry the time of whatever clock wrote them). A test that needs another time sets it itself.
+     */
+    @BeforeEach
+    fun resetSharedState() {
+        clock.set(java.time.Instant.now())
+        jdbc.sql("delete from rate_limit_hit").update()
+    }
 
     protected fun newEmail() = "test-${UUID.randomUUID().toString().take(8)}@example.test"
 

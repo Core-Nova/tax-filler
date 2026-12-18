@@ -143,8 +143,8 @@ class LoginPagesTest : IdentityTestBase() {
             .forEach { it shouldBe "/login?error" }
         // the lock is real: it is set, and the right password above did not clear it
         jdbc
-            .sql("select locked_until is not null and locked_until > now() from app_user where email = ?")
-            .param(locked)
+            .sql("select locked_until is not null and locked_until > ? from app_user where email = ?")
+            .params(java.sql.Timestamp.from(clock.instant()), locked)
             .query(Boolean::class.java)
             .single() shouldBe true
         val html = page("/login?error")
