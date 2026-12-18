@@ -171,7 +171,7 @@ abstract class FirmTestBase : IdentityTestBase() {
         firm: String,
     ): List<JsonNode> =
         jdbc
-            .sql("select payload::text from outbox_event where subject = ? and payload->>'firmId' = ? order by created_at")
+            .sql("select payload::text from outbox_event where subject = ? and payload->>'firmId' = ? order by created_at, ctid")
             .params(subject, firm)
             .query(String::class.java)
             .list()
