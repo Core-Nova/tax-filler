@@ -1,3 +1,4 @@
+import { downscaleInBrowser } from './imageDownscale';
 import type { Files, PickedFile, PickFileOptions } from '../types';
 
 function finish(
@@ -80,6 +81,7 @@ export function createWebFiles(): Files {
     pickFile: (options: PickFileOptions = {}) => chooseWithInput(options.accept ?? [], false),
     pickFiles: (options: PickFileOptions = {}) => chooseManyWithInput(options.accept ?? []),
     saveBlob: saveBlobInBrowser,
+    downscaleImage: downscaleInBrowser,
     readBytes: async (file) => new Uint8Array(await file.blob.arrayBuffer()),
   };
 }

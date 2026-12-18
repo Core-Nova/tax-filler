@@ -102,6 +102,12 @@ export interface Files {
   /** Hands bytes to the person as a file (the browser's download); absent where there is no such thing. */
   saveBlob?(name: string, blob: Blob): Promise<boolean>;
   readBytes(file: PickedFile): Promise<Uint8Array>;
+  /**
+   * A JPEG copy of a picture whose long side is at most `maxEdge` pixels; null when the picture
+   * is already small enough, cannot be read as a picture, or the target cannot do it. Absent
+   * where there is no way to decode a picture. Never throws.
+   */
+  downscaleImage?(file: PickedFile, maxEdge: number, quality: number): Promise<PickedFile | null>;
 }
 
 export interface ShareContent {

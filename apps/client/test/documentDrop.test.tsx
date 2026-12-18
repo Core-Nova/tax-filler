@@ -15,6 +15,8 @@ import {
 import { codeOf } from '../src/features/documents/model/uploadErrors';
 import { MAX_UPLOAD_BYTES } from '../src/documents/logic';
 import { setUploadQueue } from '../src/features/documents/hooks/uploadQueueInstance';
+import { PlatformProvider } from '../src/platform';
+import { createFakePlatform } from '../src/platform/testing';
 import { html } from './render';
 import { renderDom } from './dom';
 
@@ -143,11 +145,13 @@ function drop(target: Element | Window, files: File[]) {
 
 function mount() {
   return renderDom(
-    <DocumentDropZone
-      api={api}
-      caseId={() => 'case-1'}
-      onUploaded={() => (counts.uploaded += 1)}
-    />,
+    <PlatformProvider adapters={createFakePlatform()}>
+      <DocumentDropZone
+        api={api}
+        caseId={() => 'case-1'}
+        onUploaded={() => (counts.uploaded += 1)}
+      />
+    </PlatformProvider>,
   );
 }
 

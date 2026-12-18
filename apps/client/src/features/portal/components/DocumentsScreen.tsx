@@ -1,3 +1,4 @@
+import { shrinkForUpload } from '../../../documents/downscale';
 import { useCallback } from 'react';
 import { useI18n } from '../../../providers';
 import { usePlatform } from '../../../platform';
@@ -36,9 +37,10 @@ export function DocumentsScreen() {
   const take = useCallback(
     async (slot: Slot, pick: () => Promise<PickedFile | null>) => {
       const file = await pick();
-      if (file) await upload.run(slot.todo.id, slot.itemId, file);
+      if (file)
+        await upload.run(slot.todo.id, slot.itemId, await shrinkForUpload(file, platform.files));
     },
-    [upload],
+    [upload, platform],
   );
   const onCamera = useCallback(
     (slot: Slot) =>
@@ -56,9 +58,9 @@ export function DocumentsScreen() {
   const fromChecklist = useCallback(
     (pick: () => Promise<PickedFile | null>) => async (requestId: string, itemId: string) => {
       const file = await pick();
-      if (file) await upload.run(requestId, itemId, file);
+      if (file) await upload.run(requestId, itemId, await shrinkForUpload(file, platform.files));
     },
-    [upload],
+    [upload, platform],
   );
   const checklistUpload = {
     states: upload.states,

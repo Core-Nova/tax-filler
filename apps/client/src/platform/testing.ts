@@ -29,6 +29,8 @@ export interface FakePlatform extends PlatformAdapters {
     pickedFile: PickedFile | null;
     /** What `pickFiles` hands over (AF11 bulk upload). */
     pickedFiles: PickedFile[];
+    /** What `downscaleImage` hands back; null means "nothing to shrink". */
+    downscaled: PickedFile | null;
     photo: PickedFile | null;
     biometricOk: boolean;
     shareResult: ShareResult;
@@ -59,6 +61,10 @@ function createFakeFiles(calls: string[], next: FakePlatform['next']): Files {
       return Promise.resolve(true);
     },
     readBytes: async (f) => new Uint8Array(await f.blob.arrayBuffer()),
+    downscaleImage: (f, maxEdge, quality) => {
+      calls.push(`files.downscaleImage:${f.name}:${maxEdge}:${quality}`);
+      return Promise.resolve(next.downscaled);
+    },
   };
   return files;
 }
@@ -97,6 +103,7 @@ export function createFakePlatform(): FakePlatform {
   const next: FakePlatform['next'] = {
     pickedFile: null,
     pickedFiles: [],
+    downscaled: null,
     photo: null,
     biometricOk: true,
     shareResult: 'shared',

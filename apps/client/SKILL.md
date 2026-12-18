@@ -736,3 +736,21 @@ button appears only when something is due and nothing blocks it and needs a seco
 ## Client booking link (AF17)
 
 `features/booking`: the portal page `/portal/booking` (`PortalBookingScreen`: free slots by Sofia day, a confirm step with an optional topic, own meetings with cancel and move until the change deadline) and its Home card (`BookingHomeCard`, absent when the read answers 404, i.e. the flags are off); the firm page `/firm/availability` from More (`AvailabilityScreen`: the member's weekly hours as `09:00-12:00, 13:00-17:30` per weekday, and for `firm.manage` the five firm rules). A taken slot shows the refusal and reloads the list. Text: `i18n/bookingMessages.ts`. Tests: `test/booking.test.tsx`.
+
+## Performance (MB09)
+
+- **Engine.** Hermes on Android and iOS, set explicitly (`"jsEngine": "hermes"` in `app.json`).
+- **Lists.** Inbox, clients, Today, calendar and client overview are `FlatList`; the access log is now a `FlatList`
+  (`initialNumToRender` 50, filters and counts in the header). Record sections, registers and time sit in a `Section`
+  inside a `ScrollView`, where a nested `FlatList` is not virtualised: they need a `FlatList` root first (left).
+  No FlashList (it would need a native rebuild).
+- **Image downscale before upload.** `src/documents/downscale.ts` (pure) through `Files.downscaleImage` (web: canvas on
+  white, JPEG; native: `expo-image-manipulator`): JPEG or PNG of 600 KB or more, long side capped at 2400 px (about
+  205 DPI on A4; document-service scales to 300 DPI itself), quality 0.85, kept only when smaller; PDFs and any failure
+  send the original. Used by the drop area, the portal documents screen and the firm documents screen; `FileRowTools`
+  and the capture sheet (which caps scans at 2000 px) are not covered. Tests `downscale.test.ts`, `documentDrop.test.tsx`.
+- **Start-up budget.** `pnpm --filter @taxfiller/client budget:startup` (`scripts/startup-budget.mjs`) exports the web
+  build and compares gzipped sizes with `startup-budget.json` (`--no-build`, `--update`). Measured 2026-12-18: entry
+  bundle 1102 KB raw, 291 KB gzip; all JS 749 KB gzip in 81 files; budget = measured + 10% (321 KB, 825 KB). Not in CI
+  yet: `scripts/ci-affected.mjs` runs only `typecheck` and `test` per package, so it needs its own job. Do not run it
+  with `CI` set to an empty string.

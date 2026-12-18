@@ -1,3 +1,4 @@
+import { shrinkForUpload } from '../../../documents/downscale';
 import type { RecordEnvelope } from '@taxfiller/api-types';
 import { type ComponentProps, type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -99,13 +100,16 @@ function UploadBox({
         label={copyOf('firm.doc.pick')}
         disabled={!clientId || !platform.files.available || state.kind === 'working'}
         onPress={() => {
-          void platform.files.pickFile({ accept: UPLOAD_TYPES }).then((file) => {
-            if (file)
-              void upload.run(
-                { clientId, ...(entityId ? { entityId } : {}), year, ...(kind ? { kind } : {}) },
-                file,
-              );
-          });
+          void platform.files
+            .pickFile({ accept: UPLOAD_TYPES })
+            .then((file) => (file ? shrinkForUpload(file, platform.files) : null))
+            .then((file) => {
+              if (file)
+                void upload.run(
+                  { clientId, ...(entityId ? { entityId } : {}), year, ...(kind ? { kind } : {}) },
+                  file,
+                );
+            });
         }}
       />
       {!clientId ? (

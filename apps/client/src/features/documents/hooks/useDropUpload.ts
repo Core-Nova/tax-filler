@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Api } from '../../../api/client';
 import type { PickedFile } from '../../../documents/io';
+import { shrinkAllForUpload } from '../../../documents/downscale';
+import { usePlatform } from '../../../platform';
 import { overallPercent } from '../model/dropQueue';
 import { getUploadQueue } from './uploadQueueInstance';
 
@@ -16,6 +18,7 @@ export function useDropUpload(args: {
   onUploaded: () => void;
 }) {
   const { api, caseId, onUploaded } = args;
+  const { files: fileTools } = usePlatform();
   const queue = getUploadQueue();
   const items = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   const latest = useRef(onUploaded);
@@ -29,9 +32,9 @@ export function useDropUpload(args: {
   const add = useCallback(
     async (files: PickedFile[]) => {
       queue.attach(api);
-      await queue.add(files, caseId());
+      await queue.add(await shrinkAllForUpload(files, fileTools), caseId());
     },
-    [queue, api, caseId],
+    [queue, api, caseId, fileTools],
   );
   const clear = useCallback(() => queue.clear(), [queue]);
   const retry = useCallback((id: number) => queue.retry(id), [queue]);

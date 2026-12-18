@@ -1,6 +1,6 @@
 import type { AccessLogEntry } from '@taxfiller/api-types';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { Field, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -201,6 +201,58 @@ function LogRow({
  * words. Filters (member, action, result, dates) narrow the loaded entries; the client filter (AF28, "who opened which
  * client") is the service's, from the route (`?client=`) or an entry's "Only this client".
  */
+/** The filters, the count of what is shown, and the two empty cases. */
+function LogSummary({
+  ready,
+  all,
+  shown,
+  filter,
+  onFilter,
+  memberName,
+  copyOf,
+}: {
+  ready: boolean;
+  all: AccessRow[];
+  shown: number;
+  filter: AccessFilter;
+  onFilter: (next: AccessFilter) => void;
+  memberName: (id: string) => string;
+  copyOf: Copy;
+}) {
+  const colors = useColors();
+  if (!ready) return null;
+  if (all.length === 0) {
+    return (
+      <Text testID="log-empty" color={colors.textSecondary}>
+        {copyOf('firm.log.empty')}
+      </Text>
+    );
+  }
+  return (
+    <>
+      <Filters
+        rows={all}
+        filter={filter}
+        onChange={onFilter}
+        memberName={memberName}
+        copyOf={copyOf}
+      />
+      <Text variant="caption" testID="log-shown">
+        {copyOf('firm.log.shown', { n: String(shown), total: String(all.length) })}
+      </Text>
+      <Text variant="caption">{copyOf('firm.log.filter.scope')}</Text>
+      {shown === 0 ? (
+        <Text testID="log-no-match" color={colors.textSecondary}>
+          {copyOf('firm.log.filter.none')}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** A page of the log is 50 rows at most: all of it is drawn at start, a longer list is windowed. */
+const ROWS_AT_START = 50;
+
 export function AccessLogScreen({
   clientId: initialClient,
 }: { clientId?: string | undefined } = {}) {
@@ -240,74 +292,69 @@ export function AccessLogScreen({
   const rows = filterAccessRows(all, filter);
   return (
     <FirmFrame title={copyOf('firm.log.title')}>
-      <ScrollView
+      <FlatList
+        testID="log-list"
+        accessibilityRole="list"
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
-      >
-        <Section
-          id="access-log"
-          title={copyOf('firm.log.entries')}
-          note={copyOf('firm.log.note')}
-          failed={state.status === 'error'}
-          onRetry={() => void read(null, [])}
-        >
-          {state.status === 'forbidden' ? (
-            <Text testID="log-forbidden" color={colors.warning}>
-              {copyOf('firm.log.partnerOnly')}
-            </Text>
-          ) : null}
-          <ClientFilter
-            clientId={clientId}
-            clientName={directory.clientName}
-            onClear={() => setClientId(undefined)}
-            copyOf={copyOf}
-          />
-          {state.status === 'ready' && all.length > 0 ? (
-            <>
-              <Filters
-                rows={all}
+        data={rows}
+        keyExtractor={(row) => row.id}
+        initialNumToRender={ROWS_AT_START}
+        maxToRenderPerBatch={ROWS_AT_START}
+        windowSize={7}
+        ListHeaderComponent={
+          <>
+            <Section
+              id="access-log"
+              title={copyOf('firm.log.entries')}
+              note={copyOf('firm.log.note')}
+              failed={state.status === 'error'}
+              onRetry={() => void read(null, [])}
+            >
+              {state.status === 'forbidden' ? (
+                <Text testID="log-forbidden" color={colors.warning}>
+                  {copyOf('firm.log.partnerOnly')}
+                </Text>
+              ) : null}
+              <ClientFilter
+                clientId={clientId}
+                clientName={directory.clientName}
+                onClear={() => setClientId(undefined)}
+                copyOf={copyOf}
+              />
+              <LogSummary
+                ready={state.status === 'ready'}
+                all={all}
+                shown={rows.length}
                 filter={filter}
-                onChange={setFilter}
+                onFilter={setFilter}
                 memberName={directory.memberName}
                 copyOf={copyOf}
               />
-              <Text variant="caption" testID="log-shown">
-                {copyOf('firm.log.shown', { n: String(rows.length), total: String(all.length) })}
-              </Text>
-              <Text variant="caption">{copyOf('firm.log.filter.scope')}</Text>
-            </>
-          ) : null}
-          {state.status === 'ready' && all.length === 0 ? (
-            <Text testID="log-empty" color={colors.textSecondary}>
-              {copyOf('firm.log.empty')}
-            </Text>
-          ) : null}
-          {state.status === 'ready' && all.length > 0 && rows.length === 0 ? (
-            <Text testID="log-no-match" color={colors.textSecondary}>
-              {copyOf('firm.log.filter.none')}
-            </Text>
-          ) : null}
-          <View accessibilityRole="list" testID="log-list" style={{ gap: space.md }}>
-            {rows.map((row) => (
-              <LogRow
-                key={row.id}
-                row={row}
-                filtered={Boolean(clientId)}
-                onPickClient={setClientId}
-                copyOf={copyOf}
+            </Section>
+          </>
+        }
+        renderItem={({ item }) => (
+          <LogRow
+            row={item}
+            filtered={Boolean(clientId)}
+            onPickClient={setClientId}
+            copyOf={copyOf}
+          />
+        )}
+        ListFooterComponent={
+          <>
+            {state.status === 'ready' && state.next ? (
+              <ChipButton
+                testID="log-more"
+                label={copyOf('firm.log.more')}
+                disabled={busy}
+                onPress={() => void read(state.next, state.items)}
               />
-            ))}
-          </View>
-          {state.status === 'ready' && state.next ? (
-            <ChipButton
-              testID="log-more"
-              label={copyOf('firm.log.more')}
-              disabled={busy}
-              onPress={() => void read(state.next, state.items)}
-            />
-          ) : null}
-        </Section>
-      </ScrollView>
+            ) : null}
+          </>
+        }
+      />
     </FirmFrame>
   );
 }
