@@ -114,3 +114,21 @@ Never real personal data. Synthetic identities with valid checksums from a
 seeded generator (`skills/tax-law/bg/identifiers-and-validation`). Production
 data never leaves production; differential tests on real cases run inside
 production boundaries on anonymised inputs.
+
+## Test-quality rules (checked by `pnpm test:quality`, part of `pnpm lint`)
+
+`scripts/test-quality.mjs` scans test sources (Kotlin `src/test`, TypeScript `test/`, `*.test.ts(x)` and
+`packages/e2e`, Python `tests/`). Existing findings are in `scripts/test-quality-baseline.json`; only new ones fail.
+
+- **No sleeps**: `Thread.sleep`, `delay(`, `setTimeout` waits, `waitForTimeout`, `time.sleep`, `asyncio.sleep`. Wait for
+  a condition or use a fake clock. Exception: `test-quality: allow-sleep <reason>` on the line or the line above.
+- **No real clocks**: `Instant.now()`, `LocalDate.now()`, `Clock.systemUTC()`, `Date.now()`, `new Date()`,
+  `datetime.now()`, `date.today()`. Inject a fixed clock; files that set up fake timers or freeze time are exempt.
+  Exception: `test-quality: allow-clock <reason>`.
+- **Synthetic fixtures only**: no 10-digit number that passes the EGN checksum (except the known synthetic ids in the
+  script), no e-mail outside example.com/org/net/bg, `*.example`, `*.test`, `*.invalid`, `*.localhost`, `*.local`,
+  taxfiller.local, no IBAN that passes mod 97. Exception: `test-quality: synthetic <reason>`.
+- **Quarantine**: a skipped test (`@Disabled`, `it.skip`, `describe.skip`, `test.fixme`, `pytest.mark.skip`, `xfail`)
+  carries `quarantine: <owner> <YYYY-MM-DD> <reason>` on the line or within two lines above. Conditional skips for a
+  platform or missing infrastructure (`@DisabledOnOs`, `Assumptions`, `test.skip(condition, ...)`, `skipif`,
+  `pytest.skip(...)`, `importorskip`, or `test-quality: allow-skip <reason>`) need no note.

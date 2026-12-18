@@ -110,3 +110,4 @@ Counted 2026-12-18 from [test inventory](test-inventory.md), where a Kotlin test
 - A share is the level's count divided by the project's total in the inventory.
 - Update the table in section 3 when a TP item closes a gap, when a service is added, and before each season.
 - Change a target only with a reason in this file; the targets come from the risks in section 2.
+- `pnpm test:quality` (in `pnpm lint`) rejects new sleeps, real clocks, real-looking personal data in fixtures and unowned skipped tests; rules in `skills/design/testing/SKILL.md`, existing findings in `scripts/test-quality-baseline.json`.
