@@ -613,6 +613,26 @@ numbers (regression guard), with Q11a's own floors for degraded images, `sb_45_1
   keep their type, reuse and replacement after N scans, idle death, `close()`, worker killed hard) and
   `tests/service/test_scan_limits.py` (hang and crash through API, queue and worker: `rejected`, object gone, one event,
   next document `done`). Test targets are in `tests/sandbox_targets.py`.
+- Real services (TP04c): the tests marked `infra` need the local PostgreSQL, NATS and S3 (`pnpm infra:up`; the VM must be
+  awake). `tests/infra.py` probes the three ports (settings as the service reads them: environment, local defaults); the
+  conftest of `tests/integration` and `tests/contract` skips each test with the reason `needs ... (pnpm infra:up)` when one
+  is down, so the default `uv run pytest` includes them only when the services answer; `uv run pytest -m infra` runs
+  them alone. Names are unique per test (schema, key prefix in the existing bucket, streams, subjects, consumers) and
+  removed afterwards; data is synthetic. Every `tests/service` test uses the same real services too, but its path has no
+  integration marker for `scripts/test-inventory.mjs`; the new folders are what the inventory counts.
+  - `tests/integration/test_nats_bus_integration.py`: `clients/bus.py` on JetStream (streams, `schemaVersion` stamped as in
+    `schemas/events.py`, de-duplication by message id, nack then redelivery, `max_deliver`, subject filter).
+  - `tests/integration/test_s3_storage_integration.py`: `clients/storage.py` on S3 (pre-signed PUT then GET, URL bound to
+    size and type, head, ranged read, listing, delete, missing keys).
+  - `tests/integration/test_upload_scan_event_integration.py`: upload, scan job, worker consumes it once, `document.extracted`
+    on the stream; the same job delivered again and a job nacked after a failed scan leave one result.
+  - `tests/contract/`: responses of the running app against `contracts/openapi/document.yaml` with `jsonschema`
+    (`openapi_check.py`: status declared, media type, body schema, `$ref` into `components`; problem details included).
+    `test_served_responses_contract.py` walks every operation without a token (401 problem) and as a firm member with an
+    empty request; `test_flows_contract.py` checks working flows per family (documents, firm files, versions, bin and
+    restore, sorting, visits, bank statement, bookkeeping bridges, client exports, entity retention); `test_checker_contract.py`
+    proves the check reports violations (no services needed). Not covered by a happy path: `/v1/internal/firm-files*`
+    (service token) and the `build`/`link` success of client exports (the S3 side is in `tests/service/test_client_export.py`).
 
 ## Data export (M14)
 
