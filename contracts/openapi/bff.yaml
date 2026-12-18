@@ -6734,8 +6734,8 @@ components:
           required: [relationship, bundle, id]
           properties:
             relationship: { type: [string, 'null'] }
-            bundle: { type: [string, 'null'], description: The staff role (ADMIN, SUPPORT, ANALYST) }
-            id: { type: string, description: Opaque staff id (token `act.sub`, else `sub`) }
+            bundle: { type: [string, 'null'], description: 'The staff role (ADMIN, SUPPORT, ANALYST)' }
+            id: { type: string, description: 'Opaque staff id (token `act.sub`, else `sub`)' }
         service: { type: string }
         permission: { type: string }
         resourceType: { type: string }

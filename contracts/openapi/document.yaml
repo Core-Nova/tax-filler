@@ -1147,7 +1147,7 @@ paths:
         - { name: entityId, in: query, required: false, description: 'The entity of that client (needs clientId)', schema: { type: string, format: uuid } }
         - { name: year, in: query, required: false, description: 'The folder year (default: this year)', schema: { type: integer, minimum: 2000, maximum: 2100 } }
         - { $ref: '#/components/parameters/IdempotencyKey' }
-        - { name: X-File-Name, in: header, required: true, description: The attachment's name, percent-encoded UTF-8 (at most 200 characters), schema: { type: string, maxLength: 1000 } }
+        - { name: X-File-Name, in: header, required: true, description: 'The attachment''s name, percent-encoded UTF-8 (at most 200 characters)', schema: { type: string, maxLength: 1000 } }
       requestBody:
         required: true
         content:
@@ -1651,8 +1651,8 @@ components:
       type: object
       required: [iban, currency, periodFrom, periodTo, openingBalance, closingBalance, transactions]
       properties:
-        statementId: { type: string, maxLength: 35, description: The bank's statement id or reference, if the file has one }
-        iban: { type: string, description: The account, checksum-valid IBAN }
+        statementId: { type: string, maxLength: 35, description: 'The bank''s statement id or reference, if the file has one' }
+        iban: { type: string, description: 'The account, checksum-valid IBAN' }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
         periodFrom: { type: string, format: date }
         periodTo: { type: string, format: date }
@@ -1896,7 +1896,7 @@ components:
         at: { type: string, format: date-time }
         files: { type: integer }
         versions: { type: integer, description: Earlier versions deleted with the files }
-        statements: { type: integer, description: Bank statements read from the files, deleted }
+        statements: { type: integer, description: 'Bank statements read from the files, deleted' }
         bytes: { type: integer }
         kept: { type: integer, description: Files retention still held }
         failed: { type: integer, description: Files whose bytes could not be deleted (left as they were; a later run tries again) }
@@ -1964,7 +1964,7 @@ components:
       required: [keepUntil, held, rule, verify]
       properties:
         keepUntil: { type: [string, 'null'], format: date, description: 'The last day the file is kept; null only under a legal hold with no period' }
-        held: { type: boolean, description: True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge, never deleted }
+        held: { type: boolean, description: 'True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge, never deleted' }
         rule: { type: string, example: 'BG-1:payroll', description: '`<CC>-<version>:<kind>`, or `entity` for the entity''s own period or hold (AF28)' }
         verify: { type: boolean, description: The kind's rule is not yet confirmed against the primary source (false for `entity`) }
         legalHold: { type: boolean, description: 'AF28: the entity is under a legal hold (present only then)' }
@@ -2042,7 +2042,7 @@ components:
         kind: { $ref: '#/components/schemas/FileKind' }
         text: { type: string, description: 'Lower case, single spaces' }
         weight: { type: number }
-        createdBy: { type: string, description: Account id (token `act.sub`, else `sub`) }
+        createdBy: { type: string, description: 'Account id (token `act.sub`, else `sub`)' }
         createdAt: { type: string, format: date-time }
     SortKeywordList:
       type: object

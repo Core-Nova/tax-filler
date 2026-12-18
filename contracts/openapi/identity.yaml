@@ -2026,6 +2026,8 @@ paths:
         link was sent; never the contact address.
       x-permission: workspace.read
       x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200':
           description: The clients
@@ -2056,6 +2058,8 @@ paths:
         Writes `identity.taxpayer.created.v1` (ids only).
       x-permission: client.create
       x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -2091,6 +2095,9 @@ paths:
         an archived client changes nothing. Writes `identity.taxpayer.archived.v1`.
       x-permission: client.archive
       x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string } }
       responses:
         '200':
           description: The client
@@ -2125,6 +2132,9 @@ paths:
         Writes `identity.taxpayer.unarchived.v1`.
       x-permission: client.archive
       x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string } }
       responses:
         '200':
           description: The client
@@ -2161,6 +2171,9 @@ paths:
         signs up through `POST /v1/client-claims/accept`.
       x-permission: client.invite
       x-permission-note: "decided in the service: a member of the solo workspace (`owner`, `preparer`; `viewer` reads only), the accountant tier"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: taxpayerId, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:

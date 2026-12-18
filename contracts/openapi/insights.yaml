@@ -515,7 +515,7 @@ components:
         memberId: { type: string, format: uuid, description: The member the ratings are for (by-member report only) }
         clientId: { type: string, format: uuid, description: The client group that rated (by-client report only) }
         ratings: { type: integer, minimum: 1 }
-        average: { type: string, pattern: '^[1-5](\.[0-9]{1,2})?$', example: '4.50', description: Average score, 1 to 5 }
+        average: { type: string, pattern: '^[1-5](\.[0-9]{1,2})?$', example: '4.50', description: 'Average score, 1 to 5' }
         positive: { type: integer, minimum: 0, description: Ratings of 4 or 5 }
         negative: { type: integer, minimum: 0, description: Ratings of 1 or 2 }
     HoursBilledRow:

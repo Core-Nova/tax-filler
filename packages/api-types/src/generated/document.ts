@@ -1097,9 +1097,9 @@ export interface components {
             statements: components["schemas"]["BankStatement"][];
         };
         BankStatement: {
-            /** @description The bank's statement id or reference */
+            /** @description The bank's statement id or reference, if the file has one */
             statementId?: string;
-            /** @description The account */
+            /** @description The account, checksum-valid IBAN */
             iban: string;
             currency: string;
             /** Format: date */
@@ -1441,7 +1441,7 @@ export interface components {
             files: number;
             /** @description Earlier versions deleted with the files */
             versions: number;
-            /** @description Bank statements read from the files */
+            /** @description Bank statements read from the files, deleted */
             statements: number;
             bytes: number;
             /** @description Files retention still held */
@@ -1500,7 +1500,7 @@ export interface components {
              * @description The last day the file is kept; null only under a legal hold with no period
              */
             keepUntil: string | null;
-            /** @description True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge */
+            /** @description True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge, never deleted */
             held: boolean;
             /**
              * @description `<CC>-<version>:<kind>`, or `entity` for the entity's own period or hold (AF28)
@@ -1608,7 +1608,7 @@ export interface components {
             /** @description Lower case, single spaces */
             text: string;
             weight: number;
-            /** @description Account id (token `act.sub` */
+            /** @description Account id (token `act.sub`, else `sub`) */
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
@@ -3123,7 +3123,7 @@ export interface operations {
             header: {
                 /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                /** @description The attachment's name */
+                /** @description The attachment's name, percent-encoded UTF-8 (at most 200 characters) */
                 "X-File-Name": string;
             };
             path?: never;

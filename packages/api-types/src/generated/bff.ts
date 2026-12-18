@@ -4931,9 +4931,9 @@ export interface components {
             time: string;
             actor: {
                 relationship: string | null;
-                /** @description The staff role (ADMIN */
+                /** @description The staff role (ADMIN, SUPPORT, ANALYST) */
                 bundle: string | null;
-                /** @description Opaque staff id (token `act.sub` */
+                /** @description Opaque staff id (token `act.sub`, else `sub`) */
                 id: string;
             };
             service: string;

@@ -1580,7 +1580,7 @@ export interface components {
         };
         FeedbackInput: {
             score: number;
-            /** @description Optional; personal data */
+            /** @description Optional; personal data, sealed at rest and never in an event */
             comment?: string;
         };
         /** @description One request for a rating and its answer (AF43) */
@@ -1588,7 +1588,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description A filed job
+             * @description A filed job, or a firm member's reply in the client chat
              * @enum {string}
              */
             kind: "job" | "message";
@@ -1603,7 +1603,7 @@ export interface components {
             requestedAt: string;
             /** @description Absent until rated */
             score?: number;
-            /** @description The contact's own comment */
+            /** @description The contact's own comment, when there is one */
             comment?: string;
             /**
              * Format: date-time

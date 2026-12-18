@@ -445,7 +445,7 @@ export interface components {
             clientId?: string;
             ratings: number;
             /**
-             * @description Average score
+             * @description Average score, 1 to 5
              * @example 4.50
              */
             average: string;
