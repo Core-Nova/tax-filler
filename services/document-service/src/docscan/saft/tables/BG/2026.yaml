@@ -28,7 +28,11 @@ phases:
       - https://kpmg.com/bg/en/home/insights/2025/03/amendments-to-the-tsspc-introduction-of-saf-t-ni-bulgaria.html
       - https://www.ey.com/en_gl/technical/tax-alerts/bulgaria-officially-introduces-saf-t-with-submissions-beginning-in-2026
   - key: final_vat_registered
-    title: { bg: 'Последна вълна: микропредприятия, регистрирани по ЗДДС', en: 'Final wave: VAT-registered micro-enterprises' }
+    title:
+      {
+        bg: 'Последна вълна: микропредприятия, регистрирани по ЗДДС',
+        en: 'Final wave: VAT-registered micro-enterprises',
+      }
     # The year 2030 is in KPMG and VATcalc; the month (January) is not stated by either.
     firstPeriod: '2030-01'
     verify: true
@@ -38,7 +42,8 @@ phases:
       - https://assets.kpmg.com/content/dam/kpmg/bg/pdf/bg-TN-2025-03-27-SAFT-BG.pdf
       - https://vatcalc.com/bulgaria/bulgaria-saf-t-introduction
   - key: final_remaining
-    title: { bg: 'Последна вълна: останалите задължени лица', en: 'Final wave: all remaining taxpayers' }
+    title:
+      { bg: 'Последна вълна: останалите задължени лица', en: 'Final wave: all remaining taxpayers' }
     # Single source (VATcalc: "all remaining taxpayers" in 2030); the month is not stated.
     firstPeriod: '2030-01'
     verify: true
@@ -54,8 +59,16 @@ undetermined:
   verify: true
   candidates:
     - firstPeriod: '2028-01'
-      says: { bg: 'Средни предприятия (приходи над 15 млн. лв. или данъци над 1,5 млн. лв.)', en: 'Medium enterprises (revenue above BGN 15 million or taxes above BGN 1.5 million)' }
+      says:
+        {
+          bg: 'Средни предприятия (приходи над 15 млн. лв. или данъци над 1,5 млн. лв.)',
+          en: 'Medium enterprises (revenue above BGN 15 million or taxes above BGN 1.5 million)',
+        }
       source: https://vatcalc.com/bulgaria/bulgaria-saf-t-introduction
     - firstPeriod: '2029-01'
-      says: { bg: 'Големи, средни или малки предприятия към 31.12.2026', en: 'Large, medium or small enterprises at 2026-12-31' }
+      says:
+        {
+          bg: 'Големи, средни или малки предприятия към 31.12.2026',
+          en: 'Large, medium or small enterprises at 2026-12-31',
+        }
       source: https://kpmg.com/bg/en/insights/2025/07/order-of-the-executive-director-of-the-NRA-approved-technical-documentation-for-saf-t.html

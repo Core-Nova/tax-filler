@@ -89,32 +89,26 @@ describe('firm API answers fit bff-firm.yaml', () => {
 
 describe('known mismatches between the firm routes and bff-firm.yaml (reported in TP04d)', () => {
   // Mismatches reported in TP04d, now corrected in bff-firm.yaml; kept as regression tests.
-  it(
-    '403 csrf_token_invalid: DenyProblem in bff-firm.yaml does not allow the code',
-    async () => {
-      ctx = await firmApp();
-      const res = await ctx.app.inject({
-        method: 'POST',
-        url: '/api/firm/v1/timer/start',
-        headers: { cookie },
-        payload: {},
-      });
-      fits('post', '/api/firm/v1/timer/start', res);
-    },
-  );
+  it('403 csrf_token_invalid: DenyProblem in bff-firm.yaml does not allow the code', async () => {
+    ctx = await firmApp();
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/timer/start',
+      headers: { cookie },
+      payload: {},
+    });
+    fits('post', '/api/firm/v1/timer/start', res);
+  });
 
   it('404 for a token without a firm: /api/firm/v1/me does not list 404', async () => {
     ctx = await firmApp(jwt({}));
     fits('get', '/api/firm/v1/me', await get('/api/firm/v1/me'));
   });
 
-  it(
-    '404 for a token that is not a portal contact: /api/portal/v1/home does not list 404',
-    async () => {
-      ctx = await firmApp(memberToken);
-      fits('get', '/api/portal/v1/home', await get('/api/portal/v1/home'));
-    },
-  );
+  it('404 for a token that is not a portal contact: /api/portal/v1/home does not list 404', async () => {
+    ctx = await firmApp(memberToken);
+    fits('get', '/api/portal/v1/home', await get('/api/portal/v1/home'));
+  });
 });
 
 describe('portal API answers fit bff-firm.yaml', () => {
