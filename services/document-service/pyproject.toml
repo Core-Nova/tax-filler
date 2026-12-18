@@ -33,12 +33,16 @@ BG = "docscan_bg.adapter:BulgarianScannerAdapter"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.18",
     "jsonschema>=4.26.0",
+    "mypy>=2.5.0",
     "pytest>=8.3",
     "pytest-asyncio>=1.5.0",
     "python-barcode>=0.16.1",
     "ruff>=0.7",
     "segno>=1.6.6",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [build-system]
@@ -249,8 +253,9 @@ forbidden_modules = [
     "docscan.firm",
 ]
 
-# CE06: mypy strict. Configured only: mypy is not in uv.lock (planned; once it is added, record today's
-# error counts per file in config/quality/python-mypy-baseline.json and enforce them like the ruff baseline).
+# CE06: mypy strict over src (tests are not type-checked). Existing errors are counted per error code and file in
+# mypy-baseline.json; scripts/check-python-baseline.mjs (pnpm lint:python) fails on more, and on fewer until
+# `node scripts/check-python-baseline.mjs --update` is run. Fix errors rather than add to the baseline.
 [tool.mypy]
 python_version = "3.12"
 strict = true

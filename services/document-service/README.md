@@ -3,8 +3,7 @@
 Rule-based document scanning (Python 3.12, FastAPI API plus a NATS worker): OCR, form identification and
 field extraction with no LLM and no cloud OCR. Country-neutral core `docscan` in `src/docscan`, the Bulgarian
 scanner adapter `docscan_bg` in `src/docscan_bg` (see [Country adapters](#country-adapters)), templates in the rule
-packs (`rulepacks/<CC>/<YYYY>/templates/`, see [Templates from the rule packs](#templates-from-the-rule-packs)). Port
-8085. Contract and rules: [SKILL.md](SKILL.md); API:
+packs (`rulepacks/<CC>/<YYYY>/templates/`, see [Templates from the rule packs](#templates-from-the-rule-packs)). Port 8085. Contract and rules: [SKILL.md](SKILL.md); API:
 [contracts/openapi/document.yaml](../../contracts/openapi/document.yaml); flow:
 [documents contract](../../contracts/documents/README.md).
 
@@ -57,7 +56,7 @@ payer box, titles, notes and rows (one to three filled columns; slips at 10, 25,
 and 6). Golden set (seed 42): classification 100% in every group, fields 100% on clean PDFs, 0 wrong values with high
 confidence.
 
-The NRA income statement (K18, `nra_income_statement/standard.yaml`, pack BG/2026 2026.0.22) has **no official sample**: 
+The NRA income statement (K18, `nra_income_statement/standard.yaml`, pack BG/2026 2026.0.22) has **no official sample**:
 the NRA page on the prefilled return names no columns and publishes no printout. Its title, captions and geometry are
 the synthetic layout of `docscan_bg.samples` and are `[verify]` against a real, consented printout before the template
 is relied on for real documents. It reads up to eight table rows with `table_cell` fields; an empty contributions or tax
@@ -119,7 +118,8 @@ uv run python -m docscan.worker          # scanning worker (NATS)
 uv run pytest -q                         # tests (also: pnpm test:python from the repository root)
 uv run ruff check .                      # lint, includes PLR0913 and PLR1702
 uv run python ../../scripts/check-code-shape.py   # function length and nested defs vs baseline
-uv run --with import-linter lint-imports # layer contracts, see below
+uv run lint-imports                      # layer contracts, see below
+uv run mypy                              # mypy strict over src (errors counted in mypy-baseline.json)
 uv run python -m docscan.pipeline.golden          # accuracy report over a generated golden set
 ```
 
@@ -152,10 +152,10 @@ that is JetStream's queue group, each job goes to exactly one replica. Subjects 
 - **Image per country:** `Dockerfile` target `worker-bg` (image `taxfiller/document-worker-bg`) holds only `bul`, `eng`
   and `osd` tessdata and the BG templates; `SCAN_COUNTRY=BG`, command `python -m docscan.worker`, no API port. The
   default target (`runtime`) is the unchanged all-purpose image. Build in the VM: `pnpm vm docker-build-all.sh --push
-  document-worker-bg`.
+document-worker-bg`.
 - **Deployment per country:** `document-worker-<cc>` (base `deploy/k8s/base/apps/document-service/worker-bg.yaml`);
   the overlays are generated from `SCAN_COUNTRIES` in `scripts/k8s-gen-overlays.mjs` (`pnpm k8s:gen`, `pnpm
-  k8s:render`); one replica each and no PDB/HPA, they are meant to scale on queue depth. Adding a country: the steps in
+k8s:render`); one replica each and no PDB/HPA, they are meant to scale on queue depth. Adding a country: the steps in
   the comment above `SCAN_COUNTRIES` (a unit test lists what is missing).
 - **Queue depth metric:** with `METRICS_PORT` (9102 in the image and the manifest; 0 = off) the worker serves
   `GET /metrics` in the Prometheus text format: `docscan_scan_pending{country="BG"}`, the consumer's not yet
@@ -182,6 +182,7 @@ that is JetStream's queue group, each job goes to exactly one replica. Subjects 
   The `nats-jetstream` scaler can read the same consumer (`document-scan-BG`, stream `DOCUMENT`) from the NATS
   monitoring port without the worker endpoint. When KEDA owns the replicas, drop the `replicas` line for the worker from
   the generator.
+
 - **Old subject (removal note):** for one release a BG worker also drains the country-less `document.scan` (durable
   `document-scan`), so jobs queued before the upgrade are not lost; nothing publishes there any more. Remove the
   consumer (`SCAN_LEGACY_SUBJECT`, `Worker.setup`, `Settings.legacy_scan_subject`), the `documentScan` channel and its
@@ -262,6 +263,12 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
   `per-file-ignores` and the list may only shrink.
 - `code-shape-baseline.txt`: existing functions over 120 lines and nested `def`s; the check fails only on
   new ones. Refresh after fixing some: `python ../../scripts/check-code-shape.py --update-baseline`.
+- Stricter ruff and mypy baselines (CE06): `pnpm lint:python` runs `scripts/check-python-baseline.mjs`, which runs
+  ruff with `ruff-strict.toml` (the base rules plus `S C90 N PT ERA TRY PERF C4 DTZ LOG`) and mypy strict, and compares
+  the findings per rule (or mypy error code) and file with `config/quality/python-ruff-baseline.json` and
+  `mypy-baseline.json`. More findings than an entry allows fail (new code is strict), fewer fail too until
+  `node scripts/check-python-baseline.mjs --update` is run, so a baseline only shrinks; every entry needs a reason.
+  Prefer fixing a finding to adding one.
 - import-linter (`[tool.importlinter]` in `pyproject.toml`, W11): layers
   `api > events > services > repositories | clients > schemas | models`; `pipeline` (the scanning engine) imports
   none of them, nor `config` or `firm`; `config`, `logs` and `flags` import no layer; the feature packages (`firm`,

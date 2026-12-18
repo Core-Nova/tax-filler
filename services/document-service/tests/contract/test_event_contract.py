@@ -139,21 +139,19 @@ EXTRACTED = {
 }
 
 
+async def _publish_outcomes(worker) -> None:
+    await worker._publish_outcome(_doc(status="done"), EXTRACTED)
+    await worker._publish_outcome(_doc(status="needs_review"), EXTRACTED)
+    await worker._publish_outcome(_doc(status="failed", failure_reason="processing_error"), None)
+    await worker._publish_outcome(
+        _doc(status="unknown", failure_reason="unknown_document"), None
+    )
+
+
 def test_document_extracted_and_failed_match_the_catalogue():
     bus = RecordingBus()
     worker = _worker(bus)
-
-    async def run() -> None:
-        await worker._publish_outcome(_doc(status="done"), EXTRACTED)
-        await worker._publish_outcome(_doc(status="needs_review"), EXTRACTED)
-        await worker._publish_outcome(
-            _doc(status="failed", failure_reason="processing_error"), None
-        )
-        await worker._publish_outcome(
-            _doc(status="unknown", failure_reason="unknown_document"), None
-        )
-
-    asyncio.run(run())
+    asyncio.run(_publish_outcomes(worker))
     _assert_all_valid(bus, "document.extracted", "document.failed")
 
 
@@ -163,6 +161,11 @@ def test_user_erasure_completed_matches_the_catalogue():
     _assert_all_valid(bus, Settings().erasure_completed_subject)
 
 
+async def _publish_upload_events(service, principal) -> None:
+    await service._publish_scan(_doc(status="uploaded"), principal)
+    await service._publish_rejected(_doc(status="uploaded"), principal, "malware_detected")
+
+
 def test_upload_events_match_the_catalogue():
     bus = RecordingBus()
     service = DocumentService.__new__(DocumentService)
@@ -170,11 +173,7 @@ def test_upload_events_match_the_catalogue():
     service.bus = bus
     principal = SimpleNamespace(audit_actor="user-1")
 
-    async def run() -> None:
-        await service._publish_scan(_doc(status="uploaded"), principal)
-        await service._publish_rejected(_doc(status="uploaded"), principal, "malware_detected")
-
-    asyncio.run(run())
+    asyncio.run(_publish_upload_events(service, principal))
     subjects = {s for s, _ in bus.sent}
     assert {"document.uploaded", "document.failed"} <= subjects
     for subject, payload in bus.sent:

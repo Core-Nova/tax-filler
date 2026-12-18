@@ -15,18 +15,18 @@ controller  →  service  →  repository  →  database
    ↑ DTOs         ↑ models     ↑ entities
 ```
 
-| Layer | Does | Never |
-| --- | --- | --- |
-| **controller** (`api/` in Python, `routes/` in the BFF) | HTTP or event in, HTTP or event out: parse and validate the DTO, read the principal, call one service method, map the result to a response DTO | Business rules, SQL, calls to other services |
-| **service** | Business rules and orchestration; transactions start here; authorization decisions (owner or delegate) | Know about HTTP, JSON or SQL |
-| **repository** | Read and write one aggregate in its own database | Business rules; calls to other repositories' tables |
-| **client** (`clients/`) | Calls to another service over HTTP, behind an interface | Be called from a controller |
-| **entity** | Database row shape (JPA or plain mapping) | Leave the repository/service boundary; go into a response |
-| **dto** | Request and response shapes of the public contract (matches `contracts/`) | Contain behaviour |
-| **model** | Domain types used inside the service (e.g. `TaxCase`, `Money`) | Depend on frameworks |
-| **mapper** | Pure functions entity ↔ model ↔ dto | Side effects |
-| **config** | Wiring, properties, beans | Business rules |
-| **event** | Publishers and consumers of JetStream messages | Business rules (they call a service) |
+| Layer                                                   | Does                                                                                                                                           | Never                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **controller** (`api/` in Python, `routes/` in the BFF) | HTTP or event in, HTTP or event out: parse and validate the DTO, read the principal, call one service method, map the result to a response DTO | Business rules, SQL, calls to other services              |
+| **service**                                             | Business rules and orchestration; transactions start here; authorization decisions (owner or delegate)                                         | Know about HTTP, JSON or SQL                              |
+| **repository**                                          | Read and write one aggregate in its own database                                                                                               | Business rules; calls to other repositories' tables       |
+| **client** (`clients/`)                                 | Calls to another service over HTTP, behind an interface                                                                                        | Be called from a controller                               |
+| **entity**                                              | Database row shape (JPA or plain mapping)                                                                                                      | Leave the repository/service boundary; go into a response |
+| **dto**                                                 | Request and response shapes of the public contract (matches `contracts/`)                                                                      | Contain behaviour                                         |
+| **model**                                               | Domain types used inside the service (e.g. `TaxCase`, `Money`)                                                                                 | Depend on frameworks                                      |
+| **mapper**                                              | Pure functions entity ↔ model ↔ dto                                                                                                            | Side effects                                              |
+| **config**                                              | Wiring, properties, beans                                                                                                                      | Business rules                                            |
+| **event**                                               | Publishers and consumers of JetStream messages                                                                                                 | Business rules (they call a service)                      |
 
 Package layout, Kotlin (`bg.taxfiller.<service>`):
 
@@ -116,17 +116,20 @@ imperative. The body, when there is one, says why.
 
 ## 7. Enforcement
 
-| Rule | Kotlin | TypeScript | Python |
-| --- | --- | --- | --- |
-| Function ≤ 120 lines | detekt `LongMethod` 120 | ESLint `max-lines-per-function` 120 | `scripts/check-code-shape.py` |
-| Nesting ≤ 3 | detekt `NestedBlockDepth` 4 (reports 4 and deeper) | ESLint `max-depth` 3 | ruff `PLR1702` max 3 |
-| No nested functions | detekt custom rule `NoLocalFunction` | ESLint `no-restricted-syntax` for nested declarations | `scripts/check-code-shape.py` |
-| ≤ 5 parameters | detekt `LongParameterList` | ESLint `max-params` 5 | ruff `PLR0913` |
-| Layers | ArchUnit test per service (`libs/testing` `assertArchitecture(ServiceType.<type>, …)`) | dependency-cruiser rules for the BFF and client apps | import-linter contracts |
-| Docs linked | `pnpm docs:check` | | |
+| Rule                 | Kotlin                                                                                 | TypeScript                                            | Python                        |
+| -------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| Function ≤ 120 lines | detekt `LongMethod` 120                                                                | ESLint `max-lines-per-function` 120                   | `scripts/check-code-shape.py` |
+| Nesting ≤ 3          | detekt `NestedBlockDepth` 4 (reports 4 and deeper)                                     | ESLint `max-depth` 3                                  | ruff `PLR1702` max 3          |
+| No nested functions  | detekt custom rule `NoLocalFunction`                                                   | ESLint `no-restricted-syntax` for nested declarations | `scripts/check-code-shape.py` |
+| ≤ 5 parameters       | detekt `LongParameterList`                                                             | ESLint `max-params` 5                                 | ruff `PLR0913`                |
+| Layers               | ArchUnit test per service (`libs/testing` `assertArchitecture(ServiceType.<type>, …)`) | dependency-cruiser rules for the BFF and client apps  | import-linter contracts       |
+| Docs linked          | `pnpm docs:check`                                                                      |                                                       |                               |
 
 Existing code that breaks a rule is listed in a baseline file per module; the baseline may only
-shrink. New code must pass without additions to the baseline.
+shrink. New code must pass without additions to the baseline. Python: `pnpm lint:python` also runs ruff
+with the extra families `S C90 N PT ERA TRY PERF C4 DTZ LOG`, mypy strict and import-linter; the first two compare
+their findings per rule and file with a baseline JSON (`node scripts/check-python-baseline.mjs --update` after
+fixing some; see the document-service README, "Quality gates").
 
 ## 8. Expand then contract (database migrations)
 
