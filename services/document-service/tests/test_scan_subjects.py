@@ -88,3 +88,12 @@ async def fetch_metrics() -> bytes:
 
 def test_the_endpoint_serves_over_a_socket():
     assert b'docscan_scan_pending{country="BG"} 3' in asyncio.run(fetch_metrics())
+
+
+def test_stopped_scans_are_counted_by_cause_without_anything_else():
+    before = metrics.stopped_counts().get("timeout", 0)
+    metrics.record_stop("timeout")
+    assert metrics.stopped_counts()["timeout"] == before + 1
+    text = metrics.render("BG", 0)
+    assert "# TYPE docscan_scan_stopped_total counter" in text
+    assert f'docscan_scan_stopped_total{{country="BG",cause="timeout"}} {before + 1}\n' in text

@@ -9,6 +9,8 @@
 KEDA's ``prometheus`` scaler can scale ``document-worker-<cc>`` on it (``sum(docscan_scan_pending
 {country="BG"})``); its ``nats-jetstream`` scaler reads the same numbers from the NATS monitoring
 port with no worker endpoint. The figure holds counts only: no document, user or file name.
+``docscan_scan_stopped_total{country,cause}`` counts scans the sandbox stopped (``timeout``,
+``crash``) since the worker started, whether the job was tried again or not.
 A failed read of NATS answers 503 so the scaler keeps the last replica count.
 """
 
@@ -16,6 +18,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
+from collections import Counter
 from collections.abc import Awaitable, Callable
 
 from docscan.config import Settings
@@ -29,8 +33,33 @@ PENDING_HELP = (
 )
 
 
+STOPPED_HELP = (
+    "# HELP docscan_scan_stopped_total Scans stopped by the sandbox, by cause.\n"
+    "# TYPE docscan_scan_stopped_total counter\n"
+)
+_stopped: Counter[str] = Counter()
+_stopped_lock = threading.Lock()
+
+
+def record_stop(cause: str) -> None:
+    """Count one scan stopped by the sandbox (``timeout`` or ``crash``). Counts only."""
+    with _stopped_lock:
+        _stopped[cause] += 1
+
+
+def stopped_counts() -> dict[str, int]:
+    with _stopped_lock:
+        return dict(_stopped)
+
+
 def render(country: str, pending: int) -> str:
-    return f'{PENDING_HELP}docscan_scan_pending{{country="{country}"}} {pending}\n'
+    lines = [f'docscan_scan_pending{{country="{country}"}} {pending}\n']
+    counts = stopped_counts()
+    if counts:
+        lines.append(STOPPED_HELP)
+    for cause, n in sorted(counts.items()):
+        lines.append(f'docscan_scan_stopped_total{{country="{country}",cause="{cause}"}} {n}\n')
+    return PENDING_HELP + "".join(lines)
 
 
 def _response(status: str, body: str) -> bytes:

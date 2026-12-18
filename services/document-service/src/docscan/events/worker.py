@@ -40,7 +40,7 @@ from nats.errors import TimeoutError as NatsTimeout
 from docscan.clients.bus import Bus
 from docscan.clients.storage import ObjectMissingError, Storage
 from docscan.config import Settings
-from docscan.events.metrics import serve_metrics
+from docscan.events.metrics import record_stop, serve_metrics
 from docscan.firm.config import build_access_follower, build_bin_purge, build_export_builder
 from docscan.firm.consumer import AccessConsumer
 from docscan.flags import BARCODES, FlagClient, FlagStore
@@ -343,6 +343,7 @@ class Worker:
             await self._fail(doc, "unreadable", tsv)
             return "failed"
         except ScanKilled as exc:
+            record_stop(exc.reason)
             if deliveries < self.s.scan_kill_deliveries:
                 # the first stop may be the host (memory pressure, a node under load), not the
                 # file: try once more in a fresh child, after the usual back-off

@@ -253,3 +253,17 @@ def test_the_program_of_a_popen_event(event_args, program):
     from docscan.pipeline.sandbox_child import program_of
 
     assert program_of(event_args) == program
+
+
+def test_the_deadline_is_kept_within_a_small_tolerance(tmp_path):
+    box = ScanSandbox(timeout=0.5, memory_limit_mb=1024, target=TARGET)
+    box.programs = ("tesseract", PYTHON)
+    try:
+        assert box.scan(b"fine") == "fine"  # child is up: only the deadline is measured below
+        t0 = time.monotonic()
+        with pytest.raises(ScanTimeout):
+            box.scan(f"hang:{tmp_path / 'g.pid'}".encode())
+        assert time.monotonic() - t0 < 5
+        assert box.scan(b"fine") == "fine"
+    finally:
+        box.close()

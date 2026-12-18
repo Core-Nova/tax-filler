@@ -244,7 +244,7 @@ development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` sta
   (`TMPDIR`, emptied after every scan, removed with the child; the pod's root file system is read-only); on Linux no core
   files and no file past 256 MiB; Pillow raises past 64 million pixels and OpenCV's reader has the same cap. A scan that hangs or kills the child is tried once more (`SCAN_KILL_DELIVERIES`, 2); stopped
   again, the document ends `rejected` (`unreadable_file`) and the file is removed; a host failure is retried as before. The
-  worker keeps the job alive while it scans (`in_progress`, `updated_at` every 30 s). Measured in a container with
+  worker counts every stop in `/metrics` as `docscan_scan_stopped_total{country,cause}` (`timeout`, `crash`; counts only) and keeps the job alive while it scans (`in_progress`, `updated_at` every 30 s). Measured in a container with
   `--memory 1g --memory-swap 1g` (cgroup peak, whole worker): 30-page grey 599 MiB, colour 622 MiB, 48 MP photo 522 MiB (inline: 586,
   553, 471); 30-page colour takes 44 s on 2 CPUs, 50 s on 1, 202 s on 0.2. The child's start-up is 2 s, once; no overhead
   per scan beyond noise. Tests: `tests/test_sandbox.py`, `tests/service/test_scan_limits.py`; P08:

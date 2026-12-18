@@ -76,17 +76,17 @@ filing-service / tax-engine mapping.
 
 `src/docscan`, by layer (docs/engineering/code-guidelines.md section 1; import-linter enforces the direction):
 
-| Package | Holds |
-| --- | --- |
-| `api/` | HTTP controllers (FastAPI): `app.py` (app factory and wiring), `principal.py` (caller from the token), `problems.py` (problem+json handlers), `export.py` (`/v1/users/me/export`), `version.py`; `python -m docscan.api` |
-| `events/` | Consumers: `worker.py` (the scan worker; `python -m docscan.worker` runs it through the thin `docscan/worker.py`), `revoked.py` (`RevokedGrantFollower`), `metrics.py` (worker `/metrics`) |
-| `services/` | Use cases: `documents.py` (`DocumentService`), `uploads.py` (`UploadInspector`), `audit.py` (`DecisionAuditor`), `datakeys.py`, `export.py` (`ExportService`), `retention.py` |
-| `repositories/` | Data access: `db.py` (`Database`, documents tables), `keystore.py` (wrapped data keys), `revoked_grants.py` (`RevokedGrantCache`, in memory) |
-| `clients/` | Outbound adapters: `bus.py` (NATS), `storage.py` (S3), `malware.py` (clamd), `tokens.py` (`TokenVerifier`, identity JWKS) |
-| `schemas/` | Contract shapes: `problems.py` (`ProblemError`), `records.py` (libs/records pattern), `events.py` (payload versions, PV15) |
-| `models/` | Domain types: `principal.py` (`Principal`), `envelope.py` (sealed objects, AC09) |
-| `pipeline/` | The scanning engine, a domain module that imports no layer: `engine.py` (`scan`), `adapters.py`, `imaging.py`, `textlayer.py`, `ocr.py`, `words.py`, `fuzzy.py`, `classify.py`, `extract.py`, `checks.py`, `checkbox.py`, `barcodes.py`, `templates.py`, `expr.py`, `packs.py`, `upload_check.py`, `content_check.py`, `upload_errors.py`, `sandbox.py`, `sandbox_child.py`, `pagepng.py`, `iban.py`, `numbers.py`, `brokercsv.py`, `golden.py` |
-| `config.py`, `logs.py`, `flags.py` | Shared: `Settings`, JSON logging, the flag client (import no layer) |
+| Package                            | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api/`                             | HTTP controllers (FastAPI): `app.py` (app factory and wiring), `principal.py` (caller from the token), `problems.py` (problem+json handlers), `export.py` (`/v1/users/me/export`), `version.py`; `python -m docscan.api`                                                                                                                                                                                                                        |
+| `events/`                          | Consumers: `worker.py` (the scan worker; `python -m docscan.worker` runs it through the thin `docscan/worker.py`), `revoked.py` (`RevokedGrantFollower`), `metrics.py` (worker `/metrics`)                                                                                                                                                                                                                                                      |
+| `services/`                        | Use cases: `documents.py` (`DocumentService`), `uploads.py` (`UploadInspector`), `audit.py` (`DecisionAuditor`), `datakeys.py`, `export.py` (`ExportService`), `retention.py`                                                                                                                                                                                                                                                                   |
+| `repositories/`                    | Data access: `db.py` (`Database`, documents tables), `keystore.py` (wrapped data keys), `revoked_grants.py` (`RevokedGrantCache`, in memory)                                                                                                                                                                                                                                                                                                    |
+| `clients/`                         | Outbound adapters: `bus.py` (NATS), `storage.py` (S3), `malware.py` (clamd), `tokens.py` (`TokenVerifier`, identity JWKS)                                                                                                                                                                                                                                                                                                                       |
+| `schemas/`                         | Contract shapes: `problems.py` (`ProblemError`), `records.py` (libs/records pattern), `events.py` (payload versions, PV15)                                                                                                                                                                                                                                                                                                                      |
+| `models/`                          | Domain types: `principal.py` (`Principal`), `envelope.py` (sealed objects, AC09)                                                                                                                                                                                                                                                                                                                                                                |
+| `pipeline/`                        | The scanning engine, a domain module that imports no layer: `engine.py` (`scan`), `adapters.py`, `imaging.py`, `textlayer.py`, `ocr.py`, `words.py`, `fuzzy.py`, `classify.py`, `extract.py`, `checks.py`, `checkbox.py`, `barcodes.py`, `templates.py`, `expr.py`, `packs.py`, `upload_check.py`, `content_check.py`, `upload_errors.py`, `sandbox.py`, `sandbox_child.py`, `pagepng.py`, `iban.py`, `numbers.py`, `brokercsv.py`, `golden.py` |
+| `config.py`, `logs.py`, `flags.py` | Shared: `Settings`, JSON logging, the flag client (import no layer)                                                                                                                                                                                                                                                                                                                                                                             |
 
 Order: `api > events > services > repositories | clients > schemas | models`; a layer imports only the ones below it.
 Feature packages keep their own layering and contracts: `firm/` (controller > service > repository per feature),
@@ -134,8 +134,9 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
    if the worker is killed hard) and ignores Ctrl-C. P08 (`docscan/pipeline/sandbox_child.py`): no network and no program but
    Tesseract (an audit hook), its own scratch `TMPDIR` emptied after every scan, no core files, Pillow and OpenCV held to
    the pixel cap. `SCAN_ISOLATION=inline` runs scans in the worker (debugging only, no
-   limits; this is an environment setting, not a registry flag). Logs carry the document id, cause (`timeout`, `crash`) and
+   limits; this is an environment setting, not a registry flag). Each stop also counts in `docscan_scan_stopped_total{country,cause}` on `/metrics`. Logs carry the document id, cause (`timeout`, `crash`) and
    exit code, never a name or content.
+
 2. **Text layer:** if a PDF page yields ≥ N words with sane Cyrillic ratio, use
    it. Confidence 1.0 for characters.
 3. **Preprocess (image path):** page contour detection and 4-point perspective
@@ -225,6 +226,7 @@ Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepa
   "ЕИК на …" lines.
 
 Adding a layout:
+
 1. Collect ≥ 5 samples (synthetic or consented, anonymised).
 2. Write the YAML; run `make golden doc_type=... layout=...`.
 3. The pull request must not lower accuracy on any existing golden set.
@@ -467,7 +469,7 @@ recorded (`audit.decision.v1` with `firmId` and `clientId`). Logs: ids, counts, 
   (`export_build.csv_cell`). The layout name is in `X-Export-Layout`.
 - `GET /v1/files/{id}/statement/export` → `taxfiller.bank-statement.v1`: per statement an `opening` row, one `transaction` row per
   entry and a `closing` row (`rowType, statement, statementId, iban, currency, date, valueDate, amount, direction, counterpartyName,
-  counterpartyIban, reference`). Also needs `firm.bank_import`; reads through `StatementService.get` (same decision, same 404s).
+counterpartyIban, reference`). Also needs `firm.bank_import`; reads through `StatementService.get` (same decision, same 404s).
 - `GET /v1/bookkeeping/files-index?client=&entity=&year=` → `taxfiller.file-index.v1`: one row per stored firm file of the client
   (`fileId, entityId, year, period, kind, status, docStatus, source, name, contentType, size, pageCount, uploadedAt, contentPath`);
   never a note or the storage key. Decision `client.read` on the client (restricted clients 404). 422 `index_too_large` past 10 000.
@@ -529,14 +531,14 @@ A failure in any step naks; the step is repeatable (M14).
 
 ## Quality targets (measured on the golden set, per doc type)
 
-| Metric | Target at launch |
-| --- | --- |
-| Form identification accuracy, supported types | ≥ 98% |
-| False identification (wrong type accepted) | ≤ 0.5% — prefer `unknown` |
-| Field accuracy, text-layer PDFs | ≥ 99.5% |
-| Field accuracy, phone photos | ≥ 92%; amounts and identifiers ≥ 97% after validation |
-| Fields accepted with a wrong value and high confidence | ≤ 0.2% — the metric that matters most |
-| p95 processing time, single page | ≤ 5 s photo, ≤ 1 s text layer |
+| Metric                                                 | Target at launch                                      |
+| ------------------------------------------------------ | ----------------------------------------------------- |
+| Form identification accuracy, supported types          | ≥ 98%                                                 |
+| False identification (wrong type accepted)             | ≤ 0.5% — prefer `unknown`                             |
+| Field accuracy, text-layer PDFs                        | ≥ 99.5%                                               |
+| Field accuracy, phone photos                           | ≥ 92%; amounts and identifiers ≥ 97% after validation |
+| Fields accepted with a wrong value and high confidence | ≤ 0.2% — the metric that matters most                 |
+| p95 processing time, single page                       | ≤ 5 s photo, ≤ 1 s text layer                         |
 
 ### Golden sets (Q11)
 
@@ -562,17 +564,17 @@ Measured on the full set, seed 2026 (2026-12-18, Windows host, Tesseract 5.4; fi
 match over all pages of the layout, PDFs and images together). Before = the untuned scanner of Q11; after = Q11a
 (deblur, check boxes from the pixels, relaxed identifier labels, exact corroboration):
 
-| Layout | Pages | Classification before → after | Field accuracy before → after | Wrong value, high confidence |
-| --- | --- | --- | --- | --- |
-| `sb_45_1/label_value` | 32 | 96.9% → 100% | 90.7% → 99.4% | 0 |
-| `sb_45_1/stacked_table` | 32 | 100% → 100% | 92.6% → 99.4% | 0 |
-| `sb_45_5/standard` | 32 | 96.9% → 100% | 96.9% → 100% | 0 |
-| `smetka_izplateni_sumi/standard` | 32 | 96.9% → 96.9% | 94.2% → 96.2% | 0 |
-| `invoice/standard` | 32 | 100% → 100% | 96.6% → 98.8% | 0 |
-| `bank_statement/standard` | 32 | 100% → 100% | 94.9% → 96.5% | 0 |
-| `payroll/standard` | 32 | 100% → 100% | 96.1% → 100% | 0 |
-| `nra_income_statement/standard` | 32 | 96.9% → 100% | 94.0% → 97.4% | 0 |
-| unknown (prose, rental) | 16 | 100% `unknown` | – | 0 |
+| Layout                           | Pages | Classification before → after | Field accuracy before → after | Wrong value, high confidence |
+| -------------------------------- | ----- | ----------------------------- | ----------------------------- | ---------------------------- |
+| `sb_45_1/label_value`            | 32    | 96.9% → 100%                  | 90.7% → 99.4%                 | 0                            |
+| `sb_45_1/stacked_table`          | 32    | 100% → 100%                   | 92.6% → 99.4%                 | 0                            |
+| `sb_45_5/standard`               | 32    | 96.9% → 100%                  | 96.9% → 100%                  | 0                            |
+| `smetka_izplateni_sumi/standard` | 32    | 96.9% → 96.9%                 | 94.2% → 96.2%                 | 0                            |
+| `invoice/standard`               | 32    | 100% → 100%                   | 96.6% → 98.8%                 | 0                            |
+| `bank_statement/standard`        | 32    | 100% → 100%                   | 94.9% → 96.5%                 | 0                            |
+| `payroll/standard`               | 32    | 100% → 100%                   | 96.1% → 100%                  | 0                            |
+| `nra_income_statement/standard`  | 32    | 96.9% → 100%                  | 94.0% → 97.4%                 | 0                            |
+| unknown (prose, rental)          | 16    | 100% `unknown`                | –                             | 0                            |
 
 Overall 272 pages after Q11a: classification 99.6% (98.5% before), false identification 0%, fields 98.3% (94.4%), **0
 wrong values with high confidence of 1441 high-confidence fields**. Text-layer PDFs: 100% fields in every print style.
