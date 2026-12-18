@@ -61,6 +61,11 @@ test('classify applies the level rules in order', () => {
   assert.equal(classify('services/a/src/test/FooTest.kt', '@Testcontainers'), 'integration');
   assert.equal(classify('services/a/tests/integration/test_x.py', ''), 'integration');
   assert.equal(classify('services/a/src/test/FooTest.kt', 'plain'), 'unit');
+  // BFF (TP04d): app.inject with in-memory fakes is unit; sockets and contract checks have their own folders
+  const inject = "const app = await buildApp(deps); await app.inject({ method: 'GET', url: '/' });";
+  assert.equal(classify('apps/bff/test/home.test.ts', inject), 'unit');
+  assert.equal(classify('apps/bff/test/integration/signIn.test.ts', inject), 'integration');
+  assert.equal(classify('apps/bff/test/contract/taxpayerContract.test.ts', inject), 'contract');
 });
 
 test('projectOf groups services and packages by two folders', () => {

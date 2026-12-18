@@ -1,7 +1,4 @@
-import { once } from 'node:events';
-import { request, type IncomingMessage } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   compareSeq,
   firmEventOf,
@@ -18,11 +15,7 @@ import {
   KEY,
   MEMBER,
   OTHER_FIRM,
-  cookie,
-  firmApp,
-  jwt,
   memberToken,
-  type FirmApp,
 } from './firmHarness.js';
 
 const OTHER_MEMBER = 'ae0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b';
@@ -234,74 +227,5 @@ describe('client access check', () => {
     expect(await check.maySee(who, CLIENT)).toBe(false);
     upstream.answers[`practice GET /v1/clients/${CLIENT}`] = { status: 503, body: {} };
     expect(await check.maySee(who, CLIENT)).toBe(false);
-  });
-});
-
-interface StreamResult {
-  status: number;
-  headers: Record<string, unknown>;
-  text: string;
-}
-
-/** Opens the stream on a listening BFF and collects what arrives until `until` says stop (or the stream ends). */
-async function openStream(
-  ctx: FirmApp,
-  headers: Record<string, string>,
-  until: (text: string) => boolean,
-): Promise<StreamResult> {
-  const port = (ctx.app.server.address() as AddressInfo).port;
-  const req = request({ port, path: '/api/firm/v1/events', headers });
-  req.end();
-  const [res] = (await once(req, 'response')) as [IncomingMessage];
-  let text = '';
-  for await (const chunk of res) {
-    text += (chunk as Buffer).toString();
-    if (until(text)) break;
-  }
-  req.destroy();
-  return { status: res.statusCode ?? 0, headers: res.headers, text };
-}
-
-describe('GET /api/firm/v1/events', () => {
-  let ctx: FirmApp;
-  afterEach(async () => ctx?.app.close());
-
-  it('streams events of the firm and heartbeats, unbuffered', async () => {
-    ctx = await firmApp();
-    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
-    const stream = openStream(
-      ctx,
-      { cookie },
-      (t) => t.includes('job.changed') && t.includes(':hb'),
-    );
-    await new Promise((r) => setTimeout(r, 30));
-    ctx.hub.publish(event({ firmId: OTHER_FIRM, id: KEY, type: 'invoice.changed' }));
-    ctx.hub.publish(event());
-    const res = await stream;
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('text/event-stream; charset=utf-8');
-    expect(res.headers['x-accel-buffering']).toBe('no');
-    expect(res.text).toContain(frameOf(event()));
-    expect(res.text).not.toContain('invoice.changed');
-    expect(res.text).toContain(':hb\n\n');
-  });
-
-  it('replays after Last-Event-ID; an expired token ends the stream; a contact gets 404', async () => {
-    ctx = await firmApp(
-      jwt({ ws: FIRM, ws_roles: ['accountant'], exp: Date.parse('2026-12-09T10:00:01Z') / 1000 }),
-    );
-    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
-    ctx.hub.publish(event({ seq: `1-${KEY}` }));
-    ctx.hub.publish(event({ seq: `2-${KEY}`, id: KEY }));
-    const res = await openStream(ctx, { cookie, 'last-event-id': `1-${KEY}` }, () => false);
-    expect(res.status).toBe(200);
-    expect(res.text).not.toContain(`id: 1-${KEY}`);
-    expect(res.text).toContain(`id: 2-${KEY}`);
-    expect(ctx.hub.size).toBe(0);
-    await ctx.app.close();
-
-    ctx = await firmApp(jwt({ ws: FIRM, ws_roles: ['contact'] }));
-    const contact = await ctx.app.inject({ url: '/api/firm/v1/events', headers: { cookie } });
-    expect(contact.statusCode).toBe(404);
   });
 });

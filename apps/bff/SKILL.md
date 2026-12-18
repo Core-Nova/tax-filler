@@ -264,6 +264,15 @@ minimum, override the flag in admin-service with one of the registry's `variants
 - Acting-context tests: an accountant session can never reach a client without
   a successful exchange; switching clients drops the previous acting token.
 - Resilience tests with downstream faults injected (timeouts, 5xx).
+- Test levels (TP04d; counted by `scripts/test-inventory.mjs`): `app.inject` against the built app with in-memory fakes of
+  the services is a **unit** test (no socket, no database). `test/integration/` holds the tests over real sockets: the built
+  app listens on a port, the real OIDC and filing clients talk HTTP to fake identity and filing servers
+  (`signInOverSockets.test.ts`: PKCE sign-in, cookie, CSRF, token renewal, logout, slow, failing and dropped upstream) and the
+  SSE stream (`firmEventStream.test.ts`). `test/contract/` checks real answers of the built app, problem details
+  included, against the response schemas of `contracts/openapi/bff.yaml` and `bff-firm.yaml` (`openapi.ts`: ajv over the
+  YAML; taxpayer, admin, firm and portal) and the GraphQL schema and persisted operations of `contracts/graphql`. Known
+  differences between a route and its contract are written as `it.fails` in `firmPortalContract.test.ts` (they turn into
+  plain `it` when the contract is corrected). New route: add its success and problem answer to the matching contract test.
 
 ## Firm calendar (AF16)
 

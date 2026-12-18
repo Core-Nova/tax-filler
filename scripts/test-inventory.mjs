@@ -15,7 +15,9 @@
 //   integration    Testcontainers, @SpringBootTest, supertest, a database or broker client in the source, or an
 //                  integration folder or name in the path; a Kotlin test class that extends (directly or through
 //                  other base classes) a class of the same project's test sources whose file has such a marker
-//   unit           everything else
+//   unit           everything else (a Fastify `app.inject` test with in-memory fakes is a unit test: no socket, no
+//                  database; the BFF puts tests over real sockets in test/integration/ and checks of served answers against
+//                  contracts/ in test/contract/, which the path rules above pick up, TP04d)
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';

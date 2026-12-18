@@ -207,7 +207,7 @@ export interface Harness {
 }
 
 /** The app with fake services, one shared call log and a captured log stream. */
-export async function makeHarness(): Promise<Harness> {
+export async function makeHarness(userId = 'user-1'): Promise<Harness> {
   const lines: string[] = [];
   const logStream = new Writable({
     write(chunk, _enc, done) {
@@ -221,7 +221,7 @@ export async function makeHarness(): Promise<Harness> {
   await store.set(
     {
       id: 'sess-1',
-      userId: 'user-1',
+      userId,
       roles: ['TAX_USER'],
       accessToken: 'access-session',
       refreshToken: 'r',
