@@ -1,0 +1,52 @@
+# Type of every app, service, lib and package (CE02). `pnpm docs:check` fails when a folder under
+# apps/, services/, libs/, packages/ or jurisdictions/ has no line here, or a line points to a folder
+# that does not exist. The rules per type are in coding-excellence.md.
+# One line per folder: `<folder>: <type>`. `scripts` is one entry for the whole scripts/ folder.
+types:
+  - REST service
+  - gateway
+  - BFF
+  - rules engine
+  - worker
+  - client app
+  - library
+  - scripts
+
+folders:
+  apps/admin: client app
+  apps/bff: BFF
+  apps/client: client app
+  services/admin-service: REST service
+  services/api-gateway: gateway
+  services/audit-service: REST service
+  services/billing-service: REST service
+  services/compliance-service: REST service
+  services/conversation-service: REST service
+  services/document-service: REST service # also runs the NATS scan worker (docscan.worker)
+  services/filing-service: REST service
+  services/identity-service: REST service
+  services/insights-service: REST service
+  services/notification-service: REST service
+  services/practice-service: REST service
+  services/submission-service: REST service
+  services/tax-engine: rules engine
+  services/work-service: REST service
+  libs/common: library
+  libs/contract-clients: library
+  libs/flags: library
+  libs/jurisdiction: library
+  libs/messaging: library
+  libs/pdf: library
+  libs/records: library
+  libs/security: library
+  libs/testing: library
+  libs/validation: library
+  libs/web: library
+  packages/api-types: library
+  packages/authz: library
+  packages/e2e: scripts
+  packages/flags: library
+  packages/test-data: library
+  jurisdictions/bg: library
+  jurisdictions/xt: library
+  scripts: scripts

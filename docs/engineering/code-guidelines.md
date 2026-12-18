@@ -2,6 +2,8 @@
 
 Rules every change follows, in every language in the monorepo. Reviews and the scheduled routine
 check against this page; the lint and architecture tests listed at the end enforce most of it.
+The rules per service type and per language, and which checks run today, are in
+[coding excellence](coding-excellence.md); the type of each folder is in [service-types.yaml](service-types.yaml).
 The rules come from the project owner (2026-11-16) and are not optional.
 
 ## 1. Layered architecture
