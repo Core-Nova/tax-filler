@@ -71,8 +71,10 @@ accept page with the code, `date` the last day the code works; filed under the i
 invites a client's contact to its portal; the same params, `link` to `<web app>/portal/invitations/accept?code=...`), `firm_invitation`
 (identity-service, AX04: a partner invites someone to join the firm; params `link` to `<web app>/firm/invitations/accept?code=...`,
 `date` the last day; filed under the inviting member's id), `welcome` and
-`password_changed` (identity-service, U06: after a password reset). Account and security mails (U06, U07):
-`email_change_confirm` and `email_changed_notice` (templates only: identity has no e-mail change flow yet), `new_sign_in` and
+`password_changed` (identity-service, U06: after a password reset or a change while signed in). Account and security mails (U06, U07):
+`email_change_confirm` (identity-service, G17a: to the new address, link to `<web app>/account?emailChange=...`, 24 h, single use,
+confirmed by the same account signed in; params `link` and `date`, the last day) and `email_changed_notice` (to the old address after
+the change; params `date` and `link` only, so it can never show the new address), `new_sign_in` and
 `two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
 (identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
 filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content), and `deadline_reminder` (O07: params `date`, the filing deadline, and `link`; category `reminders`, so an unsubscribe applies; no amounts or return content).

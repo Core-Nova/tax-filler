@@ -2,7 +2,7 @@ category: security
 params:
   link:
     kind: link
-    sample: https://app.taxfiller.localhost/account/email/confirm?token=sample
+    sample: https://app.taxfiller.localhost/account?emailChange=sample-token
   date:
     kind: date
     sample: '2026-11-16'

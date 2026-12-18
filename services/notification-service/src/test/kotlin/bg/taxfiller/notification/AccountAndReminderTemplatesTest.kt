@@ -70,6 +70,27 @@ class AccountAndReminderTemplatesTest {
     }
 
     @Test
+    fun `the e-mail change confirmation names its last day, says it works once and that a sign-in confirms it`() {
+        val bg = render("email_change_confirm", TemplateLocale.BG)
+        val en = render("email_change_confirm", TemplateLocale.EN)
+        listOf(bg, en).forEach { it.text shouldContain "16.11.2026" }
+        bg.text shouldContain "само веднъж"
+        bg.text shouldContain "влез в профила си"
+        en.text shouldContain "works once"
+        en.text shouldContain "sign in to your account"
+    }
+
+    @Test
+    fun `the notice to the old address takes no address of any kind`() {
+        val template = RealTemplates.repository.find("email_changed_notice")!!
+        template.params.keys shouldBe setOf("date", "link")
+        TemplateLocale.entries.forEach { locale ->
+            val out = render("email_changed_notice", locale)
+            listOf(out.subject, out.html, out.text).forEach { it shouldNotContain "example." }
+        }
+    }
+
+    @Test
     fun `the reminders do not say what the document or the return contains`() {
         listOf("document_ready", "return_unfinished", "deadline_reminder").forEach { name ->
             TemplateLocale.entries.forEach { locale ->
