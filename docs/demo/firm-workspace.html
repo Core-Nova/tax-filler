@@ -1449,7 +1449,7 @@ FLOW.invite = {
   t: 'Invite a colleague', fin: 'Send invite',
   init: () => ({ name: '', mail: '', role: 'Accountant', gs: Object.keys(G) }),
   steps: [
-    { t: 'Person', f: [{ k: 'name', l: 'Name', req: 1 }, { k: 'mail', l: 'Work e-mail', t: 'email', req: 1 }, { k: 'role', l: 'Role', t: 'radio', o: [['Partner', 'Partner', 'Everything, including billing and approvals'], ['Accountant', 'Accountant', 'The clients they are given, no firm settings'], ['Assistant', 'Assistant', 'Documents, requests and messages'], ['Read-only', 'Read-only', 'Sees, changes nothing']] }] },
+    { t: 'Person', f: [{ k: 'name', l: 'Name', req: 1 }, { k: 'mail', l: 'Work e-mail', t: 'email', req: 1 }, { k: 'role', l: 'Role', t: 'radio', o: [['Partner', 'Partner', 'Everything, including billing and approvals'], ['Accountant', 'Accountant', 'The clients they are given, no firm settings'], ['Assistant', 'Assistant', 'Documents, requests and messages'], ['Reception', 'Reception', 'Shared inboxes, the phone and meetings'], ['Read-only', 'Read-only', 'Sees, changes nothing']] }] },
     { t: 'Access', f: [{ k: 'gs', l: 'Client groups they can open', t: 'checks', o: optsG }, { t: 'info', l: 'Two-step sign-in is required before the first sign-in. Every client file they open is logged.' }] },
     { t: 'Review', review: 1 }],
   done: v => { const r = { id: uid('nm'), t: v.name, email: v.mail, role: v.role, st: 'sent', h: [] }; logRec(r, 'Invite sent'); RX.invite.push(r); return 'Invite sent to ' + v.mail; },
@@ -1940,7 +1940,7 @@ LIFE.job.s = [
   ['review', 'Review', 'info', 'Approve', 'ready'], ['ready', 'Ready to file', 'info', 'File with КЕП', 'filed', 'filejob'],
   ['filed', 'Filed', 'ok', 'Invoice it', 'invoiced'], ['invoiced', 'Invoiced', 'ok', null, null, null, 'auto']];
 LIFE.job.alt = { waiting: [['Send a reminder', '', 'remind'], ['Log time', '', 'logtime']], progress: [['Log time', '', 'logtime'], ['Back to waiting', 'waiting']],
-  review: [['Send back with comments', '', 'sendback'], ['Ask the client to approve', '', 'approval']], ready: [['Back to review', 'review']], invoiced: [['Reopen', 'progress']] };
+  review: [['Send back with comments', '', 'sendback'], ['Ask the client to approve', '', 'approval']], ready: [['Back to review', 'review']] };
 LIFE.job.where = 'Pipelines and a client’s Work tab; recurring jobs come from the engagements on the 1st. Preparer → reviewer → client approval → filing';
 WF_ORDER.push('appr', 'time', 'grp', 'ent', 'member', 'svc', 'rule');
 
@@ -1984,7 +1984,7 @@ const EDIT = {
     get: r => ({ who: r.who, rev: r.rev && r.rev !== r.who ? r.rev : (r.who === 'gp' ? 'dn' : 'gp'), due: r.due, per: r.per, bud: String(r.bud), dn: String(r.docs[1]), note: r.note || '' }),
     set: (r, v) => { Object.assign(r, { who: v.who, rev: v.rev, due: v.due, per: v.per, note: v.note, bud: parseFloat(v.bud) || r.bud }); r.docs[1] = Math.max(r.docs[0], parseInt(v.dn, 10) || 0); },
     check: v => (v.who === v.rev ? 'The reviewer must be someone other than the preparer' : ''),
-    lock: r => (['filed', 'invoiced'].includes(r.st) ? 'Filed work is locked. Reopen the job to change it, or add a correction job.' : '') },
+    lock: r => (['filed', 'invoiced'].includes(r.st) ? 'Filed work is locked. To change what was filed, add a correction job.' : '') },
   deadline: { f: () => [{ k: 'n', l: 'What is due', req: 1 }, { k: 'kind', l: 'Kind', t: 'radio', o: [['filing', 'Filing with an authority'], ['payment', 'Payment'], ['internal', 'Internal']] }, { k: 'd', l: 'Date', t: 'date', req: 1 }, { k: 'g', l: 'Client', t: 'sel', o: optsGor('Firm-wide') }, { k: 'who', l: 'Owner', t: 'sel', o: optsM }, { k: 'rem', l: 'Remind the owner', t: 'sel', o: [['7', '7 days before'], ['3', '3 days before'], ['1', '1 day before']] }],
     get: r => ({ n: r.n, kind: r.kind || 'filing', d: r.d, g: r.g || '', who: r.who || ME, rem: r.rem || '3' }) },
   meet: { f: () => [{ k: 'n', l: 'Title', req: 1 }, { k: 'g', l: 'Client', t: 'sel', o: optsGor('Internal') }, { k: 'd', l: 'Date', t: 'date', req: 1 }, { k: 't', l: 'Time', t: 'time' }, { k: 'who', l: 'Who from the firm', t: 'sel', o: optsM }, { k: 'place', l: 'Where' }, { k: 'notes', l: 'Notes', t: 'area' }],
@@ -2540,7 +2540,7 @@ BTNMAP.push(
 );
 R.workflows = () => `<div class="head"><div><h1 class="h1">Workflows</h1><p class="sub">Who does what each day, then every workflow with its statuses and live counts. Click any record name anywhere to edit it, move it on, comment or see its history. In this demo, client and system steps are buttons marked Simulate.</p></div></div>
   <div class="cols">${JOURNEYS.map(j => `<div class="panel stack" style="gap:8px"><div><span class="h2">${j[0]}</span><p class="small muted" style="margin:2px 0 0">${esc(j[1])}</p></div><ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">${j[2].map(s => `<li><button class="lnk" data-go="${s[2]}"><b>${esc(s[0])}</b></button><br><span class="small muted">${esc(s[1])}</span></li>`).join('')}</ol></div>`).join('')}</div>
-  <div class="panel stack"><span class="h2">Editing rules</span><div class="list small"><div>Every row opens its record. The panel shows the fields, the status bar, the next step, <b>Edit</b>, <b>Delete</b> where allowed, comments and the history.</div><div>Edit shows every change before it is saved and writes “Edited: field: old → new” to the history.</div><div>Locked on purpose: issued invoices (credit note instead), signed proposals (new proposal), booked files and filed jobs (reopen first), sent e-mails (follow-up), submitted timesheets (partner sends back), former clients (take back first).</div></div></div>
+  <div class="panel stack"><span class="h2">Editing rules</span><div class="list small"><div>Every row opens its record. The panel shows the fields, the status bar, the next step, <b>Edit</b>, <b>Delete</b> where allowed, comments and the history.</div><div>Edit shows every change before it is saved and writes “Edited: field: old → new” to the history.</div><div>Locked on purpose: issued invoices (credit note instead), signed proposals (new proposal), booked files (reopen first), filed jobs (add a correction job), sent e-mails (follow-up), submitted timesheets (partner sends back), former clients (take back first).</div></div></div>
   ${WF_ORDER.map(wfCard).join('')}
   <div class="panel flush"><div class="ph"><span class="h2">Every button</span><span class="small muted">What each button in the workspace starts</span></div><div class="tw"><table class="tbl"><thead><tr><th>Where</th><th>Buttons</th><th>What happens</th></tr></thead><tbody>${BTNMAP.map(b => `<tr><td class="nw"><b>${esc(b[0])}</b></td><td>${esc(b[1])}</td><td class="small">${esc(b[2])}</td></tr>`).join('')}</tbody></table></div></div>`;
 
