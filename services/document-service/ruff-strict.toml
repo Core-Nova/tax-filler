@@ -1,0 +1,13 @@
+# CE06: the stricter ruff rule sets. Same settings as pyproject.toml plus the rules below.
+# Not run by `ruff check` itself: scripts/check-python-baseline.mjs runs it and compares the findings with
+# config/quality/python-ruff-baseline.json (rule and file counts; they may only shrink), so new code is strict
+# while today's findings are listed, not silenced with noqa comments.
+extend = "pyproject.toml"
+
+[lint]
+extend-select = ["S", "C90", "N", "PT", "ERA", "TRY", "PERF", "C4", "DTZ", "LOG"]
+
+[lint.extend-per-file-ignores]
+# asserts and fixed secrets are what tests are made of
+"tests/*" = ["S101", "S105", "S106"]
+"../../tests/roundtrip/*" = ["S101"]

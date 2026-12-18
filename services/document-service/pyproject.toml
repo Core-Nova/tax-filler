@@ -243,3 +243,11 @@ forbidden_modules = [
     "docscan.config",
     "docscan.firm",
 ]
+
+# CE06: mypy strict. Configured only: mypy is not in uv.lock (planned; once it is added, record today's
+# error counts per file in config/quality/python-mypy-baseline.json and enforce them like the ruff baseline).
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = ["src"]
+packages = ["docscan", "docscan_bg"]

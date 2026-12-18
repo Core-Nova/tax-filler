@@ -1,0 +1,998 @@
+[
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan_bg/samples.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/src/docscan_bg/samples.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan_bg/samples.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S104",
+    "path": "services/document-service/src/docscan/api/__main__.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "C901",
+    "path": "services/document-service/src/docscan/api/app.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N806",
+    "path": "services/document-service/src/docscan/api/app.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/api/app.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY301",
+    "path": "services/document-service/src/docscan/bankstatement/values.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/clients/bus.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N818",
+    "path": "services/document-service/src/docscan/clients/malware.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/clients/malware.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY300",
+    "path": "services/document-service/src/docscan/clients/storage.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/clients/tokens.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/clients/tokens.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S104",
+    "path": "services/document-service/src/docscan/events/metrics.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/events/metrics.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/events/worker.py",
+    "count": 12,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/firm/bridges_controller.py",
+    "count": 7,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S608",
+    "path": "services/document-service/src/docscan/firm/bridges_repository.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/consumer.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/firm/controller.py",
+    "count": 9,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/firm/erasure_controller.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/erasure.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/export_build.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/firm/export_controller.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/firm/ingest_controller.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/purge.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S608",
+    "path": "services/document-service/src/docscan/firm/repository.py",
+    "count": 7,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/firm/repository.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/service.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/firm/sort_controller.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/firm/sorting.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/sorting.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/firm/statement.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N815",
+    "path": "services/document-service/src/docscan/firm/store_controller.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S608",
+    "path": "services/document-service/src/docscan/firm/store_repository.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/firm/store_repository.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PERF401",
+    "path": "services/document-service/src/docscan/firm/store.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/firmretention/rules.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/firmsort/read.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/firmsort/rules.py",
+    "count": 10,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S608",
+    "path": "services/document-service/src/docscan/migrations/runner.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/models/envelope.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/models/envelope.py",
+    "count": 15,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/pipeline/adapters.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY301",
+    "path": "services/document-service/src/docscan/pipeline/checks.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "C901",
+    "path": "services/document-service/src/docscan/pipeline/engine.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/pipeline/engine.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/pipeline/engine.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY301",
+    "path": "services/document-service/src/docscan/pipeline/engine.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/pipeline/expr.py",
+    "count": 9,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "C901",
+    "path": "services/document-service/src/docscan/pipeline/extract.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/pipeline/extract.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "C901",
+    "path": "services/document-service/src/docscan/pipeline/fuzzy.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S603",
+    "path": "services/document-service/src/docscan/pipeline/ocr.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/pipeline/ocr.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PERF401",
+    "path": "services/document-service/src/docscan/pipeline/packs.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/pipeline/sandbox_child.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N818",
+    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S603",
+    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S607",
+    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "C901",
+    "path": "services/document-service/src/docscan/pipeline/templates.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PERF401",
+    "path": "services/document-service/src/docscan/pipeline/templates.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/pipeline/templates.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY301",
+    "path": "services/document-service/src/docscan/pipeline/templates.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY300",
+    "path": "services/document-service/src/docscan/pipeline/upload_check.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY301",
+    "path": "services/document-service/src/docscan/pipeline/upload_check.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N818",
+    "path": "services/document-service/src/docscan/pipeline/upload_errors.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S608",
+    "path": "services/document-service/src/docscan/repositories/db.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/repositories/db.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/saft/table.py",
+    "count": 9,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/src/docscan/services/audit.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/services/audit.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/services/datakeys.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/src/docscan/services/datakeys.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan/services/documents.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY400",
+    "path": "services/document-service/src/docscan/services/documents.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/bankstatement_samples.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/contract/test_checker_contract.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/contract/test_flows_contract.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/docscan_xt/samples.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/firmsort_samples.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PERF401",
+    "path": "services/document-service/tests/fuzz_corpus.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/fuzz_corpus.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/integration/test_s3_storage_integration.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/integration/test_upload_scan_event_integration.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/integration/test_upload_scan_event_integration.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S607",
+    "path": "services/document-service/tests/sandbox_targets.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/sandbox_targets.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_auth.py",
+    "count": 7,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_bank_statement_import.py",
+    "count": 19,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_bookkeeping_bridges.py",
+    "count": 12,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_client_export.py",
+    "count": 13,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_decision_records.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_document_store.py",
+    "count": 24,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_entity_retention.py",
+    "count": 12,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_export.py",
+    "count": 7,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_firm_files.py",
+    "count": 41,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_firm_sorting.py",
+    "count": 13,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/service/test_firm_sorting.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/service/test_firm_sorting.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_flow.py",
+    "count": 28,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/service/test_flow.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "ERA001",
+    "path": "services/document-service/tests/service/test_hostile_uploads.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_hostile_uploads.py",
+    "count": 11,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/service/test_hostile_uploads.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_ingest.py",
+    "count": 19,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S608",
+    "path": "services/document-service/tests/service/test_migrations.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_revoked_grants.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_scan_limits.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/service/test_scan_limits.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_taxpayer_access.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_taxpayer_keys.py",
+    "count": 8,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/service/test_tolerant_reader.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_auth_claims.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_authz_vectors.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/test_authz_vectors.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_bank_statement.py",
+    "count": 9,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_barcodes.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/test_barcodes.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_broker_csv.py",
+    "count": 7,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_bus_auth.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_checks.py",
+    "count": 7,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_classify.py",
+    "count": 8,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S603",
+    "path": "services/document-service/tests/test_determinism.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT006",
+    "path": "services/document-service/tests/test_envelope.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT011",
+    "path": "services/document-service/tests/test_envelope.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_envelope.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_extract.py",
+    "count": 23,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_extract.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/test_extract.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_firmretention.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT011",
+    "path": "services/document-service/tests/test_firmsort_read.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_firmsort_read.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_firmsort.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_firmsort.py",
+    "count": 17,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT017",
+    "path": "services/document-service/tests/test_fuzz_uploads.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_fuzz_uploads.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_fuzzy.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_golden.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_identifiers.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_imaging.py",
+    "count": 9,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_malware.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_nra_income_statement.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_nra_income_statement.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_ocr.py",
+    "count": 4,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_packs.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_pipeline.py",
+    "count": 8,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_pipeline.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_prepared_pages.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_saft_table.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "N817",
+    "path": "services/document-service/tests/test_samples.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_samples.py",
+    "count": 6,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/tests/test_samples.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_sandbox.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S603",
+    "path": "services/document-service/tests/test_sandbox.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S607",
+    "path": "services/document-service/tests/test_sandbox.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "TRY003",
+    "path": "services/document-service/tests/test_scan_subjects.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_templates.py",
+    "count": 5,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_textlayer.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_upload_check.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "services/document-service/tests/test_upload_hardening.py",
+    "count": 3,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PERF401",
+    "path": "tests/roundtrip/compare.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "PT018",
+    "path": "tests/roundtrip/test_roundtrip.py",
+    "count": 2,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  }
+]
