@@ -850,7 +850,7 @@ the BFF's), no consent screen.
   `Cache-Control: max-age=3600, public, must-revalidate` plus Last-Modified), allowed by `default-src self`; no inline style, script or
   event handler anywhere (tested). Source Serif 4 Bold (SIL OFL, licence beside it) is self-hosted in `assets/fonts/` for headings; body text uses
   the system sans stack (Inter if installed). `/assets` is open to the MFA gate so the code pages get their styles. Light and dark follow
-  prefers-color-scheme with the client tokens; no JavaScript is needed.
+  prefers-color-scheme with the client tokens (`apps/client/test/identityPagesTokens.test.ts` fails when `identity.css` drifts from `tokens.ts`: colours, radius, type, AA contrast); no JavaScript is needed.
 - **Consent page**: not built. Every client is first party and `requireAuthorizationConsent(false)`; the consent record is D15 ("Consents").
 
 ## Consents (D15)
