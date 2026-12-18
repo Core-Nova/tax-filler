@@ -26,8 +26,26 @@ input:
     L9F: 'yes'
     L9G: 'yes'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '12000.00', tax_total: '1200.00' } }
-    - { id: item-2, docType: home_repair_invoice, source: TYPED, fields: { issuer_name: 'Firm', issuer_eik: '000000000', document_number: '0000000301', document_date: '2026-03-03', labour_amount: '900.00', total_amount: '700.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '12000.00', tax_total: '1200.00' },
+      }
+    - {
+        id: item-2,
+        docType: home_repair_invoice,
+        source: TYPED,
+        fields:
+          {
+            issuer_name: 'Firm',
+            issuer_eik: '000000000',
+            document_number: '0000000301',
+            document_date: '2026-03-03',
+            labour_amount: '900.00',
+            total_amount: '700.00',
+          },
+      }
   details: {}
 expected:
   /reliefs/0/allowed: '900.00'

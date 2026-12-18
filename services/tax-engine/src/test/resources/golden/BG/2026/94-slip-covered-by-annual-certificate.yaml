@@ -3,7 +3,7 @@
 # row), not copied from the engine.
 # A slip from a payer whose annual certificate is there (same EIK) is not added again (WARNING slip_covered_by_certificate).
 #   307               12000.00 - 3000.00 = 9000.00; tax due 900.00; withheld 900.00; result 0.00
-name: 'Payment slip covered by the payer''s annual certificate'
+name: "Payment slip covered by the payer's annual certificate"
 status: engineering
 input:
   answers:
@@ -24,8 +24,30 @@ input:
     F3: 'no'
     F4: 'withheld'
   items:
-    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '123123123', tax_year: '2026', income_306_307: '12000.00', tax_306_307: '900.00' } }
-    - { id: item-2, docType: smetka_izplateni_sumi, source: TYPED, fields: { payer_eik: '123123123', gross_amount: '3000.00', statutory_expenses: '750.00', tax_withheld: '225.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '123123123',
+            tax_year: '2026',
+            income_306_307: '12000.00',
+            tax_306_307: '900.00',
+          },
+      }
+    - {
+        id: item-2,
+        docType: smetka_izplateni_sumi,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '123123123',
+            gross_amount: '3000.00',
+            statutory_expenses: '750.00',
+            tax_withheld: '225.00',
+          },
+      }
   details: {}
 expected:
   /totalBase: '9000.00'

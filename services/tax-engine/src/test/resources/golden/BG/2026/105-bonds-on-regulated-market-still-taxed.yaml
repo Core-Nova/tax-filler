@@ -25,8 +25,32 @@ input:
     P1: ['securities']
     P5: ['bg_broker']
   items:
-    - { id: item-1, docType: broker_statement, source: TYPED, fields: { asset_kind: 'bonds', proceeds: '11000.00', cost: '10000.00', regulated_market: 'true', trade_date: '2026-04-04' } }
-    - { id: item-2, docType: broker_statement, source: TYPED, fields: { asset_kind: 'shares', proceeds: '9000.00', cost: '4000.00', regulated_market: 'true', trade_date: '2026-04-05' } }
+    - {
+        id: item-1,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          {
+            asset_kind: 'bonds',
+            proceeds: '11000.00',
+            cost: '10000.00',
+            regulated_market: 'true',
+            trade_date: '2026-04-04',
+          },
+      }
+    - {
+        id: item-2,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          {
+            asset_kind: 'shares',
+            proceeds: '9000.00',
+            cost: '4000.00',
+            regulated_market: 'true',
+            trade_date: '2026-04-05',
+          },
+      }
   details: {}
 expected:
   /securities/net: '1000.00'

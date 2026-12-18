@@ -27,8 +27,18 @@ input:
     F4: 'none'
     F5: '10000.00'
   items:
-    - { id: item-1, docType: own_business_income, source: TYPED, fields: { description: 'Lessons', income_code: '307', gross_amount: '6000.00' } }
-    - { id: item-2, docType: own_business_income, source: TYPED, fields: { description: 'Articles', income_code: '304', gross_amount: '4000.00' } }
+    - {
+        id: item-1,
+        docType: own_business_income,
+        source: TYPED,
+        fields: { description: 'Lessons', income_code: '307', gross_amount: '6000.00' },
+      }
+    - {
+        id: item-2,
+        docType: own_business_income,
+        source: TYPED,
+        fields: { description: 'Articles', income_code: '304', gross_amount: '4000.00' },
+      }
   details: {}
 expected:
   /incomes/0/code: '307'

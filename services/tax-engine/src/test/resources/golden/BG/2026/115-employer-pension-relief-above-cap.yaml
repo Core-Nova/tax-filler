@@ -23,7 +23,18 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', main_employer: 'true', relief_voluntary_pension: '3000.00', tax_total: '1700.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '20000.00',
+            main_employer: 'true',
+            relief_voluntary_pension: '3000.00',
+            tax_total: '1700.00',
+          },
+      }
   details: { relief.voluntary_pension: '3000.00' }
 expected:
   /reliefs/0/allowed: '2000.00'

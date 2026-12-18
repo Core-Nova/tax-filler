@@ -23,7 +23,19 @@ input:
     O1: ['cooperative', 'inherited_rights']
     O2: 'company'
   items:
-    - { id: item-1, docType: sb_45_7, source: TYPED, fields: { payer_eik: '565656565', tax_year: '2026', income_604: '1500.00', income_605: '1000.00', tax_withheld: '250.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_7,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '565656565',
+            tax_year: '2026',
+            income_604: '1500.00',
+            income_605: '1000.00',
+            tax_withheld: '250.00',
+          },
+      }
   details: {}
 expected:
   /totalBase: '2500.00'

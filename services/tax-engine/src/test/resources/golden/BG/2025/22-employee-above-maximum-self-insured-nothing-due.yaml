@@ -33,7 +33,12 @@ input:
     F6: '1077.00'
     F7: 12
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '50000.00', tax_total: '5000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '50000.00', tax_total: '5000.00' },
+      }
   details: {}
 expected:
   /equalisation/insurableIncome: '0.00'

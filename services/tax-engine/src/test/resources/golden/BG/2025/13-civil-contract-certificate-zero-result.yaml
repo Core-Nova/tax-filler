@@ -27,7 +27,19 @@ input:
     F3: 'no'
     F4: 'withheld'
   items:
-    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '000000000', tax_year: '2025', income_306_307: '9000.00', contributions_306_307: '1238.40', tax_306_307: '551.16' } }
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2025',
+            income_306_307: '9000.00',
+            contributions_306_307: '1238.40',
+            tax_306_307: '551.16',
+          },
+      }
   details: {}
 expected:
   /incomes/0/code: '307'

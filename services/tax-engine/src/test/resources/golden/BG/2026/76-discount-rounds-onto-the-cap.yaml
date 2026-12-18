@@ -23,7 +23,12 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '60000.00', tax_total: '886.99' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '60000.00', tax_total: '886.99' },
+      }
   details: {}
 expected:
   /tax/due: '6000.00'

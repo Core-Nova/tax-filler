@@ -24,7 +24,12 @@ input:
     L1: 'no'
     L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '24000.00', tax_total: '2400.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '24000.00', tax_total: '2400.00' },
+      }
   details: { children.count: '4' }
 expected:
   /reliefs/0/key: 'children'

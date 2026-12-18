@@ -26,8 +26,25 @@ input:
     A3: 'yes'
     A4: 'yes'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
-    - { id: item-2, docType: foreign_tax_proof, source: TYPED, fields: { country: 'DE', income_kind: 'dividends', income_amount: '1000.00', tax_paid: '263.75', currency: 'EUR' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_total: '2000.00' },
+      }
+    - {
+        id: item-2,
+        docType: foreign_tax_proof,
+        source: TYPED,
+        fields:
+          {
+            country: 'DE',
+            income_kind: 'dividends',
+            income_amount: '1000.00',
+            tax_paid: '263.75',
+            currency: 'EUR',
+          },
+      }
   details: {}
 expected:
   /totalBase: '20000.00'

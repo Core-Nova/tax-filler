@@ -26,7 +26,18 @@ input:
     F4: 'both'
     F5: '4000.00'
   items:
-    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '000000000', tax_year: '2026', income_306_307: '10000.00', tax_306_307: '750.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_306_307: '10000.00',
+            tax_306_307: '750.00',
+          },
+      }
   details: { advance.freelance: '400.00' }
 expected:
   /totalBase: '10500.00'

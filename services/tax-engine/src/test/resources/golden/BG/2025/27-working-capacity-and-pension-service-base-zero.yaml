@@ -23,7 +23,12 @@ input:
     L10: 'yes'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '9000.00', tax_total: '900.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '9000.00', tax_total: '900.00' },
+      }
   details: { relief.pension_service: '2000.00' }
 expected:
   /reliefs/0/key: 'working_capacity'

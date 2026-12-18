@@ -30,8 +30,18 @@ input:
     L1: 'no'
     L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
-    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: '70000.00', acquisition_cost: '60000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '30000.00', tax_total: '3000.00' },
+      }
+    - {
+        id: item-2,
+        docType: notary_deed,
+        source: TYPED,
+        fields: { sale_price: '70000.00', acquisition_cost: '60000.00' },
+      }
   details: { children.count: '1' }
 expected:
   /totalBase: '39000.00'

@@ -25,7 +25,18 @@ input:
     L1: 'no'
     L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', main_employer: 'true', relief_children: '9203.25', tax_total: '2079.68' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '30000.00',
+            main_employer: 'true',
+            relief_children: '9203.25',
+            tax_total: '2079.68',
+          },
+      }
   details: { children.count: '5' }
 expected:
   /reliefs/0/allowed: '9203.25'

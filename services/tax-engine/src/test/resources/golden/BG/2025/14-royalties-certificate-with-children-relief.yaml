@@ -30,7 +30,19 @@ input:
     L1: 'no'
     L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '000000000', tax_year: '2025', income_302_305: '12000.00', code_302_305: '304', tax_302_305: '720.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2025',
+            income_302_305: '12000.00',
+            code_302_305: '304',
+            tax_302_305: '720.00',
+          },
+      }
   details: { children.count: '1' }
 expected:
   /incomes/0/code: '304'

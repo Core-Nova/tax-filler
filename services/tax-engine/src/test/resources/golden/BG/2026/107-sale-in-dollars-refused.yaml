@@ -25,8 +25,18 @@ input:
     P3: 'no'
     P4: '2025-02-01'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '10000.00', tax_total: '1000.00' } }
-    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: '100000.00', acquisition_cost: '50000.00', currency: 'USD' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '10000.00', tax_total: '1000.00' },
+      }
+    - {
+        id: item-2,
+        docType: notary_deed,
+        source: TYPED,
+        fields: { sale_price: '100000.00', acquisition_cost: '50000.00', currency: 'USD' },
+      }
   details: {}
 expected:
   /totalBase: '10000.00'

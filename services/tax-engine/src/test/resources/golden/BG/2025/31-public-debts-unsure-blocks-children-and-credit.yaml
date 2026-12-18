@@ -24,7 +24,12 @@ input:
     L1: 'no'
     L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '18000.00', tax_total: '1700.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '18000.00', tax_total: '1700.00' },
+      }
   details: { children.count: '1' }
 expected:
   /taxableBase: '18000.00'

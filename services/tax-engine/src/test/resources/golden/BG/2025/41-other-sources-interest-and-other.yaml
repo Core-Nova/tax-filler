@@ -24,8 +24,24 @@ input:
     O1: ['interest', 'other']
     O2: 'both'
   items:
-    - { id: item-1, docType: sb_45_7, source: TYPED, fields: { payer_eik: '565656565', tax_year: '2025', income_603: '3000.00', tax_withheld: '300.00' } }
-    - { id: item-2, docType: other_income, source: TYPED, fields: { description: 'Other', income_code: '606', amount: '500.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_7,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '565656565',
+            tax_year: '2025',
+            income_603: '3000.00',
+            tax_withheld: '300.00',
+          },
+      }
+    - {
+        id: item-2,
+        docType: other_income,
+        source: TYPED,
+        fields: { description: 'Other', income_code: '606', amount: '500.00' },
+      }
   details: {}
 expected:
   /incomes/0/code: '603'

@@ -24,7 +24,12 @@ input:
     L7C: 'no'
     L7B: 'yes'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '30000.00', tax_total: '3000.00' },
+      }
   details: { relief.mortgage.interest: '2000.00', relief.mortgage.principal: '60000.00' }
 expected:
   /totalReliefs: '0.00'

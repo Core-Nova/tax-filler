@@ -26,7 +26,19 @@ input:
     R4: 'none'
     R5: 'no'
   items:
-    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '000000000', tax_year: '2026', income_401_403: '8000.00', code_401_403: '402', tax_401_403: '720.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_401_403: '8000.00',
+            code_401_403: '402',
+            tax_401_403: '720.00',
+          },
+      }
   details: {}
 expected:
   /incomes/0/code: '402'

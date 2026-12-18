@@ -25,7 +25,19 @@ input:
     F3: 'no'
     F4: 'withheld'
   items:
-    - { id: item-1, docType: smetka_izplateni_sumi, source: TYPED, fields: { payer_eik: '000000000', income_code: '304', gross_amount: '5000.00', statutory_expenses: '1250.00', tax_withheld: '375.00' } }
+    - {
+        id: item-1,
+        docType: smetka_izplateni_sumi,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            income_code: '304',
+            gross_amount: '5000.00',
+            statutory_expenses: '1250.00',
+            tax_withheld: '375.00',
+          },
+      }
   details: {}
 expected:
   /incomes/0/code: '304'

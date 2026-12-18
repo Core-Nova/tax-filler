@@ -26,9 +26,32 @@ input:
     P1: ['securities']
     P5: ['foreign_broker', 'crypto_exchange']
   items:
-    - { id: item-1, docType: broker_statement, source: TYPED, fields: { asset_kind: 'shares', proceeds: '16000.00', cost: '10000.00', trade_date: '2025-03-03' } }
-    - { id: item-2, docType: broker_statement, source: TYPED, fields: { asset_kind: 'crypto', proceeds: '2000.00', cost: '3000.00', trade_date: '2025-06-14' } }
-    - { id: item-3, docType: broker_statement, source: TYPED, fields: { asset_kind: 'forex', proceeds: '4500.00', cost: '4000.00', trade_date: '2025-10-01' } }
+    - {
+        id: item-1,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          {
+            asset_kind: 'shares',
+            proceeds: '16000.00',
+            cost: '10000.00',
+            trade_date: '2025-03-03',
+          },
+      }
+    - {
+        id: item-2,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: 'crypto', proceeds: '2000.00', cost: '3000.00', trade_date: '2025-06-14' },
+      }
+    - {
+        id: item-3,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: 'forex', proceeds: '4500.00', cost: '4000.00', trade_date: '2025-10-01' },
+      }
   details: {}
 expected:
   /securities/rows/0/code: '508'

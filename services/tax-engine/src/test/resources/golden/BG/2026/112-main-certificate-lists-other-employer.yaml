@@ -6,7 +6,7 @@
 #   main              24000.00 - 3307.20 = 20692.80
 #   other             6000.00 - 826.80 = 5173.20
 #   total base        25866.00; tax due 2586.60; withheld row 20 2586.60; result 0.00
-name: 'Main employer''s certificate lists the other employer'
+name: "Main employer's certificate lists the other employer"
 status: engineering
 input:
   answers:
@@ -24,8 +24,36 @@ input:
     L10: 'no'
     E1: '2'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '24000.00', contributions_withheld: '3307.20', employer_eik: '111111111', main_employer: 'true', other_1_eik: '222222222', other_1_code: '101', other_1_income: '6000.00', other_1_contributions: '826.80', tax_total: '2586.60' } }
-    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: '6000.00', contributions_withheld: '826.80', employer_eik: '222222222', main_employer: 'false', tax_total: '517.32' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '24000.00',
+            contributions_withheld: '3307.20',
+            employer_eik: '111111111',
+            main_employer: 'true',
+            other_1_eik: '222222222',
+            other_1_code: '101',
+            other_1_income: '6000.00',
+            other_1_contributions: '826.80',
+            tax_total: '2586.60',
+          },
+      }
+    - {
+        id: item-2,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '6000.00',
+            contributions_withheld: '826.80',
+            employer_eik: '222222222',
+            main_employer: 'false',
+            tax_total: '517.32',
+          },
+      }
   details: {}
 expected:
   /totalBase: '25866.00'

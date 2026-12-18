@@ -26,8 +26,18 @@ input:
     F4: 'self'
     F5: '12000.00'
   items:
-    - { id: item-1, docType: own_business_income, source: TYPED, fields: { description: 'Legal work', income_code: '3061', gross_amount: '8000.00' } }
-    - { id: item-2, docType: own_business_income, source: TYPED, fields: { description: 'Lectures', income_code: '307', gross_amount: '4000.00' } }
+    - {
+        id: item-1,
+        docType: own_business_income,
+        source: TYPED,
+        fields: { description: 'Legal work', income_code: '3061', gross_amount: '8000.00' },
+      }
+    - {
+        id: item-2,
+        docType: own_business_income,
+        source: TYPED,
+        fields: { description: 'Lectures', income_code: '307', gross_amount: '4000.00' },
+      }
   details: { advance.freelance: '300.00' }
 expected:
   /incomes/0/code: '3061'

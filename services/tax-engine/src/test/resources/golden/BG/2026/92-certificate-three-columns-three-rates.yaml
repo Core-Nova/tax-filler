@@ -28,7 +28,23 @@ input:
     F3: 'no'
     F4: 'withheld'
   items:
-    - { id: item-1, docType: sb_45_5, source: TYPED, fields: { payer_eik: '000000000', tax_year: '2026', income_301: '10000.00', tax_301: '400.00', income_302_305: '5000.00', code_302_305: '304', tax_302_305: '300.00', income_306_307: '8000.00', tax_306_307: '600.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_301: '10000.00',
+            tax_301: '400.00',
+            income_302_305: '5000.00',
+            code_302_305: '304',
+            tax_302_305: '300.00',
+            income_306_307: '8000.00',
+            tax_306_307: '600.00',
+          },
+      }
   details: {}
 expected:
   /incomes/0/code: '301'

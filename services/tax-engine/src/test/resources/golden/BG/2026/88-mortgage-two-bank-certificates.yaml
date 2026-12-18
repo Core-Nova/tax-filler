@@ -25,9 +25,38 @@ input:
     L7C: 'no'
     L7B: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '30000.00', tax_total: '3000.00' } }
-    - { id: item-2, docType: mortgage_bank_certificate, source: TYPED, fields: { bank_name: 'Bank', contract_date: '2022-02-01', principal: '40000.00', interest_on_limit: '1200.00', interest_total: '1500.00' } }
-    - { id: item-3, docType: mortgage_bank_certificate, source: TYPED, fields: { bank_name: 'Bank', contract_date: '2026-07-01', principal: '10000.00', interest_on_limit: '700.00', interest_total: '700.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '30000.00', tax_total: '3000.00' },
+      }
+    - {
+        id: item-2,
+        docType: mortgage_bank_certificate,
+        source: TYPED,
+        fields:
+          {
+            bank_name: 'Bank',
+            contract_date: '2022-02-01',
+            principal: '40000.00',
+            interest_on_limit: '1200.00',
+            interest_total: '1500.00',
+          },
+      }
+    - {
+        id: item-3,
+        docType: mortgage_bank_certificate,
+        source: TYPED,
+        fields:
+          {
+            bank_name: 'Bank',
+            contract_date: '2026-07-01',
+            principal: '10000.00',
+            interest_on_limit: '700.00',
+            interest_total: '700.00',
+          },
+      }
   details: {}
 expected:
   /reliefs/0/key: 'mortgage_interest'

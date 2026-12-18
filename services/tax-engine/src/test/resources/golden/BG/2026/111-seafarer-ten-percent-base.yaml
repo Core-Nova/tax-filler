@@ -21,7 +21,18 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '40000.00', contributions_withheld: '5512.00', income_code: '103', tax_total: '344.88' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '40000.00',
+            contributions_withheld: '5512.00',
+            income_code: '103',
+            tax_total: '344.88',
+          },
+      }
   details: {}
 expected:
   /incomes/0/taxable: '3448.80'

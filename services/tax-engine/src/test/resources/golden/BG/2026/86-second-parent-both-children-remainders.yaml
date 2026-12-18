@@ -28,7 +28,12 @@ input:
     L2: 'yes'
     L1B: '2000.00'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_total: '2000.00' },
+      }
   details: { children.count: '1', children.disabled_count: '1' }
 expected:
   /reliefs/0/claimed: '2067.75'

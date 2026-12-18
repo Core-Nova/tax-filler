@@ -26,7 +26,12 @@ input:
     P3: 'no'
     P4: '2025-01-15'
   items:
-    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: '50000.00', acquisition_cost: '20000.00', acquired_by: 'gift' } }
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields: { sale_price: '50000.00', acquisition_cost: '20000.00', acquired_by: 'gift' },
+      }
   details: {}
 expected:
   /transfers/0/gain: '50000.00'

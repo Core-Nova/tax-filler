@@ -25,8 +25,18 @@ input:
     L2: 'yes'
     L1: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '25000.00', main_employer: 'true', tax_total: '2500.00' } }
-    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: '5000.00', tax_total: '500.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '25000.00', main_employer: 'true', tax_total: '2500.00' },
+      }
+    - {
+        id: item-2,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '5000.00', tax_total: '500.00' },
+      }
   details: { children.count: '3', children.disabled_count: '1' }
 expected:
   /reliefs/0/key: 'working_capacity'

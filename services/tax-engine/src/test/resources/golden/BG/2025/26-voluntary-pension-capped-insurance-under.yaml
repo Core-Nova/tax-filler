@@ -24,7 +24,12 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_total: '2000.00' },
+      }
   details: { relief.voluntary_pension: '2500.00', relief.voluntary_insurance: '1500.00' }
 expected:
   /reliefs/0/key: 'voluntary_pension'

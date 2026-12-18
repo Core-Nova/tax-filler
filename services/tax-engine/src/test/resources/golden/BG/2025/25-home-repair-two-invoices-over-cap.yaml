@@ -27,9 +27,38 @@ input:
     L9F: 'yes'
     L9G: 'yes'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '25000.00', tax_total: '2500.00' } }
-    - { id: item-2, docType: home_repair_invoice, source: TYPED, fields: { issuer_name: 'Firm', issuer_eik: '000000000', document_number: '0000000101', document_date: '2025-04-10', labour_amount: '1500.00' } }
-    - { id: item-3, docType: home_repair_invoice, source: TYPED, fields: { issuer_name: 'Firm', issuer_eik: '000000000', document_number: '0000000102', document_date: '2025-05-12', labour_amount: '900.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '25000.00', tax_total: '2500.00' },
+      }
+    - {
+        id: item-2,
+        docType: home_repair_invoice,
+        source: TYPED,
+        fields:
+          {
+            issuer_name: 'Firm',
+            issuer_eik: '000000000',
+            document_number: '0000000101',
+            document_date: '2025-04-10',
+            labour_amount: '1500.00',
+          },
+      }
+    - {
+        id: item-3,
+        docType: home_repair_invoice,
+        source: TYPED,
+        fields:
+          {
+            issuer_name: 'Firm',
+            issuer_eik: '000000000',
+            document_number: '0000000102',
+            document_date: '2025-05-12',
+            labour_amount: '900.00',
+          },
+      }
   details: {}
 expected:
   /reliefs/0/key: 'home_repair'

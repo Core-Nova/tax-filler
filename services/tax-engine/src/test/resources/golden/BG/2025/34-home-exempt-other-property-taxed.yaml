@@ -27,8 +27,20 @@ input:
     P3A: 'yes'
     P4: '2021-06-01'
   items:
-    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: '200000.00', acquisition_cost: '120000.00', holding: '3to5', home: 'true' } }
-    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: '90000.00', acquisition_cost: '70000.00', holding: '3to5', home: 'false' } }
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          { sale_price: '200000.00', acquisition_cost: '120000.00', holding: '3to5', home: 'true' },
+      }
+    - {
+        id: item-2,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          { sale_price: '90000.00', acquisition_cost: '70000.00', holding: '3to5', home: 'false' },
+      }
   details: {}
 expected:
   /transfers/0/exemptGain: '80000.00'

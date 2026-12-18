@@ -4,7 +4,7 @@
 # Class high (code 03: the health fund for children's treatment), 50% of the total base.
 #   allowed        min(12000.00, 50% x 20000.00 = 10000.00)          = 10000.00
 #   taxable base   10000.00; tax due 1000.00; result 1000.00 - 2000.00 = -1000.00
-name: 'Donation for children''s treatment capped at 50 percent'
+name: "Donation for children's treatment capped at 50 percent"
 status: engineering
 input:
   answers:
@@ -22,7 +22,12 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', tax_total: '2000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_total: '2000.00' },
+      }
   details: { relief.donations.high: '12000.00' }
 expected:
   /reliefs/0/claimed: '12000.00'

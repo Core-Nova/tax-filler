@@ -6,7 +6,7 @@
 #   taxable        12960.00; tax due 1296.00
 #   credit         1% x 1296.00 = 12.96 (under the 500.00 cap)
 #   result         1296.00 - 12.96 - 0.00 withheld - 1296.00 advance = -12.96 (refund)
-name: '2025: Rent from a person, every quarter''s advance paid, cashless credit refunds'
+name: "2025: Rent from a person, every quarter's advance paid, cashless credit refunds"
 status: engineering
 input:
   answers:

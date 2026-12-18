@@ -26,9 +26,31 @@ input:
     L10: 'no'
     E1: '3+'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '20000.00', contributions_withheld: '2756.00', main_employer: 'true', tax_total: '1724.40' } }
-    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: '6000.00', contributions_withheld: '826.80', tax_total: '517.32' } }
-    - { id: item-3, docType: sb_45_1, source: TYPED, fields: { taxable_income: '3000.00', contributions_withheld: '413.40', tax_total: '0.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '20000.00',
+            contributions_withheld: '2756.00',
+            main_employer: 'true',
+            tax_total: '1724.40',
+          },
+      }
+    - {
+        id: item-2,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          { taxable_income: '6000.00', contributions_withheld: '826.80', tax_total: '517.32' },
+      }
+    - {
+        id: item-3,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '3000.00', contributions_withheld: '413.40', tax_total: '0.00' },
+      }
   details: {}
 expected:
   /totalBase: '25003.80'

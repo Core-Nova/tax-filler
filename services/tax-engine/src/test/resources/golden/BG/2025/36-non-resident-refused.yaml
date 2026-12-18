@@ -20,7 +20,12 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '10000.00', tax_total: '1000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '10000.00', tax_total: '1000.00' },
+      }
   details: {}
 expected:
   /taxYear: '2025'

@@ -24,10 +24,30 @@ input:
     L10: 'no'
     E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: '24000.00', tax_total: '2400.00' } }
-    - { id: item-2, docType: donation, source: TYPED, fields: { recipient_name: 'Foundation', recipient_class: 'low', amount: '300.00' } }
-    - { id: item-3, docType: donation, source: TYPED, fields: { recipient_name: 'Foundation', recipient_class: 'low', amount: '500.00' } }
-    - { id: item-4, docType: donation, source: TYPED, fields: { recipient_name: 'Theatre', recipient_class: 'mid', amount: '4000.00' } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '24000.00', tax_total: '2400.00' },
+      }
+    - {
+        id: item-2,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_name: 'Foundation', recipient_class: 'low', amount: '300.00' },
+      }
+    - {
+        id: item-3,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_name: 'Foundation', recipient_class: 'low', amount: '500.00' },
+      }
+    - {
+        id: item-4,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_name: 'Theatre', recipient_class: 'mid', amount: '4000.00' },
+      }
   details: { relief.donations.high: '5000.00' }
 expected:
   /reliefs/0/claimed: '4800.00'
