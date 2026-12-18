@@ -9,7 +9,9 @@
     "test:cluster": "node scripts/run-cluster.mjs",
     "typecheck": "tsc --noEmit",
     "test:rollout": "node scripts/run-cluster.mjs -c playwright.rollout.config.ts",
-    "rollout": "node scripts/run-rollout.mjs"
+    "rollout": "node scripts/run-rollout.mjs",
+    "chaos": "node scripts/run-chaos.mjs",
+    "chaos:restore": "node scripts/run-chaos.mjs --restore-only"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

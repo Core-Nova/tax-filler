@@ -22,6 +22,41 @@ needs the cluster: it answers questions for minutes while `scripts/vm-rollout-te
 `pnpm rollout:test [namespace]`; `E2E_ROLLOUT_URL` and `E2E_MAILPIT_NS` aim it at another environment. See
 [docs/testing/zero-downtime.md](../../docs/testing/zero-downtime.md). Output goes to `rollout-results/` (git-ignored).
 
+## Chaos checks (Q09)
+
+`tests/chaos/chaos.spec.ts` (own config `playwright.chaos.config.ts`; the normal suite ignores `tests/chaos`) breaks one thing at a
+time in the local-vm cluster (`https://taxfiller.localhost`, namespace `taxfiller`; anything else is refused by `assertLocalVm`)
+and checks what a person sees. Synthetic person and the repository's made-up sample only.
+
+```bash
+pnpm --filter @taxfiller/e2e chaos                        # restore, run the checks, restore again (also on Ctrl+C)
+pnpm --filter @taxfiller/e2e chaos -- -g "slow database"  # one check
+pnpm --filter @taxfiller/e2e chaos:restore                # only undo every fault
+pnpm vm vm-chaos-restore.sh                               # the same, without Node
+```
+
+| Check                                 | Fault (script)                                                                                                      | Expected                                                                                                                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 a service down                      | `document-service` scaled to 0 (`vm-chaos-service.sh down <deployment>`)                                            | `GET /api/v1/cases/{id}/documents` answers 200 with `partial: true` and the half that is up; the documents page shows the "part of the list did not load" note (`documents-partial`), no error page; the note is gone after the service is back                               |
+| 1b a non-core service down (optional) | `insights-service` scaled to 0; set `E2E_CHAOS_FIRM_TOKEN` to a firm member's bearer token                          | `GET /api/firm/v1/today` answers 200 with sections named in `partial` (the `fanOut` shape of apps/bff/SKILL.md); recovered afterwards                                                                                                                                         |
+| 2 a slow database                     | `tc netem` delay in the network namespace of `postgres-0` (`vm-chaos-db.sh slow`, `stall` drops everything instead) | the BFF answers within `E2E_CHAOS_BUDGET_MS` (9 s; its own deadline is 4 s per call with retries) with data, 504 `upstream_timeout` or 502 `upstream_error`; the documents page shows the error with "Try again" (`load-error`, `retry`) and loads after the delay is removed |
+| 3 a queue backlog                     | scan workers (`document-worker`, `document-worker-bg`) scaled to 0                                                  | an uploaded sample stays "reading" (not "could not read"), is listed by the BFF with status uploaded, queued or reading, survives a reload, and becomes "check values" once the workers are back                                                                              |
+
+How it works: `tests/chaos/vm.ts` runs `scripts/vm-chaos-service.sh`, `vm-chaos-db.sh` and `vm-chaos-restore.sh` on the Linux host
+through `scripts/lib/linux-host.mjs`, and `withFault` undoes every fault in `finally`. The replica counts and the delay marker are kept
+in `chaos-results/state/` (git-ignored), so `vm-chaos-restore.sh` also repairs a run that was killed. A Deployment that had no ready
+replica before the fault (for example a worker whose image was never built) is scaled back but not waited for. The latency fault
+needs `tc`, `nsenter`, passwordless sudo and the `sch_netem` kernel module in the VM (`pnpm vm vm-chaos-db.sh check`; exit 3 and
+the check skips when the host cannot). Options: `E2E_CHAOS_DB_DELAY_MS` (3000), `E2E_CHAOS_BUDGET_MS`, `E2E_CHAOS_WORKERS`,
+`CHAOS_NAMESPACE` (only `taxfiller`, `taxfiller-dev`). Notes of the last run: `chaos-results/notes.json`, `chaos-results/report.json`.
+
+Status (2026-12-18): the fault scripts were run by hand against the local VM (slow database on and off, `notification-service` and both
+scan workers down and back, restore-all) and work, but **the three journeys have not run end to end yet**: the BFF deployed in the
+cluster answers 404 for `GET /api/v1/cases` (an image older than the repository), so the suite skips with that reason and breaks
+nothing. Roll out a current `bff` image (`scripts/docker-build-all.sh --push bff`, then `pnpm vm vm-k8s-apps.sh`) and run it; the
+selectors (`documents-partial`, `load-error`, `retry`, the tile state words) come from apps/client and have not been confirmed
+against a live run. If `pnpm chaos` ends at once with exit code -1073741819 when its output is piped (Windows), run it without the pipe.
+
 ## Password-reset limit
 
 identity-service allows 10 password-reset requests per client address per hour, and every e2e run comes from the
