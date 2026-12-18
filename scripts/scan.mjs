@@ -1,6 +1,6 @@
 // Security scans with the severity policy (P03; docs/security/scanning.md). The scanners run in containers on the Linux
 // host (the WSL VM on Windows, scripts/vm-scan-*.sh through scripts/lib/linux-host.mjs; plain Docker on Linux and in CI),
-// the verdict comes from scripts/scan-policy.mjs and config/security/scan-allowlist.yaml.
+// the verdict comes from scripts/scan-policy.mjs and config/security/scan-allowlist.yaml and the reviewed .trivyignore.yaml (Trivy format).
 //   pnpm scan:deps                 osv-scanner over pnpm-lock.yaml, every uv.lock and the Gradle lock files
 //   pnpm scan:secrets [mode]       gitleaks: diff (default) | history | range <git range>
 //   pnpm scan:image <name>...      builds the image(s), then Trivy; `--no-build` scans the image that exists;
@@ -20,6 +20,7 @@ import {
   normalizeOsv,
   normalizeTrivy,
   parseAllowlist,
+  parseTrivyIgnore,
   shouldFail,
 } from './scan-policy.mjs';
 import { findImage, imageTargets, lockfileTargets } from './scan-targets.mjs';
@@ -27,16 +28,26 @@ import { findImage, imageTargets, lockfileTargets } from './scan-targets.mjs';
 const root = resolve(fileURLToPath(import.meta.url), '..', '..');
 const out = join(root, 'build', 'scan');
 const ALLOWLIST = join(root, 'config', 'security', 'scan-allowlist.yaml');
+const TRIVY_IGNORE = join(root, '.trivyignore.yaml');
 const GRADLE_INIT = 'scripts/gradle/dependency-lock.init.gradle';
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+function readOr(file, fallback) {
+  return existsSync(file) ? readFileSync(file, 'utf8') : fallback;
+}
+
+// two reviewed files: the package-wide entries of config/security/scan-allowlist.yaml and the Trivy-format
+// .trivyignore.yaml (one advisory id each, at most 90 days; the same file is handed to Trivy by vm-scan-image.sh)
 function loadAllowlist(scanner) {
-  const text = existsSync(ALLOWLIST) ? readFileSync(ALLOWLIST, 'utf8') : 'entries: []';
-  const { entries, problems } = parseAllowlist(text);
-  return { entries: entries.filter((e) => e.scanners.includes(scanner)), problems };
+  const listed = parseAllowlist(readOr(ALLOWLIST, 'entries: []'));
+  const ignored = parseTrivyIgnore(readOr(TRIVY_IGNORE, 'vulnerabilities: []'));
+  return {
+    entries: [...listed.entries, ...ignored.entries].filter((e) => e.scanners.includes(scanner)),
+    problems: [...listed.problems, ...ignored.problems],
+  };
 }
 
 function judge(scanner, findings, { reportUnused = true } = {}) {

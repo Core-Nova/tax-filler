@@ -1,0 +1,14 @@
+# Reviewed ignore file for the Trivy image scan and the dependency scan (S05, P03; docs/security/scanning.md).
+# Trivy's YAML ignore format: one entry per advisory with `id`, `paths` and/or `purls` where it must not be global,
+# `statement` (why it is accepted) and `expired_at` (a date at most 90 days ahead; scripts/scan-policy.test.mjs fails
+# on an entry without a statement or with a later date). When an entry expires the finding fails the build again.
+# The scan fails on HIGH and CRITICAL. Package-wide acceptances (every advisory of one package, no id) cannot be
+# written in this format and stay in config/security/scan-allowlist.yaml.
+vulnerabilities: []
+#  - id: CVE-2026-00000
+#    purls:
+#      - pkg:maven/org.example/lib
+#    paths:
+#      - app/node_modules/tool/bin/tool
+#    statement: 'Why this is not reachable or has no fix, and what removes the entry.'
+#    expired_at: 2027-01-31

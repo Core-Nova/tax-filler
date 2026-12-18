@@ -306,6 +306,7 @@ function tsPackage(root, dir) {
     deps: workspaceDeps(json),
     typecheck: Boolean(scripts.typecheck),
     test: Boolean(scripts.test) && !/playwright/.test(scripts.test),
+    budget: Boolean(scripts['budget:startup']),
   };
 }
 
@@ -459,6 +460,12 @@ function selectPython(state, model) {
     .map((p) => ({ name: p.name, dir: p.dir, needs: p.needs.join(' ') }));
 }
 
+/** MB09: the selected TypeScript packages that define a `budget:startup` script (their web bundle size budget). */
+function selectBudget(ts, model) {
+  const withBudget = new Set(model.ts.filter((p) => p.budget).map((p) => p.name));
+  return ts.filter((p) => withBudget.has(p.name)).map(({ name, dir }) => ({ name, dir }));
+}
+
 /** P03: the container images (one per Dockerfile, read from the repository) whose project is in the matrices. */
 function selectImages(root, kotlin, ts, python) {
   const dirs = new Set([...kotlin, ...ts, ...python].map((p) => p.dir ?? p.name));
@@ -479,6 +486,7 @@ export function computeAffected(root, files) {
   return {
     kotlin,
     ts,
+    budget: selectBudget(ts, model),
     python,
     images: selectImages(root, kotlin, ts, python),
     deps: everything || state.deps,

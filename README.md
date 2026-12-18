@@ -411,6 +411,10 @@ pnpm ci:affected --base origin/main        # or --all, or file names; add nothin
 pnpm ci:test                               # the script's tests
 ```
 
+A `budget` job (MB09) runs the `budget:startup` script of every affected workspace package that defines one (today the client's web start-up size budget, `apps/client/startup-budget.json`); `ci-affected` derives it from the package scripts like `typecheck` and `test`, so no package is named in the workflow.
+
+Accepted scan findings: Trivy's YAML ignore format in the reviewed `.trivyignore.yaml` at the repository root (`id`, `paths`/`purls`, `statement`, `expired_at` at most 90 days ahead; a test enforces it), read by `scripts/scan.mjs` for both scanners and passed to Trivy by `scripts/vm-scan-image.sh`; package-wide acceptances (no advisory id, so not expressible in that format) stay in `config/security/scan-allowlist.yaml`. The scans fail on HIGH and CRITICAL with a fix. The dependency scan is the existing `scan-deps` job (osv-scanner over the lock files); a second `trivy fs` job over the same files would find the same advisories, so there is none.
+
 Three scan jobs (P03) run beside them: `scan-deps` (osv-scanner over `pnpm-lock.yaml`, `uv.lock` and Gradle lock files, when a manifest changed), `scan-images` (Trivy, one entry per affected image, from the `images` output) and `scan-secrets` (gitleaks over the pull request, or the whole history on `main`). They fail on HIGH or CRITICAL findings with a fix that are not on the allowlist with an expiry date; a nightly workflow repeats everything. Policy, allowlist and local commands (`pnpm scan:deps`, `scan:secrets`, `scan:image <name>`): [docs/security/scanning.md](docs/security/scanning.md).
 
 The one hand-kept table in the script is `CROSS_LINKS` (files that a test of another language reads, such as

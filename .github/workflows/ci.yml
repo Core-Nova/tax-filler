@@ -26,6 +26,7 @@ jobs:
     outputs:
       kotlin: ${{ steps.affected.outputs.kotlin }}
       ts: ${{ steps.affected.outputs.ts }}
+      budget: ${{ steps.affected.outputs.budget }}
       python: ${{ steps.affected.outputs.python }}
       images: ${{ steps.affected.outputs.images }}
       deps: ${{ steps.affected.outputs.deps }}
@@ -52,7 +53,7 @@ jobs:
           esac
           json=$(node scripts/ci-affected.mjs "${args[@]}")
           echo "$json"
-          for key in kotlin ts python images deps contracts flags scripts docs; do
+          for key in kotlin ts budget python images deps contracts flags scripts docs; do
             echo "$key=$(echo "$json" | jq -c ".$key")" >> "$GITHUB_OUTPUT"
           done
 
@@ -127,6 +128,28 @@ jobs:
       - name: Test
         if: matrix.test
         run: pnpm --filter "${{ matrix.name }}" run test
+
+  # MB09: any workspace package with a budget:startup script (scripts/ci-affected.mjs derives the list)
+  budget:
+    name: start-up budget ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.budget != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.budget) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Web bundle size against the budget
+        run: pnpm --filter "${{ matrix.name }}" run budget:startup
 
   python:
     name: python ${{ matrix.name }}

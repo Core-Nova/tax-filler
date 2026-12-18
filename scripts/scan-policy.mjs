@@ -12,6 +12,8 @@ import { parse } from 'yaml';
 export const FAILING_SEVERITIES = ['CRITICAL', 'HIGH'];
 /** An accepted finding may be allowlisted for at most this many days from today. */
 export const MAX_ALLOWLIST_DAYS = 180;
+/** An entry of the reviewed Trivy ignore file (.trivyignore.yaml) may expire at most this many days from today. */
+export const MAX_IGNORE_DAYS = 90;
 /** Entries that expire within this many days are reported as a warning. */
 export const WARN_DAYS = 14;
 /** The scanners an allowlist entry can belong to. */
@@ -77,6 +79,66 @@ export function parseAllowlist(text, today = new Date()) {
         expired: expires.getTime() < start,
         daysLeft: Math.round((expires.getTime() - start) / DAY_MS),
       });
+  });
+  return { entries, problems };
+}
+
+/** `pkg:maven/org.x/lib@1` is `org.x:lib`, `pkg:npm/%40s/n@1` is `@s/n`, `pkg:deb/debian/libc6@2?arch=a` is `libc6`. */
+export function purlPackage(purl) {
+  const m = /^pkg:([^/]+)\/(.+?)(?:@[^?#]*)?(?:[?#].*)?$/.exec(String(purl ?? ''));
+  if (!m) return null;
+  const parts = decodeURIComponent(m[2]).split('/');
+  if (m[1] === 'maven') return parts.join(':');
+  if (['deb', 'apk', 'rpm'].includes(m[1])) return parts.at(-1);
+  return parts.join('/');
+}
+
+function ignoreDay(value) {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '');
+}
+
+function ignoreProblem(item, expires, start) {
+  if (!item?.id) return 'id is missing';
+  if (!String(item.statement ?? '').trim()) return 'statement (why it is accepted) is missing';
+  if (!expires) return 'expired_at must be a date like 2027-01-31';
+  if ((expires.getTime() - start) / DAY_MS > MAX_IGNORE_DAYS)
+    return `expired_at is more than ${MAX_IGNORE_DAYS} days ahead`;
+  return null;
+}
+
+/** One ignore entry becomes one allowlist entry per path and per purl (or one without either). */
+function ignoreToEntries(item, expires, start) {
+  const base = {
+    id: String(item.id),
+    scanners: ['deps', 'image'],
+    reason: String(item.statement).trim(),
+    expires: ignoreDay(item.expired_at),
+    expired: expires.getTime() < start,
+    daysLeft: Math.round((expires.getTime() - start) / DAY_MS),
+  };
+  const paths = [item.paths ?? []].flat().map((path) => ({ path: `**${path}` }));
+  const purls = [item.purls ?? []].flat().map((purl) => ({ package: purlPackage(purl) ?? purl }));
+  const scopes = [...paths, ...purls];
+  return (scopes.length ? scopes : [{}]).map((scope) => ({ ...base, ...scope }));
+}
+
+/**
+ * Reads the reviewed Trivy ignore file (.trivyignore.yaml: `vulnerabilities:` with id, paths, purls, statement,
+ * expired_at). Same result shape as parseAllowlist; every entry needs a statement and an expiry at most
+ * MAX_IGNORE_DAYS ahead. Trivy itself skips expired entries, so they come back as findings.
+ */
+export function parseTrivyIgnore(text, today = new Date()) {
+  const doc = parse(text) ?? {};
+  const raw = Array.isArray(doc.vulnerabilities) ? doc.vulnerabilities : [];
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const entries = [];
+  const problems = [];
+  raw.forEach((item, index) => {
+    const expires = parseDay(ignoreDay(item?.expired_at));
+    const problem = ignoreProblem(item, expires, start);
+    const label = `.trivyignore.yaml entry ${index + 1} (${item?.id ?? 'no id'})`;
+    if (problem) problems.push(`${label}: ${problem}`);
+    else entries.push(...ignoreToEntries(item, expires, start));
   });
   return { entries, problems };
 }

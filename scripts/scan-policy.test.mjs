@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   MAX_ALLOWLIST_DAYS,
+  MAX_IGNORE_DAYS,
   evaluate,
   formatReport,
   normalizeGitleaks,
   normalizeOsv,
   normalizeTrivy,
   parseAllowlist,
+  parseTrivyIgnore,
+  purlPackage,
+  entryMatches,
   severityFromScore,
   shouldFail,
 } from './scan-policy.mjs';
@@ -241,4 +248,58 @@ test('every secret finding fails unless allowlisted by rule and path; the report
   assert.match(text, /a\/b\.txt:3/);
   assert.ok(!/REDACTED|Secret/.test(text));
   assert.deepEqual(normalizeGitleaks(null), []);
+});
+
+test('S05: .trivyignore.yaml entries need an id, a statement and an expiry at most 90 days ahead', () => {
+  const text = `
+vulnerabilities:
+  - { id: CVE-1, statement: no fix yet, expired_at: ${day(10)} }
+  - { id: CVE-2, statement: ' ', expired_at: ${day(10)} }
+  - { id: CVE-3, statement: far, expired_at: ${day(MAX_IGNORE_DAYS + 1)} }
+  - { id: CVE-4, statement: no date }
+  - { statement: no id, expired_at: ${day(5)} }
+  - { id: CVE-5, statement: edge, expired_at: ${day(MAX_IGNORE_DAYS)}, paths: [usr/bin/pebble, app/x], purls: ['pkg:deb/debian/libc6@2.36?arch=amd64'] }
+`;
+  const { entries, problems } = parseTrivyIgnore(text, TODAY);
+  assert.equal(problems.length, 4);
+  assert.deepEqual(
+    entries.map((e) => [e.id, e.package, e.path]),
+    [
+      ['CVE-1', undefined, undefined],
+      ['CVE-5', undefined, '**usr/bin/pebble'],
+      ['CVE-5', undefined, '**app/x'],
+      ['CVE-5', 'libc6', undefined],
+    ],
+  );
+  assert.equal(entries[0].reason, 'no fix yet');
+  assert.deepEqual(parseTrivyIgnore('', TODAY), { entries: [], problems: [] });
+});
+
+const imageFinding = (path) => ({ scanner: 'image', id: 'CVE-9', package: 'stdlib', path });
+
+test('S05: an ignore entry with a path covers a finding in that file only; expired entries do not cover', () => {
+  const { entries } = parseTrivyIgnore(
+    `vulnerabilities:\n  - { id: CVE-9, paths: [usr/bin/pebble], statement: s, expired_at: ${day(30)} }\n`,
+    TODAY,
+  );
+  assert.equal(entryMatches(entries[0], imageFinding('svc: usr/bin/pebble')), true);
+  assert.equal(entryMatches(entries[0], imageFinding('svc: usr/bin/other')), false);
+  const expired = parseTrivyIgnore(
+    `vulnerabilities:\n  - { id: CVE-9, statement: s, expired_at: ${day(-2)} }\n`,
+    TODAY,
+  );
+  assert.equal(expired.entries[0].expired, true);
+});
+
+test('S05: package urls become package names', () => {
+  assert.equal(purlPackage('pkg:maven/org.x/lib@1.0'), 'org.x:lib');
+  assert.equal(purlPackage('pkg:npm/%40scope/name@2'), '@scope/name');
+  assert.equal(purlPackage('pkg:apk/alpine/musl@1.2?arch=x86_64'), 'musl');
+  assert.equal(purlPackage('nonsense'), null);
+});
+
+test('S05: the real .trivyignore.yaml is valid today: statement and an expiry at most 90 days out per entry', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const text = readFileSync(join(root, '.trivyignore.yaml'), 'utf8');
+  assert.deepEqual(parseTrivyIgnore(text).problems, []);
 });

@@ -54,7 +54,9 @@ const TREE = {
   'apps/bff/Dockerfile': 'FROM scratch\n',
   'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n  - 'packages/*'\n",
   'package.json': '{"name":"root"}',
-  'apps/client/package.json': pkg('@taxfiller/client', ['@taxfiller/test-data']),
+  'apps/client/package.json': pkg('@taxfiller/client', ['@taxfiller/test-data'], {
+    'budget:startup': 'node budget.mjs',
+  }),
   'apps/bff/package.json': pkg('@taxfiller/bff', ['@taxfiller/flags', '@taxfiller/test-data']),
   'packages/flags/package.json': pkg('@taxfiller/flags', []),
   'packages/test-data/package.json': pkg('@taxfiller/test-data', []),
@@ -64,11 +66,11 @@ const TREE = {
   }),
 };
 
-function pkg(name, workspaceDeps) {
+function pkg(name, workspaceDeps, extraScripts = {}) {
   const dependencies = Object.fromEntries(workspaceDeps.map((dep) => [dep, 'workspace:*']));
   return JSON.stringify({
     name,
-    scripts: { typecheck: 'tsc --noEmit', test: 'vitest run' },
+    scripts: { typecheck: 'tsc --noEmit', test: 'vitest run', ...extraScripts },
     dependencies,
   });
 }
@@ -129,6 +131,7 @@ test('a client-only change runs the client alone', () => {
   assert.deepEqual(result.ts, [
     { name: '@taxfiller/client', dir: 'apps/client', typecheck: true, test: true },
   ]);
+  assert.deepEqual(result.budget, [{ name: '@taxfiller/client', dir: 'apps/client' }]);
   assert.deepEqual(result.kotlin, []);
   assert.equal(result.docs, false);
 });
@@ -146,6 +149,15 @@ test('a change in a shared TypeScript package reaches every package that depends
     '@taxfiller/client',
     '@taxfiller/test-data',
   ]);
+});
+
+test('MB09: the budget job exists for every selected package with a budget:startup script, and only then', () => {
+  assert.deepEqual(affected('apps/bff/src/index.ts').budget, []);
+  assert.deepEqual(affected('packages/test-data/src/index.ts').budget, [
+    { name: '@taxfiller/client', dir: 'apps/client' },
+  ]);
+  assert.deepEqual(affected('services/svc-a/src/main/kotlin/A.kt').budget, []);
+  assert.equal(affected('pnpm-lock.yaml').budget.length, 1);
 });
 
 test('the end-to-end package is type-checked but its Playwright tests are not run in CI', () => {
@@ -184,6 +196,7 @@ test('a docs-only change runs only the docs check', () => {
   assert.deepEqual(result, {
     kotlin: [],
     ts: [],
+    budget: [],
     python: [],
     images: [],
     deps: false,
@@ -240,6 +253,7 @@ test('files that no job cares about produce an empty matrix', () => {
   assert.deepEqual(result, {
     kotlin: [],
     ts: [],
+    budget: [],
     python: [],
     images: [],
     deps: false,
@@ -373,6 +387,7 @@ test('the CI workflow is valid YAML and consumes every key the script prints', (
   ]) {
     assert.ok(jobs.includes(job), `job ${job}`);
   }
+  assert.ok(Object.keys(workflow.jobs).includes('budget'), 'job budget');
   const outputs = Object.keys(workflow.jobs.changes.outputs);
   for (const key of Object.keys(computeAffected(repoRoot, [])))
     assert.ok(outputs.includes(key), `output ${key}`);
@@ -380,6 +395,18 @@ test('the CI workflow is valid YAML and consumes every key the script prints', (
     if (name !== 'changes')
       assert.deepEqual([name, job.needs].flat().includes('changes'), true, `${name} needs changes`);
   }
+});
+
+test('MB09: the budget job is generic, runs the package script and never sets CI to an empty string', () => {
+  const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const job = parse(text).jobs.budget;
+  assert.equal(job.if, "needs.changes.outputs.budget != '[]'");
+  assert.deepEqual(job.strategy.matrix.include, '${{ fromJSON(needs.changes.outputs.budget) }}');
+  const steps = JSON.stringify(job.steps);
+  assert.ok(steps.includes('budget:startup'), 'runs the budget:startup script');
+  assert.ok(steps.includes('setup-node'), 'sets up Node like the other TS jobs');
+  assert.ok(!/@taxfiller\/client/.test(JSON.stringify(job)), 'no package named in the job');
+  assert.ok(!/CI:\s*['"]{2}/.test(text), 'CI is never set to an empty string');
 });
 
 test('the CI workflow never deploys and uses no secrets', () => {
