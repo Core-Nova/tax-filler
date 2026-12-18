@@ -807,6 +807,15 @@ the BFF's), no consent screen.
   `/.well-known` or the keys). So no `CorsConfigurationSource` exists, `cors` is disabled in both chains and no
   `Access-Control-*` header is ever sent. If a browser client ever needs discovery or the keys, add a narrow allow-list for those
   GET paths only (no credentials), never a wildcard on the API.
+- **Paths open without credentials** (the application chain's `permitAll`, besides the sign-up, reset, claim and approval-link
+  POSTs, the sign-in pages and the legal documents): `/actuator/health/**`, `/actuator/info`, `/error`, `/version` and, GET
+  only, `/actuator/prometheus` (Y12, `METRICS_PATH` of libs/web; no session, no cookie). Every other actuator path is 401
+  without a token and 404 with one (not exposed). Kong and the ingress route no `/actuator`; the NetworkPolicy admits only
+  Prometheus and the callers. The scrape holds JVM, process, disk, Hikari/JDBC, executor, logback, `http.server.requests`
+  (route templates as `uri`), `taxfiller.authz.decision.records`, `taxfiller.sealed.rows.old_key` (once the key rotation
+  job has reported) and Spring Security's observations
+  (`spring.security.authentications`, `.authorizations`, `.filterchains`, `.http.secured.requests`), whose tags name classes
+  and filters, never an account; libs/web's `MetricTagGuard` replaces any address, UUID or long number. Test: `MetricsScrapeTest`.
 - **Session cookie** (`SessionCookieCustomizer`): `HttpOnly`; `SameSite=Lax`; `Secure` when the issuer is https (or as
   `IDENTITY_COOKIE_SECURE` says, a real override either way); name `IDENTITY_COOKIE_NAME` (`__Host-` prefix only together with
   Secure: identity refuses to start with a `__Host-` name and a cookie that is not Secure, since browsers drop it). Lax is what

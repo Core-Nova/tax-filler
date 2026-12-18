@@ -27,7 +27,8 @@ Set-up of the tools and the data stores: [root README, Getting started](../../RE
 node scripts/smoke-identity.mjs                    # live register-and-verify check
 ```
 
-Tests need PostgreSQL at `localhost:5432`. Image: `services/identity-service/Dockerfile` (build context is
+Health at `/actuator/health`, the Prometheus scrape at `/actuator/prometheus` (GET, no token, not routed by Kong or the
+ingress; see "Web hardening" in [SKILL.md](SKILL.md)). Tests need PostgreSQL at `localhost:5432`. Image: `services/identity-service/Dockerfile` (build context is
 the repository root). Database migrations: `src/main/resources/db/migration`.
 
 ## Configuration

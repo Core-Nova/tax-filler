@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.repository.UserRepository
+import bg.taxfiller.web.METRICS_PATH
 import bg.taxfiller.web.VERSION_PATH
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.SecurityContext
@@ -122,6 +123,10 @@ class SecurityConfig(
                         "/v1/approval-links/verify",
                     ).permitAll()
                     .requestMatchers("/actuator/health/**", "/actuator/info", "/error", VERSION_PATH)
+                    .permitAll()
+                    // Y12: the Prometheus scrape (libs/web), GET of that one path only; Kong and the ingress route no /actuator
+                    // and the NetworkPolicy admits only Prometheus and the callers; the tag guard keeps ids out (MetricsScrapeTest)
+                    .requestMatchers(HttpMethod.GET, METRICS_PATH)
                     .permitAll()
                     // V05: the legal documents in force are public reading (no account data); GET only, so no CSRF entry
                     .requestMatchers(HttpMethod.GET, "/v1/legal", "/v1/legal/*")
