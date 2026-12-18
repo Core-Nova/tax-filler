@@ -58,6 +58,8 @@ service. tax-engine, submission-service and filing-service (CY11) load it as `ru
   `invalid_residence`, `invalid_role`, `invalid_name`, `invalid_address`, `invalid_text`, `too_many_children`,
   `unknown_detail`). A pack without `details.yaml` is a deployment error; every current BG pack has one (BG/2026
   2026.0.19, BG/2025 2025.1.1). Tests `BgDetailsRulesTest`, `BgIdentifiersTest`).
+- Property tests (TP07, kotest-property, fixed seed 20261218): `EgnPropertyTest` (ЕГН of every century, check digit, dates),
+  `MoneyPropertyTest` (rounding, whole-unit cut), `y2026/TaxPropertyTest` (tax of random incomes). New rules add a property.
 - Test fixtures (CY11, `src/testFixtures`): `testing.Synthetic`, the synthetic Bulgarian test identities (ЕГН, ЛНЧ, ЕИК,
   IBAN, from a seed; never real people). Services' tests take them with `testImplementation(testFixtures(project(":jurisdictions:bg")))`,
   the only way a service may compile against this module (buildSrc `verifyModuleBoundaries`).

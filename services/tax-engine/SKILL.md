@@ -9,6 +9,8 @@ description: Contract and rules for the stateless tax engine — per-year rule p
 tests). Computations store nothing. Rule packs are versioned artifacts bundled in the image; the pack registry (CY07,
 PostgreSQL database `engine`, bundles in S3) says which versions are served (section "Pack registry").
 
+**Property tests (TP07):** `DeadlinePropertyTest` (kotest-property, fixed seed): a due date is after its period end and offsets repeat every year.
+
 **Builds alone:** `.\gradlew.bat :services:tax-engine:check`; it depends on `libs/*` and, at run time only, on the country adapters `jurisdictions/*` (CY04); never on another service, and CI runs it only when it or a lib it uses changes (also on `contracts/` changes, for its contract test).
 
 ## Responsibilities
