@@ -7,7 +7,12 @@ into a temporary directory (the set is cheap to regenerate and deterministic, so
 committed; see tests/fixtures for the small fixtures that are). Reports, per doc type and per
 input group (clean text-layer PDFs, clean images, degraded images): classification accuracy, field
 accuracy, and the rate of WRONG VALUE WITH HIGH CONFIDENCE (confidence >= 0.9 but value !=
-expected), the metric that matters most.
+expected), the metric that matters most. Also per layout (``doc_type/layout``: pages and field-level
+exact match over all its pages) and per capture variant.
+
+The full golden set (Q11, at least 30 pages per layout) comes from the Bulgarian generator:
+
+    python -m docscan_bg.samples --full --out DIR && python -m docscan.golden --dir DIR
 """
 
 from __future__ import annotations
@@ -74,6 +79,14 @@ def group_of(entry: dict[str, Any]) -> str:
     return "clean_image" if entry["variant"] == "clean" else "degraded_image"
 
 
+def layout_of(entry: dict[str, Any]) -> str:
+    return f"{entry['doc_type']}/{entry.get('layout', '')}"
+
+
+def variant_of(entry: dict[str, Any]) -> str:
+    return "pdf" if entry["kind"] == "pdf" else entry["variant"]
+
+
 def score_one(result: ScanResult | None, expected: dict[str, Any], doc_type: str) -> Counts:
     c = Counts(docs=1)
     if result is None:
@@ -127,11 +140,15 @@ def evaluate(directory: Path, workers: int = 8) -> dict[str, Any]:
         outcomes = list(pool.map(lambda e: run_one(directory, e), manifest))
     by_type_group: dict[tuple[str, str], Counts] = defaultdict(Counts)
     by_group: dict[str, Counts] = defaultdict(Counts)
+    by_layout: dict[str, Counts] = defaultdict(Counts)
+    by_variant: dict[str, Counts] = defaultdict(Counts)
     overall = Counts()
     notes: list[str] = []
     for entry, (counts, n) in zip(manifest, outcomes, strict=True):
         by_type_group[(entry["doc_type"], group_of(entry))].add(counts)
         by_group[group_of(entry)].add(counts)
+        by_layout[layout_of(entry)].add(counts)
+        by_variant[variant_of(entry)].add(counts)
         overall.add(counts)
         notes.extend(n)
     return {
@@ -141,6 +158,8 @@ def evaluate(directory: Path, workers: int = 8) -> dict[str, Any]:
             t: {g: by_type_group[(t, g)].summary() for g in GROUPS if (t, g) in by_type_group}
             for t in sorted({k[0] for k in by_type_group})
         },
+        "by_layout": {k: by_layout[k].summary() for k in sorted(by_layout)},
+        "by_variant": {k: by_variant[k].summary() for k in sorted(by_variant)},
         "notes": sorted(notes),
     }
 
@@ -159,6 +178,12 @@ def format_report(report: dict[str, Any]) -> str:
                 f"{pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
                 f"{s['p95_seconds'] if s['p95_seconds'] is not None else '-':>7}"
             )
+    lines += ["", f"{'layout or variant':42}{'pages':>6}{'class':>9}{'field':>9}{'wrongHC':>9}"]
+    for k, s in [*report.get("by_layout", {}).items(), *report.get("by_variant", {}).items()]:
+        lines.append(
+            f"{k:42}{s['docs']:>6}{pct(s['classification_accuracy']):>9}"
+            f"{pct(s['field_accuracy']):>9}{s['wrong_high_confidence']:>9}"
+        )
     lines.append("")
     for g, s in report["by_group"].items():
         lines.append(

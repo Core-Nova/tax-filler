@@ -172,3 +172,85 @@ def test_payment_slips_cover_rent_and_business_rates():
         # note 2 of the form: rows 5 and 6 are not filled for rent
         assert ("contributions_withheld" in e) == (rate != 10)
     assert rates == {10, 25, 40, 60}
+
+
+# ------------------------------------------------------------------ full golden set (Q11)
+
+
+@pytest.mark.parametrize("money", sorted(samples._MONEY_FORMATS))
+def test_every_money_style_reads_back_as_the_same_amount(money):
+    from decimal import Decimal as D
+
+    from docscan.numbers import parse_amount
+
+    amounts = [D("0"), D("5"), D("12.5"), D("999.99"), D("1000"), D("12345.67"), D("1234567.89")]
+    for currency in ("", *samples.CURRENCIES):
+        with samples.print_style(samples.PrintStyle(money, currency)):
+            for a in [*amounts, -D("2345.6")]:
+                assert parse_amount(fmt_money(a)) == f"{a:.2f}", (money, currency, a)
+    assert fmt_money(D("12345.6")) == "12 345,60"  # the default style is back outside the block
+
+
+@pytest.mark.parametrize("style", sorted(samples._DATE_FORMATS))
+def test_every_date_style_matches_the_date_pattern(style):
+    from datetime import date
+
+    from docscan_bg.text import DATE_RE, parse_date
+
+    with samples.print_style(samples.PrintStyle(date=style)):
+        for d in (date(2025, 1, 5), date(2026, 12, 31)):
+            text = samples._date_text(d)
+            assert DATE_RE.search(text)
+            assert parse_date(text.split()[0]) == (d.isoformat(), True)
+
+
+@pytest.mark.parametrize(("doc_type", "layout"), LAYOUTS)
+def test_a_print_style_changes_the_page_but_not_the_expected_values(doc_type, layout):
+    plain = [make_document(doc_type, layout, 2026, i) for i in range(4)]
+    styled = [make_document(doc_type, layout, 2026, i, styled=True) for i in range(4)]
+    assert [d.expected for d in plain] == [d.expected for d in styled]
+    assert any(p.pdf != s.pdf for p, s in zip(plain, styled, strict=True))
+    for d in styled:
+        assert d.style is not None
+        assert d.style.currency == "" or doc_type in samples.CURRENCY_LAYOUTS
+    assert all(d.style is None for d in plain)
+
+
+def test_the_full_plan_gives_every_layout_30_pages_and_every_capture_once():
+    plan = samples.full_set_plan()
+    pages_per_layout = sum(1 + len(variants) for variants in plan.values())  # + the PDF
+    assert pages_per_layout >= 30
+    captures = [v for variants in plan.values() for v in variants if v != "clean"]
+    assert sorted(captures) == sorted(samples.ALL_CAPTURES)
+    assert len(set(samples.ALL_CAPTURES)) == len(VARIANTS) - 1 + len(samples.CAPTURES)
+
+
+def test_extra_capture_conditions_decode_and_are_deterministic():
+    base = render_image(make_document("invoice", "standard", 1, 0).pdf)
+    shapes = {}
+    for cap in samples.CAPTURES:
+        data, ext = make_variant(base, cap.name, "k")
+        assert ext == "jpg"
+        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+        assert img is not None and not np.array_equal(img, base)
+        shapes[cap.name] = img.shape[:2]
+    h, w = base.shape
+    assert shapes["scale_70"] == (round(h * 0.7), round(w * 0.7))
+    assert shapes["scale_130"] == (round(h * 1.3), round(w * 1.3))
+    assert shapes["rot_m2_scan"] == base.shape
+    assert make_variant(base, "phone_mix", "k") == make_variant(base, "phone_mix", "k")
+
+
+def test_generate_full_set_writes_styled_documents(tmp_path, monkeypatch):
+    manifest = samples.generate_full_set(tmp_path, docs=1, unknown_count=1)
+    per_layout = len(manifest) // (len(LAYOUTS) + 2)
+    assert per_layout == 4  # PDF, clean image and two captures
+    assert {m["variant"] for m in manifest if m["kind"] == "image"} == {
+        "clean", *samples.full_set_plan(1)[0]
+    }  # fmt: skip
+    assert all("style" in m for m in manifest if m["doc_type"] != "unknown")
+    calls = []
+    monkeypatch.setattr(samples, "generate_full_set", lambda out, seed: calls.append(seed) or [])
+    assert samples.main(["--out", str(tmp_path), "--full"]) == 0
+    assert samples.main(["--out", str(tmp_path), "--full", "--seed", "3"]) == 0
+    assert calls == [samples.FULL_SEED, 3]

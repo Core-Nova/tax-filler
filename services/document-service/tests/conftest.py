@@ -8,7 +8,7 @@ import pytest
 
 from docscan.golden import evaluate
 from docscan.words import Word
-from docscan_bg.samples import generate_set
+from docscan_bg.samples import generate_full_set, generate_set
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -42,6 +42,20 @@ def golden_dir(tmp_path_factory) -> Path:
 @pytest.fixture(scope="session")
 def golden_report(golden_dir) -> dict:
     return evaluate(golden_dir, workers=8)
+
+
+@pytest.fixture(scope="session")
+def golden_full_dir(tmp_path_factory) -> Path:
+    """Full golden set (Q11; seed 2026, held out): 32 pages per layout, print styles and the
+    extra capture conditions. Only the tests marked ``golden_full`` use it."""
+    d = tmp_path_factory.mktemp("golden_full")
+    generate_full_set(d)
+    return d
+
+
+@pytest.fixture(scope="session")
+def golden_full_report(golden_full_dir) -> dict:
+    return evaluate(golden_full_dir, workers=8)
 
 
 @pytest.fixture(scope="session")

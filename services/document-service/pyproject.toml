@@ -50,7 +50,13 @@ packages = ["src/docscan", "src/docscan_bg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+# The full golden set (Q11, >= 30 pages per layout, about 1.5 min) runs on its own:
+#   uv run pytest -m golden_full
+# A -m on the command line replaces the one below.
+addopts = "-ra -m 'not golden_full'"
+markers = [
+    "golden_full: the full synthetic golden set (Q11); deselected by default, run with -m golden_full",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 asyncio_default_test_loop_scope = "function"

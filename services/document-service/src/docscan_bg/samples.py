@@ -6,6 +6,11 @@ Every document is drawn once as a born-digital PDF (reportlab, real text layer) 
 an image with pypdfium2; the image is then degraded (rotation, blur, shadow, JPEG noise,
 perspective). Each document comes with its expected fields as JSON, plus a ``manifest.json``.
 Mirrors the idea of libs/validation Synthetic: seeded, never real identifiers.
+
+    python -m docscan_bg.samples --out <dir> --full [--seed S]
+
+writes the full golden set (Q11): every layout at least 30 pages, with print styles (amount,
+currency and date formats) and the extra capture conditions of ``CAPTURES`` (``generate_full_set``).
 """
 
 from __future__ import annotations
@@ -15,7 +20,10 @@ import io
 import json
 import os
 import random
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -114,7 +122,68 @@ def _q(d: Decimal) -> Decimal:
 
 
 def fmt_money(d: Decimal) -> str:
-    return f"{d:,.2f}".replace(",", " ").replace(".", ",")
+    """An amount in the current print style (default: ``12 345,67``)."""
+    style = current_style()
+    text = _MONEY_FORMATS[style.money](d)
+    return f"{text} {style.currency}" if style.currency else text
+
+
+# --------------------------------------------------------------------------- print styles (Q11)
+
+_MONEY_FORMATS = {
+    "grouped_space": lambda d: f"{d:,.2f}".replace(",", " ").replace(".", ","),  # 12 345,67
+    "grouped_dot": lambda d: f"{d:,.2f}".replace(",", " ").replace(".", ",").replace(" ", "."),
+    "plain_comma": lambda d: f"{d:.2f}".replace(".", ","),  # 12345,67
+    "plain_dot": lambda d: f"{d:.2f}",  # 12345.67
+    "grouped_comma_dot": lambda d: f"{d:,.2f}",  # 12,345.67
+}
+# Currency text after the amount: leva before the euro changeover, euro after. Only on documents
+# that print free-standing amounts (invoice, statement, payroll); the official forms' tables state
+# the currency in the header, so their cells stay bare.
+CURRENCIES = ("лв.", "лв", "BGN", "EUR", "€", "евро")
+_DATE_FORMATS = {
+    "dd.mm.yyyy": lambda d: f"{d.day:02d}.{d.month:02d}.{d.year}",
+    "d.m.yyyy": lambda d: f"{d.day}.{d.month}.{d.year}",
+    "dd/mm/yyyy": lambda d: f"{d.day:02d}/{d.month:02d}/{d.year}",
+    "dd-mm-yyyy": lambda d: f"{d.day:02d}-{d.month:02d}-{d.year}",
+    "dd.mm.yyyy г.": lambda d: f"{d.day:02d}.{d.month:02d}.{d.year} г.",
+}
+CURRENCY_LAYOUTS = frozenset({"invoice", "bank_statement", "payroll"})
+
+
+@dataclass(frozen=True)
+class PrintStyle:
+    """How a document prints amounts and dates. The default is the original synthetic style;
+    expected values never depend on it (they come from the generator's inputs)."""
+
+    money: str = "grouped_space"
+    currency: str = ""
+    date: str = "dd.mm.yyyy"
+
+
+_DEFAULT_STYLE = PrintStyle()
+_STYLE: ContextVar[PrintStyle | None] = ContextVar("print_style", default=None)
+
+
+def current_style() -> PrintStyle:
+    return _STYLE.get() or _DEFAULT_STYLE
+
+
+def pick_style(rng: random.Random, doc_type: str) -> PrintStyle:
+    currency = ""
+    if doc_type in CURRENCY_LAYOUTS and rng.random() < 0.75:
+        currency = rng.choice(CURRENCIES)
+    money, when = rng.choice(sorted(_MONEY_FORMATS)), rng.choice(sorted(_DATE_FORMATS))
+    return PrintStyle(money, currency, when)
+
+
+@contextmanager
+def print_style(style: PrintStyle) -> Iterator[None]:
+    token = _STYLE.set(style)
+    try:
+        yield
+    finally:
+        _STYLE.reset(token)
 
 
 def _amount(rng: random.Random, lo: int, hi: int) -> Decimal:
@@ -193,6 +262,7 @@ class SampleDoc:
     layout: str
     expected: dict[str, Any]
     pdf: bytes
+    style: PrintStyle | None = None  # None: the default style, not drawn at random
 
 
 def _box(marked: bool) -> str:
@@ -620,7 +690,7 @@ def _draw_smetka(v: dict[str, Any]) -> Sheet:
     s.text(112, 96, v["contract_number"])
     d: date = v["contract_date"]
     s.text(20, 103, "Дата на договора:", 9)
-    s.text(112, 103, f"{d.day:02d}.{d.month:02d}.{d.year}")
+    s.text(112, 103, _date_text(d))
     boxes = "   ".join(f"{_box(i + 1 == v['_quarter'])} {q}" for i, q in enumerate(_QUARTERS))
     s.text(20, 110, "през периода: " + boxes, 9)
     s.text(
@@ -663,7 +733,7 @@ _TRANSFERS = ("Превод от клиент", "Превод към доста�
 
 
 def _date_text(d: date) -> str:
-    return f"{d.day:02d}.{d.month:02d}.{d.year}"
+    return _DATE_FORMATS[current_style().date](d)
 
 
 def _labelled(s: Sheet, y: float, label: str, value: str, right: bool = False) -> None:
@@ -904,11 +974,20 @@ def make_nra_statement(values: dict[str, Any]) -> SampleDoc:
     )
 
 
-def make_document(doc_type: str, layout: str, seed: int, index: int) -> SampleDoc:
+def make_document(
+    doc_type: str, layout: str, seed: int, index: int, styled: bool = False
+) -> SampleDoc:
+    """One document. ``styled`` draws a print style from its own random stream, so the values
+    (and the expected fields) are the same with and without it."""
     rng = random.Random(f"{seed}:{doc_type}:{layout}:{index}")
     values_fn, draw_fn = _BUILDERS[(doc_type, layout)]
     values = values_fn(rng)
-    return SampleDoc(doc_type, layout, _expected(values), render_pdf(draw_fn(values)))
+    style = None
+    if styled:
+        style = pick_style(random.Random(f"{seed}:{doc_type}:{layout}:{index}:style"), doc_type)
+    with print_style(style or _DEFAULT_STYLE):
+        pdf = render_pdf(draw_fn(values))
+    return SampleDoc(doc_type, layout, _expected(values), pdf, style)
 
 
 _PROSE = [
@@ -1062,6 +1141,71 @@ def perspective(img: np.ndarray, rng: np.random.Generator, max_shift: float = 0.
     return cv2.warpPerspective(padded, m, (w, h), flags=cv2.INTER_CUBIC, borderValue=(_BG,) * 3)
 
 
+def rescale(img: np.ndarray, factor: float) -> np.ndarray:
+    """Another capture resolution: 0.7 of the 150 dpi render is about 105 dpi."""
+    h, w = img.shape[:2]
+    size = (max(1, round(w * factor)), max(1, round(h * factor)))
+    return cv2.resize(img, size, interpolation=cv2.INTER_AREA if factor < 1 else cv2.INTER_CUBIC)
+
+
+@dataclass(frozen=True)
+class Capture:
+    """One capture condition, applied in this order: scale, rotation (as a scan in the same frame,
+    or as a photo of the page on a dark surface), perspective, shadow, blur, noise, JPEG."""
+
+    name: str
+    scale: float = 1.0
+    rotate: float = 0.0
+    photo: bool = False
+    perspective: float = 0.0
+    shadow: float = 0.0
+    blur: float = 0.0
+    noise: float = 0.0
+    quality: int = 85
+
+
+# Capture conditions of the full golden set beyond the seven classic VARIANTS (Q11).
+CAPTURES = (
+    Capture("rot_m2_scan", rotate=-2.0, quality=90),
+    Capture("rot_p3_photo", rotate=3.0, photo=True, quality=80),
+    Capture("blur_strong", blur=1.8),
+    Capture("noise_light", noise=6.0, quality=60),
+    Capture("jpeg_q20", quality=20),
+    Capture("scale_70", scale=0.7),
+    Capture("scale_130", scale=1.3),
+    Capture("perspective_strong", perspective=0.06, quality=80),
+    Capture("shadow_strong", shadow=0.65),
+    Capture(
+        "phone_mix",
+        rotate=-2.0,
+        photo=True,
+        perspective=0.03,
+        shadow=0.35,
+        blur=0.8,
+        noise=5.0,
+        quality=70,
+    ),
+)
+_CAPTURES = {c.name: c for c in CAPTURES}
+
+
+def apply_capture(base: np.ndarray, cap: Capture, rng: np.random.Generator) -> bytes:
+    img = rescale(base, cap.scale) if cap.scale != 1.0 else base
+    if cap.rotate and cap.photo:
+        img = rotate_photo(img, cap.rotate)
+    elif cap.rotate:
+        img = rotate_scan(img, cap.rotate)
+    if cap.perspective:
+        img = perspective(img, rng, cap.perspective)
+    if cap.shadow:
+        img = shadow(img, cap.shadow)
+    if cap.blur:
+        img = blur(img, cap.blur)
+    if cap.noise:
+        img = noisy(img, rng, cap.noise)
+    return encode(img, "jpg", cap.quality)
+
+
 def encode(img: np.ndarray, fmt: str, quality: int = 85) -> bytes:
     if fmt == "png":
         ok, buf = cv2.imencode(".png", img)
@@ -1088,6 +1232,8 @@ def make_variant(base: np.ndarray, variant: str, seed: str) -> tuple[bytes, str]
         return encode(noisy(base, rng, 10.0), "jpg", 35), "jpg"
     if variant == "perspective":
         return encode(perspective(base, rng), "jpg", 80), "jpg"
+    if variant in _CAPTURES:
+        return apply_capture(base, _CAPTURES[variant], rng), "jpg"
     raise ValueError(f"unknown variant {variant}")
 
 
@@ -1110,30 +1256,69 @@ def generate_set(
     unknown_count: int = 2,
     images: bool = True,
 ) -> list[dict[str, Any]]:
-    out.mkdir(parents=True, exist_ok=True)
-    docs: list[tuple[str, SampleDoc, str]] = []
+    """The classic set: every document as a PDF and in every one of ``variants``."""
+    plan: list[tuple[str, SampleDoc, tuple[str, ...]]] = []
     for doc_type, layout in LAYOUTS:
         for i in range(count):
-            docs.append(
-                (f"{doc_type}.{layout}.{i:02d}", make_document(doc_type, layout, seed, i), "")
-            )
+            doc = make_document(doc_type, layout, seed, i)
+            plan.append((f"{doc_type}.{layout}.{i:02d}", doc, variants if images else ()))
+    unknown_variants = tuple(v for v in variants if v in ("clean", "rot_m5_photo", "shadow"))
     for kind in ("prose", "rental"):
         for i in range(unknown_count):
-            docs.append((f"unknown.{kind}.{i:02d}", make_unknown(kind, seed, i), ""))
+            doc = make_unknown(kind, seed, i)
+            plan.append((f"unknown.{kind}.{i:02d}", doc, unknown_variants if images else ()))
+    return _write_set(out, seed, plan)
+
+
+FULL_SEED = 2026  # held out: templates were tuned on seeds 1 and 7, the fast set uses 42
+FULL_DOCS_PER_LAYOUT = 8
+FULL_CAPTURES_PER_DOC = 2
+ALL_CAPTURES = (*(v for v in VARIANTS if v != "clean"), *(c.name for c in CAPTURES))
+
+
+def full_set_plan(docs: int = FULL_DOCS_PER_LAYOUT) -> dict[int, tuple[str, ...]]:
+    """Variants per document index: the clean render plus two capture conditions, rotating
+    through ``ALL_CAPTURES`` so that 8 documents see each of the 16 conditions once."""
+    n = len(ALL_CAPTURES)
+    return {
+        i: ("clean", *(ALL_CAPTURES[(i * FULL_CAPTURES_PER_DOC + k) % n]
+                       for k in range(FULL_CAPTURES_PER_DOC)))
+        for i in range(docs)
+    }  # fmt: skip
+
+
+def generate_full_set(
+    out: Path, seed: int = FULL_SEED, docs: int = FULL_DOCS_PER_LAYOUT, unknown_count: int = 2
+) -> list[dict[str, Any]]:
+    """The full golden set (Q11): per layout ``docs`` documents in a random print style, each as
+    a PDF, a clean image and two capture conditions (8 documents: 32 pages per layout)."""
+    plan_by_index = full_set_plan(docs)
+    plan: list[tuple[str, SampleDoc, tuple[str, ...]]] = []
+    for doc_type, layout in LAYOUTS:
+        for i in range(docs):
+            doc = make_document(doc_type, layout, seed, i, styled=True)
+            plan.append((f"{doc_type}.{layout}.{i:02d}", doc, plan_by_index[i]))
+    for kind in ("prose", "rental"):
+        for i in range(unknown_count):
+            doc = make_unknown(kind, seed, i)
+            plan.append((f"unknown.{kind}.{i:02d}", doc, plan_by_index[i % docs]))
+    return _write_set(out, seed, plan)
+
+
+def _write_set(
+    out: Path, seed: int, plan: list[tuple[str, SampleDoc, tuple[str, ...]]]
+) -> list[dict[str, Any]]:
+    out.mkdir(parents=True, exist_ok=True)
     manifest: list[dict[str, Any]] = []
-    for stem, doc, _ in docs:
+    for stem, doc, variants in plan:
         meta = {"doc_type": doc.doc_type, "layout": doc.layout, "fields": doc.expected}
         (out / f"{stem}.json").write_text(
             json.dumps(meta, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
         )
         (out / f"{stem}.pdf").write_bytes(doc.pdf)
         manifest.append(_entry(stem, doc, f"{stem}.pdf", "pdf", "clean"))
-        if not images:
-            continue
-        base = render_image(doc.pdf)
+        base = render_image(doc.pdf) if variants else None
         for variant in variants:
-            if doc.doc_type == "unknown" and variant not in ("clean", "rot_m5_photo", "shadow"):
-                continue
             data, ext = make_variant(base, variant, f"{seed}:{stem}:{variant}")
             name = f"{stem}.{variant}.{ext}"
             (out / name).write_bytes(data)
@@ -1152,6 +1337,7 @@ def _entry(stem: str, doc: SampleDoc, file: str, kind: str, variant: str) -> dic
         "layout": doc.layout,
         "kind": kind,
         "variant": variant,
+        **({"style": asdict(doc.style)} if doc.style is not None else {}),
     }
 
 
@@ -1159,10 +1345,15 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate synthetic Bulgarian tax test documents.")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--count", type=int, default=3, help="documents per layout")
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--seed", type=int, help=f"default 1, or {FULL_SEED} with --full")
     ap.add_argument("--no-images", action="store_true", help="PDFs only")
+    ap.add_argument("--full", action="store_true", help="full golden set (Q11)")
     args = ap.parse_args(argv)
-    manifest = generate_set(args.out, args.count, args.seed, images=not args.no_images)
+    if args.full:
+        manifest = generate_full_set(args.out, FULL_SEED if args.seed is None else args.seed)
+    else:
+        seed = 1 if args.seed is None else args.seed
+        manifest = generate_set(args.out, args.count, seed, images=not args.no_images)
     print(f"wrote {len(manifest)} files + manifest.json to {args.out}")
     return 0
 
