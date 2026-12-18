@@ -1,53 +1,40 @@
 package bg.taxfiller.filing.client
 
+import bg.taxfiller.contracts.taxengine.GetDeadlinesApi
 import bg.taxfiller.filing.model.DeadlineSource
 import bg.taxfiller.filing.model.DeadlineUnavailableException
 import bg.taxfiller.filing.model.ServiceTokenSource
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.ServiceTokenUnavailableException
-import com.fasterxml.jackson.databind.JsonNode
-import org.springframework.http.HttpHeaders
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.client.HttpClientErrorException
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 
 /**
- * [DeadlineSource] over tax-engine's `GET /v1/{country}/{year}/deadlines`: the date of the rule [ruleKey] for the period of the year
- * (the annual return). A 404 (no pack for the year) is no deadline; anything else that fails is
- * [DeadlineUnavailableException]. Rule pack data only: no user data is sent or read.
+ * [DeadlineSource] over tax-engine's `GET /v1/{country}/{year}/deadlines` (the generated [GetDeadlinesApi], F02): the date
+ * of the rule [ruleKey] for the period of the year (the annual return). A 404 (no pack for the year) is no deadline;
+ * anything else that fails, an answer not of the contract's shape included, is [DeadlineUnavailableException]. Rule pack
+ * data only: no user data is sent or read.
  */
 class TaxEngineDeadlineSource(
-    private val http: RestClient,
+    private val engine: GetDeadlinesApi,
     private val tokens: ServiceTokenSource,
     private val ruleKey: String,
     /** The jurisdiction's country in the engine path (CY05, `taxfiller.filing.country`). */
     private val country: String,
 ) : DeadlineSource {
     override fun filingDeadline(taxYear: Int): LocalDate? {
-        val body =
+        val answer =
             try {
-                http
-                    .get()
-                    .uri("/v1/{country}/{year}/deadlines", country, taxYear)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer ${tokens.token()}")
-                    .retrieve()
-                    .body(JsonNode::class.java)
+                engine.getDeadlines(country, taxYear, tokens.token())
             } catch (_: HttpClientErrorException.NotFound) {
                 return null
             } catch (e: RestClientException) {
-                throw DeadlineUnavailableException("engine_${e.javaClass.simpleName}")
+                val unreadable = e.cause is HttpMessageNotReadableException
+                throw DeadlineUnavailableException(if (unreadable) "engine_unreadable" else "engine_${e.javaClass.simpleName}")
             }
-        val row =
-            body?.path("deadlines")?.firstOrNull {
-                it.path("ruleKey").asText("") == ruleKey && it.path("period").asText("") == taxYear.toString()
-            } ?: return null
-        return try {
-            LocalDate.parse(row.path("due").asText(""))
-        } catch (_: DateTimeParseException) {
-            throw DeadlineUnavailableException("engine_unreadable")
-        }
+        return answer.deadlines.firstOrNull { it.ruleKey == ruleKey && it.period == taxYear.toString() }?.due
     }
 }
 

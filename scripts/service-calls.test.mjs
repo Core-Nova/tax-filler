@@ -49,7 +49,9 @@ export function callProblems(call, readFile = read, scopes = scopeConstants()) {
   if (problems.length) return problems;
   // the file that sets the header: the caller, or `sender` when a shared package does (the BFF's flag snapshot)
   const sender = call.sender ?? call.caller;
-  if (!/Bearer/.test(readFile(sender))) problems.push(`${where}: ${sender} sends no bearer token`);
+  // F02: a caller on a generated client (libs/contract-clients) hands the token to it; the generated code sends it
+  if (!/Bearer|import bg\.taxfiller\.contracts\./.test(readFile(sender)))
+    problems.push(`${where}: ${sender} sends no bearer token`);
   const block = annotationBlock(readFile(call.handler), call.mapping);
   if (!block) return [...problems, `${where}: ${call.handler} has no line ${call.mapping}`];
   const constant = scopes[call.scope];
@@ -144,7 +146,9 @@ function serviceSources() {
 /** Kotlin files of the services under a `client` package that make HTTP calls. */
 function httpClients() {
   return serviceSources().filter(
-    (rel) => rel.includes('/client/') && /RestClient|HttpClient|HttpRequest/.test(read(rel)),
+    (rel) =>
+      rel.includes('/client/') &&
+      /RestClient|HttpClient|HttpRequest|import bg\.taxfiller\.contracts\./.test(read(rel)),
   );
 }
 

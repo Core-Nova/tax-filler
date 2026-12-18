@@ -1,0 +1,66 @@
+# F02: every environment variable filing-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/filing-service/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+# `binding: relaxed`: not in application.yml, Spring binds the variable to the property by its name.
+service: filing-service
+keys:
+  FILING_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/filing',
+    }
+  FILING_DB_USER: { property: spring.datasource.username, type: string, default: filing_svc }
+  FILING_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: dev-service, secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  TAX_ENGINE_URL:
+    { property: taxfiller.filing.engine-url, type: url, default: 'http://localhost:8083' }
+  FILING_ENGINE_TOKEN_URL:
+    {
+      property: taxfiller.filing.reminders.engine-token-url,
+      type: url,
+      default: 'http://localhost:8081/oauth2/token',
+    }
+  # P06: the same value as identity-service's (client taxfiller-filing-service); blank = no deadline reminder
+  FILING_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.filing.reminders.engine-client-secret,
+      type: string,
+      default: dev-filing-service-secret,
+      secret: true,
+    }
+  BILLING_URL:
+    { property: taxfiller.filing.slots.billing-url, type: url, default: 'http://localhost:8096' }
+  FILING_FLAGS_ENABLED: { property: taxfiller.filing.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.filing.flags.environment, type: string, default: local }
+  FILING_JURISDICTIONS_TTL:
+    { property: taxfiller.filing.jurisdictions-ttl, type: duration, default: 30s }
+  FILING_COUNTRY: { property: taxfiller.filing.country, type: string, default: BG }
+  # kid:base64key,...; empty = development key, refused behind https
+  FILING_FIELD_KEYS:
+    { property: taxfiller.filing.crypto.keys, type: list, default: '', secret: true }
+  FILING_FIELD_KEY_ACTIVE:
+    { property: taxfiller.filing.crypto.active-key, type: string, default: '' }
+  FILING_DATA_KEKS:
+    { property: taxfiller.filing.crypto.data-keks, type: list, default: '', secret: true }
+  FILING_DATA_KEK_ACTIVE:
+    { property: taxfiller.filing.crypto.data-kek-active, type: string, default: '' }
+  FILING_DATA_KEY_CACHE_TTL:
+    { property: taxfiller.filing.crypto.data-key-cache-ttl, type: duration, default: 5m }
+  FILING_RESEAL_ENABLED:
+    { property: taxfiller.filing.crypto.reseal-enabled, type: boolean, default: 'true' }
+  FILING_RESEAL_INTERVAL_MS:
+    { property: taxfiller.filing.crypto.reseal-interval-ms, type: int, default: '300000' }
+  FILING_RESEAL_BATCH: { property: taxfiller.filing.crypto.reseal-batch, type: int, default: '200' }
+  # document.extracted / document.failed events and the notify publisher (FilingProperties.natsUrl)
+  TAXFILLER_FILING_NATSURL: { property: taxfiller.filing.nats-url, type: url, binding: relaxed }

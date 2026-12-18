@@ -1,0 +1,154 @@
+# F02: every environment variable notification-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/notification-service/deployment.yaml, the overlays'
+# patches and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: notification-service
+keys:
+  NOTIFICATION_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/notification',
+    }
+  NOTIFICATION_DB_USER:
+    { property: spring.datasource.username, type: string, default: notification_svc }
+  NOTIFICATION_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: dev-service, secret: true }
+  MAIL_HOST: { property: spring.mail.host, type: string, default: localhost }
+  MAIL_PORT: { property: spring.mail.port, type: int, default: '1025' }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  # smtp or log
+  NOTIFICATION_SENDER: { property: taxfiller.notification.sender, type: string, default: smtp }
+  MAIL_FROM:
+    {
+      property: taxfiller.notification.mail-from,
+      type: string,
+      default: 'Tax Filler <no-reply@taxfiller.localhost>',
+    }
+  NOTIFICATION_LINK_HOSTS:
+    {
+      property: taxfiller.notification.allowed-link-hosts,
+      type: list,
+      default: 'localhost,taxfiller.localhost,app.taxfiller.localhost',
+    }
+  NOTIFICATION_NATS_ENABLED:
+    { property: taxfiller.notification.nats.enabled, type: boolean, default: 'true' }
+  NATS_URL:
+    { property: taxfiller.notification.nats.url, type: url, default: 'nats://localhost:4222' }
+  NOTIFICATION_ERASURE_ENABLED:
+    { property: taxfiller.notification.erasure.enabled, type: boolean, default: 'true' }
+  NOTIFICATION_NOTICES_ENABLED:
+    { property: taxfiller.notification.notices.enabled, type: boolean, default: 'true' }
+  NOTIFICATION_WEB_BASE:
+    {
+      property: taxfiller.notification.notices.web-base,
+      type: url,
+      default: 'http://localhost:8082',
+    }
+  NOTIFICATION_APP_SCHEME:
+    { property: taxfiller.notification.notices.app-scheme, type: string, default: 'taxfiller://' }
+  # expo or log
+  NOTIFICATION_PUSH_PROVIDER:
+    { property: taxfiller.notification.notices.push, type: string, default: log }
+  EXPO_PUSH_URL:
+    {
+      property: taxfiller.notification.notices.expo-url,
+      type: url,
+      default: 'https://exp.host/--/api/v2/push/send',
+    }
+  EXPO_ACCESS_TOKEN:
+    {
+      property: taxfiller.notification.notices.expo-access-token,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  # log, dev or http
+  NOTIFICATION_SMS_PROVIDER:
+    { property: taxfiller.notification.notices.sms, type: string, default: log }
+  NOTIFICATION_VIBER_PROVIDER:
+    { property: taxfiller.notification.notices.viber, type: string, default: log }
+  NOTIFICATION_SMS_URL:
+    { property: taxfiller.notification.notices.sms-url, type: string, default: '' }
+  NOTIFICATION_SMS_TOKEN:
+    { property: taxfiller.notification.notices.sms-token, type: string, default: '', secret: true }
+  NOTIFICATION_VIBER_URL:
+    { property: taxfiller.notification.notices.viber-url, type: string, default: '' }
+  NOTIFICATION_VIBER_TOKEN:
+    {
+      property: taxfiller.notification.notices.viber-token,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  # kid:base64key,...; empty = development key, refused behind an https issuer
+  NOTIFICATION_TOKEN_KEYS:
+    { property: taxfiller.notification.notices.token-keys, type: list, default: '', secret: true }
+  NOTIFICATION_TOKEN_KEY_ACTIVE:
+    { property: taxfiller.notification.notices.token-key-active, type: string, default: '' }
+  NOTIFICATION_RESEAL_ENABLED:
+    { property: taxfiller.notification.crypto.reseal-enabled, type: boolean, default: 'true' }
+  NOTIFICATION_RESEAL_INTERVAL_MS:
+    { property: taxfiller.notification.crypto.reseal-interval-ms, type: int, default: '300000' }
+  NOTIFICATION_RESEAL_BATCH:
+    { property: taxfiller.notification.crypto.reseal-batch, type: int, default: '200' }
+  # U11, U12: a blank secret switches its part off
+  NOTIFICATION_EMAIL_EVENTS_SECRET:
+    {
+      property: taxfiller.notification.email.events-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  NOTIFICATION_ADDRESS_HASH_KEY:
+    {
+      property: taxfiller.notification.email.address-hash-key,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  NOTIFICATION_UNSUBSCRIBE_SECRET:
+    {
+      property: taxfiller.notification.email.unsubscribe-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  NOTIFICATION_PUBLIC_BASE_URL:
+    {
+      property: taxfiller.notification.email.public-base,
+      type: url,
+      default: 'http://localhost:8086',
+    }
+  # empty = no address lookups (catalogue e-mail is skipped as no_address)
+  NOTIFICATION_IDENTITY_URL:
+    {
+      property: taxfiller.notification.identity.url,
+      type: string,
+      default: 'http://localhost:8081',
+    }
+  # the same value as identity-service's (client taxfiller-notification-service)
+  NOTIFICATION_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.notification.identity.client-secret,
+      type: string,
+      default: dev-notification-service-secret,
+      secret: true,
+    }
+  NOTIFICATION_FLAGS_ENABLED:
+    { property: taxfiller.notification.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.notification.flags.environment, type: string, default: local }
+  NOTIFICATION_CASE_MAIL_ENABLED:
+    { property: taxfiller.notification.case-mail.enabled, type: boolean, default: 'true' }
+  NOTIFICATION_ACCOUNT_EVENTS_ENABLED:
+    { property: taxfiller.notification.account-events.enabled, type: boolean, default: 'true' }
+  NOTIFICATION_CALENDAR_INVITES_ENABLED:
+    { property: taxfiller.notification.calendar-invites.enabled, type: boolean, default: 'true' }

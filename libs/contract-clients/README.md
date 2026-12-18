@@ -1,0 +1,73 @@
+# libs/contract-clients
+
+Typed Kotlin clients of the service-to-service hops (F02), **generated** from
+[contracts/openapi](../../contracts/README.md) for exactly the hops of
+[contracts/service-calls.yaml](../../contracts/service-calls.yaml) that a Kotlin service makes with a token
+(`auth: service` or `user`). Do not edit `src/main`: change the contract or the call map and run
+`pnpm contracts:clients`. `pnpm contracts:check` (part of `pnpm lint`) regenerates in memory and fails when a
+committed file is missing, out of date or stale, and when a hop's route is not an operation of its target's
+contract.
+
+## What is generated
+
+One package per target service, `bg.taxfiller.contracts.<target>` (`taxengine`, `identity`, `filing`, ...):
+
+| File                | What                                                                                                                                                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<Schema>.kt`       | A data class per object schema the called operations reach (inline objects get `<Parent><Property>`). Unknown fields are ignored; a property is non-null only when it is required and not nullable in the contract                                             |
+| `<Target>Client.kt` | One interface per called operation, `<OperationId>Api` (for example `GetDeadlinesApi`), with the call-map ids that use it; a `<Operation>Query` class when it takes query parameters; and `<Target>RestClient(http: RestClient)`, which implements all of them |
+
+Types: decimal numbers are `BigDecimal` and money stays the contract's string (never `Double`), `date` is
+`LocalDate`, `date-time` `Instant`, `uuid` `UUID`; enums are `String`, because most lists in the contracts are open
+(a value added on the server must not break a reader). Every method takes the bearer token last: the service's own
+token for an `auth: service` hop (libs/security `ClientCredentialsTokens`), the person's for an `auth: user` hop.
+Errors are Spring's: an error status is `HttpClientErrorException`/`HttpServerErrorException`, an answer that is not
+of the contract's shape is a `RestClientException` caused by `HttpMessageNotReadableException`.
+
+The generator is `scripts/contract-clients.mjs` (with `scripts/lib/kotlin-model.mjs` and `scripts/lib/kotlin-api.mjs`;
+tests in `scripts/contract-clients.test.mjs`); this module's own test (`GeneratedClientsTest`) runs the generated code
+against a local HTTP server.
+
+## Using a generated client
+
+A service's `client/` class depends on the interface, its `config/` wires the implementation:
+
+```kotlin
+// client/: the adapter from the contract's shape to the service's own model
+class TaxEngineDeadlineSource(private val engine: GetDeadlinesApi, private val tokens: ServiceTokenSource, ...)
+
+// config/
+TaxEngineDeadlineSource(TaxEngineRestClient(RestClient.builder().baseUrl(filing.engineUrl).build()), tokens, ...)
+```
+
+Add `implementation(project(":libs:contract-clients"))` to the service. The call-map check
+(`scripts/service-calls.test.mjs`) counts a `client/` file that imports `bg.taxfiller.contracts.` as an HTTP client
+(it must be a `caller` in the call map) and as one that sends the bearer token.
+
+## Migrated so far
+
+| Hop (call map)                                           | Client                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `filing-reminder-deadlines`, `filing-correction-windows` | filing-service `TaxEngineDeadlineSource`, `TaxEngineCorrectionWindows` (`GetDeadlinesApi`) |
+
+## Migrating the rest
+
+The other hops already have their generated interface; each hand-written client moves over on its own, with its tests:
+
+1. Take the interface (`<Operation>Api`) in the client's constructor instead of the `RestClient`, and wire
+   `<Target>RestClient` in `config/`.
+2. Replace the `JsonNode` reading by the data class; keep the client's own rules (a 404 that means "none", the
+   failure codes it logs). An answer that is not of the contract's shape now fails in the read: map
+   `RestClientException` with an `HttpMessageNotReadableException` cause to the client's "unreadable" case.
+3. Make the test stubs answer the contract's full shape (required fields included): a stub that the contract would
+   not produce is a test of something that cannot happen.
+
+Follow-ups, in rough order of value: work-service `TaxEngineDeadlineSource` (same operation as filing),
+filing-service `TaxEngineJurisdictions` and `BillingSlotFacts`, billing-service `HttpEngagementFees` and
+`IdentityWorkspaceMembership`, insights-service `HttpBillingTotals` and `HttpTimeValues`, practice-service
+`HttpPortalInvitations`, conversation-service `HttpClientNames`, `HttpRecordReads` and `HttpContactDirectory`,
+submission-service `HttpFilingClient`. notification-service `HttpRecipientDirectory` runs on `java.net.http` with its
+own time limits and a retry on 401, so it would use only the generated `ContactPoints` class (with its own
+`ObjectMapper`) and keep its transport; its check that `email` is present (null allowed) needs a
+`@JsonProperty(required = true)` the generator does not emit yet. The BFF uses packages/api-types, not this library;
+document-service (Python) makes no hop to another service.

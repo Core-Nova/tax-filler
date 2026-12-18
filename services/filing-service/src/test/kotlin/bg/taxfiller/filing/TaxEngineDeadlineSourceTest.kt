@@ -1,9 +1,11 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.client.IdentityServiceTokens
 import bg.taxfiller.filing.client.NoServiceToken
 import bg.taxfiller.filing.client.TaxEngineDeadlineSource
 import bg.taxfiller.filing.model.DeadlineUnavailableException
+import bg.taxfiller.filing.model.ServiceTokenSource
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.HttpTokenEndpoint
 import bg.taxfiller.security.service.ServiceClientCredentials
@@ -25,9 +27,11 @@ class TaxEngineDeadlineSourceTest {
     private val seenAuth = mutableListOf<String?>()
     private var tokenCalls = 0
     private val tokenForms = mutableListOf<String>()
-    private val pack =
-        """{"deadlines":[{"ruleKey":"vat_return_monthly","period":"2026-01","due":"2026-02-14"},
-           {"ruleKey":"annual_personal_return","period":"2026","due":"2027-04-30"}]}"""
+    private var pack =
+        engineDeadlines(
+            deadline("vat_return_monthly", "2026-01", "2026-02-14") + "," +
+                deadline("annual_personal_return", "2026", "2027-04-30"),
+        )
 
     @BeforeEach
     fun start() {
@@ -53,7 +57,7 @@ class TaxEngineDeadlineSourceTest {
     @AfterEach
     fun stop() = server.stop(0)
 
-    private fun client() = RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build()
+    private fun client() = TaxEngineRestClient(RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build())
 
     private val clock =
         object : java.time.Clock() {
@@ -106,4 +110,37 @@ class TaxEngineDeadlineSourceTest {
             TaxEngineDeadlineSource(client(), NoServiceToken(), "annual_personal_return", "BG").filingDeadline(2026)
         }.code shouldBe "no_service_client"
     }
+
+    @Test
+    fun `an answer not of the contract's shape is unavailable, not a missing deadline`() {
+        val tokens =
+            object : ServiceTokenSource {
+                override fun token() = "t"
+            }
+        pack = """{"deadlines":[{"ruleKey":"annual_personal_return","period":"2026","due":"2027-04-30"}]}"""
+        shouldThrow<DeadlineUnavailableException> {
+            TaxEngineDeadlineSource(client(), tokens, "annual_personal_return", "BG").filingDeadline(2026)
+        }.code shouldBe "engine_unreadable"
+        pack = engineDeadlines(deadline("annual_personal_return", "2026", "soon"))
+        shouldThrow<DeadlineUnavailableException> {
+            TaxEngineDeadlineSource(client(), tokens, "annual_personal_return", "BG").filingDeadline(2026)
+        }.code shouldBe "engine_unreadable"
+    }
 }
+
+/** A rule pack deadline as tax-engine's contract shapes it (`Deadline`, contracts/openapi/tax-engine.yaml). */
+fun deadline(
+    ruleKey: String,
+    period: String,
+    due: String,
+): String =
+    """{"ruleKey":"$ruleKey","title":{"bg":"Срок","en":"Deadline"},"serviceKeys":[],"entityKinds":["person"],
+        "period":"$period","due":"$due","legalRef":"чл. 53 ЗДДФЛ","penalty":null,"verify":true}"""
+
+/** tax-engine's `Deadlines` answer with [deadlines] (JSON objects, comma separated) and, when given, [corrections]. */
+fun engineDeadlines(
+    deadlines: String,
+    corrections: String? = null,
+): String =
+    """{"taxYear":2026,"currency":"EUR","packVersion":"2026.1","packChecksum":"c","nonWorkingDaysApplied":false,
+        "deadlines":[$deadlines],"obligations":[],"penalties":[]${corrections?.let { ",\"corrections\":[$it]" } ?: ""}}"""

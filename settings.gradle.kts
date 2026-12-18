@@ -17,6 +17,8 @@ include(
     "libs:records",
     "libs:jurisdiction",
     "libs:pdf",
+    // F02: typed clients generated from the contracts by scripts/contract-clients.mjs
+    "libs:contract-clients",
     "tools:detekt-rules",
     "jurisdictions:bg",
     // CY21: XT, a fictional country for tests only, never on a production class path: see buildSrc ModuleBoundaries

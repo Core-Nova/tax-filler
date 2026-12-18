@@ -11,6 +11,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Repository README](../README.md): first start, containers, Kubernetes, end-to-end tests
 - [CLAUDE.md](../CLAUDE.md): working rules for agents and the scheduled routine
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
+- [Service configuration schema](engineering/configuration.md): every service's environment variables, checked against application.yml and the deployment (F02)
 - [Adding a country](engineering/adding-a-country.md): adapter module, pack, services' configuration, scanner worker, flag (CY22)
 - [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
@@ -75,7 +76,8 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [libs/common](../libs/common/README.md) · [libs/messaging](../libs/messaging/README.md) · [libs/records](../libs/records/README.md) ·
   [libs/security](../libs/security/README.md) · [libs/validation](../libs/validation/README.md) ·
   [libs/web](../libs/web/README.md) · [libs/flags](../libs/flags/README.md) ·
-  [libs/testing](../libs/testing/README.md) · [libs/jurisdiction](../libs/jurisdiction/README.md) · [libs/pdf](../libs/pdf/README.md)
+  [libs/testing](../libs/testing/README.md) · [libs/jurisdiction](../libs/jurisdiction/README.md) · [libs/pdf](../libs/pdf/README.md) ·
+  [libs/contract-clients](../libs/contract-clients/README.md)
 - Country adapters (CY04): [jurisdictions](../jurisdictions/README.md) · [jurisdictions/bg](../jurisdictions/bg/README.md) · [SKILL](../jurisdictions/bg/SKILL.md) · [jurisdictions/xt](../jurisdictions/xt/README.md) (fictional, tests only, CY21) · [SKILL](../jurisdictions/xt/SKILL.md)
 - [packages/api-types](../packages/api-types/README.md) · [packages/authz](../packages/authz/README.md) · [packages/e2e](../packages/e2e/README.md) · [packages/flags](../packages/flags/README.md) · [packages/test-data](../packages/test-data/README.md)
 

@@ -77,6 +77,11 @@ Be clear about what exists today:
   AX02; `pnpm --filter @taxfiller/api-types check` is part of `pnpm lint`). The client, the admin app and the
   BFF use them, so for the TypeScript side a shape change in a contract fails `tsc` where the code no longer
   fits it.
+- **Kotlin clients of the service-to-service hops are generated (F02).** For every hop of
+  [service-calls.yaml](service-calls.yaml) a Kotlin service makes with a token, [libs/contract-clients](../libs/contract-clients/README.md)
+  holds the request and response data classes and one interface per operation (`pnpm contracts:clients`;
+  `pnpm contracts:check` fails on drift and on a hop whose route is not in its target's contract). filing-service's
+  tax-engine clients use them; the other hand-written clients move over one by one (the library's README).
 - **What each service serves is compared with its file (AX03).** A `ServedContractTest` in filing, identity,
   submission, tax-engine and audit (springdoc, on the test classpath only, so no environment serves it) and
   `tests/test_served_contract.py` in document-service (FastAPI's own document) compare the operations (method and

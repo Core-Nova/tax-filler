@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.config
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.client.EmailRequester
 import bg.taxfiller.filing.client.IdentityServiceTokens
 import bg.taxfiller.filing.client.NatsEmailRequester
@@ -103,7 +104,7 @@ class ReminderConfig {
         tokens: ServiceTokenSource,
     ): DeadlineSource =
         TaxEngineDeadlineSource(
-            RestClient.builder().baseUrl(filing.engineUrl).build(),
+            TaxEngineRestClient(RestClient.builder().baseUrl(filing.engineUrl).build()),
             tokens,
             props.deadlineRuleKey,
             filing.country,

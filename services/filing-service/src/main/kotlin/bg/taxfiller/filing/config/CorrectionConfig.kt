@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.config
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.FilingProperties
 import bg.taxfiller.filing.client.TaxEngineCorrectionWindows
 import bg.taxfiller.filing.model.CorrectionWindowSource
@@ -18,5 +19,6 @@ class CorrectionConfig {
     fun correctionWindowSource(
         filing: FilingProperties,
         @Value("\${taxfiller.filing.correction-rule-key:annual_personal_return}") ruleKey: String,
-    ): CorrectionWindowSource = TaxEngineCorrectionWindows(RestClient.builder().baseUrl(filing.engineUrl).build(), ruleKey)
+    ): CorrectionWindowSource =
+        TaxEngineCorrectionWindows(TaxEngineRestClient(RestClient.builder().baseUrl(filing.engineUrl).build()), ruleKey)
 }

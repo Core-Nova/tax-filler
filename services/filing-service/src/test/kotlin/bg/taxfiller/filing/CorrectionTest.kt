@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.filing.client.TaxEngineCorrectionWindows
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CorrectionPhase
@@ -431,16 +432,20 @@ class TaxEngineCorrectionWindowsTest {
 
     private fun source() =
         TaxEngineCorrectionWindows(
-            RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build(),
+            TaxEngineRestClient(RestClient.builder().baseUrl("http://127.0.0.1:${server.address.port}").build()),
             "annual_personal_return",
         )
 
     @Test
     fun `reads the window of the return rule for the year`() {
         body =
-            """{"deadlines":[],"corrections":[{"returnRule":"other","period":"2026","filingDeadline":"2027-01-01","correctionLimit":"2027-02-01"},
-               {"returnRule":"annual_personal_return","period":"2026","filingDeadline":"2027-04-30","correctionLimit":"2027-09-30",
-                "legalRef":"ЗДДФЛ чл. 53, ал. 2","verify":true}]}"""
+            engineDeadlines(
+                "",
+                """{"returnRule":"other","period":"2026","filingDeadline":"2027-01-01","correctionLimit":"2027-02-01",
+                    "legalRef":"x","verify":true},
+                   {"returnRule":"annual_personal_return","period":"2026","filingDeadline":"2027-04-30","correctionLimit":"2027-09-30",
+                    "legalRef":"ЗДДФЛ чл. 53, ал. 2","verify":true}""",
+            )
         source().windowOf(EngineJurisdiction("BG", 2026), "user-token") shouldBe
             CorrectionWindow(LocalDate.parse("2027-04-30"), LocalDate.parse("2027-09-30"), "ЗДДФЛ чл. 53, ал. 2", true)
         seenAuth.single() shouldBe "Bearer user-token"
@@ -448,9 +453,17 @@ class TaxEngineCorrectionWindowsTest {
 
     @Test
     fun `no section, an unreadable date or a failing engine is no window`() {
-        body = """{"deadlines":[]}"""
+        body = engineDeadlines("")
         source().windowOf(EngineJurisdiction("BG", 2026), "t") shouldBe null
-        body = """{"corrections":[{"returnRule":"annual_personal_return","period":"2026","filingDeadline":"soon","correctionLimit":"x"}]}"""
+        body =
+            engineDeadlines(
+                "",
+                """{"returnRule":"annual_personal_return","period":"2026","filingDeadline":"soon","correctionLimit":"x",
+                    "legalRef":"x","verify":true}""",
+            )
+        source().windowOf(EngineJurisdiction("BG", 2026), "t") shouldBe null
+        // an answer not of the contract's shape (no taxYear, no pack header) is no window either
+        body = """{"corrections":[]}"""
         source().windowOf(EngineJurisdiction("BG", 2026), "t") shouldBe null
         status = 500
         body = "{}"

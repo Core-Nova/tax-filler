@@ -15,6 +15,8 @@ dependencies {
     testImplementation(testFixtures(project(":jurisdictions:bg")))
     // CY21: XT, the fictional test country (adapter and pack in its jar), for tests only
     testRuntimeOnly(project(":jurisdictions:xt"))
+    // F02: typed clients of the hops in contracts/service-calls.yaml (tax-engine's deadlines), generated from the contracts
+    implementation(project(":libs:contract-clients"))
     implementation(libs.snakeyaml)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.flywaydb:flyway-core")
