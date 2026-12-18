@@ -24,6 +24,8 @@ const PROFILES = {
     ],
     // Journeys per second at the top of the ramp, by journey.
     rate: { signin: 0.4, questionnaire: 1, upload: 0.4, review: 0.4 },
+    // Journeys per second of the firm's day and the portal journey (budgets.json, "journeys").
+    other: { 'firm-day': 0.1, portal: 0.2 },
   },
   peak: {
     ramp: [
@@ -33,6 +35,8 @@ const PROFILES = {
       { duration: '1m', fraction: 0 },
     ],
     rate: { signin: 0.1, questionnaire: 0.5, upload: 0.2, review: 0.2 },
+    // A firm day is about 15 requests with think time, so 0.05 a second is a dozen accountants working at once.
+    other: { 'firm-day': 0.05, portal: 0.1 },
   },
 };
 
@@ -48,3 +52,6 @@ export function requireEnv(...names) {
   if (missing.length)
     throw new Error(`${missing.join(', ')} required (see perf/README.md, "Hot paths")`);
 }
+
+/** Firm and portal accounts are made by the owner (a firm needs staff approval, so setup() cannot create one). */
+export const FIRM_WRITES = (__ENV.LOAD_FIRM_WRITES || '1') !== '0';

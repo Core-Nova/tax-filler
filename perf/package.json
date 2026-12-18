@@ -1,0 +1,6 @@
+{
+  "name": "taxfiller-perf",
+  "private": true,
+  "type": "module",
+  "description": "k6 scripts; ES modules so that the pure helpers in lib/ can also be tested with node --test"
+}

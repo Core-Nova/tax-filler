@@ -7,7 +7,7 @@ import { BASE } from './config.js';
 // A 1x1 PNG: the "small synthetic file" of the upload journey. Nothing in it is personal data.
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const PNG = encoding.b64decode(PNG_BASE64, 'std');
+export const PNG = encoding.b64decode(PNG_BASE64, 'std');
 
 export const rateLimited = new Counter('rate_limited');
 // 409 case_changed: two VUs of the pool share one account and so one case (README, "Limits of the model").

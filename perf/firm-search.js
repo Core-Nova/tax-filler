@@ -1,10 +1,14 @@
-/* global __ENV */
+/* global __ENV, open */
 // Hot path (TP04h): the accountant's search box, GET /api/firm/v1/search?q=..., bearer token, through the gateway.
 // Needs LOAD_BASE_URL and LOAD_ACCESS_TOKEN (an accountant of a synthetic test firm); LOAD_QUERIES is a comma list.
 //   k6 run -e LOAD_BASE_URL=... -e LOAD_ACCESS_TOKEN=... perf/firm-search.js
 import http from 'k6/http';
 import { check } from 'k6';
 import { BASE, requireEnv } from './lib/config.js';
+import { thresholdsFor } from './lib/budgets.js';
+import { assertOwnedTarget } from './lib/guard.js';
+
+const BUDGETS = JSON.parse(open('./budgets.json'));
 
 export const options = {
   scenarios: {
@@ -19,16 +23,13 @@ export const options = {
       ],
     },
   },
-  thresholds: {
-    http_req_failed: ['rate<0.01'],
-    http_req_duration: ['p(95)<400', 'p(99)<1000'],
-    checks: ['rate>0.99'],
-  },
+  thresholds: { ...thresholdsFor(BUDGETS, 'firm-search', false), checks: ['rate>0.99'] },
 };
 
 const queries = (__ENV.LOAD_QUERIES || 'ivan,acme,2025,invoice').split(',');
 
 export function setup() {
+  assertOwnedTarget(BASE, __ENV.LOAD_ALLOW_HOST);
   requireEnv('LOAD_ACCESS_TOKEN');
 }
 

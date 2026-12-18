@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "unit": "ms",
+  "comment": "The one place that states the time budget of every request group (tag ep) and the groups each journey touches. Scripts read it with open(); lib/budgets.js turns it into k6 thresholds. p95 API under 400 ms is the testing skill's target; a group may state p99 (ms) and the highest share of failed requests (errors).",
+  "global": { "checksOk": 0.99, "rateLimited": 0 },
+  "groups": {
+    "signin": { "p95": 1500, "errors": 0.01, "why": "password hash and three redirects" },
+    "home": { "p95": 400, "errors": 0.01 },
+    "interview": { "p95": 400, "errors": 0.01 },
+    "answer": { "p95": 400, "errors": 0.01 },
+    "case-create": { "p95": 400, "errors": 0.01 },
+    "documents": { "p95": 400, "errors": 0.01 },
+    "upload-create": { "p95": 400, "errors": 0.01 },
+    "upload-put": { "p95": 400, "errors": 0.01 },
+    "upload-complete": { "p95": 400, "errors": 0.01 },
+    "review": { "p95": 400, "errors": 0.01, "why": "the engine computes on every call" },
+
+    "firm-signin": {
+      "p95": 2000,
+      "p99": 4000,
+      "errors": 0.01,
+      "why": "password, second factor, redirects"
+    },
+    "firm-today": {
+      "p95": 800,
+      "p99": 2000,
+      "errors": 0.01,
+      "why": "fans out to the services, 2 s deadline per call"
+    },
+    "firm-clients": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "firm-client-file": {
+      "p95": 800,
+      "p99": 2000,
+      "errors": 0.01,
+      "why": "client overview fans out"
+    },
+    "firm-inbox": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "firm-thread": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "firm-time-log": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "firm-invoice-draft": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "firm-invoice-issue": {
+      "p95": 600,
+      "p99": 1500,
+      "errors": 0.01,
+      "why": "numbering and the job move"
+    },
+    "firm-search": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "token-refresh": { "p95": 400, "p99": 800, "errors": 0.01 },
+
+    "portal-signin": { "p95": 1500, "p99": 3000, "errors": 0.01 },
+    "portal-home": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "portal-requests": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "portal-upload-create": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "portal-upload-put": { "p95": 400, "p99": 1000, "errors": 0.01 },
+    "portal-upload-complete": { "p95": 600, "p99": 1500, "errors": 0.01 },
+    "portal-approve": { "p95": 400, "p99": 1000, "errors": 0.01 }
+  },
+  "journeys": {
+    "peak": {
+      "groups": [
+        "signin",
+        "home",
+        "interview",
+        "answer",
+        "case-create",
+        "documents",
+        "upload-create",
+        "upload-put",
+        "upload-complete",
+        "review"
+      ]
+    },
+    "firm-day": {
+      "groups": [
+        "firm-signin",
+        "firm-today",
+        "firm-clients",
+        "firm-client-file",
+        "firm-inbox",
+        "firm-thread",
+        "firm-time-log",
+        "firm-invoice-draft",
+        "firm-invoice-issue"
+      ]
+    },
+    "portal": {
+      "groups": [
+        "portal-signin",
+        "portal-home",
+        "portal-requests",
+        "portal-upload-create",
+        "portal-upload-put",
+        "portal-upload-complete",
+        "portal-approve"
+      ]
+    },
+    "firm-search": { "groups": ["firm-search"] },
+    "token-refresh": { "groups": ["token-refresh"] }
+  }
+}

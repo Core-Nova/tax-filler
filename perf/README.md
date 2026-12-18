@@ -38,6 +38,52 @@ They are not part of `pnpm test` or CI; `pnpm perf:inspect` checks the syntax of
 A script stops before its first request when a required variable is missing; tokens come from the environment only. The
 offline route check that does run by default is `scripts/kong-routes-smoke.test.mjs` (`pnpm gateway:check`).
 
+## Time budgets (TP08)
+
+One file states every budget: [budgets.json](budgets.json). Each request group (the `ep` tag) has a p95, optionally a p99
+(milliseconds) and the highest share of failed requests; each journey lists the groups it touches. `lib/budgets.js` turns that
+into k6 thresholds (`thresholdsFor(budgets, journey)`), and every script reads it with `open('./budgets.json')`, so a budget is
+changed in one place and a miss exits k6 non-zero. `scripts/perf-budgets.test.mjs` (run by `pnpm perf:inspect`) checks the table and
+that every tag a script sends has a budget.
+
+| Journey         | Script             | Groups (p95 / p99 ms)                                                                                                                                                                                   |
+| --------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `peak`          | `peak.js`          | as in "Thresholds" below (p95 only)                                                                                                                                                                     |
+| `firm-day`      | `firm-day.js`      | firm-signin 2000/4000, firm-today 800/2000, firm-clients 400/1000, firm-client-file 800/2000, firm-inbox, firm-thread, firm-time-log 400/1000, firm-invoice-draft 400/1000, firm-invoice-issue 600/1500 |
+| `portal`        | `portal.js`        | portal-signin 1500/3000, portal-home, portal-requests, portal-upload-create and -put 400/1000, portal-upload-complete 600/1500, portal-approve                                                          |
+| `firm-search`   | `firm-search.js`   | firm-search 400/1000                                                                                                                                                                                    |
+| `token-refresh` | `token-refresh.js` | token-refresh 400/800                                                                                                                                                                                   |
+
+All journeys: errors under 1% per group, 99% of checks ok, no 429 (`rate_limited`). Today and the client file fan out to several
+services with a 2 s deadline per call, so they get 800 ms at p95; the rest keep the testing skill's 400 ms.
+
+## Firm and portal journeys (TP08)
+
+```bash
+pnpm load:firm     # an accountant's day: sign in, Today, clients, client file, inbox, thread, log time, draft and issue an invoice
+pnpm load:portal   # a firm's client: sign in, home, requests, upload a requested document, approve
+```
+
+They are not in `pnpm test` or CI and send real requests: run them by hand against a stack you own. Guards: the target
+(`LOAD_BASE_URL`) must be localhost, `*.localhost` or `*.test`, or be named in `LOAD_ALLOW_HOST` (comma list); every account must be
+on a reserved test domain (`example.test`, `example.com`, ...). A firm needs staff approval and a portal contact an invitation, so
+`setup()` cannot create them as it does for taxpayers: make a synthetic firm once (see `packages/e2e/tests/firm/world.ts`:
+`makeFirm`) with a few clients, open threads and a document request with an unreceived line, then pass:
+
+| Variable                                     | Meaning                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------ |
+| `LOAD_FIRM_EMAILS`, `LOAD_FIRM_PASSWORD`     | Accountant addresses (comma list; a virtual user takes one) and their password |
+| `LOAD_FIRM_TOTP_SECRETS`                     | Base32 second-factor secrets, in the order of the addresses (members have one) |
+| `LOAD_PORTAL_EMAILS`, `LOAD_PORTAL_PASSWORD` | The same for portal contacts (no second factor)                                |
+| `LOAD_FIRM_WRITES`                           | `0` leaves out the writes (time entry, invoice, upload, approval); default on  |
+
+Both use the session cookie through the BFF (as the web client does), the same profiles as `peak.js` (`smoke`, `peak`) and, per
+profile, `other: { 'firm-day', portal }` in `lib/config.js` (peak: 0.05 and 0.1 journeys a second). The firm journey writes: each run
+adds time entries and issues invoices in the test firm (the firm's invoice numbers go up), so use a firm made for load. A step with
+nothing to act on (no client, no thread, no open request line, no approval to give) is skipped, not failed.
+
+Not measured yet: these two journeys have not been run, only inspected; the budgets are the stated targets, not results.
+
 ## Model
 
 Assumptions (not measured; change them in `lib/config.js` and here together):

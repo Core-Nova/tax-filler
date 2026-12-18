@@ -1,7 +1,10 @@
+/* global __ENV, open */
 // k6 load test modelled on the end-of-March peak (Q08). See perf/README.md.
 //   pnpm load            smoke profile (about 2 minutes, low rate)
 //   pnpm load:peak       the scaled peak profile (16 minutes)
-import { profile, POOL_SIZE } from './lib/config.js';
+import { profile, POOL_SIZE, BASE } from './lib/config.js';
+import { thresholdsFor } from './lib/budgets.js';
+import { assertOwnedTarget } from './lib/guard.js';
 import { registerAccount } from './lib/session.js';
 import {
   questionnaireJourney,
@@ -37,38 +40,19 @@ function scenarios() {
   return out;
 }
 
-// Targets from skills/design/testing/SKILL.md: p95 API < 400 ms excluding scan jobs. Sign-in runs a
-// password hash and three redirects, so it gets a wider budget of its own (README, "Thresholds").
+// Budgets are in perf/budgets.json (journey "peak"): p95 API < 400 ms (testing skill), sign-in wider, a 429 is a failure.
+const BUDGETS = JSON.parse(open('./budgets.json'));
+
 export const options = {
   setupTimeout: '5m',
   // A VU is one browser: it keeps its session cookie from one journey to the next.
   noCookiesReset: true,
   scenarios: scenarios(),
-  thresholds: {
-    'http_req_duration{ep:signin}': ['p(95)<1500'],
-    'http_req_duration{ep:home}': ['p(95)<400'],
-    'http_req_duration{ep:interview}': ['p(95)<400'],
-    'http_req_duration{ep:answer}': ['p(95)<400'],
-    'http_req_duration{ep:case-create}': ['p(95)<400'],
-    'http_req_duration{ep:documents}': ['p(95)<400'],
-    'http_req_duration{ep:upload-create}': ['p(95)<400'],
-    'http_req_duration{ep:upload-put}': ['p(95)<400'],
-    'http_req_duration{ep:upload-complete}': ['p(95)<400'],
-    'http_req_duration{ep:review}': ['p(95)<400'],
-    'http_req_failed{ep:signin}': ['rate<0.01'],
-    'http_req_failed{ep:home}': ['rate<0.01'],
-    'http_req_failed{ep:interview}': ['rate<0.01'],
-    'http_req_failed{ep:answer}': ['rate<0.01'],
-    'http_req_failed{ep:upload-create}': ['rate<0.01'],
-    'http_req_failed{ep:upload-complete}': ['rate<0.01'],
-    'http_req_failed{ep:review}': ['rate<0.01'],
-    checks: ['rate>0.99'],
-    // A 429 for a well-behaved signed-in user is a failure (testing skill, load profile).
-    rate_limited: ['count==0'],
-  },
+  thresholds: thresholdsFor(BUDGETS, 'peak'),
 };
 
 export function setup() {
+  assertOwnedTarget(BASE, __ENV.LOAD_ALLOW_HOST);
   const pool = [];
   for (let i = 0; i < POOL_SIZE; i += 1) {
     const email = registerAccount(i);
