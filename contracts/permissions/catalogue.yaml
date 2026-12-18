@@ -68,6 +68,9 @@ permissions:
     description: Read and change own sign-in settings (profile, second factor, sessions)
     audience: user
     inPerson: true
+  account.contact.read:
+    description: Read where an account can be reached (its verified e-mail), to send it a notice
+    audience: user
   grant.create:
     description: Give an accountant access to own cases
     audience: user
@@ -421,6 +424,7 @@ relationships:
       - account.delete
       - account.export
       - account.manage
+      - account.contact.read
       - grant.create
       - grant.revoke
       - grant.read.own
@@ -505,6 +509,10 @@ serviceSets:
     clientId: taxfiller-audit-service
     registered: false
     permissions: [audit.read.all]
+  notification-service:
+    clientId: taxfiller-notification-service
+    registered: true
+    permissions: [account.contact.read]
 
 # Staff permissions hold only in tokens issued to these clients (the admin panel's client, through the BFF),
 # so a staff member signed in to the taxpayer app cannot use them. A second factor (`amr`) is required too.

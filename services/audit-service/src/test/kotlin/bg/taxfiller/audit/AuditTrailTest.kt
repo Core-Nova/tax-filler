@@ -12,7 +12,18 @@ import bg.taxfiller.audit.service.HashChain
 import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TestTokens
+import bg.taxfiller.security.authz.CataloguePolicyDecider
+import bg.taxfiller.security.authz.CatalogueRole
+import bg.taxfiller.security.authz.DecisionContext
+import bg.taxfiller.security.authz.DecisionInput
+import bg.taxfiller.security.authz.DecisionMeta
+import bg.taxfiller.security.authz.DecisionRecord
 import bg.taxfiller.security.authz.DecisionRecords
+import bg.taxfiller.security.authz.Grant
+import bg.taxfiller.security.authz.Permission
+import bg.taxfiller.security.authz.Resource
+import bg.taxfiller.security.authz.ResourceTypes
+import bg.taxfiller.security.authz.Subject
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
@@ -247,6 +258,47 @@ class AuditTrailTest {
         }
         val stored = repository.page(LocalDate.ofInstant(clock.now, java.time.ZoneOffset.UTC), 0, 10)
         stored.first { it.decisionId.toString() == staff.decisionId }.owner shouldBe me
+    }
+
+    /** A record as a producer makes it (O02): the catalogue decides, DecisionRecords builds, the consumer stores the JSON. */
+    private fun published(
+        subject: Subject,
+        permission: Permission,
+        resource: Resource,
+        service: String,
+    ): DecisionRecord {
+        val decision = CataloguePolicyDecider().decide(subject, permission, resource, DecisionContext(clock))
+        val input = DecisionInput(subject, permission, resource, decision)
+        val made = DecisionRecords.of(input, DecisionMeta(UUID.randomUUID(), clock.now, service))
+        ingest.ingest(DecisionRecords.toJson(made).toByteArray()) shouldBe IngestOutcome.STORED
+        return made
+    }
+
+    @Test
+    fun `O02 a delegate's document read, a staff member on one account and a service reading contact points are each listed once`() {
+        val me = someone()
+        val accountant = someone()
+        val supporter = someone()
+        on(freshDay())
+        val delegate = Subject.Person(me, actor = accountant, grant = Grant(someone(), setOf("documents:read"), setOf(2025), null))
+        val support = Subject.Person(supporter, roles = setOf(CatalogueRole.SUPPORT), amr = setOf("pwd", "otp"), azp = "taxfiller-admin")
+        val document = Resource("document", someone(), owner = me, taxYear = 2025)
+        val read = published(delegate, Permission.DOCUMENT_READ, document, "document-service")
+        val account = Resource(ResourceTypes.ACCOUNT, me, owner = me)
+        val lock = published(support, Permission.ADMIN_USERS_READ, account, "identity-service")
+        val contact = published(Subject.Service("notification-service"), Permission.ACCOUNT_CONTACT_READ, account, "identity-service")
+        listOf(read, lock, contact).map { it.result } shouldContainExactly listOf("allow", "allow", "allow")
+        mvc.get("/v1/audit/me") { header("Authorization", "Bearer ${tokens.user(me)}") }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(3) }
+            jsonPath("$.items[?(@.decisionId == '${read.decisionId}')].actor.relationship") { value("delegate") }
+            jsonPath("$.items[?(@.decisionId == '${read.decisionId}')].actor.id") { value(accountant) }
+            jsonPath("$.items[?(@.decisionId == '${lock.decisionId}')].actor.relationship") { value("staff") }
+            jsonPath("$.items[?(@.decisionId == '${lock.decisionId}')].actor.id") { value(supporter) }
+            jsonPath("$.items[?(@.decisionId == '${contact.decisionId}')].actor.relationship") { value("service") }
+            jsonPath("$.items[?(@.decisionId == '${contact.decisionId}')].actor.id") { value("taxfiller-notification-service") }
+            jsonPath("$.items[?(@.decisionId == '${contact.decisionId}')].permission") { value("account.contact.read") }
+        }
     }
 
     @Test

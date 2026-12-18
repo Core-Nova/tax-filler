@@ -115,6 +115,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="user",
         in_person=True,
     ),
+    "account.contact.read": Permission(
+        key="account.contact.read",
+        description="Read where an account can be reached (its verified e-mail), to send it a notice",
+        audience="user",
+        in_person=False,
+    ),
     "grant.create": Permission(
         key="grant.create",
         description="Give an accountant access to own cases",
@@ -560,7 +566,7 @@ FIRM_ROLES: Final[dict[str, Bundle]] = {
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
-        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "case.create", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own", "firm.create", "firm.join", "jurisdiction.pack.read"}),
+        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "case.create", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "account.contact.read", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own", "firm.create", "firm.join", "jurisdiction.pack.read"}),
         conditional={},
     ),
     "delegate": Bundle(
@@ -624,6 +630,11 @@ SERVICE_SETS: Final[dict[str, ServiceSet]] = {
         client_id="taxfiller-audit-service",
         registered=False,
         permissions=frozenset({"audit.read.all"}),
+    ),
+    "notification-service": ServiceSet(
+        client_id="taxfiller-notification-service",
+        registered=True,
+        permissions=frozenset({"account.contact.read"}),
     ),
 }
 

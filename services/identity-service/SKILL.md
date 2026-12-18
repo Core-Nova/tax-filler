@@ -576,10 +576,24 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   (`aud`) with the scope `contact-points:read`, which only `taxfiller-notification-service` is registered for. `@ServiceCall`
   (P06, libs/web) refuses everyone else first, staff and firm partners included: 403 `service_token_required` (a person),
   `service_audience_mismatch` or `service_scope_required` (another machine token), logged with the client id and code only;
-  `ContactPointService` checks the scope again. It is `@NoPermission` because the permission catalogue has no service set for it.
+  `ContactPointService` checks the scope again. It stays `@NoPermission` (no catalogue check before the handler), but the
+  service decides `account.contact.read` (service set `notification-service`) on the account and records it (O02).
+- **Audit (O02)**: every answer is one decision record (`subject` `taxfiller-notification-service`, relationship `service`,
+  resource `account`, `owner` = the account), so the person sees it in "who saw my data". A record that cannot be written
+  refuses the call with 503 `audit_unavailable` (fail closed, as AC07); the notice waits for the consumer's next delivery.
+  Tests: `DataAccessAuditTest`.
 - **What**: `email` is null for an unverified, locked (by an admin), deleted or unknown account, always the same answer. A lock
   after failed sign-ins (`locked_until`) does not count: else anyone could silence an account's notices. Accounts have no phone.
 - No list, search or bulk form: do not add one. The gateway does not route `/v1/internal` (`scripts/kong-config.test.mjs`).
+
+## Staff on one account (O02)
+
+The staff routes that name one account (`/admin/users/{id}/...`, `/admin/accountants/{userId}/...`,
+`/users/{id}/erasure`) declare `@Requires(..., resource = "account")`: `AccountOwnerLoader` (wired with the invitation
+loader in `IdentityRecordLoader`) makes the path id the record and its owner, without reading anything, so the decision
+record names whose account a staff member read or changed and the person sees it. A path value that is not an id is 404
+`user_not_found`; an unknown id is still the service's own answer. The email search and the accountant queue stay
+platform records (no person is known before the lookup; follow-up). Tests: `DataAccessAuditTest`, `AdminApiTest`.
 
 ## Break-glass (PV13)
 

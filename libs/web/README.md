@@ -37,6 +37,9 @@ builtAt}` from `spring.application.name` and the environment variables `TAXFILLE
   `taxfiller.authz.decision.records{service,outcome}`. A record that does not exist is recorded through
   `notFound`/`requireFound`. When a staff member's or delegate's record cannot be written the guard throws
   `AuditUnavailableException` (503 `audit_unavailable`). Request id and trace id come from the log context (MDC).
+  One access, one record (O02): a decision identical to one already recorded in the same request (same caller,
+  permission, record and answer: the endpoint's `@Requires` and the service's own re-check) is not written again
+  (`RequestDecisions`, `ServletRequestDecisions`; outside a request every decision is written).
 - `KeyUsageGauges` (P07): a libs/security `KeyUsageSink` on a `MeterRegistry`, gauge `taxfiller.sealed.rows.old_key{service,source}`
   (values still sealed with a key other than the active one); the services' key rotation jobs report into it.
 - API version prefix and deprecation (PV14, `versioning/`): `ApiVersionConfigurer` serves every `@RestController`

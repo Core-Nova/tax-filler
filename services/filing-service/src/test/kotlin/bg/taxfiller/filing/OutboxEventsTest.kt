@@ -201,9 +201,10 @@ class OutboxEventsTest : StatusTestBase() {
         val otherYear = "Bearer ${tokens.delegated(owner, accountant, setOf(Scopes.CASE_READ), setOf(2025))}"
         mvc.get("/v1/cases/${case.id}/details") { header("Authorization", otherYear) }.andExpect { status { isForbidden() } }
         val rows = decisions(case.id.toString())
-        // the endpoint's @Requires and the service's own check both decide, so the allow is recorded twice
-        rows.map { "${it["result"].asText()} ${it["relationship"].asText()} ${it["reason"].asText()}" }.distinct() shouldBe
+        // the endpoint's @Requires and the service's own check decide alike: one access, one record (O02)
+        rows.map { "${it["result"].asText()} ${it["relationship"].asText()} ${it["reason"].asText()}" } shouldBe
             listOf("allow delegate null", "deny null grant_year_mismatch")
+        rows.first()["owner"].asText() shouldBe owner
         rows.forEach {
             it["service"].asText() shouldBe "filing-service"
             it["subject"].asText() shouldBe owner

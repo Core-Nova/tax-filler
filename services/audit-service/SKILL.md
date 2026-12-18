@@ -69,6 +69,9 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
   and paging as `/v1/audit/me`. Another firm role is 403 `permission_missing`, no active firm 404.
 - `GET /v1/audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.
 - The BFF relays the first as `GET /api/v1/account/data-access`.
+- O02: what reaches it for an owner, as the producers make it (a delegate's document read, a staff member on one account,
+  notification-service reading contact points), is listed once each (`AuditTrailTest`); the source-level coverage of
+  the producers is `scripts/audit-coverage.test.mjs`.
 
 **`owner`** (V2, nullable): the resource's owner, a minor additive field of `audit.decision.v1` filled by every builder
 from `Resource.owner`. The hash covers it only when set (`DecisionRecords.canonicalJson`), so rows stored before it

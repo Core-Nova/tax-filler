@@ -7,6 +7,7 @@ import bg.taxfiller.identity.dto.SetRolesRequest
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.service.AdminUserService
 import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.ProblemException
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -44,7 +45,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/lock")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.ACCOUNT)
     fun lock(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -54,7 +55,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/unlock")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.ACCOUNT)
     fun unlock(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -64,7 +65,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/resend-verification")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.ACCOUNT)
     fun resendVerification(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -74,7 +75,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/sign-out-everywhere")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.ACCOUNT)
     fun signOutEverywhere(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -84,7 +85,7 @@ class AdminUserController(
     }
 
     @PutMapping("/{id}/roles")
-    @Requires("admin.users.roles")
+    @Requires("admin.users.roles", resource = ResourceTypes.ACCOUNT)
     fun setRoles(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -95,7 +96,7 @@ class AdminUserController(
     }
 
     @GetMapping("/{id}/sessions")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.ACCOUNT)
     fun sessions(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,

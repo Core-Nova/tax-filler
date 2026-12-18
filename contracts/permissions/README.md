@@ -152,6 +152,17 @@ the caller's active firm through `ResourceOwnerLoader.firmOfMissing`), checked i
 by `scripts/firm-audit-coverage.test.mjs` (in `pnpm authz:check`) and at run time by practice-service's
 `FirmAuditTest`.
 
+**Every read or write of another person's data is recorded (O02).** `scripts/audit-coverage.test.mjs` (in
+`pnpm authz:check`) holds every route of every Kotlin service to `@Requires` (the guard records), `@DecidedInService`
+whose permissions are decided in a recording file of the service, or a `@NoPermission` route reviewed in its
+`NO_PERMISSION` list (anonymous proof tokens, sign-in pages, rule pack data, stateless computation, operational hooks; or
+`recordedIn`, a file that records the read itself, such as identity's contact points); a `PolicyDecider.decide` outside
+a recording file, a deciding service without a `DecisionRecorder`, a staff `admin.users.*` route on one account decided on
+the platform record, an unreviewed own-token service call (`contracts/service-calls.yaml`) and a document-service
+taxpayer route that skips `_load`/`_require_scope` all fail it. A service reading a person's data with its own token
+decides a catalogue permission of its service set (`account.contact.read` for `notification-service`), so the record
+names the person as `owner`.
+
 The `ws` and `ws_roles` claims are issued by identity-service from AX04; until then no token has them and every firm
 record answers `not_found`.
 

@@ -15,6 +15,7 @@ export type Permission =
   | 'account.delete'
   | 'account.export'
   | 'account.manage'
+  | 'account.contact.read'
   | 'grant.create'
   | 'grant.revoke'
   | 'grant.read.own'
@@ -87,7 +88,11 @@ export type Condition =
 export type RoleName = 'TAX_USER' | 'ACCOUNTANT' | 'SUPPORT' | 'ADMIN' | 'ANALYST';
 export type FirmRoleName = 'partner' | 'accountant' | 'assistant' | 'reception' | 'read-only';
 export type ServiceName =
-  'filing-service' | 'submission-service' | 'document-service' | 'audit-service';
+  | 'filing-service'
+  | 'submission-service'
+  | 'document-service'
+  | 'audit-service'
+  | 'notification-service';
 export type RelationshipName =
   'owner' | 'delegate' | 'member' | 'contact' | 'custodian' | 'workspace' | 'everyone';
 export type DenyReason =
@@ -201,6 +206,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     description: 'Read and change own sign-in settings (profile, second factor, sessions)',
     audience: 'user',
     inPerson: true,
+  },
+  'account.contact.read': {
+    description: 'Read where an account can be reached (its verified e-mail), to send it a notice',
+    audience: 'user',
+    inPerson: false,
   },
   'grant.create': {
     description: 'Give an accountant access to own cases',
@@ -683,6 +693,7 @@ export const RELATIONSHIPS: Readonly<Record<RelationshipName, Bundle>> = {
       'account.delete',
       'account.export',
       'account.manage',
+      'account.contact.read',
       'grant.create',
       'grant.revoke',
       'grant.read.own',
@@ -781,6 +792,11 @@ export const SERVICE_SETS: Readonly<Record<ServiceName, ServiceSet>> = {
     clientId: 'taxfiller-audit-service',
     registered: false,
     permissions: ['audit.read.all'],
+  },
+  'notification-service': {
+    clientId: 'taxfiller-notification-service',
+    registered: true,
+    permissions: ['account.contact.read'],
   },
 };
 

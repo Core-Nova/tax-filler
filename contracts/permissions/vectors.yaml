@@ -117,6 +117,7 @@ subjects:
   svc-submission: { service: submission-service }
   svc-document: { service: document-service }
   svc-audit: { service: audit-service }
+  svc-notification: { service: notification-service }
   svc-unknown: { service: billing-service }
 
 # Named resources. `owner` absent: a platform record (flags, rule packs, usage); `locked` absent: false.
@@ -267,6 +268,9 @@ cases:
   - { name: document-service reads documents, subject: svc-document, permission: document.read, resource: case-2025, expect: { decision: allow, relationship: service, bundle: document-service } }
   - { name: audit-service reads every audit trail, subject: svc-audit, permission: audit.read.all, resource: platform, expect: { decision: allow, relationship: service, bundle: audit-service } }
   - { name: filing-service cannot read every audit trail, subject: svc-filing, permission: audit.read.all, resource: platform, expect: { decision: deny, reason: permission_missing } }
+  - { name: notification-service reads where an account can be reached (O02), subject: svc-notification, permission: account.contact.read, resource: account, expect: { decision: allow, relationship: service, bundle: notification-service } }
+  - { name: notification-service cannot read a case, subject: svc-notification, permission: case.read, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
+  - { name: filing-service cannot read contact points, subject: svc-filing, permission: account.contact.read, resource: account, expect: { decision: deny, reason: permission_missing } }
   - { name: unknown service, subject: svc-unknown, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
 
   # firm members (AX01)

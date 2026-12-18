@@ -16,6 +16,7 @@ import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.security.authz.RevokedGrants
 import bg.taxfiller.web.authz.FirmFacts
 import bg.taxfiller.web.authz.PermissionGuard
@@ -62,9 +63,18 @@ class DelegationConfig {
     ): PermissionGuard =
         PermissionGuard(decider, clock, RevokedGrants { grants.endedEarlyIds(clock.instant()) }, audit, firmFacts = firmFacts)
 
-    /** Invitations for `@Requires(resource = "invitation")`: owned by the client who sent them. */
+    /**
+     * Invitations for `@Requires(resource = "invitation")`, owned by the client who sent them, and accounts for the staff
+     * routes on one account (`resource = "account"`, O02), owned by that account.
+     */
     @Bean
-    fun delegationRecords(invitations: DelegationInvitationRepository): ResourceOwnerLoader = InvitationOwnerLoader(invitations)
+    fun delegationRecords(invitations: DelegationInvitationRepository): ResourceOwnerLoader =
+        IdentityRecordLoader(
+            mapOf(
+                InvitationOwnerLoader.INVITATION to InvitationOwnerLoader(invitations),
+                ResourceTypes.ACCOUNT to AccountOwnerLoader(),
+            ),
+        )
 
     /**
      * What the token exchange needs besides its service. The provider itself is built in `SecurityConfig` and is never a

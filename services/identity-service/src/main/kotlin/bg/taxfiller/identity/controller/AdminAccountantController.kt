@@ -7,6 +7,7 @@ import bg.taxfiller.identity.mapper.AccountantMapper
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.service.AccountantVerificationService
 import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import jakarta.validation.Valid
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
@@ -38,14 +39,14 @@ class AdminAccountantController(
     ): AdminAccountantListDto = AdminAccountantListDto(service.queue(admin.caller(jwt), mapper.status(status)).map(mapper::toDto))
 
     @PostMapping("/{userId}/approve")
-    @Requires("admin.users.roles")
+    @Requires("admin.users.roles", resource = ResourceTypes.ACCOUNT, idParam = "userId")
     fun approve(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable userId: String,
     ): AdminAccountantDto = mapper.toDto(service.approve(admin.caller(jwt), admin.userId(userId)))
 
     @PostMapping("/{userId}/reject")
-    @Requires("admin.users.roles")
+    @Requires("admin.users.roles", resource = ResourceTypes.ACCOUNT, idParam = "userId")
     fun reject(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable userId: String,
@@ -53,7 +54,7 @@ class AdminAccountantController(
     ): AdminAccountantDto = mapper.toDto(service.reject(admin.caller(jwt), admin.userId(userId), mapper.reason(body.reason)))
 
     @PostMapping("/{userId}/suspend")
-    @Requires("admin.users.roles")
+    @Requires("admin.users.roles", resource = ResourceTypes.ACCOUNT, idParam = "userId")
     fun suspend(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable userId: String,

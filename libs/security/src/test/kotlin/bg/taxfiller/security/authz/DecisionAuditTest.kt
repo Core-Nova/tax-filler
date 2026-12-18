@@ -134,6 +134,7 @@ class DecisionAuditTest {
             setOf(
                 "case.read",
                 "document.read",
+                "account.contact.read",
                 "grant.read.own",
                 "audit.read.own",
                 "admin.users.read",

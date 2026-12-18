@@ -70,7 +70,7 @@ class AccountDeletionController(
     }
 
     @GetMapping("/users/{id}/erasure")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.ACCOUNT)
     fun erasure(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,

@@ -39,6 +39,8 @@ fun interface RequestTraceSource {
  *
  * Every decision goes through [audit] (PV08): each permission decided produces a decision record (`audit.decision.v1`).
  * When a record of a staff member or a delegate cannot be written the request is refused with 503 `audit_unavailable`.
+ * A decision identical to one already recorded in the same request (the endpoint's `@Requires` and the service's own
+ * check) is not recorded again ([decisions], O02): one access, one record.
  */
 class PermissionGuard(
     private val decider: PolicyDecider,
@@ -47,6 +49,7 @@ class PermissionGuard(
     private val audit: DecisionAudit = DecisionAudit(DecisionRecorder.UNAVAILABLE, "unknown"),
     private val trace: RequestTraceSource = RequestTraceSource.MDC_TRACE,
     private val firmFacts: FirmFacts = FirmFacts.NONE,
+    private val decisions: RequestDecisions = ServletRequestDecisions(),
 ) {
     /** Allowed only when every permission is: the first refusal wins. No permission at all is refused. */
     fun decide(
@@ -132,11 +135,19 @@ class PermissionGuard(
         resource: Resource,
     ) {
         val current = trace.current()
-        val outcomes =
-            decided.map { (permission, decision) ->
-                audit.audit(DecisionInput(subject, permission, resource, decision), current)
-            }
+        val outcomes = decided.map { (permission, decision) -> recordOnce(DecisionInput(subject, permission, resource, decision), current) }
         if (AuditOutcome.UNAVAILABLE in outcomes) throw AuditUnavailableException()
+    }
+
+    /** Records [input] unless this request already recorded (or sampled out) the same decision. */
+    private fun recordOnce(
+        input: DecisionInput,
+        current: RequestTrace,
+    ): AuditOutcome {
+        if (decisions.seen(input)) return AuditOutcome.RECORDED
+        val outcome = audit.audit(input, current)
+        if (outcome == AuditOutcome.RECORDED || outcome == AuditOutcome.SAMPLED_OUT) decisions.remember(input)
+        return outcome
     }
 
     companion object {

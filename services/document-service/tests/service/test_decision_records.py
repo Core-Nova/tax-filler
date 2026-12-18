@@ -44,6 +44,8 @@ async def test_delegate_reads_and_refusals_are_recorded_owner_reads_are_not(
     assert delegate_read["service"] == "document-service"
     assert delegate_read["subject"] == USER and delegate_read["actor"] == ACCOUNTANT
     assert delegate_read["resourceType"] == "document" and delegate_read["resourceId"] == doc_id
+    # O02: whose document it is, so audit-service lists the read for the owner ("who saw my data")
+    assert delegate_read["owner"] == USER
     assert delegate_read["requestId"] == "req-12345678"
     assert comps.audit.counts == {"recorded": 3, "sampled_out": 1, "lost": 0}
 

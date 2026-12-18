@@ -59,6 +59,9 @@ enum class Permission(
     /** Read and change own sign-in settings (profile, second factor, sessions) */
     ACCOUNT_MANAGE("account.manage", Audience.USER, true),
 
+    /** Read where an account can be reached (its verified e-mail), to send it a notice */
+    ACCOUNT_CONTACT_READ("account.contact.read", Audience.USER, false),
+
     /** Give an accountant access to own cases */
     GRANT_CREATE("grant.create", Audience.USER, true),
 
@@ -586,6 +589,7 @@ object Relationships {
                     Permission.ACCOUNT_DELETE,
                     Permission.ACCOUNT_EXPORT,
                     Permission.ACCOUNT_MANAGE,
+                    Permission.ACCOUNT_CONTACT_READ,
                     Permission.GRANT_CREATE,
                     Permission.GRANT_REVOKE,
                     Permission.GRANT_READ_OWN,
@@ -753,7 +757,18 @@ object ServiceSets {
                 ),
         )
 
-    val ALL: List<ServiceSet> = listOf(FILING_SERVICE, SUBMISSION_SERVICE, DOCUMENT_SERVICE, AUDIT_SERVICE)
+    val NOTIFICATION_SERVICE: ServiceSet =
+        ServiceSet(
+            service = "notification-service",
+            clientId = "taxfiller-notification-service",
+            registered = true,
+            permissions =
+                setOf(
+                    Permission.ACCOUNT_CONTACT_READ,
+                ),
+        )
+
+    val ALL: List<ServiceSet> = listOf(FILING_SERVICE, SUBMISSION_SERVICE, DOCUMENT_SERVICE, AUDIT_SERVICE, NOTIFICATION_SERVICE)
 }
 
 /** OAuth clients (`azp`) through which staff permissions may be used. */
