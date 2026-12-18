@@ -11,6 +11,9 @@ export const uploadQueueMessages = {
     'drop.progress': 'напредък на качването',
     'drop.overall': 'Общ напредък на качването',
     'error.file_gone': 'Файлът вече не е наличен. Избери го отново.',
+    'error.malware_detected': 'Файлът не мина проверката за сигурност и не го приехме. Качи друг.',
+    'error.polyglot_file': 'Файлът не мина проверката за сигурност и не го приехме. Качи друг.',
+    'error.active_content': 'Файлът съдържа активно съдържание и не го приехме. Качи друг.',
   },
   en: {
     'drop.retrying': 'the connection dropped, trying again (attempt {attempt})',
@@ -20,5 +23,10 @@ export const uploadQueueMessages = {
     'drop.progress': 'upload progress',
     'drop.overall': 'Overall upload progress',
     'error.file_gone': 'The file is no longer available. Choose it again.',
+    'error.malware_detected':
+      'The file did not pass the security check, so we did not accept it. Upload another.',
+    'error.polyglot_file':
+      'The file did not pass the security check, so we did not accept it. Upload another.',
+    'error.active_content': 'The file has active content, so we did not accept it. Upload another.',
   },
 } as const;

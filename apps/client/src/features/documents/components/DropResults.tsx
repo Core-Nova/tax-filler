@@ -14,6 +14,11 @@ const NOT_RETRYABLE = new Set([
   'file_too_large',
   'unreadable_file',
   'file_gone',
+  'unsupported_file_type',
+  'too_many_pages',
+  'malware_detected',
+  'polyglot_file',
+  'active_content',
 ]);
 
 type Translate = ReturnType<typeof useI18n>['t'];
