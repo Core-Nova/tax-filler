@@ -57,7 +57,7 @@ export const bookkeepingBridgeMessages = {
     'firm.bridge.saft.missing.netSalesRevenue': 'нетни приходи от продажби',
     'firm.bridge.saft.missing.taxesAndContributions': 'данъци и осигуровки',
     'firm.bridge.saft.candidates': 'Какво казват източниците',
-    'firm.bridge.saft.candidate': '{period}: {says}',
+    'firm.bridge.saft.candidate': 'Първи период {period}: {says}',
     'firm.bridge.saft.verify':
       '[verify] Не е потвърдено от два източника. Провери на nra.bg преди да разчиташ на датата.',
     'firm.bridge.saft.notAdvice': 'Инженерна справка, не е правен съвет.',
@@ -115,7 +115,7 @@ export const bookkeepingBridgeMessages = {
     'firm.bridge.saft.missing.netSalesRevenue': 'net sales revenue',
     'firm.bridge.saft.missing.taxesAndContributions': 'taxes and contributions',
     'firm.bridge.saft.candidates': 'What the sources say',
-    'firm.bridge.saft.candidate': '{period}: {says}',
+    'firm.bridge.saft.candidate': 'First period {period}: {says}',
     'firm.bridge.saft.verify':
       '[verify] Not confirmed by two sources. Check nra.bg before relying on the date.',
     'firm.bridge.saft.notAdvice': 'Engineering reference, not legal advice.',

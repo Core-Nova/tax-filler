@@ -125,10 +125,10 @@ describe('company switcher on the rail (AF50)', () => {
       /Switch company|Смяна на фирмата/,
     );
     expect(dom.getByTestId('rail-company-e1').getAttribute('aria-label')).toMatch(
-      /^Alfa Ltd, (company|дружество)$/,
+      /^(Alfa Ltd, company|Избор: Alfa Ltd, дружество)$/,
     );
     expect(dom.getByTestId('rail-company-e2').getAttribute('aria-label')).toMatch(
-      /^Ivan, (person|лице)$/,
+      /^(Ivan, person|Избор: Ivan, лице)$/,
     );
     expect(dom.queryByTestId('entity-filter-e1')).toBeNull();
   });
