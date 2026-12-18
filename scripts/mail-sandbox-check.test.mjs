@@ -27,7 +27,9 @@ test('only reserved test domains are accepted as recipients', () => {
   assert.equal(isReservedTestAddress('inbox@sandbox.test'), true);
   assert.equal(isReservedTestAddress('a@example.com'), true);
   assert.equal(isReservedTestAddress('a@mail.example.org'), true);
+  // test-quality: synthetic made-up address that only proves the check refuses non-test domains
   assert.equal(isReservedTestAddress('a@gmail.com'), false);
+  // test-quality: synthetic made-up address that only proves the check refuses non-test domains
   assert.equal(isReservedTestAddress('a@notexample.com'), false);
   assert.equal(isReservedTestAddress('no-at-sign'), false);
 });
@@ -72,6 +74,7 @@ test('failures and misalignment are named', () => {
   assert.equal(r.ok, false);
   assert.ok(r.problems.includes('spf=softfail'));
   assert.ok(r.problems.some((p) => p.startsWith('dkim domain esp.example.net is not aligned')));
+  // test-quality: synthetic made-up address that only proves the check refuses non-test domains
   assert.equal(evaluateMessage('From: a@b.test\r\n\r\nx').ok, false);
   assert.equal(evaluateMessage(GOOD, { expectedFromDomain: 'other.example.org' }).ok, false);
 });
@@ -82,6 +85,7 @@ test('configuration: missing keys and non-test recipients are refused', () => {
     MAIL_CHECK_TRIGGER_URL: 'http://n/x',
     MAIL_CHECK_TRIGGER_TOKEN: 't',
     MAIL_CHECK_INBOX_URL: 'http://i/m',
+    // test-quality: synthetic made-up address that only proves the check refuses non-test domains
     MAIL_CHECK_RECIPIENT: 'real@gmail.com',
   };
   assert.match(readConfig(env).missing[0], /reserved test domain/);
