@@ -22,6 +22,7 @@ export interface StaffAccount extends Omit<Account, 'totpSecret'> {
   totpSecret?: string | undefined;
 }
 
+// test-quality: allow-sleep a one-time code is valid once per 30 s step; the real identity service keeps time
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function envValue(text: string, key: string): string {
@@ -81,7 +82,8 @@ async function enterCode(page: Page, account: StaffAccount): Promise<void> {
       await page.waitForURL(onAdminOrigin, { timeout: 8000 });
       return;
     } catch {
-      await sleep(31_000); // that time step was used by an earlier process: wait for the next one
+      // test-quality: allow-sleep that time step was used by an earlier process: wait for the next one
+      await sleep(31_000);
     }
   }
   throw new Error(`the second factor of ${account.role} was refused`);
