@@ -5,6 +5,8 @@ plugins {
 // billing-service (AX10): the firm invoicing module (invoices with lines and VAT, numbering per firm, credit notes,
 // extra work and write-offs) on the record pattern of libs/records. Platform billing is a later module.
 dependencies {
+    // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
+    testImplementation(libs.json.schema.validator)
     implementation(project(":libs:records"))
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))

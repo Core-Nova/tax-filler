@@ -4,6 +4,8 @@ plugins {
 
 // conversation-service (AX08): mailboxes, inbound e-mail, triage, threads, messages, firm e-mail, comments and templates on the record pattern of libs/records.
 dependencies {
+    // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
+    testImplementation(libs.json.schema.validator)
     implementation(project(":libs:records"))
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))
