@@ -1,11 +1,12 @@
-import { Redirect, Tabs } from 'expo-router';
+import { type Href, Redirect, Tabs, usePathname, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useAuth, useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
 import { tabBarOptions } from '../../../components/tabBarOptions';
+import { useFlag } from '../../flags/useFlag';
 import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
@@ -13,6 +14,8 @@ import { useFirmAccess } from '../hooks/useFirmAccess';
 import { RunningTimerBar } from './RunningTimerBar';
 import { SearchHost } from './SearchHost';
 import { hiddenTabOptions } from './hiddenTab';
+import { WorkspaceFrame } from './WorkspaceFrame';
+import { showsSidebar } from '../model/workspaceNav';
 
 export const TABS = [
   { name: 'index', title: 'firm.tab.today' },
@@ -50,12 +53,18 @@ export const HIDDEN_TABS = [
   ['availability', 'firm.avail.title'],
 ] as const;
 
-function FirmTabs() {
+/** The workspace frame's own sidebar replaces the tab bar: the navigator keeps its screens and shows no bar. */
+const noTabBar = () => null;
+
+function FirmTabs({ frame }: { frame: boolean }) {
   const colors = useColors();
   const copyOf = useCopy();
   const { width } = useWindowDimensions();
   return (
-    <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}>
+    <Tabs
+      screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}
+      {...(frame ? { tabBar: noTabBar } : {})}
+    >
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
       ))}
@@ -80,6 +89,34 @@ function LiveHost({ children }: { children: ReactNode }) {
     >
       {children}
     </FirmLiveProvider>
+  );
+}
+
+/** The tabs, in the workspace frame (flag `firm.workspace_frame`, web from 1024 px) or alone (phone, tablet). */
+function FirmBody() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { width } = useWindowDimensions();
+  const flagOn = useFlag('firm.workspace_frame');
+  const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
+  const tabs = <FirmTabs frame={framed} />;
+  if (framed) {
+    return (
+      <View style={{ flex: 1 }}>
+        <RunningTimerBar />
+        <WorkspaceFrame pathname={pathname} onNavigate={(href) => router.navigate(href as Href)}>
+          {tabs}
+        </WorkspaceFrame>
+      </View>
+    );
+  }
+  return (
+    <SearchHost>
+      <View style={{ flex: 1 }}>
+        <RunningTimerBar />
+        {tabs}
+      </View>
+    </SearchHost>
   );
 }
 
@@ -115,12 +152,7 @@ export function FirmShell() {
   return (
     <FirmProvider me={access.me} api={api}>
       <LiveHost>
-        <SearchHost>
-          <View style={{ flex: 1 }}>
-            <RunningTimerBar />
-            <FirmTabs />
-          </View>
-        </SearchHost>
+        <FirmBody />
       </LiveHost>
     </FirmProvider>
   );

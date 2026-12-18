@@ -1,0 +1,128 @@
+import { View } from 'react-native';
+import { Tap, Text } from '../../../components/ui';
+import { useColors } from '../../../providers';
+import { radius, space } from '../../../theme/tokens';
+import { useFirm } from '../hooks/FirmProvider';
+import { useCopy } from '../hooks/useCopy';
+import { type NavBadges, useNavBadges } from '../hooks/useNavBadges';
+import { type NavItem, hrefOf, isCurrent, navGroups } from '../model/workspaceNav';
+
+const SIDEBAR_WIDTH = 232;
+
+function Badge({ item, badges }: { item: NavItem; badges: NavBadges }) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  const count = item.badge ? badges[item.badge] : undefined;
+  if (!item.badge || !count) return null;
+  return (
+    <View
+      testID={`nav-badge-${item.key}`}
+      accessibilityLabel={copyOf(`firm.nav.badge.${item.badge}`, { count: String(count) })}
+      style={{
+        minWidth: 24,
+        paddingHorizontal: space.sm,
+        borderRadius: radius.pill,
+        backgroundColor: colors.brandTint,
+        alignItems: 'center',
+      }}
+    >
+      <Text variant="caption" color={colors.brand} aria-hidden>
+        {String(count)}
+      </Text>
+    </View>
+  );
+}
+
+function SidebarItem({
+  item,
+  current,
+  badges,
+  onNavigate,
+}: {
+  item: NavItem;
+  current: boolean;
+  badges: NavBadges;
+  onNavigate: (href: string) => void;
+}) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  const count = item.badge ? badges[item.badge] : undefined;
+  const name = copyOf(item.label);
+  const spoken = count
+    ? `${name}, ${copyOf(`firm.nav.badge.${item.badge}`, { count: String(count) })}`
+    : name;
+  return (
+    <Tap
+      testID={`nav-${item.key || 'today'}`}
+      accessibilityRole="link"
+      accessibilityLabel={spoken}
+      accessibilityState={{ selected: current }}
+      aria-current={current ? 'page' : undefined}
+      onPress={() => onNavigate(hrefOf(item.key))}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: space.md,
+        borderRadius: radius.input,
+        backgroundColor: current ? colors.brandTint : 'transparent',
+      }}
+    >
+      <Text variant="label" color={current ? colors.brand : colors.textSecondary}>
+        {name}
+      </Text>
+      <Badge item={item} badges={badges} />
+    </Tap>
+  );
+}
+
+/** The grouped sidebar of the firm workspace on a wide web page: Work, Clients, Money and Firm. */
+export function WorkspaceSidebar({
+  pathname,
+  onNavigate,
+}: {
+  pathname: string;
+  onNavigate: (href: string) => void;
+}) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  const { me } = useFirm();
+  const badges = useNavBadges();
+  return (
+    <View
+      testID="workspace-sidebar"
+      accessibilityRole="navigation"
+      accessibilityLabel={copyOf('firm.nav.label')}
+      style={{
+        width: SIDEBAR_WIDTH,
+        padding: space.md,
+        gap: space.lg,
+        backgroundColor: colors.surface,
+        borderRightWidth: 1,
+        borderColor: colors.border,
+      }}
+    >
+      {navGroups(me).map((group) => (
+        <View
+          key={group.key}
+          accessibilityRole="list"
+          accessibilityLabel={copyOf(`firm.nav.group.${group.key}`)}
+          style={{ gap: space.xs }}
+        >
+          <Text variant="caption" color={colors.textSecondary} aria-hidden>
+            {copyOf(`firm.nav.group.${group.key}`)}
+          </Text>
+          {group.items.map((item) => (
+            <SidebarItem
+              key={item.key}
+              item={item}
+              current={isCurrent(pathname, item.key)}
+              badges={badges}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}

@@ -19,6 +19,14 @@ export interface TriageView {
   items: RecordEnvelope[];
 }
 
+/** The inbox list of items nobody is assigned to; the Inbox badge of the sidebar counts this list and nothing else. */
+export const UNASSIGNED_LIST: TriageList = 'new';
+
+/** How many items the unassigned list holds (the same figure the list shows). */
+export function unassignedCount(screen: FirmScreen): number {
+  return countOf(screen, UNASSIGNED_LIST);
+}
+
 /** Each triage list with its count, rows and whether its part failed. */
 export function triageLists(screen: FirmScreen, tools = false): TriageView[] {
   return (tools ? [...TRIAGE_LISTS, ...TOOL_LISTS] : TRIAGE_LISTS).map((list) => ({

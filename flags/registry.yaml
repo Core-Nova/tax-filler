@@ -778,3 +778,24 @@ flags:
     default: false
     client: true
     removeBy: '2027-12-31'
+
+  # Firm workspace v2 frame (AF44): on the web from 1024 px the firm area gets a grouped sidebar (Work, Clients, Money,
+  # Firm), a top bar with the Ctrl K search and the main area; sheets and dialogs open over the list without remounting
+  # it. Off, the plain side tab bar stays. Phone and tablet keep the bottom tabs and More either way. Client only.
+  firm.workspace_frame:
+    description: The firm workspace frame on the web from 1024 px - grouped sidebar, top bar with search, main area
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # X18: the admin panel's Email templates screen (list, preview with sample values, test send to the admin's own
+  # address). notification-service answers 404 on /v1/admin/templates while off (NOTIFICATION_FLAGS_ENABLED switches it on).
+  admin.email_templates:
+    description: Admin panel e-mail templates - list, preview with sample values and test send to the admin's own address
+    owner: admin
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

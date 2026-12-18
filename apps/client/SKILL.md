@@ -920,3 +920,16 @@ Not changed, for the owner:
       see "Do NOT set CI=1" above), so the four fixes were not seen in a screenshot: restart it with `--clear` and look at 1024x768
       question, 834x1194 firm More, and the firm tab bar once.
 - Firm Today at 1024 with the sidebar spreads label and count rows over about 880 px; left as is (R06 kept the firm frame).
+
+## Firm workspace frame (AF44)
+
+- Client flag `firm.workspace_frame` (default off). On the web at 1024 px and wider, `FirmBody` in
+  `features/firm/components/FirmShell.tsx` renders `WorkspaceFrame`: a grouped sidebar (`WorkspaceSidebar`; groups Work,
+  Clients, Money, Firm from `model/workspaceNav.ts`, each item shown only when the member may open it, empty groups
+  dropped), the `SearchHost` top bar (`topBar` option; Ctrl K unchanged) and the main area. The tab navigator stays with
+  its bar hidden. Phone, tablet, native and flag off render as before.
+- The search overlay is a sibling of the main area, so opening it never remounts the list behind (scroll, focus and
+  typed text stay; `test/workspaceFrame.test.tsx`). Resizing across 1024 px does remount the navigator.
+- Badges: only Inbox, counting unassigned items (`unassignedCount` over the same `api.triage()` read as the Inbox
+  screen, refreshed on live events), spoken as "Inbox, n unassigned"; no badge on a failed read or zero. Text:
+  `i18n/workspaceFrameMessages.ts`. Side sheet, palette, tabs by address and the client rail are AF45-AF53.

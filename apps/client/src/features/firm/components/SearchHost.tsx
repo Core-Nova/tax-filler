@@ -11,7 +11,14 @@ import { SearchOverlay } from './SearchOverlay';
 const isSearchKey = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
 
 /** The search button above the tabs (Ctrl+K or Cmd+K on the web) and the search over everything while it is open. */
-export function SearchHost({ children }: { children: ReactNode }) {
+export function SearchHost({
+  children,
+  topBar = false,
+}: {
+  children: ReactNode;
+  /** The wide frame (AF44): the entry point is a search field in a top bar with a border, not a text button. */
+  topBar?: boolean;
+}) {
   const copyOf = useCopy();
   const colors = useColors();
   const [open, setOpen] = useState(false);
@@ -32,6 +39,9 @@ export function SearchHost({ children }: { children: ReactNode }) {
           justifyContent: 'flex-end',
           paddingHorizontal: space.md,
           backgroundColor: colors.surface,
+          ...(topBar
+            ? { borderBottomWidth: 1, borderColor: colors.border, paddingVertical: space.sm }
+            : {}),
         }}
       >
         <Tap

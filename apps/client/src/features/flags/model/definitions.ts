@@ -65,6 +65,13 @@ export const FLAG_DEFINITIONS = {
       'The entity switcher in the client portal header; every portal screen follows the chosen entity',
     removeBy: '2027-12-31',
   },
+  'firm.workspace_frame': {
+    default: false,
+    owner: 'client',
+    description:
+      'The firm workspace frame on the web from 1024 px: a grouped sidebar, a top bar with search and the main area; off, the plain side tab bar',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',
