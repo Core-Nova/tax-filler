@@ -24,20 +24,8 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "C901",
-    "path": "services/document-service/src/docscan/api/app.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "N806",
-    "path": "services/document-service/src/docscan/api/app.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "N815",
-    "path": "services/document-service/src/docscan/api/app.py",
+    "path": "services/document-service/src/docscan/api/documents.py",
     "count": 4,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
@@ -314,12 +302,6 @@
   {
     "rule": "S101",
     "path": "services/document-service/src/docscan/pipeline/extract.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "C901",
-    "path": "services/document-service/src/docscan/pipeline/fuzzy.py",
     "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
