@@ -2,8 +2,8 @@ import type { AccountNotificationPreferences, Workspace } from '@taxfiller/api-t
 
 export type Audience = 'account' | 'member' | 'contact';
 
-/** The channels shown, in this order. SMS and Viber are not offered while no provider is chosen. */
-export const CHANNELS = ['in_app', 'push', 'email'] as const;
+/** The channels shown, in this order; a key shows only the channels it allows (SMS and Viber appear when the service lists them). */
+export const CHANNELS = ['in_app', 'push', 'email', 'sms', 'viber'] as const;
 export type GridChannel = (typeof CHANNELS)[number];
 
 export interface GridCell {

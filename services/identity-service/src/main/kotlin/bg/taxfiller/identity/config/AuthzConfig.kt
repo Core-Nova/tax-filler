@@ -7,6 +7,7 @@ import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.Subject
 import bg.taxfiller.security.authz.Subjects
 import bg.taxfiller.web.authz.AccessDeniedListener
+import bg.taxfiller.web.authz.CallerSource
 import bg.taxfiller.web.authz.SubjectResolver
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -29,6 +30,13 @@ class AuthzConfig {
         SubjectResolver {
             (SecurityContextHolder.getContext().authentication as? JwtAuthenticationToken)
                 ?.let { Subjects.of(TokenClaims.principal(it.token.claims)) }
+        }
+
+    /** The caller for `@ServiceCall` (P06), from the same `Jwt`. */
+    @Bean
+    fun jwtCallerSource(): CallerSource =
+        CallerSource {
+            (SecurityContextHolder.getContext().authentication as? JwtAuthenticationToken)?.let { TokenClaims.principal(it.token.claims) }
         }
 
     /**

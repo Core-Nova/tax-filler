@@ -30,6 +30,11 @@ taxfiller:
     approval-links:
       audience: taxfiller-approval-link
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
+    # P06: the reminder job reads tax-engine's deadlines with filing-service's own machine token (identity client
+    # taxfiller-filing-service, scope deadlines:read); a blank URL or secret means no deadline reminder
+    reminders:
+      engine-token-url: ${FILING_ENGINE_TOKEN_URL:http://localhost:8081/oauth2/token}
+      engine-client-secret: ${FILING_SERVICE_CLIENT_SECRET:dev-filing-service-secret}
     # AC06: billing-service's client slots, read for a custodian's new case (the slotAvailable condition)
     slots:
       billing-url: ${BILLING_URL:http://localhost:8096}

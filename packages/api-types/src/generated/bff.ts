@@ -1989,6 +1989,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My "urgent only" switch and mutes in my active firm (AF20)
+         * @description notification-service `GET /v1/notifications/controls` with the caller's own token. 404 without an active firm.
+         */
+        get: operations["getAccountNotificationControls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/controls/urgent-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch "urgent only" on or off for my active firm (AF20)
+         * @description Non-urgent push, SMS, Viber and e-mail stay off while it is on; the in-app list is unchanged.
+         */
+        put: operations["setAccountNotificationUrgentOnly"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/controls/mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mute a client group or a conversation in my active firm (AF20)
+         * @description Ids only (client group id or conversation id), never a name or text. `until` is optional, in the future and less than a year ahead.
+         */
+        put: operations["muteAccountNotificationSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/controls/mutes/{kind}/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a mute (AF20) */
+        delete: operations["unmuteAccountNotificationSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/devices": {
         parameters: {
             query?: never;
@@ -3216,7 +3293,7 @@ export interface components {
             locale: "bg" | "en";
             timeZone: string;
             quietHours: components["schemas"]["AccountNotificationQuietHours"];
-            /** @description The daily e-mail digest (AF20); passed through, not changed through the BFF yet */
+            /** @description The daily e-mail digest (AF20); `available` is false while the flag `notifications.digest` is off */
             digest?: {
                 available?: boolean;
                 enabled?: boolean;
@@ -3228,11 +3305,37 @@ export interface components {
             /** @enum {string} */
             locale?: "bg" | "en";
             quietHours?: components["schemas"]["AccountNotificationQuietHours"];
+            digest?: {
+                enabled: boolean;
+                /** @description Required when enabled; Europe/Sofia */
+                hour?: number;
+            };
             settings?: {
                 eventKey: string;
                 channel: string;
-                enabled: boolean;
+                enabled?: boolean;
+                reset?: boolean;
             }[];
+        };
+        AccountNotificationMute: {
+            /** @enum {string} */
+            kind: "client" | "thread";
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: date-time */
+            until?: string | null;
+        };
+        AccountNotificationControls: {
+            urgentOnly: boolean;
+            mutes: components["schemas"]["AccountNotificationMute"][];
+        };
+        AccountNotificationMuteRequest: {
+            /** @enum {string} */
+            kind: "client" | "thread";
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: date-time */
+            until?: string;
         };
         AccountNotificationDeviceInput: {
             /** @description The Expo push token of this install; stored sealed, never returned */
@@ -7735,6 +7838,133 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountNotificationControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The controls */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationControls"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    setAccountNotificationUrgentOnly: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The controls after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationControls"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    muteAccountNotificationSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountNotificationMuteRequest"];
+            };
+        };
+        responses: {
+            /** @description The controls after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNotificationControls"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    unmuteAccountNotificationSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                kind: "client" | "thread";
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

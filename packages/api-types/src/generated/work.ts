@@ -428,6 +428,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/portal/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document requests a portal contact answers (AF09)
+         * @description Flag `firm.document_requests` (off: 404). Called by the BFF for a portal contact (`ws_roles: [contact]`): the requests that went out (not cancelled) of the client groups the contact holds the `upload` right on, narrowed to the entities their access names (a request without entities is for the whole group), newest first, at most 100, each with its lines and `progress` {received, required}. A line carries the firm-file `kind` and `period` the upload is stored as. Files are uploaded line by line through document-service (`requestId` and `requestItemId`); `document.received` marks the line. A firm member or a contact without the right gets an empty list.
+         */
+        get: operations["listPortalRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/meetings": {
         parameters: {
             query?: never;
@@ -1714,6 +1734,16 @@ export interface components {
             jobId?: string;
             /** @description Made by `/deadlines/generate` */
             readonly generated?: boolean;
+            /** @description Upper bound of the fine for a late filing, from the rule pack (AF42, `firm.penalty_risk`); absent when the pack gives no amount */
+            readonly penaltyMax?: string;
+            /** @description Currency of `penaltyMax` (the pack's) */
+            readonly penaltyCurrency?: string;
+            /** @description The article that sets the fine; verify it against the act while `penaltyVerify` is true */
+            readonly penaltyRef?: string;
+            /** @description The fine is not yet checked against a primary source */
+            readonly penaltyVerify?: boolean;
+            /** @description Fine upper bound / (1 + days left, never below 0); 0 once met. Computed when read, never stored. List `sort=risk` orders by it (400 when `firm.penalty_risk` is off). */
+            readonly riskScore?: string;
         };
         GenerateResult: {
             year: number;
@@ -1732,7 +1762,20 @@ export interface components {
             /** Format: date */
             due?: string;
             channels?: ("portal" | "email" | "viber" | "sms")[];
+            /** @description Reminders sent by hand (`/remind`) */
             readonly reminders?: number;
+            /**
+             * Format: date
+             * @description AF09: the day (Europe/Sofia) the request went out; reset when it is reopened
+             */
+            readonly sentOn?: string;
+            /** @description AF09: scheduled reminders sent since `sentOn` (the cadence counts only these) */
+            readonly autoReminders?: number;
+            /**
+             * Format: date
+             * @description AF09: the day the client was last reminded, by hand or scheduled; the client group is reminded once a day
+             */
+            readonly lastReminderOn?: string;
             items: components["schemas"]["RequestItem"][];
         };
         RequestItem: {
@@ -1740,9 +1783,52 @@ export interface components {
             readonly id?: string;
             /** @example Bank statements, November */
             title: string;
+            /**
+             * @description AF09: the firm-file kind a file for this line is stored as (document-service's kinds); a portal upload for the line carries it, so AF12 sorting has nothing to sort.
+             * @enum {string}
+             */
+            kind?: "sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other";
+            /**
+             * @description The month, quarter or year the line is about (AF09)
+             * @example 2026-11
+             */
+            period?: string;
+            /** @description A hint for the client (AF09) */
+            note?: string;
+            /** @description AF09: a line is required unless this is `false`; the request is complete when every required line has a file. A request needs at least one required line (400 `no_required_line` on `items`). */
+            required?: boolean;
             readonly received?: boolean;
             /** Format: uuid */
             readonly documentId?: string;
+        };
+        PortalRequestList: {
+            items: components["schemas"]["PortalRequest"][];
+        };
+        PortalRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            title?: string;
+            /** @enum {string} */
+            status: "sent" | "viewed" | "partial" | "complete";
+            /** Format: date */
+            due?: string;
+            progress: {
+                received: number;
+                required: number;
+            };
+            lines: components["schemas"]["PortalRequestLine"][];
+        };
+        PortalRequestLine: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind?: string;
+            period?: string;
+            note?: string;
+            required: boolean;
+            received: boolean;
         };
         ItemReceivedInput: {
             /**
@@ -3185,6 +3271,29 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listPortalRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalRequestList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listMeetings: {

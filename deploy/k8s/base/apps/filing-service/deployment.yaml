@@ -7,11 +7,17 @@ metadata:
 data:
   SERVER_PORT: '8084'
   MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  # Y15: finish requests in flight on SIGTERM instead of cutting them (Spring default is immediate)
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
   # Tokens carry the address the browser sees; signing keys are fetched inside the cluster.
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   FILING_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/filing
   TAX_ENGINE_URL: http://tax-engine.taxfiller.svc:8083
+  # P06: the reminder job's own machine token for tax-engine (client taxfiller-filing-service, scope deadlines:read);
+  # the short name resolves in the pod's own namespace, so no overlay rewrites it
+  FILING_ENGINE_TOKEN_URL: http://identity-service:8081/oauth2/token
   # AC06: client slots of a workspace for a custodian's new case (billing-service's facts route)
   BILLING_URL: http://billing-service.taxfiller.svc:8096
   # document.extracted / document.failed events (taxfiller.filing.natsUrl; the default is localhost)
@@ -56,6 +62,13 @@ spec:
               valueFrom: { secretKeyRef: { name: app-credentials, key: FILING_FIELD_KEYS } }
             - name: FILING_FIELD_KEY_ACTIVE
               valueFrom: { secretKeyRef: { name: app-credentials, key: FILING_FIELD_KEY_ACTIVE } }
+            - name: FILING_SERVICE_CLIENT_SECRET # P06: the same value as identity-service's (client taxfiller-filing-service)
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: FILING_SERVICE_CLIENT_SECRET } }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

@@ -8,7 +8,7 @@ import { useCopy } from '../hooks/useCopy';
 import { useLoad } from '../hooks/useLoad';
 import { formatDate, isoDay } from '../model/dates';
 import { yearChoices } from '../model/documents';
-import { penaltyRows } from '../model/settings';
+import { penaltyRows, riskRows } from '../model/settings';
 import { ChoiceRow, Section } from './FileParts';
 import { FirmFrame } from './FirmParts';
 
@@ -21,6 +21,11 @@ export function PenaltiesScreen() {
   const years = yearChoices(isoDay(new Date()));
   const [year, setYear] = useState(years[0] ?? 2026);
   const view = useLoad(() => api.penalties(year), `${lang}|${year}`);
+  const risk = useLoad(
+    () => api.list('deadlines', { status: 'upcoming', sort: '-risk', limit: 20 }),
+    `${lang}|risk`,
+  );
+  const riskList = risk.state.status === 'ready' ? riskRows(risk.state.data.items) : [];
   const rows = view.state.status === 'ready' ? penaltyRows(view.state.data.rules, lang) : [];
   const currency = view.state.status === 'ready' ? (view.state.data.currency ?? '') : '';
   const amount = useCallback(
@@ -34,6 +39,42 @@ export function PenaltiesScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
       >
+        {riskList.length > 0 ? (
+          <Section
+            id="deadline-risk"
+            title={copyOf('firm.pen.risk')}
+            note={copyOf('firm.pen.riskNote')}
+          >
+            {riskList.map((r) => (
+              <View key={r.id} testID={`risk-${r.id}`} style={{ gap: space.xs }}>
+                <Text variant="answer">{r.title}</Text>
+                <Text variant="caption" color={colors.textSecondary}>
+                  {copyOf('firm.pen.due', { date: formatDate(r.due, lang) })}
+                </Text>
+                {r.max === undefined ? (
+                  <Text
+                    variant="caption"
+                    color={colors.textSecondary}
+                    testID={`risk-unknown-${r.id}`}
+                  >
+                    {copyOf('firm.pen.riskUnknown')}
+                  </Text>
+                ) : (
+                  <Text variant="caption" testID={`risk-max-${r.id}`}>
+                    {copyOf(r.verify ? 'firm.pen.riskMaxVerify' : 'firm.pen.riskMax', {
+                      amount: `${r.max} ${r.currency}`.trim(),
+                    })}
+                  </Text>
+                )}
+                {r.legalRef ? (
+                  <Text variant="caption" color={colors.textSecondary}>
+                    {copyOf('firm.pen.riskBasis', { ref: r.legalRef })}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </Section>
+        ) : null}
         <Section
           id="penalties"
           title={copyOf('firm.pen.rules', { year: String(year) })}

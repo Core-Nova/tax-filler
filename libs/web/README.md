@@ -15,6 +15,13 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   the record from the service's one `ResourceOwnerLoader`. `not_found` is 404 with the loader's code, other reasons 403
   with the reason as `code`, both in the problem body; `AccessDeniedListener` beans hear every refusal (identity-service
   writes its `audit.admin` line). Tests: `RequiresTest`.
+- Service calls (P06, `authz/ServiceCallInterceptor.kt`): enforces libs/security `@ServiceCall(scope, people)`, fail
+  closed. A services-only endpoint needs a client-credentials token whose `aud` is this service
+  (`taxfiller.security.service-audience`, default `spring.application.name`; the bearer filter's verifier accepts it besides
+  `audience`) and the scope: 403 `service_token_required`, `service_audience_mismatch`, `service_scope_required`. A client
+  token on an endpoint that declares neither `@ServiceCall` nor `@Requires`/`@DecidedInService` is 403
+  `service_route_required`. The caller comes from a `CallerSource` (default: the bearer filter's `Principal`;
+  identity-service reads its `Jwt`). Refusals are logged with the client id and code only. Tests: `ServiceCallTest`.
 - Version (PV22, `Version.kt`): `GET /version` in every service, public whatever `taxfiller.security.public-paths` says
   (the bearer filter adds `/version`; identity-service permits it in its own chain). Answers `{service, version, commit,
 builtAt}` from `spring.application.name` and the environment variables `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`,

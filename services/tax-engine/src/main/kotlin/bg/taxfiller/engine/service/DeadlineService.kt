@@ -75,6 +75,7 @@ class DeadlineService(
             max = p.max,
             repeatMax = p.repeatMax,
             convertedFrom = p.convertedFrom?.let { ConvertedAmounts(it.currency, it.min, it.max, it.repeatMax) },
+            interest = p.interest,
             verify = p.verify,
         )
 }

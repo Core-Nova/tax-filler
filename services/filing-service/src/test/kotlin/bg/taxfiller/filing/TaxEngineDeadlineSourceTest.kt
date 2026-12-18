@@ -1,9 +1,12 @@
 package bg.taxfiller.filing
 
-import bg.taxfiller.filing.client.ClientCredentialsTokenSource
+import bg.taxfiller.filing.client.IdentityServiceTokens
 import bg.taxfiller.filing.client.NoServiceToken
 import bg.taxfiller.filing.client.TaxEngineDeadlineSource
 import bg.taxfiller.filing.model.DeadlineUnavailableException
+import bg.taxfiller.security.service.ClientCredentialsTokens
+import bg.taxfiller.security.service.HttpTokenEndpoint
+import bg.taxfiller.security.service.ServiceClientCredentials
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -21,6 +24,7 @@ class TaxEngineDeadlineSourceTest {
     private lateinit var server: HttpServer
     private val seenAuth = mutableListOf<String?>()
     private var tokenCalls = 0
+    private val tokenForms = mutableListOf<String>()
     private val pack =
         """{"deadlines":[{"ruleKey":"vat_return_monthly","period":"2026-01","due":"2026-02-14"},
            {"ruleKey":"annual_personal_return","period":"2026","due":"2027-04-30"}]}"""
@@ -30,6 +34,7 @@ class TaxEngineDeadlineSourceTest {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/token") {
             tokenCalls++
+            tokenForms.add(it.requestBody.readAllBytes().decodeToString())
             val body = """{"access_token":"t$tokenCalls","expires_in":300}""".toByteArray()
             it.responseHeaders.add("Content-Type", "application/json")
             it.sendResponseHeaders(200, body.size.toLong())
@@ -64,17 +69,20 @@ class TaxEngineDeadlineSourceTest {
     @Test
     fun `the annual return date is read from the rule pack with the service token, which is reused until it is stale`() {
         val tokens =
-            ClientCredentialsTokenSource(
-                client().mutate().baseUrl("http://127.0.0.1:${server.address.port}/token").build(),
-                "c",
-                "s",
-                "",
-                clock,
+            IdentityServiceTokens(
+                ClientCredentialsTokens(
+                    HttpTokenEndpoint("http://127.0.0.1:${server.address.port}/token"),
+                    ServiceClientCredentials("c", "s"),
+                    "deadlines:read",
+                    clock,
+                ),
             )
         val source = TaxEngineDeadlineSource(client(), tokens, "annual_personal_return", "BG")
         source.filingDeadline(2026) shouldBe LocalDate.parse("2027-04-30")
         source.filingDeadline(2026) shouldBe LocalDate.parse("2027-04-30")
         tokenCalls shouldBe 1
+        // P06: the scope names tax-engine, so identity puts only tax-engine in the token's audience
+        tokenForms.single() shouldBe "grant_type=client_credentials&scope=deadlines%3Aread"
         seenAuth shouldBe listOf("Bearer t1", "Bearer t1")
         clock.now = clock.now.plus(Duration.ofSeconds(280))
         source.filingDeadline(2026)
@@ -84,12 +92,13 @@ class TaxEngineDeadlineSourceTest {
     @Test
     fun `a year without a pack has no deadline, an unknown rule has none, a missing client is unavailable`() {
         val tokens =
-            ClientCredentialsTokenSource(
-                client().mutate().baseUrl("http://127.0.0.1:${server.address.port}/token").build(),
-                "c",
-                "s",
-                "",
-                clock,
+            IdentityServiceTokens(
+                ClientCredentialsTokens(
+                    HttpTokenEndpoint("http://127.0.0.1:${server.address.port}/token"),
+                    ServiceClientCredentials("c", "s"),
+                    "deadlines:read",
+                    clock,
+                ),
             )
         TaxEngineDeadlineSource(client(), tokens, "annual_personal_return", "BG").filingDeadline(2031) shouldBe null
         TaxEngineDeadlineSource(client(), tokens, "no_such_rule", "BG").filingDeadline(2026) shouldBe null

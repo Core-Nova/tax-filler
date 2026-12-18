@@ -63,7 +63,25 @@ object RecordTables {
     const val KEP = "kep"
     const val INTAKE_FORM = "intake_form"
     const val PORTAL_ACCESS = "client_portal_access"
-    val ALL = setOf(CLIENT_GROUP, ENTITY, CONTACT, FACT, ASSIGNMENT, SERVICE, ENGAGEMENT, PROPOSAL, POA, KEP, INTAKE_FORM, PORTAL_ACCESS)
+    const val LEAD = "lead"
+    const val RELATED_PERSON = "related_person"
+    val ALL =
+        setOf(
+            CLIENT_GROUP,
+            ENTITY,
+            CONTACT,
+            FACT,
+            ASSIGNMENT,
+            SERVICE,
+            ENGAGEMENT,
+            PROPOSAL,
+            POA,
+            KEP,
+            INTAKE_FORM,
+            PORTAL_ACCESS,
+            LEAD,
+            RELATED_PERSON,
+        )
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -308,6 +326,8 @@ class RecordKinds(
                     KepKind,
                     IntakeFormKind,
                     PortalAccessKind,
+                    LeadKind,
+                    RelatedPersonKind,
                 ),
             )
     }

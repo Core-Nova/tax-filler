@@ -69,10 +69,17 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/aml-files/{id}/owners` | `firm.read`; compliance-service decides (`aml.write`); owner details are encrypted at rest and never come back in events or logs. | not compared |
 | POST | `/api/firm/v1/invoices/{id}/payments` | `firm.read`; billing-service decides (`invoice.issue`). More than is still open is 422 `overpayment`; a draft or paid invoice is 409 `transition_not_allowed`. The bank reference is never card data. | not compared |
 | POST | `/api/firm/v1/invoices/{id}/remind` | `firm.read`; billing-service decides (`invoice.issue`); the answer is 202 whether or not the client group has portal contacts. | not compared |
+| POST | `/api/firm/v1/requests/{id}/remind` | `firm.read`; work-service decides (`job.write`); a request that is not open is 409 `transition_not_allowed`. | not compared |
 | GET | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`invoice.read`); its flag `firm.billing` off is 404. | not compared |
 | PUT | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`firm.manage`). Fields left out keep their value; the first invoice number is fixed once a number was given (422 `series_started`). | not compared |
 | GET | `/api/firm/v1/notifications/preferences` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
 | PUT | `/api/firm/v1/notifications/preferences` | `firm.read`; What is left out stays as it is. A locked key, a channel the key does not allow or an unknown key is 400 from notification-service, relayed unchanged. | not compared |
+| GET | `/api/firm/v1/notifications/controls` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
+| PUT | `/api/firm/v1/notifications/controls/urgent-only` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
+| PUT | `/api/firm/v1/notifications/controls/mutes` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
+| DELETE | `/api/firm/v1/notifications/controls/mutes/{kind}/{sourceId}` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
+| GET | `/api/firm/v1/notifications/firm-defaults` | `firm.read`; The firm is the token's own; notification-service checks `firm.read`. | not compared |
+| PUT | `/api/firm/v1/notifications/firm-defaults` | `firm.manage`; A default never changes a member's own choice; `reset: true` drops the firm's default. A locked key has none (400, relayed). | not compared |
 | GET | `/api/firm/v1/notifications/devices` | `firm.read`; notification-service answers for the caller only; the push token is never returned. | not compared |
 | POST | `/api/firm/v1/notifications/devices` | `firm.read`; notification-service stores the token sealed. | not compared |
 | DELETE | `/api/firm/v1/notifications/devices/{id}` | `firm.read`; notification-service: 404 when the id is not one of the caller's devices. | not compared |
@@ -87,6 +94,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/{records}/bulk` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/portal/v1/home` | `portal.read` | not compared |
 | GET | `/api/portal/v1/entities` | `portal.read` | not compared |
+| GET | `/api/portal/v1/requests` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload/complete` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/approvals/{id}` | `portal.approve` | not compared |
@@ -216,6 +224,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
 | GET | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/notifications/controls` | `account.manage` (in person) | not compared |
+| PUT | `/api/v1/notifications/controls/urgent-only` | `account.manage` (in person) | not compared |
+| PUT | `/api/v1/notifications/controls/mutes` | `account.manage` (in person) | not compared |
+| DELETE | `/api/v1/notifications/controls/mutes/{kind}/{sourceId}` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/notifications/devices` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/notifications/devices` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/notifications/devices/{id}` | `account.manage` (in person) | not compared |
@@ -693,6 +705,20 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/portal-access/{id}/transitions` | `client.write` | @Requires |
 | POST | `/v1/portal-access/{id}/invite` | `client.write` | @Requires |
 | GET | `/v1/portal-access/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/leads` | `client.read` | @Requires |
+| POST | `/v1/leads` | `client.write` | @Requires |
+| GET | `/v1/leads/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/leads/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/leads/{id}` | `client.write` | @Requires |
+| POST | `/v1/leads/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/leads/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/related-people` | `client.read` | @Requires |
+| POST | `/v1/related-people` | `client.write` | @Requires |
+| GET | `/v1/related-people/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/related-people/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/related-people/{id}` | `client.write` | @Requires |
+| POST | `/v1/related-people/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/related-people/{id}/history` | `client.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
@@ -781,6 +807,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/requests/{id}/history` | `job.read` | @Requires |
 | POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | @Requires |
 | POST | `/v1/requests/{id}/remind` | `job.write` | @Requires |
+| GET | `/v1/portal/requests` | `portal.upload` | @DecidedInService |
 | GET | `/v1/meetings` | `job.read` | @Requires |
 | POST | `/v1/meetings` | `meeting.write` | @Requires |
 | GET | `/v1/meetings/{id}` | `job.read` | @Requires |

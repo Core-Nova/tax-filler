@@ -1106,6 +1106,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List leads
+         * @description Firm-scoped page of lead records with per-status counts on the first page.
+         */
+        get: operations["listLeads"];
+        put?: never;
+        /** Create a lead */
+        post: operations["createLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/leads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a lead */
+        get: operations["getLead"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a lead
+         * @description 409 `delete_not_allowed` with `reason` `has_engagements` when engagements use it (retire it instead).
+         */
+        delete: operations["deleteLead"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a lead
+         * @description JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+         */
+        patch: operations["updateLead"];
+        trace?: never;
+    };
+    "/v1/leads/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a lead to another status
+         * @description Moves the lead to another status; `actions` on the record lists what is allowed now.
+         */
+        post: operations["transitionLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/leads/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of a lead */
+        get: operations["listLeadHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/related-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List related-person links
+         * @description Firm-scoped page of related-person link records with per-status counts on the first page.
+         */
+        get: operations["listRelatedPeople"];
+        put?: never;
+        /** Create a related-person link */
+        post: operations["createRelatedPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/related-people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a related-person link */
+        get: operations["getRelatedPerson"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a related-person link
+         * @description 409 `delete_not_allowed` with a `reason` when other records depend on it.
+         */
+        delete: operations["deleteRelatedPerson"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a related-person link
+         * @description JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+         */
+        patch: operations["updateRelatedPerson"];
+        trace?: never;
+    };
+    "/v1/related-people/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a related-person link to another status
+         * @description Moves the related-person link to another status; `actions` on the record lists what is allowed now.
+         */
+        post: operations["transitionRelatedPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/related-people/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of a related-person link */
+        get: operations["listRelatedPersonHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/actuator/health/liveness": {
         parameters: {
             query?: never;
@@ -1325,6 +1491,13 @@ export interface components {
             readonly leadId?: string;
             riskNote?: string | null;
             /**
+             * @description Where the client came from
+             * @enum {string|null}
+             */
+            referralSource?: "client" | "partner" | "accountant" | "web" | "event" | "advertising" | "other" | null;
+            /** @description Free text about the referral; never leaves the record */
+            referralNote?: string | null;
+            /**
              * Format: date
              * @description Set by the `offboard` transition (input `handoverDate`) and cleared on take back
              */
@@ -1398,7 +1571,7 @@ export interface components {
                  */
                 entityId?: string | null;
                 /** @enum {string} */
-                role: "owner" | "director" | "accountant_contact" | "billing" | "approver" | "other";
+                role: "owner" | "director" | "manager" | "accountant_contact" | "payroll" | "billing" | "approver" | "other";
             }[];
         };
         Contact: components["schemas"]["RecordEnvelope"] & {
@@ -1489,6 +1662,83 @@ export interface components {
         };
         ServicePage: {
             items: components["schemas"]["Service"][];
+            nextCursor: string | null;
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        /** @description A prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves. */
+        LeadData: {
+            /** @example Example Prospect */
+            name: string;
+            /** @enum {string} */
+            kind: "person" | "company" | "family";
+            contactName?: string | null;
+            /** Format: email */
+            email?: string | null;
+            phone?: string | null;
+            /** @enum {string|null} */
+            referralSource?: "client" | "partner" | "accountant" | "web" | "event" | "advertising" | "other" | null;
+            referralNote?: string | null;
+            /**
+             * Format: uuid
+             * @description Account id of the member who owns the lead; an active member of the firm
+             */
+            ownerId?: string | null;
+            /** Format: date */
+            nextStepOn?: string | null;
+            nextStep?: string | null;
+            /**
+             * @description Set by the `lose` move (input `lostReason`), cleared when the lead is reset
+             * @enum {string|null}
+             */
+            readonly lostReason?: "price" | "competitor" | "no_response" | "not_a_fit" | "other" | null;
+            /**
+             * Format: uuid
+             * @description The client group a won lead made
+             */
+            readonly clientId?: string | null;
+        };
+        Lead: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["LeadData"];
+            status?: {
+                /** @enum {string} */
+                key?: "new" | "contacted" | "proposal_sent" | "won" | "lost";
+            };
+        };
+        LeadPage: {
+            items: components["schemas"]["Lead"][];
+            nextCursor: string | null;
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        /** @description A link between people of client groups. Exactly one of `relatedClientId` and `relatedContactId`. */
+        RelatedPersonData: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * Format: uuid
+             * @description A contact of `clientId` the link is from
+             */
+            contactId?: string | null;
+            /** Format: uuid */
+            relatedClientId?: string | null;
+            /** Format: uuid */
+            relatedContactId?: string | null;
+            /** @enum {string} */
+            relation: "spouse" | "parent" | "child" | "sibling" | "partner" | "shareholder" | "guardian" | "other";
+            label?: string | null;
+        };
+        RelatedPerson: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["RelatedPersonData"];
+            status?: {
+                /** @enum {string} */
+                key?: "active";
+            };
+        };
+        RelatedPersonPage: {
+            items: components["schemas"]["RelatedPerson"][];
             nextCursor: string | null;
             counts?: {
                 [key: string]: number;
@@ -4585,6 +4835,454 @@ export interface operations {
         };
     };
     listPortalAccessHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of history lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listLeads: {
+        parameters: {
+            query?: {
+                /** @description Status key */
+                status?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lead"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lead"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updateLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["LeadData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lead"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lead"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listLeadHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of history lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listRelatedPeople: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id */
+                entity?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedPersonPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createRelatedPerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelatedPersonData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedPerson"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getRelatedPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedPerson"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteRelatedPerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updateRelatedPerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["RelatedPersonData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedPerson"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionRelatedPerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedPerson"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listRelatedPersonHistory: {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];

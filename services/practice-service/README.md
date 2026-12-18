@@ -45,7 +45,7 @@ tables, `JdbcSignatureRepository`),
 `entity/`, `dto/` (the contract's `*Data` shapes and list parameters), `model/` (record kinds and state machines,
 caller, ports), `mapper/`, `client/` (`SignatureProvider`, `SimpleSignatureProvider`), `event/` (outbox events, member
 consumers, relay timer), `config/`. Migrations: `src/main/resources/db/migration/V1__practice.sql`,
-`V2__services_engagements_proposals.sql`, `V3__poa_kep_intake_portal.sql`.
+`V2__services_engagements_proposals.sql`, `V3__poa_kep_intake_portal.sql`, `V5__crm_leads_related.sql` (leads and related people, AF39).
 
 ## Deployment
 

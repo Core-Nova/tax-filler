@@ -3,6 +3,7 @@ package bg.taxfiller.work.client
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.DeadlinesUnavailableException
 import bg.taxfiller.work.model.RuleDeadline
+import bg.taxfiller.work.model.RulePenalty
 import com.fasterxml.jackson.databind.JsonNode
 import org.springframework.http.HttpHeaders
 import org.springframework.web.client.HttpClientErrorException
@@ -40,10 +41,34 @@ class TaxEngineDeadlineSource(
             } catch (_: RestClientException) {
                 throw DeadlinesUnavailableException()
             }
-        return body?.path(DEADLINES)?.mapNotNull(::deadlineOf).orEmpty()
+        val currency = body?.path("currency")?.asText("").orEmpty()
+        val penalties =
+            body
+                ?.path("penalties")
+                ?.mapNotNull { penaltyOf(it, currency) }
+                .orEmpty()
+                .associateBy { it.key }
+        return body?.path(DEADLINES)?.mapNotNull { deadlineOf(it, penalties) }.orEmpty()
     }
 
-    private fun deadlineOf(node: JsonNode): RuleDeadline? {
+    private fun penaltyOf(
+        node: JsonNode,
+        currency: String,
+    ): RulePenalty? {
+        val key = node.path("key").asText("").ifBlank { return null }
+        val max =
+            node
+                .path("max")
+                .takeIf { it.isTextual }
+                ?.asText()
+                ?.toBigDecimalOrNull()
+        return RulePenalty(key, node.path("legalRef").asText(""), max, currency, node.path("verify").asBoolean(true))
+    }
+
+    private fun deadlineOf(
+        node: JsonNode,
+        penalties: Map<String, RulePenalty>,
+    ): RuleDeadline? {
         val ruleKey = node.path(RULE_KEY).asText("").ifBlank { return null }
         val due =
             try {
@@ -52,7 +77,7 @@ class TaxEngineDeadlineSource(
                 return null
             }
         val services = node.path(SERVICE_KEYS).mapNotNull { it.asText(null) }.toSet()
-        return RuleDeadline(ruleKey, services, node.path(PERIOD).asText(null), due)
+        return RuleDeadline(ruleKey, services, node.path(PERIOD).asText(null), due, penalties[node.path("penalty").asText("")])
     }
 
     private companion object {

@@ -101,18 +101,30 @@ data class ChecklistDto(
     val lock: RecordLock?,
 )
 
-/** `RequestItem`: one thing asked for; [id], [received] and [documentId] are set by the server. */
+/**
+ * `RequestItem`: one line asked for; [id], [received] and [documentId] are set by the server. [kind] is the firm-file
+ * kind a file for the line is stored as (AF09: the answer to AF12 sorting), [period] the month or year it is about,
+ * [note] a hint for the client; a line is [required] unless it says `false` (the request is complete when every
+ * required line has a file).
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class RequestItem(
     val id: UUID? = null,
     @field:NotBlank @field:Size(max = 200) val title: String? = null,
+    @field:Pattern(regexp = "^(sales_invoices|purchase_invoices|bank_statements|payroll|contracts|nra_letters|filings|other)$") val kind:
+        String? = null,
+    @field:Pattern(regexp = "^[0-9]{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$") val period: String? = null,
+    @field:Size(max = 500) val note: String? = null,
+    val required: Boolean? = null,
     val received: Boolean? = null,
     val documentId: UUID? = null,
 )
 
 /**
  * `RequestData`: documents or answers asked of a client group, optionally for some of its companies and a job.
- * [channels] are `portal`, `email`, `viber`, `sms`; [reminders] counts `/remind` (server).
+ * [channels] are `portal`, `email`, `viber`, `sms`; [reminders] counts `/remind` (server). AF09 (server): [sentOn] is the day
+ * the request went out (made or reopened), [autoReminders] the scheduled reminders sent since, [lastReminderOn] the
+ * day the client was last reminded (scheduled or by hand).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class RequestData(
@@ -123,6 +135,9 @@ data class RequestData(
     val due: LocalDate? = null,
     @field:Size(max = 4) val channels: List<String>? = null,
     @field:Min(0) val reminders: Int? = null,
+    val sentOn: LocalDate? = null,
+    @field:Min(0) val autoReminders: Int? = null,
+    val lastReminderOn: LocalDate? = null,
     @field:NotNull @field:Size(min = 1, max = 100) @field:Valid val items: List<RequestItem>? = null,
 )
 
@@ -199,6 +214,13 @@ data class DeadlineData(
     @field:NotNull val due: LocalDate? = null,
     val jobId: UUID? = null,
     val generated: Boolean? = null,
+    /** The pack's fine upper bound, its currency, article and verify flag (AF42, `firm.penalty_risk`); set by generation only. */
+    val penaltyMax: String? = null,
+    val penaltyCurrency: String? = null,
+    val penaltyRef: String? = null,
+    val penaltyVerify: Boolean? = null,
+    /** Computed when read (`PenaltyRisk.score`); never stored or accepted. */
+    val riskScore: String? = null,
 )
 
 /** `TimeEntryData`: [minutes] a member spent on [date]; [week] (ISO week of the date) is set by the server. */

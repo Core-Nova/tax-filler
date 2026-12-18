@@ -7,6 +7,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -64,6 +65,16 @@ class DeadlinePackTest {
     }
 
     @Test
+    fun `every deadline kind of 2025 and 2026 names a penalty entry and each entry is used (AF42)`() {
+        listOf(2025, 2026).forEach { year ->
+            val p = DeadlinePack.load(PackPaths.of(year))
+            p.deadlines.forEach { it.penalty shouldNotBe null }
+            p.penalties.map { it.key }.toSet() shouldBe p.deadlines.mapNotNull { it.penalty }.toSet()
+            p.penalties.all { it.verify } shouldBe true
+        }
+    }
+
+    @Test
     fun `last day of the month follows the month length`() {
         val rule = pack.deadlines.first { it.key == "advance_tax_quarterly" }
         DeadlineCalendar.dueFor(rule.copy(due = rule.due.copy(monthsAfterPeriod = 2)), YearMonth.of(2027, 12)) shouldBe
@@ -74,7 +85,8 @@ class DeadlinePackTest {
     fun `every date rule and fine of 2026 is marked verify and no fine amount is made up`() {
         pack.deadlines.all { it.verify } shouldBe true
         pack.penalties.all { it.verify } shouldBe true
-        pack.penalties.filter { it.max != null }.map { it.key } shouldContainExactly listOf("annual_return_late")
+        pack.penalties.filter { it.max != null }.map { it.key } shouldContainExactly listOf("annual_return_late", "vat_return_late")
+        pack.penalties.first { it.key == "vat_return_late" }.max shouldBe java.math.BigDecimal("5112.92")
         pack.serviceKeysOf("declaration_1_monthly") shouldContainExactly listOf("payroll", "self_insured")
         pack.entityKindsOf("declaration_1_monthly") shouldContainExactly listOf("company", "sole_trader", "person", "association")
     }
@@ -196,7 +208,8 @@ class DeadlinesApiTest {
             jsonPath("$.obligations[0].serviceKey") { value("vat_monthly") }
             jsonPath("$.penalties[?(@.key == 'annual_return_late')].max") { value("255.65") }
             jsonPath("$.penalties[1].key") { value("vat_return_late") }
-            jsonPath("$.penalties[1].max") { isEmpty() }
+            jsonPath("$.penalties[?(@.key == 'vat_return_late')].max") { value("5112.92") }
+            jsonPath("$.penalties[?(@.key == 'vat_return_late')].interest") { isNotEmpty() }
             jsonPath("$.corrections[0].returnRule") { value("annual_personal_return") }
             jsonPath("$.corrections[0].period") { value("2026") }
             jsonPath("$.corrections[0].filingDeadline") { value("2027-04-30") }
@@ -212,5 +225,30 @@ class DeadlinesApiTest {
             jsonPath("$.code") { value("tax_year_not_supported") }
         }
         mvc.get("/v1/BG/2026/deadlines").andExpect { status { isUnauthorized() } }
+    }
+
+    private fun asService(
+        path: String,
+        token: String,
+    ) = mvc.get(path) { header("Authorization", "Bearer $token") }
+
+    @Test
+    fun `filing-service's reminder job reads them with its own machine token, and with nothing else (P06)`() {
+        val filing = "taxfiller-filing-service"
+        asService("/v1/BG/2026/deadlines", tokens.service(filing, setOf("deadlines:read"), "tax-engine")).andExpect {
+            status { isOk() }
+        }
+        asService("/v1/BG/2026/deadlines", tokens.service(filing, setOf("flags:read"), "tax-engine")).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("service_scope_required") }
+        }
+        // a machine token for another service is no token here; on a route without a service call it is refused
+        asService("/v1/BG/2026/deadlines", tokens.service(filing, setOf("deadlines:read"), "identity-service")).andExpect {
+            status { isUnauthorized() }
+        }
+        asService("/v1/jurisdictions", tokens.service(filing, setOf("deadlines:read"), "tax-engine")).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("service_route_required") }
+        }
     }
 }

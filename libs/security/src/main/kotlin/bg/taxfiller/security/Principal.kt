@@ -61,6 +61,8 @@ data class Principal(
     val ws: String? = null,
     val wsRoles: Set<String> = emptySet(),
     val tier: String? = null,
+    /** The token's `aud` (P06): `taxfiller-api` for people, the one target service for a client-credentials token. */
+    val audience: Set<String> = emptySet(),
 ) {
     /** The person to record in the audit trail. */
     val auditActor: String get() = actor ?: subject
@@ -68,6 +70,20 @@ data class Principal(
     val isDelegated: Boolean get() = actor != null
 
     fun hasRole(role: Role): Boolean = role in roles
+
+    /**
+     * A client-credentials token (P06): the client is the subject and it carries nothing of a person (no actor, roles,
+     * grant, session or workspace).
+     */
+    val isClientToken: Boolean
+        get() =
+            azp != null &&
+                subject == azp &&
+                actor == null &&
+                roles.isEmpty() &&
+                delegationId == null &&
+                sessionId == null &&
+                ws == null
 }
 
 object Scopes {
@@ -82,6 +98,21 @@ object Scopes {
 
     /** Service-to-service only: the contact points of one account, read from identity-service by notification-service. */
     const val CONTACT_POINTS_READ = "contact-points:read"
+
+    /** Service-to-service only: a rule pack's deadlines, read from tax-engine by filing-service's reminder job (P06). */
+    const val DEADLINES_READ = "deadlines:read"
+
+    /**
+     * P06: the one service a service scope is for. identity-service sets a client-credentials token's `aud` to the targets of
+     * its scopes, so a token fetched for one service is refused by every other one. Same pairs as the `service` calls of
+     * contracts/service-calls.yaml (checked by `pnpm contracts:check`).
+     */
+    val SERVICE_AUDIENCES: Map<String, String> =
+        mapOf(
+            FLAGS_READ to "admin-service",
+            CONTACT_POINTS_READ to "identity-service",
+            DEADLINES_READ to "tax-engine",
+        )
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)
 

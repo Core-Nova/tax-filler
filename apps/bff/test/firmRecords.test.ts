@@ -131,6 +131,41 @@ describe('firm record routes (AX13)', () => {
   });
 });
 
+describe('firm record routes: the lead pipeline (AF39)', () => {
+  it('lists leads with their stage labels and moves one to lost with a reason, bg and en', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['practice GET /v1/leads'] = {
+      status: 200,
+      body: page([envelope('lead', 'proposal_sent')]),
+    };
+    const list = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/leads?status=new,contacted',
+      headers: { cookie, 'accept-language': 'bg' },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items[0].status.label).toBe('Изпратена оферта');
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/leads?status=new%2Ccontacted');
+
+    ctx.upstream.answers[`practice POST /v1/leads/${JOB}/transitions`] = {
+      status: 200,
+      body: envelope('lead', 'lost'),
+    };
+    const lost = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/leads/${JOB}/transitions`,
+      headers: { ...write, 'if-match': '"4"', 'accept-language': 'en' },
+      payload: { to: 'lost', input: { lostReason: 'price' } },
+    });
+    expect(lost.statusCode).toBe(200);
+    expect(lost.json().status.label).toBe('Lost');
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'POST',
+      body: { to: 'lost', input: { lostReason: 'price' } },
+    });
+  });
+});
+
 describe('firm record routes: expiry filters and sending (AF33, AF32)', () => {
   it('lists registers by expiringWithin and KEP certificates by holder', async () => {
     ctx = await firmApp();
@@ -439,6 +474,8 @@ describe('record copy (AX13)', () => {
     facts: ['pinned'],
     'intake-forms': ['draft', 'sent', 'submitted'],
     'portal-access': ['invited', 'active', 'removed'],
+    leads: ['new', 'contacted', 'proposal_sent', 'won', 'lost'],
+    'related-people': ['active'],
   };
 
   it('labels every status of every record type in bg and en', () => {

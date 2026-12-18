@@ -49,6 +49,16 @@ no client flag exists for it, the call is the gate. Screens read the BFF firm mo
 fakeable in tests); a `partial` section shows "try again"; lists are `FlatList`. Records open the `RecordPanel`. Not built yet:
 portal tabs, push, camera, biometrics, deep links, offline queue, the sticky footer of the record screen.
 
+## Document requests per job (AF09)
+
+Under a job (`JobReviewSection`): `features/firm/components/JobRequestsCard.tsx` (the job's requests with a status per line,
+progress, "Remind now", and the form that sends a new request with kind, period, note and required per line;
+hidden while the requests cannot be read), `hooks/useJobRequests.ts`, `api/jobRequestsQueries.ts`, `model/jobRequests.ts`;
+key `queryKeys.jobRequests`. In the portal Documents tab: `features/portal/components/RequestChecklist.tsx` (a card per
+request with progress and an upload per line, over `useUpload`), `hooks/usePortalRequests.ts` (null while the firm does not
+offer it), `api/portalRequestsApi.ts`, `model/requests.ts`; key `queryKeys.portal.requests`. Copy `i18n/jobRequestMessages.ts`
+(`firm.jobreq.*`, `portal.checklist.*`). Tests: `jobRequestsModels.test.ts`, `jobRequestsScreens.test.tsx`.
+
 ## Templates library screen (AF38)
 
 `/firm/template-library` (hidden tab, a link in More), `features/firm/components/TemplateLibraryScreen.tsx`,
@@ -231,6 +241,7 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   device first. A tapped notification's `data.url` (the service's deep link; `link` is the old name) goes through the link parser,
   which knows `/account`, `/account/notifications`, `/documents/{id}/check`, `/approval`, `/delegations` and `/accountant/clients`
   for the notices to a person's own account.
+- Notification preferences (AF20): the grid (event x channel: in-app, push, e-mail, SMS, Viber, the last two only where the key allows them; each cell is a button named with its row), quiet hours, the daily digest (while `digest.available`), "urgent only" and the mutes (ids shown as kind and the start of the id; made from the client or conversation, ended there) live in `features/notifications` (`ControlsSection` is shared with the firm screen). The firm screen adds `FirmDefaults` (`features/firm/components/FirmDefaults.tsx`): what members get who have not chosen; a member without `firm.manage` gets the refusal line.
 - Deep links: `features/links/model/deepLink.ts` (`resolveLink`) is the only parser: `taxfiller://`, web paths and bare
   paths for firm records, portal areas, delegation invitations (`/accountant/invitations/accept?code=`), firm
   invitations (`/firm/invitations/accept?code=`, goes to `/join-firm?code=`: the person is not a member yet, so it is
@@ -250,6 +261,7 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   for the previous workspace stays) and opens `/firm` or `/portal` by kind. Portal access of a contact is the "Portal
   access" card of the client file (`features/firm/components/PortalAccessCard.tsx`): status, day invited, "Invite to the
   portal" / "Send again" from the record's `invite` action, prepare and remove for `client.write`.
+- **CRM (AF39, practice flag `firm.crm`).** The client file also shows where the client came from and related clients (`features/firm/components/CrmCards.tsx`; a 404 of the list means the flag is off and the card is not shown), contact roles manager and payroll, and a pinned-facts counter (10 at most). The Leads screen (`LeadsScreen.tsx`, route `/firm/leads`, More tab with `client.read`) lists prospects by stage; every move is a button the server offers (keyboard works), losing asks for a reason, winning makes the client group. Models in `model/crm.ts`, text in `i18n/crmMessages.ts`.
 - Queue at rest: `createPersistentStore` is memory-only on the web, never localStorage. On a phone it encrypts with
   AES-GCM (key in the keystore) when `crypto.subtle` exists; Hermes has none and `expo-crypto` is not installed, so
   today the keystore alone holds the queue. Installing a Web Crypto provider turns encryption on with no code change.

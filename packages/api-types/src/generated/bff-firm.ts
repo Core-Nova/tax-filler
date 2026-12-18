@@ -641,6 +641,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/requests/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remind the client of a document request now (AF09)
+         * @description The nudge: work-service counts it in `data.reminders`, notes the day (`lastReminderOn`, so the scheduled
+         *     reminders skip the client today) and asks notification-service to tell the client group's portal contacts who
+         *     may upload. The scheduled reminders (flag `firm.document_requests`) need no call.
+         */
+        post: operations["remindRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/billing-settings": {
         parameters: {
             query?: never;
@@ -670,6 +692,101 @@ export interface paths {
         get: operations["getNotificationPreferences"];
         /** Change language, quiet hours or channel switches */
         put: operations["updateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/notifications/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My "urgent only" switch and mutes in my active firm (AF20)
+         * @description notification-service `GET /v1/notifications/controls` with the caller's own token. 404 without an active firm.
+         */
+        get: operations["getNotificationControls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/notifications/controls/urgent-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch "urgent only" on or off for my active firm (AF20)
+         * @description Non-urgent push, SMS, Viber and e-mail stay off while it is on; the in-app list is unchanged.
+         */
+        put: operations["setNotificationUrgentOnly"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/notifications/controls/mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mute a client group or a conversation in my active firm (AF20)
+         * @description Ids only (client group id or conversation id), never a name or text. `until` is optional, in the future and less than a year ahead.
+         */
+        put: operations["muteNotificationSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/notifications/controls/mutes/{kind}/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a mute (AF20) */
+        delete: operations["unmuteNotificationSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/notifications/firm-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firm's defaults for the notification grid (AF20) */
+        get: operations["getNotificationFirmDefaults"];
+        /** Change the firm's defaults (AF20) */
+        put: operations["updateNotificationFirmDefaults"];
         post?: never;
         delete?: never;
         options?: never;
@@ -907,6 +1024,30 @@ export interface paths {
          *     token; narrowed to the entities the access names). A refusal by practice-service is passed on.
          */
         get: operations["portalEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The checklist of each document request of the contact (AF09)
+         * @description work-service's `GET /v1/portal/requests`, passed on with the contact's token: the requests that went out (not
+         *     cancelled) of the client groups the contact may upload for, each with its lines (`title`, `kind`, `period`,
+         *     `note`, `required`, `received`) and `progress` {received, required}. `client` narrows to one group. A line is
+         *     uploaded with `.../requests/{id}/items/{itemId}/upload`; the file is stored under the line's kind and period.
+         *     404 while the firm has `firm.document_requests` off.
+         */
+        get: operations["portalRequests"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1502,16 +1643,75 @@ export interface components {
             locale: "bg" | "en";
             timeZone: string;
             quietHours: components["schemas"]["NotificationQuietHours"];
+            /** @description The daily e-mail digest (AF20); `available` is false while the flag `notifications.digest` is off */
+            digest?: {
+                available?: boolean;
+                enabled?: boolean;
+                hour?: number;
+            };
             notifications: components["schemas"]["NotificationSetting"][];
         };
         NotificationPreferencesUpdate: {
             /** @enum {string} */
             locale?: "bg" | "en";
             quietHours?: components["schemas"]["NotificationQuietHours"];
+            digest?: {
+                enabled: boolean;
+                /** @description Required when enabled; Europe/Sofia */
+                hour?: number;
+            };
             settings?: {
                 eventKey: string;
                 channel: string;
-                enabled: boolean;
+                enabled?: boolean;
+                reset?: boolean;
+            }[];
+        };
+        NotificationMute: {
+            /** @enum {string} */
+            kind: "client" | "thread";
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: date-time */
+            until?: string | null;
+        };
+        NotificationControls: {
+            urgentOnly: boolean;
+            mutes: components["schemas"]["NotificationMute"][];
+        };
+        NotificationMuteRequest: {
+            /** @enum {string} */
+            kind: "client" | "thread";
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: date-time */
+            until?: string;
+        };
+        NotificationFirmDefaultChannel: {
+            /** @enum {string} */
+            channel: "email" | "push" | "sms" | "viber" | "in_app";
+            /** @description What members get who have not chosen */
+            enabled: boolean;
+            catalogueDefault: boolean;
+            overridden: boolean;
+        };
+        NotificationFirmDefaultSetting: {
+            eventKey: string;
+            /** @enum {string} */
+            audience: "member" | "contact" | "account";
+            label: string;
+            locked: boolean;
+            channels: components["schemas"]["NotificationFirmDefaultChannel"][];
+        };
+        NotificationFirmDefaults: {
+            notifications: components["schemas"]["NotificationFirmDefaultSetting"][];
+        };
+        NotificationFirmDefaultsUpdate: {
+            settings?: {
+                eventKey: string;
+                channel: string;
+                enabled?: boolean;
+                reset?: boolean;
             }[];
         };
         NotificationDeviceInput: {
@@ -1578,6 +1778,8 @@ export interface components {
             min: string | null;
             max: string | null;
             repeatMax: string | null;
+            /** @description The basis of late-payment interest (AF42), when the rule pack has one */
+            interest?: string;
             /** @description true: not checked against the primary source */
             verify: boolean;
         };
@@ -1665,7 +1867,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access";
+        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
         Partial: string[];
         /** @description One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF. */
@@ -3851,6 +4053,37 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    remindRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reminder requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     getFirmBillingSettings: {
         parameters: {
             query?: never;
@@ -3961,6 +4194,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getNotificationControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The controls */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationControls"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setNotificationUrgentOnly: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The controls after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationControls"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    muteNotificationSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationMuteRequest"];
+            };
+        };
+        responses: {
+            /** @description The controls after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationControls"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    unmuteNotificationSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                kind: "client" | "thread";
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getNotificationFirmDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The firm's defaults, one row per catalogue key and channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationFirmDefaults"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updateNotificationFirmDefaults: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationFirmDefaultsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The defaults after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationFirmDefaults"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -4405,6 +4824,37 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequests: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

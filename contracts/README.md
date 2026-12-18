@@ -30,6 +30,7 @@ client-facing API of the BFF, and the events on NATS.
 | [openapi/notification.yaml](openapi/notification.yaml) | notification-service: the caller's notification preferences, push devices and in-app inbox (AX11), the M14 export, the dev template preview | built (AX11; not yet compared with the controllers by `pnpm contracts:check`, see notification-service README) |
 | [openapi/insights.yaml](openapi/insights.yaml) | insights-service: Today counts, reports, planner, search (read only, event-fed) | slice A built (AX12: Today); reports, planner, search design |
 | [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
+| [service-calls.yaml](service-calls.yaml) | Every HTTP hop between services inside the cluster: caller, target, route, the token it carries and the check the target makes; the source of the app namespace's NetworkPolicies (P06) | built (checked against the code in `pnpm contracts:check`, policies by `pnpm k8s:gen`) |
 
 The firm-workspace files (AX01) share one record shape: a `RecordEnvelope` (`id`, `type`, `version`, `firmId`, `data`,
 `status`, `actions`, `lock`, `links`), edits as JSON Merge Patch with `If-Match`, status changes through
@@ -42,6 +43,26 @@ each OpenAPI file above; the BFF adds `GET /api/admin/system/versions` for the a
 admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
 exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
 notification-service's HTTP side is [openapi/notification.yaml](openapi/notification.yaml) (AX11); its catalogue of event keys for `notify.requested` is `services/notification-service/catalogue/notifications.yaml`.
+
+## Service-to-service calls (P06)
+
+No route trusts the cluster network. [service-calls.yaml](service-calls.yaml) lists every hop; each carries a token the
+target verifies (issuer, signature, expiry, `aud`) and checks:
+
+- **service**: the caller's own client-credentials token from identity-service, one scope per client. identity sets `aud`
+  to the one service the scope is for (libs/security `Scopes.SERVICE_AUDIENCES`: `flags:read` admin-service,
+  `contact-points:read` identity-service, `deadlines:read` tax-engine), so the token is refused everywhere else. The
+  target's endpoint declares `@ServiceCall(scope = ...)` (libs/web enforces: client token, own audience, scope; 403
+  `service_token_required`, `service_audience_mismatch`, `service_scope_required`). Callers cache the token until 30 s
+  before it expires (libs/security `ClientCredentialsTokens`; the BFF's `ServiceTokenSource`).
+- **user**: the person's token (aud `taxfiller-api`) forwarded; the target decides on `sub` with `@Requires` or
+  `@DecidedInService`, or serves rule pack data (`@NoPermission`, marked `data: rule-pack`).
+- **keys** (JWKS), **client-secret** (the token endpoint) and **edge** (ingress-nginx, Kong; webhooks are signed).
+
+A client token on an endpoint that declares neither `@ServiceCall` nor a catalogue permission is refused (403
+`service_route_required`). The NetworkPolicies of the app namespace are generated from the same map
+(`deploy/k8s/base/apps/policies/service-calls.yaml`): deny all ingress, then exactly these hops. NATS connections are
+not yet authenticated per service (see [deploy/README.md](../deploy/README.md#service-to-service-calls-p06)).
 
 Index of every document: [docs/README.md](../docs/README.md).
 

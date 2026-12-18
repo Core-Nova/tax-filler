@@ -20,6 +20,11 @@ object RequestKind : RecordKind {
     const val ITEMS = "items"
     const val REMINDERS = "reminders"
 
+    /** Server-kept (AF09): the day the request went out, scheduled reminders sent since, the day the client was last reminded. */
+    const val SENT_ON = "sentOn"
+    const val AUTO_REMINDERS = "autoReminders"
+    const val LAST_REMINDER_ON = "lastReminderOn"
+
     /** The statuses in which items may still arrive and the client is reminded. */
     val OPEN = setOf(SENT, VIEWED, PARTIAL)
 
@@ -27,7 +32,7 @@ object RequestKind : RecordKind {
     override val table = RecordTables.REQUEST
     override val initialStatus = SENT
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(REMINDERS)
+    override val readOnlyFields = setOf(REMINDERS, SENT_ON, AUTO_REMINDERS, LAST_REMINDER_ON)
 
     override val machine =
         StateMachine<TransitionContext>(

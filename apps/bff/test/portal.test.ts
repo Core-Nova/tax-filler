@@ -167,7 +167,7 @@ describe('portal routes (AX13 slice B)', () => {
       expiresAt: '2026-12-09T10:10:00Z',
       fileId: KEY,
     });
-    expect(ctx.upstream.seen[0]?.call).toMatchObject({
+    expect(ctx.upstream.seen.find((s) => s.service === 'document')?.call).toMatchObject({
       method: 'POST',
       path: '/v1/files',
       headers: { 'idempotency-key': FILE_KEY },
@@ -181,6 +181,98 @@ describe('portal routes (AX13 slice B)', () => {
         name: 'statement.pdf',
       },
     });
+  });
+
+  it('upload: a line of the checklist carries its kind and period to document-service (AF09)', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['work GET /v1/portal/requests'] = {
+      status: 200,
+      body: {
+        items: [
+          {
+            id: JOB,
+            clientId: CLIENT,
+            lines: [
+              { id: ENTITY, title: 'Bank statements', kind: 'bank_statements', period: '2026-11' },
+              { id: KEY, title: 'Other' },
+            ],
+          },
+        ],
+      },
+    };
+    ctx.upstream.answers['document POST /v1/files'] = {
+      status: 201,
+      body: {
+        ...envelope('file', 'uploading', { id: KEY }),
+        upload: { uploadUrl: 'http://s3.local/put', expiresAt: 'x' },
+      },
+    };
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/requests/${JOB}/items/${ENTITY}/upload`,
+      headers: write,
+      payload: { fileName: 'statement.pdf', contentType: 'application/pdf', size: 1200 },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.seen.find((s) => s.service === 'document')?.call.body).toMatchObject({
+      kind: 'bank_statements',
+      period: '2026-11',
+      requestItemId: ENTITY,
+    });
+    expect(ctx.upstream.seen.find((s) => s.service === 'work')?.token).toBe(contactToken);
+  });
+
+  it('upload: a line the list does not hold is uploaded without a kind (to sort)', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['work GET /v1/portal/requests'] = { status: 404, body: undefined };
+    ctx.upstream.answers['document POST /v1/files'] = {
+      status: 201,
+      body: {
+        ...envelope('file', 'uploading', { id: KEY }),
+        upload: { uploadUrl: 'http://s3.local/put', expiresAt: 'x' },
+      },
+    };
+    await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/requests/${JOB}/items/${ENTITY}/upload`,
+      headers: write,
+      payload: { fileName: 'a.pdf', contentType: 'application/pdf', size: 10 },
+    });
+    const body = ctx.upstream.seen.find((s) => s.service === 'document')?.call.body as Record<
+      string,
+      unknown
+    >;
+    expect(body).not.toHaveProperty('kind');
+    expect(body).not.toHaveProperty('period');
+  });
+
+  it('requests: the checklist of the contact, narrowed to the client asked for, passed on from work-service', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['work GET /v1/portal/requests'] = {
+      status: 200,
+      body: {
+        items: [
+          { id: JOB, clientId: CLIENT, status: 'sent', lines: [] },
+          { id: KEY, clientId: OTHER_CLIENT, status: 'sent', lines: [] },
+        ],
+      },
+    };
+    const all = await ctx.app.inject({ url: '/api/portal/v1/requests', headers: { cookie } });
+    expect(all.statusCode).toBe(200);
+    expect(all.json().items).toHaveLength(2);
+    const one = await ctx.app.inject({
+      url: `/api/portal/v1/requests?client=${CLIENT}`,
+      headers: { cookie },
+    });
+    expect(one.json().items.map((r: { id: string }) => r.id)).toEqual([JOB]);
+    const other = await ctx.app.inject({
+      url: `/api/portal/v1/requests?client=${OTHER_CLIENT}`,
+      headers: { cookie },
+    });
+    expect(other.statusCode).toBe(404);
+    ctx.upstream.answers['work GET /v1/portal/requests'] = { status: 404, body: undefined };
+    const off = await ctx.app.inject({ url: '/api/portal/v1/requests', headers: { cookie } });
+    expect(off.statusCode).toBe(404);
   });
 
   it('upload: a refusal of document-service passes through unchanged', async () => {
@@ -197,7 +289,9 @@ describe('portal routes (AX13 slice B)', () => {
     });
     expect(res.statusCode).toBe(422);
     expect(res.json().code).toBe('unsupported_content_type');
-    expect(ctx.upstream.seen[0]?.call.headers).toEqual({ 'idempotency-key': KEY });
+    expect(ctx.upstream.seen.find((s) => s.service === 'document')?.call.headers).toEqual({
+      'idempotency-key': KEY,
+    });
   });
 });
 

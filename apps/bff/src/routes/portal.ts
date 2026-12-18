@@ -114,6 +114,24 @@ function registerHomeRoutes(app: FastifyInstance, portal: PortalService) {
 }
 
 function registerTaskRoutes(app: FastifyInstance, portal: PortalService) {
+  // AF09: the checklist of each document request, with the kind and period of every line
+  app.get('/api/portal/v1/requests', async (req, reply) => {
+    const query = ClientQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const clientId = query.data.client;
+    if (clientId && !portalCallerOf(req).accesses.some((a) => a.clientId === clientId))
+      return notFound(req, reply);
+    return upstreamOr502(req, reply, async () => {
+      const res = await portal.requests(portalCallerOf(req));
+      const body = res.body as { items?: { clientId?: string }[] } | undefined;
+      if (res.status !== 200 || !clientId || !Array.isArray(body?.items)) return res;
+      return {
+        ...res,
+        body: { ...body, items: body.items.filter((r) => r.clientId === clientId) },
+      };
+    });
+  });
+
   app.post('/api/portal/v1/requests/:id/items/:itemId/upload', async (req, reply) => {
     const params = PortalItemParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);

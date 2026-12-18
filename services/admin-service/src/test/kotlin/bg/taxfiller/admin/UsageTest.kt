@@ -444,7 +444,7 @@ class UsageCountingTest {
                 status { isForbidden() }
                 jsonPath("$.code") { value("staff_role_required") }
             }
-            get(path, tokens.service("svc", setOf("flags:read"))).andExpect { status { isForbidden() } }
+            get(path, tokens.service("svc", setOf("flags:read"), ADMIN_AUDIENCE)).andExpect { status { isForbidden() } }
             mvc.get(path).andExpect { status { isUnauthorized() } }
         }
     }

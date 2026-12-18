@@ -1482,6 +1482,8 @@ export interface components {
                 max: components["schemas"]["OptionalMoney"];
                 repeatMax: components["schemas"]["OptionalMoney"];
             };
+            /** @description The basis of late-payment interest (AF42), for example the ДОПК article; null when none */
+            interest?: string | null;
             verify: boolean;
         };
         Deadlines: {

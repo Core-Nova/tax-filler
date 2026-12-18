@@ -6,8 +6,10 @@ import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.DeadlineKind
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.FeatureFlags
+import bg.taxfiller.work.model.PenaltyRisk
 import bg.taxfiller.work.model.RecordTables
 import bg.taxfiller.work.model.RuleDeadline
+import bg.taxfiller.work.model.RulePenalty
 import bg.taxfiller.work.model.ValidationFailedException
 import bg.taxfiller.work.model.WorkPermissions
 import bg.taxfiller.work.repository.PlanningReader
@@ -110,6 +112,7 @@ class DeadlineGenerator(
         if (year !in MIN_YEAR..MAX_YEAR) throw ValidationFailedException(YEAR, "out_of_range")
         val roles = caller.principal?.wsRoles.orEmpty()
         if (!ports.flags.enabled(FeatureFlags.DEADLINE_GENERATION, caller.firmId.toString(), roles)) throw NotFoundException()
+        val withPenalty = ports.flags.enabled(FeatureFlags.PENALTY_RISK, caller.firmId.toString(), roles)
         val deadlines = ports.source.deadlines(year, bearerToken)
         val system = Caller.systemFor(caller.firmId, caller.actorId)
         return transactions.inFirm(caller.firmId) {
@@ -121,7 +124,7 @@ class DeadlineGenerator(
                     if (ports.rules.taken(system, null, data)) {
                         existing++
                     } else {
-                        commands.createIn(DeadlineKind, system, data, ports.json.createObjectNode().put(DeadlineKind.GENERATED, true))
+                        commands.createIn(DeadlineKind, system, data, serverData(deadline, withPenalty))
                         created++
                     }
                 }
@@ -145,6 +148,22 @@ class DeadlineGenerator(
             put(TITLE, listOfNotNull(deadline.ruleKey, deadline.period).joinToString(" "))
             put(DUE, deadline.due.toString())
         }
+
+    /** The read-only fields of a generated deadline: `generated`, and the pack's fine when `firm.penalty_risk` is on. */
+    private fun serverData(
+        deadline: RuleDeadline,
+        withPenalty: Boolean,
+    ): ObjectNode =
+        ports.json.createObjectNode().put(DeadlineKind.GENERATED, true).apply {
+            if (withPenalty) deadline.penalty?.let { putPenalty(it) }
+        }
+
+    private fun ObjectNode.putPenalty(penalty: RulePenalty) {
+        penalty.max?.let { put(PenaltyRisk.MAX, it.toPlainString()) }
+        put(PenaltyRisk.CURRENCY, penalty.currency)
+        put(PenaltyRisk.REF, penalty.legalRef)
+        put(PenaltyRisk.VERIFY, penalty.verify)
+    }
 
     private companion object {
         const val MIN_YEAR = 2020

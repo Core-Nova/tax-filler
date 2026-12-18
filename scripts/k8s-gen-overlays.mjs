@@ -14,6 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { POLICY_FILE, loadCallMap, networkPolicies } from './lib/service-calls.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const overlays = path.join(root, 'deploy/k8s/overlays');
@@ -646,6 +647,8 @@ ADMIN_CLIENT_SECRET=CHANGE_ME
 BFF_SERVICE_CLIENT_SECRET=CHANGE_ME
 # client credentials secret of taxfiller-notification-service: identity and notification-service read the same key
 NOTIFICATION_SERVICE_CLIENT_SECRET=CHANGE_ME
+# client credentials secret of taxfiller-filing-service (P06): identity and filing-service read the same key
+FILING_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32
@@ -797,6 +800,17 @@ function main() {
     if (checkOnly) continue;
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, content);
+  }
+  // P06: the app namespace's ingress NetworkPolicies, from the service-to-service call map
+  {
+    const file = path.join(root, POLICY_FILE);
+    const content = networkPolicies(loadCallMap(root));
+    const same = existsSync(file) && readFileSync(file, 'utf8') === content;
+    if (checkOnly && !same) {
+      stale++;
+      console.error(`stale: ${POLICY_FILE}`);
+    }
+    if (!checkOnly) writeFileSync(file, content);
   }
   if (checkOnly && stale) {
     console.error('overlays are out of date: run `pnpm k8s:gen`');

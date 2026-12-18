@@ -3,6 +3,7 @@ package bg.taxfiller.work
 import bg.taxfiller.work.client.TaxEngineDeadlineSource
 import bg.taxfiller.work.model.DeadlinesUnavailableException
 import bg.taxfiller.work.model.RuleDeadline
+import bg.taxfiller.work.model.RulePenalty
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -47,7 +48,13 @@ class TaxEngineDeadlineSourceTest {
         body = ENGINE_ANSWER
         source().deadlines(2026, "tok") shouldContainExactly
             listOf(
-                RuleDeadline("vat_return_monthly", setOf("vat_monthly"), "2026-01", LocalDate.parse("2026-02-14")),
+                RuleDeadline(
+                    "vat_return_monthly",
+                    setOf("vat_monthly"),
+                    "2026-01",
+                    LocalDate.parse("2026-02-14"),
+                    RulePenalty("vat_return_late", "ЗДДС чл. 179", java.math.BigDecimal("5112.92"), "EUR", true),
+                ),
                 RuleDeadline("annual_personal_return", setOf("personal_return"), "2026", LocalDate.parse("2027-04-30")),
             )
         seen.single() shouldBe "/v1/BG/2026/deadlines Bearer tok"
@@ -75,7 +82,7 @@ class TaxEngineDeadlineSourceTest {
                 "penalty":null,"verify":true},
                {"ruleKey":"","serviceKeys":[],"period":"2026","due":"2027-04-30"}],
              "obligations":[{"serviceKey":"vat_monthly","entityKinds":["company"],"deadlines":["vat_return_monthly"]}],
-             "penalties":[{"key":"vat_return_late","legalRef":"ЗДДС чл. 179","min":null,"max":null,"repeatMax":null,
+             "penalties":[{"key":"vat_return_late","legalRef":"ЗДДС чл. 179","min":null,"max":"5112.92","repeatMax":null,
                            "convertedFrom":null,"verify":true}]}
         """
     }

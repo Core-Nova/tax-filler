@@ -63,6 +63,10 @@ spec:
               valueFrom: { secretKeyRef: { name: data-credentials, key: S3_ACCESS_KEY } }
             - name: S3_SECRET_KEY
               valueFrom: { secretKeyRef: { name: data-credentials, key: S3_SECRET_KEY } }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { memory: 384Mi }

@@ -57,6 +57,10 @@ tags:
     description: "The questions a new client answers, and their answers."
   - name: portal-access
     description: "Links an identity account to a client group with rights sign, pay, upload, approve."
+  - name: leads
+    description: "A prospect in the firm's pipeline (flag `firm.crm`): new, contacted, proposal sent, won or lost. Won makes a client group."
+  - name: related-people
+    description: "A link from a client group or its contact to another client group or contact, with a relation (flag `firm.crm`)."
   - name: ops
     description: Health and build identity
 security:
@@ -2104,6 +2108,325 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/leads:
+    get:
+      tags: [leads]
+      operationId: listLeads
+      summary: List leads
+      description: Firm-scoped page of lead records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [leads]
+      operationId: createLead
+      summary: Create a lead
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/leads/{id}:
+    get:
+      tags: [leads]
+      operationId: getLead
+      summary: Read a lead
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [leads]
+      operationId: updateLead
+      summary: Edit a lead
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/LeadData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [leads]
+      operationId: deleteLead
+      summary: Delete a lead
+      description: 409 `delete_not_allowed` with `reason` `has_engagements` when engagements use it (retire it instead).
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/leads/{id}/transitions:
+    post:
+      tags: [leads]
+      operationId: transitionLead
+      summary: Move a lead to another status
+      description: "Moves the lead to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/leads/{id}/history:
+    get:
+      tags: [leads]
+      operationId: listLeadHistory
+      summary: History of a lead
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/related-people:
+    get:
+      tags: [related-people]
+      operationId: listRelatedPeople
+      summary: List related-person links
+      description: Firm-scoped page of related-person link records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPersonPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [related-people]
+      operationId: createRelatedPerson
+      summary: Create a related-person link
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelatedPersonData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/related-people/{id}:
+    get:
+      tags: [related-people]
+      operationId: getRelatedPerson
+      summary: Read a related-person link
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPerson' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [related-people]
+      operationId: updateRelatedPerson
+      summary: Edit a related-person link
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/RelatedPersonData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [related-people]
+      operationId: deleteRelatedPerson
+      summary: Delete a related-person link
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/related-people/{id}/transitions:
+    post:
+      tags: [related-people]
+      operationId: transitionRelatedPerson
+      summary: Move a related-person link to another status
+      description: "Moves the related-person link to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/related-people/{id}/history:
+    get:
+      tags: [related-people]
+      operationId: listRelatedPersonHistory
+      summary: History of a related-person link
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /actuator/health/liveness:
     get:
       tags: [ops]
@@ -2394,6 +2717,8 @@ components:
         since: { type: integer, description: Year the relationship started, example: 2026 }
         leadId: { type: string, format: uuid, description: "Lead member's account id, from the assignment", readOnly: true }
         riskNote: { type: [string, 'null'], maxLength: 300 }
+        referralSource: { type: [string, 'null'], enum: [client, partner, accountant, web, event, advertising, other, null], description: Where the client came from }
+        referralNote: { type: [string, 'null'], maxLength: 200, description: Free text about the referral; never leaves the record }
         handoverDate: { type: [string, 'null'], format: date, description: 'Set by the `offboard` transition (input `handoverDate`) and cleared on take back', readOnly: true }
         restricted: { type: boolean, description: Mirrors the assignment flag, readOnly: true }
     ClientGroup:
@@ -2466,7 +2791,7 @@ components:
             required: [role]
             properties:
               entityId: { type: [string, 'null'], format: uuid, description: Null means the whole client group }
-              role: { type: string, enum: [owner, director, accountant_contact, billing, approver, other] }
+              role: { type: string, enum: [owner, director, manager, accountant_contact, payroll, billing, approver, other] }
     Contact:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -2578,6 +2903,76 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Service' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    LeadData:
+      type: object
+      description: A prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves.
+      required: [name, kind]
+      properties:
+        name: { type: string, maxLength: 120, example: Example Prospect }
+        kind: { type: string, enum: [person, company, family] }
+        contactName: { type: [string, 'null'], maxLength: 120 }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'], maxLength: 30 }
+        referralSource: { type: [string, 'null'], enum: [client, partner, accountant, web, event, advertising, other, null] }
+        referralNote: { type: [string, 'null'], maxLength: 200 }
+        ownerId: { type: [string, 'null'], format: uuid, description: Account id of the member who owns the lead; an active member of the firm }
+        nextStepOn: { type: [string, 'null'], format: date }
+        nextStep: { type: [string, 'null'], maxLength: 200 }
+        lostReason: { type: [string, 'null'], enum: [price, competitor, no_response, not_a_fit, other, null], description: 'Set by the `lose` move (input `lostReason`), cleared when the lead is reset', readOnly: true }
+        clientId: { type: [string, 'null'], format: uuid, description: The client group a won lead made, readOnly: true }
+    Lead:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/LeadData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [new, contacted, proposal_sent, won, lost] }
+    LeadPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Lead' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    RelatedPersonData:
+      type: object
+      description: A link between people of client groups. Exactly one of `relatedClientId` and `relatedContactId`.
+      required: [clientId, relation]
+      properties:
+        clientId: { type: string, format: uuid }
+        contactId: { type: [string, 'null'], format: uuid, description: A contact of `clientId` the link is from }
+        relatedClientId: { type: [string, 'null'], format: uuid }
+        relatedContactId: { type: [string, 'null'], format: uuid }
+        relation: { type: string, enum: [spouse, parent, child, sibling, partner, shareholder, guardian, other] }
+        label: { type: [string, 'null'], maxLength: 60 }
+    RelatedPerson:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/RelatedPersonData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [active] }
+    RelatedPersonPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RelatedPerson' }
         nextCursor: { type: [string, 'null'] }
         counts:
           type: object

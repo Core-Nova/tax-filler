@@ -182,9 +182,15 @@ deliver (see `scripts/smoke-identity.mjs`).
 - Clients: `taxfiller-bff` (users), `taxfiller-admin` (admin panel, staff only: refused at the
   authorize endpoint and again when the token is issued unless the account is staff and used the
   second factor), `taxfiller-mobile` (the phone app, public, PKCE; section "The phone app: public client (G10)"), `taxfiller-bff-service` (client credentials,
-  scope `flags:read` only), `taxfiller-notification-service` (client credentials, scope `contact-points:read` only). Secrets:
+  scope `flags:read` only), `taxfiller-notification-service` (client credentials, scope `contact-points:read` only),
+  `taxfiller-filing-service` (client credentials, scope `deadlines:read` only, P06). Secrets:
   `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`, `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match),
-  `NOTIFICATION_SERVICE_CLIENT_SECRET` (notification-service reads the same variable; the development value is refused behind https).
+  `NOTIFICATION_SERVICE_CLIENT_SECRET` and `FILING_SERVICE_CLIENT_SECRET` (the service reads the same variable; the development
+  value is refused behind https).
+- Machine tokens (P06, [service-to-service calls](../../contracts/README.md#service-to-service-calls-p06)): `aud` is only the
+  service the scopes are for (`Scopes.SERVICE_AUDIENCES` in libs/security; `taxfiller-no-service` when none is), never
+  `taxfiller-api`; a machine client whose scope has no target is refused at start. identity's own resource server accepts
+  only `aud` `taxfiller-api` or `identity-service` (`AudienceRequired`), so another service's machine token is 401 here.
 - Access tokens carry `roles`, `azp`, `sid` and `amr` (`["pwd"]` or `["pwd","otp","mfa"]`); a firm member also `ws` and
   `ws_roles` (section "Firm tenancy").
 - Self-service: `GET /v1/users/me/mfa`, `POST /v1/users/me/mfa/enrol`, `POST /v1/users/me/mfa/activate`,
@@ -566,10 +572,11 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
 `GET /v1/internal/accounts/{id}/contact-points` -> `{email}` (`ContactPointController` -> `ContactPointService` ->
 `ContactPointRepository`): the verified address of one account, for sending a notice. Tests: `ContactPointsTest`.
 
-- **Who**: only a client-credentials token (`sub` = `azp`; no `act`, roles, session, grant or firm) with the scope
-  `contact-points:read`, which only `taxfiller-notification-service` is registered for. Everyone else, staff and firm partners
-  included, gets 403 `service_scope_required`; the refusal is logged with the client id only. It is `@NoPermission` because the
-  permission catalogue has no service set for it; like `flags:read`, the scope is checked in the service.
+- **Who**: only a client-credentials token (`sub` = `azp`; no `act`, roles, session, grant or firm) for identity-service
+  (`aud`) with the scope `contact-points:read`, which only `taxfiller-notification-service` is registered for. `@ServiceCall`
+  (P06, libs/web) refuses everyone else first, staff and firm partners included: 403 `service_token_required` (a person),
+  `service_audience_mismatch` or `service_scope_required` (another machine token), logged with the client id and code only;
+  `ContactPointService` checks the scope again. It is `@NoPermission` because the permission catalogue has no service set for it.
 - **What**: `email` is null for an unverified, locked (by an admin), deleted or unknown account, always the same answer. A lock
   after failed sign-ins (`locked_until`) does not count: else anyone could silence an account's notices. Accounts have no phone.
 - No list, search or bulk form: do not add one. The gateway does not route `/v1/internal` (`scripts/kong-config.test.mjs`).

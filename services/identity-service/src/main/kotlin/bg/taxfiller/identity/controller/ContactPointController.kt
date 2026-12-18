@@ -3,8 +3,10 @@ package bg.taxfiller.identity.controller
 import bg.taxfiller.identity.dto.ContactPointsDto
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.service.ContactPointService
+import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TokenClaims
 import bg.taxfiller.security.authz.NoPermission
+import bg.taxfiller.security.authz.ServiceCall
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.GetMapping
@@ -19,6 +21,7 @@ class ContactPointController(
 ) {
     @GetMapping("/internal/accounts/{id}/contact-points")
     @NoPermission("services only: a client-credentials token with the scope contact-points:read, checked in ContactPointService")
+    @ServiceCall(scope = Scopes.CONTACT_POINTS_READ)
     fun contactPoints(
         @AuthenticationPrincipal jwt: Jwt?,
         @PathVariable id: String,

@@ -1,7 +1,7 @@
 package bg.taxfiller.filing.config
 
-import bg.taxfiller.filing.client.ClientCredentialsTokenSource
 import bg.taxfiller.filing.client.EmailRequester
+import bg.taxfiller.filing.client.IdentityServiceTokens
 import bg.taxfiller.filing.client.NatsEmailRequester
 import bg.taxfiller.filing.client.NoServiceToken
 import bg.taxfiller.filing.client.TaxEngineDeadlineSource
@@ -12,6 +12,10 @@ import bg.taxfiller.filing.service.DeadlineReminderService
 import bg.taxfiller.filing.service.ReminderService
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
+import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.service.ClientCredentialsTokens
+import bg.taxfiller.security.service.HttpTokenEndpoint
+import bg.taxfiller.security.service.ServiceClientCredentials
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.ConfigurationProperties
@@ -51,11 +55,14 @@ data class ReminderProperties(
     val deadlineZone: String = "Europe/Sofia",
     val deadlineWindowFromHour: Int = 8,
     val deadlineWindowToHour: Int = 20,
-    /** filing-service's own client for tax-engine (client credentials); blank: no deadline, so no reminder. */
+    /**
+     * filing-service's own client for tax-engine (client credentials, P06: scope `deadlines:read`, so the token names
+     * tax-engine only); a blank URL or secret: no deadline, so no reminder.
+     */
     val engineTokenUrl: String = "",
     val engineClientId: String = "taxfiller-filing-service",
     val engineClientSecret: String = "",
-    val engineScope: String = "",
+    val engineScope: String = Scopes.DEADLINES_READ,
 )
 
 @Configuration
@@ -79,12 +86,13 @@ class ReminderConfig {
         if (props.engineTokenUrl.isBlank() || props.engineClientSecret.isBlank()) {
             NoServiceToken()
         } else {
-            ClientCredentialsTokenSource(
-                RestClient.builder().baseUrl(props.engineTokenUrl).build(),
-                props.engineClientId,
-                props.engineClientSecret,
-                props.engineScope,
-                clock,
+            IdentityServiceTokens(
+                ClientCredentialsTokens(
+                    HttpTokenEndpoint(props.engineTokenUrl),
+                    ServiceClientCredentials(props.engineClientId, props.engineClientSecret),
+                    props.engineScope,
+                    clock,
+                ),
             )
         }
 

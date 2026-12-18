@@ -4,7 +4,9 @@ import type { RecordEnvelope } from '@taxfiller/api-types';
 export const CONTACT_ROLES = [
   'owner',
   'director',
+  'manager',
   'accountant_contact',
+  'payroll',
   'billing',
   'approver',
   'other',

@@ -59,6 +59,16 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   `KeyRotationJob` (a batch per source per `tick`, its own cursor per source, `resealAll` for tests and manual runs,
   `report` logging `sealed rows by key id` and handing `KeyUsage` to a `KeyUsageSink`). The SQL stays in the services
   (conversation, compliance, notification, identity). Ids and counts only. Test `KeyRotationJobTest`.
+- Service-to-service calls (P06, [contracts README](../../contracts/README.md#service-to-service-calls-p06)):
+  `Principal.audience` (claim `aud`) and `isClientToken` (a client-credentials token: `sub` = `azp`, no actor, roles, grant,
+  session or `ws`); `Scopes.SERVICE_AUDIENCES` (each service scope's one target, which identity-service puts in `aud`);
+  `TokenVerifier(..., serviceAudience)` also accepts the service's own name as `aud`. `authz/ServiceCall.kt`: the
+  Spring-free `@ServiceCall(scope, people)` and `ServiceCalls.refusal` (enforced by libs/web, by identity-service through its
+  own caller source). `service/ServiceTokens.kt`: `ClientCredentialsTokens` (one scope, cached until 30 s before expiry,
+  concurrent callers share one request, `discard` after a 401) over a `TokenEndpoint` (`HttpTokenEndpoint`,
+  `java.net.http`); `ServiceTokenUnavailableException` carries a code, never the token, the secret or the answer body.
+  Test fixtures: `TestTokens.service(client, scopes, target)` is shaped like identity's machine token, `verifier(serviceAudience)`.
+  Tests: `ServiceCallsTest`, `ServiceTokensTest`.
 - Configuration is read by the services: `taxfiller.security.jwks-uri` (`IDENTITY_JWKS_URI`),
   `issuer` (`IDENTITY_ISSUER`), `audience`.
 - Related: [identity-service](../../services/identity-service/README.md), [libs/web](../web/README.md).

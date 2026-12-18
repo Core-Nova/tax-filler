@@ -71,6 +71,7 @@ data class PenaltyRange(
     val max: BigDecimal? = null,
     val repeatMax: BigDecimal? = null,
     val convertedFrom: ConvertedFrom? = null,
+    val interest: String? = null,
     val verify: Boolean = true,
 )
 

@@ -6,10 +6,12 @@ import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
+import { usePortalRequests } from '../hooks/usePortalRequests';
 import { useUpload } from '../hooks/useUpload';
 import { UPLOAD_TYPES } from '../model/documents';
 import { uploadSlots } from '../model/todos';
 import { DocumentsView, type Slot } from './DocumentsView';
+import { RequestChecklists } from './RequestChecklist';
 import { EntitySwitcher, PortalGate } from './PortalParts';
 
 /** The Documents tab: the list from the firm, and uploads to the requested items through the camera or the files adapter. */
@@ -21,7 +23,15 @@ export function DocumentsScreen() {
   const key = `${lang}|${client ?? ''}`;
   const docs = useLoad(() => api.documents(client), key);
   const home = useLoad(() => api.home(), lang);
-  const upload = useUpload(docs.reload);
+  const requests = usePortalRequests();
+  const { reload: reloadRequests } = requests;
+  const { reload: reloadDocs } = docs;
+  const upload = useUpload(
+    useCallback(() => {
+      reloadDocs();
+      reloadRequests();
+    }, [reloadDocs, reloadRequests]),
+  );
 
   const take = useCallback(
     async (slot: Slot, pick: () => Promise<PickedFile | null>) => {
@@ -43,12 +53,40 @@ export function DocumentsScreen() {
     [take, platform],
   );
 
+  const fromChecklist = useCallback(
+    (pick: () => Promise<PickedFile | null>) => async (requestId: string, itemId: string) => {
+      const file = await pick();
+      if (file) await upload.run(requestId, itemId, file);
+    },
+    [upload],
+  );
+  const checklistUpload = {
+    states: upload.states,
+    canCamera: platform.camera.available,
+    canFile: platform.files.available,
+    onCamera: (requestId: string, itemId: string) =>
+      void fromChecklist(async () => {
+        const permission = await platform.camera.requestPermission();
+        return permission === 'granted' ? platform.camera.capturePhoto() : null;
+      })(requestId, itemId),
+    onFile: (requestId: string, itemId: string) =>
+      void fromChecklist(() => platform.files.pickFile({ accept: UPLOAD_TYPES }))(
+        requestId,
+        itemId,
+      ),
+  };
+
   return (
     <FirmFrame title={copyOf('portal.tab.documents')} header={<EntitySwitcher />}>
       <PortalGate load={docs.state} name="documents" onRetry={docs.reload}>
         {(page) => (
           <DocumentsView
             items={page.items}
+            checklists={
+              requests.data && requests.data.length > 0 ? (
+                <RequestChecklists items={requests.data} upload={checklistUpload} />
+              ) : undefined
+            }
             slots={home.state.status === 'ready' ? uploadSlots(home.state.data) : []}
             states={upload.states}
             canCamera={platform.camera.available}

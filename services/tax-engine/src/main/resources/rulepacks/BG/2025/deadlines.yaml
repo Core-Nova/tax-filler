@@ -60,6 +60,7 @@ deadlines:
     quarters: [1, 2, 3]
     due: { monthsAfterPeriod: 1, day: last }
     legalRef: 'ЗДДФЛ чл. 55, чл. 67'
+    penalty: advance_tax_late
     verify: true
   - key: annual_personal_return
     title: { bg: 'Годишна данъчна декларация по чл. 50 ЗДДФЛ', en: 'Annual personal tax return (Art. 50)' }
@@ -101,7 +102,7 @@ deadlines:
     period: year
     due: { monthsAfterPeriod: 6, day: 30 }
     legalRef: 'Закон за счетоводството чл. 38, ал. 9, т. 2'
-    penalty: accounts_publication_late
+    penalty: no_activity_declaration_late
     verify: true
 
 obligations:
@@ -133,7 +134,18 @@ penalties:
     repeatMax: '1000'
     verify: true
   # The skills give no amount for the fines below: left empty.
-  - { key: vat_return_late, legalRef: 'ЗДДС чл. 179', verify: true }
+  # ЗДДС чл. 179, ал. 1: 500 to 10 000 лв (глоба for a non-trader, имуществена санкция for a company or sole trader).
+  # 2015 text as quoted on trudipravo.bg, not the act in force: verify.
+  - key: vat_return_late
+    legalRef: 'ЗДДС чл. 179, ал. 1'
+    min: '500'
+    max: '10000'
+    interest: 'ДОПК чл. 175: лихва за забава върху недеклариран и невнесен данък'
+    verify: true
   - { key: insurance_declaration_late, legalRef: 'КСО чл. 355', verify: true }
   - { key: corporate_return_late, legalRef: 'ЗКПО чл. 261', verify: true }
   - { key: accounts_publication_late, legalRef: 'Закон за счетоводството чл. 74', verify: true }
+  # Quarterly advance tax: no fine for a late advance payment is known to the skills; late payment bears interest (ДОПК чл. 175).
+  - { key: advance_tax_late, legalRef: 'ЗДДФЛ чл. 67; ДОПК чл. 175', interest: 'ДОПК чл. 175: лихва за забава върху невнесения авансов данък', verify: true }
+  # Declaration of no activity (Закон за счетоводството чл. 38, ал. 9, т. 2): the fine for missing it is that of чл. 74, amount unknown.
+  - { key: no_activity_declaration_late, legalRef: 'Закон за счетоводството чл. 74', verify: true }

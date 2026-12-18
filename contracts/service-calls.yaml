@@ -1,0 +1,218 @@
+# Service-to-service call map (P06): every HTTP hop inside the cluster network, who makes it, what it carries and
+# what the target checks. One list for three readers:
+#   - scripts/service-calls.test.mjs (run by `pnpm contracts:check`): each call carries a token and its target checks it
+#     (a `service` call: `@ServiceCall` with the scope on the handler, the scope's audience in libs/security `Scopes`,
+#     the client registered in identity-service with that scope; a `user` call: the caller sends the person's bearer
+#     token and the handler declares `@Requires` or `@DecidedInService`, or serves rule pack data with `@NoPermission`)
+#   - scripts/k8s-gen-overlays.mjs (`pnpm k8s:gen`): the ingress NetworkPolicies of the app namespace
+#     (deploy/k8s/base/apps/policies/service-calls.yaml, generated): default deny, then exactly these hops
+#   - docs: contracts/README.md "Service-to-service calls", deploy/README.md, docs/operations/runbook.md
+# Adding a call: add it here, run `pnpm k8s:gen`, then `pnpm contracts:check`. No route trusts the network alone.
+#
+# auth:
+#   service        the caller's own client-credentials token (identity-service, cached and refreshed: libs/security
+#                  ClientCredentialsTokens, BFF ServiceTokenSource): `aud` is only the target (from the scope), one scope
+#   user           the person's token (aud taxfiller-api) forwarded; the target decides on `sub` as for any request
+#   keys           identity-service's public signing keys (`/oauth2/jwks`) and OIDC discovery: public by design
+#   client-secret  identity-service's token endpoint: the client authenticates with its id and secret (Basic)
+#   edge           from outside the cluster (ingress-nginx, Kong): the person's token, or a provider's signed webhook
+version: 1
+
+# In-cluster workloads by their `app` label, with the port their Service listens on. `ingress-nginx` is a namespace.
+services:
+  identity-service: { port: 8081 }
+  tax-engine: { port: 8083 }
+  filing-service: { port: 8084 }
+  document-service: { port: 8085 }
+  notification-service: { port: 8086 }
+  admin-service: { port: 8087 }
+  submission-service: { port: 8089 }
+  audit-service: { port: 8090 }
+  practice-service: { port: 8091 }
+  work-service: { port: 8092 }
+  conversation-service: { port: 8093 }
+  compliance-service: { port: 8094 }
+  insights-service: { port: 8095 }
+  billing-service: { port: 8096 }
+  bff: { port: 8080 }
+  client: { port: 8080 }
+  admin-web: { port: 8080 }
+  kong: { port: 8000 }
+  ingress-nginx: { namespace: ingress-nginx }
+
+calls:
+  # --- service tokens (client credentials, audience = target, one scope) ---
+  - id: bff-flag-snapshot
+    from: bff
+    to: admin-service
+    auth: service
+    route: GET /v1/flags/snapshot
+    client: taxfiller-bff-service
+    scope: flags:read
+    caller: apps/bff/src/services/flags.ts
+    sender: packages/flags/src/snapshot.ts
+    handler: services/admin-service/src/main/kotlin/bg/taxfiller/admin/controller/FlagControllers.kt
+    mapping: '@GetMapping("/flags/snapshot")'
+  - id: notification-contact-points
+    from: notification-service
+    to: identity-service
+    auth: service
+    route: GET /v1/internal/accounts/{id}/contact-points
+    client: taxfiller-notification-service
+    scope: contact-points:read
+    caller: services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/HttpRecipientDirectory.kt
+    handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/ContactPointController.kt
+    mapping: '@GetMapping("/internal/accounts/{id}/contact-points")'
+  - id: filing-reminder-deadlines
+    from: filing-service
+    to: tax-engine
+    auth: service
+    route: GET /v1/{country}/{year}/deadlines
+    client: taxfiller-filing-service
+    scope: deadlines:read
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/TaxEngineDeadlineSource.kt
+    config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/ReminderConfig.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
+    mapping: '@GetMapping("/{country}/{year}/deadlines")'
+
+  # --- the person's token forwarded (the target decides on sub) ---
+  - id: submission-reads-case
+    from: submission-service
+    to: filing-service
+    auth: user
+    route: GET /v1/cases/{id}, /missing, /computation, /details, /details/children
+    caller: services/submission-service/src/main/kotlin/bg/taxfiller/submission/client/HttpFilingClient.kt
+    handler: services/filing-service/src/main/kotlin/bg/taxfiller/filing/controller/TaxpayerDetailsController.kt
+    mapping: '@GetMapping("/cases/{id}/details")'
+  - id: filing-slot-facts
+    from: filing-service
+    to: billing-service
+    auth: user
+    route: GET /v1/workspaces/{id}/slots/{season}/facts
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/BillingSlotFacts.kt
+    handler: services/billing-service/src/main/kotlin/bg/taxfiller/billing/controller/SlotController.kt
+    mapping: '@GetMapping("/{season}/facts")'
+  - id: filing-correction-windows
+    from: filing-service
+    to: tax-engine
+    auth: user
+    route: GET /v1/{country}/{year}/deadlines
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/TaxEngineCorrectionWindows.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
+    mapping: '@GetMapping("/{country}/{year}/deadlines")'
+  - id: filing-jurisdictions
+    from: filing-service
+    to: tax-engine
+    auth: user
+    route: GET /v1/jurisdictions
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/TaxEngineJurisdictions.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/JurisdictionController.kt
+    mapping: '@GetMapping("/jurisdictions")'
+    data: rule-pack # @NoPermission: the registry of rule packs, no user data; any valid person's token
+  - id: work-deadlines
+    from: work-service
+    to: tax-engine
+    auth: user
+    route: GET /v1/{country}/{year}/deadlines
+    caller: services/work-service/src/main/kotlin/bg/taxfiller/work/client/TaxEngineDeadlineSource.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
+    mapping: '@GetMapping("/{country}/{year}/deadlines")'
+  - id: billing-engagement-fees
+    from: billing-service
+    to: practice-service
+    auth: user
+    route: GET /v1/engagements/{id}
+    caller: services/billing-service/src/main/kotlin/bg/taxfiller/billing/client/HttpEngagementFees.kt
+    handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/EngagementController.kt
+    mapping: '@GetMapping("/{id}")'
+  - id: billing-workspace-membership
+    from: billing-service
+    to: identity-service
+    auth: user
+    route: GET /v1/workspaces/{id}
+    caller: services/billing-service/src/main/kotlin/bg/taxfiller/billing/client/IdentityWorkspaceMembership.kt
+    handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/WorkspaceController.kt
+    mapping: '@GetMapping("/{id}")'
+  - id: conversation-client-names
+    from: conversation-service
+    to: practice-service
+    auth: user
+    route: GET /v1/clients/{id}, GET /v1/entities/{id}
+    caller: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/HttpClientNames.kt
+    handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/EntityController.kt
+    mapping: '@GetMapping("/{id}")'
+  - id: conversation-record-reads
+    from: conversation-service
+    to: work-service
+    auth: user
+    route: GET /v1/jobs/{id}, GET /v1/tasks/{id}
+    caller: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/HttpRecordReads.kt
+    handler: services/work-service/src/main/kotlin/bg/taxfiller/work/controller/JobController.kt
+    mapping: '@GetMapping("/{id}")'
+  - id: insights-invoice-totals
+    from: insights-service
+    to: billing-service
+    auth: user
+    route: GET /v1/invoice-totals
+    caller: services/insights-service/src/main/kotlin/bg/taxfiller/insights/client/HttpBillingTotals.kt
+    handler: services/billing-service/src/main/kotlin/bg/taxfiller/billing/controller/InvoiceTotalsController.kt
+    mapping: '@GetMapping("/invoice-totals")'
+  - id: practice-portal-invitations
+    from: practice-service
+    to: identity-service
+    auth: user
+    route: POST /v1/contact-invites
+    caller: services/practice-service/src/main/kotlin/bg/taxfiller/practice/client/HttpPortalInvitations.kt
+    handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/ContactInvitationController.kt
+    mapping: '@PostMapping'
+  # The BFF forwards the person's token to every service it fronts; each route's own permission is checked by the
+  # endpoint matrix (contracts/permissions/endpoints.md), so no single handler is named here.
+  - { id: bff-identity, from: bff, to: identity-service, auth: user, route: '*' }
+  - { id: bff-tax-engine, from: bff, to: tax-engine, auth: user, route: '*' }
+  - { id: bff-filing, from: bff, to: filing-service, auth: user, route: '*' }
+  - { id: bff-document, from: bff, to: document-service, auth: user, route: '*' }
+  - { id: bff-notification, from: bff, to: notification-service, auth: user, route: '*' }
+  - { id: bff-admin, from: bff, to: admin-service, auth: user, route: '/v1/admin/*' }
+  - { id: bff-submission, from: bff, to: submission-service, auth: user, route: '*' }
+  - { id: bff-audit, from: bff, to: audit-service, auth: user, route: '*' }
+  - { id: bff-practice, from: bff, to: practice-service, auth: user, route: '*' }
+  - { id: bff-work, from: bff, to: work-service, auth: user, route: '*' }
+  - { id: bff-conversation, from: bff, to: conversation-service, auth: user, route: '*' }
+  - { id: bff-compliance, from: bff, to: compliance-service, auth: user, route: '*' }
+  - { id: bff-insights, from: bff, to: insights-service, auth: user, route: '*' }
+  - { id: bff-billing, from: bff, to: billing-service, auth: user, route: '*' }
+
+  # --- identity-service's token endpoint (client id and secret) ---
+  - { id: bff-token, from: bff, to: identity-service, auth: client-secret, route: POST /oauth2/token }
+  - { id: notification-token, from: notification-service, to: identity-service, auth: client-secret, route: POST /oauth2/token }
+  - { id: filing-token, from: filing-service, to: identity-service, auth: client-secret, route: POST /oauth2/token }
+
+  # --- signing keys: every service that verifies tokens reads identity-service's JWKS ---
+  - { id: keys-tax-engine, from: tax-engine, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-filing, from: filing-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-submission, from: submission-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-document, from: document-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-notification, from: notification-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-admin, from: admin-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-audit, from: audit-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-practice, from: practice-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-work, from: work-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-conversation, from: conversation-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-compliance, from: compliance-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-insights, from: insights-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-billing, from: billing-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+
+  # --- edges: from outside the cluster ---
+  - { id: edge-client, from: ingress-nginx, to: client, auth: edge, route: 'the web app (static files)' }
+  - { id: edge-admin-web, from: ingress-nginx, to: admin-web, auth: edge, route: 'the admin panel (static files)' }
+  - { id: edge-kong, from: ingress-nginx, to: kong, auth: edge, route: '/api, /oauth2, sign-in pages' }
+  - { id: edge-bff, from: kong, to: bff, auth: edge, route: '/api/*' }
+  - { id: edge-identity, from: kong, to: identity-service, auth: edge, route: 'sign-in pages, /oauth2/*' }
+  - { id: edge-esign, from: kong, to: practice-service, auth: edge, route: 'POST /webhooks/esign (provider signature)' }
+  - { id: edge-mail, from: kong, to: conversation-service, auth: edge, route: 'POST /webhooks/mail (provider signature)' }
+  - { id: edge-payments, from: kong, to: billing-service, auth: edge, route: 'POST /webhooks/payments (provider signature)' }
+
+# Clients of the services that call outside the cluster (providers), not another service: they are not hops of this map.
+external:
+  - services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/ExpoPushSender.kt
+  - services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/TextProviders.kt

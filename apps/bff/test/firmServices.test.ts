@@ -243,3 +243,48 @@ describe('the penalty view (AF42)', () => {
     expect((await get('/api/firm/v1/penalties?year=abc')).statusCode).toBe(400);
   });
 });
+
+describe('the deadline risk list (AF42)', () => {
+  it('keeps the interest basis of a fine and nothing when the pack has none', () => {
+    const view = penaltyView({
+      ...pack,
+      penalties: [
+        {
+          key: 'late_vat',
+          legalRef: 'ЗДДС',
+          max: '5112.92',
+          interest: 'ДОПК чл. 175',
+          verify: true,
+        },
+      ],
+    });
+    expect(view.rules[0]?.penalty?.interest).toBe('ДОПК чл. 175');
+    expect(penaltyView(pack).rules[0]?.penalty).not.toHaveProperty('interest');
+  });
+
+  it('passes sort=-risk on to work-service with the other filters and carries the risk data back', async () => {
+    ctx = await firmApp();
+    const item = {
+      id: '11111111-1111-4111-8111-111111111111',
+      type: 'deadline',
+      version: 1,
+      data: {
+        ruleKey: 'vat',
+        due: '2026-12-14',
+        penaltyMax: '5112.92',
+        penaltyCurrency: 'EUR',
+        riskScore: '1704.31',
+      },
+    };
+    ctx.upstream.answers['work GET /v1/deadlines'] = {
+      status: 200,
+      body: { items: [item], nextCursor: null },
+    };
+    const res = await get('/api/firm/v1/deadlines?status=upcoming&sort=-risk&limit=20');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items[0].data.riskScore).toBe('1704.31');
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(
+      '/v1/deadlines?status=upcoming&sort=-risk&limit=20',
+    );
+  });
+});

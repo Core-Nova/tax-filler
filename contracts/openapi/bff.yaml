@@ -2962,6 +2962,106 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/controls:
+    get:
+      tags: [notifications]
+      operationId: getAccountNotificationControls
+      summary: My "urgent only" switch and mutes in my active firm (AF20)
+      description: notification-service `GET /v1/notifications/controls` with the caller's own token. 404 without an active firm.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The controls
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountNotificationControls' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/controls/urgent-only:
+    put:
+      tags: [notifications]
+      operationId: setAccountNotificationUrgentOnly
+      summary: Switch "urgent only" on or off for my active firm (AF20)
+      description: Non-urgent push, SMS, Viber and e-mail stay off while it is on; the in-app list is unchanged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: The controls after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountNotificationControls' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/controls/mutes:
+    put:
+      tags: [notifications]
+      operationId: muteAccountNotificationSource
+      summary: Mute a client group or a conversation in my active firm (AF20)
+      description: Ids only (client group id or conversation id), never a name or text. `until` is optional, in the future and less than a year ahead.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountNotificationMuteRequest' }
+      responses:
+        '200':
+          description: The controls after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountNotificationControls' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/controls/mutes/{kind}/{sourceId}:
+    delete:
+      tags: [notifications]
+      operationId: unmuteAccountNotificationSource
+      summary: End a mute (AF20)
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [client, thread] } }
+        - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Ended }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/notifications/devices:
     get:
       tags: [notifications]
@@ -4697,7 +4797,7 @@ components:
         quietHours: { $ref: '#/components/schemas/AccountNotificationQuietHours' }
         digest:
           type: object
-          description: The daily e-mail digest (AF20); passed through, not changed through the BFF yet
+          description: The daily e-mail digest (AF20); `available` is false while the flag `notifications.digest` is off
           properties:
             available: { type: boolean }
             enabled: { type: boolean }
@@ -4711,17 +4811,49 @@ components:
       properties:
         locale: { type: string, enum: [bg, en] }
         quietHours: { $ref: '#/components/schemas/AccountNotificationQuietHours' }
+        digest:
+          type: object
+          additionalProperties: false
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+            hour: { type: integer, minimum: 0, maximum: 23, description: 'Required when enabled; Europe/Sofia' }
         settings:
           type: array
           maxItems: 200
           items:
             type: object
             additionalProperties: false
-            required: [eventKey, channel, enabled]
+            required: [eventKey, channel]
+            description: '`enabled`, or `reset: true` to drop the own choice (the firm''s or the catalogue''s default applies again)'
             properties:
               eventKey: { type: string }
               channel: { type: string }
               enabled: { type: boolean }
+              reset: { type: boolean }
+    AccountNotificationMute:
+      type: object
+      required: [kind, sourceId]
+      properties:
+        kind: { type: string, enum: [client, thread] }
+        sourceId: { type: string, format: uuid }
+        until: { type: [string, 'null'], format: date-time }
+    AccountNotificationControls:
+      type: object
+      required: [urgentOnly, mutes]
+      properties:
+        urgentOnly: { type: boolean }
+        mutes:
+          type: array
+          items: { $ref: '#/components/schemas/AccountNotificationMute' }
+    AccountNotificationMuteRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, sourceId]
+      properties:
+        kind: { type: string, enum: [client, thread] }
+        sourceId: { type: string, format: uuid }
+        until: { type: string, format: date-time }
     AccountNotificationDeviceInput:
       type: object
       additionalProperties: false

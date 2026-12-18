@@ -15,6 +15,7 @@ import bg.taxfiller.work.mapper.PageParams
 import bg.taxfiller.work.model.DeadlineKind
 import bg.taxfiller.work.model.RecordFilters
 import bg.taxfiller.work.service.DeadlineGenerator
+import bg.taxfiller.work.service.DeadlineRiskView
 import com.fasterxml.jackson.databind.JsonNode
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
@@ -38,6 +39,7 @@ import java.util.UUID
 class DeadlineController(
     private val records: RecordEndpoints,
     private val generator: DeadlineGenerator,
+    private val risk: DeadlineRiskView,
 ) {
     @GetMapping
     @Requires("job.read", resource = ResourceTypes.ACTIVE_FIRM)
@@ -45,10 +47,12 @@ class DeadlineController(
         principal: Principal,
         params: DeadlineListParams,
     ): RecordPage<DeadlineData> {
+        val caller = records.mapper.caller(principal)
+        risk.checkSort(caller, params.sort)
         val filters =
             RecordFilters(client = params.client, entity = params.entity, dueFrom = params.from?.toString(), dueTo = params.to?.toString())
         val query = records.mapper.query(params.status, filters, PageParams(params.q, params.sort, params.limit, params.cursor))
-        return records.list(DeadlineKind, principal, query, DeadlineData::class.java)
+        return risk.page(caller, records.list(DeadlineKind, principal, query, DeadlineData::class.java))
     }
 
     @PostMapping
@@ -64,7 +68,10 @@ class DeadlineController(
     fun get(
         principal: Principal,
         @PathVariable id: UUID,
-    ): ResponseEntity<RecordEnvelope<DeadlineData>> = records.get(Target(DeadlineKind, principal, id), DeadlineData::class.java)
+    ): ResponseEntity<RecordEnvelope<DeadlineData>> =
+        records.get(Target(DeadlineKind, principal, id), DeadlineData::class.java).let { response ->
+            ResponseEntity.status(response.statusCode).headers(response.headers).body(response.body?.let(risk::one))
+        }
 
     @PatchMapping("/{id}", consumes = [MergePatch.MEDIA_TYPE, "application/json"])
     @Requires("job.write", resource = "deadline")

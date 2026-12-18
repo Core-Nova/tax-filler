@@ -92,6 +92,8 @@ class RecordDtoMapper(
                 "kep" to "keps",
                 "intake_form" to "intake-forms",
                 "portal_access" to "portal-access",
+                "lead" to "leads",
+                "related_person" to "related-people",
             )
     }
 }

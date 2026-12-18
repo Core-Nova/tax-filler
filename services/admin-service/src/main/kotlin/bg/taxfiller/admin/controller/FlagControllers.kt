@@ -10,7 +10,9 @@ import bg.taxfiller.admin.service.FlagAdminService
 import bg.taxfiller.admin.service.FlagSnapshotService
 import bg.taxfiller.flags.model.EvalContext
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ServiceCall
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -21,8 +23,9 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * What other services read: every flag with its targeting for one environment. Guarded by the `flags:read` client
- * scope in the service, not by a catalogue permission: no service set of the catalogue covers it yet.
+ * What other services read: every flag with its targeting for one environment. Services only (P06): a client-credentials
+ * token for admin-service with the `flags:read` scope (`@ServiceCall`, checked again in the service), not a catalogue
+ * permission: no service set of the catalogue covers it yet.
  */
 @RestController
 class SnapshotController(
@@ -30,6 +33,7 @@ class SnapshotController(
     private val mapper: FlagDtoMapper,
 ) {
     @GetMapping("/flags/snapshot")
+    @ServiceCall(scope = Scopes.FLAGS_READ)
     fun snapshot(
         principal: Principal,
         @RequestParam(required = false) environment: String?,

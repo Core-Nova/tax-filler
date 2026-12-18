@@ -15,7 +15,11 @@ import org.springframework.security.oauth2.server.authorization.settings.ClientS
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings
 import java.time.Duration
 
-/** The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app (public) and one machine client each for the BFF and notification-service. */
+/**
+ * The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app
+ * (public) and one machine client each for the BFF, notification-service and filing-service. A machine client holds one
+ * scope, and its tokens name only the service that scope is for (`aud`, P06; contracts/service-calls.yaml).
+ */
 @Configuration
 class ClientsConfig(
     private val props: IdentityProperties,
@@ -27,7 +31,20 @@ class ClientsConfig(
             confidentialUserClient("client-admin", props.clients.admin, encoder),
             publicUserClient(),
             machineClient("client-bff-service", props.clients.bffService, Scopes.FLAGS_READ, encoder),
-            notificationServiceClient(encoder),
+            serviceClient(
+                "client-notification-service",
+                props.clients.notificationService,
+                Scopes.CONTACT_POINTS_READ,
+                encoder,
+                "NOTIFICATION_SERVICE_CLIENT_SECRET",
+            ),
+            serviceClient(
+                "client-filing-service",
+                props.clients.filingService,
+                Scopes.DEADLINES_READ,
+                encoder,
+                "FILING_SERVICE_CLIENT_SECRET",
+            ),
         )
 
     private fun tokens(): TokenSettings =
@@ -86,15 +103,21 @@ class ClientsConfig(
             .build()
 
     /**
-     * notification-service asking where an account can be reached: that scope and nothing else. The development secret is public,
-     * so like the other development keys it stops the start behind an https issuer.
+     * A service's own machine client (notification-service asking where an account can be reached, filing-service reading
+     * deadlines): that scope and nothing else. The development secrets are public, so like the other development keys
+     * they stop the start behind an https issuer.
      */
-    private fun notificationServiceClient(encoder: PasswordEncoder): RegisteredClient {
-        val client = props.clients.notificationService
-        check(!(props.issuer.startsWith("https://") && client.secret == DEV_NOTIFICATION_SECRET)) {
-            "NOTIFICATION_SERVICE_CLIENT_SECRET must be set when the issuer is https"
+    private fun serviceClient(
+        registrationId: String,
+        client: IdentityProperties.Client,
+        scope: String,
+        encoder: PasswordEncoder,
+        secretVariable: String,
+    ): RegisteredClient {
+        check(!(props.issuer.startsWith("https://") && client.secret.orEmpty().startsWith(DEV_SECRET_PREFIX))) {
+            "$secretVariable must be set when the issuer is https"
         }
-        return machineClient("client-notification-service", client, Scopes.CONTACT_POINTS_READ, encoder)
+        return machineClient(registrationId, client, scope, encoder)
     }
 
     /** A service fetching its own token (client credentials): no user, one scope, nothing else can be requested. */
@@ -106,6 +129,7 @@ class ClientsConfig(
     ): RegisteredClient {
         val secret = client.secret
         require(!secret.isNullOrBlank()) { "${client.id} client secret missing" }
+        require(scope in Scopes.SERVICE_AUDIENCES) { "scope $scope of ${client.id} names no target service" }
         return RegisteredClient
             .withId(registrationId)
             .clientId(client.id)
@@ -118,8 +142,8 @@ class ClientsConfig(
     }
 
     companion object {
-        /** Public development value of application.yml. */
-        private const val DEV_NOTIFICATION_SECRET = "dev-notification-service-secret"
+        /** The public development values of application.yml (`dev-notification-service-secret`, `dev-filing-service-secret`). */
+        private const val DEV_SECRET_PREFIX = "dev-"
 
         /**
          * The redirect URIs of the public client: the app's own scheme (`taxfiller://auth/callback`) or https (an app link).

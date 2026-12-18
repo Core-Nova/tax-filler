@@ -88,18 +88,22 @@ export function ChipButton({
   testID,
   selected,
   disabled,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
   selected?: boolean;
   disabled?: boolean;
+  /** When the spoken name needs more than the chip shows (a grid cell also names its row). */
+  accessibilityLabel?: string;
 }) {
   const colors = useColors();
   return (
     <Tap
       testID={testID}
       accessibilityRole="button"
+      {...(accessibilityLabel ? { accessibilityLabel } : {})}
       accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}

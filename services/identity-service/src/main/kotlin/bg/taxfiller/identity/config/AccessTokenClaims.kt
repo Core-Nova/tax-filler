@@ -7,6 +7,7 @@ import bg.taxfiller.identity.model.StaffRoles
 import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.service.FirmService
 import bg.taxfiller.identity.service.WorkspaceService
+import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TokenClaims
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -47,10 +48,22 @@ class AccessTokenClaims(
         }
     }
 
-    /** A machine token: no roles, and when no scope was asked for it carries the client's registered scopes (such as flags:read). */
+    /**
+     * A machine token: no roles, and when no scope was asked for it carries the client's registered scopes (such as flags:read).
+     * P06: `aud` is only the service its scopes are for (`Scopes.SERVICE_AUDIENCES`), never the people's audience, so a
+     * service token is refused by every other service; a scope with no target leaves an audience no service accepts.
+     */
     private fun forService(context: JwtEncodingContext) {
         context.claims.claim("roles", emptyList<String>())
-        if (context.authorizedScopes.isEmpty()) context.claims.claim("scope", context.registeredClient.scopes.sorted())
+        val scopes = context.authorizedScopes.ifEmpty { context.registeredClient.scopes }
+        if (context.authorizedScopes.isEmpty()) context.claims.claim("scope", scopes.sorted())
+        val targets = scopes.mapNotNull { Scopes.SERVICE_AUDIENCES[it] }.distinct().sorted()
+        context.claims.audience(targets.ifEmpty { listOf(NO_SERVICE) })
+    }
+
+    private companion object {
+        /** The audience of a machine token whose scopes name no service: accepted by none. */
+        const val NO_SERVICE = "taxfiller-no-service"
     }
 
     private fun forUser(context: JwtEncodingContext) {

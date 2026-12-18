@@ -196,6 +196,40 @@ export class PortalService {
     };
   }
 
+  /**
+   * The document requests of the contact's client groups (work-service, AF09, flag `firm.document_requests`): the
+   * lines to upload to with their kind and period. Answers as the service does (404 while the flag is off).
+   */
+  requests(caller: PortalCaller): Promise<UpstreamResponse> {
+    return this.call('work', caller, { method: 'GET', path: '/v1/portal/requests', headers: {} });
+  }
+
+  /**
+   * The kind and period the line asks for (AF09): the file is stored under them, so AF12 sorting has nothing to sort.
+   * Nothing when the list does not answer or does not hold the line; the upload then goes the old way (to sort).
+   */
+  private async lineOf(
+    caller: PortalCaller,
+    target: { clientId: string; requestId: string; itemId: string },
+  ): Promise<{ kind?: string; period?: string }> {
+    try {
+      const res = await this.requests(caller);
+      if (!ok(res.status) || !isObject(res.body) || !Array.isArray(res.body.items)) return {};
+      const request = (res.body.items as Row[]).find(
+        (r) => r.id === target.requestId && r.clientId === target.clientId,
+      );
+      const line = Array.isArray(request?.lines)
+        ? (request.lines as Row[]).find((l) => l.id === target.itemId)
+        : undefined;
+      const found: { kind?: string; period?: string } = {};
+      if (typeof line?.kind === 'string') found.kind = line.kind;
+      if (typeof line?.period === 'string') found.period = line.period;
+      return found;
+    } catch {
+      return {};
+    }
+  }
+
   /** Registers a portal upload for a requested item with document-service; answers where to PUT the bytes. */
   async upload(
     caller: PortalCaller,
@@ -203,11 +237,13 @@ export class PortalService {
     file: { fileName: string; contentType: string; size: number },
     headers: PassedHeaders,
   ): Promise<PortalOutcome<UploadTarget>> {
+    const line = await this.lineOf(caller, target);
     const res = await this.call('document', caller, {
       method: 'POST',
       path: '/v1/files',
       headers: { 'idempotency-key': headers.idempotencyKey ?? this.newKey() },
       body: {
+        ...line,
         clientId: target.clientId,
         year: yearOf(this.now()),
         name: file.fileName,

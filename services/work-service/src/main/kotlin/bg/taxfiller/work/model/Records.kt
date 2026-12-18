@@ -122,7 +122,7 @@ data class RecordQuery(
         const val MAX_LIMIT = 100
 
         /** `sort` field names every list accepts. */
-        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "due", "start", "date")
+        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "due", "start", "date", "risk")
     }
 }
 

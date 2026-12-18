@@ -185,8 +185,12 @@ currency there (CY06). `POST /v1/estimate` takes an optional `country` (default 
 - `GET /v1/{taxYear}/questions` (the whole pack, with `packChecksum`), `POST /v1/{taxYear}/documents/required`,
   `GET /v1/{taxYear}/documents/fields/{docType}`. There is no form-model endpoint: the form is served as `formRows` of
   `compute`; `form.yaml` is read and checked at start by the adapter (jurisdictions/bg `FormModel`).
+- Penalties (AF42): every deadline names a `penalties` entry (a pack test checks it for 2025 and 2026; `interest` is the optional
+  late-payment interest basis, ДОПК чл. 175, no rate). Only ЗДДФЛ чл. 80 and ЗДДС чл. 179 have amounts (secondary sources, `verify`); the
+  others are empty, never invented. Packs 2026.0.23 and 2025.1.4.
 - `GET /v1/{taxYear}/deadlines` (AX11, `@NoPermission` rule pack data; read by work-service's deadline generation with
-  the caller's token) -> `{ taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations,
+  the caller's token; the country route `GET /v1/{country}/{year}/deadlines` is also `@ServiceCall(scope = deadlines:read,
+  people = true)`, P06: filing-service's reminder job reads it with its own machine token, `aud` tax-engine) -> `{ taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations,
 penalties }`. `deadlines` are the rules of `deadlines.yaml` expanded by `rules/DeadlineCalendar` into one per period
   of the tax year (`2026-03`, `2026-Q1`, `2026`), each `{ ruleKey, title, serviceKeys, entityKinds, period, due,
 legalRef, penalty, verify }`; `serviceKeys` and `entityKinds` come from the `obligations` that name the rule. A rule's

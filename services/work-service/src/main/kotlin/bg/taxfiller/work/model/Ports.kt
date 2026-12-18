@@ -38,11 +38,20 @@ fun interface FeatureFlags {
         /** Deadlines made from tax-engine rule packs (`/deadlines/generate`); off until the `deadlines` section exists (AX11). */
         const val DEADLINE_GENERATION = "firm.deadline_generation"
 
+        /** Penalty risk (AF42): generated deadlines carry the rule pack's fine, `sort=risk` and the risk score work; off, none of it. */
+        const val PENALTY_RISK = "firm.penalty_risk"
+
         /** The firm templates library (AF38): task lists, checklists, messages and request lists; off, its routes answer 404. */
         const val TEMPLATES = "firm.templates"
 
         /** Absence cover (AF05): open tasks due during an absence go to the cover, and the member gets a hand-back summary. */
         const val ABSENCE_COVER = "firm.absence_cover"
+
+        /**
+         * Document requests per job (AF09): the checklist for the client, scheduled reminders, the job's "waiting on
+         * client" kept by the arrivals, and the portal's request list. Off, requests work as before (by hand).
+         */
+        const val DOCUMENT_REQUESTS = "firm.document_requests"
     }
 }
 
@@ -69,6 +78,7 @@ data class RuleDeadline(
     val serviceKeys: Set<String>,
     val period: String?,
     val due: LocalDate,
+    val penalty: RulePenalty? = null,
 )
 
 /**

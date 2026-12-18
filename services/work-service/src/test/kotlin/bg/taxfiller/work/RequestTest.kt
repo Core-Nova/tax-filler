@@ -137,4 +137,17 @@ class RequestTest : WorkTestBase() {
         create("requests", accountant(firm), requestBody(restricted)).body!!["errors"][0]["field"].asText() shouldBe "clientId"
         delete("requests/${hidden.id}", assigned, hidden.ifMatch()).status shouldBe 204
     }
+
+    @Test
+    fun `with firm document_requests off the job is left alone and the portal list is 404`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        val job = newJob(accountant, client)
+        val started = move("jobs/${job.id}", accountant, job.ifMatch(), "in_progress")
+        started.status shouldBe 200
+        create("requests", accountant, requestBody(client, mapOf("jobId" to job.id))).status shouldBe 201
+        get("jobs/${job.id}", accountant).body!!["status"]["key"].asText() shouldBe "in_progress"
+        get("portal/requests", contact(firm, client, listOf("upload"))).status shouldBe 404
+    }
 }

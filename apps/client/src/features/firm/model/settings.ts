@@ -1,8 +1,11 @@
 import type {
   AccessLogEntry,
+  NotificationFirmDefaults,
+  NotificationFirmDefaultsUpdate,
   NotificationPreferences,
   NotificationPreferencesUpdate,
   PenaltyRule,
+  RecordEnvelope,
 } from '@taxfiller/api-types';
 import { localText } from '../../../interview/logic';
 
@@ -148,4 +151,93 @@ export function penaltyRows(rules: PenaltyRule[], lang: 'bg' | 'en'): PenaltyRow
       verify: r.verify || p?.verify === true,
     };
   });
+}
+
+export interface RiskRow {
+  id: string;
+  title: string;
+  due: string;
+  /** The pack's upper bound of the fine for a late filing, as text; `undefined` when the pack gives none. */
+  max: string | undefined;
+  currency: string;
+  legalRef: string;
+  verify: boolean;
+}
+
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/**
+ * The deadlines the work service sent sorted by risk, in its order (AF42): what a late filing can cost comes from the
+ * record's own `penaltyMax` (copied from the rule pack), never from a constant here. Met deadlines are left out.
+ */
+export function riskRows(records: RecordEnvelope[]): RiskRow[] {
+  return records
+    .filter((r) => r.status.key !== 'met')
+    .map((r) => {
+      const d = r.data as Record<string, unknown>;
+      const max = textOf(d.penaltyMax);
+      return {
+        id: r.id,
+        title: textOf(d.title) || textOf(d.ruleKey),
+        due: textOf(d.due),
+        max: max === '' ? undefined : max,
+        currency: textOf(d.penaltyCurrency),
+        legalRef: textOf(d.penaltyRef),
+        verify: d.penaltyVerify !== false,
+      };
+    });
+}
+
+export interface DefaultsRow {
+  eventKey: string;
+  label: string;
+  locked: boolean;
+  /** Per channel the key allows: what members get who have not chosen, and whether the firm changed the catalogue default. */
+  cells: Record<string, { enabled: boolean; overridden: boolean } | undefined>;
+}
+
+/** The firm's defaults for the grid with the pending switches applied; a locked key has no default to change. */
+export function defaultsRows(defaults: NotificationFirmDefaults, edits: Edits): DefaultsRow[] {
+  return defaults.notifications.map((n) => ({
+    eventKey: n.eventKey,
+    label: n.label,
+    locked: n.locked,
+    cells: Object.fromEntries(
+      n.channels.map((c) => {
+        const edited = edits[editKey(n.eventKey, c.channel)];
+        const enabled = edited ?? c.enabled;
+        return [
+          c.channel,
+          {
+            enabled,
+            overridden: edited === undefined ? c.overridden : enabled !== c.catalogueDefault,
+          },
+        ];
+      }),
+    ),
+  }));
+}
+
+/**
+ * Only what differs from what is saved: a switch set to the catalogue default drops the firm's default
+ * (`reset: true`), any other is the firm's default. Nothing here touches a member's own choice.
+ */
+export function defaultsChange(
+  defaults: NotificationFirmDefaults,
+  edits: Edits,
+): NonNullable<NotificationFirmDefaultsUpdate['settings']> {
+  const out: NonNullable<NotificationFirmDefaultsUpdate['settings']> = [];
+  for (const [key, enabled] of Object.entries(edits)) {
+    const [eventKey = '', channel = ''] = key.split('|');
+    const saved = defaults.notifications
+      .find((n) => n.eventKey === eventKey)
+      ?.channels.find((c) => c.channel === channel);
+    if (!saved || saved.enabled === enabled) continue;
+    out.push(
+      enabled === saved.catalogueDefault
+        ? { eventKey, channel, reset: true }
+        : { eventKey, channel, enabled },
+    );
+  }
+  return out;
 }

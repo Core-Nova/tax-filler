@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FlatList, View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -93,7 +94,11 @@ function DocumentCard({ record }: { record: RecordEnvelope }) {
 }
 
 /** Documents: the requested items with Take photo and Choose file, then the shared and uploaded files. */
-export function DocumentsView({ items, ...upload }: UploadProps & { items: RecordEnvelope[] }) {
+export function DocumentsView({
+  items,
+  checklists,
+  ...upload
+}: UploadProps & { items: RecordEnvelope[]; checklists?: ReactNode }) {
   const copyOf = useCopy();
   return (
     <FlatList
@@ -103,12 +108,17 @@ export function DocumentsView({ items, ...upload }: UploadProps & { items: Recor
       data={items}
       keyExtractor={(record) => record.id}
       ListHeaderComponent={
-        upload.slots.length > 0 ? (
-          <View style={{ gap: space.md, paddingBottom: space.md }}>
-            <Text variant="label">{copyOf('portal.documents.requested')}</Text>
-            {upload.slots.map((slot) => (
-              <SlotCard key={slot.itemId} slot={slot} {...upload} />
-            ))}
+        upload.slots.length > 0 || checklists ? (
+          <View>
+            {checklists}
+            {upload.slots.length > 0 ? (
+              <View style={{ gap: space.md, paddingBottom: space.md }}>
+                <Text variant="label">{copyOf('portal.documents.requested')}</Text>
+                {upload.slots.map((slot) => (
+                  <SlotCard key={slot.itemId} slot={slot} {...upload} />
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : undefined
       }

@@ -692,9 +692,34 @@ const prefs: NotificationPreferences = {
     },
   ],
 };
+const defaults = {
+  notifications: [
+    {
+      eventKey: 'conversation.mention',
+      audience: 'member' as const,
+      label: 'Mentions',
+      locked: false,
+      channels: [
+        { channel: 'push' as const, enabled: true, catalogueDefault: true, overridden: false },
+        { channel: 'email' as const, enabled: false, catalogueDefault: true, overridden: true },
+      ],
+    },
+    {
+      eventKey: 'security.login',
+      audience: 'member' as const,
+      label: 'Sign-ins',
+      locked: true,
+      channels: [
+        { channel: 'email' as const, enabled: true, catalogueDefault: true, overridden: false },
+      ],
+    },
+  ],
+};
 const notifApi = (over: Partial<FirmApi> = {}) =>
   fakeApi({
     preferences: ok(prefs),
+    firmDefaults: ok(defaults),
+    controls: ok({ urgentOnly: false, mutes: [] }),
     devices: ok({
       devices: [
         {
@@ -779,7 +804,54 @@ describe('Notification settings (AF19, AF20)', () => {
     await waitFor(() => dom.getByTestId('notice-n1'));
     click('notice-read-n1');
     await waitFor(() => expect(markNoticeRead).toHaveBeenCalledWith('n1'));
-    expect(text('notif-later')).toContain('Резюме');
+  });
+
+  it('lets a manager change the firm defaults and sends a reset when a cell goes back to the catalogue', async () => {
+    const updateFirmDefaults = ok(defaults);
+    renderFirm(<NotificationsScreen />, notifApi({ updateFirmDefaults }));
+    await waitFor(() => dom.getByTestId('default-conversation.mention-push'));
+    expect(dom.queryByTestId('default-security.login-email')).toBeNull();
+    expect(
+      dom.getByTestId('default-conversation.mention-email').getAttribute('aria-label'),
+    ).toContain('променено от кантората');
+    click('default-conversation.mention-push');
+    click('default-conversation.mention-email');
+    click('defaults-save');
+    await waitFor(() =>
+      expect(updateFirmDefaults).toHaveBeenCalledWith({
+        settings: [
+          { eventKey: 'conversation.mention', channel: 'push', enabled: false },
+          { eventKey: 'conversation.mention', channel: 'email', reset: true },
+        ],
+      }),
+    );
+  });
+
+  it('tells a member who may not manage the firm that the change was refused', async () => {
+    const updateFirmDefaults = vi.fn().mockRejectedValue(new ApiError(403, 'forbidden'));
+    renderFirm(<NotificationsScreen />, notifApi({ updateFirmDefaults }));
+    await waitFor(() => dom.getByTestId('default-conversation.mention-push'));
+    click('default-conversation.mention-push');
+    click('defaults-save');
+    await waitFor(() => dom.getByTestId('defaults-notice'));
+    expect(text('defaults-notice')).toContain('управлява');
+  });
+
+  it('shows the member their mutes and "urgent only" in the firm', async () => {
+    const id = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+    const unmute = ok(undefined);
+    renderFirm(
+      <NotificationsScreen />,
+      notifApi({
+        controls: ok({ urgentOnly: true, mutes: [{ kind: 'thread', sourceId: id, until: null }] }),
+        unmute,
+      }),
+    );
+    await waitFor(() => dom.getByTestId(`notif-mute-${id}`));
+    expect(text(`notif-mute-${id}`)).toContain('Разговор');
+    expect(text('notif-urgent-only')).toContain('включено');
+    click(`notif-unmute-${id}`);
+    await waitFor(() => expect(unmute).toHaveBeenCalledWith('thread', id));
   });
 });
 

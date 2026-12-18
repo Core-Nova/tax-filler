@@ -221,9 +221,14 @@ class SecurityConfig(
     @Bean
     fun jwtDecoder(jwkSource: JWKSource<SecurityContext>): JwtDecoder {
         val decoder = OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource) as NimbusJwtDecoder
-        // AC07: an approval token (its own audience, for filing-service) is never a bearer token here
+        // AC07: an approval token (its own audience, for filing-service) is never a bearer token here; P06: nor is a
+        // machine token fetched for another service (only the people's audience and identity-service's own are accepted)
         decoder.setJwtValidator(
-            DelegatingOAuth2TokenValidator(JwtValidators.createDefault(), ApprovalAudienceRefused(props.approvalLinks.audience)),
+            DelegatingOAuth2TokenValidator(
+                JwtValidators.createDefault(),
+                ApprovalAudienceRefused(props.approvalLinks.audience),
+                AudienceRequired(setOf(props.audience, OWN_AUDIENCE)),
+            ),
         )
         return decoder
     }
@@ -337,6 +342,21 @@ class LoginAttemptListener(
         val LOCK_FOR: Duration = Duration.ofMinutes(15)
     }
 }
+
+/** Accepts only a token whose `aud` names one of [accepted] (P06: a machine token for another service is refused). */
+class AudienceRequired(
+    private val accepted: Set<String>,
+) : OAuth2TokenValidator<Jwt> {
+    override fun validate(token: Jwt): OAuth2TokenValidatorResult =
+        if (token.audience.orEmpty().any { it in accepted }) {
+            OAuth2TokenValidatorResult.success()
+        } else {
+            OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token", "This token is not for this service", null))
+        }
+}
+
+/** identity-service's own audience: the `aud` of a machine token fetched for it (scope contact-points:read, P06). */
+const val OWN_AUDIENCE = "identity-service"
 
 /** Refuses a token whose audience is [audience] (AC07: the approval token is for filing-service only). */
 class ApprovalAudienceRefused(

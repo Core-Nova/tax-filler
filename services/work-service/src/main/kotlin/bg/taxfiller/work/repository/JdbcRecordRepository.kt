@@ -1,6 +1,7 @@
 package bg.taxfiller.work.repository
 
 import bg.taxfiller.work.entity.RecordRow
+import bg.taxfiller.work.model.PenaltyRisk
 import bg.taxfiller.work.model.RecordTables
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.ResultSet
@@ -228,6 +229,7 @@ class JdbcRecordRepository(
                 "due" to "(t.data ->> 'due')",
                 "start" to "(t.data ->> 'start')",
                 "date" to "(t.data ->> 'date')",
+                "risk" to PenaltyRisk.SQL,
             )
 
         /** A job's preparer or reviewer, a task's assignee, a meeting's host, a slot's member, a letter's owner. */

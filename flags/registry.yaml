@@ -145,6 +145,17 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF39): the CRM side of the client file, read by practice-service. On for a firm: the lead pipeline
+  # (/v1/leads), related people (/v1/related-people) and the limit on pinned facts; off, those routes answer 404.
+  # Targeting key is the firm (token `ws`).
+  firm.crm:
+    description: client file CRM in practice-service and the firm client page (leads, related people, pinned facts limit)
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX07): work-service as a whole; off, every /v1 route of the service answers 404 and no job is made
   # from events. Targeting key is the firm (token `ws`).
   firm.work:
@@ -159,6 +170,29 @@ flags:
   # which comes with AX11; off, the route answers 404. Targeting key is the firm (token `ws`).
   firm.deadline_generation:
     description: Deadlines made from the tax-engine rule packs' deadlines section (needs AX11)
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Penalty risk (AF42): generated deadlines carry the rule pack's fine (amount, article, verify), a risk score is
+  # computed when they are read and the deadline list sorts by it; the firm screens show "late filing can cost up to".
+  firm.penalty_risk:
+    description: Penalty risk of deadlines from the rule pack fines, risk sort and the firm screens' fine line
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF09): document requests per job. Lines with a kind and a period, scheduled reminders to the client
+  # (3 and 7 days, then weekly), the job's "waiting on client" set when the request goes out and cleared when every
+  # required line has a file, and the portal's request list (`/v1/portal/requests`). Off: requests work by hand as
+  # before and the portal routes answer 404. Needs `firm.work`. Read by work-service (WORK_FLAGS_ENABLED); the client
+  # shows the portal checklist and the nudge control when the portal list answers. Targeting key is the firm (token `ws`).
+  firm.document_requests:
+    description: Document requests per job with a checklist for the client, scheduled reminders and the job's waiting-on-client status
     owner: firm
     type: boolean
     default: false
@@ -298,6 +332,10 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Bookkeeping bridges (AF41, phase 1): document-service reads a bank statement file (camt.053 XML or MT940 text)
+  # uploaded as a firm file of kind bank_statements into one reconciled statement model (opening + transactions = closing,
+  # else the file is refused with a reason), served by GET /v1/files/{id}/statement. Off, such a file is refused as an
+  # unsupported type and the statement route answers 404. Needs `firm.files`. Targeting key is the firm (token `ws`).
   # Documents (K09): document-service reads barcodes and QR codes of uploaded pages before OCR. Off, the step does not
   # run and no result has a barcode field. Targeting key is the document id.
   document.barcodes:

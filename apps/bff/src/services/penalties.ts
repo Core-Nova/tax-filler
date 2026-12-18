@@ -22,6 +22,8 @@ export interface PenaltyRule {
     min: string | null;
     max: string | null;
     repeatMax: string | null;
+    /** The basis of late-payment interest (ДОПК чл. 175), when the pack has one. */
+    interest?: string;
     verify: boolean;
   } | null;
 }
@@ -47,6 +49,7 @@ function penaltyOf(row: Row | undefined): PenaltyRule['penalty'] {
     min: text(row.min),
     max: text(row.max),
     repeatMax: text(row.repeatMax),
+    ...(text(row.interest) ? { interest: text(row.interest) as string } : {}),
     verify: row.verify !== false,
   };
 }

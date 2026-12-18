@@ -1874,6 +1874,7 @@ components:
                 min: { $ref: '#/components/schemas/OptionalMoney' }
                 max: { $ref: '#/components/schemas/OptionalMoney' }
                 repeatMax: { $ref: '#/components/schemas/OptionalMoney' }
+        interest: { type: [string, 'null'], description: 'The basis of late-payment interest (AF42), for example the ДОПК article; null when none' }
         verify: { type: boolean }
     Deadlines:
       type: object

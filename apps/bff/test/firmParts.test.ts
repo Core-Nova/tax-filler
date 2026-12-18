@@ -257,4 +257,23 @@ describe('invoice payments and reminders (AF23)', () => {
     expect(res.statusCode).toBe(202);
     expect(ctx.upstream.seen[0]?.service).toBe('billing');
   });
+
+  it('nudges the client of a document request now (AF09); 202 and a closed request pass through', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`work POST /v1/requests/${JOB}/remind`] = { status: 202, body: undefined };
+    const res = await inject('POST', `/api/firm/v1/requests/${JOB}/remind`);
+    expect(res.statusCode).toBe(202);
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'work',
+      call: { method: 'POST', path: `/v1/requests/${JOB}/remind` },
+    });
+    ctx.upstream.answers[`work POST /v1/requests/${JOB}/remind`] = {
+      status: 409,
+      body: { type: 'x', title: 'Not allowed', status: 409, code: 'transition_not_allowed' },
+    };
+    expect((await inject('POST', `/api/firm/v1/requests/${JOB}/remind`)).json().code).toBe(
+      'transition_not_allowed',
+    );
+    expect((await inject('POST', '/api/firm/v1/requests/not-an-id/remind')).statusCode).toBe(404);
+  });
 });

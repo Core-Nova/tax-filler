@@ -524,6 +524,13 @@ Tests: `test/handBack.test.ts`, `test/portal.test.ts` (away).
 - **Resume.** The last 200 events per firm (5 minutes) are kept in memory; `Last-Event-ID` replays the later ones, each
   checked again. Ids order by time, so a reconnect to another replica works too.
 
+Document requests per job (AF09): `POST /api/firm/v1/requests/:id/remind` (work `POST /v1/requests/{id}/remind`, the nudge;
+the requests themselves are the generic record routes), `GET /api/portal/v1/requests` (work `GET /v1/portal/requests` with the
+contact's token, `?client=` narrows to one client group the contact holds; 404 while `firm.document_requests` is off), and
+`PortalService.upload` reads that list first to put the line's `kind` and `period` in the document-service call (nothing
+added when the list does not answer or lacks the line: the file then goes to sort). Tests: `test/portal.test.ts`,
+`test/firmParts.test.ts`.
+
 ## Client portal (AX13 slice B)
 
 `/api/portal/v1` (dep `portal` in `buildApp`): `routes/portal.ts`, `routes/portalContext.ts` (gate),
@@ -560,6 +567,8 @@ Tests: `test/handBack.test.ts`, `test/portal.test.ts` (away).
 `/inbox/{id}/read` (POST): the same pass-through as the firm's `/api/firm/v1/notifications/...` (`routes/notificationRoutes.ts`,
 shared), but open to any signed-in person with no firm gate: the caller's own token goes to notification-service, which answers for
 the caller only (`account.manage` on SELF). 401 without a session; writes need the CSRF token like every cookie-session write;
-the body is checked here (`schemas/firm.ts`: `PreferencesBody`, `DeviceBody`; no digest, no mutes through the BFF yet); a refusal
+the body is checked here (`schemas/firm.ts`: `PreferencesBody` with quiet hours, the daily digest (`digest: {enabled, hour}`) and `reset: true` per switch, `DeviceBody`); a refusal
 of the service (locked key, wrong channel, `invalid_device_token`) is relayed unchanged; no answer is 502. Wired as `deps.notifications`
 (a `RecordProxy`). The token of a device is sent through and never stored or logged here. Tests: `notificationsAccount.test.ts`.
+
+**Controls and firm defaults (AF20).** `/controls` (GET), `/controls/urgent-only` (PUT), `/controls/mutes` (PUT) and `/controls/mutes/{kind}/{sourceId}` (DELETE) exist under both bases; a mute names a client group or a conversation by uuid only (`MuteBody`, strict: no name, no text). `/api/firm/v1/notifications/firm-defaults` (GET `firm.read`, PUT `firm.manage`, firm path only; notification-service checks the permission and the firm is the token's `ws`). The flags `firm.notifications` and `notifications.digest` decide in the service, not here. Tests: `notificationControls.test.ts`.

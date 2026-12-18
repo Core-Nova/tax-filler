@@ -30,6 +30,7 @@ import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.ClientReferences
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.HoldPorts
+import bg.taxfiller.work.service.JobClientWait
 import bg.taxfiller.work.service.JobDependants
 import bg.taxfiller.work.service.JobDocuments
 import bg.taxfiller.work.service.JobFactory
@@ -51,6 +52,7 @@ import bg.taxfiller.work.service.RecordStore
 import bg.taxfiller.work.service.RecordTransitionService
 import bg.taxfiller.work.service.RecordViews
 import bg.taxfiller.work.service.RequestItemService
+import bg.taxfiller.work.service.RequestJobLinks
 import bg.taxfiller.work.service.RequestRules
 import bg.taxfiller.work.service.SlotBookings
 import bg.taxfiller.work.service.SlotRules
@@ -59,6 +61,7 @@ import bg.taxfiller.work.service.TaskFactoryPorts
 import bg.taxfiller.work.service.TaskRules
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Lazy
@@ -117,14 +120,28 @@ class WorkConfig {
         clock: Clock,
     ): JobDocuments = JobDocuments(store, json, clock)
 
+    /** [transitions] is resolved on first use: the job's moves are built on the record services, which hold the rules. */
+    @Bean
+    fun jobClientWait(
+        store: RecordStore,
+        transitions: ObjectProvider<RecordTransitionService>,
+        flags: FeatureFlags,
+    ): JobClientWait = JobClientWait(store, { transitions.getObject() }, flags)
+
     @Bean
     fun requestRules(
         store: RecordStore,
         clients: ClientReferences,
         events: WorkEventRecorder,
+        links: RequestJobLinks,
+        clock: Clock,
+    ): RecordRules = RequestRules(clients, store, events, links, clock)
+
+    @Bean
+    fun requestJobLinks(
         documents: JobDocuments,
-        json: ObjectMapper,
-    ): RecordRules = RequestRules(clients, store, events, documents, json)
+        waiting: JobClientWait,
+    ): RequestJobLinks = RequestJobLinks(documents, waiting)
 
     @Bean
     fun slotBookings(

@@ -1281,6 +1281,33 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/portal/requests:
+    get:
+      tags:
+        - requests
+      operationId: listPortalRequests
+      summary: The document requests a portal contact answers (AF09)
+      description: "Flag `firm.document_requests` (off: 404). Called by the BFF for a portal contact (`ws_roles:
+        [contact]`): the requests that went out (not cancelled) of the client groups the contact holds the `upload`
+        right on, narrowed to the entities their access names (a request without entities is for the whole group),
+        newest first, at most 100, each with its lines and `progress` {received, required}. A line carries the
+        firm-file `kind` and `period` the upload is stored as. Files are uploaded line by line through document-service
+        (`requestId` and `requestItemId`); `document.received` marks the line. A firm member or a contact without the
+        right gets an empty list."
+      x-permission: portal.upload
+      responses:
+        "200":
+          description: The requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalRequestList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/meetings:
     get:
       tags:
@@ -4469,6 +4496,26 @@ components:
           type: boolean
           readOnly: true
           description: Made by `/deadlines/generate`
+        penaltyMax:
+          type: string
+          readOnly: true
+          description: "Upper bound of the fine for a late filing, from the rule pack (AF42, `firm.penalty_risk`); absent when the pack gives no amount"
+        penaltyCurrency:
+          type: string
+          readOnly: true
+          description: Currency of `penaltyMax` (the pack's)
+        penaltyRef:
+          type: string
+          readOnly: true
+          description: The article that sets the fine; verify it against the act while `penaltyVerify` is true
+        penaltyVerify:
+          type: boolean
+          readOnly: true
+          description: The fine is not yet checked against a primary source
+        riskScore:
+          type: string
+          readOnly: true
+          description: "Fine upper bound / (1 + days left, never below 0); 0 once met. Computed when read, never stored. List `sort=risk` orders by it (400 when `firm.penalty_risk` is off)."
     GenerateResult:
       type: object
       required:
@@ -4521,6 +4568,21 @@ components:
         reminders:
           type: integer
           readOnly: true
+          description: Reminders sent by hand (`/remind`)
+        sentOn:
+          type: string
+          format: date
+          readOnly: true
+          description: "AF09: the day (Europe/Sofia) the request went out; reset when it is reopened"
+        autoReminders:
+          type: integer
+          readOnly: true
+          description: "AF09: scheduled reminders sent since `sentOn` (the cadence counts only these)"
+        lastReminderOn:
+          type: string
+          format: date
+          readOnly: true
+          description: "AF09: the day the client was last reminded, by hand or scheduled; the client group is reminded once a day"
         items:
           type: array
           minItems: 1
@@ -4540,6 +4602,32 @@ components:
           type: string
           maxLength: 200
           example: Bank statements, November
+        kind:
+          type: string
+          enum:
+            - sales_invoices
+            - purchase_invoices
+            - bank_statements
+            - payroll
+            - contracts
+            - nra_letters
+            - filings
+            - other
+          description: "AF09: the firm-file kind a file for this line is stored as (document-service's kinds); a portal
+            upload for the line carries it, so AF12 sorting has nothing to sort."
+        period:
+          type: string
+          pattern: "^[0-9]{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$"
+          example: 2026-11
+          description: The month, quarter or year the line is about (AF09)
+        note:
+          type: string
+          maxLength: 500
+          description: A hint for the client (AF09)
+        required:
+          type: boolean
+          description: "AF09: a line is required unless this is `false`; the request is complete when every required line
+            has a file. A request needs at least one required line (400 `no_required_line` on `items`)."
         received:
           type: boolean
           readOnly: true
@@ -4547,6 +4635,79 @@ components:
           type: string
           format: uuid
           readOnly: true
+    PortalRequestList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalRequest"
+    PortalRequest:
+      type: object
+      required:
+        - id
+        - clientId
+        - status
+        - progress
+        - lines
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+            - sent
+            - viewed
+            - partial
+            - complete
+        due:
+          type: string
+          format: date
+        progress:
+          type: object
+          required:
+            - received
+            - required
+          properties:
+            received:
+              type: integer
+            required:
+              type: integer
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalRequestLine"
+    PortalRequestLine:
+      type: object
+      required:
+        - id
+        - title
+        - required
+        - received
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+        period:
+          type: string
+        note:
+          type: string
+        required:
+          type: boolean
+        received:
+          type: boolean
     ItemReceivedInput:
       type: object
       properties:

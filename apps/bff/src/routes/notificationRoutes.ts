@@ -1,6 +1,15 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { RecordCall } from '../clients/records.js';
-import { DeviceBody, InboxQuery, PreferencesBody, RecordIdParams } from '../schemas/firm.js';
+import {
+  DeviceBody,
+  FirmDefaultsBody,
+  InboxQuery,
+  MuteBody,
+  MuteParams,
+  PreferencesBody,
+  RecordIdParams,
+  UrgentOnlyBody,
+} from '../schemas/firm.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { upstreamOr502 } from './firmContext.js';
 import { invalid, problem } from './problem.js';
@@ -15,6 +24,68 @@ function senderOf(records: RecordProxy) {
     if (!token) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     return upstreamOr502(req, reply, () => passCall(records, 'notification', token, call));
   };
+}
+
+type Send = ReturnType<typeof senderOf>;
+
+/** Mutes and "urgent only" of the caller in the firm of their token (AF20); the firm is never a request field. */
+function registerControlRoutes(app: FastifyInstance, send: Send, base: string): void {
+  app.get(`${base}/controls`, async (req, reply) =>
+    send(req, reply, { method: 'GET', path: '/v1/notifications/controls', headers: {} }),
+  );
+
+  app.put(`${base}/controls/urgent-only`, async (req, reply) => {
+    const body = UrgentOnlyBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, {
+      method: 'PUT',
+      path: '/v1/notifications/controls/urgent-only',
+      body: body.data,
+      headers: {},
+    });
+  });
+
+  app.put(`${base}/controls/mutes`, async (req, reply) => {
+    const body = MuteBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, {
+      method: 'PUT',
+      path: '/v1/notifications/controls/mutes',
+      body: body.data,
+      headers: {},
+    });
+  });
+
+  app.delete(`${base}/controls/mutes/:kind/:sourceId`, async (req, reply) => {
+    const params = MuteParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return send(req, reply, {
+      method: 'DELETE',
+      path: `/v1/notifications/controls/mutes/${params.data.kind}/${params.data.sourceId}`,
+      headers: {},
+    });
+  });
+}
+
+/**
+ * The firm's defaults for the notification grid (AF20): read with `firm.read`, changed with `firm.manage`, both checked
+ * by notification-service against the caller's token; the firm is the token's `ws`.
+ */
+function registerFirmDefaultRoutes(app: FastifyInstance, send: Send, base: string): void {
+  app.get(`${base}/firm-defaults`, async (req, reply) =>
+    send(req, reply, { method: 'GET', path: '/v1/notifications/firm-defaults', headers: {} }),
+  );
+
+  app.put(`${base}/firm-defaults`, async (req, reply) => {
+    const body = FirmDefaultsBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, {
+      method: 'PUT',
+      path: '/v1/notifications/firm-defaults',
+      body: body.data,
+      headers: {},
+    });
+  });
 }
 
 /**
@@ -44,6 +115,9 @@ export function registerNotificationRoutes(
       headers: {},
     });
   });
+
+  registerControlRoutes(app, send, base);
+  if (base.startsWith('/api/firm/')) registerFirmDefaultRoutes(app, send, base);
 
   app.get(`${base}/devices`, async (req, reply) =>
     send(req, reply, { method: 'GET', path: '/v1/notifications/devices', headers: {} }),

@@ -122,13 +122,18 @@ class PracticeConfig {
 
     @Bean
     fun contactRules(
+        store: RecordStore,
         clients: ClientReferences,
         portal: PortalAccessWriter,
         events: PracticeEventRecorder,
-    ): RecordRules = SearchFeedRules(ContactRules(clients, portal), SEARCH_PERSON, events)
+    ): RecordRules = SearchFeedRules(ContactRules(clients, portal, store.reader), SEARCH_PERSON, events)
 
     @Bean
-    fun factRules(clients: ClientReferences): RecordRules = FactRules(clients)
+    fun factRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        flags: FeatureFlags,
+    ): RecordRules = FactRules(clients, store.reader, flags)
 
     @Bean
     fun assignmentRules(

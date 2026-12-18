@@ -400,9 +400,12 @@ class StaffSignInTest : IdentityTestBase() {
                     ),
                     props.issuer,
                     props.audience,
+                    // P06: the token names admin-service, the one service flags:read is for
+                    "admin-service",
                 )
             val principal = verifier.verify(body["access_token"].asText())
             principal.scopes shouldBe setOf("flags:read")
+            principal.audience shouldBe setOf("admin-service")
             principal.roles shouldBe emptySet()
             principal.subject shouldBe "taxfiller-bff-service"
             claimsOf(body["access_token"].asText())["azp"].asText() shouldBe "taxfiller-bff-service"

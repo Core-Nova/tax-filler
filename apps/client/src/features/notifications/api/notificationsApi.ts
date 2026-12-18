@@ -1,4 +1,5 @@
 import type {
+  AccountNotificationControls,
   AccountNotificationDevice,
   AccountNotificationDevices,
   AccountNotificationPreferences,
@@ -15,6 +16,16 @@ export interface NotificationsApi {
   updatePreferences(
     body: AccountNotificationPreferencesUpdate,
   ): Promise<AccountNotificationPreferences>;
+  /** "Urgent only" and mutes in the active firm; 404 for a person with no firm. */
+  controls(): Promise<AccountNotificationControls>;
+  setUrgentOnly(enabled: boolean): Promise<AccountNotificationControls>;
+  /** Mutes a client group or a conversation by id (ids only; `until` ISO, optional). */
+  mute(body: {
+    kind: 'client' | 'thread';
+    sourceId: string;
+    until?: string;
+  }): Promise<AccountNotificationControls>;
+  unmute(kind: 'client' | 'thread', sourceId: string): Promise<void>;
   devices(): Promise<AccountNotificationDevices>;
   /** Registers this phone's Expo push token; the answer carries the device id kept for sign-out. */
   registerDevice(body: {
@@ -43,6 +54,36 @@ export class HttpNotificationsApi implements NotificationsApi {
     return this.api.request<AccountNotificationPreferences>('PUT', `${BASE}/preferences`, body, {
       language: this.language(),
     });
+  }
+
+  controls() {
+    return this.api.request<AccountNotificationControls>('GET', `${BASE}/controls`, undefined, {
+      language: this.language(),
+    });
+  }
+
+  setUrgentOnly(enabled: boolean) {
+    return this.api.request<AccountNotificationControls>(
+      'PUT',
+      `${BASE}/controls/urgent-only`,
+      { enabled },
+      { language: this.language() },
+    );
+  }
+
+  mute(body: { kind: 'client' | 'thread'; sourceId: string; until?: string }) {
+    return this.api.request<AccountNotificationControls>('PUT', `${BASE}/controls/mutes`, body, {
+      language: this.language(),
+    });
+  }
+
+  unmute(kind: 'client' | 'thread', sourceId: string) {
+    return this.api.request<void>(
+      'DELETE',
+      `${BASE}/controls/mutes/${kind}/${encodeURIComponent(sourceId)}`,
+      undefined,
+      { language: this.language() },
+    );
   }
 
   devices() {

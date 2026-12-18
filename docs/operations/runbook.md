@@ -292,7 +292,8 @@ The general loop for a changed value (client secrets, passwords): edit the key i
 (the file only), re-run `pnpm vm vm-k8s-env-secrets.sh <env>` (or `vm-k8s-apps.sh` for local-vm) to re-apply the Secret,
 then restart what reads it: `wsl -d Ubuntu-24.04 -- kubectl -n <ns> rollout restart deployment/<name>`.
 Pairs that must change together: `NOTIFICATION_SERVICE_CLIENT_SECRET` (identity and notification-service read the same key:
-restart both), `BFF_SERVICE_CLIENT_SECRET` (BFF reads it as `FLAGS_CLIENT_SECRET`). Changing a database password in the
+restart both), `FILING_SERVICE_CLIENT_SECRET` (identity and filing-service), `BFF_SERVICE_CLIENT_SECRET` (BFF reads it as
+`FLAGS_CLIENT_SECRET`); see 5.5. Changing a database password in the
 Secret does not change the role inside PostgreSQL: rotating `SERVICE_DB_PASSWORD`, `POSTGRES_SUPERPASS`, `REDIS_PASSWORD`
 and the S3 keys end to end (store and clients) has **no documented procedure** in the repository: **unverified**.
 
@@ -428,6 +429,40 @@ Rotation is implemented and automatic (identity SKILL, "Signing keys"):
   passwords is **unverified**.
 - A secret found in git: remove it, rotate it (never only delete), and let `pnpm scan:secrets history` confirm. Real
   secrets are never allowlisted ([scanning](../security/scanning.md)).
+
+### 5.5 Service credentials (service-to-service calls, P06)
+
+Which service calls which, with what token, is [contracts/service-calls.yaml](../../contracts/service-calls.yaml)
+([contracts README](../../contracts/README.md#service-to-service-calls-p06)). A service that calls another with its own
+token holds one OAuth client in identity-service (client credentials, one scope; the token's `aud` is only the target):
+
+| Client (identity)                | Scope / target                       | Secret key in `app-credentials` (read by)                                  |
+| -------------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
+| `taxfiller-bff-service`          | `flags:read` / admin-service         | `BFF_SERVICE_CLIENT_SECRET` (identity; the BFF as `FLAGS_CLIENT_SECRET`)   |
+| `taxfiller-notification-service` | `contact-points:read` / identity     | `NOTIFICATION_SERVICE_CLIENT_SECRET` (identity, notification-service)      |
+| `taxfiller-filing-service`       | `deadlines:read` / tax-engine        | `FILING_SERVICE_CLIENT_SECRET` (identity, filing-service)                  |
+
+Rotate one (a leak, a person who knew it left, or yearly):
+
+1. New value in the git-ignored `deploy/k8s/overlays/<env>/app-secrets.env` (`openssl rand -hex 32`; never in chat, a
+   ticket or a commit). Re-apply the Secret: `pnpm vm vm-k8s-env-secrets.sh <env>` (local-vm: `pnpm vm vm-k8s-apps.sh`).
+2. Restart identity-service first, then the caller:
+   `wsl -d Ubuntu-24.04 -- kubectl -n <ns> rollout restart deployment/identity-service`, wait for the rollout, then
+   `deployment/<caller>` (bff, notification-service or filing-service). Identity keeps one secret per client, so calls
+   between the two restarts fail: the token endpoint answers 401 to the caller, which retries on its next run (the BFF
+   keeps its last flag snapshot, notification-service retries the delivery, filing-service skips that reminder sweep).
+   Tokens already issued stay valid until they expire (`taxfiller.identity.access-token-minutes`, 10): rotating the
+   secret does not cut off a stolen token; for that rotate the signing key (5.3).
+3. Check: the caller's log has no `token_http_401` / `identity_token_http_401`; `pnpm k8s:smoke` passes.
+
+Behind an https issuer identity-service and notification-service refuse to start with the public development values
+(`dev-...`). A new service-to-service call: add it to the call map, register the client in identity-service
+(`ClientsConfig`, `Scopes.SERVICE_AUDIENCES`), declare `@ServiceCall(scope = ...)` on the target's endpoint, add the
+secret key to the `app-secrets.env.example` template in `scripts/k8s-gen-overlays.mjs`, then `pnpm k8s:gen` and
+`pnpm contracts:check`.
+
+NATS has no per-service credentials yet: any pod of the app namespace may connect (the data namespace admits only it).
+Not done in P06; see the call map's header and deploy/README.md.
 
 ## 6. Read alerts
 

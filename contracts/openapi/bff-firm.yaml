@@ -38,7 +38,7 @@ info:
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
     automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites,
-    absences, assignments, facts, intake-forms, portal-access). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
+    absences, assignments, facts, intake-forms, portal-access, leads, related-people). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
 
@@ -1190,6 +1190,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/requests/{id}/remind:
+    post:
+      tags: [firm-records]
+      operationId: remindRequest
+      summary: 'Remind the client of a document request now (AF09)'
+      description: |
+        The nudge: work-service counts it in `data.reminders`, notes the day (`lastReminderOn`, so the scheduled
+        reminders skip the client today) and asks notification-service to tell the client group's portal contacts who
+        may upload. The scheduled reminders (flag `firm.document_requests`) need no call.
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`job.write`); a request that is not open is 409 `transition_not_allowed`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '202': { description: Reminder requested }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/billing-settings:
     get:
       tags: [firm-records]
@@ -1268,6 +1289,139 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/controls:
+    get:
+      tags: [firm-records]
+      operationId: getNotificationControls
+      summary: My "urgent only" switch and mutes in my active firm (AF20)
+      description: notification-service `GET /v1/notifications/controls` with the caller's own token. 404 without an active firm.
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only (`account.manage` on the caller''s own settings).'
+      responses:
+        '200':
+          description: The controls
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationControls' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/controls/urgent-only:
+    put:
+      tags: [firm-records]
+      operationId: setNotificationUrgentOnly
+      summary: Switch "urgent only" on or off for my active firm (AF20)
+      description: Non-urgent push, SMS, Viber and e-mail stay off while it is on; the in-app list is unchanged.
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only (`account.manage` on the caller''s own settings).'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: The controls after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationControls' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/controls/mutes:
+    put:
+      tags: [firm-records]
+      operationId: muteNotificationSource
+      summary: Mute a client group or a conversation in my active firm (AF20)
+      description: Ids only (client group id or conversation id), never a name or text. `until` is optional, in the future and less than a year ahead.
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only (`account.manage` on the caller''s own settings).'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationMuteRequest' }
+      responses:
+        '200':
+          description: The controls after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationControls' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/controls/mutes/{kind}/{sourceId}:
+    delete:
+      tags: [firm-records]
+      operationId: unmuteNotificationSource
+      summary: End a mute (AF20)
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only (`account.manage` on the caller''s own settings).'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [client, thread] } }
+        - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Ended }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/firm-defaults:
+    get:
+      tags: [firm-records]
+      operationId: getNotificationFirmDefaults
+      summary: The firm's defaults for the notification grid (AF20)
+      x-permission: firm.read
+      x-permission-note: 'The firm is the token''s own; notification-service checks `firm.read`.'
+      responses:
+        '200':
+          description: The firm's defaults, one row per catalogue key and channel
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationFirmDefaults' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: updateNotificationFirmDefaults
+      summary: Change the firm's defaults (AF20)
+      x-permission: firm.manage
+      x-permission-note: 'A default never changes a member''s own choice; `reset: true` drops the firm''s default. A locked key has none (400, relayed).'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationFirmDefaultsUpdate' }
+      responses:
+        '200':
+          description: The defaults after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationFirmDefaults' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1577,6 +1731,34 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/PortalEntity' } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/requests:
+    get:
+      tags: [portal]
+      operationId: portalRequests
+      summary: 'The checklist of each document request of the contact (AF09)'
+      description: |
+        work-service's `GET /v1/portal/requests`, passed on with the contact's token: the requests that went out (not
+        cancelled) of the client groups the contact may upload for, each with its lines (`title`, `kind`, `period`,
+        `note`, `required`, `received`) and `progress` {received, required}. `client` narrows to one group. A line is
+        uploaded with `.../requests/{id}/items/{itemId}/upload`; the file is stored under the line's kind and period.
+        404 while the firm has `firm.document_requests` off.
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/requests/{id}/items/{itemId}/upload:
     post:
@@ -2474,6 +2656,13 @@ components:
         locale: { type: string, enum: [bg, en] }
         timeZone: { type: string }
         quietHours: { $ref: '#/components/schemas/NotificationQuietHours' }
+        digest:
+          type: object
+          description: The daily e-mail digest (AF20); `available` is false while the flag `notifications.digest` is off
+          properties:
+            available: { type: boolean }
+            enabled: { type: boolean }
+            hour: { type: integer }
         notifications:
           type: array
           items: { $ref: '#/components/schemas/NotificationSetting' }
@@ -2482,16 +2671,89 @@ components:
       properties:
         locale: { type: string, enum: [bg, en] }
         quietHours: { $ref: '#/components/schemas/NotificationQuietHours' }
+        digest:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+            hour: { type: integer, minimum: 0, maximum: 23, description: 'Required when enabled; Europe/Sofia' }
         settings:
           type: array
           maxItems: 200
           items:
             type: object
-            required: [eventKey, channel, enabled]
+            required: [eventKey, channel]
+            description: '`enabled`, or `reset: true` to drop the own choice'
             properties:
               eventKey: { type: string }
               channel: { type: string }
               enabled: { type: boolean }
+              reset: { type: boolean }
+    NotificationMute:
+      type: object
+      required: [kind, sourceId]
+      properties:
+        kind: { type: string, enum: [client, thread] }
+        sourceId: { type: string, format: uuid }
+        until: { type: [string, 'null'], format: date-time }
+    NotificationControls:
+      type: object
+      required: [urgentOnly, mutes]
+      properties:
+        urgentOnly: { type: boolean }
+        mutes:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationMute' }
+    NotificationMuteRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, sourceId]
+      properties:
+        kind: { type: string, enum: [client, thread] }
+        sourceId: { type: string, format: uuid }
+        until: { type: string, format: date-time }
+    NotificationFirmDefaultChannel:
+      type: object
+      required: [channel, enabled, catalogueDefault, overridden]
+      properties:
+        channel: { type: string, enum: [email, push, sms, viber, in_app] }
+        enabled: { type: boolean, description: What members get who have not chosen }
+        catalogueDefault: { type: boolean }
+        overridden: { type: boolean }
+    NotificationFirmDefaultSetting:
+      type: object
+      required: [eventKey, audience, label, locked, channels]
+      properties:
+        eventKey: { type: string }
+        audience: { type: string, enum: [member, contact, account] }
+        label: { type: string }
+        locked: { type: boolean }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationFirmDefaultChannel' }
+    NotificationFirmDefaults:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationFirmDefaultSetting' }
+    NotificationFirmDefaultsUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        settings:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [eventKey, channel]
+            properties:
+              eventKey: { type: string }
+              channel: { type: string }
+              enabled: { type: boolean }
+              reset: { type: boolean }
     NotificationDeviceInput:
       type: object
       required: [token, platform]
@@ -2565,6 +2827,7 @@ components:
         min: { type: [string, 'null'], description: 'null: the rule pack does not know the amount' }
         max: { type: [string, 'null'] }
         repeatMax: { type: [string, 'null'] }
+        interest: { type: string, description: 'The basis of late-payment interest (AF42), when the rule pack has one' }
         verify: { type: boolean, description: 'true: not checked against the primary source' }
     PenaltyRule:
       type: object
@@ -2674,7 +2937,7 @@ components:
               code: { type: string }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.

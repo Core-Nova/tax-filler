@@ -28,6 +28,10 @@ spec:
           imagePullPolicy: Always
           ports:
             - { name: http, containerPort: 8080 }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 64Mi }

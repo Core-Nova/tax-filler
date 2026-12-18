@@ -64,6 +64,8 @@ data class IdentityProperties(
         val bffService: Client,
         /** Machine client of notification-service (client credentials, scope contact-points:read only). */
         val notificationService: Client,
+        /** Machine client of filing-service (client credentials, scope deadlines:read only: tax-engine's deadlines, P06). */
+        val filingService: Client = Client("taxfiller-filing-service"),
     )
 
     data class Client(

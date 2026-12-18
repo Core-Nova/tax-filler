@@ -47,7 +47,7 @@ class FlagApiTest {
     private val capture get() = publisher as CapturingPublisher
 
     private val admin get() = tokens.user("admin-1", setOf(Role.TAX_USER, Role.ADMIN))
-    private val reader get() = tokens.service("svc-bff", setOf(Scopes.FLAGS_READ))
+    private val reader get() = tokens.service("taxfiller-bff-service", setOf(Scopes.FLAGS_READ), ADMIN_AUDIENCE)
 
     @BeforeEach
     fun clean() {
@@ -82,10 +82,15 @@ class FlagApiTest {
     fun `the snapshot needs the flags read scope, a user or an admin is not enough`() {
         snapshot(tokens.user("user-1")).andExpect {
             status { isForbidden() }
-            jsonPath("$.code") { value("flags_read_scope_required") }
+            jsonPath("$.code") { value("service_token_required") }
         }
         snapshot(admin).andExpect { status { isForbidden() } }
-        snapshot(tokens.service("svc", setOf("something:else"))).andExpect { status { isForbidden() } }
+        snapshot(tokens.service("svc", setOf("something:else"), ADMIN_AUDIENCE)).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("service_scope_required") }
+        }
+        // P06: a flags token fetched for another service is not a token here at all
+        snapshot(tokens.service("svc", setOf(Scopes.FLAGS_READ), "identity-service")).andExpect { status { isUnauthorized() } }
     }
 
     @Test

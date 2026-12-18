@@ -59,9 +59,12 @@ class TestBeans {
     fun testTokens() = TestTokens()
 
     @Bean
-    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier(ADMIN_AUDIENCE)
 
     @Bean
     @Primary
     fun capturingPublisher(): FlagChangePublisher = CapturingPublisher()
 }
+
+/** admin-service's own audience: the `aud` of a machine token fetched for it (P06). */
+const val ADMIN_AUDIENCE = "admin-service"

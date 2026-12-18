@@ -27,7 +27,9 @@ class TestTokens(
 
     val jwkSet: JWKSet = JWKSet(key.toPublicJWK())
 
-    fun verifier(): TokenVerifier = TokenVerifier(ImmutableJWKSet<SecurityContext>(jwkSet), issuer, audience)
+    /** A verifier like the services'; [serviceAudience] is the service's own name, the `aud` of client tokens for it (P06). */
+    fun verifier(serviceAudience: String? = null): TokenVerifier =
+        TokenVerifier(ImmutableJWKSet<SecurityContext>(jwkSet), issuer, audience, serviceAudience)
 
     /**
      * A person's token. `amr` and `azp` are what identity-service issues: a staff member signs in to the admin
@@ -89,13 +91,26 @@ class TestTokens(
                 .build(),
         )
 
-    /** A token for a calling service (a machine subject) with the given scopes and no roles. */
+    /**
+     * A calling service's client-credentials token, shaped like identity-service's (P06): the client is `sub` and `azp`,
+     * no roles, no session, the given scopes, and `aud` the one service it was fetched for ([target]; the default is the
+     * people's audience, which no real client token carries).
+     */
     fun service(
         subject: String,
         scopes: Set<String>,
+        target: String = audience,
     ): String =
         sign(
-            baseClaims(subject, emptySet(), Instant.now().plusSeconds(300), issuer, audience)
+            JWTClaimsSet
+                .Builder()
+                .subject(subject)
+                .issuer(issuer)
+                .audience(target)
+                .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                .expirationTime(Date.from(Instant.now().plusSeconds(300)))
+                .claim("azp", subject)
+                .claim("roles", emptyList<String>())
                 .claim("scope", scopes.joinToString(" "))
                 .build(),
         )

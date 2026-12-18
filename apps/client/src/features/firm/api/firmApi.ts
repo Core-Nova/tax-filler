@@ -12,8 +12,11 @@ import type {
   FirmSearchResult,
   FirmSettings,
   HistoryPage,
+  NotificationControls,
   NotificationDevice,
   NotificationDevices,
+  NotificationFirmDefaults,
+  NotificationFirmDefaultsUpdate,
   NotificationInbox,
   NotificationPreferences,
   NotificationPreferencesUpdate,
@@ -31,6 +34,8 @@ import type { FirmHandBack } from '../model/handBack';
 
 export interface ListParams {
   q?: string;
+  /** A field name, `-` in front for descending; deadlines also sort by `risk` (AF42). */
+  sort?: string;
   cursor?: string | null;
   limit?: number;
   status?: string;
@@ -125,6 +130,13 @@ export interface FirmApi {
   remindInvoice(id: string): Promise<void>;
   preferences(): Promise<NotificationPreferences>;
   updatePreferences(body: NotificationPreferencesUpdate): Promise<NotificationPreferences>;
+  /** "Urgent only" and mutes of the signed-in member in their firm (AF20). */
+  controls(): Promise<NotificationControls>;
+  setUrgentOnly(enabled: boolean): Promise<NotificationControls>;
+  unmute(kind: 'client' | 'thread', sourceId: string): Promise<void>;
+  /** The firm's defaults for the grid; changing them needs firm.manage (403 otherwise). */
+  firmDefaults(): Promise<NotificationFirmDefaults>;
+  updateFirmDefaults(body: NotificationFirmDefaultsUpdate): Promise<NotificationFirmDefaults>;
   devices(): Promise<NotificationDevices>;
   /** Registers this phone's push token; the answer carries the device id kept for sign-out. */
   registerDevice(body: {
@@ -159,6 +171,7 @@ const seg = encodeURIComponent;
 function queryOf(params: ListParams): string {
   const query = new URLSearchParams();
   if (params.q) query.set('q', params.q);
+  if (params.sort) query.set('sort', params.sort);
   if (params.cursor) query.set('cursor', params.cursor);
   if (params.status) query.set('status', params.status);
   if (params.assignee) query.set('assignee', params.assignee);
@@ -398,6 +411,41 @@ export class HttpFirmApi implements FirmApi {
     return this.api.request<NotificationPreferences>(
       'PUT',
       `${BASE}/notifications/preferences`,
+      body,
+      { language: this.language() },
+    );
+  }
+
+  controls() {
+    return this.read<NotificationControls>('/notifications/controls');
+  }
+
+  setUrgentOnly(enabled: boolean) {
+    return this.api.request<NotificationControls>(
+      'PUT',
+      `${BASE}/notifications/controls/urgent-only`,
+      { enabled },
+      { language: this.language() },
+    );
+  }
+
+  unmute(kind: 'client' | 'thread', sourceId: string) {
+    return this.api.request<void>(
+      'DELETE',
+      `${BASE}/notifications/controls/mutes/${kind}/${seg(sourceId)}`,
+      undefined,
+      { language: this.language() },
+    );
+  }
+
+  firmDefaults() {
+    return this.read<NotificationFirmDefaults>('/notifications/firm-defaults');
+  }
+
+  updateFirmDefaults(body: NotificationFirmDefaultsUpdate) {
+    return this.api.request<NotificationFirmDefaults>(
+      'PUT',
+      `${BASE}/notifications/firm-defaults`,
       body,
       { language: this.language() },
     );

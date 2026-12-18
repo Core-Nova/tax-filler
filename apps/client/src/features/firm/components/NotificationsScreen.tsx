@@ -4,7 +4,7 @@ import { usePlatform } from '../../../platform';
 import { useFlag } from '../../flags/useFlag';
 import { type EnableResult, enablePush } from '../../push/pushRegistration';
 import { ScrollView, View } from 'react-native';
-import { Field, PrimaryButton, Text } from '../../../components/ui';
+import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
@@ -23,7 +23,9 @@ import {
   quietProblem,
   settingsChange,
 } from '../model/settings';
+import { ControlsSection } from '../../notifications/components/ControlsSection';
 import { CallNoticeLine, Caption, ChoiceRow, Section } from './FileParts';
+import { FirmDefaults } from './FirmDefaults';
 import { ChipButton, FirmFrame } from './FirmParts';
 
 const keyOf = (p: { status: number; code?: string | undefined }): CallNotice => ({
@@ -302,10 +304,18 @@ function Inbox() {
   );
 }
 
+function ControlsPanel() {
+  const { api } = useFirm();
+  return (
+    <Card>
+      <ControlsSection api={api} />
+    </Card>
+  );
+}
+
 /** Notification settings of the signed-in person: event x channel grid, quiet hours, devices and the in-app inbox (AF19, AF20). */
 export function NotificationsScreen() {
   const copyOf = useCopy();
-  const colors = useColors();
   return (
     <FirmFrame title={copyOf('firm.notif.title')}>
       <ScrollView
@@ -313,9 +323,8 @@ export function NotificationsScreen() {
         contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
       >
         <Preferences />
-        <Text variant="caption" color={colors.textSecondary} testID="notif-later">
-          {copyOf('firm.notif.laterNote')}
-        </Text>
+        <FirmDefaults />
+        <ControlsPanel />
         <Devices />
         <Inbox />
       </ScrollView>

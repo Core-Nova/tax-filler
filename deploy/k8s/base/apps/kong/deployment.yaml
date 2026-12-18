@@ -57,6 +57,10 @@ spec:
             - { name: KONG_NGINX_WORKER_PROCESSES, value: '2' } # default auto = one per VM CPU
             - name: REDIS_PASSWORD # read by the config's vault reference
               valueFrom: { secretKeyRef: { name: data-credentials, key: REDIS_PASSWORD } }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 512Mi }

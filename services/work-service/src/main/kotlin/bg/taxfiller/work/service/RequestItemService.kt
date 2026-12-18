@@ -2,9 +2,11 @@ package bg.taxfiller.work.service
 
 import bg.taxfiller.messaging.DocumentEvents
 import bg.taxfiller.messaging.DocumentReceived
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.IfMatch
+import bg.taxfiller.records.MergePatch
 import bg.taxfiller.records.RecordRef
 import bg.taxfiller.records.TransitionNotAllowedException
 import bg.taxfiller.web.NotFoundException
@@ -19,6 +21,7 @@ import bg.taxfiller.work.model.StoredRecord
 import bg.taxfiller.work.repository.ConsumedEvents
 import bg.taxfiller.work.repository.PortalDirectory
 import com.fasterxml.jackson.databind.node.ObjectNode
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -89,14 +92,21 @@ class RequestItemService(
         receive(Caller.system(event.firmId), current, event.requestItemId, event.documentId)
     }
 
+    /**
+     * Reminds the client group. By hand it counts in `reminders`; [scheduled] (the sweep, AF09) counts in
+     * `autoReminders` instead, so the cadence is not moved by someone's nudge. Both note the day in `lastReminderOn`.
+     */
     fun remind(
         caller: Caller,
         id: UUID,
+        scheduled: Boolean = false,
     ) {
         transactions.inFirm(caller.firmId) {
             val current = locked(caller, id)
             if (current.status !in RequestKind.OPEN) throw TransitionNotAllowedException(current.status, REMIND)
-            val data = current.data.deepCopy().put(RequestKind.REMINDERS, current.data.path(RequestKind.REMINDERS).asInt(0) + 1)
+            val counter = if (scheduled) RequestKind.AUTO_REMINDERS else RequestKind.REMINDERS
+            val data = current.data.deepCopy().put(counter, current.data.path(counter).asInt(0) + 1)
+            data.put(RequestKind.LAST_REMINDER_ON, LocalDate.ofInstant(clock.instant(), AbsenceCover.FIRM_ZONE).toString())
             save(caller, current, current.status, data)
             val clientId = current.clientId!!
             val recipients = portal.contacts(caller.firmId, clientId, UPLOAD)
@@ -117,7 +127,7 @@ class RequestItemService(
             item.put(RequestRules.RECEIVED, true)
             documentId?.let { item.put(RequestRules.DOCUMENT_ID, it.toString()) }
         }
-        val allIn = items.all { it.path(RequestRules.RECEIVED).asBoolean(false) }
+        val allIn = items.filter { it.path(RequestRules.REQUIRED).asBoolean(true) }.all { it.path(RequestRules.RECEIVED).asBoolean(false) }
         return save(caller, current, if (allIn) RequestKind.COMPLETE else RequestKind.PARTIAL, data)
     }
 
@@ -131,16 +141,7 @@ class RequestItemService(
         val now = clock.instant()
         val updated = current.copy(version = current.version + 1, status = status, data = data, updatedAt = now)
         store.writer.update(RequestKind.table, store.rows.toRow(updated))
-        val changed =
-            listOf(
-                if (data.path(RequestKind.REMINDERS) !=
-                    current.data.path(RequestKind.REMINDERS)
-                ) {
-                    RequestKind.REMINDERS
-                } else {
-                    RequestKind.ITEMS
-                },
-            )
+        val changed = MergePatch.changedFields(current.data, data)
         val line =
             if (status != current.status) {
                 HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = current.status, to = status)

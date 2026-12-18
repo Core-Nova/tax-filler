@@ -8,9 +8,11 @@ import bg.taxfiller.practice.dto.EntityData
 import bg.taxfiller.practice.dto.FactData
 import bg.taxfiller.practice.dto.IntakeFormData
 import bg.taxfiller.practice.dto.KepData
+import bg.taxfiller.practice.dto.LeadData
 import bg.taxfiller.practice.dto.PoaData
 import bg.taxfiller.practice.dto.PortalAccessData
 import bg.taxfiller.practice.dto.ProposalData
+import bg.taxfiller.practice.dto.RelatedPersonData
 import bg.taxfiller.practice.dto.ServiceData
 import bg.taxfiller.practice.model.AssignmentKind
 import bg.taxfiller.practice.model.ClientGroupKind
@@ -21,10 +23,12 @@ import bg.taxfiller.practice.model.FactKind
 import bg.taxfiller.practice.model.FieldProblem
 import bg.taxfiller.practice.model.IntakeFormKind
 import bg.taxfiller.practice.model.KepKind
+import bg.taxfiller.practice.model.LeadKind
 import bg.taxfiller.practice.model.PoaKind
 import bg.taxfiller.practice.model.PortalAccessKind
 import bg.taxfiller.practice.model.ProposalKind
 import bg.taxfiller.practice.model.RecordDataShape
+import bg.taxfiller.practice.model.RelatedPersonKind
 import bg.taxfiller.practice.model.ServiceKind
 import bg.taxfiller.practice.model.ValidationFailedException
 import com.fasterxml.jackson.core.JsonProcessingException
@@ -82,6 +86,8 @@ class RecordDataValidator(
                 KepKind.type to KepData::class.java,
                 IntakeFormKind.type to IntakeFormData::class.java,
                 PortalAccessKind.type to PortalAccessData::class.java,
+                LeadKind.type to LeadData::class.java,
+                RelatedPersonKind.type to RelatedPersonData::class.java,
             )
     }
 }

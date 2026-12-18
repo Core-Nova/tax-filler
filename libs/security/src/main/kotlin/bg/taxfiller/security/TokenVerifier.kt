@@ -19,12 +19,15 @@ class InvalidTokenException(
 
 /**
  * Verifies access tokens issued by identity-service and turns them into a [Principal].
- * Only RS256 is accepted, the issuer and audience must match, and expiry is enforced.
+ * Only RS256 is accepted, the issuer must match, expiry is enforced and `aud` must name [audience] (people's tokens) or
+ * [serviceAudience], this service's own name, which identity-service puts on a client-credentials token fetched for it
+ * (P06). A token fetched for another service is refused.
  */
 class TokenVerifier(
     jwkSource: JWKSource<SecurityContext>,
     private val issuer: String,
     private val audience: String,
+    private val serviceAudience: String? = null,
 ) {
     private val processor =
         DefaultJWTProcessor<SecurityContext>().apply {
@@ -32,9 +35,10 @@ class TokenVerifier(
             jwsKeySelector = JWSVerificationKeySelector(JWSAlgorithm.RS256, jwkSource)
             jwtClaimsSetVerifier =
                 DefaultJWTClaimsVerifier(
-                    audience,
+                    setOfNotNull(audience, serviceAudience?.takeIf(String::isNotBlank)),
                     JWTClaimsSet.Builder().issuer(issuer).build(),
                     setOf("sub", "exp", "iat"),
+                    null,
                 )
         }
 
@@ -55,13 +59,14 @@ class TokenVerifier(
             jwksUri: String,
             issuer: String,
             audience: String,
+            serviceAudience: String? = null,
         ): TokenVerifier {
             val source =
                 JWKSourceBuilder
                     .create<SecurityContext>(URI(jwksUri).toURL())
                     .retrying(true)
                     .build()
-            return TokenVerifier(source, issuer, audience)
+            return TokenVerifier(source, issuer, audience, serviceAudience)
         }
     }
 }

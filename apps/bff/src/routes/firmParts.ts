@@ -59,6 +59,7 @@ export function registerFirmPartRoutes(app: FastifyInstance, records: RecordProx
   registerFileAndTimeRoutes(app, records);
   registerAmlRoutes(app, records);
   registerInvoiceRoutes(app, records);
+  registerRequestRoutes(app, records);
 }
 
 function registerFileAndTimeRoutes(app: FastifyInstance, records: RecordProxy) {
@@ -175,6 +176,20 @@ function registerAmlRoutes(app: FastifyInstance, records: RecordProxy) {
       headers: { ...key, 'if-match': ifMatch },
     };
     return send(req, reply, records, 'compliance', call);
+  });
+}
+
+/** AF09: send the client a reminder now (work-service counts it and asks notification-service; the flag is the service's). */
+function registerRequestRoutes(app: FastifyInstance, records: RecordProxy) {
+  app.post('/api/firm/v1/requests/:id/remind', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const call: RecordCall = {
+      method: 'POST',
+      path: `/v1/requests/${params.data.id}/remind`,
+      headers: {},
+    };
+    return send(req, reply, records, 'work', call);
   });
 }
 

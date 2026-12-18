@@ -69,11 +69,26 @@ class ContactPointsTest : IdentityTestBase() {
             .andReturn()
             .response.contentAsString
 
-    private fun ResultActionsDsl.refused() =
+    /** P06: `@ServiceCall` refuses anything but a machine token before the service runs. */
+    private fun ResultActionsDsl.refused(code: String = "service_token_required") =
         andExpect {
             status { isForbidden() }
-            jsonPath("$.code") { value("service_scope_required") }
+            jsonPath("$.code") { value(code) }
         }
+
+    /** A machine token of [client] for [audience] with [scope], made without the token endpoint. */
+    private fun forged(
+        client: String,
+        audience: String,
+        scope: String,
+    ) = jwt().jwt {
+        it
+            .subject(client)
+            .claim("azp", client)
+            .claim("roles", emptyList<String>())
+            .claim("scope", scope)
+            .audience(listOf(audience))
+    }
 
     @Test
     fun `notification-service gets the verified address and nothing else`() {
@@ -188,8 +203,32 @@ class ContactPointsTest : IdentityTestBase() {
     @Test
     fun `the machine client of the BFF is refused and cannot ask for the scope`() {
         val (id, _) = createUser()
-        lookup(id, machineToken(props.clients.bffService)).refused()
+        // its token names admin-service only (P06), so it is not even a bearer token here
+        lookup(id, machineToken(props.clients.bffService)).andExpect { status { isUnauthorized() } }
+        mvc.get(path(id)) { with(forged("taxfiller-bff-service", "identity-service", "flags:read")) }.refused("service_scope_required")
         tokenRequest(props.clients.bffService, "contact-points:read").andExpect { status { isBadRequest() } }
+    }
+
+    private fun audience(
+        client: IdentityProperties.Client,
+        scope: String? = null,
+    ): List<String> =
+        com.nimbusds.jwt.SignedJWT
+            .parse(machineToken(client, scope))
+            .jwtClaimsSet.audience
+
+    @Test
+    fun `a machine token names only the service its scope is for`() {
+        audience(props.clients.notificationService, "contact-points:read") shouldBe listOf("identity-service")
+        audience(props.clients.notificationService) shouldBe listOf("identity-service")
+        audience(props.clients.bffService) shouldBe listOf("admin-service")
+        audience(props.clients.filingService, "deadlines:read") shouldBe listOf("tax-engine")
+        tokenRequest(props.clients.filingService, "contact-points:read").andExpect { status { isBadRequest() } }
+        // the same claims on a token for the people's audience are refused: no real machine token carries it
+        val (id, _) = createUser()
+        mvc
+            .get(path(id)) { with(forged(props.clients.notificationService.id, props.audience, "contact-points:read")) }
+            .refused("service_audience_mismatch")
     }
 
     @Test
@@ -230,12 +269,12 @@ class ContactPointsTest : IdentityTestBase() {
         root.addAppender(lines)
         try {
             body(lookup(id)) shouldContain email
-            lookup(id, machineToken(props.clients.bffService)).refused()
+            mvc.get(path(id)) { with(forged("taxfiller-bff-service", "identity-service", "flags:read")) }.refused("service_scope_required")
         } finally {
             root.detachAppender(lines)
         }
         val text = lines.list.joinToString("\n") { it.formattedMessage + (it.throwableProxy?.message ?: "") }
-        text shouldContain "contact points refused client=taxfiller-bff-service"
+        text shouldContain "service call refused client=taxfiller-bff-service code=service_scope_required"
         text shouldNotContain email
     }
 
@@ -243,7 +282,11 @@ class ContactPointsTest : IdentityTestBase() {
         issuer: String,
         secret: String,
     ) {
-        val own = props.clients.copy(notificationService = props.clients.notificationService.copy(secret = secret))
+        val own =
+            props.clients.copy(
+                notificationService = props.clients.notificationService.copy(secret = secret),
+                filingService = props.clients.filingService.copy(secret = "filing-secret-of-this-test"),
+            )
         ClientsConfig(props.copy(issuer = issuer, clients = own)).registeredClientRepository(encoder) shouldNotBe null
     }
 

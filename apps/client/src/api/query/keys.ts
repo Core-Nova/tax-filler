@@ -33,6 +33,7 @@ const portal = keyFactory('portal');
 const firmHandBack = keyFactory('firmHandBack');
 const firmBilling = keyFactory('firmBilling');
 const templateLibrary = keyFactory('templateLibrary');
+const jobRequests = keyFactory('jobRequests');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -66,8 +67,15 @@ export const queryKeys = {
     away: (client: string) => portal.of('away', client),
     /** The saved cards and mandates of the contact's client groups (AF40). */
     paymentMethods: () => portal.of('payment-methods'),
+    /** The checklist of each document request of the contact (AF09), per client group ('' for all). */
+    requests: (client: string) => portal.of('requests', client),
     /** The payments of one invoice with saved methods (AF40). */
     attempts: (invoiceId: string) => portal.of('attempts', invoiceId),
+  },
+  /** The document requests of one client group, for the jobs' cards (AF09). */
+  jobRequests: {
+    all: jobRequests.all,
+    ofClient: (clientId: string) => jobRequests.of('client', clientId),
   },
   /** The firm's templates library (AF38). */
   templateLibrary: {

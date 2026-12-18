@@ -18,6 +18,7 @@ import bg.taxfiller.work.service.CapacityService
 import bg.taxfiller.work.service.ClientReferences
 import bg.taxfiller.work.service.DeadlineGenerator
 import bg.taxfiller.work.service.DeadlineGeneratorPorts
+import bg.taxfiller.work.service.DeadlineRiskView
 import bg.taxfiller.work.service.DeadlineRules
 import bg.taxfiller.work.service.FirmPermissions
 import bg.taxfiller.work.service.FirmTransactions
@@ -135,6 +136,12 @@ class PlanningConfig {
         commands: RecordCommandService,
         ports: DeadlineGeneratorPorts,
     ): DeadlineGenerator = DeadlineGenerator(core, commands, ports)
+
+    @Bean
+    fun deadlineRiskView(
+        flags: FeatureFlags,
+        clock: Clock,
+    ): DeadlineRiskView = DeadlineRiskView(flags, clock)
 
     @Bean
     fun automationPorts(

@@ -46,6 +46,7 @@ data class PenaltyItem(
     @get:JsonSerialize(using = MoneySerializer::class) val max: BigDecimal?,
     @get:JsonSerialize(using = MoneySerializer::class) val repeatMax: BigDecimal?,
     val convertedFrom: ConvertedAmounts?,
+    val interest: String? = null,
     val verify: Boolean,
 )
 

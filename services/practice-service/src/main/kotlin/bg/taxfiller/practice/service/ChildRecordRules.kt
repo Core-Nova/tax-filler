@@ -3,10 +3,12 @@ package bg.taxfiller.practice.service
 import bg.taxfiller.practice.model.ContactKind
 import bg.taxfiller.practice.model.EntityKind
 import bg.taxfiller.practice.model.FactKind
+import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.PracticePermissions
 import bg.taxfiller.practice.model.RecordChange
 import bg.taxfiller.practice.model.RecordTables
 import bg.taxfiller.practice.model.StoredRecord
+import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.RecordReader
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -47,6 +49,7 @@ class EntityRules(
 class ContactRules(
     private val clients: ClientReferences,
     private val portal: PortalAccessWriter,
+    private val reader: RecordReader,
 ) : NoRules(ContactKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
@@ -60,6 +63,15 @@ class ContactRules(
 
     override fun saved(change: RecordChange) = portal.contactChanged(change)
 
+    /** A contact other records link to (AF39 related people) is deactivated, not deleted. */
+    override fun deleteBlocker(record: StoredRecord): String? {
+        val id = record.id.toString()
+        val linked =
+            reader.withField(RecordTables.RELATED_PERSON, record.firmId, "contactId", id).isNotEmpty() ||
+                reader.withField(RecordTables.RELATED_PERSON, record.firmId, "relatedContactId", id).isNotEmpty()
+        return if (linked) "has_related" else null
+    }
+
     private companion object {
         const val ROLES = "roles"
         const val ENTITY_ID = "entityId"
@@ -69,16 +81,31 @@ class ContactRules(
 /** Pinned facts: of a client group the caller may write, optionally of one of its entities; `pinnedBy` is the pinner. */
 class FactRules(
     private val clients: ClientReferences,
+    private val reader: RecordReader,
+    private val flags: FeatureFlags,
 ) : NoRules(FactKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
         clients.requireSameClient(draft.before, clientId)
         val client = clients.requireClient(draft.caller, clientId, PracticePermissions.CLIENT_WRITE)
         clients.requireEntity(draft.caller, client.id, uuidIn(draft.data, ENTITY_ID), ENTITY_ID)
+        requireRoom(draft, client)
         val data = draft.data.deepCopy()
         val pinnedBy = draft.before?.data?.path(PINNED_BY) ?: pinner(draft)
         if (pinnedBy != null && !pinnedBy.isMissingNode) data.set<ObjectNode>(PINNED_BY, pinnedBy) else data.remove(PINNED_BY)
         return data
+    }
+
+    /** AF39 (flag `firm.crm`): at most [MAX_PINNED] facts are pinned on a client group (400 `limit_reached` on `text`). */
+    private fun requireRoom(
+        draft: Draft,
+        client: StoredRecord,
+    ) {
+        val caller = draft.caller
+        if (draft.before != null || !flags.enabled(FeatureFlags.CRM, caller.firmId.toString(), caller.principal.wsRoles)) return
+        if (reader.byClients(RecordTables.FACT, caller.firmId, listOf(client.id)).size >= MAX_PINNED) {
+            throw ValidationFailedException("text", "limit_reached")
+        }
     }
 
     /** The caller's account id when it is a UUID (it always is for identity-service tokens). */
@@ -87,8 +114,10 @@ class FactRules(
             .getOrNull()
             ?.let { draft.data.textNode(it.toString()) }
 
-    private companion object {
-        const val ENTITY_ID = "entityId"
-        const val PINNED_BY = "pinnedBy"
+    companion object {
+        /** How many facts one client group keeps pinned (the page shows them at the top, so few). */
+        const val MAX_PINNED = 10
+        private const val ENTITY_ID = "entityId"
+        private const val PINNED_BY = "pinnedBy"
     }
 }

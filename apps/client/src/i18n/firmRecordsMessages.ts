@@ -263,6 +263,13 @@ export const firmRecordsMessages = {
     'firm.pen.notSet': 'не е зададена',
     'firm.pen.noFine': 'Без глоба в правилата.',
     'firm.pen.verify': 'Не е проверено в първоизточника. [verify]',
+    'firm.pen.risk': 'Срокове с най-голям риск',
+    'firm.pen.riskNote':
+      'Предстоящи срокове, подредени по риск: най-високата глоба на правилата, по-близък срок и неспазен срок първи. Не е правен съвет.',
+    'firm.pen.riskMax': 'Закъснение може да струва до {amount}',
+    'firm.pen.riskMaxVerify': 'Закъснение може да струва до {amount} [verify]',
+    'firm.pen.riskUnknown': 'Правилата не знаят размера на глобата.',
+    'firm.pen.riskBasis': 'Основание: {ref}',
 
     'firm.notif.title': 'Известия',
     'firm.notif.prefs': 'Какво и къде получавам',
@@ -286,6 +293,15 @@ export const firmRecordsMessages = {
     'firm.notif.refused': 'Промяната не е приета. Някой от изборите не може да се променя.',
     'firm.notif.laterNote':
       'Резюме, заглушаване, само спешни и общи настройки на кантората още не са в услугата.',
+    'firm.notif.defaults': 'Настройки по подразбиране на кантората',
+    'firm.notif.defaultsNote':
+      'Какво получават колегите, които не са избрали сами. Собственият избор на колега винаги е по-силен.',
+    'firm.notif.defaultsLegend': '* кантората е променила стойността по подразбиране.',
+    'firm.notif.defaultChanged': 'променено от кантората',
+    'firm.notif.defaultsSave': 'Запиши настройките на кантората',
+    'firm.notif.defaultsForbidden':
+      'Само който управлява кантората може да променя тези настройки.',
+    'firm.notif.controls': 'Само спешни и заглушени',
     'firm.notif.devices': 'Телефони',
     'firm.notif.devicesNote': 'Устройствата, на които получаваш известия.',
     'firm.notif.noDevices': 'Няма записани телефони.',
@@ -579,6 +595,13 @@ export const firmRecordsMessages = {
     'firm.pen.notSet': 'not set',
     'firm.pen.noFine': 'No fine in the rules.',
     'firm.pen.verify': 'Not checked against the primary source. [verify]',
+    'firm.pen.risk': 'Deadlines at the highest risk',
+    'firm.pen.riskNote':
+      "Upcoming deadlines ordered by risk: the rule pack's highest fine, a nearer or missed deadline first. Not legal advice.",
+    'firm.pen.riskMax': 'Late filing can cost up to {amount}',
+    'firm.pen.riskMaxVerify': 'Late filing can cost up to {amount} [verify]',
+    'firm.pen.riskUnknown': 'The rules do not know the amount of the fine.',
+    'firm.pen.riskBasis': 'Legal basis: {ref}',
 
     'firm.notif.title': 'Notifications',
     'firm.notif.prefs': 'What I get and where',
@@ -602,6 +625,14 @@ export const firmRecordsMessages = {
     'firm.notif.refused': 'The change was not accepted. One of the choices cannot be changed.',
     'firm.notif.laterNote':
       "Digest, mute, urgent only and the firm's defaults are not in the service yet.",
+    'firm.notif.defaults': 'Firm defaults',
+    'firm.notif.defaultsNote':
+      "What colleagues get who have not chosen for themselves. A colleague's own choice always wins.",
+    'firm.notif.defaultsLegend': '* the firm changed the default.',
+    'firm.notif.defaultChanged': 'changed by the firm',
+    'firm.notif.defaultsSave': 'Save the firm defaults',
+    'firm.notif.defaultsForbidden': 'Only those who manage the firm can change these settings.',
+    'firm.notif.controls': 'Urgent only and muted',
     'firm.notif.devices': 'Phones',
     'firm.notif.devicesNote': 'The devices that get your notifications.',
     'firm.notif.noDevices': 'No phones registered.',

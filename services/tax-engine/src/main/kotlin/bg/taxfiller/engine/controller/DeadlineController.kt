@@ -5,13 +5,16 @@ import bg.taxfiller.engine.dto.DeadlinesResponse
 import bg.taxfiller.engine.model.EngineAccess
 import bg.taxfiller.engine.service.DeadlineService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.authz.NoPermission
+import bg.taxfiller.security.authz.ServiceCall
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * The deadlines, obligations and penalties of a year's rule pack (AX11), read by work-service with the caller's token.
+ * The deadlines, obligations and penalties of a year's rule pack (AX11), read by work-service and filing-service with the
+ * caller's token, and by filing-service's reminder job with its own machine token (scope `deadlines:read`, P06).
  * Rule pack data only: no case, no user data, so no permission (PV06).
  */
 @RestController
@@ -21,6 +24,7 @@ class DeadlineController(
 ) {
     @GetMapping("/{country}/{year}/deadlines")
     @NoPermission(EngineAccess.RULE_PACK)
+    @ServiceCall(scope = Scopes.DEADLINES_READ, people = true)
     fun deadlines(
         @PathVariable country: String,
         @PathVariable year: Int,

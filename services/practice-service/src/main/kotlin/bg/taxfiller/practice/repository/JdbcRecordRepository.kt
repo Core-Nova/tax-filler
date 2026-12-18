@@ -206,7 +206,7 @@ class JdbcRecordRepository(
          * `data` fields [withField] may match: a service's key, an engagement's service and proposal, a KEP's holder, a
          * portal access's contact.
          */
-        val FIELDS = setOf("key", "serviceKey", "proposalId", "holderId", "contactId")
+        val FIELDS = setOf("key", "serviceKey", "proposalId", "holderId", "contactId", "relatedContactId")
 
         /** `sort` keys the lists accept and their columns (`expiresOn`: ISO dates sort as text). */
         val SORTS =

@@ -51,5 +51,8 @@ fun interface FeatureFlags {
 
         /** On for a firm, a prospect becomes a client only once compliance-service approved an AML file of it. */
         const val AML_REQUIRED = "firm.aml_required"
+
+        /** On for a firm, the CRM side of the client file: the lead pipeline, related people and the limit on pinned facts (AF39). */
+        const val CRM = "firm.crm"
     }
 }

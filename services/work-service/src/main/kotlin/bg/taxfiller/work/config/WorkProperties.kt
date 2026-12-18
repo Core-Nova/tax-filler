@@ -24,6 +24,7 @@ data class WorkProperties(
     val currencySince: Map<Int, String> = emptyMap(),
     val capacity: Capacity = Capacity(),
     val automations: Automations = Automations(),
+    val requestReminders: RequestReminders = RequestReminders(),
 ) {
     data class Capacity(
         /** Working hours a member has on each working day (Monday to Friday), before absences. */
@@ -35,6 +36,14 @@ data class WorkProperties(
         val sweepEnabled: Boolean = true,
         val intervalMs: Long = 60000,
         val batchSize: Int = 100,
+    )
+
+    /** Scheduled reminders of open document requests (AF09): the days after sending, then the repeat, at most [max]. */
+    data class RequestReminders(
+        val days: List<Int> = listOf(3, 7),
+        val repeatDays: Int = 7,
+        val max: Int = 12,
+        val intervalMs: Long = 900000,
     )
 
     data class Outbox(

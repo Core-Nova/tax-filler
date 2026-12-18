@@ -560,6 +560,18 @@ channels:
       A firm file arrived without a kind and the template rules could not place it (AF12, flag `firm.document_sorting`): it waits in the sort queue for a person. `reason` is a code (`below_threshold`, `ambiguous`, `direction_unknown`, `no_text`, `unreadable`); `docType` is the rules' best guess, if any. Ids and codes only. Published by document-service straight to the bus; a failed publish is logged and never fails the upload. No consumer yet. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentToSort' }
+  documentStatementImported:
+    address: document.statement_imported
+    description: |
+      A bank statement file (camt.053 or MT940) uploaded to a firm's bank statements folder was read into a reconciled statement (AF41, flag `firm.bank_import`; opening balance plus the transactions equals the closing balance). Ids, the format name and counts only: never an account number, a name, an amount or a reference. Published by document-service straight to the bus (no outbox there: a failed publish is logged and never fails the upload). Nats-Msg-Id = eventId, derived from the file id. No consumer yet. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentStatementImported' }
+  documentStatementRefused:
+    address: document.statement_refused
+    description: |
+      A bank statement file was refused (AF41, flag `firm.bank_import`): it is not a camt.053 or MT940 file, it holds a document type declaration or entity (billion laughs, XXE), a value is invalid, or the balances do not add up. `reason` is one of the `statement_*` codes; the file is `rejected` and its bytes are deleted. Ids and the code only. Published by document-service straight to the bus; a failed publish is logged and never fails the upload. No consumer yet. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentStatementRefused' }
   notifyRequested:
     address: notify.requested
     description: |
@@ -1587,6 +1599,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/documentToSort' }
     title: document-service publishes document.to_sort (AF12, stream DOCUMENT; on arrival when the rules cannot place the file; Nats-Msg-Id = eventId)
+  document-service_publishDocumentStatementImported:
+    action: send
+    channel: { $ref: '#/channels/documentStatementImported' }
+    title: document-service publishes document.statement_imported (AF41, stream DOCUMENT; when a camt.053 or MT940 file reconciles; Nats-Msg-Id = eventId, derived from the file id)
+  document-service_publishDocumentStatementRefused:
+    action: send
+    channel: { $ref: '#/channels/documentStatementRefused' }
+    title: document-service publishes document.statement_refused (AF41, stream DOCUMENT; when a statement file is refused, with the reason code)
   work-service_receiveDocumentReceived:
     action: receive
     channel: { $ref: '#/channels/documentReceived' }
@@ -1975,6 +1995,16 @@ components:
       name: document.to_sort
       summary: "A firm file arrived without a kind and the template rules could not place it: it waits in the sort queue for a person (AF12). Ids and codes only."
       payload: { $ref: '#/components/schemas/DocumentToSort' }
+    DocumentStatementImported:
+      x-schema-version: 1
+      name: document.statement_imported
+      summary: "A bank statement file was read into a reconciled statement (AF41, flag `firm.bank_import`). Ids, format and counts only."
+      payload: { $ref: '#/components/schemas/DocumentStatementImported' }
+    DocumentStatementRefused:
+      x-schema-version: 1
+      name: document.statement_refused
+      summary: "A bank statement file was refused with a reason code (AF41). Ids and the code only."
+      payload: { $ref: '#/components/schemas/DocumentStatementRefused' }
     NotifyRequested:
       x-schema-version: 1
       name: notify.requested
@@ -3008,6 +3038,36 @@ components:
         clientId: { type: string, format: uuid }
         reason: { type: string, enum: [below_threshold, ambiguous, direction_unknown, no_text, unreadable] }
         docType: { type: [string, 'null'], description: The rules' best guess of the document type, if any }
+    DocumentStatementImported:
+      type: object
+      description: "A bank statement file was read into a reconciled statement (AF41, flag `firm.bank_import`). Ids, the format name and counts only."
+      required: [eventId, occurredAt, firmId, documentId, clientId, format, statementCount, transactionCount]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'Token `act.sub`, else `sub`, of whoever uploaded the file' }
+        documentId: { type: string, format: uuid, description: The firm file }
+        clientId: { type: string, format: uuid }
+        format: { type: string, enum: [camt.053, mt940] }
+        statementCount: { type: integer, minimum: 1 }
+        transactionCount: { type: integer, minimum: 0 }
+    DocumentStatementRefused:
+      type: object
+      description: "A bank statement file was refused (AF41): the file is rejected and its bytes deleted. Ids and the reason code only."
+      required: [eventId, occurredAt, firmId, documentId, clientId, reason]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'Token `act.sub`, else `sub`, of whoever uploaded the file' }
+        documentId: { type: string, format: uuid, description: The firm file }
+        clientId: { type: string, format: uuid }
+        reason:
+          type: string
+          enum: [statement_too_large, statement_encoding, statement_unsupported_format, statement_malformed, statement_forbidden_xml, statement_invalid_iban, statement_invalid_amount, statement_invalid_date, statement_balance_missing, statement_currency_mismatch, statement_balance_mismatch, statement_too_many_entries]
     NotifyRequested:
       type: object
       description: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."

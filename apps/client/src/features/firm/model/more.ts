@@ -15,6 +15,7 @@ const RECORD_SCREENS: [string, string | null][] = [
   ['documents', 'client.read'],
   ['aml', 'aml.read'],
   ['intake', 'client.read'],
+  ['leads', 'client.read'],
   ['billing', 'invoice.read'],
   ['time', null],
   ['nra', 'job.read'],

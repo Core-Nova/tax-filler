@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: taxfiller
 resources:
   - networkpolicy.yaml
+  - service-calls.yaml # generated from contracts/service-calls.yaml (P06)

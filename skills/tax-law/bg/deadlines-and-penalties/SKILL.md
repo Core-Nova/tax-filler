@@ -63,6 +63,9 @@ first group is stated in these skills, the second is only the article we believe
 | `financial_statements_publication` | year, 30 September of Y+1 (pack 2026.0.22, 2025.1.3; was wrongly 30 June) | Закон за счетоводството чл. 38, ал. 1 | not in the skills |
 | `no_activity_declaration` | year, 30 June of Y+1 | Закон за счетоводството чл. 38, ал. 9, т. 2 | not in the skills |
 
+Penalty risk (AF42): ЗДДС чл. 179, ал. 1 is 500 to 10 000 лв (€255.65 to €5 112.92, `verify`, from a 2015 text on trudipravo.bg, not the act in
+force); the work service ranks upcoming deadlines by this upper bound, closeness and status. Interest on late tax payment (ДОПК чл. 175) is named in the pack, its rate is not.
+
 Fines: only the late annual return (ЗДДФЛ чл. 80, the BGN amounts above converted at 1.95583 to €255.65 and €511.29
 on repeat `[verify EUR]`) has amounts. The VAT (ЗДДС чл. 179), insurance declarations (КСО чл. 355), corporate return
 (ЗКПО чл. 261) and publication (Закон за счетоводството чл. 74) fines are listed with their article and no amount.

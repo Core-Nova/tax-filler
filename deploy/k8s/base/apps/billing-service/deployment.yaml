@@ -7,6 +7,9 @@ metadata:
 data:
   SERVER_PORT: '8096'
   MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  # Y15: finish requests in flight on SIGTERM instead of cutting them (Spring default is immediate)
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
   BILLING_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/billing
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
@@ -53,6 +56,10 @@ spec:
             - name: BILLING_PAYMENT_WEBHOOK_SECRET
               valueFrom:
                 { secretKeyRef: { name: billing-payments, key: WEBHOOK_SECRET, optional: true } }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

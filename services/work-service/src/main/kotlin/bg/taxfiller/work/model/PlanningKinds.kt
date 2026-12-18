@@ -23,7 +23,7 @@ object DeadlineKind : RecordKind {
     override val table = RecordTables.DEADLINE
     override val initialStatus = UPCOMING
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(GENERATED)
+    override val readOnlyFields = setOf(GENERATED, PenaltyRisk.MAX, PenaltyRisk.CURRENCY, PenaltyRisk.REF, PenaltyRisk.VERIFY)
 
     override val machine =
         StateMachine<TransitionContext>(

@@ -30,7 +30,7 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 - Flags never decide authorization or which tax rule applies.
 - No personal data in flag rules or logs: allow lists hold opaque subject ids, log lines hold
   flag key, environment, actor id and the size of the allow list, never its content.
-- Every endpoint checks for itself: the snapshot needs the scope `flags:read` (`FlagRequestGate`; no catalogue
+- Every endpoint checks for itself: the snapshot needs a machine token for admin-service with the scope `flags:read` (`@ServiceCall`, P06, then `FlagRequestGate`; no catalogue
   service set covers it yet), `/admin/flags/**` declares `@Requires("admin.flags.write")` (PV06: only ADMIN holds it, with
   a second factor, through the admin client (`azp` `taxfiller-admin`, PV12), never a delegated token; 403
   `staff_role_required` / `second_factor_required` / `staff_client_required`).

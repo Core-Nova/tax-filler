@@ -17,6 +17,9 @@ import java.util.UUID
 // in every response. Fields are nullable so a missing one is a 400 `validation_failed` naming it, not a parse error.
 // Member ids are account ids (token `sub`, identity `MemberData.userId`), the id the access checks use.
 
+/** Where a client or lead came from (a fixed list; the detail goes in `referralNote`). */
+const val REFERRAL_SOURCES = "client|partner|accountant|web|event|advertising|other"
+
 /** `ClientGroupData`. `leadId` and `restricted` mirror the assignment; `handoverDate` is set by offboarding. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ClientGroupData(
@@ -25,6 +28,8 @@ data class ClientGroupData(
     @field:Min(1900) @field:Max(2100) val since: Int? = null,
     val leadId: UUID? = null,
     @field:Size(max = 300) val riskNote: String? = null,
+    @field:Pattern(regexp = REFERRAL_SOURCES) val referralSource: String? = null,
+    @field:Size(max = 200) val referralNote: String? = null,
     val handoverDate: LocalDate? = null,
     val restricted: Boolean? = null,
 )
@@ -44,7 +49,9 @@ data class EntityData(
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ContactRole(
     val entityId: UUID? = null,
-    @field:NotNull @field:Pattern(regexp = "owner|director|accountant_contact|billing|approver|other") val role: String? = null,
+    @field:NotNull @field:Pattern(
+        regexp = "owner|director|manager|accountant_contact|payroll|billing|approver|other",
+    ) val role: String? = null,
 )
 
 /** `ContactData`: a person the firm talks to. */
@@ -184,4 +191,35 @@ data class PortalAccessData(
     @field:NotNull @field:Size(max = 4) val rights: List<String>? = null,
     val invitedAt: Instant? = null,
     val invitationId: UUID? = null,
+)
+
+/** `LeadData`: a prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class LeadData(
+    @field:NotBlank @field:Size(max = 120) val name: String? = null,
+    @field:NotNull @field:Pattern(regexp = "person|company|family") val kind: String? = null,
+    @field:Size(max = 120) val contactName: String? = null,
+    @field:Email @field:Size(max = 254) val email: String? = null,
+    @field:Size(max = 30) val phone: String? = null,
+    @field:Pattern(regexp = REFERRAL_SOURCES) val referralSource: String? = null,
+    @field:Size(max = 200) val referralNote: String? = null,
+    val ownerId: UUID? = null,
+    val nextStepOn: LocalDate? = null,
+    @field:Size(max = 200) val nextStep: String? = null,
+    @field:Pattern(regexp = "price|competitor|no_response|not_a_fit|other") val lostReason: String? = null,
+    val clientId: UUID? = null,
+)
+
+/**
+ * `RelatedPersonData`: a link from a client group (or one of its contacts) to another client group or to a contact of
+ * another group, with a relation. Exactly one of [relatedClientId] and [relatedContactId].
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class RelatedPersonData(
+    @field:NotNull val clientId: UUID? = null,
+    val contactId: UUID? = null,
+    val relatedClientId: UUID? = null,
+    val relatedContactId: UUID? = null,
+    @field:NotNull @field:Pattern(regexp = "spouse|parent|child|sibling|partner|shareholder|guardian|other") val relation: String? = null,
+    @field:Size(max = 60) val label: String? = null,
 )

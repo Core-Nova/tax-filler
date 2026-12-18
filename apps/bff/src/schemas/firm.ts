@@ -238,25 +238,52 @@ const QuietHours = z
   })
   .strict();
 
-/** The member's own notification settings: language, quiet hours and the event x channel switches. */
+/** One switch of the grid: `enabled`, or `reset: true` (back to the firm's or the catalogue's default); never both missing. */
+const SettingChange = z
+  .object({
+    eventKey: z.string().min(1).max(80),
+    channel: z.string().min(1).max(20),
+    enabled: z.boolean().optional(),
+    reset: z.boolean().optional(),
+  })
+  .strict()
+  .refine((s) => s.enabled !== undefined || s.reset === true);
+
+const DigestChange = z
+  .object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23).optional() })
+  .strict()
+  .refine((d) => !d.enabled || d.hour !== undefined);
+
+/** The member's own notification settings: language, quiet hours, daily digest and the event x channel switches. */
 export const PreferencesBody = z
   .object({
     locale: z.enum(['bg', 'en']).optional(),
     quietHours: QuietHours.optional(),
-    settings: z
-      .array(
-        z
-          .object({
-            eventKey: z.string().min(1).max(80),
-            channel: z.string().min(1).max(20),
-            enabled: z.boolean(),
-          })
-          .strict(),
-      )
-      .max(200)
-      .optional(),
+    digest: DigestChange.optional(),
+    settings: z.array(SettingChange).max(200).optional(),
   })
   .strict();
+
+/** The firm's defaults for the grid (AF20): the same switches, `reset` drops the firm's default. */
+export const FirmDefaultsBody = z
+  .object({ settings: z.array(SettingChange).max(200).optional() })
+  .strict();
+
+export const UrgentOnlyBody = z.object({ enabled: z.boolean() }).strict();
+
+/** Mute a client group or a conversation by id (AF20); no name or text is ever sent. */
+export const MuteBody = z
+  .object({
+    kind: z.enum(['client', 'thread']),
+    sourceId: z.string().uuid(),
+    until: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict();
+
+export const MuteParams = z.object({
+  kind: z.enum(['client', 'thread']),
+  sourceId: z.string().uuid(),
+});
 
 export const DeviceBody = z
   .object({ token: z.string().min(1).max(300), platform: z.enum(['ios', 'android', 'web']) })

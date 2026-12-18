@@ -44,7 +44,7 @@ src/main/kotlin/bg/taxfiller/admin/
 
 | Call                                              | Who                                     | What                                                                                                                                 |
 | ------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /v1/flags/snapshot?environment=`                | a service token with scope `flags:read` | definitions, overrides and `revision` of every registry flag                                                                         |
+| `GET /v1/flags/snapshot?environment=`                | a service token for admin-service (`aud`) with scope `flags:read` (`@ServiceCall`, P06) | definitions, overrides and `revision` of every registry flag                                                                         |
 | `GET /v1/admin/flags?environment=`                   | role ADMIN                              | the same plus the value an anonymous caller gets now and who changed it last                                                         |
 | `PUT /v1/admin/flags/{key}?environment=`             | role ADMIN                              | replaces the rule (`everyone`, `percentage`, `allowList`, `roles`, `variant`); unknown key is 404, a rule that makes no sense is 400 |
 | `GET /v1/admin/flags/{key}/history?environment=`     | role ADMIN                              | newest first: who (`act`, else `sub`), when, old rule, new rule                                                                      |

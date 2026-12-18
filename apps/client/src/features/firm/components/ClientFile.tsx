@@ -31,10 +31,12 @@ import {
   withRole,
   withoutRole,
 } from '../model/clientFile';
+import { MAX_PINNED } from '../model/crm';
 import { can } from '../model/more';
 import { titleOf } from '../model/rows';
 import { envelopesOf } from '../model/screens';
 import { CallNoticeLine, Caption, ChoiceRow, MultiChoiceRow, Section } from './FileParts';
+import { ReferralCard, RelatedPeopleCard } from './CrmCards';
 import { PortalAccessCard } from './PortalAccessCard';
 import { ChipButton } from './FirmParts';
 
@@ -49,6 +51,10 @@ const keep = (p: { status: number }): CallNotice => ({
           : 'firm.guard.failed',
   reload: p.status === 409,
 });
+
+/** A refused pin: a 400 is the limit of pinned facts (AF39), the text being valid on the client already. */
+const keepFact = (p: { status: number }): CallNotice =>
+  p.status === 400 ? { key: 'firm.file.factLimit', reload: false } : keep(p);
 
 /** A refused assignment: a 400 is a person no longer in the firm or the backup as lead (AF04). */
 const keepAssignment = (p: { status: number }): CallNotice =>
@@ -183,7 +189,7 @@ function FactsCard({
 }) {
   const copyOf = useCopy();
   const colors = useColors();
-  const calls = useCalls(onReload, keep);
+  const calls = useCalls(onReload, keepFact);
   const writes = useRecordWrites('facts', calls);
   const [text, setText] = useState('');
   const facts = filterByEntity(envelopesOf(screen, 'facts'), entityId);
@@ -193,6 +199,12 @@ function FactsCard({
       title={copyOf('firm.file.facts')}
       note={copyOf('firm.file.factsNote')}
     >
+      <Text variant="caption" color={colors.textSecondary} testID="fact-count">
+        {copyOf('firm.file.factCount', {
+          n: String(envelopesOf(screen, 'facts').length),
+          max: String(MAX_PINNED),
+        })}
+      </Text>
       {facts.map((fact) => (
         <View key={fact.id} testID={`fact-${fact.id}`} style={{ gap: space.xs }}>
           <Text>{String((fact.data as { text?: string }).text ?? '')}</Text>
@@ -402,6 +414,8 @@ export function ClientFile({
       <FactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
       <ContactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
       <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
+      <ReferralCard clientId={clientId} />
+      <RelatedPeopleCard clientId={clientId} />
     </View>
   );
 }

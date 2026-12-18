@@ -75,6 +75,22 @@ class PracticeFlagGate(
     }
 }
 
+/** `firm.crm` off: the lead pipeline and related people (AF39) answer 404, as if the service had no such endpoint. */
+class CrmFlagGate(
+    private val flags: FeatureFlags,
+) : HandlerInterceptor {
+    override fun preHandle(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        handler: Any,
+    ): Boolean {
+        val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
+        val firm = principal?.let { FirmClaims.firmClaim(it) }
+        if (!flags.enabled(FeatureFlags.CRM, firm, principal?.wsRoles.orEmpty())) throw NotFoundException()
+        return true
+    }
+}
+
 /**
  * The provider callback has no token, so the gate cannot know the firm: `ProposalSigningService` asks the flag itself
  * once it has found the proposal's firm.
@@ -106,6 +122,17 @@ class FlagConfig {
                     .addPathPatterns("/v1/**")
                     .excludePathPatterns(SIGN_CALLBACK)
                     .order(Ordered.HIGHEST_PRECEDENCE)
+            }
+        }
+
+    @Bean
+    fun crmFlagGate(flags: FeatureFlags): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry
+                    .addInterceptor(CrmFlagGate(flags))
+                    .addPathPatterns("/v1/leads/**", "/v1/leads", "/v1/related-people/**", "/v1/related-people")
+                    .order(Ordered.HIGHEST_PRECEDENCE + 1)
             }
         }
 

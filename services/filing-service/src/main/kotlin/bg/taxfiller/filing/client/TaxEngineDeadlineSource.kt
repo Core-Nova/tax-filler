@@ -3,16 +3,13 @@ package bg.taxfiller.filing.client
 import bg.taxfiller.filing.model.DeadlineSource
 import bg.taxfiller.filing.model.DeadlineUnavailableException
 import bg.taxfiller.filing.model.ServiceTokenSource
+import bg.taxfiller.security.service.ClientCredentialsTokens
+import bg.taxfiller.security.service.ServiceTokenUnavailableException
 import com.fasterxml.jackson.databind.JsonNode
 import org.springframework.http.HttpHeaders
-import org.springframework.http.MediaType
-import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
-import java.time.Clock
-import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -54,50 +51,19 @@ class TaxEngineDeadlineSource(
     }
 }
 
-/** OAuth client credentials for filing-service, kept in memory until 30 seconds before they expire. */
-class ClientCredentialsTokenSource(
-    private val http: RestClient,
-    private val clientId: String,
-    private val clientSecret: String,
-    private val scope: String,
-    private val clock: Clock,
+/**
+ * filing-service's machine token for tax-engine: libs/security's [ClientCredentialsTokens] (cached, refreshed, `aud`
+ * tax-engine through the scope `deadlines:read`, P06); a token that cannot be had is [DeadlineUnavailableException].
+ */
+class IdentityServiceTokens(
+    private val tokens: ClientCredentialsTokens,
 ) : ServiceTokenSource {
-    private class Cached(
-        val token: String,
-        val staleAt: Instant,
-    )
-
-    @Volatile private var cached: Cached? = null
-
-    @Synchronized
-    override fun token(): String {
-        val current = cached?.takeIf { clock.instant() < it.staleAt } ?: fetch().also { cached = it }
-        return current.token
-    }
-
-    private fun fetch(): Cached {
-        val form = LinkedMultiValueMap<String, String>().apply { add("grant_type", "client_credentials") }
-        if (scope.isNotBlank()) form.add("scope", scope)
-        val node =
-            try {
-                http
-                    .post()
-                    .headers { it.setBasicAuth(clientId, clientSecret, Charsets.UTF_8) }
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(form)
-                    .retrieve()
-                    .body(JsonNode::class.java)
-            } catch (e: RestClientException) {
-                throw DeadlineUnavailableException("token_${e.javaClass.simpleName}")
-            }
-        val token = node?.path("access_token")?.textValue()
-        if (token.isNullOrBlank()) throw DeadlineUnavailableException("token_unreadable")
-        return Cached(token, clock.instant().plus(Duration.ofSeconds(node.path("expires_in").asLong(0))).minus(MARGIN))
-    }
-
-    private companion object {
-        val MARGIN: Duration = Duration.ofSeconds(30)
-    }
+    override fun token(): String =
+        try {
+            tokens.token()
+        } catch (e: ServiceTokenUnavailableException) {
+            throw DeadlineUnavailableException(e.reason)
+        }
 }
 
 /** Used when no client is configured: the deadline is unavailable, so no deadline reminder goes out. */

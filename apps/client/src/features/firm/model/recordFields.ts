@@ -115,6 +115,29 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'due', label: label('Срок за отговор', 'Reply due'), kind: 'date' },
     { key: 'nraReference', label: label('Номер в НАП', 'NRA reference'), kind: 'text' },
   ],
+  deadlines: [
+    { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
+    { key: 'due', label: label('Срок', 'Due'), kind: 'date' },
+    {
+      key: 'penaltyMax',
+      label: label('Закъснение може да струва до', 'Late filing can cost up to'),
+      kind: 'text',
+      readOnly: true,
+    },
+    {
+      key: 'penaltyCurrency',
+      label: label('Валута на глобата', 'Fine currency'),
+      kind: 'text',
+      readOnly: true,
+    },
+    {
+      key: 'penaltyRef',
+      label: label('Основание за глобата', 'Legal basis of the fine'),
+      kind: 'text',
+      readOnly: true,
+    },
+    { key: 'riskScore', label: label('Риск', 'Risk score'), kind: 'text', readOnly: true },
+  ],
   templates: [
     { key: 'name', label: label('Име', 'Name'), kind: 'text' },
     { key: 'subject', label: label('Тема', 'Subject'), kind: 'text' },

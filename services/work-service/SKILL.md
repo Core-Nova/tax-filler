@@ -66,7 +66,7 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   with `documentId` (the first item `partial`, the last `complete`), as the system. Once per event (`consumed_event`),
   nothing for `firm.work` off, a missing `clientId`, another client or firm, no or several matching requests, a request
   that is not open, or an item already in (it keeps its first document). Test `DocumentReceivedTest`.
-- Not yet: reminders for approvals
+- Reminders of document requests: see "Document requests per job (AF09)". Not yet: reminders for approvals
   (no endpoint in the contract), clients accepting meetings through the portal.
 
 ## Rules
@@ -186,7 +186,12 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `FakeDeadlineSource` (`TaxEngineDeadlineSourceTest` reads the real response shape). For each entity the firm has jobs for, the
   deadlines whose `serviceKeys` name one of its jobs' services are made (`generated: true`, as the system for the
   caller); dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
-  scheduler events `work.deadline.due_soon.v1` / `.missed.v1` are not built.
+  penalty risk (AF42, flag `firm.penalty_risk`, off): generation also copies the pack's fine of the deadline onto the record
+  (`penaltyMax`, `penaltyCurrency`, `penaltyRef`, `penaltyVerify`, read-only, from `TaxEngineDeadlineSource` joining `penalty` to `penalties`);
+  reads add `riskScore` = `penaltyMax / (1 + days left)` (days never below 0; 0 when met or no amount; `model/PenaltyRisk`, no
+  tax-year constant) and `GET /v1/deadlines?sort=-risk` orders by the same formula in SQL (400 `sort unknown` with the flag off). The
+  no-activity declaration (30 June, Закон за счетоводството чл. 38, ал. 9, т. 2) comes from a catalogue service with key `no_activity`.
+  The scheduler events `work.deadline.due_soon.v1` / `.missed.v1` are not built.
 - **Automations.** The rule language (`AutomationRules`, kept small): `trigger.event` is one of `job.status_changed`,
   `job.assigned`, `request.sent`, `request.completed`, `approval.requested`, `approval.answered`,
   `timesheet.submitted`, `timesheet.approved`, `proposal.signed`; `trigger.afterDays` waits that many days;
@@ -228,6 +233,38 @@ Tables `firm_template`, `firm_template_version`, `template_use` (V6, forced RLS 
 /v1/templates/preview` previews an unsaved draft.
 - `POST /v1/templates/seed` (`firm.manage`) adds six synthetic Bulgarian templates and skips names that exist.
 - Tests: `TemplateTextTest`, `TemplateTest`, `TemplateFlagOffTest`, `ServedContractTest`.
+
+## Document requests per job (AF09)
+
+Flag `firm.document_requests` (off by default, needs `firm.work`; read per firm). Behind it: the job's "waiting on
+client" kept by the arrivals, scheduled reminders and `GET /v1/portal/requests` (404 while off). Off, requests work by
+hand as before. The record keeps working with and without the flag: a line may always carry `kind` (document-service's
+firm-file kinds), `period` (`2026-11`, `2026-Q4`, `2026`), `note` and `required` (default true); the request is complete
+when every required line has a file (`no_required_line` 400 when none is required), so an optional line never blocks it.
+Server-kept `sentOn` (day it went out, reset on reopen), `autoReminders` (scheduled ones since) and `lastReminderOn`.
+
+- **Waiting on client** (`JobClientWait`, called from `RequestRules.saved`): a request with a `jobId` that goes out (made or
+  reopened) moves a job in progress back to `waiting` (the `wait` move, as the system); the request completing (the last
+  required line's `document.received`, `RequestItemService.documentReceived`, once per event) starts a waiting job when no
+  other request of the job that is not cancelled is still open. A job past review is never touched. The job's own
+  `work.job.status_changed.v1` follows; the history names `system`.
+- **Scheduled reminders** (`RequestReminderService.sweep`, `RequestReminderScheduler`, every
+  `taxfiller.work.request-reminders.interval-ms`, default 15 min; off with `automations.sweep-enabled=false`): an open request
+  is reminded `days` after `sentOn` (default 3 and 7), then every `repeat-days` (7), at most `max` (12); only scheduled
+  reminders move the cadence (`autoReminders`), a nudge by hand (`POST /remind`, `reminders`) does not. A client group is
+  reminded once a day: a request nudged or reminded today (any request of the group) is skipped. Stops when the request is
+  complete or cancelled (not open). The reminder is the existing `notify.requested` (`work.request.reminder`, ids only), so
+  quiet hours, channels and unsubscribe are notification-service's catalogue; no new event. The sweep finds firms through
+  the `doc_request_sweep` select policy (V8, `app.request_sweep`), then binds each firm.
+- **Portal list** (`PortalRequestService`): `GET /v1/portal/requests` (`@DecidedInService("portal.upload")`): requests that
+  went out and are not cancelled of the client groups the contact holds `upload` on (from `portal_access`), narrowed to the
+  entities the access names; lines with `kind`, `period`, `note`, `required`, `received` and `progress`. A line is uploaded
+  through document-service (`requestId`, `requestItemId`); the BFF adds the line's `kind` and `period`, so the file is
+  `received`, not `to_sort` (AF12 has nothing to sort).
+- A request is made from the job in the client (`JobRequestsCard`), or from an AF38 document-request list template (which
+  already links the request to the job); both go through the same rules.
+- Tests: `DocumentRequestsTest` (flag on: lines, job waits and starts, two requests, cadence, once a day, reopen, portal list),
+  `RequestTest` (flag off: job untouched, portal 404), `ServedContractTest`.
 
 ## Not yet
 

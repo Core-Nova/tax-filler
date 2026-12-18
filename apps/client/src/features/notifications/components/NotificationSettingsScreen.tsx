@@ -9,7 +9,10 @@ import type { NotificationsApi } from '../api/notificationsApi';
 import { useNotificationSettings, useNotificationsApi } from '../hooks/useNotificationSettings';
 import { CHANNELS, type Audience, type Edits, gridRows } from '../model/grid';
 import type { AccountNotificationPreferences } from '@taxfiller/api-types';
+import { ControlsSection } from './ControlsSection';
 import { PushSection } from './PushSection';
+import { ScheduleSection } from './ScheduleSection';
+import { digestFormOf, quietFormOf } from '../model/schedule';
 
 function Grid({
   prefs,
@@ -25,9 +28,15 @@ function Grid({
   const { t } = useI18n();
   const colors = useColors();
   return (
-    <View style={{ gap: space.md }} testID="notif-grid">
+    <View style={{ gap: space.md }} testID="notif-grid" accessibilityRole="list">
       {gridRows(prefs, audiences, edits).map((row) => (
-        <View key={row.eventKey} style={{ gap: space.xs }} testID={`notif-${row.eventKey}`}>
+        <View
+          key={row.eventKey}
+          style={{ gap: space.xs }}
+          testID={`notif-${row.eventKey}`}
+          accessibilityRole="group"
+          accessibilityLabel={row.label}
+        >
           <Text variant="answer">{row.label}</Text>
           {row.locked ? (
             <Text variant="caption" color={colors.textSecondary}>
@@ -43,6 +52,7 @@ function Grid({
                   key={channel}
                   testID={`notif-${row.eventKey}-${channel}`}
                   label={`${t(`notif.channel.${channel}`)}: ${t(cell.enabled ? 'notif.on' : 'notif.off')}`}
+                  accessibilityLabel={`${row.label}, ${t(`notif.channel.${channel}`)}: ${t(cell.enabled ? 'notif.on' : 'notif.off')}`}
                   selected={cell.enabled}
                   disabled={row.locked}
                   onPress={() => onToggle(row.eventKey, channel, !cell.enabled)}
@@ -68,7 +78,6 @@ export function NotificationSettingsView({
   const colors = useColors();
   const settings = useNotificationSettings(api);
   const { state } = settings;
-  const dirty = Object.keys(settings.edits).length > 0;
   return (
     <Screen
       scroll
@@ -97,15 +106,28 @@ export function NotificationSettingsView({
             edits={settings.edits}
             onToggle={settings.toggle}
           />
+          <ScheduleSection
+            quiet={settings.quiet ?? quietFormOf(state.prefs)}
+            digest={settings.digest ?? digestFormOf(state.prefs)}
+            digestAvailable={state.prefs.digest?.available === true}
+            showInvalid={settings.saved === 'invalid'}
+            onQuiet={settings.changeQuiet}
+            onDigest={settings.changeDigest}
+          />
           <PrimaryButton
             testID="notif-save"
             label={t('notif.save')}
             loading={settings.saving}
-            onPress={() => dirty && void settings.save()}
+            onPress={() => settings.dirty && void settings.save()}
           />
           {settings.saved === 'done' ? (
             <Text color={colors.success} aria-live="polite" testID="notif-saved">
               {t('notif.saved')}
+            </Text>
+          ) : null}
+          {settings.saved === 'invalid' ? (
+            <Text color={colors.error} accessibilityRole="alert" testID="notif-save-invalid">
+              {t('notif.invalidQuiet')}
             </Text>
           ) : null}
           {settings.saved === 'failed' ? (
@@ -115,6 +137,7 @@ export function NotificationSettingsView({
           ) : null}
         </>
       ) : null}
+      <ControlsSection api={api} />
       <PushSection api={api} />
     </Screen>
   );

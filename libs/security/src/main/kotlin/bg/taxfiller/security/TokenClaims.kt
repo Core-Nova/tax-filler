@@ -108,7 +108,16 @@ object TokenClaims {
             ws = (claims[WS] as? String)?.takeIf(String::isNotBlank),
             wsRoles = if ((claims[WS] as? String).isNullOrBlank()) emptySet() else wsRoles(claims[WS_ROLES]),
             tier = tier(claims),
+            audience = audience(claims["aud"]),
         )
+
+    /** `aud` as a set: a list of strings or one string (RFC 7519, 4.1.3). */
+    fun audience(raw: Any?): Set<String> =
+        when (raw) {
+            is String -> setOf(raw)
+            is Collection<*> -> raw.filterIsInstance<String>().toSet()
+            else -> emptySet()
+        }
 
     /** The `bg` claim, or null when it is missing or any of its parts is not a non-blank string. */
     fun breakGlass(raw: Any?): BreakGlassClaim? {

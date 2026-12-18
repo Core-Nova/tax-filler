@@ -53,6 +53,7 @@ import {
   accessRows,
   gridRows,
   penaltyRows,
+  riskRows,
   quietBody,
   quietFormOf,
   quietProblem,
@@ -641,6 +642,35 @@ describe('access log and penalties (AF28, AF42)', () => {
   });
 });
 
+const deadline = (id: string, status: string, data: Record<string, unknown>) =>
+  record({ id, status: { key: status, label: status, tone: 'info' }, data });
+
+describe('the deadlines at risk (AF42)', () => {
+  it('keeps the work service order, leaves met ones out and shows the fine as the pack has it', () => {
+    const rows = riskRows([
+      deadline('a', 'upcoming', {
+        ruleKey: 'vat_return_monthly',
+        due: '2026-12-14',
+        penaltyMax: '5112.92',
+        penaltyCurrency: 'EUR',
+        penaltyRef: 'ЗДДС чл. 179, ал. 1',
+        penaltyVerify: true,
+      }),
+      deadline('b', 'met', { ruleKey: 'x', due: '2026-12-01', penaltyMax: '1.00' }),
+      deadline('c', 'missed', { title: 'KSO', ruleKey: 'k', due: '2026-11-25' }),
+    ]);
+    expect(rows.map((r) => r.id)).toEqual(['a', 'c']);
+    expect(rows[0]).toMatchObject({
+      title: 'vat_return_monthly',
+      max: '5112.92',
+      currency: 'EUR',
+      legalRef: 'ЗДДС чл. 179, ал. 1',
+      verify: true,
+    });
+    expect(rows[1]).toMatchObject({ title: 'KSO', max: undefined, verify: true });
+  });
+});
+
 describe('the More tab and record screens', () => {
   it('lists the screens the member may open; a partner sees the access log, an accountant does not', () => {
     const accountant = me({
@@ -660,7 +690,7 @@ describe('the More tab and record screens', () => {
       'template-library',
       'notifications',
     ]);
-    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(11);
+    expect(recordLinks(me({ permissions: undefined as never }))).toHaveLength(12);
   });
 
   it('opens the records of the pack in the record panel with their own fields', () => {

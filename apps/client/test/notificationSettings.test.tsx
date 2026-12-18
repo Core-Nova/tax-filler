@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../src/api/client';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { resolveLink } from '../src/features/links/model/deepLink';
 import { NotificationLinkHandler } from '../src/features/links/components/NotificationLinkHandler';
@@ -64,6 +65,12 @@ function fakeApi(over: Partial<NotificationsApi> = {}): NotificationsApi {
   return {
     preferences: async () => PREFS,
     updatePreferences: vi.fn(async () => PREFS),
+    controls: async () => {
+      throw new ApiError(404, 'not_found');
+    },
+    setUrgentOnly: vi.fn(async (urgentOnly: boolean) => ({ urgentOnly, mutes: [] })),
+    mute: vi.fn(async () => ({ urgentOnly: false, mutes: [] })),
+    unmute: vi.fn(async () => undefined),
     devices: async () => ({ devices: [] }),
     registerDevice: vi.fn(async () => device),
     removeDevice: vi.fn(async () => undefined),
@@ -272,5 +279,109 @@ describe("links of the notices to a person's own account", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/documents/doc123/check'));
     fake.pushListeners[0]?.('taxfiller://approval');
     expect(router.push).toHaveBeenCalledWith('/approval');
+  });
+});
+
+const DIGEST_PREFS = {
+  ...(PREFS as object),
+  digest: { available: true, enabled: false },
+  notifications: [
+    {
+      eventKey: 'document.read',
+      audience: 'account',
+      label: 'Документ е прочетен',
+      locked: false,
+      channels: [
+        channel('in_app', true),
+        channel('email', true),
+        { channel: 'sms', enabled: false, default: false, source: 'firm' },
+        channel('viber', false),
+      ],
+    },
+  ],
+} as never;
+
+const MUTE_ID = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+
+describe('quiet hours, the daily digest, urgent only and mutes (AF20)', () => {
+  it('shows SMS and Viber only for a key that allows them, each cell named with its row', async () => {
+    open(fakeApi({ preferences: async () => DIGEST_PREFS }));
+    await waitFor(() => screen.getByTestId('notif-document.read-sms'));
+    expect(screen.getByTestId('notif-document.read-viber')).toBeTruthy();
+    expect(screen.getByTestId('notif-document.read-sms').getAttribute('aria-label')).toBe(
+      'Документ е прочетен, По СМС: изкл.',
+    );
+  });
+
+  it('sends quiet hours and the digest hour with the switches, only when changed', async () => {
+    const api = fakeApi({ preferences: async () => DIGEST_PREFS });
+    open(api);
+    await waitFor(() => screen.getByTestId('notif-quiet-toggle'));
+    expect(screen.queryByTestId('notif-digest-hour-8')).toBeNull();
+    fireEvent.click(screen.getByTestId('notif-quiet-toggle'));
+    fireEvent.change(screen.getByTestId('notif-quiet-start'), { target: { value: '25:00' } });
+    fireEvent.click(screen.getByTestId('notif-save'));
+    await waitFor(() => screen.getByTestId('notif-save-invalid'));
+    expect(api.updatePreferences).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('notif-quiet-start'), { target: { value: '22:00' } });
+    fireEvent.click(screen.getByTestId('notif-digest-toggle'));
+    fireEvent.click(screen.getByTestId('notif-digest-hour-12'));
+    fireEvent.click(screen.getByTestId('notif-save'));
+    await waitFor(() => expect(api.updatePreferences).toHaveBeenCalledTimes(1));
+    expect(api.updatePreferences).toHaveBeenCalledWith({
+      quietHours: { enabled: true, start: '22:00', end: '07:00' },
+      digest: { enabled: true, hour: 12 },
+    });
+  });
+
+  it('leaves the digest out while the service says it is not available', async () => {
+    open(
+      fakeApi({
+        preferences: async () =>
+          ({ ...(DIGEST_PREFS as object), digest: { available: false, enabled: false } }) as never,
+      }),
+    );
+    await waitFor(() => screen.getByTestId('notif-quiet-toggle'));
+    expect(screen.queryByTestId('notif-digest')).toBeNull();
+  });
+
+  it('switches urgent only and ends a mute; a person without a firm has neither', async () => {
+    const mutes = [{ kind: 'client' as const, sourceId: MUTE_ID, until: '2026-12-30T10:00:00Z' }];
+    const api = fakeApi({
+      controls: async () => ({ urgentOnly: false, mutes }),
+      setUrgentOnly: vi.fn(async (urgentOnly: boolean) => ({ urgentOnly, mutes })),
+    });
+    open(api);
+    await waitFor(() => screen.getByTestId('notif-urgent-only'));
+    expect(screen.getByTestId(`notif-mute-${MUTE_ID}`).textContent).toContain('Клиент 1c2d3e4f');
+    expect(screen.getByTestId(`notif-mute-${MUTE_ID}`).textContent).toContain('2026-12-30');
+    fireEvent.click(screen.getByTestId('notif-urgent-only'));
+    await waitFor(() => expect(api.setUrgentOnly).toHaveBeenCalledWith(true));
+    await waitFor(() =>
+      expect(screen.getByTestId('notif-urgent-only').textContent).toContain('включено'),
+    );
+    fireEvent.click(screen.getByTestId(`notif-unmute-${MUTE_ID}`));
+    await waitFor(() => expect(api.unmute).toHaveBeenCalledWith('client', MUTE_ID));
+  });
+
+  it('hides the controls without a firm and offers a retry when they fail', async () => {
+    open(fakeApi());
+    await waitFor(() => screen.getByTestId('notif-grid'));
+    expect(screen.queryByTestId('notif-controls')).toBeNull();
+  });
+
+  it('offers a retry when the controls cannot be read', async () => {
+    let fail = true;
+    const api = fakeApi({
+      controls: async () => {
+        if (fail) throw new ApiError(502, 'upstream_unavailable');
+        return { urgentOnly: false, mutes: [] };
+      },
+    });
+    open(api);
+    await waitFor(() => screen.getByTestId('notif-controls-error'));
+    fail = false;
+    fireEvent.click(screen.getByTestId('notif-controls-retry'));
+    await waitFor(() => screen.getByTestId('notif-mutes-empty'));
   });
 });

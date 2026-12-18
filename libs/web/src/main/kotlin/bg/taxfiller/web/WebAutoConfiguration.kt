@@ -9,12 +9,15 @@ import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.security.authz.RevokedGrants
 import bg.taxfiller.web.authz.AccessDeniedListener
 import bg.taxfiller.web.authz.AuthorizedRecordResolver
+import bg.taxfiller.web.authz.BearerCallerSource
+import bg.taxfiller.web.authz.CallerSource
 import bg.taxfiller.web.authz.DecisionAuditProperties
 import bg.taxfiller.web.authz.FirmFacts
 import bg.taxfiller.web.authz.MicrometerDecisionMetrics
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.web.authz.PrincipalSubjectResolver
 import bg.taxfiller.web.authz.RequiresInterceptor
+import bg.taxfiller.web.authz.ServiceCallInterceptor
 import bg.taxfiller.web.authz.SubjectResolver
 import bg.taxfiller.web.versioning.ApiVersionConfigurer
 import bg.taxfiller.web.versioning.DeprecationInterceptor
@@ -46,6 +49,11 @@ data class SecurityProperties(
     val jwksUri: String? = null,
     val issuer: String = "http://localhost:8081",
     val audience: String = "taxfiller-api",
+    /**
+     * This service's own audience (P06): the `aud` identity-service puts on a client-credentials token fetched for it.
+     * Blank (the default) means `spring.application.name`.
+     */
+    val serviceAudience: String = "",
     /** Ant patterns that need no token. Everything else does. */
     val publicPaths: List<String> = listOf("/actuator/health/**", "/actuator/info"),
 )
@@ -72,7 +80,10 @@ class WebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty("taxfiller.security.jwks-uri")
-    fun tokenVerifier(props: SecurityProperties): TokenVerifier = TokenVerifier.remote(props.jwksUri!!, props.issuer, props.audience)
+    fun tokenVerifier(
+        props: SecurityProperties,
+        environment: Environment,
+    ): TokenVerifier = TokenVerifier.remote(props.jwksUri!!, props.issuer, props.audience, serviceAudience(props, environment))
 
     @Bean
     @ConditionalOnBean(TokenVerifier::class)
@@ -162,6 +173,24 @@ class WebAutoConfiguration {
             firmFacts = firmFacts.getIfUnique { FirmFacts.NONE },
         )
 
+    /** The caller for `@ServiceCall` checks; a service with its own authentication (identity-service) defines its own. */
+    @Bean
+    @ConditionalOnMissingBean
+    fun callerSource(): CallerSource = BearerCallerSource()
+
+    /** Enforces `@ServiceCall` (P06) and refuses client tokens on endpoints that declare no service call. */
+    @Bean
+    fun serviceCallConfigurer(
+        callers: CallerSource,
+        props: SecurityProperties,
+        environment: Environment,
+    ): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry.addInterceptor(ServiceCallInterceptor(callers, serviceAudience(props, environment)))
+            }
+        }
+
     /** Enforces `@Requires` on every controller method that carries it. */
     @Bean
     fun requiresConfigurer(
@@ -176,3 +205,9 @@ class WebAutoConfiguration {
             }
         }
 }
+
+/** This service's own audience: `taxfiller.security.service-audience`, else `spring.application.name` (P06). */
+internal fun serviceAudience(
+    props: SecurityProperties,
+    environment: Environment,
+): String = props.serviceAudience.ifBlank { environment.getProperty("spring.application.name", "") }

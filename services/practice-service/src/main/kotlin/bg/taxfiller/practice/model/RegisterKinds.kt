@@ -145,3 +145,50 @@ object PortalAccessKind : RecordKind {
             ),
         )
 }
+
+/**
+ * A prospect in the firm's pipeline (AF39, flag `firm.crm`): new, contacted, proposal sent, won or lost. Won makes a
+ * client group (a prospect there, which a signed proposal or an engagement activates); lost asks for a reason and can be
+ * reopened. Firm-wide: it belongs to no client group until it is won, so it is stored with `client_id = id`.
+ */
+object LeadKind : RecordKind {
+    const val NEW = "new"
+    const val CONTACTED = "contacted"
+    const val PROPOSAL_SENT = "proposal_sent"
+    const val WON = "won"
+    const val LOST = "lost"
+    const val LOST_REASON = "lostReason"
+    const val CLIENT_ID = "clientId"
+
+    override val type = "lead"
+    override val table = RecordTables.LEAD
+    override val initialStatus = NEW
+    override val writePermission = PracticePermissions.CLIENT_WRITE
+    override val clientScoped = false
+    override val readOnlyFields = setOf(LOST_REASON, CLIENT_ID)
+
+    private val open = setOf(NEW, CONTACTED, PROPOSAL_SENT)
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(NEW to Tone.INFO, CONTACTED to Tone.INFO, PROPOSAL_SENT to Tone.WARNING, WON to Tone.SUCCESS, LOST to Tone.NEUTRAL),
+            listOf(
+                Transition("reset", setOf(CONTACTED, PROPOSAL_SENT, LOST), NEW, PracticePermissions.CLIENT_WRITE),
+                Transition("contact", setOf(NEW, PROPOSAL_SENT), CONTACTED, PracticePermissions.CLIENT_WRITE),
+                Transition("propose", setOf(NEW, CONTACTED), PROPOSAL_SENT, PracticePermissions.CLIENT_WRITE),
+                Transition("win", open, WON, PracticePermissions.CLIENT_WRITE),
+                Transition("lose", open, LOST, PracticePermissions.CLIENT_WRITE, listOf(LOST_REASON)),
+            ),
+        )
+}
+
+/** A link between people of client groups, always `active`; removing it deletes it. */
+object RelatedPersonKind : RecordKind {
+    override val type = "related_person"
+    override val table = RecordTables.RELATED_PERSON
+    override val initialStatus = "active"
+    override val writePermission = PracticePermissions.CLIENT_WRITE
+
+    override val machine = StateMachine<TransitionContext>(type, mapOf("active" to Tone.INFO), emptyList())
+}

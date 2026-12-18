@@ -74,6 +74,11 @@ taxfiller:
       notification-service:
         id: taxfiller-notification-service
         secret: ${NOTIFICATION_SERVICE_CLIENT_SECRET:dev-notification-service-secret}
+      # client credentials: filing-service's reminder job reads tax-engine's deadlines (scope deadlines:read, P06). The same
+      # variable is read by filing-service; the development value is refused behind an https issuer
+      filing-service:
+        id: taxfiller-filing-service
+        secret: ${FILING_SERVICE_CLIENT_SECRET:dev-filing-service-secret}
       mobile:
         id: taxfiller-mobile
         redirect-uris:
