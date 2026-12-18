@@ -12,10 +12,10 @@ contract come from the file path, integration from Testcontainers, `@SpringBootT
 | Language | unit | integration | contract | end-to-end | load | accessibility | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Kotlin | 1673 | 770 | 21 | 0 | 0 | 5 | 2469 |
-| TypeScript | 2369 | 0 | 20 | 136 | 0 | 3 | 2528 |
+| TypeScript | 2377 | 0 | 20 | 136 | 0 | 3 | 2536 |
 | JavaScript | 306 | 6 | 34 | 0 | 1 | 0 | 347 |
 | Python | 640 | 0 | 2 | 0 | 0 | 0 | 642 |
-| **total** | **4988** | **776** | **77** | **136** | **1** | **8** | **5986** |
+| **total** | **4996** | **776** | **77** | **136** | **1** | **8** | **5994** |
 
 ## Per project and language
 
@@ -23,7 +23,7 @@ contract come from the file path, integration from Testcontainers, `@SpringBootT
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | apps/admin (TypeScript) | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
 | apps/bff (TypeScript) | 715 | 0 | 4 | 0 | 0 | 0 | 719 |
-| apps/client (TypeScript) | 1508 | 0 | 16 | 0 | 0 | 3 | 1527 |
+| apps/client (TypeScript) | 1516 | 0 | 16 | 0 | 0 | 3 | 1535 |
 | jurisdictions/bg (Kotlin) | 316 | 0 | 0 | 0 | 0 | 0 | 316 |
 | jurisdictions/xt (Kotlin) | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | libs/common (Kotlin) | 15 | 0 | 0 | 0 | 0 | 0 | 15 |
@@ -61,4 +61,4 @@ contract come from the file path, integration from Testcontainers, `@SpringBootT
 | templates/spring-service (Kotlin) | 10 | 0 | 0 | 0 | 0 | 0 | 10 |
 | tests (Python) | 14 | 0 | 0 | 0 | 0 | 0 | 14 |
 | tools (Kotlin) | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| **total** | **4988** | **776** | **77** | **136** | **1** | **8** | **5986** |
+| **total** | **4996** | **776** | **77** | **136** | **1** | **8** | **5994** |

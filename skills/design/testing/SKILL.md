@@ -5,6 +5,8 @@ description: The test strategy for the whole platform — test pyramid, Playwrig
 
 # Testing strategy
 
+Target shares per level and project type: [testing pyramid](../../../docs/engineering/testing-pyramid.md).
+
 Two kinds of wrongness matter here and they need different tests: **the wrong
 number** (tax logic, extraction) and **the wrong person** (authorization). Both
 are release-blocking. Everything else is ordinary software quality.
