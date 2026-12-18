@@ -15,6 +15,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Tracing](engineering/tracing.md): OpenTelemetry traces of the services and the BFF, off unless an OTLP endpoint is set; local collector and Jaeger (compose profile `tracing`); what a span may carry (C20)
 - [Adding a country](engineering/adding-a-country.md): adapter module, pack, services' configuration, scanner worker, flag (CY22)
 - [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
+- [Adding a service](engineering/new-service.md): `scripts/new-service.mjs` copies the [Spring service template](../templates/README.md) to `services/<name>` and lists the steps left by hand (C18)
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
 - [Documents check, November 2026](legal/documents-check-2026-11.md): the documents we ask for, their fields and where they land, against the official samples
 - [Rule pack BG/2025 sources, December 2026](legal/bg-2025-pack-sources.md): where each 2025 amount comes from and what stays `[verify]` (CY20)

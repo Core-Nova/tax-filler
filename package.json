@@ -78,6 +78,7 @@
     "scan:images": "node scripts/scan.mjs images",
     "security:zap": "node scripts/lib/linux-host.mjs vm-zap-baseline.sh",
     "scan:test": "node --test scripts/scan-policy.test.mjs scripts/scan-targets.test.mjs",
+    "new:service": "node scripts/new-service.mjs",
     "ci:affected": "node scripts/ci-affected.mjs",
     "gateway:check": "node --test scripts/kong-config.test.mjs scripts/web-headers.test.mjs",
     "gateway:keys": "node scripts/kong-keys.mjs",

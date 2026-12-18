@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: __name__-config
+  namespace: taxfiller
+  labels: { app: __name__ }
+data:
+  SERVER_PORT: '__port__'
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  # Y15: finish requests in flight on SIGTERM instead of cutting them (Spring default is immediate)
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+  __NAME___DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/__snake__
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
+  IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  IDENTITY_ISSUER: https://taxfiller.localhost
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: __name__
+  namespace: taxfiller
+  labels: { app: __name__ }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: __name__ }
+  template:
+    metadata:
+      labels: { app: __name__ }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: __name__
+          image: localhost:5000/taxfiller/__name__:dev
+          imagePullPolicy: Always
+          ports:
+            - { name: http, containerPort: __port__ }
+          envFrom:
+            - configMapRef: { name: __name__-config }
+          env:
+            - name: __NAME___DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }

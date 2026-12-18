@@ -1,0 +1,29 @@
+# F02: every environment variable __name__ takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/__name__/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: __name__
+keys:
+  __NAME___DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/__snake__',
+    }
+  __NAME___DB_USER: { property: spring.datasource.username, type: string, default: '__snake___svc' }
+  __NAME___DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  NATS_URL: { property: taxfiller.__short__.nats-url, type: url, default: 'nats://localhost:4222' }
+  __NAME___OUTBOX_RELAY_ENABLED:
+    { property: taxfiller.__short__.outbox.relay-enabled, type: boolean, default: 'true' }
+  __NAME___FLAGS_ENABLED: { property: taxfiller.__short__.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.__short__.flags.environment, type: string, default: 'local' }

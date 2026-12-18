@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: __name__
+  namespace: taxfiller
+  labels: { app: __name__ }
+spec:
+  selector: { app: __name__ }
+  ports:
+    - { name: http, port: __port__, targetPort: http }

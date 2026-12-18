@@ -1,0 +1,48 @@
+server:
+  port: __port__
+
+spring:
+  application:
+    name: __name__
+  datasource:
+    url: ${__NAME___DB_URL:jdbc:postgresql://localhost:5432/__snake__}
+    username: ${__NAME___DB_USER:__snake___svc}
+    password: ${__NAME___DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # health (liveness and readiness probes), info and the Prometheus scrape (deploy/platform/monitoring/monitors.yaml)
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      # buckets for the p95 panels and the latency alert
+      percentiles-histogram:
+        http.server.requests: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+    # No token on the probes and the scrape. The ingress and Kong route only /v1 paths, and the NetworkPolicy lets only
+    # the monitoring namespace reach this port besides the gateway (deploy/k8s/base/apps/policies).
+    public-paths: /actuator/health/**,/actuator/info,/actuator/prometheus
+  __short__:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    outbox:
+      # publishes the audit.decision.v1 records of access decisions; tests switch it off
+      relay-enabled: ${__NAME___OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml); every other
+      # flag keeps its registry default. Replace with libs/flags HttpSnapshotSource once the service has a service token.
+      enabled: ${__NAME___FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}
