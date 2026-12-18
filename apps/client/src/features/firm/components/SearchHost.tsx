@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { Tap, Text } from '../../../components/ui';
@@ -6,11 +6,28 @@ import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../hooks/useCopy';
+import { remember } from '../model/palette';
 import { SearchOverlay } from './SearchOverlay';
 
 const isSearchKey = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
 
-/** The search button above the tabs (Ctrl+K or Cmd+K on the web) and the search over everything while it is open. */
+/** Remembers the element that had focus when the palette opened and gives focus back to it when it closes. */
+function useFocusReturn(open: boolean) {
+  const opener = useRef<HTMLElement | null>(null);
+  const was = useRef(false);
+  if (open && !was.current && typeof document !== 'undefined') {
+    opener.current = document.activeElement as HTMLElement | null;
+  }
+  useEffect(() => {
+    if (was.current && !open) {
+      const el = opener.current;
+      if (el && typeof el.focus === 'function' && el.isConnected) el.focus();
+    }
+    was.current = open;
+  }, [open]);
+}
+
+/** The palette button above the tabs (Ctrl+K or Cmd+K on the web) and the palette over everything while it is open (AF46). */
 export function SearchHost({
   children,
   topBar = false,
@@ -25,12 +42,16 @@ export function SearchHost({
   const copyOf = useCopy();
   const colors = useColors();
   const [open, setOpen] = useState(false);
+  const [recents, setRecents] = useState<string[]>([]);
   const close = useCallback(() => setOpen(false), []);
+  const picked = useCallback((id: string) => setRecents((r) => remember(r, id)), []);
+  useFocusReturn(open);
   useKeydown((e) => {
     if (isSearchKey(e)) {
       consume(e);
       setOpen(true);
     } else if (open && e.key === 'Escape') {
+      consume(e);
       close();
     }
   }, true);
@@ -65,6 +86,9 @@ export function SearchHost({
       {open ? (
         <View
           testID="search-overlay"
+          role="dialog"
+          aria-modal
+          accessibilityLabel={copyOf('firm.palette.title')}
           style={{
             position: 'absolute',
             top: 0,
@@ -74,7 +98,7 @@ export function SearchHost({
             backgroundColor: colors.background,
           }}
         >
-          <SearchOverlay onClose={close} />
+          <SearchOverlay onClose={close} recents={recents} onPicked={picked} />
         </View>
       ) : null}
     </View>

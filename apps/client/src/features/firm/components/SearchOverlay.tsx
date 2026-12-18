@@ -1,41 +1,120 @@
 import { type Href, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { TextInputProps } from 'react-native';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { Card, Field, LinkButton, Screen, Tap, Text } from '../../../components/ui';
+import { Field, LinkButton, Screen, Text } from '../../../components/ui';
+import { consume, isOtherControl, isPlainEnter, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../hooks/useCopy';
+import { useOpenRecord } from '../hooks/useOpenRecord';
+import { usePaletteEntries } from '../hooks/usePaletteEntries';
 import { useSearch } from '../hooks/useSearch';
-import { canSearch, hitPath, hitState } from '../model/search';
+import { type PaletteEntry, moveActive } from '../model/palette';
+import { canSearch } from '../model/search';
 import { PartialNote } from './FirmParts';
+import { LIST_ID, PaletteList, optionId } from './PaletteList';
 
-/** The search of the firm workspace over `GET /api/firm/v1/search`: type, pick a hit, the record opens. */
-export function SearchOverlay({ onClose }: { onClose: () => void }) {
+/** The combobox attributes of the field: it controls the listbox and names the active option. */
+function comboProps(expanded: boolean, active: PaletteEntry | undefined): TextInputProps {
+  const props: Record<string, unknown> = {
+    role: 'combobox',
+    'aria-expanded': expanded,
+    'aria-controls': LIST_ID,
+    'aria-autocomplete': 'list',
+    'aria-activedescendant': active ? optionId(active) : undefined,
+  };
+  return props as TextInputProps;
+}
+
+/** Keeps the active option in view while the arrows move it (the web only; a no-op without a DOM). */
+function useScrollActive(active: PaletteEntry | undefined) {
+  useEffect(() => {
+    if (!active || typeof document === 'undefined') return;
+    document.getElementById(optionId(active))?.scrollIntoView?.({ block: 'nearest' });
+  }, [active]);
+}
+
+/**
+ * The command palette of the firm workspace (AF46): one field over records (`GET /api/firm/v1/search`), pages and
+ * commands the member may use. Arrows move, Enter runs, Esc (in `SearchHost`) closes; picking an entry closes the
+ * palette and goes to the page, opens the record (the side sheet in the frame) or runs the command's screen.
+ */
+export function SearchOverlay({
+  onClose,
+  recents = [],
+  onPicked = () => undefined,
+}: {
+  onClose: () => void;
+  /** Entry ids picked before, newest first: listed first in their group. */
+  recents?: string[];
+  onPicked?: (id: string) => void;
+}) {
   const router = useRouter();
+  const openRecord = useOpenRecord();
   const copyOf = useCopy();
   const colors = useColors();
   const [text, setText] = useState('');
+  const [activeAt, setActiveAt] = useState(0);
   const search = useSearch(text);
   const result = search.state.status === 'ready' ? search.state.result : null;
+  const { groups, flat } = usePaletteEntries(text, result, recents);
+  const active = flat[Math.max(0, Math.min(activeAt, flat.length - 1))];
+  useScrollActive(active);
   const back = useCallback(() => {
     onClose();
     return true;
   }, [onClose]);
+  const run = useCallback(
+    (entry: PaletteEntry) => {
+      const { action } = entry;
+      if (action.kind === 'none') return;
+      onPicked(entry.id);
+      onClose();
+      if (action.kind === 'go') router.push(action.href as Href);
+      else openRecord(action.type, action.id);
+    },
+    [router, openRecord, onClose, onPicked],
+  );
+  useKeydown((e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      consume(e);
+      setActiveAt(
+        moveActive(
+          flat.indexOf(active as PaletteEntry),
+          e.key === 'ArrowDown' ? 1 : -1,
+          flat.length,
+        ),
+      );
+    } else if (isPlainEnter(e) && active && !isOtherControl(e.target)) {
+      consume(e);
+      run(active);
+    }
+  }, true);
   return (
     <Screen wide onBack={back}>
       <Text variant="title" accessibilityRole="header" testID="search-title">
-        {copyOf('firm.search.title')}
+        {copyOf('firm.palette.title')}
       </Text>
       <Field
         testID="search-input"
-        label={copyOf('firm.search.label')}
-        hint={copyOf('firm.search.hint')}
+        label={copyOf('firm.palette.label')}
+        hint={copyOf('firm.palette.hint')}
         value={text}
-        onChangeText={setText}
+        onChangeText={(value) => {
+          setText(value);
+          setActiveAt(0);
+        }}
         autoFocus
         autoCapitalize="none"
         returnKeyType="search"
+        {...comboProps(flat.length > 0, active)}
       />
+      <View testID="palette-status" role="status" aria-live="polite">
+        <Text variant="caption" color={colors.textSecondary}>
+          {copyOf('firm.palette.count', { count: String(flat.length) })}
+        </Text>
+      </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.sm }}>
         {search.state.status === 'loading' ? (
           <ActivityIndicator color={colors.brand} accessibilityLabel={copyOf('firm.loading')} />
@@ -54,43 +133,15 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
         {result?.partial?.includes('search') ? (
           <PartialNote name="search" onRetry={search.retry} />
         ) : null}
-        {result && result.items.length === 0 && !result.partial?.includes('search') ? (
+        {result &&
+        canSearch(text) &&
+        result.items.length === 0 &&
+        !result.partial?.includes('search') ? (
           <Text testID="search-none" color={colors.textSecondary}>
             {copyOf('firm.search.none')}
           </Text>
         ) : null}
-        {canSearch(text)
-          ? result?.items.map((hit) => {
-              const path = hitPath(hit);
-              const state = hitState(hit);
-              return (
-                <Card key={`${hit.type}-${hit.id}`}>
-                  <Tap
-                    testID={`hit-${hit.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={hit.title}
-                    accessibilityState={{ disabled: path === null }}
-                    disabled={path === null}
-                    onPress={() => {
-                      if (path === null) return;
-                      onClose();
-                      router.push(path as Href);
-                    }}
-                  >
-                    <Text variant="answer">{hit.title}</Text>
-                    <Text variant="caption" color={colors.textSecondary}>
-                      {[copyOf(`firm.search.type.${hit.type}`), state].filter(Boolean).join(' · ')}
-                    </Text>
-                    {path === null ? (
-                      <Text variant="caption" color={colors.textSecondary}>
-                        {copyOf('firm.search.noScreen')}
-                      </Text>
-                    ) : null}
-                  </Tap>
-                </Card>
-              );
-            })
-          : null}
+        <PaletteList groups={groups} active={active} recents={recents} onPick={run} />
       </ScrollView>
       <LinkButton testID="search-close" label={copyOf('firm.search.close')} onPress={onClose} />
     </Screen>

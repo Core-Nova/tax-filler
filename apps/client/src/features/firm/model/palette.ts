@@ -1,0 +1,173 @@
+import type { FirmMe, FirmSearchResult } from '@taxfiller/api-types';
+import { can, canSeeSettings, recordLinks } from './more';
+import { hitPath, hitState } from './search';
+import { hrefOf, navGroups } from './workspaceNav';
+
+export type PaletteGroup = 'records' | 'pages' | 'commands';
+
+export const PALETTE_GROUPS: PaletteGroup[] = ['records', 'pages', 'commands'];
+
+/** What picking an entry does: go to an address, or open a record (the side sheet in the frame, else its screen). */
+export type PaletteAction =
+  { kind: 'go'; href: string } | { kind: 'record'; type: string; id: string } | { kind: 'none' };
+
+export interface PaletteEntry {
+  /** Stable across renders; recents remember it. */
+  id: string;
+  group: PaletteGroup;
+  /** Already in the member's language. */
+  label: string;
+  /** A second line (a record's type and state), already in the member's language. */
+  detail?: string;
+  action: PaletteAction;
+  /** `hit-<id>` for a record, `palette-<group>-<key>` for the others. */
+  testId: string;
+}
+
+type Label = (key: string) => string;
+
+/** Screens of More that the sidebar does not list. `records`: the records pack's own rule (`recordLinks`). */
+const MORE_PAGES: [key: string, label: string, rule: 'records' | string | null][] = [
+  ['aml', 'firm.aml.title', 'records'],
+  ['intake', 'firm.intake.title', 'records'],
+  ['nra', 'firm.nra.title', 'records'],
+  ['template-library', 'firm.tplib.title', 'records'],
+  ['notifications', 'firm.notif.title', 'records'],
+  ['access-log', 'firm.log.title', 'records'],
+  ['registers', 'firm.reg.title', 'client.read'],
+  ['availability', 'firm.avail.title', 'meeting.write'],
+  ['hand-back', 'firm.handBack.title', null],
+];
+
+const page = (key: string, label: string): PaletteEntry => ({
+  id: `page:${key || 'today'}`,
+  group: 'pages',
+  label,
+  action: { kind: 'go', href: hrefOf(key) },
+  testId: `palette-page-${key || 'today'}`,
+});
+
+/** Every firm page the member may open: the sidebar's items and the screens of More, by the same permission rules. */
+export function pageEntries(me: FirmMe, label: Label): PaletteEntry[] {
+  const listed = navGroups(me).flatMap((g) => g.items);
+  const known = new Set(listed.map((i) => i.key));
+  const records = new Set(recordLinks(me));
+  const extra = MORE_PAGES.filter(([key, , rule]) => {
+    if (known.has(key)) return false;
+    if (rule === 'records') return records.has(key);
+    return rule === null || can(me, rule);
+  });
+  return [
+    ...listed.map((i) => page(i.key, label(i.label))),
+    ...extra.map(([key, text]) => page(key, label(text))),
+  ];
+}
+
+interface CommandSpec {
+  id: string;
+  /** The page (route key) that holds the flow; the member needs to be allowed to open it. */
+  page: string;
+  /** A permission on top of the page's own, by name; `firm.manage` is the partner check. */
+  permission?: string;
+}
+
+/**
+ * Commands that run a flow the client already has: each goes to the screen where the flow is. No command is listed
+ * for a flow that has no screen yet (a new task has none: gap noted in SKILL.md).
+ */
+const COMMANDS: CommandSpec[] = [
+  { id: 'logTime', page: 'time' },
+  { id: 'email', page: 'inbox' },
+  { id: 'meeting', page: 'calendar', permission: 'meeting.write' },
+  { id: 'upload', page: 'documents' },
+  { id: 'newClient', page: 'leads' },
+  { id: 'invoice', page: 'billing' },
+  { id: 'invite', page: 'team', permission: 'firm.manage' },
+  { id: 'settings', page: 'more', permission: 'firm.manage' },
+];
+
+function commandAllowed(me: FirmMe, spec: CommandSpec, pages: Set<string>): boolean {
+  if (!pages.has(spec.page)) return false;
+  if (spec.permission === 'firm.manage') return canSeeSettings(me);
+  return spec.permission === undefined || can(me, spec.permission);
+}
+
+/** The commands this member may run, in menu order. */
+export function commandEntries(me: FirmMe, label: Label): PaletteEntry[] {
+  const pages = new Set(navGroups(me).flatMap((g) => g.items.map((i) => i.key)));
+  return COMMANDS.filter((spec) => commandAllowed(me, spec, pages)).map((spec) => ({
+    id: `command:${spec.id}`,
+    group: 'commands' as const,
+    label: label(`firm.palette.cmd.${spec.id}`),
+    action: { kind: 'go' as const, href: hrefOf(spec.page) },
+    testId: `palette-command-${spec.id}`,
+  }));
+}
+
+type Hit = FirmSearchResult['items'][number];
+
+/** A search hit as an entry: a client opens its overview, other records the sheet or their screen, the rest nothing. */
+export function recordEntry(hit: Hit, typeLabel: string): PaletteEntry {
+  const path = hitPath(hit);
+  const action: PaletteAction =
+    path === null
+      ? { kind: 'none' }
+      : hit.type === 'clients'
+        ? { kind: 'go', href: path }
+        : { kind: 'record', type: hit.type, id: hit.id };
+  const detail = [typeLabel, hitState(hit)].filter(Boolean).join(' · ');
+  return {
+    id: `record:${hit.type}:${hit.id}`,
+    group: 'records',
+    label: hit.title,
+    detail,
+    action,
+    testId: `hit-${hit.id}`,
+  };
+}
+
+const fold = (text: string) => text.trim().toLocaleLowerCase();
+
+/** Pages and commands that contain the typed text (a word of it anywhere); everything when nothing is typed. */
+export function filterEntries(entries: PaletteEntry[], query: string): PaletteEntry[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return entries;
+  return entries.filter((e) => words.every((w) => fold(e.label).includes(w)));
+}
+
+function rankOf(recents: string[], entry: PaletteEntry): number {
+  const i = recents.indexOf(entry.id);
+  return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+}
+
+/** The entries picked most recently first (newest first among them); the others keep their order. */
+export function recentFirst(entries: PaletteEntry[], recents: string[]): PaletteEntry[] {
+  return entries
+    .map((entry, order) => ({ entry, order }))
+    .sort((a, b) => rankOf(recents, a.entry) - rankOf(recents, b.entry) || a.order - b.order)
+    .map((x) => x.entry);
+}
+
+export const MAX_RECENTS = 5;
+
+/** The recents list after picking `id`: newest first, no duplicate, at most five. */
+export function remember(recents: string[], id: string): string[] {
+  return [id, ...recents.filter((r) => r !== id)].slice(0, MAX_RECENTS);
+}
+
+/** The groups in order with their entries; empty groups dropped. The flat order is the keyboard order. */
+export function grouped(
+  entries: PaletteEntry[],
+): { group: PaletteGroup; entries: PaletteEntry[] }[] {
+  return PALETTE_GROUPS.map((group) => ({
+    group,
+    entries: entries.filter((e) => e.group === group),
+  })).filter((g) => g.entries.length > 0);
+}
+
+/** The next active index for an arrow key: wraps at both ends; -1 when there is nothing to pick. */
+export function moveActive(current: number, delta: 1 | -1, length: number): number {
+  if (length === 0) return -1;
+  if (current < 0) return delta === 1 ? 0 : length - 1;
+  return (current + delta + length) % length;
+}

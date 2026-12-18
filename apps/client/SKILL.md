@@ -977,3 +977,28 @@ Not changed, for the owner:
 - Create and edit: the client has no centred create dialog today. Edit is inline in the record panel (Details tab, on
   the sheet and on the full screen alike) and the `interview` forms are full screen; nothing is clearly wrong, so
   nothing was changed. A centred create dialog on the web frame belongs to the item that adds the create flows.
+
+## Command palette (AF46)
+
+- Ctrl K / Cmd K and the search button open one palette (`SearchOverlay`, inside `SearchHost`; test ids `search-open`,
+  `search-overlay`, `search-input` unchanged, hits still `hit-<id>`). Three groups in this order: Records (the
+  `api.search` hits, two characters or more, as before), Pages and Commands. Pages and Commands are filtered by the typed
+  words (all words contained in the label) and show on an empty field.
+- Pages (`model/palette.ts` `pageEntries`): the sidebar's items (`navGroups`) plus the screens of More (AML, intake,
+  NRA letters, template library, notices, access log, registers, availability, hand-back), by the same permission rules
+  as the sidebar and the More screen (`recordLinks`, `can`). Commands (`commandEntries`): log time or start a timer,
+  write an e-mail (the Inbox reply flow), book a meeting (`meeting.write`), upload documents, new client or lead,
+  new invoice draft, invite a colleague and firm settings (both `firm.manage` only, via `canSeeSettings`). Every command
+  goes to the screen that holds its flow; a command needs the page it goes to to be allowed. **Gap**: there is no
+  "new task" command because the client has no task screen; the commands also do not open a create form directly
+  (no screen takes a "create" parameter yet), so each lands on its list.
+- Picking a record uses `useOpenRecord` (side sheet in the frame, full screen elsewhere); a client opens its overview;
+  a hit without a screen is a disabled option. Picking an entry closes the palette.
+- Keyboard: ArrowDown/ArrowUp move the active option (wrapping), Enter runs it, Esc closes (`SearchHost`) and focus goes
+  back to the element that opened it. Recents (the last five picked, per session, in `SearchHost` state, no storage)
+  are listed first inside their group and spoken as "Recent".
+- Accessibility: the field is a `combobox` (`aria-controls` the `listbox`, `aria-activedescendant` the active option's
+  id), options are `role="option"` with `aria-selected`, groups are labelled `group`s, the overlay is a `dialog`, and a
+  polite status line gives the result count. Focus stays in the field (the options are not tab stops of their own).
+- The client portal (`app/portal`, `features/portal`) never renders `SearchHost`: no palette and no firm search there
+  (`test/commandPalette.test.tsx` scans the sources). Text: `i18n/paletteMessages.ts`. No new BFF routes.
