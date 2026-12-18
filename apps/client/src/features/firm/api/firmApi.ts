@@ -5,6 +5,8 @@ import type {
   AmlOwnerInput,
   Checklist,
   ChecklistItem,
+  ClientExport,
+  ClientOffboarding,
   FirmComment,
   FirmCommentPage,
   FirmMe,
@@ -208,8 +210,16 @@ export interface FirmApi {
   removeDevice(id: string): Promise<void>;
   inbox(): Promise<NotificationInbox>;
   markNoticeRead(id: string): Promise<void>;
-  /** The firm access log (partners), newest first. */
-  accessLog(cursor?: string | null): Promise<AccessLogPage>;
+  /** The firm access log (partners), newest first; `clientId` keeps the records about one client group (AF28). */
+  accessLog(cursor?: string | null, clientId?: string): Promise<AccessLogPage>;
+  /** AF28: the exports of a client group, newest first. */
+  clientExports(clientId: string): Promise<{ items: ClientExport[] }>;
+  /** AF28: collects the client group's data and starts the zip (partners); `handover` is the hand-over package. */
+  startClientExport(clientId: string, purpose: 'export' | 'handover'): Promise<ClientExport>;
+  /** AF28: a 15-minute download link of a ready export. */
+  clientExportLink(exportId: string): Promise<{ url: string; expiresAt: string }>;
+  /** AF28: the offboarding checklist of a client group. */
+  offboarding(clientId: string): Promise<ClientOffboarding>;
   /** The deadlines of a tax year with the fine of each rule. */
   penalties(year?: number): Promise<PenaltyView>;
   /** Where the server-sent event stream is (`GET /api/firm/v1/events`). */
@@ -671,10 +681,32 @@ export class HttpFirmApi implements FirmApi {
     );
   }
 
-  accessLog(cursor?: string | null) {
+  accessLog(cursor?: string | null, clientId?: string) {
+    const client = clientId ? `&clientId=${seg(clientId)}` : '';
     return this.read<AccessLogPage>(
-      `/access-log?limit=50${cursor ? `&cursor=${seg(cursor)}` : ''}`,
+      `/access-log?limit=50${client}${cursor ? `&cursor=${seg(cursor)}` : ''}`,
     );
+  }
+
+  clientExports(clientId: string) {
+    return this.read<{ items: ClientExport[] }>(`/clients/${seg(clientId)}/exports`);
+  }
+
+  startClientExport(clientId: string, purpose: 'export' | 'handover') {
+    return this.api.request<ClientExport>('POST', `${BASE}/clients/${seg(clientId)}/exports`, {
+      purpose,
+    });
+  }
+
+  clientExportLink(exportId: string) {
+    return this.api.request<{ url: string; expiresAt: string }>(
+      'POST',
+      `${BASE}/client-exports/${seg(exportId)}/link`,
+    );
+  }
+
+  offboarding(clientId: string) {
+    return this.read<ClientOffboarding>(`/clients/${seg(clientId)}/offboarding`);
   }
 
   penalties(year?: number) {

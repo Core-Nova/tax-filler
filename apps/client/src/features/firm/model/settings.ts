@@ -90,6 +90,8 @@ export interface AccessRow {
   permission: string;
   resourceType: string;
   allowed: boolean;
+  /** The client group the record was about (AF28); null on older records and on firm-wide ones. */
+  clientId: string | null;
 }
 
 /** The rows of the firm access log; names are never in the entries, the screen resolves a member id itself. */
@@ -103,6 +105,7 @@ export function accessRows(items: AccessLogEntry[]): AccessRow[] {
     permission: e.permission,
     resourceType: e.resourceType,
     allowed: e.result === 'allow',
+    clientId: e.clientId ?? null,
   }));
 }
 

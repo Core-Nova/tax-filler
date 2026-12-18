@@ -43,6 +43,7 @@ export const RECORD_OWNERS: Record<RecordType, FirmService> = {
   mailboxes: 'conversation',
   'triage-items': 'conversation',
   messages: 'conversation',
+  threads: 'conversation',
   templates: 'conversation',
   files: 'document',
   invoices: 'billing',

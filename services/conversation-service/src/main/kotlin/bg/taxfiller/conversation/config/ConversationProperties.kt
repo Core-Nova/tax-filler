@@ -52,6 +52,8 @@ data class ConversationProperties(
         val pollBatch: Int = 25,
         /** practice-service, asked which client a sender's address belongs to (service token, scope `contacts:match`). */
         val contactsUrl: String = "",
+        /** document-service, where attachments are filed (service token, scope `files:ingest`, AF14a); empty: attachments are not filed. */
+        val documentsUrl: String = "",
         /** identity-service's token endpoint and this service's machine client, for the call above; empty: no calls. */
         val tokenUri: String = "",
         val clientId: String = "taxfiller-conversation-service",

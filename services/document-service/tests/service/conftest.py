@@ -100,7 +100,9 @@ def settings() -> Settings:
 
 @pytest_asyncio.fixture
 async def comps(settings, rsa_key) -> Components:
-    verifier = TokenVerifier(ISSUER, AUDIENCE, key=rsa_key.public_key())
+    verifier = TokenVerifier(
+        ISSUER, AUDIENCE, key=rsa_key.public_key(), service_audience="document-service"
+    )
     c = build_components(settings, verifier)
     c.db.open()
     await c.bus.connect()

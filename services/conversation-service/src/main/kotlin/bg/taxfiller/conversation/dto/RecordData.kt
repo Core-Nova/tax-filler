@@ -73,6 +73,19 @@ data class ThreadData(
     @field:Min(0) val messageCount: Int? = null,
     val lastMessageAt: Instant? = null,
     @field:Min(0) val unreadCount: Int? = null,
+    /** AF14a: attachments of the thread document-service could not give the client yet; absent when none. Filing again retries. */
+    @field:Min(0) val attachmentsPending: Int? = null,
+    /** Who wrote last (AF13): `in` the client or an outside sender, `out` the firm. Shown with `firm.thread_states` only. */
+    @field:Pattern(regexp = "in|out") val lastDirection: String? = null,
+    /** When the client's unanswered run began (AF13, flag `firm.thread_states`); absent once the firm answered. */
+    val waitingSince: Instant? = null,
+    /** Who owes the next answer (AF13, computed when read): `us` the firm, `client` the client; absent on an archived thread. */
+    @field:Pattern(regexp = "us|client") val waiting: String? = null,
+    /** The first-reply hours of AF37 after `waitingSince`, while the firm owes the answer (AF13, computed when read). */
+    val replyDueAt: Instant? = null,
+    val overdue: Boolean? = null,
+    /** Incoming messages after the caller's own read marker (AF13, computed when read). */
+    @field:Min(0) val unreadForMe: Int? = null,
 )
 
 /** `AttachmentRef`: a file held by document-service; the bytes never pass through this service. */

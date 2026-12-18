@@ -32,5 +32,6 @@ class AuditDtoMapper {
             permission = entry.permission,
             resourceType = entry.resourceType,
             result = entry.result,
+            clientId = entry.clientId,
         )
 }

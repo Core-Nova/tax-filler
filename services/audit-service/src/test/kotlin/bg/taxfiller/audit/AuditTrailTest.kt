@@ -353,6 +353,45 @@ class AuditTrailTest {
     }
 
     @Test
+    fun `AF28 the firm log filters by client, keeps the client on each entry and hashes it`() {
+        val firm = someone()
+        val client = someone()
+        val accountant = someone()
+        on(freshDay())
+        val opened =
+            record(accountant, relationship = "member", time = "2026-11-29T08:00:00.000Z")
+                .copy(bundle = "accountant", firmId = firm, clientId = client)
+        val otherClient = record(accountant, time = "2026-11-29T08:30:00.000Z").copy(firmId = firm, clientId = someone())
+        val noClient = record(accountant, time = "2026-11-29T08:40:00.000Z").copy(firmId = firm)
+        val otherFirm = record(accountant, time = "2026-11-29T08:50:00.000Z").copy(firmId = someone(), clientId = client)
+        listOf(opened, otherClient, noClient, otherFirm).forEach { records.append(it) }
+        // a client reference that is not a UUID is dropped on reading
+        val typed = record(accountant, time = "2026-11-29T07:00:00.000Z").copy(firmId = firm)
+        ingest.ingest(DecisionRecords.toJson(typed).replace("\"clientId\":null", "\"clientId\":\"ACME-1\"").toByteArray())
+        val bearer = "Bearer ${tokens.member(someone(), firm, listOf("partner"))}"
+
+        mvc.get("/v1/audit/firm?clientId=$client") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].decisionId") { value(opened.decisionId) }
+            jsonPath("$.items[0].clientId") { value(client) }
+        }
+        mvc.get("/v1/audit/firm?clientId=${client.uppercase()}") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+        }
+        mvc.get("/v1/audit/firm?clientId=ACME-1") { header("Authorization", bearer) }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("invalid_client") }
+        }
+        val day = LocalDate.ofInstant(clock.now, java.time.ZoneOffset.UTC)
+        val stored = repository.page(day, 0, 20)
+        stored.first { it.decisionId.toString() == opened.decisionId }.clientId shouldBe client
+        stored.first { it.decisionId.toString() == typed.decisionId }.clientId shouldBe null
+        chains.verify(day.toString()).ok shouldBe true
+    }
+
+    @Test
     fun `AC04 a ws without ws_roles is a solo workspace, not a firm - the firm log is not found`() {
         val solo = "Bearer ${tokens.member(someone(), someone(), emptyList())}"
         mvc.get("/v1/audit/firm") { header("Authorization", solo) }.andExpect { status { isNotFound() } }

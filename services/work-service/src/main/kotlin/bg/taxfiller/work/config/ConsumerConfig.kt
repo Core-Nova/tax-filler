@@ -16,6 +16,7 @@ import bg.taxfiller.work.event.MemberEventsListener
 import bg.taxfiller.work.event.PracticeEventsListener
 import bg.taxfiller.work.event.WorkCommandListener
 import bg.taxfiller.work.event.WorkEventConsumers
+import bg.taxfiller.work.repository.BookingStore
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.JobFactory
@@ -46,7 +47,8 @@ class EventListenersConfig {
         transactions: FirmTransactions,
         jobs: JobFactory,
         json: ObjectMapper,
-    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), jobs, json)
+        teams: BookingStore,
+    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions, teams), jobs, json)
 
     @Bean
     fun billingEventsListener(

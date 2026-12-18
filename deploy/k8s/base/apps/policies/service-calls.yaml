@@ -83,6 +83,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
+        - podSelector: { matchLabels: { app: conversation-service } } # conversation-file-ingest, conversation-file-place
         - podSelector: { matchLabels: { app: bff } } # bff-document
       ports:
         - { protocol: TCP, port: 8085 }

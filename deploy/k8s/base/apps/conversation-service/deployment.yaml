@@ -26,6 +26,9 @@ data:
   # service's machine token (client taxfiller-conversation-service, scope contacts:match), fetched here
   CONVERSATION_FIRM_MAIL_DOMAIN: mail.taxfiller.localhost
   CONVERSATION_TOKEN_URI: http://identity-service.taxfiller.svc:8081/oauth2/token
+  # AF14a: e-mail attachments are filed with document-service (POST /v1/internal/firm-files) with this service's machine
+  # token (scope files:ingest, audience document-service); empty: attachments are kept as type and size only
+  CONVERSATION_DOCUMENTS_URL: http://document-service.taxfiller.svc:8085
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -79,7 +82,11 @@ spec:
               valueFrom:
                 {
                   secretKeyRef:
-                    { name: app-credentials, key: CONVERSATION_SERVICE_CLIENT_SECRET, optional: true },
+                    {
+                      name: app-credentials,
+                      key: CONVERSATION_SERVICE_CLIENT_SECRET,
+                      optional: true,
+                    },
                 }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:

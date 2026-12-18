@@ -61,3 +61,38 @@ export const inboxCalls = (api: Requester) => ({
       { idempotencyKey: key },
     ),
 });
+
+/** A conversation thread as the BFF labels it (AF13): the states are there only while the firm's `firm.thread_states` is on. */
+export const threadQuery = (api: Requester, threadId: string) =>
+  queryOptions({
+    queryKey: queryKeys.firmInbox.thread(threadId),
+    queryFn: () =>
+      api.request<RecordEnvelope>('GET', `${BASE}/threads/${threadId}`, undefined, READ),
+    staleTime: STALE_MS.list,
+    retry: false,
+  });
+
+/** The messages of one thread, for their attachment links. */
+export const threadMessagesQuery = (api: Requester, threadId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: queryKeys.firmInbox.threadMessages(threadId),
+    queryFn: () =>
+      api.request<{ items: RecordEnvelope[] }>(
+        'GET',
+        `${BASE}/messages?thread=${threadId}&limit=100`,
+        undefined,
+        READ,
+      ),
+    enabled,
+    staleTime: STALE_MS.list,
+  });
+
+/** The caller's own read marker of a thread (`POST /threads/{id}/read|unread`). */
+export const threadCalls = (api: Requester) => ({
+  mark: (threadId: string, read: boolean) =>
+    api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/threads/${threadId}/${read ? 'read' : 'unread'}`,
+      {},
+    ),
+});

@@ -21,6 +21,8 @@ data class DecisionRecordEntity(
     val owner: String?,
     /** The firm the record belongs to; null outside a firm and for rows stored before the field existed (AX11). */
     val firmId: String? = null,
+    /** The client group the record belongs to; null outside a client and for rows stored before the field existed (AF28). */
+    val clientId: String? = null,
     val result: String,
     val reason: String?,
     val needsSecondApprover: Boolean,

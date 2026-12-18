@@ -2353,8 +2353,8 @@ components:
       type: object
       description: |
         Shared examples: `contracts/permissions/decision-records.yaml` (Kotlin, TypeScript and Python builders run them).
-        Every key is present (null when it does not apply), except `owner` and `firmId`, which records published before
-        they were added lack. No names, identifiers or amounts.
+        Every key is present (null when it does not apply), except `owner`, `firmId` and `clientId`, which records
+        published before they were added lack. No names, identifiers or amounts.
       additionalProperties: false
       required:
         - schemaVersion
@@ -2414,6 +2414,14 @@ components:
             The firm the record belongs to (`Resource.firm`), null outside a firm. Optional: added to schemaVersion 1
             as a minor, additive change (2026-12-10, AX11); producers send it, a reader must accept a record without
             it. audit-service uses it for a firm's access log (`GET /v1/audit/firm`).
+        clientId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            The client group the record belongs to (`Resource.client`, only when it is a UUID), null outside a client.
+            Optional: added to schemaVersion 1 as a minor, additive change (2026-12-18, AF28); producers send it, a
+            reader must accept a record without it. audit-service uses it to filter a firm's access log by client
+            ("who opened which client").
         result: { type: string, enum: [allow, deny] }
         reason:
           type: [string, 'null']

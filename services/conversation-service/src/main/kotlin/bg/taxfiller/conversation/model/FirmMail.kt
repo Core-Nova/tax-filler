@@ -93,12 +93,28 @@ data class AttachmentTarget(
     val idempotencyKey: String,
 )
 
-/** Files an attachment with document-service (`to_sort` without a client); the file id, or null when it was not taken. */
+/**
+ * Files an attachment with document-service (`to_sort` without a client); the file id, or null when it was not taken (a
+ * type or size document-service refuses, or the module is off for the firm). An outage throws
+ * [bg.taxfiller.conversation.model.AttachmentStoreUnavailableException]: nothing is made and the mail comes again.
+ */
 fun interface AttachmentFiler {
     fun file(
         target: AttachmentTarget,
         attachment: MailAttachment,
     ): UUID?
+
+    /**
+     * The thread of the mail was filed to a client group: the file follows (client and entity set, AF14a). True when it
+     * is there now (or there is nothing to move: the default); false when it could not be moved yet, so filing again
+     * tries again. Never throws.
+     */
+    fun place(
+        firmId: UUID,
+        documentId: UUID,
+        clientId: UUID,
+        entityId: UUID?,
+    ): Boolean = true
 }
 
 /** The DNS answers a custom domain is checked with; an unknown name is an empty list. */

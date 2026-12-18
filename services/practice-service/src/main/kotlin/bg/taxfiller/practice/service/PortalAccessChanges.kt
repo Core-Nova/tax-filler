@@ -87,11 +87,32 @@ class PortalAccessWriter(
             .mapNotNull { store.reader.findForUpdate(RecordTables.PORTAL_ACCESS, contact.firmId, it.id) }
             .map(store.rows::toModel)
             .filter { it.status != PortalAccessKind.REMOVED }
-            .forEach { access ->
-                val data = access.data.deepCopy()
-                data.remove(PortalAccessKind.INVITATION_ID)
-                write(access, access.copy(status = PortalAccessKind.REMOVED, data = data), change.caller.actorId)
-            }
+            .forEach { access -> remove(access, change.caller.actorId) }
+    }
+
+    /** AF28: every portal access of a client group that became former is removed; returns how many. */
+    fun clientLeft(
+        firmId: UUID,
+        clientId: UUID,
+        actorId: String,
+    ): Int {
+        val open =
+            store.reader
+                .byClients(RecordTables.PORTAL_ACCESS, firmId, listOf(clientId))
+                .mapNotNull { store.reader.findForUpdate(RecordTables.PORTAL_ACCESS, firmId, it.id) }
+                .map(store.rows::toModel)
+                .filter { it.status != PortalAccessKind.REMOVED }
+        open.forEach { remove(it, actorId) }
+        return open.size
+    }
+
+    private fun remove(
+        access: StoredRecord,
+        actorId: String,
+    ) {
+        val data = access.data.deepCopy()
+        data.remove(PortalAccessKind.INVITATION_ID)
+        write(access, access.copy(status = PortalAccessKind.REMOVED, data = data), actorId)
     }
 
     private fun write(

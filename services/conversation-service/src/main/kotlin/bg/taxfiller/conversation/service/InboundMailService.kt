@@ -191,6 +191,7 @@ class InboundMailService(
             val entities = data.putArray(ENTITY_IDS)
             hint.match?.entityId?.let { entities.add(it.toString()) }
             data.put(LAST_MESSAGE_AT, mail.receivedAt.toString())
+            ThreadWaiting.messageAdded(data, mail.receivedAt, incoming = true)
             mail.subject?.takeIf { it.isNotBlank() }?.let { data.put(ThreadKind.SUBJECT_INDEX, effects.sealed.textIndex(it)) }
             return insert(system, NewRecord(ThreadKind, hint.match?.clientId, data, mapOf(SUBJECT to mail.subject)), now)
         }
@@ -198,11 +199,12 @@ class InboundMailService(
         data.put(MESSAGE_COUNT, data.path(MESSAGE_COUNT).asInt(0) + 1)
         data.put(UNREAD_COUNT, data.path(UNREAD_COUNT).asInt(0) + 1)
         data.put(LAST_MESSAGE_AT, mail.receivedAt.toString())
+        val waiting = ThreadWaiting.messageAdded(data, mail.receivedAt, incoming = true)
         val updated = existing.copy(version = existing.version + 1, data = data, updatedAt = now)
         store.writer.update(ThreadKind.table, store.rows.toRow(updated))
         store.activity.add(
             RecordRef(firmId, ThreadKind.type, existing.id),
-            HistoryLine(now, system.actorId, HistoryKind.SYSTEM, changes = listOf(MESSAGE_COUNT, UNREAD_COUNT, LAST_MESSAGE_AT)),
+            HistoryLine(now, system.actorId, HistoryKind.SYSTEM, changes = listOf(MESSAGE_COUNT, UNREAD_COUNT, LAST_MESSAGE_AT) + waiting),
         )
         return updated
     }

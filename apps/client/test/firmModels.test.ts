@@ -292,6 +292,7 @@ const logRow = (id: string, who: string, actorId: string, extra: Record<string, 
   time: '2026-12-01T10:00:00Z',
   permission: 'job.read',
   allowed: true,
+  clientId: null,
   ...extra,
 });
 const logRows = [

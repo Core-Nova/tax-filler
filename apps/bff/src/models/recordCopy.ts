@@ -139,6 +139,8 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'mailboxes.status.live': { bg: 'Активна', en: 'Live' },
   'mailboxes.status.paused': { bg: 'На пауза', en: 'Paused' },
   'mailboxes.action.test': { bg: 'Тест', en: 'Test' },
+  'threads.status.open': { bg: 'Отворена', en: 'Open' },
+  'threads.status.archived': { bg: 'Архивирана', en: 'Archived' },
   'triage-items.status.new': { bg: 'Нов', en: 'New' },
   'triage-items.status.assigned': { bg: 'Възложен', en: 'Assigned' },
   'triage-items.status.waiting': { bg: 'Чака клиента', en: 'Waiting on client' },

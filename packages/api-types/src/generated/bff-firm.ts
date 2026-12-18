@@ -148,6 +148,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/booking/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The booking rules and every member's weekly hours (AF17, flags firm.booking and firm.calendar; 404 while off) */
+        get: operations["firmGetBooking"];
+        /** Sets slot length, buffer, horizon, notice and the cancel window; a partner (AF17) */
+        put: operations["firmSetBooking"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/booking/hours/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces one member's weekly working hours in Europe/Sofia; their own, or anyone's for a partner (AF17) */
+        put: operations["firmSetBookingHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/timer": {
         parameters: {
             query?: never;
@@ -749,6 +784,26 @@ export interface paths {
          * @description conversation-service `POST /v1/triage-items/{id}/{command}` with the caller's token and `If-Match`; the body is the command's input (`assigneeId`, `until`, `resolution`, `clientId`, ...) and is passed on as sent. Assignment to someone who is not an active member is 400 `not_a_member` and `wait` is 404 while `firm.inbox_tools` is off (AF37). The answer is the item, labelled.
          */
         post: operations["runTriageCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/threads/{id}/{command}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a conversation thread read or unread for the caller (AF13)
+         * @description conversation-service `POST /v1/threads/{id}/read` or `/unread` with the caller's token: sets or removes the caller's own read marker, so `unreadForMe` of the thread changes for them and for nobody else. 404 while `firm.thread_states` is off. The thread list (`GET /api/firm/v1/threads`) takes `waiting=us|client`, `unread=true` and `overdue=true` with the flag on. The answer is the thread, labelled.
+         */
+        post: operations["runThreadCommand"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1398,6 +1453,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/clients/{id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The exports of a client group, newest first (AF28) */
+        get: operations["firmClientExports"];
+        put?: never;
+        /**
+         * Export a client group's data, or make its hand-over package (AF28, partners)
+         * @description Flag `firm.data_protection` (decided by document-service: off, 404). document-service opens the export
+         *     (`client.offboard`, partners only: another role 403 `partner_only`); the BFF then reads the client group's
+         *     records from practice, work, billing and conversation with the caller's own token, every list filtered by
+         *     `client` (each read is that service's decision and is in the access log of the client), and sends them as one
+         *     part per service; document-service's worker zips them with the client's current files (`README.txt`,
+         *     `records/<part>.json`, CSV per record type, `files/`). A list whose module is off is named in the part's
+         *     `unavailable`. All or nothing: a service that does not answer cancels the export (502 `export_incomplete` with
+         *     `parts`); more than 10 000 records in one list is 422 `export_too_large`. The file is kept 7 days.
+         */
+        post: operations["firmClientExportStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/client-exports/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A 15-minute download link for a ready export (AF28)
+         * @description Each link is a decision record (`client.offboard`) in the client's access log. 409 `export_<status>` when not ready.
+         */
+        post: operations["firmClientExportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/clients/{id}/offboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The offboarding checklist of a client group (AF28)
+         * @description Joined with the caller's token: the client (practice), its exports (document-service, which decides the flag
+         *     and the permission: 404 off, 403 not a partner), its open jobs and tasks (work, first 100) and its portal
+         *     accesses not removed (practice). Steps: `export` (a ready or expired hand-over package, else any export),
+         *     `work` (nothing open), `portal` (no access left; with the flag on, the handover removes them) and `former`. A
+         *     service that does not answer is named in `partial` and its step is not done.
+         */
+        get: operations["firmClientOffboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/hand-back": {
         parameters: {
             query?: never;
@@ -1721,6 +1848,75 @@ export interface paths {
         put?: never;
         /** Sign a power of attorney */
         post: operations["portalSignPoa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/booking/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The free slots of the client's team (AF17, flags firm.booking and firm.calendar; 404 while off) */
+        get: operations["portalBookingSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/booking/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The contact's own bookings ahead (AF17) */
+        get: operations["portalListBookings"];
+        put?: never;
+        /** Books a free slot as a calendar meeting; the invitation is mailed (AF17) */
+        post: operations["portalBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/booking/meetings/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moves a booking to another free slot, until the firm's cancel window closes (AF17) */
+        post: operations["portalRescheduleBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/booking/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a booking, until the firm's cancel window closes (AF17) */
+        post: operations["portalCancelBooking"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2338,6 +2534,62 @@ export interface components {
             resourceType: string;
             /** @enum {string} */
             result: "allow" | "deny";
+            /**
+             * Format: uuid
+             * @description The client group the record was about (AF28), when known
+             */
+            clientId?: string | null;
+        };
+        /** @description An export of a client group (AF28), as document-service's `ClientExport`. */
+        ClientExport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** @enum {string} */
+            purpose?: "export" | "handover";
+            /** @enum {string} */
+            status: "collecting" | "building" | "ready" | "failed" | "expired";
+            parts?: string[];
+            requestedBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date-time */
+            readyAt?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            fileCount?: number | null;
+            size?: number | null;
+            failure?: string | null;
+        };
+        OffboardingItem: {
+            id: string;
+            /** @enum {string} */
+            type: "jobs" | "tasks" | "portal-access";
+            status: string;
+            title: string | null;
+        };
+        ClientOffboarding: {
+            /** Format: uuid */
+            clientId: string;
+            /** @description The client group status: prospect, client, leaving or former */
+            status: string;
+            /** Format: date */
+            handoverDate: string | null;
+            /** @description The client group version, for If-Match on its transitions */
+            version: number;
+            steps: {
+                /** @enum {string} */
+                key: "export" | "work" | "portal" | "former";
+                done: boolean;
+                count?: number;
+            }[];
+            export: null | components["schemas"]["ClientExport"];
+            openWork: components["schemas"]["OffboardingItem"][];
+            portalAccess: components["schemas"]["OffboardingItem"][];
+            partial: ("practice" | "work")[];
         };
         AccessLogPage: {
             items: components["schemas"]["AccessLogEntry"][];
@@ -2439,7 +2691,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
+        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
         Partial: string[];
         /** @description One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF. */
@@ -3424,6 +3676,98 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FirmWeeklyHours"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmGetBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As work-service answers (contracts/openapi/work.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSetBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    slotMinutes: number;
+                    bufferMinutes: number;
+                    horizonWeeks: number;
+                    noticeHours: number;
+                    cancelHours: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSetBookingHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    intervals: {
+                        weekday: number;
+                        startMinute: number;
+                        endMinute: number;
+                    }[];
+                };
             };
         };
         responses: {
@@ -4692,6 +5036,39 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    runThreadCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                command: "read" | "unread";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread after the command */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getInboxSettings: {
         parameters: {
             query?: never;
@@ -4938,8 +5315,14 @@ export interface operations {
                 kind?: string;
                 /** @description Files: the bin instead of the folders */
                 deleted?: "true" | "false";
-                /** @description Triage items: only those past the firm's first-reply time (AF37) */
+                /** @description Triage items: only those past the firm's first-reply time (AF37); threads: only open threads the client has waited on past it (AF13, flag firm.thread_states) */
                 overdue?: "true";
+                /** @description Threads (AF13, flag firm.thread_states): us = the client wrote last, client = the firm did */
+                waiting?: "us" | "client";
+                /** @description Messages: only those of this conversation thread (AF13) */
+                thread?: string;
+                /** @description Threads (AF13, flag firm.thread_states): only those with a message the caller has not read */
+                unread?: "true";
                 /** @description Time entries and timesheets: the ISO week */
                 week?: string;
                 /** @description Time entries and timesheets: the member */
@@ -6296,6 +6679,8 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                /** @description AF28: only the records about this client group (who opened which client) */
+                clientId?: string;
             };
             header?: never;
             path?: never;
@@ -6310,6 +6695,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessLogPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ClientExport"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientExportStart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default export
+                     * @enum {string}
+                     */
+                    purpose?: "export" | "handover";
+                };
+            };
+        };
+        responses: {
+            /** @description Collected; the zip is being built */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientExportLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                        expiresInSeconds: number;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientOffboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOffboarding"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -6897,6 +7422,182 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalBookingSlots: {
+        parameters: {
+            query?: {
+                /** @description The client group; optional for a contact with one */
+                client?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As work-service answers (contracts/openapi/work.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListBookings: {
+        parameters: {
+            query?: {
+                /** @description The client group; optional for a contact with one */
+                client?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As work-service answers (contracts/openapi/work.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalBook: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    client?: string;
+                    memberId: string;
+                    /** Format: date-time */
+                    start: string;
+                    topic?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description As work-service answers (contracts/openapi/work.yaml) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRescheduleBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    memberId: string;
+                    /** Format: date-time */
+                    start: string;
+                };
+            };
+        };
+        responses: {
+            /** @description As work-service answers (contracts/openapi/work.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalCancelBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As work-service answers (contracts/openapi/work.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

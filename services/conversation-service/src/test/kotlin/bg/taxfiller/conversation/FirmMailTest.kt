@@ -65,6 +65,22 @@ class FakeAttachmentFiler : AttachmentFiler {
 
     @Volatile var down = false
 
+    /** AF14a: the files moved to a client group, by document id; [placeFails] is a document-service that cannot take the move now. */
+    val placed = ConcurrentHashMap<UUID, Pair<UUID, UUID?>>()
+
+    @Volatile var placeFails = false
+
+    override fun place(
+        firmId: UUID,
+        documentId: UUID,
+        clientId: UUID,
+        entityId: UUID?,
+    ): Boolean {
+        if (placeFails) return false
+        placed[documentId] = clientId to entityId
+        return true
+    }
+
     override fun file(
         target: AttachmentTarget,
         attachment: MailAttachment,
@@ -133,6 +149,8 @@ class FirmMailTest : ConversationTestBase() {
     @BeforeEach
     fun up() {
         filer.down = false
+        filer.placeFails = false
+        filer.placed.clear()
     }
 
     private fun slug(): String = "firm-" + someone().take(8)
@@ -286,6 +304,56 @@ class FirmMailTest : ConversationTestBase() {
         target.clientId.toString() shouldBe client
         target.entityId.toString() shouldBe entity
         attachment["documentId"].asText() shouldBe filer.filed[target.idempotencyKey]!!.second.toString()
+    }
+
+    @Test
+    fun `an unknown sender's attachment is filed without a client and follows the thread when it is filed`() {
+        val (partner, local, mailbox) = firmWithAddress()
+        raw(rawMail("$local@$domain", from = "stranger@example.test", attachment = true)).status shouldBe 202
+        val item = items(partner, mailbox)[0]
+        val target = filer.calls.last()
+        target.clientId shouldBe null
+        target.entityId shouldBe null
+        val documentId =
+            item["data"]["threadId"].asText().let {
+                get("messages?thread=$it", partner).body!!["items"][0]["data"]["attachments"][0]["documentId"].asText()
+            }
+        documentId shouldBe filer.filed[target.idempotencyKey]!!.second.toString()
+        filer.placed.isEmpty() shouldBe true
+        val client = someone()
+        val entity = someone()
+        postAt(
+            "triage-items/${item["id"].asText()}/file",
+            partner,
+            "\"${item["version"].asInt()}\"",
+            mapOf(
+                "clientId" to client,
+                "entityId" to entity,
+            ),
+        ).status shouldBe
+            200
+        filer.placed[UUID.fromString(documentId)] shouldBe (UUID.fromString(client) to UUID.fromString(entity))
+        val thread = get("threads/${item["data"]["threadId"].asText()}", partner).body!!
+        thread["data"].has("attachmentsPending") shouldBe false
+    }
+
+    @Test
+    fun `an attachment that could not follow the thread is counted and filing again moves it`() {
+        val (partner, local, mailbox) = firmWithAddress()
+        raw(rawMail("$local@$domain", from = "stranger@example.test", attachment = true)).status shouldBe 202
+        val item = items(partner, mailbox)[0]
+        val client = someone()
+        filer.placeFails = true
+        val first =
+            postAt("triage-items/${item["id"].asText()}/file", partner, "\"${item["version"].asInt()}\"", mapOf("clientId" to client))
+        first.status shouldBe 200
+        val threadPath = "threads/${item["data"]["threadId"].asText()}"
+        get(threadPath, partner).body!!["data"]["attachmentsPending"].asInt() shouldBe 1
+        filer.placed.isEmpty() shouldBe true
+        filer.placeFails = false
+        postAt("triage-items/${item["id"].asText()}/file", partner, first.ifMatch(), mapOf("clientId" to client)).status shouldBe 200
+        filer.placed.size shouldBe 1
+        get(threadPath, partner).body!!["data"].has("attachmentsPending") shouldBe false
     }
 
     @Test

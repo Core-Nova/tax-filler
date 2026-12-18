@@ -37,7 +37,7 @@ info:
     **Records.** Firm records are passed through to the owning service using the record pattern (libs/records). They
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
-    automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites,
+    automations, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites,
     absences, assignments, facts, intake-forms, portal-access, leads, related-people). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
@@ -227,6 +227,83 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/FirmWeeklyHours' }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/booking/settings:
+    get:
+      tags: [firm-records]
+      operationId: firmGetBooking
+      summary: "The booking rules and every member's weekly hours (AF17, flags firm.booking and firm.calendar; 404 while off)"
+      x-permission: job.read
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: firmSetBooking
+      summary: "Sets slot length, buffer, horizon, notice and the cancel window; a partner (AF17)"
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotMinutes, bufferMinutes, horizonWeeks, noticeHours, cancelHours]
+              additionalProperties: false
+              properties:
+                slotMinutes: { type: integer, minimum: 10, maximum: 240 }
+                bufferMinutes: { type: integer, minimum: 0, maximum: 120 }
+                horizonWeeks: { type: integer, minimum: 1, maximum: 12 }
+                noticeHours: { type: integer, minimum: 0, maximum: 168 }
+                cancelHours: { type: integer, minimum: 0, maximum: 168 }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/booking/hours/{memberId}:
+    put:
+      tags: [firm-records]
+      operationId: firmSetBookingHours
+      summary: "Replaces one member's weekly working hours in Europe/Sofia; their own, or anyone's for a partner (AF17)"
+      x-permission: meeting.write
+      parameters:
+        - { name: memberId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [intervals]
+              additionalProperties: false
+              properties:
+                intervals:
+                  type: array
+                  maxItems: 28
+                  items:
+                    type: object
+                    required: [weekday, startMinute, endMinute]
+                    additionalProperties: false
+                    properties:
+                      weekday: { type: integer, minimum: 1, maximum: 7 }
+                      startMinute: { type: integer, minimum: 0, maximum: 1439 }
+                      endMinute: { type: integer, minimum: 1, maximum: 1440 }
       responses:
         '204': { description: Saved }
         '400': { $ref: '#/components/responses/Problem' }
@@ -1117,6 +1194,30 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/threads/{id}/{command}:
+    post:
+      tags: [firm-records]
+      operationId: runThreadCommand
+      summary: 'Mark a conversation thread read or unread for the caller (AF13)'
+      description: |
+        conversation-service `POST /v1/threads/{id}/read` or `/unread` with the caller's token: sets or removes the caller's own read marker, so `unreadForMe` of the thread changes for them and for nobody else. 404 while `firm.thread_states` is off. The thread list (`GET /api/firm/v1/threads`) takes `waiting=us|client`, `unread=true` and `overdue=true` with the flag on. The answer is the thread, labelled.
+      x-permission: firm.read
+      x-permission-note: 'conversation-service decides (`mail.read`); the BFF forwards the token and relays problems unchanged.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: command, in: path, required: true, schema: { type: string, enum: [read, unread] } }
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The thread after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/firm/v1/inbox/settings:
     get:
       tags: [firm-records]
@@ -1319,7 +1420,10 @@ paths:
         - { name: year, in: query, required: false, description: 'Files: the tax year of the folder', schema: { type: integer, minimum: 2000, maximum: 2100 } }
         - { name: kind, in: query, required: false, description: 'Files: the folder kind (sales_invoices, bank_statements, ...)', schema: { type: string, pattern: '^[a-z][a-z_]{0,39}$' } }
         - { name: deleted, in: query, required: false, description: 'Files: the bin instead of the folders', schema: { type: string, enum: ['true', 'false'] } }
-        - { name: overdue, in: query, required: false, description: 'Triage items: only those past the firm''s first-reply time (AF37)', schema: { type: string, enum: ['true'] } }
+        - { name: overdue, in: query, required: false, description: 'Triage items: only those past the firm''s first-reply time (AF37); threads: only open threads the client has waited on past it (AF13, flag firm.thread_states)', schema: { type: string, enum: ['true'] } }
+        - { name: waiting, in: query, required: false, description: 'Threads (AF13, flag firm.thread_states): us = the client wrote last, client = the firm did', schema: { type: string, enum: [us, client] } }
+        - { name: thread, in: query, required: false, description: 'Messages: only those of this conversation thread (AF13)', schema: { type: string, format: uuid } }
+        - { name: unread, in: query, required: false, description: 'Threads (AF13, flag firm.thread_states): only those with a message the caller has not read', schema: { type: string, enum: ['true'] } }
         - { name: week, in: query, required: false, description: 'Time entries and timesheets: the ISO week', schema: { type: string, pattern: '^\d{4}-W\d{2}$' } }
         - { name: member, in: query, required: false, description: 'Time entries and timesheets: the member', schema: { type: string, format: uuid } }
         - { name: period, in: query, required: false, description: 'Invoices: the period (YYYY-MM); files: a month (YYYY-MM) or a year (YYYY)', schema: { type: string, pattern: '^\d{4}(-\d{2})?$' } }
@@ -2271,12 +2375,133 @@ paths:
       parameters:
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: clientId, in: query, required: false, description: 'AF28: only the records about this client group (who opened which client)', schema: { type: string, format: uuid } }
       responses:
         '200':
           description: One page, newest first
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AccessLogPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/exports:
+    post:
+      tags: [firm-records]
+      operationId: firmClientExportStart
+      summary: 'Export a client group''s data, or make its hand-over package (AF28, partners)'
+      description: |
+        Flag `firm.data_protection` (decided by document-service: off, 404). document-service opens the export
+        (`client.offboard`, partners only: another role 403 `partner_only`); the BFF then reads the client group's
+        records from practice, work, billing and conversation with the caller's own token, every list filtered by
+        `client` (each read is that service's decision and is in the access log of the client), and sends them as one
+        part per service; document-service's worker zips them with the client's current files (`README.txt`,
+        `records/<part>.json`, CSV per record type, `files/`). A list whose module is off is named in the part's
+        `unavailable`. All or nothing: a service that does not answer cancels the export (502 `export_incomplete` with
+        `parts`); more than 10 000 records in one list is 422 `export_too_large`. The file is kept 7 days.
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides (`client.offboard` on the client group); each service decides its own reads'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                purpose: { type: string, enum: [export, handover], default: export }
+      responses:
+        '202':
+          description: Collected; the zip is being built
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientExport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      tags: [firm-records]
+      operationId: firmClientExports
+      summary: 'The exports of a client group, newest first (AF28)'
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides (`client.offboard`); flag `firm.data_protection` off is 404'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The exports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ClientExport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/client-exports/{id}/link:
+    post:
+      tags: [firm-records]
+      operationId: firmClientExportLink
+      summary: 'A 15-minute download link for a ready export (AF28)'
+      description: Each link is a decision record (`client.offboard`) in the client's access log. 409 `export_<status>` when not ready.
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides on the export''s client group'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The signed link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresInSeconds, expiresAt]
+                properties:
+                  url: { type: string, format: uri }
+                  expiresInSeconds: { type: integer }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/offboarding:
+    get:
+      tags: [firm-screens]
+      operationId: firmClientOffboarding
+      summary: 'The offboarding checklist of a client group (AF28)'
+      description: |
+        Joined with the caller's token: the client (practice), its exports (document-service, which decides the flag
+        and the permission: 404 off, 403 not a partner), its open jobs and tasks (work, first 100) and its portal
+        accesses not removed (practice). Steps: `export` (a ready or expired hand-over package, else any export),
+        `work` (nothing open), `portal` (no access left; with the flag on, the handover removes them) and `former`. A
+        service that does not answer is named in `partial` and its step is not done.
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides first; practice and work decide their own reads'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The checklist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientOffboarding' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2713,6 +2938,130 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '501': { $ref: '#/components/responses/NotImplemented' }
+  /api/portal/v1/booking/slots:
+    get:
+      tags: [portal]
+      operationId: portalBookingSlots
+      summary: "The free slots of the client's team (AF17, flags firm.booking and firm.calendar; 404 while off)"
+      x-permission: portal.message
+      parameters:
+        - { name: client, in: query, required: false, description: 'The client group; optional for a contact with one', schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/booking/meetings:
+    get:
+      tags: [portal]
+      operationId: portalListBookings
+      summary: "The contact's own bookings ahead (AF17)"
+      x-permission: portal.message
+      parameters:
+        - { name: client, in: query, required: false, description: 'The client group; optional for a contact with one', schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [portal]
+      operationId: portalBook
+      summary: "Books a free slot as a calendar meeting; the invitation is mailed (AF17)"
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberId, start]
+              additionalProperties: false
+              properties:
+                client: { type: string, format: uuid }
+                memberId: { type: string, maxLength: 64 }
+                start: { type: string, format: date-time }
+                topic: { type: string, maxLength: 80 }
+      responses:
+        '201':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/booking/meetings/{id}/reschedule:
+    post:
+      tags: [portal]
+      operationId: portalRescheduleBooking
+      summary: "Moves a booking to another free slot, until the firm's cancel window closes (AF17)"
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberId, start]
+              additionalProperties: false
+              properties:
+                memberId: { type: string, maxLength: 64 }
+                start: { type: string, format: date-time }
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/booking/meetings/{id}/cancel:
+    post:
+      tags: [portal]
+      operationId: portalCancelBooking
+      summary: "Cancels a booking, until the firm's cancel window closes (AF17)"
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: As work-service answers (contracts/openapi/work.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/meetings:
     get:
       tags: [portal]
@@ -3627,6 +3976,61 @@ components:
         permission: { type: string }
         resourceType: { type: string }
         result: { type: string, enum: [allow, deny] }
+        clientId: { type: [string, 'null'], format: uuid, description: 'The client group the record was about (AF28), when known' }
+    ClientExport:
+      type: object
+      description: An export of a client group (AF28), as document-service's `ClientExport`.
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        purpose: { type: string, enum: [export, handover] }
+        status: { type: string, enum: [collecting, building, ready, failed, expired] }
+        parts: { type: array, items: { type: string } }
+        requestedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        readyAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        fileCount: { type: [integer, 'null'] }
+        size: { type: [integer, 'null'] }
+        failure: { type: [string, 'null'] }
+    OffboardingItem:
+      type: object
+      required: [id, type, status, title]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [jobs, tasks, portal-access] }
+        status: { type: string }
+        title: { type: [string, 'null'] }
+    ClientOffboarding:
+      type: object
+      required: [clientId, status, handoverDate, version, steps, export, openWork, portalAccess, partial]
+      properties:
+        clientId: { type: string, format: uuid }
+        status: { type: string, description: 'The client group status: prospect, client, leaving or former' }
+        handoverDate: { type: [string, 'null'], format: date }
+        version: { type: integer, description: 'The client group version, for If-Match on its transitions' }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, done]
+            properties:
+              key: { type: string, enum: [export, work, portal, former] }
+              done: { type: boolean }
+              count: { type: integer }
+        export:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ClientExport'
+        openWork:
+          type: array
+          items: { $ref: '#/components/schemas/OffboardingItem' }
+        portalAccess:
+          type: array
+          items: { $ref: '#/components/schemas/OffboardingItem' }
+        partial: { type: array, items: { type: string, enum: [practice, work] } }
     AccessLogPage:
       type: object
       required: [items, nextCursor]
@@ -3754,7 +4158,7 @@ components:
               code: { type: string }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.

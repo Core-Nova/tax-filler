@@ -347,7 +347,7 @@ export const firmRecordsMessages = {
       'Филтрите важат за вече заредените записи; заредете още, за да търсите по-назад.',
     'firm.log.filter.none': 'Няма записи по тези филтри.',
     'firm.log.filter.noGroup':
-      'Записите не носят клиентска група, затова не може да се филтрира по нея.',
+      'Клиентската група се записва от 18.12.2026; по-старите записи не се показват при филтър по клиент.',
     'firm.log.shown': 'Показани: {n} от {total}',
     'firm.log.action.case.read': 'Преглед на дело',
     'firm.log.action.document.read': 'Преглед на документ',
@@ -720,7 +720,7 @@ export const firmRecordsMessages = {
       'Filters apply to the entries already loaded; load more to search further back.',
     'firm.log.filter.none': 'No entries match these filters.',
     'firm.log.filter.noGroup':
-      'Entries carry no client group, so the list cannot be filtered by one.',
+      'The client group is recorded from 18 Dec 2026; older entries do not show under a client filter.',
     'firm.log.shown': 'Shown: {n} of {total}',
     'firm.log.action.case.read': 'Viewing a case',
     'firm.log.action.document.read': 'Viewing a document',

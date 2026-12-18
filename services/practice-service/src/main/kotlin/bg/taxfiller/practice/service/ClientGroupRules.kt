@@ -17,12 +17,14 @@ import java.util.UUID
 
 /**
  * Client groups: offboarding takes the handover date, taking back clears it; every move is announced as
- * `practice.client.status_changed.v1`. `leadId` and `restricted` are shown from the client's assignment.
+ * `practice.client.status_changed.v1`. `leadId` and `restricted` are shown from the client's assignment. Becoming
+ * former removes the client's portal access when `firm.data_protection` is on ([FormerClientPortal], AF28).
  */
 class ClientGroupRules(
     private val reader: RecordReader,
     private val rows: RecordRowMapper,
     private val events: PracticeEventRecorder,
+    private val former: FormerClientPortal? = null,
 ) : RecordRules {
     override val type = ClientGroupKind.type
 
@@ -45,6 +47,7 @@ class ClientGroupRules(
         val after = change.after ?: return
         if (before.status == after.status) return
         events.clientStatusChanged(after.firmId, change.caller.actorId, after.id, before.status, after.status)
+        former?.statusChanged(change)
     }
 
     override fun decorate(

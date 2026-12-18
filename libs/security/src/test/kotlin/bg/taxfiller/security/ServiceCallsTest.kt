@@ -63,7 +63,7 @@ class ServiceCallsTest {
     @Test
     fun `every service scope names one target`() {
         Scopes.SERVICE_AUDIENCES.keys shouldBe
-            setOf(Scopes.FLAGS_READ, Scopes.CONTACT_POINTS_READ, Scopes.DEADLINES_READ, Scopes.CONTACTS_MATCH)
+            setOf(Scopes.FLAGS_READ, Scopes.CONTACT_POINTS_READ, Scopes.DEADLINES_READ, Scopes.CONTACTS_MATCH, Scopes.FILES_INGEST)
         Scopes.SERVICE_AUDIENCES.values.none { it == "taxfiller-api" } shouldBe true
     }
 }

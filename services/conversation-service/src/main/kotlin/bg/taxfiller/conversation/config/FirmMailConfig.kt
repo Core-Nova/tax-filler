@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.config
 
+import bg.taxfiller.conversation.client.HttpAttachmentFiler
 import bg.taxfiller.conversation.client.HttpContactDirectory
 import bg.taxfiller.conversation.client.JndiDnsLookup
 import bg.taxfiller.conversation.client.MailpitInboundSource
@@ -125,12 +126,20 @@ class FirmMailConfig {
     }
 
     /**
-     * document-service's route for e-mail attachments (scope `firm-files:import`) is a later item: its firm files need a
-     * client group, and an unknown sender's mail has none. Until then nothing is filed and attachments are kept as type
-     * and size only (`not_filed`); tests give a fake.
+     * document-service's firm files (AF14a, scope `files:ingest`): attachments are filed without a client when the sender
+     * is unknown, and follow the thread when it is filed to one. Without the URL or a machine token nothing is filed and
+     * attachments are kept as type and size only (`not_filed`); tests give a fake.
      */
     @Bean
-    fun attachmentFiler(): AttachmentFiler = AttachmentFiler { _, _ -> null }
+    fun attachmentFiler(
+        props: ConversationProperties,
+        clock: Clock,
+    ): AttachmentFiler {
+        val mail = props.firmMail
+        val tokens = tokens(mail, Scopes.FILES_INGEST, clock)
+        if (mail.documentsUrl.isBlank() || tokens == null) return AttachmentFiler { _, _ -> null }
+        return HttpAttachmentFiler(mail.documentsUrl, tokens)
+    }
 
     @Bean
     fun rawMailStorage(

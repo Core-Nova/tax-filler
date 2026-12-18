@@ -49,8 +49,8 @@ class HashChainTest {
 
     @Test
     fun `a record without owner hashes exactly as before the field existed`() {
-        // a record from before both optional fields existed had neither key
-        val legacy = DecisionRecords.toJson(base).replace("\"owner\":null,", "").replace("\"firmId\":null,", "")
+        // a record from before the optional fields existed had none of their keys
+        val legacy = legacyJson()
         legacy.contains("\"owner\":") shouldBe false
         val expected =
             java.security.MessageDigest
@@ -63,7 +63,7 @@ class HashChainTest {
 
     @Test
     fun `AX11 a record without firmId hashes exactly as before the field existed`() {
-        val legacy = DecisionRecords.toJson(base).replace("\"owner\":null,", "").replace("\"firmId\":null,", "")
+        val legacy = legacyJson()
         legacy.contains("\"firmId\":") shouldBe false
         val expected =
             java.security.MessageDigest
@@ -73,6 +73,23 @@ class HashChainTest {
         HashChain.hash(HashChain.GENESIS, base) shouldBe expected
         HashChain.hash(HashChain.GENESIS, base.copy(firmId = someone())) shouldNotBe expected
     }
+
+    @Test
+    fun `AF28 a record without clientId hashes exactly as before the field existed`() {
+        val legacy = legacyJson()
+        legacy.contains("\"clientId\":") shouldBe false
+        val expected =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest((HashChain.GENESIS + legacy).toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        HashChain.hash(HashChain.GENESIS, base) shouldBe expected
+        HashChain.hash(HashChain.GENESIS, base.copy(clientId = someone())) shouldNotBe expected
+    }
+
+    /** The JSON a producer made before `owner`, `firmId` and `clientId` existed: none of their keys. */
+    private fun legacyJson(): String =
+        listOf("owner", "firmId", "clientId").fold(DecisionRecords.toJson(base)) { json, key -> json.replace("\"$key\":null,", "") }
 
     @Test
     fun `any field or the previous hash changes the hash`() {

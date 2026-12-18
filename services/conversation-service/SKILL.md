@@ -256,10 +256,13 @@ off, the routes below are 404 and mail goes out exactly as before):
   nothing, `setup` goes live, events with ids only, absence cover).
 - **Attachments** go through `AttachmentFiler` before the transaction, keyed per message and index (a retry files
   nothing twice), and only `{documentId, mimeType, sizeBytes}` are kept on the message (`data.attachments`) and in
-  `inbound_message.attachments`; an outage is 503 `attachments_unavailable` (nothing made, sent again later). **Not built
-  yet:** document-service's side (`POST /v1/internal/firm-files`, scope `firm-files:import`): its firm files need a client
-  group, which an unknown sender's mail does not have. Until then `CONVERSATION_DOCUMENTS_URL` stays empty, the filer is
-  a no-op and attachments are kept as type and size only (`status: not_filed`); the bytes are not kept.
+  `inbound_message.attachments`; an outage is 503 `attachments_unavailable` (nothing made, sent again later). With `CONVERSATION_DOCUMENTS_URL` and the
+  client secret set, `HttpAttachmentFiler` posts each PDF/JPEG/PNG to document-service (AF14a: `POST /v1/internal/firm-files`,
+  scope `files:ingest`, key = Message-ID + part index, no client while the sender is unknown); document-service refusing a file
+  (type, size, name) is `not_filed`, an outage or a rejected token is 503. When a thread is filed to a client (`file` command),
+  its attachments follow (`POST .../{id}/file`, best effort inside the filing; `attachmentsPending` on the thread counts the
+  ones that did not, filing again retries). Without the URL the filer is a no-op and attachments are kept as type and size
+  only (`status: not_filed`).
 - **Outgoing** (`FirmMailEnvelope`, the last step of `MailDelivery`): From the firm address under the firm's name; a
   reply in a thread carries `Reply-To: <slug>+r-<token>@domain` (token = 24 hex of a keyed HMAC of firm and thread under
   the body key, SHA-256 kept in `reply_token`; after a key rotation a thread has two, both work), `In-Reply-To` the
@@ -272,9 +275,28 @@ off, the routes below are 404 and mail goes out exactly as before):
   outbound headers and the three ways an answer finds its thread, forged reply tokens, RLS; fakes for the directory, the
   filer and DNS), `FirmMailFlagOffTest`.
 
+## Thread states (AF13, flag `firm.thread_states`)
+
+Already there from AF37 and AF14: one thread per client group with app messages and e-mails, internal notes as comments with
+@mentions (`notify.requested`), assignment, canned replies, entity tags (`entityIds` by PATCH), attachment references.
+New, behind the flag (default off; off, the fields and routes below do not exist and a state filter is 404):
+
+- **Who owes the next answer.** A thread keeps `lastDirection` (`in` client or outside sender, `out` firm) and `waitingSince`
+  (when the unanswered incoming run began; removed by a firm message). Set in `ThreadCounters.messageAdded` and by inbound
+  mail whatever the flag says (so switching it on has the history); read-only for clients of the API. A response adds, for
+  an open thread: `waiting` (`us`: the client wrote last, `client`: the firm did), `replyDueAt` (= `waitingSince` + the AF37
+  first-reply hours, only while `waiting` is `us`), `overdue`.
+- **Unread per member.** Table `thread_member_read` (V11, forced RLS; account id and time only). `POST /v1/threads/{id}/read` sets
+  the caller's own marker to now, `.../unread` removes it. `unreadForMe` counts incoming messages created after the marker
+  (no marker: all of them). `unreadCount` stays the firm-shared counter of before.
+- **List filters** `GET /v1/threads?waiting=us|client&unread=true&overdue=true` (overdue: open, client waiting since before
+  now minus the first-reply hours; no hours set, none). Portal contacts see none of it.
+- **Attachments of e-mails** are filed with document-service (AF14a, above); `attachmentsPending` on a thread counts files
+  that could not yet follow a filing. Attachments of app messages stay as references; not validated against document-service.
+
 ## Not built
 
-AF14 leftovers: document-service's attachment route (above), a reply to a fresh mail (no thread) starting a thread, DKIM
+AF14 leftovers: a reply to a fresh mail (no thread) starting a thread, DKIM
 signing by our own relay (the provider signs today). `conversation.mention.created.v1` (design; mentions go through `notify.requested`), provider events driving
 opened/replied/bounced (members move them through `/transitions`), sending attachments, the mail provider's
 bounce webhook.

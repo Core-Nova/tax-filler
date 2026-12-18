@@ -97,6 +97,8 @@ tags:
     description: Absence cover (AF05)
   - name: calendar
     description: Firm calendar - meetings, invitations and the merged view (AF16, behind firm.calendar)
+  - name: booking
+    description: Client booking link - hours, rules and the slots a portal contact books (AF17, behind firm.booking and firm.calendar)
   - name: automations
     description: Automation rules
   - name: ops
@@ -4324,6 +4326,264 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Problem"
+  /v1/booking/settings:
+    get:
+      tags:
+        - booking
+      operationId: getBookingSetup
+      summary: The booking rules and every member's hours (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar` (404 while either is off). `settings` are the firm's rules (`custom: false` while no partner has set them: 30-minute slots, no buffer, 4 weeks ahead, 24 hours of notice, cancel or move up to 24 hours before); `members` lists each member who has weekly hours (Europe/Sofia, ISO weekday, minutes from midnight).
+      x-permission: job.read
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSetup"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - booking
+      operationId: saveBookingSettings
+      summary: Set the booking rules (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. Partner only (`firm.manage`). Slot 10 to 240 minutes, buffer 0 to 120, horizon 1 to 12 weeks, notice 0 to 168 hours, cancel window 0 to 168 hours (else 400 `out_of_range`). Applies to slots offered from now on; bookings already made keep their time.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingSettings"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/booking/hours/{memberId}:
+    put:
+      tags:
+        - booking
+      operationId: saveBookingHours
+      summary: Set a member's weekly working hours (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. Replaces the whole week (an empty list: no bookable time). A member sets their own hours with `meeting.write`; a partner (`firm.manage`) anyone's (403 `not_own` otherwise). Only an active member of the firm has hours (404). At most four intervals a day, none overlapping (400 `overlap`, `too_many`, `before_start`, `out_of_range`).
+      x-permission: meeting.write
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingHoursBody"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/portal/booking/slots:
+    get:
+      tags:
+        - booking
+      operationId: listBookingSlots
+      summary: The free slots of the client's team (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. For a portal contact (`ws_roles: [contact]`) with an access on `clientId` (404 otherwise, as for an unknown client). Each slot is one member's free time: their weekly hours in Europe/Sofia in slots of the firm's length, from the notice to the horizon, without their meetings and bookings (and the buffer around them) and without days away. Only the client's team is offered (lead, backup, assigned members) and only active members; `role` is `lead`, `backup` or `team`. Sorted by start, then lead first. `from` and `to` narrow the days (ISO, inclusive).
+      x-permission: portal.message
+      parameters:
+        - name: clientId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSlots"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/portal/booking/meetings:
+    get:
+      tags:
+        - booking
+      operationId: listBookings
+      summary: The contact's own bookings ahead (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. Only the caller's own bookings that are still booked and not over, earliest first; `clientId` narrows them (404 without an access on it). `canChange` is false once `changeUntil` has passed.
+      x-permission: portal.message
+      parameters:
+        - name: clientId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - booking
+      operationId: createBooking
+      summary: Book a slot (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. Makes an AF16 calendar meeting (the member organises, the contact is the attendee and has accepted) and mails the `.ics` invitation to the contact. `memberId` and `start` are one slot of the slots list; `topic` (at most 80 characters, sealed like a title) is the meeting's title, else a fixed word. The slot is checked again under a lock on the member's time: 409 `slot_unavailable` when it is gone or never was on offer, 409 `too_many` when the contact already has three bookings ahead. 404 without an access on the client.
+      x-permission: portal.message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingRequest"
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/portal/booking/meetings/{id}/reschedule:
+    post:
+      tags:
+        - booking
+      operationId: rescheduleBooking
+      summary: Move a booking to another slot (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. The same meeting moves (same UID, `SEQUENCE` up, a new `.ics`), also to another member of the team. Up to the firm's cancel window before the start (409 `too_late`); the new slot is checked as when booking (409 `slot_unavailable`); a cancelled booking is 409 `cancelled`; the same slot again changes nothing. Another person's booking is 404.
+      x-permission: portal.message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RescheduleRequest"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/portal/booking/meetings/{id}/cancel:
+    post:
+      tags:
+        - booking
+      operationId: cancelBooking
+      summary: Cancel a booking (AF17)
+      description: |
+        Behind `firm.booking` and `firm.calendar`. The meeting is cancelled (`METHOD:CANCEL` to the contact) and the slot is free again. Up to the firm's cancel window before the start (409 `too_late`); cancelling again changes nothing. Another person's booking is 404.
+      x-permission: portal.message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
 components:
   securitySchemes:
@@ -6521,3 +6781,172 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CalendarItem"
+    BookingSettings:
+      type: object
+      required: [slotMinutes, bufferMinutes, horizonWeeks, noticeHours, cancelHours]
+      properties:
+        slotMinutes:
+          type: integer
+          minimum: 10
+          maximum: 240
+        bufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+          description: Kept free on both sides of every meeting
+        horizonWeeks:
+          type: integer
+          minimum: 1
+          maximum: 12
+        noticeHours:
+          type: integer
+          minimum: 0
+          maximum: 168
+          description: No slot starts sooner than this from now
+        cancelHours:
+          type: integer
+          minimum: 0
+          maximum: 168
+          description: The contact cancels or moves a booking until this many hours before it
+    WorkInterval:
+      type: object
+      required: [weekday, startMinute, endMinute]
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday, 1 Monday to 7 Sunday
+        startMinute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+          description: Minutes from midnight in Europe/Sofia
+        endMinute:
+          type: integer
+          minimum: 1
+          maximum: 1440
+    BookingHoursBody:
+      type: object
+      properties:
+        intervals:
+          type: array
+          maxItems: 28
+          items:
+            $ref: "#/components/schemas/WorkInterval"
+    MemberHours:
+      type: object
+      required: [memberId, intervals]
+      properties:
+        memberId:
+          type: string
+        intervals:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkInterval"
+    BookingSetup:
+      type: object
+      required: [settings, custom, members]
+      properties:
+        settings:
+          $ref: "#/components/schemas/BookingSettings"
+        custom:
+          type: boolean
+          description: False while the firm has set no rules (the defaults apply)
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberHours"
+    BookingSlot:
+      type: object
+      required: [start, end, memberId, role]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        memberId:
+          type: string
+        role:
+          type: string
+          enum: [lead, backup, team]
+    BookingSlots:
+      type: object
+      required: [settings, timeZone, slots]
+      properties:
+        settings:
+          $ref: "#/components/schemas/BookingSettings"
+        timeZone:
+          type: string
+          description: Europe/Sofia, the zone the hours are in
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingSlot"
+    BookingRequest:
+      type: object
+      required: [clientId, memberId, start]
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+        start:
+          type: string
+          format: date-time
+        topic:
+          type: string
+          maxLength: 80
+    RescheduleRequest:
+      type: object
+      required: [memberId, start]
+      properties:
+        memberId:
+          type: string
+        start:
+          type: string
+          format: date-time
+    Booking:
+      type: object
+      required: [id, meetingId, clientId, memberId, start, end, timeZone, status, changeUntil, canChange]
+      properties:
+        id:
+          type: string
+          format: uuid
+        meetingId:
+          type: string
+          format: uuid
+          description: The calendar meeting, also the UID of the invitation
+        clientId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        status:
+          type: string
+          enum: [booked, cancelled]
+        changeUntil:
+          type: string
+          format: date-time
+          description: The last moment the contact may cancel or move it
+        canChange:
+          type: boolean
+    BookingList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"

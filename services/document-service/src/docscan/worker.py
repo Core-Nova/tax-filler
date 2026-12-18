@@ -52,7 +52,7 @@ from .api.logs import configure as configure_logging
 from .api.logs import ctx
 from .api.service import requeue_if_stuck, template_set_version
 from .api.storage import ObjectMissingError, Storage
-from .firm.config import build_bin_purge
+from .firm.config import build_bin_purge, build_export_builder
 from .metrics import serve_metrics
 from .pagepng import array_to_png
 from .retention import cleanup_export_copies, cleanup_stale_uploads, delete_user_documents
@@ -169,6 +169,7 @@ class Worker:
         users = asyncio.create_task(self._loop(self.poll_user_deleted))
         sweeper = asyncio.create_task(self._sweep_loop())
         binner = asyncio.create_task(self._bin_loop())
+        exporter = asyncio.create_task(self._export_loop())
         metrics = asyncio.create_task(serve_metrics(self.s, self.scan_pending, self._stop))
         access = AccessConsumer(self.s, self.bus, build_access_follower(self.s, self.db))
         await access.setup()
@@ -179,6 +180,7 @@ class Worker:
             firm_access.cancel()
             sweeper.cancel()
             binner.cancel()
+            exporter.cancel()
             metrics.cancel()
             cleaner.cancel()
             users.cancel()
@@ -228,6 +230,21 @@ class Worker:
             except Exception as exc:
                 log.error("bin purge failed", extra=ctx(error=type(exc).__name__))
             await asyncio.sleep(self.s.bin_purge_interval_seconds)
+
+    async def sweep_exports(self) -> int:
+        """AF28: one pass over the clients' exports (build, expire, give up); returns how many
+        changed. Runs whatever the flag says now: an export asked for is still built and expired."""
+        builder = build_export_builder(self.s, self.db, self.storage)
+        result = await to_thread.run_sync(builder.sweep)
+        return result.built + result.failed + result.expired
+
+    async def _export_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                await self.sweep_exports()
+            except Exception as exc:
+                log.error("client export sweep failed", extra=ctx(error=type(exc).__name__))
+            await asyncio.sleep(self.s.client_export_interval_seconds)
 
     async def sweep_stuck(self) -> int:
         """Re-queue (or, after the last attempt, fail) documents stuck in queued/reading."""

@@ -608,3 +608,25 @@ of the service (locked key, wrong channel, `invalid_device_token`) is relayed un
 ## Document store routes (AF11)
 
 `routes/firmStore.ts` (registered from `firmParts.ts`): `POST /api/firm/v1/files/visits` (the member's last-visit marker of a client and entity), `POST /files/{id}/restore` (`If-Match`), `GET|POST /files/{id}/versions`, `POST /files/{id}/versions/{n}/complete`, and the downloads `GET /files/{id}/content` and `/files/{id}/versions/{n}/content`. All are passed through to document-service with the member's token; the service decides, writes the decision record and its problems come back unchanged. A download is the one place the BFF passes bytes: `clients/http.ts` returns `application/pdf`, `image/jpeg` and `image/png` answers as a `file` (like the CSV of a report) and the route sends them as `attachment`, `Cache-Control: private, no-store`, `nosniff`. The file list takes the extra filters `period` (`YYYY-MM` or `YYYY`), `docStatus`, `source` and `new=true`. Tests: `firmStore.test.ts`.
+
+## Data protection routes (AF28)
+
+`routes/dataProtection.ts`, `services/clientExport.ts`, `services/offboarding.ts`. `POST /api/firm/v1/clients/{id}/exports`
+(`{purpose: export|handover}`) opens an export at document-service (which decides `client.offboard`, partners, and the
+flag `firm.data_protection`: off 404), then reads the client group's records with the partner's own token from the list
+routes that take `client` (practice: the client, entities, contacts, facts, assignments, engagements, proposals, poas,
+intake forms, portal access, related people; work: jobs, tasks, deadlines, requests, meetings, NRA letters, approvals;
+billing: invoices, payments, extra work; conversation: threads, the chat, firm e-mails, triage items), 100 a page up to
+100 pages, one service at a time, and PUTs one part per service; a list whose module is off (404) is named in the
+part's `unavailable`. All or nothing: a failure cancels the export (`DELETE`) and answers 502 `export_incomplete` with
+`parts`, more than 10 000 records in one list 422 `export_too_large`; otherwise it asks for the build (202). Every read
+is the service's own decision record with the client's id, so the export itself shows in the client's access log.
+`GET /clients/{id}/exports`, `POST /client-exports/{id}/link` (a 15-minute signed link, recorded) and
+`GET /clients/{id}/offboarding` (the checklist: the client from practice, its exports, open jobs and tasks from work,
+portal access not removed from practice; a service that does not answer is in `partial`) complete it. The access-log
+route passes `clientId`. The BFF reads no flag and keeps nothing; logs carry ids and counts only. Tests:
+`dataProtection.test.ts`.
+
+## Booking routes (AF17)
+
+`routes/booking.ts`: firm `GET|PUT /api/firm/v1/booking/settings` and `PUT /booking/hours/{memberId}` (zod-bounded bodies, passed to work-service with the member's token), and portal `GET /api/portal/v1/booking/slots`, `GET|POST /booking/meetings`, `POST /booking/meetings/{id}/reschedule` and `/cancel`. The portal routes pick the client with `chooseClient` (`client` query or body field, mapped to `clientId`) and call work-service with the contact's own token; work-service answers 404 while `firm.booking` or `firm.calendar` is off. The older `/api/portal/v1/meetings` routes stay 501. Tests: `booking.test.ts`.

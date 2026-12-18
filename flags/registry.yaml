@@ -295,6 +295,20 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF17): the client's booking link. On for a firm (and firm.calendar on too): a portal contact with an access on
+  # a client lists the free slots of the client's team (lead, backup, assigned members: their weekly hours in Europe/Sofia, minus
+  # meetings, buffers and absences) and books one as a firm calendar meeting with the .ics invitation; they may cancel or move it
+  # until the firm's cancel window closes. The firm sets slot length, buffer, horizon, notice and cancel window, and each member
+  # sets their hours (404 while off). Read by work-service (WORK_FLAGS_ENABLED); the BFF and the app only pass on what it
+  # answers (the portal shows the "Book a meeting" page only when work-service answers). Targeting key is the firm.
+  firm.booking:
+    description: Client booking link - a portal contact books a free slot of their team as a calendar meeting
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF37): the firm inbox tools. On for a firm: triage items can wait on the client, assignment is
   # limited to active members, the firm sets a first-reply time and overdue items are flagged and listed, and the app
   # shows the filters, snooze picker, internal notes and canned replies. Read by conversation-service
@@ -302,6 +316,20 @@ flags:
   # the app shows the plain inbox). Targeting key is the firm.
   firm.inbox_tools:
     description: Firm inbox tools - waiting on the client, first-reply time and overdue list, members-only assignment, canned replies and internal notes in the inbox
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF13): thread states. On for a firm: every conversation thread shows who owes the next answer (the
+  # client wrote last: "waiting for us"; the firm wrote last: "waiting for the client") with the AF37 first-reply hours as
+  # the response-time target (due time and overdue), and unread per member (each member's own read marker, mark read and
+  # unread); the thread list filters on them. Read by conversation-service (CONVERSATION_FLAGS_ENABLED); the BFF and the
+  # app only pass on what it answers (off: no such fields, the routes are 404 and the app shows the plain thread).
+  # Targeting key is the firm.
+  firm.thread_states:
+    description: Thread states - who owes the next answer with a response-time target, and unread per member
     owner: firm
     type: boolean
     default: false
@@ -442,6 +470,23 @@ flags:
   # Needs `firm.files`. Targeting key is the firm (token `ws`).
   firm.bin_purge:
     description: document-service deletes firm files that have been in the bin for 30 days, or archives them while a retention rule still holds them
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm data protection (AF28): a partner exports everything the firm holds about one client group (document-service
+  # `/v1/client-exports`: the BFF collects the client's records from practice, work, billing and conversation with the
+  # partner's own token, document-service zips them with the client's files; a signed link of 15 minutes, the zip gone
+  # after 7 days), the offboarding checklist uses that export as the hand-over package, and practice-service removes every
+  # portal access of a client when it becomes former. Off: the export routes and the checklist are 404 and a handover
+  # leaves portal access alone (as before). The access log's client filter needs no flag (records always carry the
+  # client). Read by document-service (DOCUMENT_FLAGS_ENABLED) and practice-service (PRACTICE_FLAGS_ENABLED); the BFF
+  # reads no flag, it passes on document-service's 404.
+  # Targeting key is the firm (token `ws`).
+  firm.data_protection:
+    description: Partners export a client group's data as a zip and offboard it with a hand-over checklist; a former client's portal access is removed
     owner: firm
     type: boolean
     default: false

@@ -4,7 +4,8 @@ Same shape as Kotlin ``DecisionRecords`` and TypeScript ``toDecisionRecord``; al
 against contracts/permissions/decision-records.yaml. Ids and codes only: never a name, an
 identifier or an amount. A resource id that is not a UUID is dropped (a caller could type anything).
 ``owner`` is the resource's owner (None for platform records) and ``firmId`` the firm a firm record
-belongs to (None outside a firm, AX11); both added to schemaVersion 1 as minor changes.
+belongs to (None outside a firm, AX11); ``clientId`` the client group it belongs to (a UUID,
+else None, AF28); all added to schemaVersion 1 as minor changes.
 """
 
 from __future__ import annotations
@@ -74,6 +75,7 @@ def to_decision_record(
         "resourceId": resource.id if _UUID.match(resource.id) else None,
         "owner": resource.owner,
         "firmId": resource.firm,
+        "clientId": resource.client if resource.client and _UUID.match(resource.client) else None,
         "result": "allow" if allow else "deny",
         "reason": decision.reason if isinstance(decision, Deny) else None,
         "needsSecondApprover": allow.needs_second_approver if allow else False,

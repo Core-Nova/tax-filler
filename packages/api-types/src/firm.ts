@@ -64,6 +64,9 @@ export type NotificationDevices = Firm['NotificationDevices'];
 export type NotificationInbox = Firm['NotificationInbox'];
 export type AccessLogPage = Firm['AccessLogPage'];
 export type AccessLogEntry = Firm['AccessLogEntry'];
+/** AF28: a client group's export and its offboarding checklist. */
+export type ClientExport = Firm['ClientExport'];
+export type ClientOffboarding = Firm['ClientOffboarding'];
 export type PenaltyView = Firm['PenaltyView'];
 export type PenaltyRule = Firm['PenaltyRule'];
 export type AmlAnswers = Firm['AmlAnswers'];

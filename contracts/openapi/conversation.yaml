@@ -544,6 +544,9 @@ paths:
         - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
         - { name: entity, in: query, required: false, description: "Entity id the thread is tagged with", schema: { type: string, format: uuid } }
         - { name: channel, in: query, required: false, description: "email or chat", schema: { type: string } }
+        - { name: waiting, in: query, required: false, description: "Flag `firm.thread_states` (404 while off). `us`: the client wrote last and the firm owes the answer; `client`: the firm wrote last. Open threads only.", schema: { type: string, enum: [us, client] } }
+        - { name: unread, in: query, required: false, description: "Flag `firm.thread_states`. Only threads with an incoming message the caller has not read (their own marker).", schema: { type: boolean } }
+        - { name: overdue, in: query, required: false, description: "Flag `firm.thread_states`. Only open threads the client has waited on past the firm's first-reply hours.", schema: { type: boolean } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -607,6 +610,48 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/MailUnavailable' }
+  /v1/threads/{id}/read:
+    post:
+      tags: [threads]
+      operationId: markThreadRead
+      summary: Mark a thread read for the caller
+      description: |
+        Flag `firm.thread_states` (404 while off). Sets the caller's own read marker to now: every message so far is read for them, and for no other member. Safe to repeat.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The thread, with `unreadForMe` now 0
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/threads/{id}/unread:
+    post:
+      tags: [threads]
+      operationId: markThreadUnread
+      summary: Mark a thread unread for the caller
+      description: |
+        Flag `firm.thread_states` (404 while off). Takes the caller's read marker away: every incoming message of the thread counts as unread for them again. Safe to repeat.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The thread, with `unreadForMe` counting its incoming messages
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/threads/{id}/transitions:
     post:
       tags: [threads]
@@ -1945,6 +1990,13 @@ components:
         messageCount: { type: integer, minimum: 0 }
         lastMessageAt: { type: string, format: date-time }
         unreadCount: { type: integer, minimum: 0 }
+        attachmentsPending: { type: integer, minimum: 0, description: 'Attachments filed without a client that could not yet be moved to the thread client (AF14a); filing the thread again retries. Read-only, absent when none.' }
+        lastDirection: { type: string, enum: [in, out], description: 'Flag `firm.thread_states` (AF13). Who wrote last: `in` the client or an outside sender, `out` the firm. Read-only.' }
+        waitingSince: { type: string, format: date-time, description: 'Flag `firm.thread_states`. When the unanswered run of the client began; absent once the firm answered. Read-only.' }
+        waiting: { type: string, enum: [us, client], description: 'Flag `firm.thread_states`, computed when read. `us`: the firm owes the next answer; `client`: the client does. Absent on an archived thread. Read-only.' }
+        replyDueAt: { type: string, format: date-time, description: 'Flag `firm.thread_states`. `waitingSince` plus the firm first-reply hours (AF37), while `waiting` is `us`. Read-only.' }
+        overdue: { type: boolean, description: 'Flag `firm.thread_states`. `replyDueAt` has passed. Read-only.' }
+        unreadForMe: { type: integer, minimum: 0, description: 'Flag `firm.thread_states`. Incoming messages after the caller own read marker. Read-only.' }
     MessageData:
       type: object
       required: [body]

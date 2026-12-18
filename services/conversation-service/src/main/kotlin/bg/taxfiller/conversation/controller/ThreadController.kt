@@ -6,7 +6,9 @@ import bg.taxfiller.conversation.dto.TransitionRequest
 import bg.taxfiller.conversation.mapper.PageParams
 import bg.taxfiller.conversation.model.RecordFilters
 import bg.taxfiller.conversation.model.ThreadKind
+import bg.taxfiller.conversation.model.ValidationFailedException
 import bg.taxfiller.conversation.service.ThreadService
+import bg.taxfiller.conversation.service.ThreadStateFilters
 import bg.taxfiller.records.HistoryPage
 import bg.taxfiller.records.MergePatch
 import bg.taxfiller.records.RecordEnvelope
@@ -46,7 +48,36 @@ class ThreadController(
     ): RecordPage<ThreadData> {
         val filters = RecordFilters(client = params.client, entity = params.entity, channel = params.channel)
         val query = records.mapper.query(params.status, filters, PageParams(params.q, params.sort, params.limit, params.cursor))
-        return records.mapper.page(threads.list(records.mapper.caller(principal), query), ThreadData::class.java)
+        val states = ThreadStateFilters(waiting(params.waiting), params.unread == true, params.overdue == true)
+        return records.mapper.page(threads.list(records.mapper.caller(principal), query, states), ThreadData::class.java)
+    }
+
+    /** `waiting` is `us` or `client`; anything else is 400 `validation_failed` naming it. */
+    private fun waiting(value: String?): String? {
+        if (value != null && value != "us" && value != "client") throw ValidationFailedException("waiting", "invalid")
+        return value
+    }
+
+    /** The caller's own read marker (AF13, flag `firm.thread_states`; 404 while off): every message up to now is read for them. */
+    @PostMapping("/{id}/read")
+    @Requires("mail.read", resource = "thread")
+    fun read(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): ResponseEntity<RecordEnvelope<ThreadData>> {
+        threads.markRead(records.mapper.caller(principal), id, true)
+        return records.get(Target(ThreadKind, principal, id), ThreadData::class.java)
+    }
+
+    /** Takes the caller's read marker away: the thread's incoming messages are unread for them again. */
+    @PostMapping("/{id}/unread")
+    @Requires("mail.read", resource = "thread")
+    fun unread(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): ResponseEntity<RecordEnvelope<ThreadData>> {
+        threads.markRead(records.mapper.caller(principal), id, false)
+        return records.get(Target(ThreadKind, principal, id), ThreadData::class.java)
     }
 
     @GetMapping("/{id}")

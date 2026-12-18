@@ -148,8 +148,8 @@ Secrets (keys of `app-credentials`, in `overlays/<env>/app-secrets.env`, git-ign
 `taxfiller-notification-service`: identity-service and notification-service read the same key, so change it for both and restart
 both; each refuses to start with the development value or none behind https), `FILING_SERVICE_CLIENT_SECRET` (the client
 `taxfiller-filing-service`, P06: identity-service and filing-service read the same key; identity refuses the development value
-behind https), `CONVERSATION_SERVICE_CLIENT_SECRET` (optional, AF14: the client `taxfiller-conversation-service`, scope
-`contacts:match`; identity-service and conversation-service read the same key; absent, the client is not registered and inbound
+behind https), `CONVERSATION_SERVICE_CLIENT_SECRET` (optional, AF14: the client `taxfiller-conversation-service`, scopes
+`contacts:match` and `files:ingest` (AF14a, e-mail attachments filed with document-service); identity-service and conversation-service read the same key; absent, the client is not registered and inbound
 mail senders are not matched to client contacts), `IDENTITY_MFA_KEY` (identity refuses to
 start with the development key behind https), `IDENTITY_SIGNING_KEK` (base64 of 32 bytes, encrypts identity's persisted
 token-signing keys; same refusal behind https; all identity replicas must share it, and it must not be lost or changed

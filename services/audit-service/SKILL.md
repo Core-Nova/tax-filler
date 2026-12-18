@@ -82,6 +82,12 @@ existed verify unchanged; those rows match "who saw my data" on `subject` only.
 and chains verify unchanged; a value that is not a UUID is dropped on reading. Rows stored before it have no firm and
 are not in a firm's log.
 
+**`clientId`** (V4, nullable, column `client_id`, partial index with the firm and the time): the client group of the
+decided resource (`Resource.client`, which every firm service sets), added to `audit.decision.v1` the same way (AF28,
+"who opened which client"). Hashed only when set; a value that is not a UUID is left out by every builder and dropped on
+reading. `GET /v1/audit/firm?clientId=` keeps the records about one client group (400 `invalid_client` for a value that
+is not a UUID); items carry `clientId`. Rows stored before it have no client and do not show under the filter.
+
 Not built yet: the accountant's "my actions" view, a security-team query API, monthly partitions.
 
 ## Tests

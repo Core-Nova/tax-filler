@@ -60,5 +60,8 @@ fun interface FeatureFlags {
 
         /** On for a firm, online acceptance of proposals in the portal, reminders until signed, expiry and the yearly renewal sweep (AF32). */
         const val PROPOSALS = "firm.proposals"
+
+        /** On for a firm, a client group that becomes former loses every portal access at once (AF28). */
+        const val DATA_PROTECTION = "firm.data_protection"
     }
 }

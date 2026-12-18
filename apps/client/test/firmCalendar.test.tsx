@@ -148,7 +148,15 @@ describe('calendar model (AF16)', () => {
 });
 
 describe('Calendar screen (AF16)', () => {
-  beforeEach(() => router.push.mockReset());
+  beforeEach(() => {
+    router.push.mockReset();
+    // a desktop-wide window (jsdom has none, which reads as a phone: the agenda is then the first view, see firmPhone.test.tsx)
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      value: 1280,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event('resize'));
+  });
 
   it('falls back to the planner agenda while the calendar flag is off', async () => {
     const planner = vi.fn(async (_w?: string) => screen([{ key: 'items', items: [] }]));

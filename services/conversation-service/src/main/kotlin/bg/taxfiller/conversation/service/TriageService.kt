@@ -28,10 +28,11 @@ data class TriageCommand(
     val input: Map<String, Any?>,
 )
 
-/** The collaborators of the commands that came after the first ones: the task request and the inbox tools (AF37). */
+/** The collaborators of the commands that came after the first ones: the task request, the inbox tools (AF37) and the event recorder. */
 class TriageExtras(
     val tasks: TriageTasks,
     val inbox: InboxToolsService,
+    val events: ConversationEventRecorder,
 )
 
 /**
@@ -138,7 +139,11 @@ class TriageService(
             }
         val titled = command.key == TriageItemKind.TO_TASK && tasks.titleOf(command.input) != null
         val changes = (MergePatch.changedFields(current.data, data) + listOfNotNull(TriageItemKind.TASK_TITLE.takeIf { titled })).sorted()
-        if (to == current.status && changes.isEmpty()) return current
+        if (to == current.status && changes.isEmpty()) {
+            // AF14a: filing to the client it already has tries the thread's unplaced attachments again
+            if (command.key == TriageItemKind.FILE) threads.tag(caller, current)
+            return current
+        }
         val now = clock.instant()
         val clientId = uuidIn(data, TriageItemKind.CLIENT_ID)
         val updated = current.copy(clientId = clientId, version = current.version + 1, status = to, data = data, updatedAt = now)

@@ -25,20 +25,22 @@ subjects:
   filing: { service: filing-service }
 
 # Named resources: `type`, `id`, `owner` (optional), `taxYear` (optional), `firm` (optional, the firm a firm record
-# belongs to).
+# belongs to), `client` (optional, the client group it belongs to).
 resources:
   case-2025: { type: case, id: 00000000-0000-4000-8000-0000000000d1, owner: 00000000-0000-4000-8000-0000000000a1, taxYear: 2025 }
   typed-id: { type: case, id: '8001010000' }
   platform: { type: platform, id: '-' }
   rulepack: { type: rulepack, id: 00000000-0000-4000-8000-0000000000e1 }
-  firm-job: { type: job, id: 00000000-0000-4000-8000-0000000000f4, firm: 00000000-0000-4000-8000-0000000000f1 }
+  firm-job: { type: job, id: 00000000-0000-4000-8000-0000000000f4, firm: 00000000-0000-4000-8000-0000000000f1, client: 00000000-0000-4000-8000-0000000000f6 }
+  firm-job-typed-client: { type: job, id: 00000000-0000-4000-8000-0000000000f4, firm: 00000000-0000-4000-8000-0000000000f1, client: 'ACME-1' }
   active-firm: { type: firm, id: 00000000-0000-4000-8000-0000000000f1, firm: 00000000-0000-4000-8000-0000000000f1 }
 
 # Each case: `subject`, `permission`, `resource` (names above), `decision` (as `expect` in vectors.yaml), `decisionId`,
 # optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` is the random number in [0, 1) the sampling
 # compares with the rate (kept when draw < rate). `expect.record` is the JSON payload, every key present. `owner` is the
 # resource's owner (null for platform records and for records not found); added in schemaVersion 1 as a minor change.
-# `firmId` is the resource's firm (null outside a firm); added the same way (AX11).
+# `firmId` is the resource's firm (null outside a firm); added the same way (AX11). `clientId` is the resource's client
+# group when it is a UUID (null outside a client, and for anything else); added the same way (AF28).
 cases:
   - name: an owner reading their own case is sampled out at the default read rate
     subject: owner
@@ -65,6 +67,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -96,6 +99,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -128,6 +132,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -159,6 +164,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -190,6 +196,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -221,6 +228,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: deny
         reason: grant_year_mismatch
         needsSecondApprover: false
@@ -252,6 +260,7 @@ cases:
         resourceId: null
         owner: null
         firmId: null
+        clientId: null
         result: deny
         reason: not_found
         needsSecondApprover: false
@@ -284,6 +293,7 @@ cases:
         resourceId: null
         owner: null
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -315,6 +325,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000e1
         owner: null
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: true
@@ -345,6 +356,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: deny
         reason: break_glass_required
         needsSecondApprover: false
@@ -376,6 +388,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
         firmId: null
+        clientId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -406,6 +419,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000f4
         owner: null
         firmId: 00000000-0000-4000-8000-0000000000f1
+        clientId: 00000000-0000-4000-8000-0000000000f6
         result: allow
         reason: null
         needsSecondApprover: false
@@ -436,6 +450,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000f4
         owner: null
         firmId: 00000000-0000-4000-8000-0000000000f1
+        clientId: 00000000-0000-4000-8000-0000000000f6
         result: deny
         reason: permission_missing
         needsSecondApprover: false
@@ -466,6 +481,7 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000f4
         owner: null
         firmId: 00000000-0000-4000-8000-0000000000f1
+        clientId: 00000000-0000-4000-8000-0000000000f6
         result: allow
         reason: null
         needsSecondApprover: false
@@ -497,8 +513,40 @@ cases:
         resourceId: 00000000-0000-4000-8000-0000000000f1
         owner: null
         firmId: 00000000-0000-4000-8000-0000000000f1
+        clientId: null
         result: allow
         reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a client reference that is not a UUID is left out of the record (AF28)
+    subject: member
+    permission: job.read
+    resource: firm-job-typed-client
+    decision: { decision: deny, reason: not_found }
+    decisionId: 10000000-0000-4000-8000-000000000025
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000025
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000f2
+        actor: null
+        relationship: null
+        bundle: null
+        permission: job.read
+        resourceType: job
+        resourceId: 00000000-0000-4000-8000-0000000000f4
+        owner: null
+        firmId: 00000000-0000-4000-8000-0000000000f1
+        clientId: null
+        result: deny
+        reason: not_found
         needsSecondApprover: false
         requestId: null
         traceId: null

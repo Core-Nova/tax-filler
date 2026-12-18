@@ -385,6 +385,56 @@ describe('triage item commands and the overdue filter (AF37)', () => {
   });
 });
 
+describe('thread states (AF13)', () => {
+  it('marks a thread read or unread for the caller and refuses another command', async () => {
+    ctx = await firmApp();
+    for (const command of ['read', 'unread']) {
+      const res = await ctx.app.inject({
+        method: 'POST',
+        url: `/api/firm/v1/threads/${JOB}/${command}`,
+        headers: write,
+        payload: {},
+      });
+      expect(res.statusCode).toBe(200);
+      expect(ctx.upstream.seen.at(-1)).toMatchObject({
+        service: 'conversation',
+        call: { method: 'POST', path: `/v1/threads/${JOB}/${command}` },
+      });
+    }
+    const other = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/threads/${JOB}/delete`,
+      headers: write,
+      payload: {},
+    });
+    expect(other.statusCode).toBe(404);
+  });
+
+  it('passes the state filters of the thread list and nothing else', async () => {
+    ctx = await firmApp();
+    await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/threads?waiting=us&unread=true&overdue=true&evil=1',
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(
+      '/v1/threads?overdue=true&waiting=us&unread=true',
+    );
+    await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/messages?thread=${JOB}`,
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(`/v1/messages?thread=${JOB}`);
+    const bad = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/threads?waiting=nobody',
+      headers: { cookie },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
 describe('firm record routes: validation, CSRF and service failures (AX13)', () => {
   it('validates shapes before calling anyone', async () => {
     ctx = await firmApp();
@@ -501,6 +551,7 @@ describe('record copy (AX13)', () => {
     mailboxes: ['setup', 'testing', 'live', 'paused'],
     'triage-items': ['new', 'assigned', 'waiting', 'snoozed', 'done'],
     messages: ['received', 'read', 'sent'],
+    threads: ['open', 'archived'],
     templates: ['draft', 'live', 'archived'],
     files: [
       'uploading',

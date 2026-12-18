@@ -152,6 +152,16 @@ expiry sweep (`AuthoritySweepService`, 07:00 Europe/Sofia, `authority_alert`, `n
 `practice.poa|kep.expiring_30|_7|_expired`, ids only). Rules and sources: [authorities skill](../../skills/tax-law/bg/authorities/SKILL.md).
 Tests: `AuthoritiesTest`, `AuthoritiesFlagOffTest`.
 
+## Former clients lose the portal (AF28, flag `firm.data_protection`, default off)
+
+When a client group becomes former (the `handover` move from `leaving`), `FormerClientPortal` (called from
+`ClientGroupRules.saved`, same transaction) asks `PortalAccessWriter.clientLeft` to move every portal access of the
+client that is not removed to `removed` (the invitation id is dropped), with the partner as actor: each change is a
+history line, a `practice.portal.access_changed.v1` (`active: false`) and a new projection for the decision function, so
+the contacts lose the portal at once. Off, a handover leaves portal access as it was. `takeback` restores nothing: the
+firm invites the contacts again. Test: `DataProtectionTest.kt` (on and off). The export and the checklist are
+document-service's and the BFF's.
+
 ## Proposals online (AF32, flag `firm.proposals`, default off)
 
 Off, the new routes are 404, sending freezes nothing and the sweep skips the firm; proposals themselves stay behind

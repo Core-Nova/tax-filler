@@ -353,6 +353,46 @@ export interface paths {
         patch: operations["updateThread"];
         trace?: never;
     };
+    "/v1/threads/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a thread read for the caller
+         * @description Flag `firm.thread_states` (404 while off). Sets the caller's own read marker to now: every message so far is read for them, and for no other member. Safe to repeat.
+         */
+        post: operations["markThreadRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a thread unread for the caller
+         * @description Flag `firm.thread_states` (404 while off). Takes the caller's read marker away: every incoming message of the thread counts as unread for them again. Safe to repeat.
+         */
+        post: operations["markThreadUnread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/threads/{id}/transitions": {
         parameters: {
             query?: never;
@@ -1329,6 +1369,32 @@ export interface components {
             /** Format: date-time */
             lastMessageAt?: string;
             unreadCount?: number;
+            /** @description Attachments filed without a client that could not yet be moved to the thread client (AF14a); filing the thread again retries. Read-only, absent when none. */
+            attachmentsPending?: number;
+            /**
+             * @description Flag `firm.thread_states` (AF13). Who wrote last: `in` the client or an outside sender, `out` the firm. Read-only.
+             * @enum {string}
+             */
+            lastDirection?: "in" | "out";
+            /**
+             * Format: date-time
+             * @description Flag `firm.thread_states`. When the unanswered run of the client began; absent once the firm answered. Read-only.
+             */
+            waitingSince?: string;
+            /**
+             * @description Flag `firm.thread_states`, computed when read. `us`: the firm owes the next answer; `client`: the client does. Absent on an archived thread. Read-only.
+             * @enum {string}
+             */
+            waiting?: "us" | "client";
+            /**
+             * Format: date-time
+             * @description Flag `firm.thread_states`. `waitingSince` plus the firm first-reply hours (AF37), while `waiting` is `us`. Read-only.
+             */
+            replyDueAt?: string;
+            /** @description Flag `firm.thread_states`. `replyDueAt` has passed. Read-only. */
+            overdue?: boolean;
+            /** @description Flag `firm.thread_states`. Incoming messages after the caller own read marker. Read-only. */
+            unreadForMe?: number;
         };
         MessageData: {
             /**
@@ -2300,6 +2366,12 @@ export interface operations {
                 entity?: string;
                 /** @description email or chat */
                 channel?: string;
+                /** @description Flag `firm.thread_states` (404 while off). `us`: the client wrote last and the firm owes the answer; `client`: the firm wrote last. Open threads only. */
+                waiting?: "us" | "client";
+                /** @description Flag `firm.thread_states`. Only threads with an incoming message the caller has not read (their own marker). */
+                unread?: boolean;
+                /** @description Flag `firm.thread_states`. Only open threads the client has waited on past the firm's first-reply hours. */
+                overdue?: boolean;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */
@@ -2390,6 +2462,58 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["MailUnavailable"];
+        };
+    };
+    markThreadRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread, with `unreadForMe` now 0 */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markThreadUnread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread, with `unreadForMe` counting its incoming messages */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     transitionThread: {

@@ -696,3 +696,18 @@ button with its state, so the board works by keyboard. A meeting opens in `Meeti
 change, cancel); the form takes Sofia wall-clock times (`model/calendar.ts` converts) and checks them before sending.
 `/calendar/respond?token=` (`features/calendarLink`) is the public page of the mailed links: it posts the token once and says
 what was recorded. Text: `i18n/firmCalendarMessages.ts`. Tests: `test/firmCalendar.test.tsx`.
+
+## Data protection (AF28)
+
+On a client's page a partner (`client.offboard`) sees "Data and offboarding" (`/firm/offboarding?client=<id>`,
+`OffboardingScreen`, rules in `model/offboarding.ts`) and "Who opened this client" (`/firm/access-log?client=<id>`).
+The offboarding screen shows the checklist from `GET /api/firm/v1/clients/{id}/offboarding` (package, open work, portal
+access, former), makes the hand-over package or a plain export, downloads a ready one through a fresh 15-minute link
+(https only), lists open work and portal access with links to the records, and offers the handover (`to: former`) while
+the client is leaving. 404 says the feature is off, 403 that it is for partners. The access log reads the client filter
+from the service (`clientId`), from the route or an entry's "Only this client", and clears back to all. Copy:
+`i18n/dataProtectionMessages.ts`. Tests: `firmDataProtection.test.tsx`.
+
+## Client booking link (AF17)
+
+`features/booking`: the portal page `/portal/booking` (`PortalBookingScreen`: free slots by Sofia day, a confirm step with an optional topic, own meetings with cancel and move until the change deadline) and its Home card (`BookingHomeCard`, absent when the read answers 404, i.e. the flags are off); the firm page `/firm/availability` from More (`AvailabilityScreen`: the member's weekly hours as `09:00-12:00, 13:00-17:30` per weekday, and for `firm.manage` the five firm rules). A taken slot shows the refusal and reloads the list. Text: `i18n/bookingMessages.ts`. Tests: `test/booking.test.tsx`.

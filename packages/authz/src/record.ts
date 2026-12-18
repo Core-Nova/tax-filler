@@ -21,6 +21,8 @@ export interface DecisionRecord {
   readonly owner: string | null;
   /** The firm the record belongs to (`Resource.firm`); null outside a firm. Added to schemaVersion 1 (AX11, additive). */
   readonly firmId: string | null;
+  /** The client group the record belongs to (`Resource.client`, a UUID); null outside a client. Added to schemaVersion 1 (AF28, additive). */
+  readonly clientId: string | null;
   readonly result: 'allow' | 'deny';
   readonly reason: string | null;
   readonly needsSecondApprover: boolean;
@@ -78,6 +80,10 @@ export function toDecisionRecord(input: DecisionRecordInput): DecisionRecord {
     resourceId: UUID_PATTERN.test(input.resource.id) ? input.resource.id : null,
     owner: input.resource.owner ?? null,
     firmId: input.resource.firm ?? null,
+    clientId:
+      input.resource.client !== undefined && UUID_PATTERN.test(input.resource.client)
+        ? input.resource.client
+        : null,
     result: allow ? 'allow' : 'deny',
     reason: deny?.reason ?? null,
     needsSecondApprover: allow?.needsSecondApprover ?? false,

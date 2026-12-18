@@ -88,8 +88,9 @@ taxfiller:
       mailpit-url: ${CONVERSATION_MAILPIT_URL:http://localhost:8025}
       poll-interval-ms: 15000
       # service calls with this service's machine token (P06): practice-service matches a sender to a client contact
-      # (scope contacts:match); document-service will file attachments (its route is a later item: keep empty). Empty: not called.
+      # (scope contacts:match); document-service files attachments (scope files:ingest, AF14a). Empty URL: not called.
       contacts-url: ${CONVERSATION_PRACTICE_URL:http://localhost:8091}
+      documents-url: ${CONVERSATION_DOCUMENTS_URL:}
       token-uri: ${CONVERSATION_TOKEN_URI:}
       client-id: taxfiller-conversation-service
       client-secret: ${CONVERSATION_SERVICE_CLIENT_SECRET:}

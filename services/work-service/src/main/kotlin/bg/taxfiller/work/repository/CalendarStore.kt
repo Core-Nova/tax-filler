@@ -112,7 +112,7 @@ class JdbcCalendarStore(
                 """
                 update calendar_meeting set title = :title, starts_at = :start, ends_at = :end, time_zone = :zone,
                     location = :location, video_url = :video, reminders = :reminders, status = :status, sequence = :sequence,
-                    version = :version, client_id = :client, updated_at = :updated
+                    version = :version, client_id = :client, organiser_sub = :organiser, updated_at = :updated
                 where firm_id = :firm and id = :id
                 """.trimIndent(),
             ).params(parameters(meeting))

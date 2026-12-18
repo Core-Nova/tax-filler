@@ -245,6 +245,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/client-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The exports of one client group, newest first (AF28) */
+        get: operations["listClientExports"];
+        put?: never;
+        /**
+         * Open an export of everything the firm holds about one client group (AF28)
+         * @description Flag `firm.data_protection` (targeting key the firm; off: 404). Decided as `client.offboard` (partners) on the
+         *     client group, recorded with its `clientId`. The export starts `collecting`: the BFF sends the client's records
+         *     from each firm service as parts, then asks for the build. `purpose` is `export` (a client's access request) or
+         *     `handover` (the hand-over package of an offboarding). Nothing about the client is stored here but ids.
+         */
+        post: operations["createClientExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One export and its state (AF28) */
+        get: operations["getClientExport"];
+        put?: never;
+        post?: never;
+        /**
+         * Give up an export still collecting (AF28)
+         * @description The BFF could not collect every part. The parts are deleted and the export is `failed` (`collect_failed`). Another state is 409 `export_<status>`.
+         */
+        delete: operations["cancelClientExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-exports/{exportId}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * One firm service's records of the client (AF28)
+         * @description `part` is `practice`, `work`, `billing` or `conversation` (else 404). The body is a JSON object as the BFF
+         *     collected it: one key per record type with the record pages (`{"entities": {"items": [...]}}`) and
+         *     `unavailable` (types whose module is off). At most 25 MB (413 `part_too_large`); not an object is 400. Only while
+         *     `collecting` (409 `export_<status>`). Sending a part again replaces it.
+         */
+        put: operations["putClientExportPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-exports/{exportId}/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand a collected export to the worker (AF28)
+         * @description Every part must be there (409 `parts_missing` with `missing`). The export becomes `building`; the worker zips
+         *     `README.txt`, `manifest.json`, `records/<part>.json`, `records/<part>/<type>.csv` and the current version of each
+         *     of the client's firm files that is not in the bin under `files/<entity or group>/<year>/`, then the export is
+         *     `ready` until `expiresAt` (7 days), when the zip is deleted (`expired`). A build that cannot finish is `failed`
+         *     (`build_failed`).
+         */
+        post: operations["buildClientExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-exports/{exportId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A short-lived download link of a ready export (AF28)
+         * @description A pre-signed GET of the zip, valid 15 minutes, saved as an attachment. Each link is a recorded decision
+         *     (`client.offboard` on the client), so every download is in the firm's access log of that client. Not ready is
+         *     409 `export_<status>`.
+         */
+        post: operations["linkClientExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files/{fileId}/restore": {
         parameters: {
             query?: never;
@@ -425,6 +539,58 @@ export interface paths {
         get: operations["fileStatement"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/firm-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * File an e-mail attachment in a firm's document store (conversation-service only)
+         * @description AF14a, flag `firm.files` (404 while it is off for the firm). conversation-service files each attachment of a firm's
+         *     incoming mail. Only a client-credentials token with the scope `files:ingest` (aud document-service) is answered; a
+         *     person's token and any other service's token get 403. The firm is `firmId`, since the token names none. The body is the
+         *     file's bytes with its own `Content-Type` (PDF, JPEG or PNG; 422 `unsupported_content_type` otherwise, 413 past 20 MB);
+         *     the name is in `X-File-Name`, percent-encoded UTF-8 (never in a URL). The file is checked like any firm file (size,
+         *     malware scan, magic bytes, page count; 503 `malware_scan_unavailable` while the scan has no verdict: send it again).
+         *     It arrives `to_sort`, `source: email`, internal (not shared), with the client and entity when the sender was
+         *     matched to one, with none otherwise (members only see it, it is not in the search yet). `Idempotency-Key` is made by
+         *     the caller per message and part: a repeat answers 200 with the same file and stores nothing; the same key with another
+         *     file is 422 `idempotency_key_reused`. A person files it later with `PATCH /v1/files/{fileId}`.
+         */
+        post: operations["ingestFirmFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/firm-files/{fileId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an ingested e-mail attachment its client (conversation-service only)
+         * @description AF14a, flag `firm.files`. The thread of an e-mail was filed to a client group: the files conversation-service ingested
+         *     for it follow (client and entity set, one history line, the search feed told). Same token as the ingest route (scope
+         *     `files:ingest`, aud document-service). Only a file this service ingested (`source: email`) that has no client, or
+         *     already has this one, moves: another client is 409 `client_set`; any other file is 404. A repeat changes nothing.
+         */
+        post: operations["placeIngestedFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -862,6 +1028,58 @@ export interface components {
          * @enum {string}
          */
         DocStatus: "new" | "processed" | "archived";
+        ClientExportCreate: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * @default export
+             * @enum {string}
+             */
+            purpose: "export" | "handover";
+        };
+        /** @description A client's export (AF28). Ids, codes, times and sizes only. */
+        ClientExport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            purpose: "export" | "handover";
+            /** @enum {string} */
+            status: "collecting" | "building" | "ready" | "failed" | "expired";
+            parts: ("practice" | "work" | "billing" | "conversation")[];
+            /** @description The partner who asked (token `sub`) */
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            readyAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the zip is deleted
+             */
+            expiresAt?: string | null;
+            fileCount?: number | null;
+            /** @description Bytes of the zip */
+            size?: number | null;
+            /** @enum {string|null} */
+            failure?: "collect_failed" | "collect_timeout" | "build_failed" | null;
+        };
+        ClientExportList: {
+            items: components["schemas"]["ClientExport"][];
+        };
+        ClientExportLink: {
+            /**
+             * Format: uri
+             * @description Pre-signed GET of the zip
+             */
+            url: string;
+            expiresInSeconds: number;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         FileVisit: {
             /** Format: uuid */
             clientId: string;
@@ -918,8 +1136,11 @@ export interface components {
             verify: boolean;
         };
         FileData: {
-            /** Format: uuid */
-            clientId: string;
+            /**
+             * Format: uuid
+             * @description Absent on a file that arrived by e-mail from a sender nobody matched to a client yet (AF14a); a person files it with a PATCH
+             */
+            clientId?: string;
             /** Format: uuid */
             entityId?: string;
             year: number;
@@ -1040,6 +1261,27 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        PlaceIngestedFile: {
+            /** Format: uuid */
+            firmId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string | null;
+        };
+        /** @description AF14a: the file an e-mail attachment became (ids and codes only). */
+        FirmFileIngested: {
+            /** Format: uuid */
+            fileId: string;
+            /** @enum {string} */
+            status: "to_sort";
+            /** Format: uuid */
+            clientId?: string | null;
+            mimeType: string;
+            sizeBytes: number;
+            /** @description false on a repeat of the same Idempotency-Key */
+            created: boolean;
+        };
         FileCreated: components["schemas"]["File"] & {
             upload?: components["schemas"]["FileUpload"];
         };
@@ -1129,6 +1371,7 @@ export interface components {
     };
     parameters: {
         DocumentId: string;
+        ExportId: string;
         FileId: string;
         /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
         IfMatch: string;
@@ -1734,6 +1977,200 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listClientExports: {
+        parameters: {
+            query: {
+                /** @description Client group id */
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExportList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createClientExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientExportCreate"];
+            };
+        };
+        responses: {
+            /** @description The export, collecting */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getClientExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    cancelClientExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putClientExportPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+                part: "practice" | "work" | "billing" | "conversation";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, unknown>;
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    buildClientExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export, building */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    linkClientExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExportLink"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     restoreFile: {
         parameters: {
             query?: never;
@@ -2052,6 +2489,91 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    ingestFirmFile: {
+        parameters: {
+            query: {
+                /** @description The firm the mail belongs to */
+                firmId: string;
+                /** @description The client group, when the sender was matched to one */
+                clientId?: string;
+                /** @description The entity of that client (needs clientId) */
+                entityId?: string;
+                /** @description The folder year (default: this year) */
+                year?: number;
+            };
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description The attachment's name */
+                "X-File-Name": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The file an earlier call with this key made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmFileIngested"];
+                };
+            };
+            /** @description The file was made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmFileIngested"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    placeIngestedFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceIngestedFile"];
+            };
+        };
+        responses: {
+            /** @description The file with its client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmFileIngested"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
         };
     };
     live: {

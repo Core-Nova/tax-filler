@@ -231,7 +231,7 @@ the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and
 reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_ENABLED` do): `firm.files` is on in
 `deploy/k8s/overlays/local-vm` only, and in the dev stack when the variable is set in the shell. Until an admin-service
 snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Sorting firm files by template rules is AF12 (below). The document store (restore, versions, views, retention, the bin
-purge) is AF11 ("Document store", below). Not built yet: inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+purge) is AF11 ("Document store", below). E-mail attachments: see "E-mail attachments (AF14a)" below. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
 
 ## Document store (AF11, flags `firm.files` and `firm.bin_purge`)
 
@@ -274,6 +274,46 @@ Built on the firm files above; migration `0009_document_store.py` (expand only).
 - Tests: `tests/service/test_document_store.py` (restore, versions, status and visibility, periods, last visit, retention
   on re-filing, purge: flag off, 30 days, versions' bytes, idempotence, retention hold, per-firm flag, sweep policy),
   `tests/test_firmretention.py`, `tests/service/test_migrations.py` (0009).
+
+## Client export (AF28, flag `firm.data_protection`)
+
+A partner's export of one client group (`client.offboard`, partners only: another firm role 403 `partner_only`; another
+firm 404), also the hand-over package of offboarding (`purpose: handover`). Code: `firm/export_controller.py`
+(`/v1/client-exports`), `firm/export.py` (use cases), `firm/export_build.py` (the worker's sweep), `firm/export_store.py`.
+No migration: an export lives in the object store only, under `client-exports/<firm>/<export>/` (`job.json`, the parts,
+`export.zip`), and is read by firm and id.
+
+- **Collect.** `POST /v1/client-exports {clientId, purpose}` (201, `collecting`). The BFF reads the client's records from
+  practice, work, billing and conversation with the partner's token and `PUT`s one JSON object per service
+  (`/parts/{practice|work|billing|conversation}`, 25 MB each, 413 `part_too_large`); `POST /build` (202, 409
+  `parts_missing` with `missing`) hands it to the worker; `DELETE` gives it up (`failed`, `collect_failed`). An export
+  still `collecting` after 60 minutes fails (`collect_timeout`).
+- **Build** (worker loop, every `CLIENT_EXPORT_INTERVAL_SECONDS`): `README.txt` (Bulgarian and English), `records/<part>.json`
+  as sent, `records/<part>/<type>.csv` for each `{type: {items}}` (cells that start with `= + - @` are made inert), and
+  `files/<entity or group>/<year>/<id>-<name>`: the current version of each file of the client that is not binned,
+  uploading or rejected. Streamed through a spooled temporary file; the parts are deleted once the zip is stored.
+  `ready` with `expiresAt` 7 days on (`CLIENT_EXPORT_TTL_DAYS`); an error is `failed` (`build_failed`).
+- **Download.** `POST /{id}/link`: a pre-signed GET of 15 minutes, `attachment; filename=client-export-<date>.zip`; each
+  link is a decision record. An expired export loses its zip (`expired`).
+- Every call is decided and recorded on the client group (resource `client`, `firmId`, `clientId`); responses are
+  `private, no-store`. Off, every route is 404. Tests: `tests/service/test_client_export.py`.
+
+## E-mail attachments (AF14a, flag `firm.files`)
+
+`POST /v1/internal/firm-files?firmId=&clientId=&entityId=&year=` takes one attachment from conversation-service: a **service
+token** (client credentials, scope `files:ingest`, `aud` document-service, P06; `docscan.api.principal.service_call`, listed
+in contracts/service-calls.yaml; a person's token or another service's is 403 `service_token_required` /
+`service_audience_mismatch` / `service_scope_required`, and a service token on any other route is 403
+`service_route_required`). The bytes are the body (octet-stream); the name is the percent-encoded header `X-File-Name` (never a
+URL); `Idempotency-Key` is a UUID (conversation-service derives it from Message-ID and part index). The file id is derived
+from firm and key, so a repeat answers 200 with the same file and another body under the same key is 422
+`idempotency_key_reused`. Limits are the firm upload limits (PDF, JPEG, PNG, size, name, malware gate): 422 / 413 with the
+usual codes. Without `clientId` the file is `to_sort` with `firm_file.client_id` null (migration 0010), visible to the firm's
+members only and with no search or sort event until it has a client; with a client (a matched sender) it is announced as an
+upload. `POST /v1/internal/firm-files/{fileId}/file` (same scope) places a file this service ingested at the client its thread
+was filed to (409 `client_set` on another client, 404 for any other file); a person may also file it with PATCH. The history
+line names the service client as actor; no `audit.decision.v1` is written for these routes (reviewed in
+`scripts/audit-coverage.test.mjs`, `PYTHON_SERVICE_CALLS`). Tests: `tests/service/test_ingest.py`.
 
 ## Firm document sorting (AF12, flag `firm.document_sorting`)
 

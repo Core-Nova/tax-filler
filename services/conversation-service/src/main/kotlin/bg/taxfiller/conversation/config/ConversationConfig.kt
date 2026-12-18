@@ -13,6 +13,7 @@ import bg.taxfiller.conversation.mapper.InboundMailParser
 import bg.taxfiller.conversation.mapper.RecordDataValidator
 import bg.taxfiller.conversation.mapper.RecordDtoMapper
 import bg.taxfiller.conversation.model.ActiveFirmSource
+import bg.taxfiller.conversation.model.AttachmentFiler
 import bg.taxfiller.conversation.model.BodyCipher
 import bg.taxfiller.conversation.model.ClientNames
 import bg.taxfiller.conversation.model.FeatureFlags
@@ -28,12 +29,14 @@ import bg.taxfiller.conversation.repository.InboundMessages
 import bg.taxfiller.conversation.repository.InboxSettingsStore
 import bg.taxfiller.conversation.repository.JdbcAbsenceCoverStore
 import bg.taxfiller.conversation.repository.JdbcInboxSettings
+import bg.taxfiller.conversation.repository.JdbcThreadReads
 import bg.taxfiller.conversation.repository.MailScheduleReader
 import bg.taxfiller.conversation.repository.MailboxTokens
 import bg.taxfiller.conversation.repository.MemberDirectory
 import bg.taxfiller.conversation.repository.PortalContacts
 import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
+import bg.taxfiller.conversation.repository.ThreadReadStore
 import bg.taxfiller.conversation.service.AbsenceCoverPorts
 import bg.taxfiller.conversation.service.AbsenceCoverService
 import bg.taxfiller.conversation.service.AutoReplyMail
@@ -88,6 +91,7 @@ import bg.taxfiller.conversation.service.ThreadAccess
 import bg.taxfiller.conversation.service.ThreadCounters
 import bg.taxfiller.conversation.service.ThreadRules
 import bg.taxfiller.conversation.service.ThreadService
+import bg.taxfiller.conversation.service.ThreadStates
 import bg.taxfiller.conversation.service.ThreadTagging
 import bg.taxfiller.conversation.service.TriageExtras
 import bg.taxfiller.conversation.service.TriageInputs
@@ -217,7 +221,20 @@ class ConversationConfig {
     fun recordViews(
         sealed: SealedFields,
         sla: InboxSla,
-    ): RecordViews = RecordViews(sealed, sla)
+        states: ThreadStates,
+    ): RecordViews = RecordViews(sealed, sla, states)
+
+    /** Thread states (AF13, flag `firm.thread_states`): the members' read markers and who owes the next answer. */
+    @Bean
+    fun threadReads(jdbc: JdbcClient): ThreadReadStore = JdbcThreadReads(jdbc)
+
+    @Bean
+    fun threadStates(
+        flags: FeatureFlags,
+        settings: InboxSettingsStore,
+        reads: ThreadReadStore,
+        clock: Clock,
+    ): ThreadStates = ThreadStates(flags, settings, reads, clock)
 
     /** The firm inbox tools (AF37, flag `firm.inbox_tools`): the settings, the first-reply clock and the thread hooks. */
     @Bean
@@ -280,26 +297,40 @@ class ConversationConfig {
     @Bean
     fun triageService(
         core: RecordCore,
-        clients: ClientReferences,
+        inputs: TriageInputs,
         guard: PermissionGuard,
         extras: TriageExtras,
-        events: ConversationEventRecorder,
+        tagging: ThreadTagging,
     ): TriageService =
         TriageService(
             core,
             RecordQueryService(core.store, core.transactions, core.views),
-            TriageInputs(clients, core.clock),
-            ThreadTagging(core.store, core.clock),
+            inputs,
+            tagging,
             guard,
-            events,
+            extras.events,
             extras,
         )
+
+    @Bean
+    fun triageInputs(
+        clients: ClientReferences,
+        core: RecordCore,
+    ): TriageInputs = TriageInputs(clients, core.clock)
+
+    /** Files a thread to a client group, and its e-mail attachments with it (AF14a). */
+    @Bean
+    fun threadTagging(
+        core: RecordCore,
+        filer: AttachmentFiler,
+    ): ThreadTagging = ThreadTagging(core.store, core.clock, filer)
 
     @Bean
     fun triageExtras(
         tasks: TriageTasks,
         inbox: InboxToolsService,
-    ): TriageExtras = TriageExtras(tasks, inbox)
+        events: ConversationEventRecorder,
+    ): TriageExtras = TriageExtras(tasks, inbox, events)
 
     @Bean
     fun snoozeSweepService(
@@ -360,7 +391,9 @@ class ConversationConfig {
     fun threadService(
         queries: RecordQueryService,
         sealed: SealedFields,
-    ): ThreadService = ThreadService(queries, sealed)
+        states: ThreadStates,
+        transactions: FirmTransactions,
+    ): ThreadService = ThreadService(queries, sealed, states, transactions)
 
     @Bean
     fun threadAccess(

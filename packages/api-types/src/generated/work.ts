@@ -1800,6 +1800,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/booking/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The booking rules and every member's hours (AF17)
+         * @description Behind `firm.booking` and `firm.calendar` (404 while either is off). `settings` are the firm's rules (`custom: false` while no partner has set them: 30-minute slots, no buffer, 4 weeks ahead, 24 hours of notice, cancel or move up to 24 hours before); `members` lists each member who has weekly hours (Europe/Sofia, ISO weekday, minutes from midnight).
+         */
+        get: operations["getBookingSetup"];
+        /**
+         * Set the booking rules (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. Partner only (`firm.manage`). Slot 10 to 240 minutes, buffer 0 to 120, horizon 1 to 12 weeks, notice 0 to 168 hours, cancel window 0 to 168 hours (else 400 `out_of_range`). Applies to slots offered from now on; bookings already made keep their time.
+         */
+        put: operations["saveBookingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/booking/hours/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's weekly working hours (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. Replaces the whole week (an empty list: no bookable time). A member sets their own hours with `meeting.write`; a partner (`firm.manage`) anyone's (403 `not_own` otherwise). Only an active member of the firm has hours (404). At most four intervals a day, none overlapping (400 `overlap`, `too_many`, `before_start`, `out_of_range`).
+         */
+        put: operations["saveBookingHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/booking/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The free slots of the client's team (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. For a portal contact (`ws_roles: [contact]`) with an access on `clientId` (404 otherwise, as for an unknown client). Each slot is one member's free time: their weekly hours in Europe/Sofia in slots of the firm's length, from the notice to the horizon, without their meetings and bookings (and the buffer around them) and without days away. Only the client's team is offered (lead, backup, assigned members) and only active members; `role` is `lead`, `backup` or `team`. Sorted by start, then lead first. `from` and `to` narrow the days (ISO, inclusive).
+         */
+        get: operations["listBookingSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/booking/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contact's own bookings ahead (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. Only the caller's own bookings that are still booked and not over, earliest first; `clientId` narrows them (404 without an access on it). `canChange` is false once `changeUntil` has passed.
+         */
+        get: operations["listBookings"];
+        put?: never;
+        /**
+         * Book a slot (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. Makes an AF16 calendar meeting (the member organises, the contact is the attendee and has accepted) and mails the `.ics` invitation to the contact. `memberId` and `start` are one slot of the slots list; `topic` (at most 80 characters, sealed like a title) is the meeting's title, else a fixed word. The slot is checked again under a lock on the member's time: 409 `slot_unavailable` when it is gone or never was on offer, 409 `too_many` when the contact already has three bookings ahead. 404 without an access on the client.
+         */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/booking/meetings/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booking to another slot (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. The same meeting moves (same UID, `SEQUENCE` up, a new `.ics`), also to another member of the team. Up to the firm's cancel window before the start (409 `too_late`); the new slot is checked as when booking (409 `slot_unavailable`); a cancelled booking is 409 `cancelled`; the same slot again changes nothing. Another person's booking is 404.
+         */
+        post: operations["rescheduleBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/booking/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a booking (AF17)
+         * @description Behind `firm.booking` and `firm.calendar`. The meeting is cancelled (`METHOD:CANCEL` to the contact) and the slot is free again. Up to the firm's cancel window before the start (409 `too_late`); cancelling again changes nothing. Another person's booking is 404.
+         */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2825,6 +2953,92 @@ export interface components {
             to: string;
             layers: ("meetings" | "deadlines" | "absences")[];
             items: components["schemas"]["CalendarItem"][];
+        };
+        BookingSettings: {
+            slotMinutes: number;
+            /** @description Kept free on both sides of every meeting */
+            bufferMinutes: number;
+            horizonWeeks: number;
+            /** @description No slot starts sooner than this from now */
+            noticeHours: number;
+            /** @description The contact cancels or moves a booking until this many hours before it */
+            cancelHours: number;
+        };
+        WorkInterval: {
+            /** @description ISO weekday, 1 Monday to 7 Sunday */
+            weekday: number;
+            /** @description Minutes from midnight in Europe/Sofia */
+            startMinute: number;
+            endMinute: number;
+        };
+        BookingHoursBody: {
+            intervals?: components["schemas"]["WorkInterval"][];
+        };
+        MemberHours: {
+            memberId: string;
+            intervals: components["schemas"]["WorkInterval"][];
+        };
+        BookingSetup: {
+            settings: components["schemas"]["BookingSettings"];
+            /** @description False while the firm has set no rules (the defaults apply) */
+            custom: boolean;
+            members: components["schemas"]["MemberHours"][];
+        };
+        BookingSlot: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            memberId: string;
+            /** @enum {string} */
+            role: "lead" | "backup" | "team";
+        };
+        BookingSlots: {
+            settings: components["schemas"]["BookingSettings"];
+            /** @description Europe/Sofia, the zone the hours are in */
+            timeZone: string;
+            slots: components["schemas"]["BookingSlot"][];
+        };
+        BookingRequest: {
+            /** Format: uuid */
+            clientId: string;
+            memberId: string;
+            /** Format: date-time */
+            start: string;
+            topic?: string;
+        };
+        RescheduleRequest: {
+            memberId: string;
+            /** Format: date-time */
+            start: string;
+        };
+        Booking: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The calendar meeting, also the UID of the invitation
+             */
+            meetingId: string;
+            /** Format: uuid */
+            clientId: string;
+            memberId: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            timeZone: string;
+            /** @enum {string} */
+            status: "booked" | "cancelled";
+            /**
+             * Format: date-time
+             * @description The last moment the contact may cancel or move it
+             */
+            changeUntil: string;
+            canChange: boolean;
+        };
+        BookingList: {
+            items: components["schemas"]["Booking"][];
         };
     };
     responses: {
@@ -6554,6 +6768,225 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Problem"];
+        };
+    };
+    getBookingSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingSetup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveBookingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingSettings"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveBookingHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingHoursBody"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listBookingSlots: {
+        parameters: {
+            query: {
+                clientId: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingSlots"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listBookings: {
+        parameters: {
+            query?: {
+                clientId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rescheduleBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

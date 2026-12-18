@@ -122,6 +122,26 @@ class FileAccess:
             raise ProblemError(403, decision.reason, "Not allowed")
         return decision
 
+    def require_permission(
+        self, principal: Principal, permission: str, target: dict[str, Any]
+    ) -> Allow:
+        """AF28: a recorded decision on a permission other than the file actions, on the record
+        ``target`` names (``type``, ``id``, ``client``): ``client.offboard`` on a client group for
+        its export. 404 for not_found, 403 with the reason otherwise."""
+        client = target.get("client")
+        resource = Resource(
+            target["type"], target.get("id") or "-", firm=principal.firm, client=client
+        )
+        decision = decide(
+            principal.person(), permission, resource, self._context(principal, client, None)
+        )
+        self.record(principal, permission, resource, decision)
+        if isinstance(decision, Deny):
+            if decision.reason == "not_found":
+                raise not_found("not_found")
+            raise ProblemError(403, decision.reason, "Not allowed")
+        return decision
+
     def refuse_unseen(self, principal: Principal, action: str, file_id: str) -> None:
         """A file the caller may not know exists: recorded as not_found, answered 404."""
         resource = Resource(RESOURCE_TYPE, file_id, firm=principal.firm)

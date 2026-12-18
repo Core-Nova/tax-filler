@@ -95,7 +95,8 @@ class BinPurge:
                 total += PurgeResult(
                     deleted=int(outcome == DELETED), archived=int(outcome == ARCHIVED_OUTCOME)
                 )
-                events.append(self._event(row, outcome))
+                if row["client_id"] is not None:  # AF14a: the event names a client group
+                    events.append(self._event(row, outcome))
             if progressed == 0:  # only rows that could not be handled: try again at the next run
                 return total, events
 

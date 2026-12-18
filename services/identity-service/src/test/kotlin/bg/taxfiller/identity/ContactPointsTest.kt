@@ -226,6 +226,8 @@ class ContactPointsTest : IdentityTestBase() {
         tokenRequest(props.clients.filingService, "contact-points:read").andExpect { status { isBadRequest() } }
         // AF14: conversation-service's token names only practice-service
         audience(props.clients.conversationService, "contacts:match") shouldBe listOf("practice-service")
+        // AF14a: and, for the attachment filer, only document-service (one scope per token)
+        audience(props.clients.conversationService, "files:ingest") shouldBe listOf("document-service")
         tokenRequest(props.clients.conversationService, "deadlines:read").andExpect { status { isBadRequest() } }
         // the same claims on a token for the people's audience are refused: no real machine token carries it
         val (id, _) = createUser()

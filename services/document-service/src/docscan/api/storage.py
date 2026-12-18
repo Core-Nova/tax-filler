@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import BinaryIO
 from urllib.parse import quote
 
 import boto3
@@ -145,6 +146,30 @@ class Storage:
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
+
+    def put_stream(self, key: str, stream: BinaryIO, content_type: str) -> None:
+        """A large object from a file (multipart when it needs it): a client's export zip (AF28)."""
+        self.client.upload_fileobj(
+            stream, self.bucket, key, ExtraArgs={"ContentType": content_type}
+        )
+
+    def get_stream(self, key: str, sink: BinaryIO) -> None:
+        """Copies one object into ``sink`` without holding it in memory (AF28)."""
+        try:
+            self.client.download_fileobj(self.bucket, key, sink)
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ObjectMissingError(key) from None
+            raise
+
+    def keys(self, prefix: str) -> list[str]:
+        """Every key under ``prefix`` (a client's export folders: few objects each)."""
+        found: list[str] = []
+        for page in self.client.get_paginator("list_objects_v2").paginate(
+            Bucket=self.bucket, Prefix=prefix
+        ):
+            found.extend(obj["Key"] for obj in page.get("Contents", []))
+        return found
 
     def exists(self, key: str) -> bool:
         try:

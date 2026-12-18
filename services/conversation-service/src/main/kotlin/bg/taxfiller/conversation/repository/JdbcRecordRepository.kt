@@ -143,6 +143,9 @@ class JdbcRecordRepository(
             "category" to f.category,
             "coveredFor" to f.coveredFor,
             "overdueBefore" to f.overdueBefore?.let { OffsetDateTime.ofInstant(it, ZoneOffset.UTC) },
+            "waiting" to f.waiting,
+            "threadOverdueBefore" to f.threadOverdueBefore?.let { OffsetDateTime.ofInstant(it, ZoneOffset.UTC) },
+            "unreadFor" to f.unreadFor,
             "anyIndex" to (q.indexes != null),
             "indexes" to (q.indexes?.ifEmpty { null } ?: listOf("")),
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
@@ -164,6 +167,9 @@ class JdbcRecordRepository(
             "and (cast(:category as text) is null or t.data ->> 'category' = cast(:category as text)) " +
             "and (cast(:coveredFor as text) is null or t.data ->> 'coveredFor' = cast(:coveredFor as text)) " +
             "and (cast(:overdueBefore as timestamptz) is null or ($OVERDUE)) " +
+            "and (cast(:waiting as text) is null or ($WAITING)) " +
+            "and (cast(:threadOverdueBefore as timestamptz) is null or ($THREAD_OVERDUE)) " +
+            "and (cast(:unreadFor as text) is null or ($UNREAD)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (not cast(:anyIndex as boolean) or t.label in (:indexes)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
@@ -238,6 +244,21 @@ class JdbcRecordRepository(
         private const val OVERDUE =
             "t.status in ('new','assigned') and t.data ->> 'firstReplyAt' is null " +
                 "and t.created_at < cast(:overdueBefore as timestamptz)"
+
+        /** AF13: an open thread whose latest message came from outside (`us`) or from the firm (`client`). */
+        private const val WAITING =
+            "t.status = 'open' and t.data ->> 'lastDirection' = case cast(:waiting as text) when 'us' then 'in' else 'out' end"
+
+        /** AF13: an open thread the client has waited on, unanswered, since before the cut-off. */
+        private const val THREAD_OVERDUE =
+            "t.status = 'open' and t.data ->> 'lastDirection' = 'in' and t.data ->> 'waitingSince' is not null " +
+                "and cast(t.data ->> 'waitingSince' as timestamptz) < cast(:threadOverdueBefore as timestamptz)"
+
+        /** AF13: an incoming message after the member's read marker. */
+        private const val UNREAD =
+            "exists (select 1 from message m where m.firm_id = t.firm_id and m.data ->> 'threadId' = cast(t.id as text) " +
+                "and m.data ->> 'direction' = 'in' and not exists (select 1 from thread_member_read r where r.firm_id = t.firm_id " +
+                "and r.thread_id = t.id and r.member_sub = cast(:unreadFor as text) and r.read_at >= m.created_at))"
 
         private const val HIDDEN_CLIENT =
             "exists (select 1 from client_access ca where ca.firm_id = t.firm_id and ca.client_id = t.client_id " +

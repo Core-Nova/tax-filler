@@ -26,6 +26,7 @@ import {
 import { Section } from './FileParts';
 import { ChipButton } from './FirmParts';
 import { CommentsCard } from './JobReview';
+import { ThreadStatesSection } from './ThreadStatesSection';
 
 function ClockLine({ item }: { item: RecordEnvelope }) {
   const copyOf = useCopy();
@@ -225,6 +226,7 @@ export function InboxToolsSection({
           ) : null}
         </Section>
       ) : null}
+      <ThreadStatesSection item={item} />
       <CommentsCard
         internal
         load={notes.state}

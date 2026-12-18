@@ -54,6 +54,7 @@ function toResource(raw: Raw): Resource {
     taxYear: raw.taxYear as number | undefined,
     locked: false,
     firm: raw.firm as string | undefined,
+    client: raw.client as string | undefined,
   };
 }
 

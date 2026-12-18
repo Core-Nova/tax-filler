@@ -28,6 +28,7 @@ import bg.taxfiller.practice.service.EntityRules
 import bg.taxfiller.practice.service.FactRules
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.FlaggedAmlGate
+import bg.taxfiller.practice.service.FormerClientPortal
 import bg.taxfiller.practice.service.PortalAccessWriter
 import bg.taxfiller.practice.service.ProposalRules
 import bg.taxfiller.practice.service.RecordAccessService
@@ -111,7 +112,14 @@ class PracticeConfig {
     fun clientGroupRules(
         store: RecordStore,
         events: PracticeEventRecorder,
-    ): RecordRules = SearchFeedRules(ClientGroupRules(store.reader, store.rows, events), ClientGroupKind.type, events)
+        flags: FeatureFlags,
+        portal: PortalAccessWriter,
+    ): RecordRules =
+        SearchFeedRules(
+            ClientGroupRules(store.reader, store.rows, events, FormerClientPortal(flags, portal)),
+            ClientGroupKind.type,
+            events,
+        )
 
     @Bean
     fun entityRules(

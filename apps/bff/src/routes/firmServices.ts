@@ -5,9 +5,11 @@ import { AccessLogQuery, PenaltyQuery } from '../schemas/firm.js';
 import { penaltyView } from '../services/penalties.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
+import { registerBookingRoutes } from './booking.js';
 import { registerCalendarRoutes } from './calendar.js';
 import { registerCapacitySettingsRoutes } from './capacitySettings.js';
 import { registerTimeTrackingRoutes } from './timeTracking.js';
+import { registerDataProtectionRoutes } from './dataProtection.js';
 import { registerHandBackRoute } from './handBack.js';
 import { registerNotificationRoutes } from './notificationRoutes.js';
 import { passThrough, invalid, upstreamFailure } from './problem.js';
@@ -24,9 +26,10 @@ function send(
 
 function pagedPath(
   base: string,
-  query: { limit?: number | undefined; cursor?: string | undefined },
+  query: { limit?: number | undefined; cursor?: string | undefined; clientId?: string | undefined },
 ) {
   const params = new URLSearchParams();
+  if (query.clientId) params.set('clientId', query.clientId);
   if (query.cursor) params.set('cursor', query.cursor);
   if (query.limit) params.set('limit', String(query.limit));
   const text = params.toString();
@@ -36,6 +39,7 @@ function pagedPath(
 /**
  * Who reached the firm's records (AF28): audit-service answers only for a partner (`audit.read.firm`; another role is
  * 403, no active firm 404). Entries hold codes and opaque ids, never a name; the client resolves member names itself.
+ * `clientId` keeps the records about one client group ("who opened which client", AF28).
  */
 function registerAccessLogRoute(app: FastifyInstance, records: RecordProxy) {
   app.get('/api/firm/v1/access-log', async (req, reply) => {
@@ -80,9 +84,11 @@ export function registerFirmServiceRoutes(
 ): void {
   registerNotificationRoutes(app, records, '/api/firm/v1/notifications');
   registerAccessLogRoute(app, records);
+  registerDataProtectionRoutes(app, records);
   registerPenaltyRoute(app, records, today);
   registerHandBackRoute(app, records);
   registerCapacitySettingsRoutes(app, records);
   registerTimeTrackingRoutes(app, records);
   registerCalendarRoutes(app, records);
+  registerBookingRoutes(app, records);
 }

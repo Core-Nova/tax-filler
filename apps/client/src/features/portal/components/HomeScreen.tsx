@@ -1,6 +1,7 @@
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
+import { BookingHomeCard } from '../../booking/components/BookingHomeCard';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
@@ -47,6 +48,7 @@ export function HomeScreen() {
           />
         )}
       </PortalGate>
+      <BookingHomeCard />
       <FeedbackCard />
     </FirmFrame>
   );

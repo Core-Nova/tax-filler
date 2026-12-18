@@ -32,6 +32,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/capacity/settings` | `report.read` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/default` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/capacity/settings/members/{memberId}` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/booking/settings` | `job.read` | not compared |
+| PUT | `/api/firm/v1/booking/settings` | `firm.manage` | not compared |
+| PUT | `/api/firm/v1/booking/hours/{memberId}` | `meeting.write` | not compared |
 | GET | `/api/firm/v1/timer` | `time.submit` | not compared |
 | DELETE | `/api/firm/v1/timer` | `time.submit` | not compared |
 | POST | `/api/firm/v1/timer/start` | `time.submit` | not compared |
@@ -73,6 +76,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/draft-mail` | `firm.read`; work-service fills the template with the job (`job.read`); conversation-service keeps the draft (`mail.send`) and answers the e-mail record, which is not sent. A template that is not a message is 400 `not_a_message`. `Idempotency-Key` is optional (a UUID). | not compared |
 | POST | `/api/firm/v1/jobs/{jobId}/templates/{templateId}/apply` | `firm.read`; work-service decides (`job.write`): a task list makes tasks, a checklist adds steps, a request list makes a document request; a filed job is 409 `record_locked`, an archived template 409 `archived`. | not compared |
 | POST | `/api/firm/v1/triage-items/{id}/{command}` | `firm.read`; conversation-service decides (`triage.manage`); the BFF forwards the token and relays problems unchanged. | not compared |
+| POST | `/api/firm/v1/threads/{id}/{command}` | `firm.read`; conversation-service decides (`mail.read`); the BFF forwards the token and relays problems unchanged. | not compared |
 | GET | `/api/firm/v1/inbox/settings` | `firm.read`; conversation-service decides (`firm.read`); every member reads. | not compared |
 | PUT | `/api/firm/v1/inbox/settings` | `firm.read`; conversation-service decides (`firm.manage`); the BFF forwards the token and relays a 403 or 404 unchanged. | not compared |
 | GET | `/api/firm/v1/mail-settings` | `firm.read`; conversation-service decides (`firm.read`); every member reads. | not compared |
@@ -120,6 +124,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/notifications/inbox` | `firm.read`; notification-service answers for the caller only, with the catalogue text in the caller's language. | not compared |
 | POST | `/api/firm/v1/notifications/inbox/{id}/read` | `firm.read`; notification-service: idempotent; 404 when the id is not the caller's. | not compared |
 | GET | `/api/firm/v1/access-log` | `firm.read`; audit-service decides (`audit.read.firm`, the partner role only): another firm role is 403, no active firm 404. Entries hold codes and opaque ids, never a name. | not compared |
+| GET | `/api/firm/v1/clients/{id}/exports` | `client.offboard`; document-service decides (`client.offboard`); flag `firm.data_protection` off is 404 | not compared |
+| POST | `/api/firm/v1/clients/{id}/exports` | `client.offboard`; document-service decides (`client.offboard` on the client group); each service decides its own reads | not compared |
+| POST | `/api/firm/v1/client-exports/{id}/link` | `client.offboard`; document-service decides on the export's client group | not compared |
+| GET | `/api/firm/v1/clients/{id}/offboarding` | `client.offboard`; document-service decides first; practice and work decide their own reads | not compared |
 | GET | `/api/firm/v1/hand-back` | `firm.read`; each service decides and answers only for the caller (`job.read`, `mail.read`) | not compared |
 | GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{country}/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
 | POST | `/api/firm/v1/proposals/{id}/send` | `firm.read`; practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`). | not compared |
@@ -137,6 +145,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/portal/v1/proposals/{id}/accept` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/proposals/{id}/decline` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/poas/{id}/sign` | `portal.sign` | not compared |
+| GET | `/api/portal/v1/booking/slots` | `portal.message` | not compared |
+| GET | `/api/portal/v1/booking/meetings` | `portal.message` | not compared |
+| POST | `/api/portal/v1/booking/meetings` | `portal.message` | not compared |
+| POST | `/api/portal/v1/booking/meetings/{id}/reschedule` | `portal.message` | not compared |
+| POST | `/api/portal/v1/booking/meetings/{id}/cancel` | `portal.message` | not compared |
 | GET | `/api/portal/v1/meetings` | `portal.read` | not compared |
 | POST | `/api/portal/v1/meetings` | `portal.message` | not compared |
 | POST | `/api/portal/v1/meetings/{id}/transitions` | `portal.message` | not compared |
@@ -399,6 +412,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/threads` | `mail.read` | @Requires |
 | GET | `/v1/threads/{id}` | `mail.read` | @Requires |
 | PATCH | `/v1/threads/{id}` | `triage.manage` | @Requires |
+| POST | `/v1/threads/{id}/read` | `mail.read` | @Requires |
+| POST | `/v1/threads/{id}/unread` | `mail.read` | @Requires |
 | POST | `/v1/threads/{id}/transitions` | `triage.manage` | @Requires |
 | GET | `/v1/threads/{id}/history` | `mail.read` | @Requires |
 | GET | `/v1/messages` | `mail.read`; decided in service on the thread or client named in the query; a portal contact reads the chat (chat threads and messages only) of their own client with `portal.read` | @DecidedInService |
@@ -459,6 +474,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/files/{fileId}` | `job.write` | not compared |
 | PATCH | `/v1/files/{fileId}` | `job.write` | not compared |
 | POST | `/v1/files/visits` | `client.read` | not compared |
+| GET | `/v1/client-exports` | `client.offboard` | not compared |
+| POST | `/v1/client-exports` | `client.offboard` | not compared |
+| GET | `/v1/client-exports/{exportId}` | `client.offboard` | not compared |
+| DELETE | `/v1/client-exports/{exportId}` | `client.offboard` | not compared |
+| PUT | `/v1/client-exports/{exportId}/parts/{part}` | `client.offboard` | not compared |
+| POST | `/v1/client-exports/{exportId}/build` | `client.offboard` | not compared |
+| POST | `/v1/client-exports/{exportId}/link` | `client.offboard` | not compared |
 | POST | `/v1/files/{fileId}/restore` | `job.write` | not compared |
 | GET | `/v1/files/{fileId}/versions` | `client.read`; Members only: a portal contact gets 404. | not compared |
 | POST | `/v1/files/{fileId}/versions` | `job.write` | not compared |
@@ -469,6 +491,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/files/{fileId}/history` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
 | GET | `/v1/files/{fileId}/content` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
 | GET | `/v1/files/{fileId}/statement` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| POST | `/v1/internal/firm-files` | none (services only: a client-credentials token with the scope files:ingest) | not compared |
+| POST | `/v1/internal/firm-files/{fileId}/file` | none (services only: a client-credentials token with the scope files:ingest) | not compared |
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
@@ -953,5 +977,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/calendar/meetings/{id}/cancel` | `meeting.write` | @Requires |
 | POST | `/v1/calendar/meetings/{id}/response` | `job.read` | @Requires |
 | POST | `/v1/calendar/rsvp` | none (anonymous: the signed link token mailed to the invited person is the proof; it records one answer for one meeting) | @NoPermission |
+| GET | `/v1/booking/settings` | `job.read` | @Requires |
+| PUT | `/v1/booking/settings` | `firm.manage` | @Requires |
+| PUT | `/v1/booking/hours/{memberId}` | `meeting.write` | @Requires |
+| GET | `/v1/portal/booking/slots` | `portal.message` | @DecidedInService |
+| GET | `/v1/portal/booking/meetings` | `portal.message` | @DecidedInService |
+| POST | `/v1/portal/booking/meetings` | `portal.message` | @DecidedInService |
+| POST | `/v1/portal/booking/meetings/{id}/reschedule` | `portal.message` | @DecidedInService |
+| POST | `/v1/portal/booking/meetings/{id}/cancel` | `portal.message` | @DecidedInService |
 
 Back to [permissions](README.md).

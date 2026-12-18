@@ -47,7 +47,12 @@ def _subject(raw: dict[str, Any]) -> Subject:
 
 def _resource(raw: dict[str, Any]) -> Resource:
     return Resource(
-        raw["type"], str(raw["id"]), raw.get("owner"), raw.get("taxYear"), firm=raw.get("firm")
+        raw["type"],
+        str(raw["id"]),
+        raw.get("owner"),
+        raw.get("taxYear"),
+        firm=raw.get("firm"),
+        client=raw.get("client"),
     )
 
 

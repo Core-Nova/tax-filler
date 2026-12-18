@@ -16,6 +16,10 @@ from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
 from docscan.flags import FlagClient
 
 from .access import AccessFollower, FileAccess
+from .export import ClientExportService
+from .export_build import ExportBuilder
+from .export_store import ExportStore
+from .ingest import IngestService
 from .model import KINDS
 from .purge import BinPurge
 from .repository import AccessRepository, FileRepository, FirmDatabase
@@ -50,7 +54,16 @@ def build_file_service(
     service.statements.files = service
     service.retention = load_rules(settings.scan_country)
     service.store = StoreService(settings, service, StoreRepository(firm_db), storage)
+    service.exports = ClientExportService(  # AF28, flag firm.data_protection
+        settings, ExportStore(storage, firm_db), (access, deps.flags)
+    )
+    service.ingest = IngestService(service)  # AF14a: e-mail attachments from conversation-service
     return service
+
+
+def build_export_builder(settings: Settings, db: Database, storage: Storage) -> ExportBuilder:
+    """AF28: builds, expires and gives up clients' exports, for the worker."""
+    return ExportBuilder(settings, ExportStore(storage, FirmDatabase(db)))
 
 
 def build_bin_purge(

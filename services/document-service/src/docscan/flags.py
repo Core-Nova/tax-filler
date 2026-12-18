@@ -22,6 +22,7 @@ FIRM_FILES = "firm.files"
 FIRM_DOCUMENT_SORTING = "firm.document_sorting"  # AF12; targeting key is the firm
 FIRM_BANK_IMPORT = "firm.bank_import"  # AF41; targeting key is the firm
 FIRM_BIN_PURGE = "firm.bin_purge"  # AF11; targeting key is the firm
+FIRM_DATA_PROTECTION = "firm.data_protection"  # AF28; targeting key is the firm
 BARCODES = "document.barcodes"  # K09; targeting key is the document id
 MALWARE_SCAN = "document.malware_scan"  # P08; targeting key is the document or firm file id
 TAXPAYER_ACCESS = "accountant.taxpayer_access"  # AC01; targeting key is the taxpayer (sub)
@@ -31,6 +32,7 @@ CODE_DEFAULTS: dict[str, bool] = {
     FIRM_DOCUMENT_SORTING: False,
     FIRM_BANK_IMPORT: False,
     FIRM_BIN_PURGE: False,
+    FIRM_DATA_PROTECTION: False,
     BARCODES: False,
     MALWARE_SCAN: False,
     TAXPAYER_ACCESS: False,

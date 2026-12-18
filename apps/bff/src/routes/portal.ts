@@ -19,6 +19,7 @@ import {
   type PortalOutcome,
   type PortalService,
 } from '../services/portal.js';
+import { registerPortalBookingRoutes } from './booking.js';
 import { upstreamOr502 } from './firmContext.js';
 import { portalCallerOf, portalGate } from './portalContext.js';
 import { registerPaymentMethodRoutes } from './portalPayments.js';
@@ -274,5 +275,6 @@ export function registerPortalRoutes(app: FastifyInstance, portal: PortalService
   registerProposalRoutes(app, portal);
   registerConversationRoutes(app, portal);
   registerFeedbackRoutes(app, portal);
+  registerPortalBookingRoutes(app, portal);
   registerNotOffered(app);
 }

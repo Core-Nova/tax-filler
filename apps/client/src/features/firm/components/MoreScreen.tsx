@@ -48,6 +48,9 @@ export function MoreScreen() {
         onOpenRegisters={
           can(me, 'client.read') ? () => router.push('/firm/registers' as Href) : undefined
         }
+        onOpenAvailability={
+          can(me, 'meeting.write') ? () => router.push('/firm/availability' as Href) : undefined
+        }
         records={recordLinks(me).map((key) => ({
           key,
           onOpen: () => router.push(`/firm/${key}` as Href),

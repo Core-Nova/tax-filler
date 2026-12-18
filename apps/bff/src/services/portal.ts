@@ -319,6 +319,21 @@ export class PortalService {
     );
   }
 
+  /** AF17: the client booking link of work-service (flags `firm.booking` and `firm.calendar`): the contact's own token decides. */
+  booking(
+    caller: PortalCaller,
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+  ): Promise<UpstreamResponse> {
+    return this.call('work', caller, {
+      method,
+      path,
+      headers: {},
+      ...(body === undefined ? {} : { body }),
+    });
+  }
+
   /** AF32: the proposals sent to one client group of the contact (practice-service, flag `firm.proposals`). */
   proposals(caller: PortalCaller, clientId: string): Promise<UpstreamResponse> {
     const path = `/v1/portal/clients/${encodeURIComponent(clientId)}/proposals`;

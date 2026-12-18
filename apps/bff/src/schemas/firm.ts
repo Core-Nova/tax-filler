@@ -73,6 +73,11 @@ export const ListQuery = z.object({
   deleted: z.enum(['true', 'false']).optional(),
   /** Triage items past the firm's first-reply time (AF37). */
   overdue: z.enum(['true']).optional(),
+  /** Threads (AF13): who owes the next answer, and only those the member has not read. */
+  waiting: z.enum(['us', 'client']).optional(),
+  unread: z.enum(['true']).optional(),
+  /** Messages: those of one conversation thread. */
+  thread: Uuid.optional(),
   /** Time entries, timesheets and invoices: the ISO week, the member and the invoice period. */
   week: z
     .string()
@@ -193,6 +198,12 @@ export const TriageCommandParams = z.object({
   command: z.enum(TRIAGE_COMMANDS),
 });
 export const TriageCommandBody = z.record(z.unknown());
+
+/** The commands of a conversation thread (AF13): the caller's own read marker. */
+export const ThreadCommandParams = z.object({
+  id: Uuid,
+  command: z.enum(['read', 'unread']),
+});
 
 /** `PUT /inbox/settings`: the hours a first reply may take, null for none. */
 export const InboxSettingsBody = z
@@ -348,6 +359,8 @@ export const InboxQuery = z.object({ limit: z.coerce.number().int().min(1).max(1
 export const AccessLogQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   cursor: z.string().max(200).optional(),
+  /** AF28: only the records about this client group ("who opened which client"). */
+  clientId: z.string().uuid().optional(),
 });
 
 export const PenaltyQuery = z.object({

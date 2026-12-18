@@ -14,6 +14,8 @@ data class AccessEntryDto(
     val permission: String,
     val resourceType: String,
     val result: String,
+    /** The client group the record was about (AF28), an opaque id; null outside a client. */
+    val clientId: String? = null,
 )
 
 /** Why the actor could act (`delegate`, `staff`, `service`; null on a refusal), by which bundle, and their opaque id. */

@@ -85,6 +85,28 @@ calls:
     config: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/config/FirmMailConfig.kt
     handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/ContactMatchController.kt
     mapping: '@PostMapping("/internal/contact-matches")'
+  - id: conversation-file-ingest
+    from: conversation-service
+    to: document-service
+    auth: service
+    route: POST /v1/internal/firm-files
+    client: taxfiller-conversation-service
+    scope: files:ingest
+    caller: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/HttpAttachmentFiler.kt
+    config: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/config/FirmMailConfig.kt
+    handler: services/document-service/src/docscan/firm/ingest_controller.py
+    mapping: 'async def ingest_file('
+  - id: conversation-file-place
+    from: conversation-service
+    to: document-service
+    auth: service
+    route: POST /v1/internal/firm-files/{fileId}/file
+    client: taxfiller-conversation-service
+    scope: files:ingest
+    caller: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/HttpAttachmentFiler.kt
+    config: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/config/FirmMailConfig.kt
+    handler: services/document-service/src/docscan/firm/ingest_controller.py
+    mapping: 'async def place_file('
 
   # --- the person's token forwarded (the target decides on sub) ---
   - id: submission-reads-case

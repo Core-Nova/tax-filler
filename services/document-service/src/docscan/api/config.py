@@ -83,6 +83,19 @@ class Settings:
         default_factory=lambda: int(_env("BIN_PURGE_INTERVAL_SECONDS", "86400"))
     )
     bin_purge_batch: int = 200
+    # AF28 (flag firm.data_protection): a client's export. The worker looks for exports to build,
+    # expire or give up every interval; a zip is kept for ttl days and its link lasts link_ttl
+    # seconds; an export still collecting after collect_minutes failed (the BFF gave up); one
+    # part of the records is at most part_max_bytes.
+    client_export_interval_seconds: int = field(
+        default_factory=lambda: int(_env("CLIENT_EXPORT_INTERVAL_SECONDS", "30"))
+    )
+    client_export_ttl_days: int = field(
+        default_factory=lambda: int(_env("CLIENT_EXPORT_TTL_DAYS", "7"))
+    )
+    client_export_link_ttl: int = 900
+    client_export_collect_minutes: int = 60
+    client_export_part_max_bytes: int = 25 * MB
     # K24: every scan runs in a child process (docscan.sandbox). Wall-clock limit for one file (a
     # 30-page scan: 36 to 50 s on 1 to 12 CPUs, 202 s on 0.2 CPU; the worker keeps the job alive
     # meanwhile, so the queue's ack wait and the sweeper's age do not limit it), address-space limit

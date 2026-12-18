@@ -98,6 +98,9 @@ export const queryKeys = {
     all: firmInbox.all,
     settings: () => firmInbox.of('settings'),
     canned: () => firmInbox.of('canned'),
+    /** A conversation thread with its states and its messages (AF13). */
+    thread: (id: string) => firmInbox.of('thread', id),
+    threadMessages: (id: string) => firmInbox.of('threadMessages', id),
   },
   /** The firm's billing settings (AF40: pause on overdue clients, direct-debit notice). */
   firmBilling: { all: firmBilling.all, settings: () => firmBilling.of('settings') },

@@ -5,6 +5,7 @@ import bg.taxfiller.audit.dto.ChainReportDto
 import bg.taxfiller.audit.mapper.AuditDtoMapper
 import bg.taxfiller.audit.service.AccessHistoryService
 import bg.taxfiller.audit.service.ChainVerificationService
+import bg.taxfiller.audit.service.PageRequest
 import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
@@ -36,7 +37,11 @@ class AuditController(
         principal: Principal,
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false) limit: String?,
-    ): AccessPageDto = mapper.toDto(access.forFirm(FirmClaims.firmClaim(principal) ?: throw NotFoundException(), cursor, limit))
+        @RequestParam(required = false) clientId: String?,
+    ): AccessPageDto =
+        mapper.toDto(
+            access.forFirm(FirmClaims.firmClaim(principal) ?: throw NotFoundException(), PageRequest(cursor, limit), clientId),
+        )
 
     @GetMapping("/audit/chain/{day}")
     @Requires("audit.read.all")

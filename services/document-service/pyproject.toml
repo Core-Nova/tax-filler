@@ -136,6 +136,16 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "client export (AF28): controller > service > store"
+type = "layers"
+layers = [
+    "docscan.firm.export_controller",
+    "docscan.firm.export_build",
+    "docscan.firm.export",
+    "docscan.firm.export_store",
+]
+
+[[tool.importlinter.contracts]]
 name = "the sorting rules engine knows no layer (AF12)"
 type = "forbidden"
 source_modules = ["docscan.firmsort"]

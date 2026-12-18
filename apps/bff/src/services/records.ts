@@ -174,6 +174,9 @@ export interface ListFilters {
   member?: string | undefined;
   period?: string | undefined;
   overdue?: string | undefined;
+  waiting?: string | undefined;
+  unread?: string | undefined;
+  thread?: string | undefined;
   docStatus?: string | undefined;
   source?: string | undefined;
   new?: string | undefined;
@@ -199,6 +202,9 @@ export function listQuery(filters: ListFilters, memberId: string): string {
     'member',
     'period',
     'overdue',
+    'waiting',
+    'unread',
+    'thread',
     'docStatus',
     'source',
     'new',

@@ -12,6 +12,7 @@ import {
   SendProposalBody,
   TransitionBody,
   TriageCommandBody,
+  ThreadCommandParams,
   TriageCommandParams,
 } from '../schemas/firm.js';
 import { listQuery, passCall, type RecordHeaders, type RecordProxy } from '../services/records.js';
@@ -180,6 +181,21 @@ function registerTriageCommandRoute(app: FastifyInstance, records: RecordProxy) 
   });
 }
 
+/** `POST /api/firm/v1/threads/:id/read|unread` (AF13): the caller's own read marker; no body, no `If-Match`. */
+function registerThreadCommandRoute(app: FastifyInstance, records: RecordProxy) {
+  app.post('/api/firm/v1/threads/:id/:command', async (req, reply) => {
+    const params = ThreadCommandParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const op = {
+      kind: 'command',
+      id: params.data.id,
+      command: params.data.command,
+      body: {},
+    } as const;
+    return forward(req, reply, records, op, 'threads');
+  });
+}
+
 /**
  * Mailing a portal access's contact the invitation (`POST /portal-access/{id}/invite`): a command of practice-service,
  * so the generic transition route cannot carry it. `If-Match`, no body; the answer is the record with its invitation.
@@ -221,6 +237,7 @@ export function registerFirmRecordRoutes(app: FastifyInstance, records: RecordPr
   registerItemRoutes(app, records);
   registerSendRoute(app, records);
   registerTriageCommandRoute(app, records);
+  registerThreadCommandRoute(app, records);
   registerInviteRoute(app, records);
   registerFilingAuthorityRoute(app, records);
 }

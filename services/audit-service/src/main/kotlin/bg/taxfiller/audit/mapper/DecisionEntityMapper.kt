@@ -29,6 +29,7 @@ class DecisionEntityMapper {
             resourceId = record.resourceId,
             owner = record.owner,
             firmId = record.firmId,
+            clientId = record.clientId,
             result = record.result,
             reason = record.reason,
             needsSecondApprover = record.needsSecondApprover,
@@ -57,6 +58,7 @@ class DecisionEntityMapper {
             resourceId = row.resourceId,
             owner = row.owner,
             firmId = row.firmId,
+            clientId = row.clientId,
             result = row.result,
             reason = row.reason,
             needsSecondApprover = row.needsSecondApprover,
@@ -74,5 +76,6 @@ class DecisionEntityMapper {
             permission = row.permission,
             resourceType = row.resourceType,
             result = row.result,
+            clientId = row.clientId,
         )
 }

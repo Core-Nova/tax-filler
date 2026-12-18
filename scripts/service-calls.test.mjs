@@ -37,6 +37,29 @@ export function annotationBlock(text, mapping) {
   return lines.slice(start, end + 1).join('\n');
 }
 
+/**
+ * A Python handler (FastAPI): `mapping` is the route function's first line; a service call's file declares the
+ * `service_call("<scope>")` dependency of docscan.api.principal, a user call's the person's `authenticate`.
+ */
+function pythonProblems(call, readFile) {
+  const text = readFile(call.handler);
+  const out = [];
+  if (!text.split('\n').some((l) => l.trim() === call.mapping))
+    out.push(`${call.id}: ${call.handler} has no line ${call.mapping}`);
+  if (call.auth === 'service') {
+    const scoped = /service_call\(\s*(\w+)\s*\)/.exec(text);
+    const named =
+      scoped && (scoped[1] === call.scope || text.includes(`${scoped[1]} = "${call.scope}"`));
+    if (!named)
+      out.push(`${call.id}: ${call.handler} declares no service_call(${call.scope}) dependency`);
+  } else if (!/\bauthenticate\b/.test(text)) {
+    out.push(
+      `${call.id}: ${call.handler} declares no authenticate dependency for the forwarded token`,
+    );
+  }
+  return out;
+}
+
 /** Problems of one call against the code (empty when it carries and checks a token as the map says). */
 export function callProblems(call, readFile = read, scopes = scopeConstants()) {
   const problems = [];
@@ -52,6 +75,8 @@ export function callProblems(call, readFile = read, scopes = scopeConstants()) {
   // F02: a caller on a generated client (libs/contract-clients) hands the token to it; the generated code sends it
   if (!/Bearer|import bg\.taxfiller\.contracts\./.test(readFile(sender)))
     problems.push(`${where}: ${sender} sends no bearer token`);
+  // a Python handler (document-service): the route's function line, and the dependency that checks the token
+  if (call.handler.endsWith('.py')) return [...problems, ...pythonProblems(call, readFile)];
   const block = annotationBlock(readFile(call.handler), call.mapping);
   if (!block) return [...problems, `${where}: ${call.handler} has no line ${call.mapping}`];
   const constant = scopes[call.scope];
@@ -116,7 +141,7 @@ test('every service scope names its target in libs/security and has its client i
     const camel = key.replace(/-(\w)/g, (_, c) => c.toUpperCase());
     assert.match(
       clients,
-      new RegExp(`props\\.clients\\.${camel},\\s*Scopes\\.${constant}\\b`),
+      new RegExp(`props\\.clients\\.${camel},\\s*listOf\\([^)]*\\bScopes\\.${constant}\\b`),
       `${call.id}: ${call.client} is not registered with ${call.scope}`,
     );
   }

@@ -12,6 +12,12 @@ import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import java.util.UUID
 
+/** The page asked for: the opaque cursor and the size, as the caller typed them. */
+data class PageRequest(
+    val cursor: String?,
+    val limit: String?,
+)
+
 /**
  * "Who saw my data": records about the caller (`subject` or `owner` = token `sub`) made by someone else: a delegate
  * acting for them, a staff member or a service on their data. Their own actions are left out, newest first. The permission check
@@ -19,7 +25,8 @@ import java.util.UUID
  *
  * A firm's access log (AX11): every record about the firm's records (`firmId` = the caller's active firm), by members,
  * portal contacts, staff and services, refusals included, newest first. The check (`audit.read.firm` on the active
- * firm, partners only) runs before this.
+ * firm, partners only) runs before this. AF28: optionally only the records of one client group (`clientId`), "who opened
+ * which client".
  */
 class AccessHistoryService(
     private val reader: DecisionAccessReader,
@@ -40,13 +47,20 @@ class AccessHistoryService(
 
     fun forFirm(
         firmId: String,
-        cursor: String?,
-        limit: String?,
+        page: PageRequest,
+        clientId: String? = null,
     ): AccessPage {
-        val size = limitOf(limit)
-        val after = cursorOf(cursor)
-        return pageOf(reader.inFirm(FirmAccessQuery(firmId, after?.time, after?.decisionId?.let(UUID::fromString), size + 1)), size)
+        val size = limitOf(page.limit)
+        val after = cursorOf(page.cursor)
+        val client = clientId?.let(::clientOf)
+        val query = FirmAccessQuery(firmId, after?.time, after?.decisionId?.let(UUID::fromString), size + 1, client)
+        return pageOf(reader.inFirm(query), size)
     }
+
+    /** A client filter must be a UUID (records carry nothing else); 400 `invalid_client` otherwise. */
+    private fun clientOf(text: String): String =
+        runCatching { UUID.fromString(text).toString() }.getOrNull()?.takeIf { it.equals(text, ignoreCase = true) }
+            ?: throw bad("invalid_client")
 
     private fun cursorOf(text: String?): AccessCursor? = text?.let { AccessCursorCodec.decode(it) ?: throw bad("invalid_cursor") }
 

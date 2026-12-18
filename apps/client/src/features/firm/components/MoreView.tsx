@@ -79,6 +79,7 @@ export function MoreView({
   onOpenTeam,
   onOpenEngagements,
   onOpenRegisters,
+  onOpenAvailability,
   records,
 }: {
   me: FirmMe;
@@ -97,6 +98,8 @@ export function MoreView({
   onOpenEngagements?: (() => void) | undefined;
   /** Opens the power-of-attorney and KEP registers; absent without `client.read`. */
   onOpenRegisters?: (() => void) | undefined;
+  /** Opens the hours and rules of the client booking link (AF17); absent without `meeting.write`. */
+  onOpenAvailability?: (() => void) | undefined;
   /** The record screens of the records pack (documents, AML, billing, time, ...): a button each, labelled `firm.more.<key>`. */
   records?: { key: string; onOpen: () => void }[] | undefined;
 }) {
@@ -145,6 +148,13 @@ export function MoreView({
           testID="more-registers"
           label={copyOf('firm.more.registers')}
           onPress={onOpenRegisters}
+        />
+      ) : null}
+      {onOpenAvailability ? (
+        <SecondaryButton
+          testID="more-availability"
+          label={copyOf('firm.more.availability')}
+          onPress={onOpenAvailability}
         />
       ) : null}
       {(records ?? []).map((r) => (

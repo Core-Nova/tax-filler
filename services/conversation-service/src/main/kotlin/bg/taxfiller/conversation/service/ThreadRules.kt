@@ -82,6 +82,7 @@ class ThreadCounters(
         data.put(ThreadKind.MESSAGE_COUNT, data.path(ThreadKind.MESSAGE_COUNT).asInt(0) + 1)
         data.put(ThreadKind.LAST_MESSAGE_AT, at.toString())
         val changes = mutableListOf(ThreadKind.LAST_MESSAGE_AT, ThreadKind.MESSAGE_COUNT)
+        changes += ThreadWaiting.messageAdded(data, at, incoming = unread) // AF13: who owes the next answer
         if (unread) {
             data.put(ThreadKind.UNREAD_COUNT, data.path(ThreadKind.UNREAD_COUNT).asInt(0) + 1)
             changes += ThreadKind.UNREAD_COUNT

@@ -32,18 +32,18 @@ class ClientsConfig(
                 confidentialUserClient("client-bff", props.clients.bff, encoder, exchangesTokens = true),
                 confidentialUserClient("client-admin", props.clients.admin, encoder),
                 publicUserClient(),
-                machineClient("client-bff-service", props.clients.bffService, Scopes.FLAGS_READ, encoder),
+                machineClient("client-bff-service", props.clients.bffService, listOf(Scopes.FLAGS_READ), encoder),
                 serviceClient(
                     "client-notification-service",
                     props.clients.notificationService,
-                    Scopes.CONTACT_POINTS_READ,
+                    listOf(Scopes.CONTACT_POINTS_READ),
                     encoder,
                     "NOTIFICATION_SERVICE_CLIENT_SECRET",
                 ),
                 serviceClient(
                     "client-filing-service",
                     props.clients.filingService,
-                    Scopes.DEADLINES_READ,
+                    listOf(Scopes.DEADLINES_READ),
                     encoder,
                     "FILING_SERVICE_CLIENT_SECRET",
                 ),
@@ -51,7 +51,7 @@ class ClientsConfig(
                 optionalServiceClient(
                     "client-conversation-service",
                     props.clients.conversationService,
-                    Scopes.CONTACTS_MATCH,
+                    listOf(Scopes.CONTACTS_MATCH, Scopes.FILES_INGEST),
                     encoder,
                     "CONVERSATION_SERVICE_CLIENT_SECRET",
                 ),
@@ -117,11 +117,11 @@ class ClientsConfig(
     private fun optionalServiceClient(
         registrationId: String,
         client: IdentityProperties.Client,
-        scope: String,
+        scopes: List<String>,
         encoder: PasswordEncoder,
         secretVariable: String,
     ): RegisteredClient? =
-        if (client.secret.isNullOrBlank()) null else serviceClient(registrationId, client, scope, encoder, secretVariable)
+        if (client.secret.isNullOrBlank()) null else serviceClient(registrationId, client, scopes, encoder, secretVariable)
 
     /**
      * A service's own machine client (notification-service asking where an account can be reached, filing-service reading
@@ -131,33 +131,33 @@ class ClientsConfig(
     private fun serviceClient(
         registrationId: String,
         client: IdentityProperties.Client,
-        scope: String,
+        scopes: List<String>,
         encoder: PasswordEncoder,
         secretVariable: String,
     ): RegisteredClient {
         check(!(props.issuer.startsWith("https://") && client.secret.orEmpty().startsWith(DEV_SECRET_PREFIX))) {
             "$secretVariable must be set when the issuer is https"
         }
-        return machineClient(registrationId, client, scope, encoder)
+        return machineClient(registrationId, client, scopes, encoder)
     }
 
-    /** A service fetching its own token (client credentials): no user, one scope, nothing else can be requested. */
+    /** A service fetching its own token (client credentials): no user, only its registered scopes (each token asks for one), nothing else can be requested. */
     private fun machineClient(
         registrationId: String,
         client: IdentityProperties.Client,
-        scope: String,
+        scopes: List<String>,
         encoder: PasswordEncoder,
     ): RegisteredClient {
         val secret = client.secret
         require(!secret.isNullOrBlank()) { "${client.id} client secret missing" }
-        require(scope in Scopes.SERVICE_AUDIENCES) { "scope $scope of ${client.id} names no target service" }
+        scopes.forEach { require(it in Scopes.SERVICE_AUDIENCES) { "scope $it of ${client.id} names no target service" } }
         return RegisteredClient
             .withId(registrationId)
             .clientId(client.id)
             .clientSecret(encoder.encode(secret))
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
             .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-            .scope(scope)
+            .scopes { it.addAll(scopes) }
             .tokenSettings(tokens())
             .build()
     }

@@ -38,6 +38,9 @@ fun interface FeatureFlags {
         /** The firm inbox tools (AF37): waiting on the client, first-reply SLA, assignment to members only; off, none of them exist. */
         const val INBOX_TOOLS = "firm.inbox_tools"
 
+        /** Thread states (AF13): unread per member, who owes the next answer, response-time target; off, none of them exist. */
+        const val THREAD_STATES = "firm.thread_states"
+
         /** Firm e-mail in and out (AF14): firm address and custom domain, raw inbound mail, attachments filed, threaded replies. */
         const val MAIL = "firm.mail"
     }

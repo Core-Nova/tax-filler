@@ -518,6 +518,149 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/client-exports:
+    post:
+      operationId: createClientExport
+      summary: Open an export of everything the firm holds about one client group (AF28)
+      description: |
+        Flag `firm.data_protection` (targeting key the firm; off: 404). Decided as `client.offboard` (partners) on the
+        client group, recorded with its `clientId`. The export starts `collecting`: the BFF sends the client's records
+        from each firm service as parts, then asks for the build. `purpose` is `export` (a client's access request) or
+        `handover` (the hand-over package of an offboarding). Nothing about the client is stored here but ids.
+      x-permission: client.offboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientExportCreate' }
+      responses:
+        '201':
+          description: The export, collecting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientExport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      operationId: listClientExports
+      summary: The exports of one client group, newest first (AF28)
+      x-permission: client.offboard
+      parameters:
+        - { name: client, in: query, required: true, description: Client group id, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The exports
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientExportList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/client-exports/{exportId}:
+    get:
+      operationId: getClientExport
+      summary: One export and its state (AF28)
+      x-permission: client.offboard
+      parameters: [{ $ref: '#/components/parameters/ExportId' }]
+      responses:
+        '200':
+          description: The export
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      operationId: cancelClientExport
+      summary: Give up an export still collecting (AF28)
+      description: The BFF could not collect every part. The parts are deleted and the export is `failed` (`collect_failed`). Another state is 409 `export_<status>`.
+      x-permission: client.offboard
+      parameters: [{ $ref: '#/components/parameters/ExportId' }]
+      responses:
+        '204': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/client-exports/{exportId}/parts/{part}:
+    put:
+      operationId: putClientExportPart
+      summary: One firm service's records of the client (AF28)
+      description: |
+        `part` is `practice`, `work`, `billing` or `conversation` (else 404). The body is a JSON object as the BFF
+        collected it: one key per record type with the record pages (`{"entities": {"items": [...]}}`) and
+        `unavailable` (types whose module is off). At most 25 MB (413 `part_too_large`); not an object is 400. Only while
+        `collecting` (409 `export_<status>`). Sending a part again replaces it.
+      x-permission: client.offboard
+      parameters:
+        - { $ref: '#/components/parameters/ExportId' }
+        - { name: part, in: path, required: true, schema: { type: string, enum: [practice, work, billing, conversation] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '204': { description: Stored }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/client-exports/{exportId}/build:
+    post:
+      operationId: buildClientExport
+      summary: Hand a collected export to the worker (AF28)
+      description: |
+        Every part must be there (409 `parts_missing` with `missing`). The export becomes `building`; the worker zips
+        `README.txt`, `manifest.json`, `records/<part>.json`, `records/<part>/<type>.csv` and the current version of each
+        of the client's firm files that is not in the bin under `files/<entity or group>/<year>/`, then the export is
+        `ready` until `expiresAt` (7 days), when the zip is deleted (`expired`). A build that cannot finish is `failed`
+        (`build_failed`).
+      x-permission: client.offboard
+      parameters: [{ $ref: '#/components/parameters/ExportId' }]
+      responses:
+        '202':
+          description: The export, building
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/client-exports/{exportId}/link:
+    post:
+      operationId: linkClientExport
+      summary: A short-lived download link of a ready export (AF28)
+      description: |
+        A pre-signed GET of the zip, valid 15 minutes, saved as an attachment. Each link is a recorded decision
+        (`client.offboard` on the client), so every download is in the firm's access log of that client. Not ready is
+        409 `export_<status>`.
+      x-permission: client.offboard
+      parameters: [{ $ref: '#/components/parameters/ExportId' }]
+      responses:
+        '200':
+          description: The link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientExportLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/files/{fileId}/restore:
     post:
       operationId: restoreFile
@@ -768,6 +911,84 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/internal/firm-files:
+    post:
+      tags: [internal]
+      operationId: ingestFirmFile
+      summary: File an e-mail attachment in a firm's document store (conversation-service only)
+      description: |
+        AF14a, flag `firm.files` (404 while it is off for the firm). conversation-service files each attachment of a firm's
+        incoming mail. Only a client-credentials token with the scope `files:ingest` (aud document-service) is answered; a
+        person's token and any other service's token get 403. The firm is `firmId`, since the token names none. The body is the
+        file's bytes with its own `Content-Type` (PDF, JPEG or PNG; 422 `unsupported_content_type` otherwise, 413 past 20 MB);
+        the name is in `X-File-Name`, percent-encoded UTF-8 (never in a URL). The file is checked like any firm file (size,
+        malware scan, magic bytes, page count; 503 `malware_scan_unavailable` while the scan has no verdict: send it again).
+        It arrives `to_sort`, `source: email`, internal (not shared), with the client and entity when the sender was
+        matched to one, with none otherwise (members only see it, it is not in the search yet). `Idempotency-Key` is made by
+        the caller per message and part: a repeat answers 200 with the same file and stores nothing; the same key with another
+        file is 422 `idempotency_key_reused`. A person files it later with `PATCH /v1/files/{fileId}`.
+      x-permission: none
+      x-permission-reason: 'services only: a client-credentials token with the scope files:ingest'
+      parameters:
+        - { name: firmId, in: query, required: true, description: The firm the mail belongs to, schema: { type: string, format: uuid } }
+        - { name: clientId, in: query, required: false, description: 'The client group, when the sender was matched to one', schema: { type: string, format: uuid } }
+        - { name: entityId, in: query, required: false, description: 'The entity of that client (needs clientId)', schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: false, description: 'The folder year (default: this year)', schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { name: X-File-Name, in: header, required: true, description: The attachment's name, percent-encoded UTF-8 (at most 200 characters), schema: { type: string, maxLength: 1000 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: The file an earlier call with this key made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmFileIngested' }
+        '201':
+          description: The file was made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmFileIngested' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/internal/firm-files/{fileId}/file:
+    post:
+      tags: [internal]
+      operationId: placeIngestedFile
+      summary: Give an ingested e-mail attachment its client (conversation-service only)
+      description: |
+        AF14a, flag `firm.files`. The thread of an e-mail was filed to a client group: the files conversation-service ingested
+        for it follow (client and entity set, one history line, the search feed told). Same token as the ingest route (scope
+        `files:ingest`, aud document-service). Only a file this service ingested (`source: email`) that has no client, or
+        already has this one, moves: another client is 409 `client_set`; any other file is 404. A repeat changes nothing.
+      x-permission: none
+      x-permission-reason: 'services only: a client-credentials token with the scope files:ingest'
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceIngestedFile' }
+      responses:
+        '200':
+          description: The file with its client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmFileIngested' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
   /health/live:
     get:
       operationId: live
@@ -846,6 +1067,11 @@ components:
   parameters:
     DocumentId:
       name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ExportId:
+      name: exportId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1249,6 +1475,45 @@ components:
       type: string
       enum: [new, processed, archived]
       description: 'AF11: `new` on arrival, `processed` once reviewed or booked, `archived` out of the folders (also a binned file a retention rule holds)'
+    ClientExportCreate:
+      type: object
+      additionalProperties: false
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid }
+        purpose: { type: string, enum: [export, handover], default: export }
+    ClientExport:
+      type: object
+      description: A client's export (AF28). Ids, codes, times and sizes only.
+      required: [id, clientId, purpose, status, parts, requestedBy, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        purpose: { type: string, enum: [export, handover] }
+        status: { type: string, enum: [collecting, building, ready, failed, expired] }
+        parts: { type: array, items: { type: string, enum: [practice, work, billing, conversation] } }
+        requestedBy: { type: string, description: The partner who asked (token `sub`) }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        readyAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time, description: When the zip is deleted }
+        fileCount: { type: [integer, 'null'] }
+        size: { type: [integer, 'null'], description: Bytes of the zip }
+        failure: { type: [string, 'null'], enum: [collect_failed, collect_timeout, build_failed, null] }
+    ClientExportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ClientExport' }
+    ClientExportLink:
+      type: object
+      required: [url, expiresInSeconds, expiresAt]
+      properties:
+        url: { type: string, format: uri, description: Pre-signed GET of the zip }
+        expiresInSeconds: { type: integer }
+        expiresAt: { type: string, format: date-time }
     FileVisit:
       type: object
       additionalProperties: false
@@ -1311,9 +1576,9 @@ components:
         verify: { type: boolean, description: The rule is not yet confirmed against the primary source }
     FileData:
       type: object
-      required: [clientId, year, name, source, contentType, size, shared, uploadedBy, folder]
+      required: [year, name, source, contentType, size, shared, uploadedBy, folder]
       properties:
-        clientId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid, description: 'Absent on a file that arrived by e-mail from a sender nobody matched to a client yet (AF14a); a person files it with a PATCH' }
         entityId: { type: string, format: uuid }
         year: { type: integer }
         kind: { $ref: '#/components/schemas/FileKind' }
@@ -1412,6 +1677,25 @@ components:
           description: Headers the PUT must send exactly (Content-Type)
           additionalProperties: { type: string }
         expiresAt: { type: string, format: date-time }
+    PlaceIngestedFile:
+      type: object
+      additionalProperties: false
+      required: [firmId, clientId]
+      properties:
+        firmId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+    FirmFileIngested:
+      type: object
+      description: 'AF14a: the file an e-mail attachment became (ids and codes only).'
+      required: [fileId, status, mimeType, sizeBytes, created]
+      properties:
+        fileId: { type: string, format: uuid }
+        status: { type: string, enum: [to_sort] }
+        clientId: { type: [string, 'null'], format: uuid }
+        mimeType: { type: string }
+        sizeBytes: { type: integer }
+        created: { type: boolean, description: 'false on a repeat of the same Idempotency-Key' }
     FileCreated:
       allOf:
         - $ref: '#/components/schemas/File'

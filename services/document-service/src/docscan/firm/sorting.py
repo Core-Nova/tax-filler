@@ -222,9 +222,9 @@ class SortingService:
             keyword["example_id"] = example["id"]
         self.repo.record_person_sort(firm, example, keyword)
         log.info("firm file sorted by a person", extra=ctx(fileId=file_id, kind=kind))
-        self._announce_from_thread(
-            Arrival({}, [], [self._person_event(edited, row)]), principal.audit_actor
-        )
+        # AF14a: a file with no client yet (unknown e-mail sender) is sorted without an event
+        events = [self._person_event(edited, row)] if edited["data"].get("clientId") else []
+        self._announce_from_thread(Arrival({}, [], events), principal.audit_actor)
         return files.get(principal, file_id)
 
     @staticmethod

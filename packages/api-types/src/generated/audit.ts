@@ -45,7 +45,9 @@ export interface paths {
          *     `audit.read.firm`, which only the `partner` firm role holds: another firm role is 403 `permission_missing`, a
          *     caller without an active firm 404 `not_found`. Records stored before `firmId` existed have no firm and are not
          *     listed. Codes and opaque ids only, never a name. Paging as in `GET /v1/audit/me` (400 `invalid_limit` or
-         *     `invalid_cursor`).
+         *     `invalid_cursor`). AF28: `clientId` keeps only the records about that client group (`clientId` of
+         *     `audit.decision.v1`, "who opened which client"); not a UUID is 400 `invalid_client`. Records stored before
+         *     `clientId` existed have no client and are left out of a filtered list.
          */
         get: operations["listFirmAccess"];
         put?: never;
@@ -172,6 +174,11 @@ export interface components {
             resourceType: string;
             /** @enum {string} */
             result: "allow" | "deny";
+            /**
+             * Format: uuid
+             * @description The client group the record was about (AF28; null outside a client and for older records). An opaque id, never a name.
+             */
+            clientId?: string | null;
         };
         /** @description Who acted. The client shows a label from `relationship` and `bundle` ("your accountant"); names come later. */
         AccessActor: {
@@ -202,7 +209,7 @@ export interface components {
             title: string;
             status: number;
             /**
-             * @description Stable: unauthenticated, invalid_token, invalid_limit, invalid_cursor, invalid_day, audit_unavailable,
+             * @description Stable: unauthenticated, invalid_token, invalid_limit, invalid_cursor, invalid_client, invalid_day, audit_unavailable,
              *     a deny reason, internal_error.
              */
             code: string;
@@ -286,6 +293,8 @@ export interface operations {
     listFirmAccess: {
         parameters: {
             query?: {
+                /** @description Only the records about this client group (AF28) */
+                clientId?: string;
                 /** @description The `nextCursor` of the previous page (opaque) */
                 cursor?: string;
                 limit?: number;

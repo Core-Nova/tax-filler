@@ -22,12 +22,15 @@ import { authorityMessages } from './authorityMessages';
 import { crmMessages } from './crmMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
+import { bookingMessages } from './bookingMessages';
+import { dataProtectionMessages } from './dataProtectionMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { firmInboxMessages } from './firmInboxMessages';
 import { firmMailMessages } from './firmMailMessages';
 import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
+import { firmPhoneMessages } from './firmPhoneMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
@@ -286,11 +289,14 @@ export const messages = {
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
     ...firmCalendarMessages.bg,
+    ...bookingMessages.bg,
+    ...dataProtectionMessages.bg,
     ...templateLibraryMessages.bg,
     ...firmInboxMessages.bg,
     ...firmMailMessages.bg,
     ...firmStoreMessages.bg,
     ...firmTimerMessages.bg,
+    ...firmPhoneMessages.bg,
     ...jobRequestMessages.bg,
     ...firmFileMessages.bg,
     ...crmMessages.bg,
@@ -548,11 +554,14 @@ export const messages = {
     ...firmMessages.en,
     ...firmWorkMessages.en,
     ...firmCalendarMessages.en,
+    ...bookingMessages.en,
+    ...dataProtectionMessages.en,
     ...templateLibraryMessages.en,
     ...firmInboxMessages.en,
     ...firmMailMessages.en,
     ...firmStoreMessages.en,
     ...firmTimerMessages.en,
+    ...firmPhoneMessages.en,
     ...jobRequestMessages.en,
     ...firmFileMessages.en,
     ...crmMessages.en,

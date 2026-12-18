@@ -237,7 +237,21 @@ object ThreadKind : RecordKind {
     override val deletable = false
     override val sealedFields = setOf(SUBJECT)
     override val indexFields = setOf(SUBJECT_INDEX)
-    override val readOnlyFields = setOf(RecordFieldNames.CLIENT_ID, CHANNEL, MESSAGE_COUNT, UNREAD_COUNT, LAST_MESSAGE_AT)
+    override val readOnlyFields =
+        setOf(
+            RecordFieldNames.CLIENT_ID,
+            CHANNEL,
+            MESSAGE_COUNT,
+            UNREAD_COUNT,
+            LAST_MESSAGE_AT,
+            "attachmentsPending",
+            "lastDirection",
+            "waitingSince",
+            "waiting",
+            "replyDueAt",
+            "overdue",
+            "unreadForMe",
+        )
 
     override val machine =
         StateMachine<TransitionContext>(

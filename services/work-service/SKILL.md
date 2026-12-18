@@ -335,10 +335,37 @@ are already here, and a separate service would only have copied the firm tables.
   meeting is reminded again. Declined attendees are skipped.
 - Later, not built: two-way sync with Google and Microsoft 365.
 
+## Client booking link (AF17, flags `firm.booking` and `firm.calendar`)
+
+A signed-in portal contact books a free time of the client's team (AF04 lead, backup, team; projected into
+`client_team` from `practice.client.access_changed`, so only for changes after deployment). Everything is 404 unless
+both flags are on (`BookingFlagGate`).
+
+- Tables (V24, forced RLS): `booking_setting` (one row per firm: slot 10-240 min, buffer 0-120, horizon 1-12 weeks,
+  notice 0-168 h, cancel window 0-168 h; defaults 30/0/4/24/24), `booking_hours` (member, weekday 1-7, start and
+  end minute, Europe/Sofia), `client_team`, `booking` (links one AF16 meeting; unique partial index on
+  `(firm, member, starts_at)` where booked).
+- Firm side (`/v1/booking`): `GET settings` (`job.read`), `PUT settings` (`firm.manage`), `PUT hours/{memberId}`
+  (`meeting.write` for own hours, `firm.manage` for anyone's).
+- Portal side (`/v1/portal/booking`, decision record `portal.message`, token role `contact`): `GET slots`,
+  `GET meetings`, `POST meetings`, `POST meetings/{id}/reschedule`, `POST meetings/{id}/cancel`.
+- Free time per member = weekly hours, minus AF16 meetings (declined ones do not count), minus AF05 absence days,
+  minus the buffer around each, inside notice to horizon. Slots step in real time from the start of each interval,
+  so the DST weeks work (spring 3 real hours for 02:00-06:00 local, autumn 5).
+- Race safety: `pg_advisory_xact_lock` per firm and member, recompute under the lock, then the unique index; a taken
+  slot is 409 `slot_unavailable`. Other refusals: `too_late` (inside the cancel window), `too_many` (3 active per
+  contact), `cancelled`.
+- A booking creates an AF16 meeting (organiser = member, the contact an accepted attendee, reminders 60 min and 1 day)
+  and sends the .ics invitation through the outbox; reschedule keeps the meeting (sequence + 1), cancel sends CANCEL.
+- The older `meeting` and `slot` record kinds stay as they are: the firm-side record where a member books for a
+  client. Portal booking uses the booking table plus the calendar and does not migrate them.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the
 deadline scheduler events, and a template store for `work.create_from_template` jobs (the firm library below holds task, checklist, request and message templates, not job templates).
+
+Not built for booking (AF17): a public link for prospects (needs a captcha and rate limits; later), a notice to the member when a client books (they see it in the calendar), working hours in other zones, partial-day absences.
 
 ## Tests
 

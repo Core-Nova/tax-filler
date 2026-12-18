@@ -65,7 +65,7 @@ def _uuid(value: str) -> uuid.UUID:
 def _target(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
-        "client": str(row["client_id"]),
+        "client": str(row["client_id"]) if row["client_id"] else None,  # AF14a: none until filed
         "entity": str(row["entity_id"]) if row["entity_id"] else None,
     }
 
@@ -90,7 +90,9 @@ class FileService:
         self.sorting: SortingService | None = None  # AF12, flag firm.document_sorting (config)
         self.statements: StatementService | None = None  # AF41, flag firm.bank_import (config)
         self.store: Any = None  # StoreService (versions, restore, visits), set by the wiring
+        self.ingest: Any = None  # IngestService (AF14a, e-mail attachments), set by the wiring
         self.retention: RetentionRules = EMPTY  # AF11: the country's rules, set by the wiring
+        self.exports: Any = None  # ClientExportService (AF28), set by the wiring
 
     # ---------------------------------------------------------------- reading
     def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
@@ -132,6 +134,10 @@ class FileService:
         self, row: dict[str, Any], changes: dict[str, Any], lines: list[Activity]
     ) -> dict[str, Any]:
         return self._save(row, changes, lines)
+
+    async def announce(self, principal: Principal, row: dict[str, Any]) -> None:
+        """The search feed's upsert of a saved file (ingest, AF14a)."""
+        await self._announce(principal, row)
 
     def announce_from_thread(
         self, principal: Principal, row: dict[str, Any], removed: bool = False
@@ -379,7 +385,8 @@ class FileService:
             "eventId": str(uuid.uuid4()),
             "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "firmId": str(row["firm_id"]),
-            "actorId": principal.audit_actor,
+            # a service (AF14a) is not a person: the feed's actor is a person's id or null
+            "actorId": None if principal.is_client_token else principal.audit_actor,
             "docType": "file",
             "docId": str(row["id"]),
             "clientId": str(row["client_id"]),
@@ -394,7 +401,7 @@ class FileService:
     ) -> None:
         """``search.doc.upserted.v1`` / ``.removed.v1``. A derived feed, so a failed publish is
         logged (ids only) and never fails the change that was already saved."""
-        if self.bus is None:
+        if self.bus is None or row["client_id"] is None:  # no client yet: not in the search
             return
         payload = self._search_payload(principal, row, removed)
         subject = self.s.search_subject("removed" if removed else "upserted")
@@ -436,10 +443,13 @@ class FileService:
         }
         wanted, changed = merge_patch(current, {k: v for k, v in patch.items() if k in EDITABLE})
         for required in ("clientId", "year", "name", "docStatus"):
-            if wanted.get(required) is None:
+            # an e-mail file has no client yet (AF14a): only taking one away is refused
+            if wanted.get(required) is None and (required in changed or required != "clientId"):
                 raise ProblemError(422, "field_required", f"{required} cannot be removed")
         if not changed:
             return self.view(principal, row)
+        if wanted.get("entityId") and not wanted.get("clientId"):
+            raise ProblemError(422, "client_required", "An entity needs its client")
         if {"clientId", "entityId"} & set(changed):
             self.access.require(
                 principal, WRITE, {"client": wanted["clientId"], "entity": wanted.get("entityId")}

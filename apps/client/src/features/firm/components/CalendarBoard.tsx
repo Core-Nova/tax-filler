@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCalendarView } from '../hooks/useCalendarView';
 import { useCopy } from '../hooks/useCopy';
+import { useNarrow } from '../hooks/useNarrow';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { useFirm } from '../hooks/FirmProvider';
 import { useDirectory } from '../hooks/useDirectory';
@@ -133,7 +134,9 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
   const directory = useDirectory();
   const { me } = useFirm();
   const [offset, setOffset] = useState(0);
-  const [mode, setMode] = useState<Mode>('week');
+  // a phone starts on the agenda (only the days with something); the week of seven cells stays one tap away
+  const narrow = useNarrow();
+  const [mode, setMode] = useState<Mode>(narrow ? 'agenda' : 'week');
   const [scope, setScope] = useState<CalendarScope>('firm');
   const [layers, setLayers] = useState<CalendarLayer[]>([...CALENDAR_LAYERS]);
   const [panel, setPanel] = useState<Panel>(null);
@@ -158,28 +161,39 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
     reload();
   }, [reload]);
   const lists = { items: view.items, days, today, lang, directory, onOpen: open };
+  // on a phone an open meeting takes the whole screen (the form or the answer buttons first, no scrolling to find them)
+  const focused = narrow && panel !== null;
   return (
-    <View style={{ gap: space.md, flex: 1 }} testID="calendar-board">
-      <Switches
-        mode={mode}
-        scope={scope}
-        layers={layers}
-        onMode={setMode}
-        onScope={setScope}
-        onLayer={onLayer}
-      />
-      <WeekBar
-        week={isoWeekOf(monday)}
-        isCurrent={offset === 0}
-        onPrev={() => setOffset((o) => o - 1)}
-        onNext={() => setOffset((o) => o + 1)}
-        onToday={() => setOffset(0)}
-      />
-      <PrimaryButton
-        testID="cal-new"
-        label={copyOf('firm.cal.new')}
-        onPress={() => setPanel({ kind: 'new', day: days.includes(today) ? today : monday })}
-      />
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
+      keyboardShouldPersistTaps="handled"
+      testID="calendar-board"
+    >
+      {focused ? null : (
+        <>
+          <Switches
+            mode={mode}
+            scope={scope}
+            layers={layers}
+            onMode={setMode}
+            onScope={setScope}
+            onLayer={onLayer}
+          />
+          <WeekBar
+            week={isoWeekOf(monday)}
+            isCurrent={offset === 0}
+            onPrev={() => setOffset((o) => o - 1)}
+            onNext={() => setOffset((o) => o + 1)}
+            onToday={() => setOffset(0)}
+          />
+          <PrimaryButton
+            testID="cal-new"
+            label={copyOf('firm.cal.new')}
+            onPress={() => setPanel({ kind: 'new', day: days.includes(today) ? today : monday })}
+          />
+        </>
+      )}
       {failed ? (
         <Text color={colors.error} accessibilityRole="alert" testID="cal-failed">
           {copyOf('firm.reload')}
@@ -194,9 +208,11 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
           onClose={() => setPanel(null)}
         />
       ) : null}
-      <View accessibilityLiveRegion="polite" style={{ opacity: loading ? 0.6 : 1 }}>
-        {mode === 'week' ? <WeekGrid {...lists} /> : <AgendaList {...lists} />}
-      </View>
-    </View>
+      {focused ? null : (
+        <View accessibilityLiveRegion="polite" style={{ opacity: loading ? 0.6 : 1 }}>
+          {mode === 'week' ? <WeekGrid {...lists} /> : <AgendaList {...lists} />}
+        </View>
+      )}
+    </ScrollView>
   );
 }

@@ -59,6 +59,9 @@ fun interface FeatureFlags {
         /** The firm calendar (AF16): meetings with invitations and reminders, and the merged calendar view; off, its routes answer 404 and nothing is sent. */
         const val CALENDAR = "firm.calendar"
 
+        /** The client booking link (AF17): a portal contact books a free slot of their team as a calendar meeting; needs `firm.calendar` too; off, its routes answer 404. */
+        const val BOOKING = "firm.booking"
+
         /** Time tracking (AF24): the timer, the firm's rounding, billable and cost rates and the value of time; off, those routes answer 404. */
         const val TIME_TRACKING = "firm.time_tracking"
     }

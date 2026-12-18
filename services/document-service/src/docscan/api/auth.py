@@ -36,6 +36,9 @@ class Principal:
     ws_roles: frozenset[str] = frozenset()  # firm role keys or contact (claim ws_roles)
     amr: frozenset[str] = frozenset()  # sign-in methods (RFC 8176)
     azp: str | None = None
+    audience: frozenset[str] = (
+        frozenset()
+    )  # claim aud: the people's audience, or the one target service
 
     def person(self) -> Person:
         """The subject of the permission decision (docscan.authz)."""
@@ -54,6 +57,20 @@ class Principal:
         """The active firm: ``ws`` only with ``ws_roles``. A ws without them is an own (solo) or
         custodian workspace, never a firm."""
         return self.ws if self.ws and self.ws_roles else None
+
+    @property
+    def is_client_token(self) -> bool:
+        """A client-credentials token (P06): the client is the subject and nothing of a person is in
+        it (mirrors libs/security `Principal.isClientToken`)."""
+        return (
+            self.azp is not None
+            and self.subject == self.azp
+            and self.actor is None
+            and not self.roles
+            and self.delegation_id is None
+            and self.session_id is None
+            and self.ws is None
+        )
 
     @property
     def audit_actor(self) -> str:
@@ -87,10 +104,20 @@ class Principal:
 
 class TokenVerifier:
     def __init__(
-        self, issuer: str, audience: str, jwks_uri: str | None = None, key: Any | None = None
+        self,
+        issuer: str,
+        audience: str,
+        jwks_uri: str | None = None,
+        key: Any | None = None,
+        service_audience: str | None = None,
     ):
-        """Pass ``jwks_uri`` for production or a fixed public ``key`` (tests)."""
-        self._issuer, self._audience, self._fixed_key = issuer, audience, key
+        """Pass ``jwks_uri`` for production or a fixed public ``key`` (tests). ``service_audience``
+        is this service's own name, which identity-service puts in ``aud`` of a client-credentials
+        token fetched for it (P06); a token for another service is refused."""
+        self._issuer, self._fixed_key = issuer, key
+        self._audience: str | list[str] = (
+            [audience, service_audience] if service_audience else audience
+        )
         self._jwks = PyJWKClient(jwks_uri, cache_keys=True, lifespan=300) if jwks_uri else None
 
     def verify(self, token: str) -> Principal:
@@ -148,4 +175,5 @@ def to_principal(claims: dict[str, Any]) -> Principal:
         else frozenset(),
         amr=frozenset(_strings(claims.get("amr"))),
         azp=claims.get("azp") if isinstance(claims.get("azp"), str) else None,
+        audience=frozenset(_strings(claims.get("aud"))),
     )

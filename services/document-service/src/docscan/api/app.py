@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 
 from docscan.firm.config import FileAccessDeps, build_file_service
 from docscan.firm.controller import router as files_router
+from docscan.firm.export_controller import router as client_exports_router
+from docscan.firm.ingest_controller import router as ingest_router
 from docscan.firm.sort_controller import router as sort_router
 from docscan.firm.statement_controller import router as statement_router
 from docscan.firm.store_controller import router as store_router
@@ -61,7 +63,9 @@ def build_components(
 ) -> Components:
     s = settings or Settings()
     db, storage, bus = Database(s.database_url, s.db_schema), Storage(s), Bus(s)
-    verifier = verifier or TokenVerifier(s.issuer, s.audience, jwks_uri=s.jwks_uri)
+    verifier = verifier or TokenVerifier(
+        s.issuer, s.audience, jwks_uri=s.jwks_uri, service_audience=s.service_name
+    )
     audit = DecisionAuditor(s, bus)
     revoked = RevokedGrantCache()
     service = DocumentService(s, db, storage, bus, audit, revoked)
@@ -113,6 +117,8 @@ def create_app(components: Components | None = None) -> FastAPI:
     app.include_router(store_router)  # POST /v1/files/visits before the file routes
     app.include_router(files_router)
     app.include_router(statement_router)
+    app.include_router(client_exports_router)  # AF28, flag firm.data_protection
+    app.include_router(ingest_router)  # service calls (P06): /v1/internal/firm-files
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

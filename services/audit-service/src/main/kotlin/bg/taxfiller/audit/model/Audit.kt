@@ -61,6 +61,8 @@ data class AccessEntry(
     val permission: String,
     val resourceType: String,
     val result: String,
+    /** The client group the record was about (AF28); null outside a client and for older rows. */
+    val clientId: String? = null,
 )
 
 /** Keyset position in the newest-first list: the time and decision id of the last entry already shown. */

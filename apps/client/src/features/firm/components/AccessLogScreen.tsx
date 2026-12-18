@@ -132,16 +132,78 @@ function Filters({
   );
 }
 
+/** The client filter (AF28): read by the service, so it reaches back past the loaded entries. */
+function ClientFilter({
+  clientId,
+  clientName,
+  onClear,
+  copyOf,
+}: {
+  clientId: string | undefined;
+  clientName: (id: string) => string;
+  onClear: () => void;
+  copyOf: Copy;
+}) {
+  if (!clientId) return null;
+  return (
+    <View testID="log-client" style={{ gap: space.xs }}>
+      <Text variant="label">
+        {copyOf('firm.log.client.only', { client: clientName(clientId) })}
+      </Text>
+      <ChipButton testID="log-client-all" label={copyOf('firm.log.client.all')} onPress={onClear} />
+    </View>
+  );
+}
+
 /** The action as words ("Viewing a case"); a permission without copy shows its key. */
 function actionLabel(copyOf: Copy, permission: string): string {
   return copyOf(`firm.log.action.${permission}`);
 }
 
+/** One entry: who, when, what, the result, and "Only this client" when it names one (AF28). */
+function LogRow({
+  row,
+  filtered,
+  onPickClient,
+  copyOf,
+}: {
+  row: AccessRow;
+  filtered: boolean;
+  onPickClient: (clientId: string) => void;
+  copyOf: Copy;
+}) {
+  const colors = useColors();
+  const directory = useDirectory();
+  return (
+    <View testID={`log-${row.id}`} accessibilityRole="listitem" style={{ gap: space.xs }}>
+      <Text variant="answer">
+        {`${copyOf(`firm.log.who.${row.who}`)}${row.who === 'member' ? ` · ${directory.memberName(row.actorId)}` : ''}`}
+      </Text>
+      <Text variant="caption" color={colors.textSecondary}>
+        {`${momentText(row.time)} · ${actionLabel(copyOf, row.permission)} · ${row.permission} · ${row.service} · ${row.resourceType}`}
+      </Text>
+      <Text variant="caption" color={row.allowed ? colors.textSecondary : colors.error}>
+        {copyOf(row.allowed ? 'firm.log.allowed' : 'firm.log.denied')}
+      </Text>
+      {row.clientId && !filtered ? (
+        <ChipButton
+          testID={`log-client-pick-${row.id}`}
+          label={`${copyOf('firm.log.client.pick')} · ${directory.clientName(row.clientId)}`}
+          onPress={() => onPickClient(row.clientId as string)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * Who reached the firm's records (partners): newest first; a member's id is shown as their name and the permission as
- * words. Filters (member, action, result, dates) narrow the loaded entries; the service has no server-side filter yet.
+ * words. Filters (member, action, result, dates) narrow the loaded entries; the client filter (AF28, "who opened which
+ * client") is the service's, from the route (`?client=`) or an entry's "Only this client".
  */
-export function AccessLogScreen() {
+export function AccessLogScreen({
+  clientId: initialClient,
+}: { clientId?: string | undefined } = {}) {
   const copyOf = useCopy();
   const colors = useColors();
   const { api } = useFirm();
@@ -149,12 +211,13 @@ export function AccessLogScreen() {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<AccessFilter>(NO_ACCESS_FILTER);
+  const [clientId, setClientId] = useState<string | undefined>(initialClient);
 
   const read = useCallback(
     async (cursor: string | null, keep: AccessLogEntry[]) => {
       setBusy(true);
       try {
-        const page = await api.accessLog(cursor);
+        const page = clientId ? await api.accessLog(cursor, clientId) : await api.accessLog(cursor);
         setState({ status: 'ready', items: [...keep, ...page.items], next: page.nextCursor });
       } catch (e) {
         setState(
@@ -166,9 +229,10 @@ export function AccessLogScreen() {
         setBusy(false);
       }
     },
-    [api],
+    [api, clientId],
   );
   useEffect(() => {
+    setState({ status: 'loading' });
     void read(null, []);
   }, [read]);
 
@@ -192,6 +256,12 @@ export function AccessLogScreen() {
               {copyOf('firm.log.partnerOnly')}
             </Text>
           ) : null}
+          <ClientFilter
+            clientId={clientId}
+            clientName={directory.clientName}
+            onClear={() => setClientId(undefined)}
+            copyOf={copyOf}
+          />
           {state.status === 'ready' && all.length > 0 ? (
             <>
               <Filters
@@ -219,22 +289,13 @@ export function AccessLogScreen() {
           ) : null}
           <View accessibilityRole="list" testID="log-list" style={{ gap: space.md }}>
             {rows.map((row) => (
-              <View
+              <LogRow
                 key={row.id}
-                testID={`log-${row.id}`}
-                accessibilityRole="listitem"
-                style={{ gap: space.xs }}
-              >
-                <Text variant="answer">
-                  {`${copyOf(`firm.log.who.${row.who}`)}${row.who === 'member' ? ` · ${directory.memberName(row.actorId)}` : ''}`}
-                </Text>
-                <Text variant="caption" color={colors.textSecondary}>
-                  {`${momentText(row.time)} · ${actionLabel(copyOf, row.permission)} · ${row.permission} · ${row.service} · ${row.resourceType}`}
-                </Text>
-                <Text variant="caption" color={row.allowed ? colors.textSecondary : colors.error}>
-                  {copyOf(row.allowed ? 'firm.log.allowed' : 'firm.log.denied')}
-                </Text>
-              </View>
+                row={row}
+                filtered={Boolean(clientId)}
+                onPickClient={setClientId}
+                copyOf={copyOf}
+              />
             ))}
           </View>
           {state.status === 'ready' && state.next ? (

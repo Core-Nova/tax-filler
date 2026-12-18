@@ -105,6 +105,9 @@ object Scopes {
     /** Service-to-service only: practice-service matches an inbound mail sender's address to a client contact (AF14). */
     const val CONTACTS_MATCH = "contacts:match"
 
+    /** Service-to-service only: conversation-service files an e-mail attachment in document-service's firm files (AF14a). */
+    const val FILES_INGEST = "files:ingest"
+
     /**
      * P06: the one service a service scope is for. identity-service sets a client-credentials token's `aud` to the targets of
      * its scopes, so a token fetched for one service is refused by every other one. Same pairs as the `service` calls of
@@ -116,6 +119,7 @@ object Scopes {
             CONTACT_POINTS_READ to "identity-service",
             DEADLINES_READ to "tax-engine",
             CONTACTS_MATCH to "practice-service",
+            FILES_INGEST to "document-service",
         )
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)

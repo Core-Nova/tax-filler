@@ -43,6 +43,8 @@ data class FirmAccessQuery(
     val beforeTime: Instant?,
     val beforeId: UUID?,
     val limit: Int,
+    /** Only the records of this client group (AF28, "who opened which client"); null for all. */
+    val clientId: String? = null,
 )
 
 /**
@@ -52,7 +54,7 @@ data class FirmAccessQuery(
 interface DecisionAccessReader {
     fun actedOnBySomeoneElse(query: AccessQuery): List<DecisionRecordEntity>
 
-    /** A firm's access log: every record whose `firm_id` is the firm, by anyone, newest first (AX11). */
+    /** A firm's access log: every record whose `firm_id` is the firm (and `client_id` the client, when asked), by anyone, newest first (AX11, AF28). */
     fun inFirm(query: FirmAccessQuery): List<DecisionRecordEntity>
 }
 

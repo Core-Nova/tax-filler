@@ -156,6 +156,12 @@ data class ThreadListParams(
     val client: UUID? = null,
     val entity: UUID? = null,
     val channel: String? = null,
+    /** AF13 (flag `firm.thread_states`): `us` the client wrote last, `client` the firm did. */
+    val waiting: String? = null,
+    /** AF13: only threads with a message the caller has not read. */
+    val unread: Boolean? = null,
+    /** AF13: only threads the client has waited on past the firm's first-reply hours. */
+    val overdue: Boolean? = null,
     val q: String? = null,
     val sort: String? = null,
     val limit: Int? = null,

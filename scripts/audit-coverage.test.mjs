@@ -273,6 +273,23 @@ test('every exemption still names a @NoPermission route, and a recording one rec
   }
 });
 
+/**
+ * Service-token routes of Python services (the NO_PERMISSION list is for the Kotlin services' @NoPermission routes).
+ * Each is guarded by `service_call(scope)` (docscan.api.principal) and its decision is recorded in the file's history.
+ */
+export const PYTHON_SERVICE_CALLS = {
+  'document-service POST /v1/internal/firm-files': {
+    reason:
+      "conversation-service files an e-mail attachment: scope files:ingest, audience document-service; the file's history line 'created' names the service client as actor, no personal data",
+    handler: 'services/document-service/src/docscan/firm/ingest_controller.py',
+  },
+  'document-service POST /v1/internal/firm-files/{}/file': {
+    reason:
+      "conversation-service moves the files it ingested to the client its thread was filed to: same scope; only the ingesting service's own file moves; the history line 'edited' names the service client",
+    handler: 'services/document-service/src/docscan/firm/ingest_controller.py',
+  },
+};
+
 /** The `auth: service` hops of contracts/service-calls.yaml as `target METHOD path` keys (path variables as `{}`). */
 export function serviceCallTargets(yamlText) {
   const blocks = yamlText
@@ -293,7 +310,15 @@ test("every service's own-token call to another service is reviewed, and a read 
     readFileSync(join(ROOT, 'contracts', 'service-calls.yaml'), 'utf8'),
   );
   assert.ok(targets.length >= 2, 'no service calls found in contracts/service-calls.yaml');
-  const unreviewed = targets.filter((t) => !(t in NO_PERMISSION));
+  const unreviewed = targets.filter((t) => !(t in NO_PERMISSION) && !(t in PYTHON_SERVICE_CALLS));
+  for (const [key, entry] of Object.entries(PYTHON_SERVICE_CALLS)) {
+    const text = readFileSync(join(ROOT, entry.handler), 'utf8');
+    assert.match(
+      text,
+      /service_call\(/,
+      `${key}: ${entry.handler} does not guard with service_call`,
+    );
+  }
   assert.deepEqual(
     unreviewed,
     [],

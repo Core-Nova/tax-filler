@@ -4,6 +4,7 @@ import { PrimaryButton, Screen } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
 import { tabBarOptions } from '../../../components/tabBarOptions';
+import { hiddenTabOptions } from '../../firm/components/hiddenTab';
 import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { PortalProvider, useHttpPortalApi } from '../hooks/PortalProvider';
@@ -19,6 +20,9 @@ const TABS = [
   { name: 'account', title: 'portal.tab.account' },
 ];
 
+/** Screens reached from a card or a link only (AF17: the booking page from Home); declared, but not in the bar. */
+const HIDDEN_TABS = [['booking', 'portal.booking.title']] as const;
+
 function PortalTabs() {
   const colors = useColors();
   const copyOf = useCopy();
@@ -27,6 +31,9 @@ function PortalTabs() {
     <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}>
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
+      ))}
+      {HIDDEN_TABS.map(([name, title]) => (
+        <Tabs.Screen key={name} name={name} options={hiddenTabOptions(copyOf(title))} />
       ))}
     </Tabs>
   );
