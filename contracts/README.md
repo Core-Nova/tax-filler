@@ -198,13 +198,33 @@ route behind every root field. `pnpm contracts:check` (so `pnpm lint`) runs `scr
 pnpm contracts:lint
 ```
 
-runs, without installing anything (`pnpm dlx`):
+runs:
 
-- `redocly lint` (`@redocly/cli@1`) on `contracts/openapi/*.yaml` with [redocly.yaml](redocly.yaml): the
+- `redocly lint` (`@redocly/cli`, a root devDependency, so it works offline) on `contracts/openapi/*.yaml` with [redocly.yaml](redocly.yaml): the
   recommended rules, minus three relaxations that each have their reason written in that file;
-- `asyncapi validate` (`@asyncapi/cli@2`) on `asyncapi/events.yaml`. It prints one informational hint
+- `asyncapi validate` (`@asyncapi/cli@2`, still fetched with `pnpm dlx`) on `asyncapi/events.yaml`. It prints one informational hint
   (a newer AsyncAPI version exists); that is not an error.
 
-The first run downloads both tools into the pnpm store (free disk fell by roughly 2 GB when this was first run on the
+The first run downloads the AsyncAPI tool into the pnpm store (free disk fell by roughly 2 GB when this was first run on the
 development machine; check free space on drive C first). pnpm may print a warning that
 its dependency check failed when dev servers hold `node_modules`; the lint does not use `node_modules`.
+
+## API documentation portal (OP09)
+
+```
+pnpm docs:api
+```
+
+builds `build/api-docs/` (git-ignored; open `index.html`): one self-contained Redoc page per `openapi/*.yaml`
+(`redocly build-docs`, run in parallel), an `events.html` table of the channels in `asyncapi/events.yaml`
+(key, subject, first paragraph, messages) and an index. A contract that says it is a design (`x-design-only: true`, or
+"design contract", "design only" or "not built yet" in the first 600 characters of its description) gets a
+"design only, not served" badge on the index; today that is `submission.yaml`. New contracts are picked up by name.
+
+Offline: Redocly links the Redoc script from its CDN; the script copies the same version from `node_modules`
+into `assets/` and points the pages there. The pages make no requests. What is left in the output is the
+"API docs by Redocly" link (only a link) and the `example.com` addresses of the contracts' own examples.
+
+**Internal only.** The contracts describe admin and internal routes (admin, audit, service calls). Do not publish
+the folder or serve it from a public host. No contract carries an `x-internal` marker yet, so there is no `--public`
+mode; follow-up: mark internal operations or files, then let the script leave them out.

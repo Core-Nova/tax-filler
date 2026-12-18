@@ -1556,7 +1556,7 @@ components:
         bookedOn: { type: string, format: date, description: The line's booking date (the payment's `paidOn` when confirmed) }
         status: { type: string, enum: [proposed, ambiguous, confirmed, rejected] }
         basis: { type: [string, 'null'], enum: [number, client_name, null], description: What else besides the amount matched }
-        invoiceId: { type: [string, 'null'], format: uuid, description: The proposed invoice, or the one confirmed; null while ambiguous }
+        invoiceId: { type: [string, 'null'], format: uuid, description: 'The proposed invoice, or the one confirmed; null while ambiguous' }
         candidates:
           type: array
           description: The invoices with the same evidence (one for `proposed`)

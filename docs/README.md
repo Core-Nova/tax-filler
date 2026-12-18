@@ -106,6 +106,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
   [compliance-service](../contracts/openapi/compliance.yaml) · [billing-service](../contracts/openapi/billing.yaml) ·
   [insights-service](../contracts/openapi/insights.yaml)
 - [Events (AsyncAPI)](../contracts/asyncapi/events.yaml)
+- [API documentation portal](../contracts/README.md#api-documentation-portal-op09): `pnpm docs:api` builds Redoc pages from the contracts (internal use only)
 - [Contract lint settings](../contracts/redocly.yaml)
 - [Questions contract](../contracts/questions/README.md)
 - [Computation contract](../contracts/computation/README.md)

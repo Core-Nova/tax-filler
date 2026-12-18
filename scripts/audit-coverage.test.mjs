@@ -351,17 +351,17 @@ export function pythonMethods(source) {
   return methods;
 }
 
-/** The taxpayer document routes of app.py: `{route, method}` with the DocumentService method each one calls. */
+/** The taxpayer document routes (api/documents.py; before the split of app.py they were in app.py): `{route, method}` with the DocumentService method each one calls. */
 export function documentRoutes(appText) {
   const text = appText.replace(/\r\n/g, '\n');
   const end = text.indexOf('app.include_router(api)');
   const chunks = text
     .slice(0, end < 0 ? text.length : end)
-    .split(/\n\s*(?=@api\.)/)
+    .split(/\n\s*(?=@(?:api|router)\.)/)
     .slice(1);
   return chunks.map((chunk) => {
     const route = /^@api\.(get|post|put|delete|patch)\("([^"]+)"/.exec(chunk);
-    const call = /c\.service\.(\w+)\(/.exec(chunk);
+    const call = /\bservice\.(\w+)\(/.exec(chunk);
     return {
       route: route ? `${route[1].toUpperCase()} ${route[2]}` : chunk.slice(0, 40),
       method: call ? call[1] : null,
@@ -381,9 +381,12 @@ export function unrecordedDocumentRoutes(appText, serviceText) {
 
 test("document-service's taxpayer document routes and export record their decisions", () => {
   const docscan = join(ROOT, 'services', 'document-service', 'src', 'docscan');
-  const app = readFileSync(join(docscan, 'api', 'app.py'), 'utf8');
+  const app = readFileSync(join(docscan, 'api', 'documents.py'), 'utf8');
   const service = readFileSync(join(docscan, 'services', 'documents.py'), 'utf8');
-  assert.ok(documentRoutes(app).length >= 6, 'the document routes were not found in app.py');
+  assert.ok(
+    documentRoutes(app).length >= 6,
+    'the document routes were not found in api/documents.py',
+  );
   assert.deepEqual(unrecordedDocumentRoutes(app, service), []);
   const auditor = /def _record\([\s\S]*?self\.audit\.record\(/.test(service);
   assert.ok(auditor, 'DocumentService._record no longer hands decisions to the auditor');
