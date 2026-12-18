@@ -316,9 +316,8 @@ async function runStack(options) {
   const logFile = path.join(tmpdir(), `taxfiller-stack-smoke-${process.pid}.log`);
   step(4, `dev-stack --e2e --logs ${LOG_DIR} (its own output: ${logFile})`);
   const child = startStack(options, logFile);
-  const stop = () => stopTree(child);
-  process.once('SIGINT', () => (stop(), process.exit(130)));
-  process.once('SIGTERM', () => (stop(), process.exit(143)));
+  process.once('SIGINT', () => stopAndExit(child, 130));
+  process.once('SIGTERM', () => stopAndExit(child, 143));
   try {
     return await smokeAndAudit(child, options);
   } finally {
@@ -326,8 +325,16 @@ async function runStack(options) {
       out(
         `--keep: the stack stays up (dev-stack pid ${child.pid}; stop with ${isWindows ? `taskkill /pid ${child.pid} /T /F` : `kill -- -${child.pid}`})`,
       );
-    else (out('8. stopping the dev stack this command started'), stop());
+    else {
+      out('8. stopping the dev stack this command started');
+      stopTree(child);
+    }
   }
+}
+
+function stopAndExit(child, code) {
+  stopTree(child);
+  process.exit(code);
 }
 
 async function smokeAndAudit(child, options) {

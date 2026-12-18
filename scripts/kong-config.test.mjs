@@ -340,8 +340,8 @@ test('the generated overlays carry their own web origin', () => {
       .filter(Boolean);
     assert.equal(
       cors.length,
-      4,
-      'the four bff routes: /api and the event stream, bearer and cookie',
+      6,
+      'the six bff routes: /api, /api/graphql and the event stream, bearer and cookie',
     );
     for (const c of cors) assert.deepEqual(c.config.origins, [`https://${host}`], env);
   }
