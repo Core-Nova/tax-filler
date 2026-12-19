@@ -481,12 +481,8 @@ namespace), keys `NATS_PASSWORD_<USER>`, from the git-ignored `deploy/k8s/overla
 
 **First rollout to an environment** (needs every image rebuilt: the clients must send the user and use their own reply
 inbox, an old image is refused once NATS has users). Not yet done on any environment (2026-12-19: rendered, validated
-and probed against a throwaway server only; the local-vm cluster runs NATS without users). **Blocked** until the
-contract has document-service's two firm access consumers (MEMBERS and PRACTICE, see
-[deploy/README.md](../../deploy/README.md#nats-users-p06a)): without them its worker does not start once NATS has users.
-
-0. Before anything: `pnpm contracts:check` passes with `KNOWN_GAPS` in `scripts/nats-auth.test.mjs` empty, and
-   `node scripts/nats-auth-probe.mjs` passes.
+and probed against a throwaway server only; the local-vm cluster runs NATS without users). Nothing blocks it any more;
+it is the owner's to do. Before starting, `pnpm contracts:check` and `node scripts/nats-auth-probe.mjs` pass.
 
 1. Rebuild and push every image that talks to NATS (in the VM): `scripts/docker-build-all.sh --push` (or one by one:
    identity-service tax-engine filing-service submission-service document-service notification-service practice-service
@@ -519,8 +515,8 @@ jnats `libs/messaging` `NatsPermissionsProbeTest` (filing-service publishes its 
 consumes with its own durable and is refused notification-service's; submission-service's ordered consumer;
 insights-service's rebuild consumer), BFF `test/natsBus.test.ts` (its durable `bff-portal-access`, a core firm event
 subject, refused `STREAM.INFO.BILLING`), document-service `tests/test_bus_auth.py` (its three streams, the erasure durable
-`document-user-deleted`, refused BILLING and filing-service's durable). Step by step: `pnpm vm vm-nats-auth-check.sh
-test|start|logs|stop`, with the probes run in between. Every logged refusal is one a probe expects.
+`document-user-deleted`, the firm access durables on MEMBERS and PRACTICE, refused BILLING and filing-service's
+durable). Step by step: `pnpm vm vm-nats-auth-check.sh test|start|logs|stop`, with the probes run in between. Every logged refusal is one a probe expects.
 
 ## 6. Read alerts
 

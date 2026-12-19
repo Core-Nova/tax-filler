@@ -241,12 +241,9 @@ service's user is not allowed, or when a service or app whose code connects to N
 (`"${prefix}-user-deleted"`) are not seen statically; the probes and the server's refusal cover them.
 
 Status (2026-12-19): built, rendered, validated with `nats-server -t` and probed against a throwaway server with all
-three clients (`node scripts/nats-auth-probe.mjs`); **not rolled out** to any environment and not run on the full stack.
-**Rollout blocker**: document-service's worker also reads MEMBERS (`identity.member.>`, durable `document-firm-members`)
-and PRACTICE (`practice.>`, durable `document-firm-practice`) for the firm-file access projection (AX11), and the
-contract has no operations for them, so its user may not; with users on, the worker's start fails on
-`$JS.API.STREAM.INFO.MEMBERS` (probed). Add the two receive operations to `contracts/asyncapi/events.yaml`, run
-`pnpm k8s:gen` and drop the entry from `KNOWN_GAPS` in `scripts/nats-auth.test.mjs` before rolling out.
+three clients (`node scripts/nats-auth-probe.mjs`), including document-service's firm access consumers (AX11, durables
+`document-firm-members` on MEMBERS and `document-firm-practice` on PRACTICE, declared in the contract). **Not rolled
+out** to any environment and not run on the full stack: the rollout is the owner's (runbook 5.5).
 
 ## Disk and what is not installed
 

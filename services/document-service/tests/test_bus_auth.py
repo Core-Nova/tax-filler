@@ -72,6 +72,29 @@ async def test_probe_own_streams_and_erasure_consumer(monkeypatch):
 
 
 @needs_server
+async def test_probe_firm_access_consumers(monkeypatch):
+    """AX11: the worker's two durables with the wildcard filters docscan.firm.consumer creates."""
+    settings = _as_document_service(monkeypatch)
+    members, practice = settings.members_subject_prefix, settings.practice_subject_prefix
+    bus = Bus(settings)
+    try:
+        await bus.connect()
+        await bus.ensure_stream(
+            settings.members_stream, [f"{members}.firm.>", f"{members}.member.>"]
+        )
+        await bus.ensure_stream(settings.practice_stream, [f"{practice}.>"])
+        prefix = settings.consumer_prefix
+        await bus.pull_consumer(
+            settings.members_stream, f"{members}.member.>", f"{prefix}-firm-members"
+        )
+        await bus.pull_consumer(
+            settings.practice_stream, f"{practice}.>", f"{prefix}-firm-practice"
+        )
+    finally:
+        await bus.close()
+
+
+@needs_server
 async def test_probe_refuses_another_services_stream_and_durable(monkeypatch):
     bus = Bus(_as_document_service(monkeypatch))
     try:

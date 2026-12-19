@@ -33,13 +33,10 @@ const JS = /^\$JS\./;
 const CATALOGUE_NAME = 'contracts/asyncapi/events.yaml';
 /**
  * Uses found in code that the contract does not give the service yet. Each one is a ROLLOUT BLOCKER for P06a: with
- * users on, the server refuses it. Remove the entry once the contract has the operation (the test fails while an entry
- * is no longer needed, so the list cannot go stale).
- *   document-service: the firm access consumers of the worker (AX11, docscan/firm/consumer.py; durables
- *   `document-firm-members` on `identity.member.>` and `document-firm-practice` on `practice.>`) have no receive
- *   operations in the contract; the worker's start fails on STREAM.INFO.MEMBERS (probed 2026-12-19).
+ * users on, the server refuses it. Add the operation to the contract instead; an entry here fails the test once it is no
+ * longer needed, so the list cannot go stale.
  */
-const KNOWN_GAPS = { 'document-service': ['stream MEMBERS', 'stream PRACTICE'] };
+const KNOWN_GAPS = {};
 
 /** Per user, straight from the operations: the subjects it sends and the core subjects it reads. */
 function expected() {

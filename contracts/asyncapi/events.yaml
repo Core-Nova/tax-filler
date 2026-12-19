@@ -695,6 +695,22 @@ operations:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
     title: document-service worker deletes all documents of the user (durable `document-user-deleted`)
+  documentService_receiveMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: document-service worker marks the member active in the firm file access projection (AX11; durable `document-firm-members`, filter `identity.member.>`; subjects other than joined and deactivated are acknowledged and skipped)
+  documentService_receiveMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: document-service worker marks the member inactive in the firm file access projection (AX11; durable `document-firm-members`)
+  documentService_receiveClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: document-service worker applies a client's restriction and member list to the firm file access projection (AX11; durable `document-firm-practice`, filter `practice.>`; subjects other than client and portal access changes are acknowledged and skipped)
+  documentService_receivePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: document-service worker applies a contact's portal access to the firm file access projection (AX11; durable `document-firm-practice`)
   identityService_publishUserRegistered:
     action: send
     channel: { $ref: '#/channels/userRegistered' }

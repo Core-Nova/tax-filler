@@ -4,7 +4,7 @@
 // the cluster), runs the probes of the three clients against it and removes the container again, also on failure:
 //   - Kotlin (jnats, libs/messaging NatsPermissionsProbeTest): filing-service, submission-service, insights-service;
 //   - BFF (@nats-io, apps/bff test/natsBus.test.ts): bff's durable portal consumer, its core subjects, a refusal;
-//   - document-service (nats-py, tests/test_bus_auth.py): its streams, its erasure durable, refusals.
+//   - document-service (nats-py, tests/test_bus_auth.py): its streams, its erasure and firm access durables, refusals.
 // Then prints the refusals the server logged (each one a probe expects). Usage: node scripts/nats-auth-probe.mjs
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
