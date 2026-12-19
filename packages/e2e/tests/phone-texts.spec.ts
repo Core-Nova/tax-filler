@@ -75,6 +75,7 @@ test('phone and texts: add a number, confirm the texted code, Viber on, stop and
   await expect(page.getByTestId('phone-stop-needs')).toBeVisible();
 
   // the number as a person types it; the code comes by SMS (the sink)
+  // test-quality: allow-clock only texts that arrive after this moment count
   const asked = Date.now();
   await sendCode(page, number.typed, user.password);
   await expect(page.getByTestId('phone-pending')).toContainText(number.e164.slice(-3));
@@ -132,6 +133,7 @@ test('phone and texts: a signed STOP from the text vendor shows as stopped, and 
   await skipUnlessPhoneOn(page);
   const number = syntheticNumber();
   await openPhoneScreen(page);
+  // test-quality: allow-clock only texts that arrive after this moment count
   const asked = Date.now();
   await sendCode(page, number.typed, user.password);
   await page.getByTestId('phone-code').fill(await codeTextedTo(number.e164, asked));

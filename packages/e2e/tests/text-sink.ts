@@ -45,6 +45,7 @@ async function keep(req: IncomingMessage, res: ServerResponse): Promise<void> {
     channel: String(body.channel ?? 'sms'),
     to: body.to,
     text: body.text,
+    // test-quality: allow-clock arrival time of a text from the real service, to tell new texts from old
     at: Date.now(),
   });
   if (kept.length > MAX_KEPT) kept.shift();
@@ -102,6 +103,7 @@ export async function codeTextedTo(number: string, since: number): Promise<strin
     const texts = (await allTexts()).filter((t) => t.to === number && t.at >= since);
     const code = texts.length ? /\b(\d{6})\b/.exec(texts[texts.length - 1]!.text)?.[1] : undefined;
     if (code) return code;
+    // test-quality: allow-sleep polls the sink for a text the real service sends
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(
@@ -122,6 +124,7 @@ export function syntheticNumber(): { e164: string; typed: string } {
 /** The STOP the vendor's relay would send (AF21 webhook): signed like the service expects, with the shared test secret. */
 export async function postStop(secret: string, number: string): Promise<number> {
   const body = JSON.stringify({ eventId: `e2e-${randomUUID()}`, type: 'stop', phone: number });
+  // test-quality: allow-clock the service checks the signed timestamp against the real time
   const timestamp = new Date().toISOString();
   const signature = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
   const res = await fetch(`${NOTIFICATION_URL}/v1/webhooks/text-events`, {
