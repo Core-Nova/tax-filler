@@ -120,6 +120,9 @@
     "i18n:export": "node scripts/i18n-exchange.mjs export",
     "i18n:import": "node scripts/i18n-exchange.mjs import",
     "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs",
+    "review:install": "node scripts/review-install.mjs",
+    "review:pick": "node scripts/review-run.mjs --pick",
+    "review:test": "node --test scripts/review-report.test.mjs scripts/review-install.test.mjs scripts/review-run.test.mjs",
     "test:quality": "node --test scripts/test-quality.test.mjs && node scripts/test-quality.mjs",
     "test:inventory": "node --test scripts/test-inventory.test.mjs && node scripts/test-inventory.mjs"
   },

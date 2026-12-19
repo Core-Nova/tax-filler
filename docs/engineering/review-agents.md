@@ -26,9 +26,11 @@ from those documents (or from `CLAUDE.md`, "Non-negotiables").
 Models: **Haiku 5.5** (`claude-haiku-5-5`) for agents whose work is to run a linter and sort its output;
 **Sonnet 5.5** (`claude-sonnet-5-5`) for agents that read code and decide.
 
-Each agent has one skill (RA02, `.claude/skills/<skill>`) that holds the commands, the rule table and the
-report instructions for its area; the agent definition (RA03, `.claude/agents/<agent>.md`) holds the model and
-the tool list.
+Each agent has one skill (RA02, [skills/review/](../../skills/review)`<skill>/SKILL.md`) that holds the commands,
+the rule table, the severity table, the escalation table and the report instructions for its area; the agent
+definition (RA03, [tools/review/agents/](../../tools/review/agents)`<agent>.md`) holds the model and the tool list.
+Both are installed into `.claude/` (section 8). The two Sonnet agents have skills too (`review-architecture`,
+`review-rulepack`), so every agent has exactly one.
 
 | Agent                   | Folders and types covered                                                                                                                                                              | Model                            | Tools (read-only, plus)                                                                                                                                                                                               | Skill                 |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
@@ -56,6 +58,9 @@ Notes on the table:
   adds rules, not agents (for example a `BFF` folder is checked for `routes/ -> services/ -> clients/` by the
   dependency-cruiser run, and a `rules engine` folder also goes to `rule-pack-reviewer`). A folder with no type
   is itself a finding (`docs:check`).
+- The tool list of an agent file is `Read, Grep, Glob, Bash`: Claude Code cannot restrict `Bash` to a command list
+  in an agent file, so the list is a rule in the agent body and its skill, and a person can add a permission rule
+  (`.claude/settings.local.json`) that allows only those commands. No agent has `Write`, `Edit` or `NotebookEdit`.
 - Tool names are the commands in force today. Commands that are planned (CE03 to CE10: strict ESLint, mypy,
   hadolint and the others) are added to the skill of the area when the rule becomes "in force", not before.
 
@@ -84,10 +89,17 @@ Notes on the table:
 A folder with files for no agent (for example only images) produces a report with zero findings and the
 sentence "no reviewable files".
 
+Steps 1 and 2 and the merge in step 4 are deterministic and live in `scripts/review-run.mjs`
+(`pnpm review:pick <folder>` prints the picked agents as JSON; `--merge` is described in section 8). A test source
+goes to its language agent and to `test-auditor`. Files that belong to no agent are not counted.
+
 ## 4. Escalation (RA06)
 
-A linter agent marks a finding `needsJudgement` (not part of the schema; kept in the agent's working notes) when
-a tool cannot decide it. These cases go to a Sonnet 5.5 agent:
+A linter agent marks a finding for escalation when a tool cannot decide it. The report schema has no field for
+this and refuses unknown fields, so the mark is a second `json` block after the report, the **escalations**: an
+array of `{ "file", "line", "ruleId", "to", "reason" }`, `to` being `architecture-reviewer` or
+`rule-pack-reviewer`, empty when nothing needs judgement. The finding itself stays in the report with the severity
+of the skill's table. These cases go to a Sonnet 5.5 agent:
 
 - **`architecture-reviewer`**: a layer rule hit in an ArchUnit or dependency-cruiser run (is the dependency
   really upward?), a new baseline entry, a function over the shape limits that a suppression comment excuses,
@@ -104,6 +116,13 @@ agent. A dismissed finding is dropped from the findings and counted in the summa
 
 Escalation is bounded: at most 20 findings per report, highest severity first; the rest stay as the linter
 reported them with a note in the summary.
+
+How `/review` hands them on: the orchestrator collects the escalations blocks of all linter agents, groups them by
+`to`, starts each Sonnet agent once with only its findings (file, line, rule, message, raising agent), saves its
+report next to the others and, for each dismissal, removes the linter's original finding and counts it. At merge
+(`scripts/review-run.mjs --merge`) a finding with `escalatedFrom` replaces the linter finding with the same agent,
+file and line, and the markdown report lists escalated findings under their own heading, "Escalated findings".
+The Sonnet agents return a report in the same format; they never run a build.
 
 ## 5. Report format (RA05)
 
@@ -178,8 +197,10 @@ A finding about a fixture or a log line names the file, the line and the rule an
 - an e-mail address whose domain is not in the synthetic set (`example.*`, `taxfiller.local`, the `.test`,
   `.invalid`, `.example`, `.localhost` and `.local` top-level domains: `isAllowedDomain`) is rejected.
 
-`/review` runs the same check on the report before writing it and replaces an offending string with
-`[removed: personal-data pattern]`, so a report is never written with such content.
+`scripts/review-run.mjs --merge` runs the same check (the validator is `scripts/review-report.mjs`, shared with the
+test) on every agent report before writing anything. A report with such content is rejected (exit 1, naming the
+JSON path); `/review` asks that agent to redo it, and only after a second rejection merges with `--redact`, which
+replaces an offending string with `[removed: personal-data pattern]`. A report is never written with such content.
 
 ## 7. Cost
 
@@ -191,3 +212,27 @@ A finding about a fixture or a log line names the file, the line and the rule an
   default. Review the folder you changed, or let the optional weekly routine (RA08) review the folders changed
   that week.
 - The agents add nothing to `pnpm lint` or CI cost: they are run by a person or by the routine, on demand.
+
+## 8. Install and run
+
+The agents, skills and the command are committed outside `.claude/` because the build routine never commits
+anything under that folder (it holds worktrees and local settings). Sources: `skills/review/<name>/SKILL.md`,
+`tools/review/agents/<agent>.md`, `tools/review/commands/review.md` ([tools/review/README.md](../../tools/review/README.md)).
+
+```text
+pnpm review:install            # copy into .claude/skills, .claude/agents, .claude/commands (copies, not links)
+pnpm review:install --check    # exit 1 when an installed copy is missing or differs from its source
+pnpm review:install --force    # overwrite copies that differ (without it a differing file is left and reported)
+```
+
+Run it once per clone and again after a pull that changes the sources; restart Claude Code (or open `/agents`) to
+load new agent files. Then, in Claude Code:
+
+```text
+/review services/filing-service
+```
+
+`/review` runs the steps of sections 3 and 4: pick (`node scripts/review-run.mjs --pick <folder>`), the agents in
+parallel, escalation, then `node scripts/review-run.mjs --merge <reports> --dismissed <n>`, which writes
+`docs/reviews/<date>-<folder>.md` and the merged `.json`. The reports of the single agents are kept in
+`build/reports/review/`. The tests of the scripts: `pnpm review:test`.

@@ -9,6 +9,19 @@ marked `[verify]` must be checked against primary sources before a rule ships.
 - [design-considerations](design/design-considerations/SKILL.md): new features and architectural changes
 - [testing](design/testing/SKILL.md): how every test is written
 
+## Review
+
+One skill per area for the review agents ([review-agents.md](../docs/engineering/review-agents.md)); installed into `.claude/skills/` with `pnpm review:install`.
+
+- [review-kotlin](review/review-kotlin/SKILL.md)
+- [review-typescript](review/review-typescript/SKILL.md)
+- [review-python](review/review-python/SKILL.md)
+- [review-shell](review/review-shell/SKILL.md)
+- [review-infra](review/review-infra/SKILL.md)
+- [test-audit](review/test-audit/SKILL.md)
+- [review-architecture](review/review-architecture/SKILL.md)
+- [review-rulepack](review/review-rulepack/SKILL.md)
+
 ## Tax law, per country
 
 Layout and the move to one folder per country: [tax-law/README.md](tax-law/README.md).

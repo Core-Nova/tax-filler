@@ -18,6 +18,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Tracing](engineering/tracing.md): OpenTelemetry traces of the services and the BFF, off unless an OTLP endpoint is set; local collector and Jaeger (compose profile `tracing`); what a span may carry (C20)
 - [Coding excellence](engineering/coding-excellence.md): shared rules, rules per service type and per language, each marked in force or planned (CE01)
 - [Review agents](engineering/review-agents.md): roster of review agents with folders, models, tools and skills, how `/review` picks them, escalation to Sonnet, the report format ([JSON Schema](engineering/review-report.schema.json)), cost (RA01, RA05)
+- [Review tooling](../tools/review/README.md): committed sources of the review agents and `/review`, installed into `.claude/` with `pnpm review:install` (RA02 to RA06)
 - [Service types](engineering/service-types.yaml): the type of every app, service, lib and package: REST service, gateway, BFF, rules engine, worker, client app, library, scripts; `pnpm docs:check` refuses a folder with no type (CE02)
 - [Adding a country](engineering/adding-a-country.md): adapter module, pack, services' configuration, scanner worker, flag (CY22)
 - [Adding a tax year](engineering/adding-a-tax-year.md): overlay or copy, adapter years, golden cases, release, publish (CY22)
@@ -147,6 +148,8 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 Design: [business impact](../skills/design/business-impact/SKILL.md) ·
 [design considerations](../skills/design/design-considerations/SKILL.md) ·
 [testing](../skills/design/testing/SKILL.md)
+
+Review skills (RA02, used by the review agents; [installing them](../tools/review/README.md)): [review-kotlin](../skills/review/review-kotlin/SKILL.md) · [review-typescript](../skills/review/review-typescript/SKILL.md) · [review-python](../skills/review/review-python/SKILL.md) · [review-shell](../skills/review/review-shell/SKILL.md) · [review-infra](../skills/review/review-infra/SKILL.md) · [test-audit](../skills/review/test-audit/SKILL.md) · [review-architecture](../skills/review/review-architecture/SKILL.md) · [review-rulepack](../skills/review/review-rulepack/SKILL.md)
 
 Tax law, one folder per country ([layout](../skills/tax-law/README.md); engineering reference, not legal advice), Bulgaria:
 [overview](../skills/tax-law/bg/tax-overview/SKILL.md) ·
