@@ -1,6 +1,7 @@
 package bg.taxfiller.billing.service
 
 import bg.taxfiller.billing.event.BillingEventRecorder
+import bg.taxfiller.billing.event.InvoiceEventSubjects
 import bg.taxfiller.billing.event.InvoiceFacts
 import bg.taxfiller.billing.model.Caller
 import bg.taxfiller.billing.model.InvoiceKind
@@ -27,7 +28,8 @@ data class PaymentOrigin(
 /**
  * What payments do to an invoice: each is stored, `paid` grows by it, and the invoice moves by the state machine's
  * system-only moves: issued → partial while something is still open, → paid when the payments reach the total (with
- * `paidOn` and `billing.firm_invoice.paid.v1`); an overdue invoice stays overdue until paid. The history line names
+ * `paidOn` and `billing.firm_invoice.paid.v1`); every payment that leaves something open (the first part payment and each
+ * further one, also on an overdue invoice) publishes `billing.firm_invoice.partly_paid.v1` instead, ids only (AX12); an overdue invoice stays overdue until paid. The history line names
  * whoever recorded it (`system` for the provider) and the field `paid`, never the amount. Runs inside the firm's
  * transaction with the invoice read for update.
  */
@@ -106,13 +108,8 @@ class InvoiceSettlement(
             }
         store.activity.add(RecordRef(invoice.firmId, InvoiceKind.type, invoice.id), line)
         if (to != invoice.status) InvoiceSearch.upsert(events, caller.eventActorId, updated)
-        if (to == InvoiceKind.PAID) {
-            events.invoice(
-                BillingEvents.FIRM_INVOICE_PAID,
-                caller.eventActorId,
-                InvoiceFacts(invoice.firmId, invoice.id, invoice.clientId!!),
-            )
-        }
+        val subject = if (to == InvoiceKind.PAID) BillingEvents.FIRM_INVOICE_PAID else InvoiceEventSubjects.PARTLY_PAID
+        events.invoice(subject, caller.eventActorId, InvoiceFacts(invoice.firmId, invoice.id, invoice.clientId!!))
         return updated
     }
 

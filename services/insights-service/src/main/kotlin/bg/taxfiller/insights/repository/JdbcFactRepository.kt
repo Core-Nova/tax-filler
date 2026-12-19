@@ -286,13 +286,24 @@ class JdbcFactRepository(
             values (:firm, :invoice, :client, :status, cast(:days as integer), cast(:dueDate as date), cast(:issuedOn as date),
                     cast(:paidOn as date), :at)
             on conflict (firm_id, invoice_id) do update set
-                status = case when invoice_fact.updated_at <= excluded.updated_at then excluded.status else invoice_fact.status end,
-                days_overdue = case when invoice_fact.updated_at <= excluded.updated_at then excluded.days_overdue
-                               else invoice_fact.days_overdue end,
+                status = case
+                    when excluded.status = 'partial' then
+                        case when invoice_fact.status in ('issued', 'partial') and invoice_fact.updated_at <= excluded.updated_at
+                             then 'partial' else invoice_fact.status end
+                    when invoice_fact.status = 'partial' and excluded.status in ('overdue', 'paid', 'credited') then excluded.status
+                    when invoice_fact.updated_at <= excluded.updated_at then excluded.status
+                    else invoice_fact.status end,
+                days_overdue = case
+                    when excluded.status = 'partial' then invoice_fact.days_overdue
+                    when invoice_fact.status = 'partial' and excluded.status in ('overdue', 'paid', 'credited') then excluded.days_overdue
+                    when invoice_fact.updated_at <= excluded.updated_at then excluded.days_overdue
+                    else invoice_fact.days_overdue end,
                 due_date = coalesce(excluded.due_date, invoice_fact.due_date),
                 issued_on = coalesce(excluded.issued_on, invoice_fact.issued_on),
                 paid_on = coalesce(excluded.paid_on, invoice_fact.paid_on),
-                updated_at = greatest(invoice_fact.updated_at, excluded.updated_at)
+                updated_at = case
+                    when excluded.status <> 'partial' or invoice_fact.status in ('issued', 'partial')
+                    then greatest(invoice_fact.updated_at, excluded.updated_at) else invoice_fact.updated_at end
             """.trimIndent()
 
         val SAVE_WEEK =

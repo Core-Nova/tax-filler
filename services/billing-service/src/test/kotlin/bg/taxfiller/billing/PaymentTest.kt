@@ -1,5 +1,6 @@
 package bg.taxfiller.billing
 
+import bg.taxfiller.billing.event.InvoiceEventSubjects
 import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.NotifyContract
 import io.kotest.matchers.collections.shouldContainExactly
@@ -40,6 +41,40 @@ class PaymentTest : BillingTestBase() {
         event.map { it.asText() }.none { it.matches(Regex("120([.,]00?)?")) } shouldBe true
         listOf("amount", "paid", "total").none(event::has) shouldBe true
         get("payments?invoice=${issued.id}", partner).body!!["items"].size() shouldBe 2
+    }
+
+    private fun partlyPaid(invoiceId: String) = outboxWhere(InvoiceEventSubjects.PARTLY_PAID, "invoiceId", invoiceId)
+
+    @Test
+    fun `each part payment publishes the partly paid event once, the payment that completes it only paid`() {
+        val partner = partner(newFirm())
+        val issued = issue(newInvoice(partner), partner)
+        partlyPaid(issued.id) shouldBe emptyList()
+        val first = pay(issued, partner, "20.00")
+        val event = partlyPaid(issued.id).single()
+        event["eventId"].isTextual shouldBe true
+        event["firmId"].asText() shouldBe partner.firm
+        event["clientId"].isTextual shouldBe true
+        event["actorId"].asText() shouldBe partner.sub
+        // ids and codes only: no amount, currency or total
+        listOf("amount", "paid", "total", "currency").none(event::has) shouldBe true
+        val second = pay(first, partner, "30.00")
+        partlyPaid(issued.id).size shouldBe 2
+        partlyPaid(issued.id).map { it["eventId"].asText() }.distinct().size shouldBe 2
+        outboxWhere(BillingEvents.FIRM_INVOICE_PAID, "invoiceId", issued.id) shouldBe emptyList()
+        pay(second, partner, "70.00").body!!["status"]["key"].asText() shouldBe "paid"
+        partlyPaid(issued.id).size shouldBe 2
+        outboxWhere(BillingEvents.FIRM_INVOICE_PAID, "invoiceId", issued.id).size shouldBe 1
+    }
+
+    @Test
+    fun `a part payment of an overdue invoice publishes the partly paid event too`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val issued = issue(newInvoice(partner), partner)
+        inFirm(firm) { jdbc.sql("update invoice set status = 'overdue' where id = cast(? as uuid)").param(issued.id).update() }
+        pay(invoiceOf(partner, issued.id), partner, "50.00").body!!["status"]["key"].asText() shouldBe "overdue"
+        outboxWhere(InvoiceEventSubjects.PARTLY_PAID, "invoiceId", issued.id).size shouldBe 1
     }
 
     @Test

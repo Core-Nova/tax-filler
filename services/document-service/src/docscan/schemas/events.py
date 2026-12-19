@@ -83,6 +83,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "compliance.aml.rereview_due.v1": 1,
     "billing.firm_invoice.issued.v1": 1,
     "billing.firm_invoice.paid.v1": 1,
+    "billing.firm_invoice.partly_paid.v1": 1,
     "billing.firm_invoice.overdue.v1": 1,
     "billing.firm_invoice.credited.v1": 1,
     "document.received": 1,

@@ -216,6 +216,12 @@ class EventListenersConfig {
         val stream = BillingEvents.streamSpec
         return listOf(
             Subscription(stream, BillingEvents.FIRM_INVOICE_ISSUED, "insights-billing-firm-invoice-issued", billing::onInvoiceEvent),
+            Subscription(
+                stream,
+                BillingEventsListener.PARTLY_PAID_SUBJECT,
+                "insights-billing-firm-invoice-partly-paid",
+                billing::onInvoiceEvent,
+            ),
             Subscription(stream, BillingEvents.FIRM_INVOICE_PAID, "insights-billing-firm-invoice-paid", billing::onInvoiceEvent),
             Subscription(stream, BillingEvents.FIRM_INVOICE_OVERDUE, "insights-billing-firm-invoice-overdue", billing::onInvoiceEvent),
             Subscription(stream, BillingEvents.FIRM_INVOICE_CREDITED, "insights-billing-firm-invoice-credited", billing::onInvoiceEvent),

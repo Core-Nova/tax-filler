@@ -27,6 +27,12 @@ data class InvoiceFacts(
     val dueDate: LocalDate? = null,
 )
 
+/** Subjects of firm invoice events that `libs/messaging` does not name yet (contracts/asyncapi/events.yaml). */
+object InvoiceEventSubjects {
+    /** AX12: a part payment left the invoice open; ids only, sent again for each further part payment. */
+    const val PARTLY_PAID = "billing.firm_invoice.partly_paid.v1"
+}
+
 /** One issued invoice or credit note for the search feed (AX12): its [number] is the label, [state] its status code. */
 data class InvoiceSearchFacts(
     val firmId: UUID,

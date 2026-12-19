@@ -351,10 +351,14 @@ class BillingEventsListener(
         )
     }
 
-    private companion object {
-        val STATES =
+    companion object {
+        /** `billing.firm_invoice.partly_paid.v1` (AX12), not yet named in `libs/messaging`: ids only, no amount. */
+        const val PARTLY_PAID_SUBJECT = "billing.firm_invoice.partly_paid.v1"
+
+        private val STATES =
             mapOf(
                 BillingEvents.FIRM_INVOICE_ISSUED to FactCodes.INVOICE_ISSUED,
+                PARTLY_PAID_SUBJECT to FactCodes.INVOICE_PARTLY_PAID,
                 BillingEvents.FIRM_INVOICE_PAID to FactCodes.INVOICE_PAID,
                 BillingEvents.FIRM_INVOICE_OVERDUE to FactCodes.INVOICE_OVERDUE,
                 BillingEvents.FIRM_INVOICE_CREDITED to FactCodes.INVOICE_CREDITED,

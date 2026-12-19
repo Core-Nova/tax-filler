@@ -1,5 +1,6 @@
 package bg.taxfiller.billing.contract
 
+import bg.taxfiller.billing.event.InvoiceEventSubjects
 import bg.taxfiller.billing.event.InvoiceFacts
 import bg.taxfiller.billing.event.InvoiceSearchFacts
 import bg.taxfiller.billing.event.NotifyCommand
@@ -48,11 +49,13 @@ class EventContractTest {
         recorder.invoice(BillingEvents.FIRM_INVOICE_ISSUED, actor, invoice.copy(jobIds = listOf(id()), dueDate = LocalDate.of(2027, 2, 10)))
         recorder.invoice(BillingEvents.FIRM_INVOICE_ISSUED, null, invoice)
         recorder.invoice(BillingEvents.FIRM_INVOICE_PAID, actor, invoice)
+        recorder.invoice(InvoiceEventSubjects.PARTLY_PAID, null, invoice)
         recorder.invoice(BillingEvents.FIRM_INVOICE_OVERDUE, null, invoice.copy(days = 14, pauseWork = true))
         recorder.invoice(BillingEvents.FIRM_INVOICE_CREDITED, actor, invoice.copy(creditNoteId = id()))
         assertAllValid(
             BillingEvents.FIRM_INVOICE_ISSUED,
             BillingEvents.FIRM_INVOICE_PAID,
+            InvoiceEventSubjects.PARTLY_PAID,
             BillingEvents.FIRM_INVOICE_OVERDUE,
             BillingEvents.FIRM_INVOICE_CREDITED,
         )

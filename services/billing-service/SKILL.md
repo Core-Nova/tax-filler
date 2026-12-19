@@ -233,7 +233,10 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
 - **Payments** (`payment`, decimal, the invoice's currency) are recorded by a member or reported by the provider; each
   grows the invoice's `paid` (`InvoiceSettlement`): below the total an issued invoice becomes `partial` (an overdue one
   stays `overdue`), at the total it becomes `paid` with `paidOn` and `billing.firm_invoice.paid.v1`. History lines name
-  the field `paid`, never an amount. A webhook payment for an invoice that no longer takes payments (paid, credited) is
+  the field `paid`, never an amount. Every payment that leaves something open (the first part payment, each further one,
+  also on an overdue invoice) publishes `billing.firm_invoice.partly_paid.v1` (AX12, ids only, like its siblings; the
+  payment that reaches the total sends only `paid`). Payments are never taken back and a failed charge records none,
+  so there is no reversing event. A webhook payment for an invoice that no longer takes payments (paid, credited) is
   kept and changes nothing else, for the firm to refund.
 - **Payment provider** (`PaymentProvider`, `PaymentProviders`): opens hosted checkouts (no card data ever reaches the
   service), checks its webhook signature and reads its notices. Only `FakePaymentProvider` (`fake`, no money moves,
@@ -263,7 +266,7 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
   `.deactivated.v1` → `member_status` (`member_inactive` at once).
 - **Events** through the outbox (relay every 2 s, stream `BILLING`, `billing.>`): ids and codes only, never a line
   text, a name or an amount (the design's rule; consumers read amounts over HTTP, e.g. insights-service's money
-  reports through `GET /v1/invoice-totals`). The issued event also names `dueDate`. work-service consumes
+  reports through `GET /v1/invoice-totals`). The issued event also names `dueDate`; `partly_paid` (AX12) is sent for each part payment. work-service consumes
   `issued` (filed jobs to `invoiced`) and `overdue`, `paid`, `credited` (the pause). `notify.requested` (stream `NOTIFY`)
   and access decision records (`audit.decision.v1`) use the same outbox. Search feed (AX12): `InvoiceSearch` publishes
   `search.doc.upserted.v1` (`invoice`, label = the issued number, state = status) when an invoice is issued, credited

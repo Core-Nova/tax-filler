@@ -188,7 +188,7 @@ class JdbcTodayRepository(
                 where f.firm_id = :firm and $VISIBLE
                 """.trimIndent(),
             ).params(common(query))
-            .param("unpaid", listOf(FactCodes.INVOICE_ISSUED, FactCodes.INVOICE_OVERDUE))
+            .param("unpaid", listOf(FactCodes.INVOICE_ISSUED, FactCodes.INVOICE_PARTLY_PAID, FactCodes.INVOICE_OVERDUE))
             .param("overdue", FactCodes.INVOICE_OVERDUE)
             .query { rs, _ -> InvoiceCountsRow(rs.getInt("unpaid"), rs.getInt("overdue")) }
             .single()

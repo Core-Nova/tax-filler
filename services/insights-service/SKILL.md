@@ -36,7 +36,7 @@ or their jobs; else 404). A bad id is 404.
 | `risk.amlDue`                      | AML files `submitted`, `high_risk` or `rereview_due` (only roles holding `aml.read`)                                             |
 | `risk.expiring`                    | powers of attorney and КЕП expiring within 30 days                                                                               |
 | `myTimeThisWeek`                   | the member's time entries this week (`time_entry_fact`); a week with none known: the submitted timesheet's minutes; target 40.00 |
-| `invoices.unpaid / overdue`        | `invoice_fact` issued or overdue / overdue (only roles holding `invoice.read`; else left out)                                    |
+| `invoices.unpaid / overdue`        | `invoice_fact` issued, partly paid or overdue / overdue (only roles holding `invoice.read`; else left out)                                    |
 
 `asOf` is when the firm's read models last took in an event (`projection_state`). Days and the target are product
 defaults (`taxfiller.insights.today.*`), not tax rules.
@@ -57,7 +57,7 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
 - **Events consumed** (durables `insights-<producer>-<event>`): identity member joined/deactivated; practice client and
   portal access, POA/КЕП expiring (producer not built yet); work job status changed/assigned, approval
   requested/answered, timesheet submitted/approved, deadline due soon/missed (producer not built yet); compliance AML
-  submitted/high risk/approved/re-review due; billing firm invoice issued/paid/overdue/credited. work-service's job
+  submitted/high risk/approved/re-review due; billing firm invoice issued/partly paid/paid/overdue/credited. work-service's job
   events name `preparerId`, `reviewerId` and `due`, and its timesheet events `minutes`, since AX12 (additive, version 1);
   a job event from before keeps what the row had. Since slice B also identity absence set (and, AF05, removed); work job planned (new job,
   due date or budget changed) and time entry changed; conversation triage item created/changed; the search feed
@@ -146,7 +146,11 @@ the other firm events: a rebuild keeps what it no longer holds.
 
 **Money over HTTP (owner decision, 2026-12-11).** Firm events carry ids, codes and dates only, never amounts:
 `billing.firm_invoice.issued.v1` names the invoice and its `dueDate`, and `invoice_fact` keeps status and days (V3 dropped
-the total and currency columns V2 had added). The `aging` and `revenue` reports (`MoneyReports`) read the invoice facts
+the total and currency columns V2 had added). `billing.firm_invoice.partly_paid.v1` (AX12) sets status `partial` on an issued
+or partly paid invoice only: overdue, paid or credited ones stay as they are, a later overdue/paid/credited event always takes over, and
+a part payment seen before the issued event keeps the row. It carries no amount, so `aging`, `revenue` and Today still use the invoice's
+whole total for a partly paid invoice (an upper bound); the paid-so-far needs an owner decision (amounts on the event, or `paid` on
+`GET /v1/invoice-totals`). The `aging` and `revenue` reports (`MoneyReports`) read the invoice facts
 in a firm transaction, end it, and then ask billing-service for the totals (`GET /v1/invoice-totals?ids=`, `invoice.read`,
 200 ids a call) through the `BillingTotals` port (`HttpBillingTotals`, wired in `InsightsConfig`; a fake in tests) with the
 caller's own bearer token, so billing applies its own permission and client restrictions; an invoice it does not return is

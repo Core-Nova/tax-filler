@@ -40,7 +40,9 @@ data class DeadlineSnapshot(
 )
 
 /**
- * A firm invoice's payment state from billing-service's events. The issued event (since AX12) names the [dueDate] (never an
+ * A firm invoice's payment state from billing-service's events. The partly paid event (`partial`, AX12) only moves an issued or
+ * partly paid invoice (never an overdue, paid or credited one: billing keeps those states while a part payment comes in), and a
+ * later overdue, paid or credited event always takes over from `partial`. The issued event (since AX12) names the [dueDate] (never an
  * amount); [issuedOn] and [paidOn] are the days of the issued and paid events. Null keeps what the row
  * had, whatever order the events arrive in.
  */
@@ -174,6 +176,7 @@ data class MeetingSnapshot(
 /** The codes the read models keep. */
 object FactCodes {
     const val INVOICE_ISSUED = "issued"
+    const val INVOICE_PARTLY_PAID = "partial"
     const val INVOICE_PAID = "paid"
     const val INVOICE_OVERDUE = "overdue"
     const val INVOICE_CREDITED = "credited"

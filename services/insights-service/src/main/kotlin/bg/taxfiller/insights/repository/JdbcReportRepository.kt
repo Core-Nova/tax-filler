@@ -452,7 +452,7 @@ class JdbcReportRepository(
         const val VISIBLE = Visibility.VISIBLE
         const val CLIENT = "(cast(:client as uuid) is null or f.client_id = cast(:client as uuid))"
         const val INVOICED = "invoiced"
-        val OPEN_INVOICES = listOf(FactCodes.INVOICE_ISSUED, FactCodes.INVOICE_OVERDUE)
+        val OPEN_INVOICES = listOf(FactCodes.INVOICE_ISSUED, FactCodes.INVOICE_PARTLY_PAID, FactCodes.INVOICE_OVERDUE)
         val MINUTES_PER_HOUR: BigDecimal = BigDecimal.valueOf(60)
     }
 }

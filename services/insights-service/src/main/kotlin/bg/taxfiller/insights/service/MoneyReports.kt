@@ -306,6 +306,6 @@ class MoneyReports(
         private const val DAYS_60 = 60
         private const val DAYS_90 = 90
         private val BUCKETS = listOf("current", "d1_30", "d31_60", "d61_90", "d90_plus")
-        private val OPEN = setOf(FactCodes.INVOICE_ISSUED, FactCodes.INVOICE_OVERDUE)
+        private val OPEN = setOf(FactCodes.INVOICE_ISSUED, FactCodes.INVOICE_PARTLY_PAID, FactCodes.INVOICE_OVERDUE)
     }
 }
