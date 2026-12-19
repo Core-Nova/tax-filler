@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type AppContext, destroySession, safeEqual } from '../appShared.js';
+import { sessionCookieName } from '../config.js';
 import { consentChannel } from '../models/account.js';
 import { newPkce } from '../oidc.js';
 import { type Session, randomId } from '../session.js';
@@ -54,7 +55,9 @@ async function sessionFromCode(ctx: AppContext, code: string, verifier: string):
 }
 
 async function callback(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
-  const { store, config, cookieName, cookieOptions, idleSeconds } = ctx;
+  const { store, config, cookieOptions, idleSeconds } = ctx;
+  // named here from the configuration, so the cookie register check can read which cookie this sets
+  const cookieName = sessionCookieName(config);
   const parsed = CallbackQuery.safeParse(req.query);
   const bound = req.cookies[LOGIN_COOKIE];
   reply.clearCookie(LOGIN_COOKIE, { ...cookieOptions, path: '/api/v1/auth' });
