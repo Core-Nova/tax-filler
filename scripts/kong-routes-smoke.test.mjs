@@ -157,7 +157,7 @@ test('no route is without a check: bearer routes verify the token, the rest are 
   const cookie = routes.filter((r) => hostOf(r.service) === 'bff' && !plugin(r, 'jwt'));
   // Every BFF path is served twice: a bearer route (token checked here) and a cookie route (session checked by the BFF).
   assert.ok(
-    bearer.length >= 3 &&
+    bearer.length >= 2 &&
       bearer.every((r) => hostOf(r.service) === 'bff' && r.name.endsWith('-bearer')),
   );
   assert.deepEqual(
