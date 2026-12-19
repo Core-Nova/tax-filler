@@ -127,12 +127,27 @@ export async function signIn(
  */
 export const PINNED_FLAGS: Record<string, boolean> = { 'questionnaire.desktop_block_page': false };
 
-/** Rewrites the flags snapshot (`GET /api/v1/flags`) with the given values on top. */
+/**
+ * Rewrites the flags the app receives with the given values on top: the flags snapshot (`GET /api/v1/flags`) and the
+ * flags part of the bootstrap answer (`GET /api/v1/bootstrap`, GQ06), which is what the app loads at entry.
+ */
 export async function pinFlags(page: Page, pinned: Record<string, boolean>): Promise<void> {
   await page.route(/\/api\/v1\/flags(\?|$)/, async (route) => {
     const res = await route.fetch();
     const body = (await res.json()) as { flags: Record<string, unknown>; revision: number };
     await route.fulfill({ response: res, json: { ...body, flags: { ...body.flags, ...pinned } } });
+  });
+  await page.route(/\/api\/v1\/bootstrap(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    if (res.status() !== 200) return route.fulfill({ response: res });
+    const body = (await res.json()) as {
+      flags?: { status: string; value?: { flags: Record<string, unknown> } };
+    };
+    const part = body.flags;
+    if (part?.status === 'ok' && part.value) {
+      part.value = { ...part.value, flags: { ...part.value.flags, ...pinned } };
+    }
+    return route.fulfill({ response: res, json: body });
   });
 }
 

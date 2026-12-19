@@ -1,5 +1,3041 @@
 {
-  "seeded": false,
-  "ceiling": 0,
-  "entries": []
+  "seeded": true,
+  "ceiling": 607,
+  "entries": [
+    {
+      "screen": "desktop:/details",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-alignItems-1awozwy"
+    },
+    {
+      "screen": "desktop:/details",
+      "rule": "button-name",
+      "selector": ".r-pointerEvents-12vffkv"
+    },
+    {
+      "screen": "desktop:/details",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Свий Дете 2: Иво Тестов\"]"
+    },
+    {
+      "screen": "desktop:/documents/:id/check",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-alignItems-1awozwy"
+    },
+    {
+      "screen": "desktop:/documents/:id/check",
+      "rule": "button-name",
+      "selector": ".r-pointerEvents-12vffkv"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inv-filter-all\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inv-filter-draft\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inv-filter-overdue\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inv-filter-paid\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inv-filter-sent\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"line-add\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"line-vat-0\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"line-vat-20\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"line-vat-9\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-current=\"page\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"area-tab-rules\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/invoices",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"area-tab-unbilled\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"pause-on-overdue-off\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"pause-on-overdue-on\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"area-tab-invoices\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"area-tab-rules\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"area-tab-unbilled\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/billing/rules",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-layer-absences\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-layer-deadlines\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-layer-meetings\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-mode-agenda\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-mode-week\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-scope-firm\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-scope-me\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-next\"]"
+    },
+    {
+      "screen": "desktop:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-prev\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(1) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(6)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(6)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(7)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"assign-backup-none\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"assign-restricted\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-cap-eservices\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-cap-filing\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-cap-representation\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-holder-none\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-scope-general\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-scope-tax_authority\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-scope-vat\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-invoice\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-mail\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-meet\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-person\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-task\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-time\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-upload\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-accountant\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-advertising\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-client\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-event\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-none\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-other\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-partner\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-web\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-child\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-guardian\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-other\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-parent\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-partner\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-shareholder\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-sibling\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-spouse\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-entity-none\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-accountant_contact\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-approver\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-billing\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-director\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-manager\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-other\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-owner\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-payroll\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-current=\"page\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"authority-new\"] > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"authority-new\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients/:id",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-current=\"page\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-billing\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-calendar\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-documents\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-engagements\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-inbox\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-leads\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-more\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-penalties\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-pipelines\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-recurring\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-reports\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-settings\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-team\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-templates\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-time\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-today\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-workflows\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-billing"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-clients"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-documents"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-inbox"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-pipelines"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-settings"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-today"
+    },
+    {
+      "screen": "desktop:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-workflows"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"bulk-pick\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-bin\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-client-none\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-status-all\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-status-archived\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-status-new\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-status-processed\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-view-folders\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-view-periods\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-year-2024\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-year-2025\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"doc-year-2026\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"upload-pick\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"doc-where\"] > .css-view-g5y9jx:nth-child(4) > button:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"doc-where\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/documents",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-assigned-to-me\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-new\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-overdue\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-snoozed\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-waiting\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"sla-clear\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"sla-save\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/inbox",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"brand-logo-pick\"]"
+    },
+    {
+      "screen": "desktop:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"firm-mail-save\"]"
+    },
+    {
+      "screen": "desktop:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"pause-on-overdue-off\"]"
+    },
+    {
+      "screen": "desktop:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"pause-on-overdue-on\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > .r-overflowX-lltvgl.r-overflowY-buy8e9.r-WebkitOverflowScrolling-150rngu > .r-flexDirection-18u37iz.css-view-g5y9jx > button:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > .r-overflowX-lltvgl.r-overflowY-buy8e9.r-WebkitOverflowScrolling-150rngu > .r-flexDirection-18u37iz.css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx[draggable=\"true\"]:nth-child(2) > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx[draggable=\"true\"]:nth-child(3) > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx[draggable=\"true\"]:nth-child(4) > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx[draggable=\"true\"]:nth-child(5) > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx[draggable=\"true\"]:nth-child(6) > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": ".r-flexDirection-18u37iz.css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"filter-assignee-all\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"filter-assignee-me\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"filter-client-all\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"filter-service-all\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"filter-service-vat\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-current=\"page\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/pipelines",
+      "rule": "scrollable-region-focusable",
+      "selector": "div[data-testid=\"board\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(10) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > .r-overflowX-lltvgl.r-overflowY-buy8e9.r-WebkitOverflowScrolling-150rngu > .r-flexDirection-18u37iz.css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(8) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(9) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": ".r-flexDirection-18u37iz.css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(7)"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-client-all\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-aging\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-aml\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-deadlines-at-risk\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-deadlines-upcoming\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-deadlines\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-documents-waiting\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-hours-billed\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-overdue-work\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-profitability\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-response-times\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-revenue-by-client\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-revenue\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-utilisation\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-wip\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"report-pick-workload\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-1\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-10\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-15\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-30\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-5\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-6\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-60\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-mode-nearest\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rounding-mode-up\"]"
+    },
+    {
+      "screen": "desktop:/firm/reports",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-variant=\"secondary\"]:nth-child(8)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"absence-cover-none\"]"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-accountant\"]"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-assistant\"]"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-partner\"]"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-read-only\"]"
+    },
+    {
+      "screen": "desktop:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-reception\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-billable\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-14\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-15\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-16\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-17\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-18\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-19\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-20\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-next\"]"
+    },
+    {
+      "screen": "desktop:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-prev\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-current=\"page\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Днес\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm/workflows",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-current=\"page\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Време\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Входящи\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Календар\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Настройки\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Още\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Повтаряща се работа\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Потенциални клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни потоци\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Работни процеси\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Справки\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Срокове и глоби\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Услуги, договори и оферти\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[aria-label=\"Шаблони\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"nav-clients\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Кантора\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Клиенти\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Пари\"]"
+    },
+    {
+      "screen": "desktop:/firm",
+      "rule": "aria-required-children",
+      "selector": "ul[aria-label=\"Работа\"]"
+    },
+    {
+      "screen": "desktop:/interview/F5",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(8) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"] > .r-alignItems-1awozwy.r-justifyContent-1777fci[aria-valuemax=\"1\"]"
+    },
+    {
+      "screen": "desktop:/interview/F5",
+      "rule": "button-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(8) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"]"
+    },
+    {
+      "screen": "desktop:/interview/F7",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(10) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"] > .r-alignItems-1awozwy.r-justifyContent-1777fci[aria-valuemax=\"1\"]"
+    },
+    {
+      "screen": "desktop:/interview/F7",
+      "rule": "button-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(10) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"]"
+    },
+    {
+      "screen": "desktop:/interview/L9G",
+      "rule": "scrollable-region-focusable",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(22) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"frame-panel\"] > .r-flexGrow-16y2uox.r-flexShrink-1wbh5a2.r-WebkitOverflowScrolling-150rngu"
+    },
+    {
+      "screen": "desktop:/interview/S1",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-alignItems-1awozwy"
+    },
+    {
+      "screen": "desktop:/interview/S1",
+      "rule": "button-name",
+      "selector": ".r-pointerEvents-12vffkv"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "desktop:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "desktop:/portal",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "desktop:/prepared",
+      "rule": "label-content-name-mismatch",
+      "selector": "button[data-testid=\"acting-leave\"]"
+    },
+    {
+      "screen": "desktop:/support",
+      "rule": "aria-required-attr",
+      "selector": "div[aria-label=\"Документи\"]"
+    },
+    {
+      "screen": "desktop:/support",
+      "rule": "aria-required-attr",
+      "selector": "div[aria-label=\"Друго\"]"
+    },
+    {
+      "screen": "desktop:/support",
+      "rule": "aria-required-attr",
+      "selector": "div[aria-label=\"Плащания\"]"
+    },
+    {
+      "screen": "desktop:/support",
+      "rule": "aria-required-attr",
+      "selector": "div[aria-label=\"Подаване на декларацията\"]"
+    },
+    {
+      "screen": "desktop:/support",
+      "rule": "aria-required-attr",
+      "selector": "div[aria-label=\"Профил и вход\"]"
+    },
+    {
+      "screen": "mobile:/account/phone",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-alignItems-1awozwy"
+    },
+    {
+      "screen": "mobile:/account/phone",
+      "rule": "button-name",
+      "selector": "button[data-testid=\"phone-confirm\"]"
+    },
+    {
+      "screen": "mobile:/details",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Свий Дете 1: Мила Тестов\"]"
+    },
+    {
+      "screen": "mobile:/firm/billing",
+      "rule": "aria-required-children",
+      "selector": "ul"
+    },
+    {
+      "screen": "mobile:/firm/billing",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Нефактурирана работа\"]"
+    },
+    {
+      "screen": "mobile:/firm/billing",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Правила за плащане\"]"
+    },
+    {
+      "screen": "mobile:/firm/billing",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Фактури\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-layer-absences\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-layer-deadlines\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-layer-meetings\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-mode-agenda\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-mode-week\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-scope-firm\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"cal-scope-me\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-next\"]"
+    },
+    {
+      "screen": "mobile:/firm/calendar",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-prev\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(6)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(6)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(7)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(7) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"assign-backup-none\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"assign-restricted\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-cap-eservices\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-cap-filing\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-cap-representation\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-holder-none\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-scope-general\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-scope-tax_authority\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"authority-scope-vat\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-invoice\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-mail\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-meet\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-person\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-task\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-time\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-action-upload\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"rail-actions-toggle\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-accountant\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-advertising\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-client\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-event\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-none\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-other\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-partner\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"referral-source-web\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-child\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-guardian\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-other\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-parent\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-partner\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-shareholder\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-sibling\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"related-relation-spouse\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-entity-none\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-accountant_contact\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-approver\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-billing\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-director\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-manager\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-other\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-owner\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"role-pick-payroll\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"assignment-form\"] > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"authority-new\"] > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"authority-new\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"client-contacts\"] > .css-view-g5y9jx:nth-child(5) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(1) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"rail-next\"] > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "mobile:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-billing"
+    },
+    {
+      "screen": "mobile:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-clients"
+    },
+    {
+      "screen": "mobile:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-documents"
+    },
+    {
+      "screen": "mobile:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-inbox"
+    },
+    {
+      "screen": "mobile:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-pipelines"
+    },
+    {
+      "screen": "mobile:/firm/clients",
+      "rule": "label-content-name-mismatch",
+      "selector": "#palette-opt-palette-page-today"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-assigned-to-me\"]"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-new\"]"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-overdue\"]"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-snoozed\"]"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"inbox-list-waiting\"]"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"sla-clear\"]"
+    },
+    {
+      "screen": "mobile:/firm/inbox",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"sla-save\"]"
+    },
+    {
+      "screen": "mobile:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"brand-logo-pick\"]"
+    },
+    {
+      "screen": "mobile:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"firm-mail-save\"]"
+    },
+    {
+      "screen": "mobile:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"pause-on-overdue-off\"]"
+    },
+    {
+      "screen": "mobile:/firm/more",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"pause-on-overdue-on\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/jobs/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > button[data-variant=\"secondary\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/jobs/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"jobreq-open\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/jobs/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"tplib-use-open\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"item-wait\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"snooze-custom\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"snooze-monday\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"snooze-three-days\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"snooze-tomorrow\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"thread-mark-read\"]"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "mobile:/firm/record/triage-items/:id",
+      "rule": "aria-allowed-attr",
+      "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(6)"
+    },
+    {
+      "screen": "mobile:/firm/settings",
+      "rule": "aria-required-children",
+      "selector": "ul"
+    },
+    {
+      "screen": "mobile:/firm/settings",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Екип и заместване\"]"
+    },
+    {
+      "screen": "mobile:/firm/settings",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Известия\"]"
+    },
+    {
+      "screen": "mobile:/firm/settings",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Имейл кутии\"]"
+    },
+    {
+      "screen": "mobile:/firm/settings",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Кантора и профил\"]"
+    },
+    {
+      "screen": "mobile:/firm/settings",
+      "rule": "label-content-name-mismatch",
+      "selector": "div[aria-label=\"Отчитане на време\"]"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(3)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(4)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(6) > button[data-variant=\"secondary\"]:nth-child(5)"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"absence-cover-none\"]"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-accountant\"]"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-assistant\"]"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-partner\"]"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-read-only\"]"
+    },
+    {
+      "screen": "mobile:/firm/team",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"invite-role-reception\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-billable\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-14\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-15\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-16\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-17\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-18\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-19\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"entry-day-2026-12-20\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-next\"]"
+    },
+    {
+      "screen": "mobile:/firm/time",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-testid=\"week-prev\"]"
+    },
+    {
+      "screen": "mobile:/firm/workflows",
+      "rule": "scrollable-region-focusable",
+      "selector": ".r-WebkitOverflowScrolling-150rngu"
+    },
+    {
+      "screen": "mobile:/interview/F1",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(4) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"] > .r-alignItems-1awozwy.r-justifyContent-1777fci[aria-valuemax=\"1\"]"
+    },
+    {
+      "screen": "mobile:/interview/F1",
+      "rule": "button-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(4) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"]"
+    },
+    {
+      "screen": "mobile:/interview/F5",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(8) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"] > .r-alignItems-1awozwy.r-justifyContent-1777fci[aria-valuemax=\"1\"]"
+    },
+    {
+      "screen": "mobile:/interview/F5",
+      "rule": "button-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(8) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"]"
+    },
+    {
+      "screen": "mobile:/interview/S5",
+      "rule": "aria-progressbar-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(4) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"] > .r-alignItems-1awozwy.r-justifyContent-1777fci[aria-valuemax=\"1\"]"
+    },
+    {
+      "screen": "mobile:/interview/S5",
+      "rule": "button-name",
+      "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(4) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"]"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(3) > .css-view-g5y9jx > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(1)"
+    },
+    {
+      "screen": "mobile:/portal/documents",
+      "rule": "aria-allowed-attr",
+      "selector": ".css-view-g5y9jx:nth-child(5) > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(2)"
+    },
+    {
+      "screen": "mobile:/portal",
+      "rule": "aria-allowed-attr",
+      "selector": "button[data-variant=\"secondary\"]"
+    }
+  ]
 }

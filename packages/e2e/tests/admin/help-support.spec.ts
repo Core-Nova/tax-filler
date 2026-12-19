@@ -128,15 +128,20 @@ async function readInBulgarian(taxpayer: Page): Promise<void> {
   ]);
 }
 
+/** The screens of the earlier steps stay mounted but hidden under the visible one, with the same test ids. */
+function shown(page: Page, id: string) {
+  return page.locator(`[data-testid="${id}"]:visible`);
+}
+
 /** The language is kept in memory only: switch it on the start screen, then go in again by the links. */
 async function readInEnglish(taxpayer: Page): Promise<void> {
-  await taxpayer.getByTestId('article-back').click();
-  await taxpayer.getByTestId('help-back').click();
-  await taxpayer.getByTestId('account-home').click();
-  await taxpayer.getByTestId('lang-switch').click();
-  await taxpayer.getByTestId('open-account').click();
-  await taxpayer.getByTestId('open-help').click();
-  await expect(taxpayer.getByTestId(`help-article-${SLUG}`)).toContainText(TITLE_EN);
+  await shown(taxpayer, 'article-back').click();
+  await shown(taxpayer, 'help-back').click();
+  await shown(taxpayer, 'account-home').click();
+  await shown(taxpayer, 'lang-switch').click();
+  await shown(taxpayer, 'open-account').click();
+  await shown(taxpayer, 'open-help').click();
+  await expect(shown(taxpayer, `help-article-${SLUG}`)).toContainText(TITLE_EN);
   await expect(taxpayer.getByText(TITLE_BG)).toHaveCount(0);
 }
 
@@ -188,7 +193,10 @@ async function answerAndClose(supportPage: Page, requestId: string): Promise<voi
     .getByRole('dialog')
     .getByRole('button', { name: 'Close request', exact: true })
     .click();
-  await expect(supportPage.getByText('Closed', { exact: true })).toBeVisible();
+  // the status filter also has an option called Closed (never visible): look for the visible word
+  await expect(
+    supportPage.getByText('Closed', { exact: true }).filter({ visible: true }).first(),
+  ).toBeVisible();
 }
 
 /** Flag off: no Help entry, the typed addresses go back to the start, and the BFF and panel routes answer 404. */

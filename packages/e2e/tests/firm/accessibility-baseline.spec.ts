@@ -74,9 +74,11 @@ async function expectBaseline(page: Page, screen: string): Promise<void> {
 
 /** Tab once from the top of the page: the skip link has focus, and Enter moves focus into the main content. */
 async function expectSkipLink(page: Page): Promise<void> {
-  await page.locator('body').click({ position: { x: 1, y: 1 } });
-  await page.keyboard.press('Tab');
+  // a click at the corner would focus the link or button that sits there; a fresh load starts the Tab order at the top
+  await page.reload();
   const skip = page.getByTestId('skip-to-main');
+  await expect(skip).toBeAttached(LOADED);
+  await page.keyboard.press('Tab');
   await expect(skip).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main-content')).toBeFocused();

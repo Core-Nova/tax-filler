@@ -12,16 +12,30 @@ test('without --e2e no service gets extra environment', () => {
 });
 
 test('--e2e turns on the flags the specs need', () => {
-  assert.equal(serviceEnv('identity', true).IDENTITY_FLAGS_ENABLED, 'identity.phone_number');
+  assert.match(
+    serviceEnv('identity', true).IDENTITY_FLAGS_ENABLED,
+    /^identity\.phone_number,accountant\.slots/,
+  );
   assert.equal(serviceEnv('identity', true).TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT, '1000');
   assert.equal(
     serviceEnv('work', true, { WORK_FLAGS_ENABLED: 'firm.work' }).WORK_FLAGS_ENABLED,
-    'firm.work,firm.document_requests',
+    'firm.work,firm.practice,firm.crm,firm.authorities,firm.proposals,firm.deadline_generation,firm.penalty_risk,firm.document_requests,firm.templates,firm.conversation,firm.feedback,firm.reports,firm.time_tracking,firm.calendar,firm.booking,firm.inbox_tools,firm.thread_states,firm.mail,firm.live_chat,firm.absence_cover,firm.billing,firm.files,firm.document_sorting,firm.insights,firm.notifications,firm.recurring_work,firm.portal_branding',
   );
   const n = serviceEnv('notification', true);
-  assert.equal(n.NOTIFICATION_FLAGS_ENABLED, 'notifications.sms,admin.email_templates');
+  assert.equal(
+    n.NOTIFICATION_FLAGS_ENABLED,
+    'notifications.sms,admin.email_templates,email.accountant_network',
+  );
   assert.equal(n.NOTIFICATION_SMS_PROVIDER, 'http');
-  assert.equal(serviceEnv('billing', true).BILLING_FLAGS_ENABLED, undefined);
+  assert.match(serviceEnv('practice', true).PRACTICE_FLAGS_ENABLED, /^firm\.practice,/);
+  assert.equal(serviceEnv('practice', true).PRACTICE_ESIGN_CALLBACK_SECRET, 'e2e-esign-secret');
+  assert.equal(
+    serviceEnv('billing', true, { BILLING_PAYMENT_WEBHOOK_SECRET: 'mine' })
+      .BILLING_PAYMENT_WEBHOOK_SECRET,
+    'mine',
+  );
+  assert.match(serviceEnv('document', true).DOCUMENT_FLAGS_ENABLED, /^firm\.files,/);
+  assert.equal(serviceEnv('audit', true).AUDIT_FLAGS_ENABLED, undefined);
 });
 
 test('the shell may override the SMS provider settings', () => {

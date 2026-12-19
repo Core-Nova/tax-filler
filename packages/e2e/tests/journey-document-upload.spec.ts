@@ -137,13 +137,14 @@ test('an uploaded employer certificate: values confirmed, then in the case', asy
   );
 
   // back on the documents screen the tile is done, and the case holds the document as confirmed, scanned (not typed)
-  await expect(page.getByTestId('documents-title')).toBeVisible();
-  await expect(page.getByTestId(`${TILE}-state`)).toHaveText(STATE_DONE);
+  // the check screen was pushed over the documents screen, which stays mounted but hidden: look at the visible one
+  await expect(page.locator('[data-testid="documents-title"]:visible')).toBeVisible();
+  await expect(page.locator(`[data-testid="${TILE}-state"]:visible`)).toHaveText(STATE_DONE);
   const listed = await documentsOf(page, id);
   expect(listed.documents).toHaveLength(1);
   expect(listed.documents[0]).toMatchObject({ confirmed: true });
   expect(listed.documents[0]?.typed).toBeFalsy();
-  await expect(page.getByTestId('documents-continue')).toBeEnabled();
+  await expect(page.locator('[data-testid="documents-continue"]:visible')).toBeEnabled();
 });
 
 test('an unreadable page: the tile says so, the values are typed by hand, the flow continues', async ({
@@ -159,7 +160,14 @@ test('an unreadable page: the tile says so, the values are typed by hand, the fl
     buffer: noisePng(640, 800),
   });
   expect(verdict, 'a page of noise is not read').toBe(STATE_FAILED);
-  await expect(page.getByTestId('documents-continue')).toBeDisabled();
+  // by design Continue stays enabled; the finish screen lists what is still missing
+  await expect(page.getByTestId('documents-continue')).toBeEnabled();
+  await page.getByTestId('documents-continue').click();
+  await expect(page).toHaveURL(/\/finish/);
+  await expect(
+    page.getByTestId('finish-list').locator('[data-testid^="fixit-"]').first(),
+  ).toBeVisible();
+  await page.goBack();
 
   // the way out: the tile offers to add the file again (capture sheet) and "I don't have it" to type the values
   await page.getByTestId(TILE).click();

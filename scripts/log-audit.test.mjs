@@ -94,3 +94,13 @@ test('record ids are not mistaken for an IBAN, and an IBAN next to one is still 
   assert.deepEqual(genericKinds(ids), []);
   assert.deepEqual(genericKinds(`${ids} iban=${IBAN}`), ['iban']);
 });
+
+test('the random request id of a log line is not taken for an IBAN', () => {
+  const line = '{"level":30,"reqId":"ev38krrrQ3vr1eZ754-mqA","msg":"incoming request"}';
+  assert.deepEqual(genericKinds(line), []);
+  // an IBAN anywhere else in the line is still found
+  assert.deepEqual(
+    genericKinds('{"reqId":"ev38krrrQ3vr1eZ754-mqA","msg":"GB82WEST12345698765432"}'),
+    ['iban'],
+  );
+});

@@ -277,10 +277,10 @@ test.describe('firm month end to end', () => {
     for (const key of MORE_SCREENS) {
       await test.step(key, async () => {
         await page.getByTestId(`more-${key}`).click();
-        await expect(page).toHaveURL(new RegExp(`/firm/${key}$`), { timeout: 30_000 });
+        await expect(page).toHaveURL(new RegExp(`/firm/${key}(/[a-z-]+)?$`), { timeout: 30_000 });
         // test-quality: allow-sleep a bounce on focus would show late; the absence of a redirect needs a real-time pause
         await page.waitForTimeout(1_000); // a bounce happens on focus; the event stream keeps the network busy
-        await expect(page).toHaveURL(new RegExp(`/firm/${key}$`));
+        await expect(page).toHaveURL(new RegExp(`/firm/${key}(/[a-z-]+)?$`));
         await noSideScroll(page);
         await page.goto(`${APP_URL}/firm/more`);
       });

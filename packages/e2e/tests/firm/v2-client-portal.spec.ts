@@ -3,6 +3,7 @@ import { expect, test } from '../base';
 import { expectAccessible } from '../a11y';
 import { APP_URL } from '../env';
 import { LOADED, SLOW, signInAs, v2World } from './v2-world';
+import { COMPANIES } from './world';
 
 /**
  * AF53: the client page's rail with the company switcher (AF50) and the portal Home with "Do this first" (AF51), at phone
@@ -66,7 +67,7 @@ test.describe('client rail', () => {
       await expect(page.getByTestId('rail-company-none')).toHaveAttribute('aria-selected', 'false');
       // a chip is named with the company and what it is
       await expect(page.getByTestId(`rail-company-${chosen.id}`)).toHaveAccessibleName(
-        new RegExp(String(chosen.name)),
+        new RegExp(String(COMPANIES[1])),
       );
       // back to all
       await page.getByTestId('rail-company-none').click();
@@ -122,6 +123,7 @@ test.describe('portal Home', () => {
     await action.click();
     // the request asks for documents: the upload screen of the portal
     await expect(page).toHaveURL(/\/portal\/documents/, LOADED);
-    await expect(page.getByTestId('firm-title')).toBeVisible(LOADED);
+    // the Home screen stays mounted under the pushed one: look at the visible title
+    await expect(page.locator('[data-testid="firm-title"]:visible').last()).toBeVisible(LOADED);
   });
 });

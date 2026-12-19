@@ -219,6 +219,8 @@ test.describe('keyboard shortcuts', () => {
     await signedInPartner(page, testInfo.project.name);
     await page.goto(`${APP_URL}/firm/clients`);
     await expect(page.getByTestId('firm-title')).toBeVisible(LOADED);
+    // the flag decides the layout after the first render: keys pressed before the frame is there go to the taxpayer's handlers
+    await expect(page.getByTestId('workspace-sidebar')).toBeVisible(LOADED);
     await page.keyboard.press('?');
     const dialog = page.getByTestId('shortcuts-dialog');
     await expect(dialog).toBeVisible();
@@ -237,6 +239,8 @@ test.describe('keyboard shortcuts', () => {
       await signedInPartner(page, testInfo.project.name);
       await page.goto(`${APP_URL}/firm/clients`);
       await expect(page.getByTestId('firm-title')).toBeVisible(LOADED);
+      // the flag decides the layout after the first render: keys pressed before the frame is there go to the taxpayer's handlers
+      await expect(page.getByTestId('workspace-sidebar')).toBeVisible(LOADED);
 
       await page.keyboard.press('g');
       await page.keyboard.press('i');
@@ -270,6 +274,8 @@ test.describe('keyboard shortcuts', () => {
     await signedInPartner(page, testInfo.project.name);
     await page.goto(`${APP_URL}/firm/clients`);
     await expect(page.getByTestId('firm-title')).toBeVisible(LOADED);
+    // the flag decides the layout after the first render: keys pressed before the frame is there go to the taxpayer's handlers
+    await expect(page.getByTestId('workspace-sidebar')).toBeVisible(LOADED);
     await page.keyboard.press('n');
     await expect(page.getByTestId('search-overlay')).toBeVisible();
     await expect(page.getByTestId('palette-group-commands')).toBeVisible();

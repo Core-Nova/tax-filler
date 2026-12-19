@@ -87,6 +87,11 @@ const CARD_RE =
 // checksums by chance; they are blanked before the generic patterns run (markers still see the whole line).
 const UUID_RE = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
 
+// The random request ids of the BFF's logger ("reqId":"ev38krrrQ3vr1eZ754-mqA") are not personal data either, and by chance
+// one of them looks like an IBAN (about one in 97 of them passes the checksum); the value of an id field is blanked.
+const REQUEST_ID_RE =
+  /("(?:reqId|requestId|req_id|traceId|spanId)"\s*:\s*")[A-Za-z0-9_-]{8,64}(")/g;
+
 /** The forms in which a value can appear in a log line: as is, percent-decoded, JSON-unescaped. */
 export function lineVariants(line) {
   const variants = [line];
@@ -114,7 +119,7 @@ export function lineVariants(line) {
 export function genericKinds(line, options = {}) {
   const kinds = new Set();
   for (const variant of lineVariants(line)) {
-    const text = variant.replace(UUID_RE, ' ');
+    const text = variant.replace(UUID_RE, ' ').replace(REQUEST_ID_RE, '$1$2');
     for (const m of text.matchAll(EGN_RE)) if (isEgnLike(m[0])) kinds.add('egn');
     for (const m of text.matchAll(IBAN_RE)) if (isIbanLike(m[0])) kinds.add('iban');
     for (const m of text.matchAll(EMAIL_RE)) {

@@ -49,7 +49,7 @@ for (const { width, height } of SIZES) {
     await expectNoSideScroll(page, `documents at ${width}`);
 
     await page.goto('/review');
-    await expect(page.getByRole('heading', { name: 'Преглед' })).toBeVisible();
+    await expect(page.getByTestId('review-title')).toBeVisible();
     await expectNoSideScroll(page, `review at ${width}`);
 
     await page.goto('/account');

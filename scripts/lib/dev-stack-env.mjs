@@ -11,10 +11,64 @@ export function mergeFlags(current, add) {
 }
 
 // --e2e: the flags and settings the Playwright specs need (packages/e2e/README.md), per service name of dev-stack.
+// The firm worlds (tests/firm/world.ts) need the firm features on in every firm service, else their routes answer 404.
+const FIRM = [
+  'firm.practice',
+  'firm.crm',
+  'firm.authorities',
+  'firm.proposals',
+  'firm.work',
+  'firm.deadline_generation',
+  'firm.penalty_risk',
+  'firm.document_requests',
+  'firm.templates',
+  'firm.conversation',
+  'firm.feedback',
+  'firm.reports',
+  'firm.time_tracking',
+  'firm.calendar',
+  'firm.booking',
+  'firm.inbox_tools',
+  'firm.thread_states',
+  'firm.mail',
+  'firm.live_chat',
+  'firm.absence_cover',
+  'firm.billing',
+  'firm.files',
+  'firm.document_sorting',
+  'firm.insights',
+  'firm.notifications',
+  'firm.recurring_work',
+  'firm.portal_branding',
+];
+const ACCOUNTANT = [
+  'accountant.slots',
+  'accountant.taxpayer_access',
+  'identity.custodian_exchange',
+  'identity.own_workspace_claim',
+  'accountant.workspace_clients',
+];
 const E2E_FLAGS = {
-  identity: ['IDENTITY_FLAGS_ENABLED', ['identity.phone_number']],
-  notification: ['NOTIFICATION_FLAGS_ENABLED', ['notifications.sms', 'admin.email_templates']],
-  work: ['WORK_FLAGS_ENABLED', ['firm.work', 'firm.document_requests']],
+  identity: ['IDENTITY_FLAGS_ENABLED', ['identity.phone_number', ...ACCOUNTANT]],
+  notification: [
+    'NOTIFICATION_FLAGS_ENABLED',
+    ['notifications.sms', 'admin.email_templates', 'email.accountant_network'],
+  ],
+  practice: ['PRACTICE_FLAGS_ENABLED', FIRM],
+  work: ['WORK_FLAGS_ENABLED', FIRM],
+  conversation: ['CONVERSATION_FLAGS_ENABLED', FIRM],
+  billing: ['BILLING_FLAGS_ENABLED', [...FIRM, ...ACCOUNTANT, 'billing.saved_methods']],
+  compliance: ['COMPLIANCE_FLAGS_ENABLED', ['firm.compliance']],
+  insights: ['INSIGHTS_FLAGS_ENABLED', ['firm.insights']],
+  // document-service (Python): dev-stack asks for the name 'document' for both the API and the worker
+  document: ['DOCUMENT_FLAGS_ENABLED', ['firm.files', 'accountant.taxpayer_access']],
+  filing: ['FILING_FLAGS_ENABLED', ['accountant.taxpayer_access']],
+};
+// the development secrets tests/firm/world.ts signs its callbacks and webhooks with
+const E2E_SECRETS = {
+  practice: { PRACTICE_ESIGN_CALLBACK_SECRET: 'e2e-esign-secret' },
+  conversation: { CONVERSATION_INBOUND_SECRET: 'e2e-inbound-secret' },
+  billing: { BILLING_PAYMENT_WEBHOOK_SECRET: 'e2e-pay-secret' },
 };
 
 /** Extra environment of one Kotlin service. `base` is the environment the child inherits. */
@@ -22,6 +76,7 @@ export function serviceEnv(name, e2e, base = {}) {
   if (!e2e) return {};
   const env = {};
   if (name === 'identity') env.TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT = '1000';
+  for (const [key, value] of Object.entries(E2E_SECRETS[name] ?? {})) env[key] = base[key] ?? value;
   const entry = E2E_FLAGS[name];
   if (entry) env[entry[0]] = mergeFlags(base[entry[0]], entry[1]);
   if (name === 'notification') {

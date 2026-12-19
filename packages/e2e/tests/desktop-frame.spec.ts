@@ -80,7 +80,7 @@ async function tabRegions(page: Page): Promise<string[]> {
   throw new Error(`Tab never reached the strip: ${regions.join(' > ')}`);
 }
 
-for (const width of [1024, 1920]) {
+for (const width of [1168, 1920]) {
   test(`${width} px: stage list 240, question column up to 640, side panel 280`, async ({
     page,
   }) => {

@@ -51,7 +51,7 @@ test('signed in: home, both kinds of question, documents, review and account', a
   await expectAccessible(page, 'documents');
 
   await page.goto('/review');
-  await expect(page.getByRole('heading', { name: 'Преглед' })).toBeVisible();
+  await expect(page.getByTestId('review-title')).toBeVisible();
   await expectAccessible(page, 'review');
 
   await page.goto('/account');

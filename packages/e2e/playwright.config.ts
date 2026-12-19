@@ -34,8 +34,9 @@ export default defineConfig({
       name: 'mobile',
       use: { viewport: { width: 375, height: 812 } },
       // Z06: the admin panel is a desktop tool; its journeys (tag @admin, tests/admin) run in the desktop project only
-      testIgnore: '**/admin/**',
-      grepInvert: /@admin/,
+      // a project's own testIgnore and grepInvert replace the top-level ones, so the shared exclusions are repeated here
+      testIgnore: ['**/rollout/**', '**/chaos/**', '**/admin/**'],
+      grepInvert: VISUAL ? /@admin/ : /@admin|@visual/,
     },
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
   ],

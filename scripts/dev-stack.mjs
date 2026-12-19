@@ -133,6 +133,14 @@ function stopAll() {
   }
 }
 
+/** Extra environment of the BFF and of the scanner (API and worker). */
+function otherEnv(name) {
+  if (name === 'bff') return bffEnv(process.env);
+  if (name.startsWith('document'))
+    return serviceEnv('document', args.includes('--e2e'), process.env);
+  return {};
+}
+
 const kotlinNames = Object.keys(KOTLIN).filter(wanted);
 buildKotlin(kotlinNames);
 for (const n of kotlinNames) {
@@ -140,7 +148,7 @@ for (const n of kotlinNames) {
   start(n, 'java', [...javaOptions(), '-jar', jarOf(KOTLIN[n][0])], root, env);
 }
 for (const [n, o] of Object.entries(OTHER).filter(([n]) => wanted(n)))
-  start(n, o.cmd, o.args, o.cwd, n === 'bff' ? bffEnv(process.env) : {});
+  start(n, o.cmd, o.args, o.cwd, otherEnv(n));
 
 const portList = [
   ...kotlinNames.map((n) => [n, KOTLIN[n][1]]),
