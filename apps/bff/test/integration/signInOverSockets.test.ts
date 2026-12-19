@@ -308,7 +308,7 @@ describe('upstream trouble over real sockets', () => {
     const { csrfToken } = await me();
     const dropped = await browser.call('POST', '/api/v1/cases', { 'x-csrf-token': csrfToken }, {});
     expect(dropped.status).toBe(502);
-    expect(((await dropped.json()) as { code: string }).code).toBe('upstream_unavailable');
+    expect(((await dropped.json()) as { code: string }).code).toBe('upstream_error');
   });
 
   it('the session survives a failed upstream call', async () => {

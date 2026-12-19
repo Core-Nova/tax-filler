@@ -41,8 +41,9 @@ info:
     **Errors.** Problem details (`application/problem+json`, RFC 9457) with a stable `code` and a
     `requestId`. Client errors (4xx) from a service keep their status and `code`; a 401 from a service
     becomes 502 `upstream_error` (the user's session is fine, the BFF's token use is not); every other
-    failure becomes 502 `upstream_error` (taxpayer routes) or `upstream_unavailable` (admin routes), so
-    nothing internal reaches the browser. The `title` of a relayed error is generic: clients map `code` to text.
+    failure becomes 502 `upstream_error` (taxpayer routes) or `upstream_unavailable` (admin and firm routes), so
+    nothing internal reaches the browser; a service that does not answer within its deadline is 504 `upstream_timeout`
+    on every route (Q09: apps/bff/test/chaos.test.ts holds each route to this). The `title` of a relayed error is generic: clients map `code` to text.
 
     **Client version (PV16).** The app sends `X-Client-Version` (semantic version, e.g. `0.1.0`) and
     `X-Client-Platform` (`ios`, `android` or `web`). Below the minimum of that platform (feature flags

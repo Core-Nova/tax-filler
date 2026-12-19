@@ -106,6 +106,9 @@ const core = {
     'error.generic': 'Нещо се обърка. Опитай отново.',
     'home.start': 'Започни',
     'home.continue': 'Продължи',
+    'home.loadFailed':
+      'Не успяхме да заредим как върви декларацията ти. Можеш да продължиш или да опиташ отново.',
+    'home.retry': 'Опитай отново',
     'interview.home': 'Начало',
     'interview.help': 'Защо питаме?',
     'interview.helpHide': 'Скрий обяснението',
@@ -190,6 +193,8 @@ const core = {
       'Отговорът ти не се запази, защото данните са променени отвън. Показваме най-новото.',
     'error.case_not_found': 'Не намерихме декларацията.',
     'error.upstream_error': 'Услугата временно не отговаря. Опитай отново.',
+    'error.upstream_unavailable': 'Услугата временно не отговаря. Опитай отново.',
+    'error.upstream_timeout': 'Отговорът се забави. Опитай отново след малко.',
     'home.documents': 'Документи',
     'documents.title': 'Документи',
     'documents.intro':
@@ -370,6 +375,8 @@ const core = {
     'error.generic': 'Something went wrong. Try again.',
     'home.start': 'Start',
     'home.continue': 'Continue',
+    'home.loadFailed': 'We could not load how your return is going. You can continue or try again.',
+    'home.retry': 'Try again',
     'interview.home': 'Home',
     'interview.help': 'Why do we ask?',
     'interview.helpHide': 'Hide the explanation',
@@ -454,6 +461,8 @@ const core = {
       'Your answer was not saved because the data changed elsewhere. Showing the latest.',
     'error.case_not_found': 'We could not find the return.',
     'error.upstream_error': 'The service is not responding right now. Try again.',
+    'error.upstream_unavailable': 'The service is not responding right now. Try again.',
+    'error.upstream_timeout': 'The answer took too long. Try again in a moment.',
     'home.documents': 'Documents',
     'documents.title': 'Documents',
     'documents.intro':

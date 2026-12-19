@@ -1,4 +1,5 @@
 import type { Failure, Outcome } from '../models/finish.js';
+import { TIMED_OUT, isTimedOutAnswer, isTimeout } from '../upstreamErrors.js';
 import type { UpstreamResponse } from '../upstream.js';
 
 interface ProblemBody {
@@ -24,6 +25,7 @@ function fieldErrors(raw: unknown): { field: string; code: string }[] | undefine
  * the BFF's problem, not the user's (502); everything else is a generic 502.
  */
 export function failureOf(res: UpstreamResponse): Failure {
+  if (isTimedOutAnswer(res)) return { ok: false, status: 504, code: 'upstream_timeout' };
   const body = (res.body ?? {}) as ProblemBody;
   const code = isText(body.code) ? body.code : undefined;
   if (res.status === 503 && code === 'engine_unavailable') {
@@ -45,12 +47,12 @@ export function failureOf(res: UpstreamResponse): Failure {
 
 export const isSuccess = (res: UpstreamResponse) => res.status >= 200 && res.status < 300;
 
-/** A call to an internal service; one that throws (timeout, connection refused) is a 502. */
+/** A call to an internal service; one that throws is a 504 `upstream_timeout` when it ran out of time, else a 502. */
 export async function attempt(call: () => Promise<UpstreamResponse>): Promise<UpstreamResponse> {
   try {
     return await call();
-  } catch {
-    return { status: 502, body: undefined };
+  } catch (e) {
+    return isTimeout(e) ? { ...TIMED_OUT } : { status: 502, body: undefined };
   }
 }
 

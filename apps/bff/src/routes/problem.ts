@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { isTimeout } from '../upstreamErrors.js';
+import { isTimedOutAnswer, isTimeout } from '../upstreamErrors.js';
 import type { UpstreamResponse } from '../upstream.js';
 
 /** RFC 9457 problem details with a stable `code`; the browser maps codes to text. */
@@ -28,6 +28,8 @@ export function problem(
  */
 export function relay(req: FastifyRequest, reply: FastifyReply, res: UpstreamResponse) {
   if (res.status >= 200 && res.status < 300) return reply.code(res.status).send(res.body);
+  if (isTimedOutAnswer(res))
+    return problem(req, reply, 504, 'upstream_timeout', 'Please try again');
   if (res.status >= 400 && res.status < 500) {
     const code = (res.body as { code?: string } | undefined)?.code ?? 'request_failed';
     const status = res.status === 401 ? 502 : res.status;
@@ -36,15 +38,19 @@ export function relay(req: FastifyRequest, reply: FastifyReply, res: UpstreamRes
   return problem(req, reply, 502, 'upstream_error', 'Please try again');
 }
 
+/** bff.yaml "Errors": `upstream_error` on the taxpayer routes (`/api/v1`), `upstream_unavailable` on admin and firm routes. */
+const defaultFailureCode = (req: FastifyRequest) =>
+  req.url.startsWith('/api/v1/') ? 'upstream_error' : 'upstream_unavailable';
+
 /**
  * The answer for a call that got no answer: 504 `upstream_timeout` when the service ran out of time, otherwise 502 with
- * `code` (`upstream_unavailable` for admin and firm routes, `upstream_error` for taxpayer routes).
+ * `code` (by default `upstream_error` for taxpayer routes, `upstream_unavailable` for admin and firm routes).
  */
 export function upstreamFailure(
   req: FastifyRequest,
   reply: FastifyReply,
   err: unknown,
-  code = 'upstream_unavailable',
+  code = defaultFailureCode(req),
 ) {
   if (isTimeout(err)) return problem(req, reply, 504, 'upstream_timeout', 'Please try again');
   return problem(req, reply, 502, code, 'Please try again');

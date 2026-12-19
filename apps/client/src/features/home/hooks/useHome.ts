@@ -8,7 +8,10 @@ import type { HomeData } from '../model/home';
 import { useHomeScreen } from './useHomeScreen';
 
 export type HomeLoad =
-  { status: 'loading' } | { status: 'error' } | { status: 'ready'; home: HomeData };
+  | { status: 'loading' }
+  /** `retry` asks again; the screen says so and keeps Continue and Documents (Q09). */
+  | { status: 'error'; retry: () => void }
+  | { status: 'ready'; home: HomeData };
 
 /**
  * The home view when the person is signed in; asked again whenever the screen comes back into focus. A failed
@@ -27,7 +30,9 @@ function useRestHome(enabled: boolean): HomeLoad {
   const query = useQuery({ ...homeQuery(api), enabled });
   useRefetchOnScreenFocus(query.refetch, enabled);
   if (query.data) return { status: 'ready', home: query.data };
-  return query.isError ? { status: 'error' } : { status: 'loading' };
+  return query.isError
+    ? { status: 'error', retry: () => void query.refetch() }
+    : { status: 'loading' };
 }
 
 function useGraphqlHome(enabled: boolean): HomeLoad {
@@ -36,5 +41,5 @@ function useGraphqlHome(enabled: boolean): HomeLoad {
   const home = homeFromGraphql(read.data);
   if (home) return { status: 'ready', home };
   const answered = read.data !== undefined || read.error !== undefined;
-  return answered ? { status: 'error' } : { status: 'loading' };
+  return answered ? { status: 'error', retry: read.refresh } : { status: 'loading' };
 }

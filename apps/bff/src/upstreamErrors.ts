@@ -29,3 +29,16 @@ export function isTimeout(e: unknown): boolean {
 export function isDownstreamFailure(e: unknown): boolean {
   return isTimeout(e) || e instanceof DownstreamNetworkError;
 }
+
+/**
+ * The answer a call that ran out of time stands for, so the callers that turn a thrown failure into a response
+ * (`attempt`, `up`) keep one shape and the problem helpers can say 504 `upstream_timeout`.
+ */
+export const TIMED_OUT = { status: 504, body: { code: 'upstream_timeout' } } as const;
+
+/** True for the answer above (and for a service that says so itself). */
+export function isTimedOutAnswer(res: { status: number; body?: unknown }): boolean {
+  return (
+    res.status === 504 && (res.body as { code?: unknown } | undefined)?.code === 'upstream_timeout'
+  );
+}

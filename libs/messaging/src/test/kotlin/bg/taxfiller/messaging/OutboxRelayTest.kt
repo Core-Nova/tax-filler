@@ -55,6 +55,21 @@ private class MemoryOutbox : OutboxStore {
     }
 }
 
+/** A clock the test moves: the relay's backoff is measured on it, so no test waits. */
+private class MovingClock(
+    private var at: Instant,
+) : Clock() {
+    override fun getZone() = ZoneOffset.UTC
+
+    override fun withZone(zone: java.time.ZoneId) = this
+
+    override fun instant() = at
+
+    fun advance(by: Duration) {
+        at = at.plus(by)
+    }
+}
+
 private object Direct : TransactionRunner {
     override fun <T> inTransaction(block: () -> T): T = block()
 }
@@ -151,5 +166,59 @@ class OutboxRelayTest {
         } finally {
             DeliveryFailures.install(null)
         }
+    }
+
+    // Q09 (chaos checks): the bus is away for a while, rows pile up, and nothing is lost or repeated when it returns.
+    @Test
+    fun `a backlog built while the bus is away drains in creation order, once each, after it returns`() {
+        val store = MemoryOutbox()
+        val ids = (1..5).map { UUID.randomUUID() }
+        ids.forEachIndexed { i, id -> store.add(id, "work.job.$i", "{}", now.plusSeconds(i.toLong())) }
+        val moving = MovingClock(now.plusSeconds(10))
+        val pub = Recording().apply { failing = true }
+        val relay =
+            OutboxRelay(store, pub, Direct, moving, OutboxSettings(batchSize = 2, baseBackoff = Duration.ofSeconds(5)), failures = {
+                    _,
+                    _,
+                ->
+            })
+
+        // the bus is away for several passes: nothing is published, nothing is dropped, the first row backs off
+        repeat(3) {
+            relay.runOnce() shouldBe 0
+            moving.advance(Duration.ofMinutes(20))
+        }
+        pub.sent shouldBe emptyList()
+        store.rows.size shouldBe 5
+        store.rows.none { it.publishedAt != null } shouldBe true
+        (store.rows[0].message.attempts >= 3) shouldBe true
+
+        // the bus returns: batches of two, oldest first, every row once
+        pub.failing = false
+        val passes = generateSequence { relay.runOnce().takeIf { it > 0 } }.toList()
+        passes shouldContainExactly listOf(2, 2, 1)
+        pub.sent.map { it.second } shouldContainExactly ids.map { it.toString() }
+        pub.sent.map { it.first } shouldContainExactly (0..4).map { "work.job.$it" }
+        relay.runOnce() shouldBe 0
+    }
+
+    @Test
+    fun `a row inside its backoff is passed over, so order holds only once every backoff has run out`() {
+        val store = MemoryOutbox()
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        store.add(first, "work.job.first", "{}", now)
+        store.add(second, "work.job.second", "{}", now.plusSeconds(1))
+        val moving = MovingClock(now.plusSeconds(2))
+        val pub = Recording().apply { failing = true }
+        val relay = OutboxRelay(store, pub, Direct, moving, OutboxSettings(baseBackoff = Duration.ofSeconds(5)), failures = { _, _ -> })
+        relay.runOnce() shouldBe 0
+        pub.failing = false
+        // the bus is back before the first row's backoff ends: the second row goes first (consumers deduplicate by id)
+        relay.runOnce() shouldBe 1
+        pub.sent.map { it.second } shouldContainExactly listOf(second.toString())
+        moving.advance(Duration.ofSeconds(6))
+        relay.runOnce() shouldBe 1
+        pub.sent.map { it.second } shouldContainExactly listOf(second.toString(), first.toString())
     }
 }

@@ -18,6 +18,7 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
     <HomeBody
       me={me}
       home={home}
+      {...(load.status === 'error' ? { onRetry: load.retry } : {})}
       returns={{
         cases: returns.cases,
         choices: returns.choices,

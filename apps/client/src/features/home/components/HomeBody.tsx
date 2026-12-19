@@ -35,6 +35,20 @@ function MainButton({ home, onPress }: { home: HomeData | null; onPress: () => v
   );
 }
 
+/** The notice when the stages could not be read: says so, offers to try again; the rest of the screen stays. */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <View testID="home-load-failed" accessibilityRole="alert" style={{ gap: space.sm }}>
+      <Text variant="caption" color={colors.error}>
+        {t('home.loadFailed')}
+      </Text>
+      <SecondaryButton testID="home-retry" label={t('home.retry')} onPress={onRetry} />
+    </View>
+  );
+}
+
 /** What the signed-in home shows; separate from the route so a test can render it with data. */
 export function HomeBody({
   me,
@@ -44,6 +58,7 @@ export function HomeBody({
   onAccount,
   onSignOut,
   onToggleLang,
+  onRetry,
   onDelegations,
   onClients,
   onApproval,
@@ -56,6 +71,8 @@ export function HomeBody({
   onAccount: () => void;
   onSignOut: () => void;
   onToggleLang: () => void;
+  /** Set when the stages could not be read (a service is down or slow): the screen says so and offers to try again. */
+  onRetry?: () => void;
   /** The accountant network (flag `accountant.network`): give access, my clients, a return to approve. */
   onDelegations?: () => void;
   onClients?: () => void;
@@ -110,6 +127,7 @@ export function HomeBody({
       <Text variant="question" accessibilityRole="header" testID="home-title">
         {t('home.title')}
       </Text>
+      {onRetry ? <LoadFailed onRetry={onRetry} /> : null}
       {home ? <HomeStages stages={home.stages} /> : null}
       {returns ? (
         <HomeReturns

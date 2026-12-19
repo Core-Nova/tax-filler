@@ -4,6 +4,7 @@ import type { Deps } from './appDeps.js';
 import type { Config } from './config.js';
 import type { OidcClient } from './oidc.js';
 import { problem } from './routes/problem.js';
+import { TIMED_OUT, isTimedOutAnswer, isTimeout } from './upstreamErrors.js';
 import type { SessionStore } from './session.js';
 import type { ErrorReporter } from './services/errorReporting.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
@@ -74,6 +75,8 @@ export async function withPackLanguages(
  */
 export function relay(req: FastifyRequest, reply: FastifyReply, res: UpstreamResponse) {
   if (res.status >= 200 && res.status < 300) return reply.code(res.status).send(res.body);
+  if (isTimedOutAnswer(res))
+    return problem(req, reply, 504, 'upstream_timeout', 'Please try again');
   if (res.status >= 400 && res.status < 500) {
     const code = (res.body as { code?: string } | undefined)?.code ?? 'request_failed';
     const status = res.status === 401 ? 502 : res.status;
@@ -82,12 +85,12 @@ export function relay(req: FastifyRequest, reply: FastifyReply, res: UpstreamRes
   return problem(req, reply, 502, 'upstream_error', 'Please try again');
 }
 
-/** An unreachable service is the same as a 502 answer, so callers deal with one shape. */
+/** An unreachable service is the same as a 502 answer (a timeout as a 504), so callers deal with one shape. */
 export async function up(call: Promise<UpstreamResponse>): Promise<UpstreamResponse> {
   try {
     return await call;
-  } catch {
-    return { status: 502, body: undefined };
+  } catch (e) {
+    return isTimeout(e) ? { ...TIMED_OUT } : { status: 502, body: undefined };
   }
 }
 
