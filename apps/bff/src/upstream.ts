@@ -94,16 +94,28 @@ export interface DocumentClient {
   pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse>;
 }
 
+/** Where a request goes and how long it may take. */
+interface SendTarget {
+  baseUrl: string;
+  timeoutMs: number;
+}
+
+/** The optional parts of a request. */
+interface SendOptions {
+  body?: unknown;
+  extraHeaders?: Record<string, string>;
+  accept?: string;
+}
+
 async function send(
-  baseUrl: string,
-  timeoutMs: number,
+  target: SendTarget,
   token: string,
   method: string,
   path: string,
-  body?: unknown,
-  extraHeaders: Record<string, string> = {},
-  accept = 'application/json',
+  options: SendOptions = {},
 ): Promise<Response> {
+  const { baseUrl, timeoutMs } = target;
+  const { body, extraHeaders = {}, accept = 'application/json' } = options;
   const headers: Record<string, string> = {
     authorization: `Bearer ${token}`,
     accept,
@@ -155,14 +167,11 @@ export class HttpDocumentClient implements DocumentClient {
   }
   async pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse> {
     const res = await send(
-      this.baseUrl,
-      this.timeoutMs,
+      { baseUrl: this.baseUrl, timeoutMs: this.timeoutMs },
       token,
       'GET',
       `/v1/documents/${encodeURIComponent(documentId)}/pages/${page}.png`,
-      undefined,
-      {},
-      'image/png',
+      { accept: 'image/png' },
     );
     if (res.status !== 200) return readJson(res);
     return {
@@ -173,7 +182,11 @@ export class HttpDocumentClient implements DocumentClient {
   }
 
   private async json(token: string, method: string, path: string, body?: unknown) {
-    return readJson(await send(this.baseUrl, this.timeoutMs, token, method, path, body));
+    return readJson(
+      await send({ baseUrl: this.baseUrl, timeoutMs: this.timeoutMs }, token, method, path, {
+        body,
+      }),
+    );
   }
 }
 
@@ -284,7 +297,10 @@ export class HttpFilingClient implements FilingClient {
     extraHeaders: Record<string, string> = {},
   ): Promise<UpstreamResponse> {
     return readJson(
-      await send(this.baseUrl, this.timeoutMs, token, method, path, body, extraHeaders),
+      await send({ baseUrl: this.baseUrl, timeoutMs: this.timeoutMs }, token, method, path, {
+        body,
+        extraHeaders,
+      }),
     );
   }
 }
