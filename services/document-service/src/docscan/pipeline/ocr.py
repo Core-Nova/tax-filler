@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Self
 
 import cv2
 import numpy as np
@@ -25,7 +26,17 @@ _TSV = ("-c", "tessedit_create_tsv=1")
 
 
 class OcrError(RuntimeError):
-    pass
+    @classmethod
+    def tesseract_missing(cls, command: object) -> Self:
+        return cls(f"tesseract not found ({command}); set TESSERACT_CMD")
+
+    @classmethod
+    def tesseract_failed(cls, stderr: bytes) -> Self:
+        return cls(f"tesseract failed: {stderr.decode('utf-8', 'replace')[:300]}")
+
+    @classmethod
+    def not_encodable(cls) -> Self:
+        return cls("could not encode image")
 
 
 def tesseract_cmd() -> str:
@@ -57,16 +68,16 @@ def _run(args: list[str], png: bytes) -> str:
             check=False,
         )
     except FileNotFoundError as exc:
-        raise OcrError(f"tesseract not found ({tesseract_cmd()}); set TESSERACT_CMD") from exc
+        raise OcrError.tesseract_missing(tesseract_cmd()) from exc
     if proc.returncode != 0:
-        raise OcrError(f"tesseract failed: {proc.stderr.decode('utf-8', 'replace')[:300]}")
+        raise OcrError.tesseract_failed(proc.stderr)
     return proc.stdout.decode("utf-8", "replace")
 
 
 def _png(img: np.ndarray) -> bytes:
     ok, buf = cv2.imencode(".png", img)
     if not ok:
-        raise OcrError("could not encode image")
+        raise OcrError.not_encodable()
     return buf.tobytes()
 
 

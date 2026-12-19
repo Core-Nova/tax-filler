@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import yaml
 
@@ -33,6 +33,46 @@ _FLAGS = re.MULTILINE
 
 class RulesError(ValueError):
     """The rule file is not valid."""
+
+    @classmethod
+    def empty_phrase(cls) -> Self:
+        return cls("an empty phrase")
+
+    @classmethod
+    def keyword_without_any(cls, item: object) -> Self:
+        return cls(f"a keyword needs 'any': {item!r}")
+
+    @classmethod
+    def keyword_weight(cls) -> Self:
+        return cls("a keyword weight is positive")
+
+    @classmethod
+    def unknown_field_type(cls, ftype: object) -> Self:
+        return cls(f"unknown field type {ftype!r}")
+
+    @classmethod
+    def field_not_needed(cls, name: object) -> Self:
+        return cls(f"field {name!r} is not one filing needs")
+
+    @classmethod
+    def field_pattern(cls, name: object, exc: Exception) -> Self:
+        return cls(f"field {name}: {exc}")
+
+    @classmethod
+    def no_doc_types(cls) -> Self:
+        return cls("a rule file has a doc_types mapping")
+
+    @classmethod
+    def unknown_kinds(cls, doc_type: object, unknown: set[str]) -> Self:
+        return cls(f"{doc_type}: unknown kinds {sorted(unknown)}")
+
+    @classmethod
+    def target_not_positive(cls, doc_type: object) -> Self:
+        return cls(f"{doc_type}: target is positive")
+
+    @classmethod
+    def no_rules_for_country(cls, country: str) -> Self:
+        return cls(f"no sorting rules for country {country!r}")
 
 
 @dataclass(frozen=True)
@@ -95,7 +135,7 @@ def phrase_pattern(phrases: list[str], fold: Callable[[str], str], exact: bool) 
     for phrase in phrases:
         words = fold(phrase.lower()).split()
         if not words:
-            raise RulesError("an empty phrase")
+            raise RulesError.empty_phrase()
         alternatives.append(r"\s+".join(re.escape(w) for w in words))
     tail = r"(?!\w)" if exact else ""
     return re.compile(r"(?<!\w)(?:" + "|".join(alternatives) + ")" + tail)
@@ -106,10 +146,10 @@ def _keywords(raw: Any, fold: Callable[[str], str]) -> tuple[Keyword, ...]:
     for item in raw or []:
         phrases = item.get("any")
         if not isinstance(phrases, list) or not phrases:
-            raise RulesError(f"a keyword needs 'any': {item!r}")
+            raise RulesError.keyword_without_any(item)
         weight = float(item["weight"])
         if weight <= 0:
-            raise RulesError("a keyword weight is positive")
+            raise RulesError.keyword_weight()
         pattern = phrase_pattern(phrases, fold, bool(item.get("exact")))
         out.append(Keyword(pattern, weight, item.get("zone", "any") == "top"))
     return tuple(out)
@@ -126,16 +166,16 @@ def _expand(pattern: str, macros: Mapping[str, str]) -> str:
 def _field(raw: dict[str, Any], macros: Mapping[str, str], fold: Callable[[str], str]) -> FieldRule:
     ftype = raw.get("type")
     if ftype not in FIELD_TYPES:
-        raise RulesError(f"unknown field type {ftype!r}")
+        raise RulesError.unknown_field_type(ftype)
     names = tuple(raw.get("names") or ())
     produced = names if ftype == "date_range" else (raw["name"],)
     for name in produced:
         if name not in ALLOWED_FIELDS:
-            raise RulesError(f"field {name!r} is not one filing needs")
+            raise RulesError.field_not_needed(name)
     try:
         patterns = tuple(re.compile(fold(_expand(p, macros)), _FLAGS) for p in raw["patterns"])
     except re.error as exc:
-        raise RulesError(f"field {raw['name']}: {exc}") from exc
+        raise RulesError.field_pattern(raw["name"], exc) from exc
     return FieldRule(raw["name"], ftype, patterns, float(raw.get("evidence", 0)), names)
 
 
@@ -162,15 +202,15 @@ def parse_rules(text: str, fold: Callable[[str], str], kinds: frozenset[str]) ->
     """The rule set of a YAML document; ``kinds`` are the folder kinds a firm file may have."""
     raw = yaml.safe_load(text)
     if not isinstance(raw, dict) or not isinstance(raw.get("doc_types"), dict):
-        raise RulesError("a rule file has a doc_types mapping")
+        raise RulesError.no_doc_types()
     macros = {k: str(v) for k, v in (raw.get("macros") or {}).items()}
     doc_types = tuple(_doc_type(k, v, macros, fold) for k, v in sorted(raw["doc_types"].items()))
     for rule in doc_types:
         unknown = set(rule.kinds) - kinds
         if unknown:
-            raise RulesError(f"{rule.doc_type}: unknown kinds {sorted(unknown)}")
+            raise RulesError.unknown_kinds(rule.doc_type, unknown)
         if rule.target <= 0:
-            raise RulesError(f"{rule.doc_type}: target is positive")
+            raise RulesError.target_not_positive(rule.doc_type)
     return RuleSet(
         country=str(raw["country"]).upper(),
         version=int(raw["version"]),
@@ -192,5 +232,5 @@ def rules_path(country: str, version: int | None = None) -> Path:
         return folder / f"v{version}.yaml"
     found = sorted(folder.glob("v*.yaml"), key=lambda p: int(p.stem[1:]))
     if not found:
-        raise RulesError(f"no sorting rules for country {country!r}")
+        raise RulesError.no_rules_for_country(country)
     return found[-1]

@@ -60,12 +60,17 @@ def _numeric_values(names: Iterable[str], fields: dict[str, FieldResult]) -> dic
     for n in names:
         f = fields.get(n)
         try:
-            if f is None or not isinstance(f.value, str):
-                raise InvalidOperation
-            values[n] = Decimal(f.value)
+            values[n] = _decimal_of(f)
         except InvalidOperation:
             break
     return values
+
+
+def _decimal_of(field: FieldResult | None) -> Decimal:
+    """The decimal value of a text field; InvalidOperation when there is none."""
+    if field is None or not isinstance(field.value, str):
+        raise InvalidOperation
+    return Decimal(field.value)
 
 
 def _evaluate(chk: CheckSpec, fields: dict[str, FieldResult]) -> CheckOutcome:

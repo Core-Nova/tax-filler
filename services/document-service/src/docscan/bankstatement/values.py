@@ -32,14 +32,20 @@ def iso_date(text: str | None, where: str | None = None) -> date:
     """``YYYY-MM-DD`` or the date part of an ISO date-time."""
     match = _DATE.match((text or "").strip()[:10])
     try:
-        if match is None:
-            raise ValueError
-        year = int(match[1])
-        if not 1990 <= year <= 2100:
-            raise ValueError
-        return date(year, int(match[2]), int(match[3]))
+        return _date_of(match)
     except ValueError:
         raise StatementError("statement_invalid_date", where) from None
+
+
+def _date_of(match: re.Match[str] | None) -> date:
+    """The date of a ``_DATE`` match; ValueError for no match, a year outside 1990 to 2100 or a
+    day that does not exist."""
+    if match is None:
+        raise ValueError
+    year = int(match[1])
+    if not 1990 <= year <= 2100:
+        raise ValueError
+    return date(year, int(match[2]), int(match[3]))
 
 
 def own_iban(text: str | None, where: str | None = None) -> str:

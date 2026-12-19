@@ -21,6 +21,7 @@ from nats.js.client import JetStreamContext
 from nats.js.errors import NotFoundError
 
 from docscan.config import Settings
+from docscan.errors import NotConnectedError
 from docscan.schemas.events import stamp
 
 DAY = 24 * 3600
@@ -84,7 +85,7 @@ class Bus:
 
     async def ping(self) -> None:
         if not self.connected:
-            raise ConnectionError("nats not connected")
+            raise NotConnectedError
         await self.js.account_info()
 
     async def publish(

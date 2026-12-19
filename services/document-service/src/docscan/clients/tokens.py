@@ -12,7 +12,10 @@ from docscan.models.principal import Principal, to_principal
 
 
 class InvalidTokenError(Exception):
-    pass
+    @classmethod
+    def rejected(cls, exc: Exception) -> InvalidTokenError:
+        """The message names the kind of failure only (the token itself could be personal data)."""
+        return cls(f"token rejected: {type(exc).__name__}")
 
 
 class TokenVerifier:
@@ -48,5 +51,5 @@ class TokenVerifier:
                 options={"require": ["sub", "exp", "iat"]},
             )
         except Exception as exc:  # never include the token in the message
-            raise InvalidTokenError(f"token rejected: {type(exc).__name__}") from exc
+            raise InvalidTokenError.rejected(exc) from exc
         return to_principal(claims)

@@ -16,6 +16,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal, DivisionByZero, InvalidOperation
+from typing import Self
 
 _TOKEN = re.compile(
     r"\s*(?:(?P<num>\d+(?:\.\d+)?)|(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
@@ -28,7 +29,41 @@ type Node = tuple[str, Decimal | str | Node] | tuple[str, Node, Node]
 
 
 class ExprError(ValueError):
-    pass
+    @classmethod
+    def arithmetic(cls, source: object) -> Self:
+        return cls(f"arithmetic error in {source!r}")
+
+    @classmethod
+    def expected_comparison(cls, source: object, op: object) -> Self:
+        return cls(f"{source!r}: expected a comparison (==, <=, ...), got {op or 'end'!r}")
+
+    @classmethod
+    def one_comparison_only(cls, source: object, extra: object) -> Self:
+        return cls(f"{source!r}: unexpected {extra!r} (one comparison only)")
+
+    @classmethod
+    def empty(cls) -> Self:
+        return cls("empty expression")
+
+    @classmethod
+    def unexpected_character(cls, source: str, pos: int) -> Self:
+        return cls(f"{source!r}: unexpected character {source[pos:].lstrip()[0]!r}")
+
+    @classmethod
+    def unexpected_end(cls, source: object) -> Self:
+        return cls(f"{source!r}: unexpected end")
+
+    @classmethod
+    def missing_paren(cls, source: object) -> Self:
+        return cls(f"{source!r}: missing ')'")
+
+    @classmethod
+    def unexpected(cls, source: object, text: object) -> Self:
+        return cls(f"{source!r}: unexpected {text!r}")
+
+    @classmethod
+    def no_value(cls, arg: object) -> Self:
+        return cls(f"no value for {arg!r}")
 
 
 @dataclass(frozen=True)
@@ -49,7 +84,7 @@ class Expr:
         try:
             return _eval(self.left, values), _eval(self.right, values)
         except (DivisionByZero, InvalidOperation) as exc:
-            raise ExprError(f"arithmetic error in {self.source!r}") from exc
+            raise ExprError.arithmetic(self.source) from exc
 
     def evaluate(self, values: Mapping[str, Decimal], tolerance: Decimal = Decimal(0)) -> bool:
         """Compare both sides. Tolerance is slack: ==/!= use |a-b| <= tol; orderings allow a
@@ -77,23 +112,23 @@ def parse_expr(source: str) -> Expr:
     left = parser.sum()
     op = parser.take()
     if op not in _CMP_OPS:
-        raise ExprError(f"{source!r}: expected a comparison (==, <=, ...), got {op or 'end'!r}")
+        raise ExprError.expected_comparison(source, op)
     right = parser.sum()
     if parser.peek() is not None:
-        raise ExprError(f"{source!r}: unexpected {parser.peek()!r} (one comparison only)")
+        raise ExprError.one_comparison_only(source, parser.peek())
     return Expr(source, op, left, right)
 
 
 def _tokenise(source: str) -> list[tuple[str, str]]:
     if not isinstance(source, str) or not source.strip():
-        raise ExprError("empty expression")
+        raise ExprError.empty()
     pos, out = 0, []
     while pos < len(source):
         if not source[pos:].strip():
             break
         m = _TOKEN.match(source, pos)
         if not m:
-            raise ExprError(f"{source!r}: unexpected character {source[pos:].lstrip()[0]!r}")
+            raise ExprError.unexpected_character(source, pos)
         kind = m.lastgroup or ""
         out.append((kind, m.group(kind)))
         pos = m.end()
@@ -134,7 +169,7 @@ class _Parser:
 
     def atom(self) -> Node:
         if self.i >= len(self.t):
-            raise ExprError(f"{self.source!r}: unexpected end")
+            raise ExprError.unexpected_end(self.source)
         kind, text = self.t[self.i]
         if kind == "num":
             self.i += 1
@@ -146,9 +181,9 @@ class _Parser:
             self.i += 1
             node = self.sum()
             if self.take() != ")":
-                raise ExprError(f"{self.source!r}: missing ')'")
+                raise ExprError.missing_paren(self.source)
             return node
-        raise ExprError(f"{self.source!r}: unexpected {text!r}")
+        raise ExprError.unexpected(self.source, text)
 
 
 def _collect(node: Node, out: list[str]) -> None:
@@ -184,6 +219,6 @@ def _eval_leaf(arg: Decimal | str | Node, values: Mapping[str, Decimal]) -> Deci
         return arg
     if isinstance(arg, str):
         if arg not in values:
-            raise ExprError(f"no value for {arg!r}")
+            raise ExprError.no_value(arg)
         return values[arg]
     return -_eval(arg, values)

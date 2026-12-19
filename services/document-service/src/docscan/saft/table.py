@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import yaml
 
@@ -26,6 +26,38 @@ PHASE_FOUND, FACTS_MISSING, UNDETERMINED = "phase_found", "facts_missing", "unde
 
 class SaftTableError(ValueError):
     """The table file is malformed."""
+
+    @classmethod
+    def not_a_decimal(cls, where: str) -> Self:
+        return cls(f"{where}: not a decimal")
+
+    @classmethod
+    def bad_fact(cls, where: str) -> Self:
+        return cls(f"{where}: fact must be one of {', '.join(AMOUNT_FACTS)}")
+
+    @classmethod
+    def key_required(cls, where: str) -> Self:
+        return cls(f"{where}: key is required")
+
+    @classmethod
+    def bad_first_period(cls, where: str) -> Self:
+        return cls(f"{where}: firstPeriod must be YYYY-MM")
+
+    @classmethod
+    def bad_size_classes(cls, where: str) -> Self:
+        return cls(f"{where}: sizeClasses must be from {', '.join(SIZE_CLASSES)}")
+
+    @classmethod
+    def source_required(cls, where: str) -> Self:
+        return cls(f"{where}: at least one source is required")
+
+    @classmethod
+    def phases_required(cls) -> Self:
+        return cls("phases is required")
+
+    @classmethod
+    def bad_currency(cls) -> Self:
+        return cls("currency must be an ISO 4217 code")
 
 
 @dataclass(frozen=True)
@@ -73,30 +105,30 @@ def _decimal(text: Any, where: str) -> Decimal:
     try:
         value = Decimal(str(text))
     except InvalidOperation:
-        raise SaftTableError(f"{where}: not a decimal") from None
+        raise SaftTableError.not_a_decimal(where) from None
     if not value.is_finite() or value < 0:
-        raise SaftTableError(f"{where}: not a decimal")
+        raise SaftTableError.not_a_decimal(where)
     return value
 
 
 def _threshold(raw: Any, where: str) -> Threshold:
     if not isinstance(raw, dict) or raw.get("fact") not in AMOUNT_FACTS:
-        raise SaftTableError(f"{where}: fact must be one of {', '.join(AMOUNT_FACTS)}")
+        raise SaftTableError.bad_fact(where)
     return Threshold(raw["fact"], _decimal(raw.get("above"), where))
 
 
 def _phase(raw: Any, n: int) -> Phase:
     where = f"phases[{n}]"
     if not isinstance(raw, dict) or not raw.get("key"):
-        raise SaftTableError(f"{where}: key is required")
+        raise SaftTableError.key_required(where)
     period = str(raw.get("firstPeriod", ""))
     classes = frozenset(str(c) for c in raw.get("sizeClasses") or ())
     if not PERIOD.match(period):
-        raise SaftTableError(f"{where}: firstPeriod must be YYYY-MM")
+        raise SaftTableError.bad_first_period(where)
     if not classes or not classes <= set(SIZE_CLASSES):
-        raise SaftTableError(f"{where}: sizeClasses must be from {', '.join(SIZE_CLASSES)}")
+        raise SaftTableError.bad_size_classes(where)
     if not raw.get("sources"):
-        raise SaftTableError(f"{where}: at least one source is required")
+        raise SaftTableError.source_required(where)
     vat = raw.get("vatRegistered")
     return Phase(
         key=str(raw["key"]),
@@ -114,10 +146,10 @@ def _phase(raw: Any, n: int) -> Phase:
 def parse(text: str) -> SaftTable:
     raw: Any = yaml.safe_load(text)
     if not isinstance(raw, dict) or not isinstance(raw.get("phases"), list):
-        raise SaftTableError("phases is required")
+        raise SaftTableError.phases_required()
     currency = str(raw.get("currency", ""))
     if not re.fullmatch(r"[A-Z]{3}", currency):
-        raise SaftTableError("currency must be an ISO 4217 code")
+        raise SaftTableError.bad_currency()
     phases = tuple(_phase(p, n) for n, p in enumerate(raw["phases"]))
     found = raw.get("undetermined")
     undetermined: dict[str, Any] = found if isinstance(found, dict) else {}

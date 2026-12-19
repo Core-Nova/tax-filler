@@ -15,6 +15,7 @@ from typing import Any
 from psycopg import Connection, sql
 from psycopg.rows import DictRow
 
+from docscan.errors import UnknownColumnError
 from docscan.repositories.db import Database, one
 
 from .model import Activity, FileQuery, Viewer
@@ -36,7 +37,7 @@ def column_list(columns: Iterable[str], allowed: frozenset[str]) -> list[sql.Ide
     """The columns as quoted identifiers, each checked against the allow-list of the call site."""
     names = list(columns)
     if not set(names) <= allowed:
-        raise ValueError("unknown column")
+        raise UnknownColumnError
     return [sql.Identifier(n) for n in names]
 
 

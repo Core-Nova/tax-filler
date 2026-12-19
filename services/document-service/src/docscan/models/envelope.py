@@ -22,6 +22,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Self
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -40,6 +41,71 @@ DEV_KEK_ID = "dev-insecure-kek"
 class EnvelopeError(Exception):
     """A key or object could not be wrapped, unwrapped, sealed or opened. Never holds a value."""
 
+    @classmethod
+    def too_short(cls) -> Self:
+        return cls("the sealed value is too short")
+
+    @classmethod
+    def not_opened(cls) -> Self:
+        return cls("the sealed value could not be opened")
+
+    @classmethod
+    def unknown_kek(cls, kek_id: str) -> Self:
+        return cls(f"unknown key-encryption key id {kek_id}")
+
+    @classmethod
+    def wrapped_unreadable(cls) -> Self:
+        return cls("the wrapped key is not readable")
+
+    @classmethod
+    def wrapped_wrong_length(cls) -> Self:
+        return cls("the wrapped key has the wrong length")
+
+    @classmethod
+    def not_sealed(cls) -> Self:
+        return cls("the object is not sealed")
+
+
+class KeyRingError(ValueError):
+    """A key ring or its setting is not usable. ``name`` is the setting's name; never a key."""
+
+    @classmethod
+    def empty(cls) -> Self:
+        return cls("the key ring has no key")
+
+    @classmethod
+    def active_not_in_ring(cls) -> Self:
+        return cls("the active key id is not in the key ring")
+
+    @classmethod
+    def bad_key_id(cls, name: str) -> Self:
+        return cls(f"{name} has a key id that is not valid")
+
+    @classmethod
+    def duplicate_key_id(cls, name: str) -> Self:
+        return cls(f"{name} lists a key id twice")
+
+    @classmethod
+    def no_key(cls, name: str) -> Self:
+        return cls(f"{name} has no key")
+
+    @classmethod
+    def active_not_in_setting(cls, name: str) -> Self:
+        return cls(f"the active key of {name} is not in {name}")
+
+    @classmethod
+    def not_base64(cls, name: str) -> Self:
+        return cls(f"{name} has a key that is not base64")
+
+    @classmethod
+    def wrong_size(cls, name: str) -> Self:
+        return cls(f"{name} keys must be {KEY_BYTES} bytes (AES-256)")
+
+
+class CacheLimitError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("a cache needs a time to live >= 0 and room for one entry")
+
 
 def seal(key: bytes, plaintext: bytes, associated: bytes) -> bytes:
     """``iv | ciphertext | tag`` under ``key``; ``associated`` must be given again to open it."""
@@ -51,11 +117,11 @@ def open_sealed(key: bytes, sealed: bytes, associated: bytes) -> bytes:
     """Opens what :func:`seal` made; :class:`EnvelopeError` for another key, other associated
     data or a changed byte."""
     if len(sealed) < IV_BYTES + TAG_BYTES:
-        raise EnvelopeError("the sealed value is too short")
+        raise EnvelopeError.too_short()
     try:
         return AESGCM(key).decrypt(sealed[:IV_BYTES], sealed[IV_BYTES:], associated)
     except InvalidTag:
-        raise EnvelopeError("the sealed value could not be opened") from None
+        raise EnvelopeError.not_opened() from None
 
 
 @dataclass(frozen=True)
@@ -75,11 +141,11 @@ class KeyRing:
 
     def __init__(self, keys: dict[str, bytes], active: str = "", development: bool = False):
         if not keys:
-            raise ValueError("the key ring has no key")
+            raise KeyRingError.empty()
         self._keys = dict(keys)
         self.active_id = active.strip() or next(iter(self._keys))
         if self.active_id not in self._keys:
-            raise ValueError("the active key id is not in the key ring")
+            raise KeyRingError.active_not_in_ring()
         self.development = development
 
     def key(self, kek_id: str) -> bytes | None:
@@ -99,14 +165,14 @@ class KeyRing:
                 continue
             kid, _, encoded = item.partition(":")
             if not KEY_ID.match(kid):
-                raise ValueError(f"{name} has a key id that is not valid")
+                raise KeyRingError.bad_key_id(name)
             if kid in keys:
-                raise ValueError(f"{name} lists a key id twice")
+                raise KeyRingError.duplicate_key_id(name)
             keys[kid] = _decode(encoded, name)
         if not keys:
-            raise ValueError(f"{name} has no key")
+            raise KeyRingError.no_key(name)
         if active.strip() and active.strip() not in keys:
-            raise ValueError(f"the active key of {name} is not in {name}")
+            raise KeyRingError.active_not_in_setting(name)
         return cls(keys, active)
 
     @classmethod
@@ -121,9 +187,9 @@ def _decode(encoded: str, name: str) -> bytes:
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError):
-        raise ValueError(f"{name} has a key that is not base64") from None
+        raise KeyRingError.not_base64(name) from None
     if len(raw) != KEY_BYTES:
-        raise ValueError(f"{name} keys must be {KEY_BYTES} bytes (AES-256)")
+        raise KeyRingError.wrong_size(name)
     return raw
 
 
@@ -147,14 +213,14 @@ class DataKeyWrapper:
     def unwrap(self, key: WrappedKey, owner: str) -> bytes:
         kek = self.ring.key(key.kek_id)
         if kek is None:
-            raise EnvelopeError(f"unknown key-encryption key id {key.kek_id}")
+            raise EnvelopeError.unknown_kek(key.kek_id)
         try:
             raw = base64.b64decode(key.wrapped, validate=True)
         except (binascii.Error, ValueError):
-            raise EnvelopeError("the wrapped key is not readable") from None
+            raise EnvelopeError.wrapped_unreadable() from None
         dek = open_sealed(kek, raw, _owner_data(owner))
         if len(dek) != KEY_BYTES:
-            raise EnvelopeError("the wrapped key has the wrong length")
+            raise EnvelopeError.wrapped_wrong_length()
         return dek
 
     def needs_rewrap(self, key: WrappedKey) -> bool:
@@ -181,7 +247,7 @@ def is_sealed_object(data: bytes) -> bool:
 
 def open_object(dek: bytes, data: bytes, associated: bytes) -> bytes:
     if not is_sealed_object(data):
-        raise EnvelopeError("the object is not sealed")
+        raise EnvelopeError.not_sealed()
     return open_sealed(dek, data[len(OBJECT_MAGIC) :], associated)
 
 
@@ -194,7 +260,7 @@ class TtlCache[K, V]:
         self, ttl: float, max_entries: int, clock: Callable[[], float] = time.monotonic
     ) -> None:
         if ttl < 0 or max_entries <= 0:
-            raise ValueError("a cache needs a time to live >= 0 and room for one entry")
+            raise CacheLimitError
         self.ttl, self.max_entries, self.clock = ttl, max_entries, clock
         self._entries: OrderedDict[K, tuple[V, float]] = OrderedDict()
         self._lock = threading.Lock()

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple, Self
 
 import cv2
 import numpy as np
@@ -31,6 +31,26 @@ LAYOUT_TRY_WINDOW = 0.25  # also try layouts of the same type scoring within thi
 
 class ScanError(ValueError):
     """Unsupported or unsafe input (not a document the pipeline can read)."""
+
+    @classmethod
+    def unsupported_type(cls) -> Self:
+        return cls("unsupported file type (expected PDF, JPEG or PNG)")
+
+    @classmethod
+    def too_large(cls) -> Self:
+        return cls("file larger than 20 MB")
+
+    @classmethod
+    def too_many_pages(cls) -> Self:
+        return cls(f"more than {MAX_PAGES} pages")
+
+    @classmethod
+    def unreadable_pdf(cls, exc: Exception) -> Self:
+        return cls(f"could not read PDF ({type(exc).__name__})")
+
+    @classmethod
+    def undecodable_image(cls) -> Self:
+        return cls("could not decode image")
 
 
 @dataclass
@@ -92,7 +112,7 @@ def sniff(data: bytes) -> str:
     kind = sniff_kind(data)
     if kind is not None:
         return "pdf" if kind == "pdf" else "image"
-    raise ScanError("unsupported file type (expected PDF, JPEG or PNG)")
+    raise ScanError.unsupported_type()
 
 
 def render_pdf_pages(pdf_bytes: bytes, dpi: int = RENDER_DPI) -> list[np.ndarray]:
@@ -167,6 +187,55 @@ def _quality(res: ExtractResult, outcomes: list[CheckOutcome]) -> int:
     return len(res.missing_required) * 2 + sum(1 for o in outcomes if o.status == "failed")
 
 
+class _Read(NamedTuple):
+    """What reading the pages of a file gave: words, the images OCR ran on (none for a text layer),
+    barcodes and the fields they gave, and where the words came from (``text_layer`` or ``ocr``)."""
+
+    pages: list[PageWords]
+    prepared: list[np.ndarray]
+    found: list[barcodes.BarcodeResult]
+    barcode_fields: dict[str, FieldResult]
+    source: str
+
+
+def _check_page_count(file_bytes: bytes) -> None:
+    if textlayer.page_count(file_bytes) > MAX_PAGES:
+        raise ScanError.too_many_pages()
+
+
+def _read_pdf(file_bytes: bytes, barcodes_enabled: bool) -> _Read:
+    try:
+        _check_page_count(file_bytes)
+        pages = textlayer.extract_pages(file_bytes, MAX_PAGES)
+        if textlayer.has_usable_text_layer(pages):
+            found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, None)
+            read = _Read(pages, [], found, barcode_fields, "text_layer")
+        else:
+            images = render_pdf_pages(file_bytes)
+            found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, images)
+            pages, prepared = _ocr_images(images)
+            read = _Read(pages, prepared, found, barcode_fields, "ocr")
+    except ScanError:
+        raise
+    except ocr.OcrError:
+        raise
+    except Exception as exc:  # corrupt or malicious PDFs surface many parser exceptions
+        raise ScanError.unreadable_pdf(exc) from exc
+    return read
+
+
+def _read_image(file_bytes: bytes, barcodes_enabled: bool) -> _Read:
+    try:
+        arr = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error as exc:
+        raise ScanError.undecodable_image() from exc
+    if arr is None:
+        raise ScanError.undecodable_image()
+    found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, [arr])
+    pages, prepared = _ocr_images([arr])
+    return _Read(pages, prepared, found, barcode_fields, "ocr")
+
+
 def scan(
     file_bytes: bytes,
     filename: str = "",
@@ -175,7 +244,7 @@ def scan(
     barcodes_enabled: bool = False,
 ) -> ScanResult:
     if len(file_bytes) > MAX_BYTES:
-        raise ScanError("file larger than 20 MB")
+        raise ScanError.too_large()
     kind = sniff(file_bytes)
     try:
         inspect_upload(file_bytes, MAX_PAGES)
@@ -183,38 +252,12 @@ def scan(
         raise ScanError(exc.message) from exc
     tpls = list(templates if templates is not None else default_templates(tax_year))
 
-    prepared: list[np.ndarray] = []
-    found: list[barcodes.BarcodeResult] = []
-    barcode_fields: dict[str, FieldResult] = {}
-    if kind == "pdf":
-        try:
-            if textlayer.page_count(file_bytes) > MAX_PAGES:
-                raise ScanError(f"more than {MAX_PAGES} pages")
-            pages = textlayer.extract_pages(file_bytes, MAX_PAGES)
-            if textlayer.has_usable_text_layer(pages):
-                source = "text_layer"
-                found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, None)
-            else:
-                images = render_pdf_pages(file_bytes)
-                found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, images)
-                pages, prepared = _ocr_images(images)
-                source = "ocr"
-        except ScanError:
-            raise
-        except ocr.OcrError:
-            raise
-        except Exception as exc:  # corrupt or malicious PDFs surface many parser exceptions
-            raise ScanError(f"could not read PDF ({type(exc).__name__})") from exc
-    else:
-        try:
-            arr = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
-        except cv2.error as exc:
-            raise ScanError("could not decode image") from exc
-        if arr is None:
-            raise ScanError("could not decode image")
-        found, barcode_fields = _barcode_step(barcodes_enabled, file_bytes, [arr])
-        pages, prepared = _ocr_images([arr])
-        source = "ocr"
+    read = (
+        _read_pdf(file_bytes, barcodes_enabled)
+        if kind == "pdf"
+        else _read_image(file_bytes, barcodes_enabled)
+    )
+    pages, prepared, found, barcode_fields, source = read
 
     cls = classify(tpls, pages)
     if cls.doc_type == UNKNOWN and source == "ocr":
@@ -235,6 +278,41 @@ def scan(
             barcodes=found,
         )
 
+    tpl, res, outcomes = _best_layout(tpls, cls, pages, prepared, source)
+    cap_unverified(res.fields, corroborated_fields(outcomes), ocr_path=source == "ocr")
+    return ScanResult(
+        doc_type=tpl.doc_type,
+        layout=tpl.layout,
+        template_version=tpl.version,
+        status=_status(res, outcomes),
+        source=source,
+        page_count=len(pages),
+        classification=cls,
+        fields={**res.fields, **barcode_fields},
+        missing_required=res.missing_required,
+        checks=outcomes,
+        prepared_pages=prepared,
+        barcodes=found,
+    )
+
+
+def _status(res: ExtractResult, outcomes: list[CheckOutcome]) -> str:
+    if any(o.status == "failed" and o.on_fail == "reject" for o in outcomes):
+        return "rejected"
+    if res.missing_required or any(o.status == "failed" for o in outcomes):
+        return "needs_review"
+    return "ok"
+
+
+def _best_layout(
+    tpls: list[Template],
+    cls: Classification,
+    pages: list[PageWords],
+    prepared: list[np.ndarray],
+    source: str,
+) -> tuple[Template, ExtractResult, list[CheckOutcome]]:
+    """Extracts with each candidate layout of the class, best first, until one is clean or the
+    scores fall out of ``LAYOUT_TRY_WINDOW``; the layout with the fewest problems wins."""
     by_key = {(t.doc_type, t.layout): t for t in tpls}
     reread = _make_reread(prepared) if source == "ocr" else None
     read_box = partial(_read_box, prepared) if source == "ocr" else None
@@ -251,29 +329,7 @@ def scan(
         if q == 0:
             break
     assert best is not None
-    _, tpl, res, outcomes = best
-    cap_unverified(res.fields, corroborated_fields(outcomes), ocr_path=source == "ocr")
-
-    if any(o.status == "failed" and o.on_fail == "reject" for o in outcomes):
-        status = "rejected"
-    elif res.missing_required or any(o.status == "failed" for o in outcomes):
-        status = "needs_review"
-    else:
-        status = "ok"
-    return ScanResult(
-        doc_type=tpl.doc_type,
-        layout=tpl.layout,
-        template_version=tpl.version,
-        status=status,
-        source=source,
-        page_count=len(pages),
-        classification=cls,
-        fields={**res.fields, **barcode_fields},
-        missing_required=res.missing_required,
-        checks=outcomes,
-        prepared_pages=prepared,
-        barcodes=found,
-    )
+    return best[1], best[2], best[3]
 
 
 def _reread_region(

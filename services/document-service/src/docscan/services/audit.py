@@ -29,6 +29,7 @@ from docscan.authz import (
 )
 from docscan.clients.bus import Bus
 from docscan.config import Settings
+from docscan.errors import NotConnectedError
 from docscan.logs import ctx, request_id_var
 from docscan.models.principal import Principal
 from docscan.schemas.problems import ProblemError
@@ -80,5 +81,5 @@ class DecisionAuditor:
 
     async def _publish(self, record: dict[str, Any]) -> None:
         if self.bus is None or not self.bus.connected:
-            raise ConnectionError("nats not connected")
+            raise NotConnectedError
         await self.bus.publish(self.s.decision_subject, record, msg_id=record["decisionId"])

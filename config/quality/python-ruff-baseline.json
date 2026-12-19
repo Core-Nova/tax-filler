@@ -12,12 +12,6 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan_bg/samples.py",
-    "count": 3,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "S104",
     "path": "services/document-service/src/docscan/api/__main__.py",
     "count": 1,
@@ -30,37 +24,13 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "TRY301",
-    "path": "services/document-service/src/docscan/bankstatement/values.py",
-    "count": 2,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/clients/bus.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "N818",
     "path": "services/document-service/src/docscan/clients/malware.py",
     "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/clients/malware.py",
-    "count": 3,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "S101",
-    "path": "services/document-service/src/docscan/clients/tokens.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
     "path": "services/document-service/src/docscan/clients/tokens.py",
     "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
@@ -138,12 +108,6 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/firm/repository.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "TRY400",
     "path": "services/document-service/src/docscan/firm/service.py",
     "count": 2,
@@ -181,49 +145,13 @@
   },
   {
     "rule": "TRY003",
-    "path": "services/document-service/src/docscan/firmretention/rules.py",
-    "count": 2,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
     "path": "services/document-service/src/docscan/firmsort/read.py",
     "count": 2,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/firmsort/rules.py",
-    "count": 10,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "S101",
     "path": "services/document-service/src/docscan/models/envelope.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/models/envelope.py",
-    "count": 15,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/pipeline/adapters.py",
-    "count": 6,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY301",
-    "path": "services/document-service/src/docscan/pipeline/checks.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "C901",
-    "path": "services/document-service/src/docscan/pipeline/engine.py",
     "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
@@ -231,30 +159,6 @@
     "rule": "S101",
     "path": "services/document-service/src/docscan/pipeline/engine.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/pipeline/engine.py",
-    "count": 6,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY301",
-    "path": "services/document-service/src/docscan/pipeline/engine.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/pipeline/expr.py",
-    "count": 9,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "C901",
-    "path": "services/document-service/src/docscan/pipeline/extract.py",
-    "count": 2,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
@@ -268,12 +172,6 @@
     "path": "services/document-service/src/docscan/pipeline/ocr.py",
     "count": 1,
     "reason": "reviewed CE11 2026-12-19: fixed argument list, no shell; executable from TESSERACT_CMD (operator) or a PATH lookup; -l/--psm/whitelist come from the adapter and shipped templates, the document goes through stdin only"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/pipeline/ocr.py",
-    "count": 3,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
     "rule": "TRY003",
@@ -300,39 +198,9 @@
     "reason": "reviewed CE11 2026-12-19: Windows taskkill by absolute path under SYSTEMROOT, fixed arguments plus the child's integer pid, no shell"
   },
   {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
-    "count": 5,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "C901",
-    "path": "services/document-service/src/docscan/pipeline/templates.py",
-    "count": 2,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "S101",
     "path": "services/document-service/src/docscan/pipeline/templates.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY301",
-    "path": "services/document-service/src/docscan/pipeline/templates.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY300",
-    "path": "services/document-service/src/docscan/pipeline/upload_check.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY301",
-    "path": "services/document-service/src/docscan/pipeline/upload_check.py",
-    "count": 2,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
@@ -342,25 +210,7 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/repositories/db.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/saft/table.py",
-    "count": 9,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "S311",
-    "path": "services/document-service/src/docscan/services/audit.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
     "path": "services/document-service/src/docscan/services/audit.py",
     "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
@@ -369,12 +219,6 @@
     "rule": "S101",
     "path": "services/document-service/src/docscan/services/datakeys.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/services/datakeys.py",
-    "count": 5,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
@@ -465,12 +309,6 @@
     "rule": "S311",
     "path": "services/document-service/tests/test_authz_vectors.py",
     "count": 6,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/tests/test_authz_vectors.py",
-    "count": 5,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {

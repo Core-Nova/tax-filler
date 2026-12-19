@@ -4,7 +4,7 @@ import random
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 import yaml
@@ -87,10 +87,26 @@ class Vector:
     expected: Decision
 
 
+class VectorError(ValueError):
+    """The vectors file holds something this test does not know."""
+
+    @classmethod
+    def unknown(cls, kind: str, value: object) -> Self:
+        return cls(f"unknown {kind} {value}")
+
+    @classmethod
+    def unknown_keys(cls, keys: list[str], what: str) -> Self:
+        return cls(f"unknown key {keys} in {what}")
+
+    @classmethod
+    def unknown_roles(cls, roles: list[str]) -> Self:
+        return cls(f"unknown role in {roles}")
+
+
 def _check_keys(raw: dict[str, Any], allowed: set[str], what: str) -> None:
     unknown = set(raw) - allowed
     if unknown:
-        raise ValueError(f"unknown key {sorted(unknown)} in {what}")
+        raise VectorError.unknown_keys(sorted(unknown), what)
 
 
 def _instant(value: str) -> datetime:
@@ -117,7 +133,7 @@ def _subject(raw: dict[str, Any]) -> Subject:
         return Service(raw["service"])
     roles = frozenset(raw.get("roles", []))
     if roles - set(ROLES):
-        raise ValueError(f"unknown role in {sorted(roles)}")
+        raise VectorError.unknown_roles(sorted(roles))
     return Person(
         sub=raw["sub"],
         actor=raw.get("actor"),
@@ -178,10 +194,10 @@ def _expected(raw: dict[str, Any]) -> Decision:
     if raw["decision"] == "deny":
         _check_keys(raw, {"decision", "reason"}, "expect")
         if raw["reason"] not in DENY_REASONS:
-            raise ValueError(f"unknown reason {raw['reason']}")
+            raise VectorError.unknown("reason", raw["reason"])
         return Deny(raw["reason"])
     if raw["decision"] != "allow":
-        raise ValueError(f"unknown decision {raw['decision']}")
+        raise VectorError.unknown("decision", raw["decision"])
     _check_keys(raw, {"decision", "relationship", "bundle", "needsSecondApprover"}, "expect")
     return Allow(raw["relationship"], raw["bundle"], raw.get("needsSecondApprover", False))
 
@@ -194,7 +210,7 @@ def _load() -> list[Vector]:
     for case in root["cases"]:
         _check_keys(case, CASE_KEYS, f"case {case.get('name')}")
         if case["permission"] not in PERMISSIONS:
-            raise ValueError(f"unknown permission {case['permission']}")
+            raise VectorError.unknown("permission", case["permission"])
         vectors.append(
             Vector(
                 name=case["name"],

@@ -42,7 +42,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, Self
 
 from docscan.pipeline.engine import ScanError, ScanResult
 from docscan.pipeline.ocr import OcrError
@@ -74,9 +74,17 @@ class ScanKilled(Exception):
 class ScanTimeout(ScanKilled):
     reason = "timeout"
 
+    @classmethod
+    def no_answer(cls, seconds: float) -> Self:
+        return cls(f"no answer within {seconds:g} s")
+
 
 class ScanCrash(ScanKilled):
     reason = "crash"
+
+    @classmethod
+    def out_of_memory(cls) -> Self:
+        return cls("scan used more memory than allowed")
 
 
 class Channel(Protocol):
@@ -91,6 +99,18 @@ class Channel(Protocol):
 
 class ScanSandboxError(RuntimeError):
     """The scan could not be run for a reason that has nothing to do with the file."""
+
+    @classmethod
+    def closed(cls) -> Self:
+        return cls("scan sandbox is closed")
+
+    @classmethod
+    def child_did_not_start(cls) -> Self:
+        return cls("scan child did not start")
+
+    @classmethod
+    def child_failed(cls, detail: object) -> Self:
+        return cls(f"scan failed in the child ({detail})")
 
 
 # --------------------------------------------------------------------------------- parent side
@@ -197,7 +217,7 @@ class ScanSandbox:
     # ------------------------------------------------------------------ child life
     def _ensure_child(self) -> Channel:
         if self._closed:
-            raise ScanSandboxError("scan sandbox is closed")
+            raise ScanSandboxError.closed()
         if self._proc is not None and self._unusable():
             log.info("scan child replaced", extra={"ctx": {"scans": self._served}})
             self._discard()
@@ -236,7 +256,7 @@ class ScanSandbox:
             ok = False
         if not ok:
             self._discard()
-            raise ScanSandboxError("scan child did not start")
+            raise ScanSandboxError.child_did_not_start()
 
     def _discard(self) -> None:
         proc, conn = self._proc, self._conn
@@ -257,13 +277,13 @@ class ScanSandbox:
         try:
             conn.send(job)
             if not conn.poll(self.timeout):
-                raise ScanTimeout(f"no answer within {self.timeout:g} s")
+                raise ScanTimeout.no_answer(self.timeout)
             reply: tuple[Any, ...] = conn.recv()
         except (EOFError, OSError) as exc:
             raise self._crash() from exc
         self._served += 1
         if reply[0] == "memory":
-            raise ScanCrash("scan used more memory than allowed")
+            raise ScanCrash.out_of_memory()
         if reply[0] == "error":
             self._discard()  # the child ends itself after an unexpected exception
         return reply
@@ -285,4 +305,4 @@ class ScanSandbox:
             raise ScanError(reply[1])
         if kind == "ocr_error":
             raise OcrError(reply[1])
-        raise ScanSandboxError(f"scan failed in the child ({reply[1] if len(reply) > 1 else kind})")
+        raise ScanSandboxError.child_failed(reply[1] if len(reply) > 1 else kind)

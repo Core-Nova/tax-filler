@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, Self, runtime_checkable
 
 ENTRY_POINT_GROUP = "taxfiller.scanner_adapters"
 COUNTRY_ENV = "SCAN_COUNTRY"
@@ -99,13 +99,38 @@ class ScannerAdapter(Protocol):
 class AdapterError(LookupError):
     """A scanner adapter cannot be found or loaded."""
 
+    @classmethod
+    def not_a_country_code(cls, ep: EntryPoint) -> Self:
+        return cls(f"scanner adapter entry point {ep.name!r} is not a country code")
+
+    @classmethod
+    def failed_to_load(cls, ep: EntryPoint, exc: Exception) -> Self:
+        return cls(f"scanner adapter {ep.name} ({ep.value}) failed to load: {exc}")
+
+    @classmethod
+    def not_an_adapter(cls, ep: EntryPoint) -> Self:
+        return cls(f"scanner adapter {ep.name} ({ep.value}) is not a ScannerAdapter")
+
+    @classmethod
+    def country_mismatch(cls, ep: EntryPoint, country: str) -> Self:
+        return cls(
+            f"scanner adapter {ep.value} says country {country!r}, registered as {ep.name!r}"
+        )
+
 
 class UnknownCountryError(AdapterError):
-    pass
+    @classmethod
+    def for_country(cls, country: str, installed: str) -> Self:
+        return cls(
+            f"no scanner adapter for country {country!r} (installed: {installed}; "
+            f"entry point group {ENTRY_POINT_GROUP!r})"
+        )
 
 
 class DuplicateCountryError(AdapterError):
-    pass
+    @classmethod
+    def for_countries(cls, detail: str) -> Self:
+        return cls(f"more than one scanner adapter for a country ({detail})")
 
 
 class ScannerAdapterRegistry:
@@ -124,7 +149,7 @@ class ScannerAdapterRegistry:
         duplicates = {n: v for n, v in values.items() if len(v) > 1}
         if duplicates:
             detail = "; ".join(f"{n}: {', '.join(v)}" for n, v in sorted(duplicates.items()))
-            raise DuplicateCountryError(f"more than one scanner adapter for a country ({detail})")
+            raise DuplicateCountryError.for_countries(detail)
         return cls({ep.name: _load(ep) for _, ep in unique})
 
     @property
@@ -135,27 +160,21 @@ class ScannerAdapterRegistry:
         adapter = self._adapters.get(country.upper())
         if adapter is None:
             installed = ", ".join(self._adapters) or "none"
-            raise UnknownCountryError(
-                f"no scanner adapter for country {country!r} (installed: {installed}; "
-                f"entry point group {ENTRY_POINT_GROUP!r})"
-            )
+            raise UnknownCountryError.for_country(country, installed)
         return adapter
 
 
 def _load(ep: EntryPoint) -> ScannerAdapter:
     if not _COUNTRY_RE.match(ep.name):
-        raise AdapterError(f"scanner adapter entry point {ep.name!r} is not a country code")
+        raise AdapterError.not_a_country_code(ep)
     try:
         adapter = ep.load()()
     except Exception as exc:
-        raise AdapterError(f"scanner adapter {ep.name} ({ep.value}) failed to load: {exc}") from exc
+        raise AdapterError.failed_to_load(ep, exc) from exc
     if not isinstance(adapter, ScannerAdapter):
-        raise AdapterError(f"scanner adapter {ep.name} ({ep.value}) is not a ScannerAdapter")
+        raise AdapterError.not_an_adapter(ep)
     if adapter.country != ep.name:
-        raise AdapterError(
-            f"scanner adapter {ep.value} says country {adapter.country!r}, "
-            f"registered as {ep.name!r}"
-        )
+        raise AdapterError.country_mismatch(ep, adapter.country)
     return adapter
 
 

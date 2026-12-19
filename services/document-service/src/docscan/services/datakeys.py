@@ -11,7 +11,7 @@ whatever the flag says now. Logs ids and counts only; the shred writes one ``aud
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Self
 
 from docscan.clients.storage import Storage
 from docscan.config import Settings
@@ -37,6 +37,26 @@ audit = logging.getLogger("audit.crypto")
 class DataKeyError(Exception):
     """The taxpayer's data key is gone (shredded) or cannot be used here. Never holds a key."""
 
+    @classmethod
+    def keks_not_set(cls) -> Self:
+        return cls("DOCUMENT_DATA_KEKS must be set behind an https issuer")
+
+    @classmethod
+    def no_key(cls) -> Self:
+        return cls("the taxpayer has no data key")
+
+    @classmethod
+    def shredded(cls) -> Self:
+        return cls("the taxpayer's data key was shredded")
+
+    @classmethod
+    def key_not_opened(cls) -> Self:
+        return cls("the taxpayer's data key could not be opened")
+
+    @classmethod
+    def object_not_opened(cls) -> Self:
+        return cls("the stored object could not be opened")
+
 
 class TaxpayerKeys:
     def __init__(
@@ -54,7 +74,7 @@ class TaxpayerKeys:
         stored = self.store.find(taxpayer_id)
         if stored is None:
             if self.wrapper.ring.development and self.https_issuer:
-                raise DataKeyError("DOCUMENT_DATA_KEKS must be set behind an https issuer")
+                raise DataKeyError.keks_not_set()
             wrapped = self.wrapper.wrap(DataKeyWrapper.new_data_key(), taxpayer_id)
             self.store.insert_if_absent(taxpayer_id, wrapped)
             stored = self.store.find(taxpayer_id)
@@ -66,7 +86,7 @@ class TaxpayerKeys:
             return cached
         stored = self.store.find(taxpayer_id)
         if stored is None:
-            raise DataKeyError("the taxpayer has no data key")
+            raise DataKeyError.no_key()
         return self._open(taxpayer_id, stored)
 
     def shred(self, taxpayer_id: str, reason: str) -> bool:
@@ -98,11 +118,11 @@ class TaxpayerKeys:
 
     def _open(self, taxpayer_id: str, stored: Any) -> bytes:
         if stored is None or stored.key is None:
-            raise DataKeyError("the taxpayer's data key was shredded")
+            raise DataKeyError.shredded()
         try:
             dek = self.wrapper.unwrap(stored.key, taxpayer_id)
         except EnvelopeError:
-            raise DataKeyError("the taxpayer's data key could not be opened") from None
+            raise DataKeyError.key_not_opened() from None
         self.cache.put(taxpayer_id, dek)
         return dek
 
@@ -135,7 +155,7 @@ class SealedObjects:
         try:
             return open_object(dek, data, object_data(taxpayer_of(doc), str(doc["id"]), part))
         except EnvelopeError:
-            raise DataKeyError("the stored object could not be opened") from None
+            raise DataKeyError.object_not_opened() from None
 
     def write(self, doc: dict[str, Any], part: str, data: bytes, content_type: str) -> None:
         """Seals ``data`` when the document's objects are sealed, then stores it."""

@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import yaml
 
@@ -20,6 +20,14 @@ RULES_DIR = Path(__file__).resolve().parent / "rules"
 
 class RetentionRulesError(ValueError):
     """The rules file is malformed."""
+
+    @classmethod
+    def kinds_required(cls) -> Self:
+        return cls("kinds is required")
+
+    @classmethod
+    def years_out_of_range(cls, kind: object) -> Self:
+        return cls(f"{kind}: years must be 0 to 100")
 
 
 @dataclass(frozen=True)
@@ -61,12 +69,12 @@ EMPTY = RetentionRules("--", 0, {})
 def parse(text: str, country: str) -> RetentionRules:
     raw: Any = yaml.safe_load(text)
     if not isinstance(raw, dict) or not isinstance(raw.get("kinds"), dict):
-        raise RetentionRulesError("kinds is required")
+        raise RetentionRulesError.kinds_required()
     rules: dict[str, RetentionRule] = {}
     for kind, spec in raw["kinds"].items():
         years = spec.get("years") if isinstance(spec, dict) else None
         if not isinstance(years, int) or isinstance(years, bool) or not 0 <= years <= 100:
-            raise RetentionRulesError(f"{kind}: years must be 0 to 100")
+            raise RetentionRulesError.years_out_of_range(kind)
         basis = tuple(str(b) for b in spec.get("basis", ()))
         rules[str(kind)] = RetentionRule(str(kind), years, basis, bool(spec.get("verify", False)))
     return RetentionRules(country, int(raw.get("version", 1)), rules)

@@ -151,6 +151,21 @@ _DATE_FORMATS = {
 CURRENCY_LAYOUTS = frozenset({"invoice", "bank_statement", "payroll"})
 
 
+class FontNotFoundError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("no Cyrillic-capable TTF font found; set DOCSCAN_FONT")
+
+
+class CheckDigitError(AssertionError):
+    def __init__(self) -> None:
+        super().__init__("an ЛНЧ check digit always exists")
+
+
+class UnknownVariantError(ValueError):
+    def __init__(self, variant: object) -> None:
+        super().__init__(f"unknown variant {variant}")
+
+
 @dataclass(frozen=True)
 class PrintStyle:
     """How a document prints amounts and dates. The default is the original synthetic style;
@@ -218,7 +233,7 @@ def find_fonts() -> tuple[str, str]:
     for regular, bold in FONT_CANDIDATES:
         if Path(regular).exists():
             return regular, bold if Path(bold).exists() else regular
-    raise RuntimeError("no Cyrillic-capable TTF font found; set DOCSCAN_FONT")
+    raise FontNotFoundError
 
 
 def render_pdf(sheet: Sheet) -> bytes:
@@ -279,7 +294,7 @@ def make_lnch(rng: random.Random) -> str:
     for d in range(10):
         if ids.is_valid_lnch(nine + str(d)):
             return nine + str(d)
-    raise AssertionError("an ЛНЧ check digit always exists")
+    raise CheckDigitError
 
 
 # Wording of the official certificate (образец № 1 по чл. 45, ал. 1 ЗДДФЛ, order ЗМФ-1099,
@@ -1240,7 +1255,7 @@ def make_variant(base: np.ndarray, variant: str, seed: str) -> tuple[bytes, str]
         return encode(perspective(base, rng), "jpg", 80), "jpg"
     if variant in _CAPTURES:
         return apply_capture(base, _CAPTURES[variant], rng), "jpg"
-    raise ValueError(f"unknown variant {variant}")
+    raise UnknownVariantError(variant)
 
 
 def hash_seed(text: str) -> int:

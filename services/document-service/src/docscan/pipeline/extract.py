@@ -145,6 +145,11 @@ def region_words(
         return gap_filter(after, spec.max_gap)
     if spec.region == "same_line":
         return [w for i, w in enumerate(line) if not m.start <= i < m.end]
+    return _words_under(spec, lines, m)
+
+
+def _words_under(spec: FieldSpec, lines: list[list[Word]], m: Match) -> list[Word]:
+    """The words of the ``spec.row``-th line under the anchor (``below``, ``table_cell``)."""
     ax0 = min(w.x0 for w in m.words)
     ax1 = max(w.x1 for w in m.words)
     acy = sum(w.cy for w in m.words) / len(m.words)
@@ -286,10 +291,15 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
         p.factor *= F_REPAIRED
         p.repaired = True
         p.checks.append({"name": "ocr_lookalike_repair", "status": "repaired"})
+    return p if _set_value(p, t, raw) else None
+
+
+def _set_value(p: _Parsed, t: str, raw: str) -> bool:
+    """Sets the value of a money, year or date match; False when ``raw`` has none of that type."""
     if t == "money":
         v = parse_money(raw)
         if v is None:
-            return None
+            return False
         p.value = v
     elif t == "year":
         year = re.search(r"\d{4}", raw)
@@ -303,13 +313,13 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
     else:  # date
         iso, ok = parse_date(raw)
         if iso is None:
-            return None
+            return False
         p.value = iso
         p.checks.append({"name": "calendar_date", "status": "passed" if ok else "failed"})
         if not ok:
             p.factor *= F_INVALID
             p.valid = False
-    return p
+    return True
 
 
 def _parse_text(spec: FieldSpec, text: str, spans: Spans) -> _Parsed | None:

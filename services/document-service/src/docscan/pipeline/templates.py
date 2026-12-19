@@ -306,6 +306,41 @@ def _parse_classify(c: Any, problems: list[str]) -> ClassifyConfig | None:
     )
 
 
+def _field_anchors(spec: dict[str, Any], where: str, problems: list[str]) -> Any:
+    """The ``anchor`` of a field spec as a list or tuple of non-empty strings (empty if invalid)."""
+    anchor = spec.get("anchor")
+    anchors = (anchor,) if isinstance(anchor, str) else anchor
+    if (
+        not isinstance(anchors, (list, tuple))
+        or not anchors
+        or not all(isinstance(a, str) and a.strip() for a in anchors)
+    ):
+        problems.append(f"{where}.anchor: required string or list of strings")
+        return ()
+    return anchors
+
+
+def _field_pattern(spec: dict[str, Any], where: str, problems: list[str]) -> Any:
+    """The ``pattern`` of a field spec, or None when absent or not a valid regular expression."""
+    pattern = spec.get("pattern")
+    if pattern is not None:
+        try:
+            re.compile(pattern)
+        except (re.error, TypeError) as exc:
+            problems.append(f"{where}.pattern: invalid regular expression ({exc})")
+            return None
+    return pattern
+
+
+def _positive_int(spec: dict[str, Any], key: str, where: str, problems: list[str]) -> Any:
+    """``spec[key]`` (default 1) when it is an integer >= 1, else 1 with a problem noted."""
+    value = spec.get(key, 1)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        problems.append(f"{where}.{key}: must be an integer >= 1")
+        return 1
+    return value
+
+
 def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
     if not isinstance(f, dict) or not f:
         problems.append("fields: required non-empty mapping")
@@ -320,43 +355,23 @@ def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
             problems.append(f"{where}: must be a mapping")
             continue
         _unknown(spec, _FIELD_KEYS, f"{where}.", problems)
-        anchor = spec.get("anchor")
-        anchors = (anchor,) if isinstance(anchor, str) else anchor
-        if (
-            not isinstance(anchors, (list, tuple))
-            or not anchors
-            or not all(isinstance(a, str) and a.strip() for a in anchors)
-        ):
-            problems.append(f"{where}.anchor: required string or list of strings")
-            anchors = ()
+        anchors = _field_anchors(spec, where, problems)
         region = spec.get("region", "right_of")
         if region not in REGIONS:
             problems.append(f"{where}.region: {region!r} not one of {', '.join(REGIONS)}")
         ftype = spec.get("type", "text")
         if ftype not in (types := field_types()):
             problems.append(f"{where}.type: {ftype!r} not one of {', '.join(types)}")
-        pattern = spec.get("pattern")
-        if pattern is not None:
-            try:
-                re.compile(pattern)
-            except (re.error, TypeError) as exc:
-                problems.append(f"{where}.pattern: invalid regular expression ({exc})")
-                pattern = None
+        pattern = _field_pattern(spec, where, problems)
         required = spec.get("required", False)
         if not isinstance(required, bool):
             problems.append(f"{where}.required: must be true or false")
             required = False
         ocr = _parse_ocr(spec.get("ocr"), where, problems)
-        occurrence = spec.get("occurrence", 1)
-        if isinstance(occurrence, bool) or not isinstance(occurrence, int) or occurrence < 1:
-            problems.append(f"{where}.occurrence: must be an integer >= 1")
-            occurrence = 1
+        occurrence = _positive_int(spec, "occurrence", where, problems)
         max_gap = spec.get("max_gap", 0.06)
         max_gap = _number(max_gap, f"{where}.max_gap", 0.0, 1.0, problems)
-        row = spec.get("row", 1)
-        if isinstance(row, bool) or not isinstance(row, int) or row < 1:
-            problems.append(f"{where}.row: must be an integer >= 1")
-            row = 1
+        row = _positive_int(spec, "row", where, problems)
         column = _parse_column(spec.get("column"), region, where, problems)
         out[key] = FieldSpec(
             key=key,
@@ -411,6 +426,38 @@ def _parse_ocr(o: Any, where: str, problems: list[str]) -> OcrHints | None:
     return OcrHints(psm=psm, whitelist=wl)
 
 
+def _tolerance(chk: dict[str, Any]) -> Decimal:
+    """The ``tolerance`` of a check (default 0); InvalidOperation when it is not a number >= 0."""
+    tol = Decimal(str(chk.get("tolerance", 0)))
+    if tol < 0:
+        raise InvalidOperation
+    return tol
+
+
+def _check_name(chk: dict[str, Any], where: str, names: set[str], problems: list[str]) -> str:
+    """The ``name`` of a check; it is added to ``names`` (the ones seen so far)."""
+    name = _str(chk, "name", f"{where}.", problems, pattern=_KEY_RE) if "name" in chk else ""
+    if not name:
+        problems.append(f"{where}.name: required")
+    elif name in names:
+        problems.append(f"{where}.name: duplicate check name {name!r}")
+    names.add(name)
+    return name
+
+
+def _check_expr_fields(
+    expr: Expr, fields: dict[str, FieldSpec], where: str, problems: list[str]
+) -> None:
+    for n in expr.names:
+        if n not in fields:
+            problems.append(f"{where}.expr: unknown field {n!r}")
+        elif fields[n].type not in NUMERIC_TYPES:
+            problems.append(
+                f"{where}.expr: field {n!r} has type {fields[n].type}; only "
+                f"{', '.join(NUMERIC_TYPES)} can be used in arithmetic"
+            )
+
+
 def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> list[CheckSpec]:
     if not isinstance(c, list):
         problems.append("checks: must be a list")
@@ -423,12 +470,7 @@ def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> 
             problems.append(f"{where}: must be a mapping")
             continue
         _unknown(chk, _CHECK_KEYS, f"{where}.", problems)
-        name = _str(chk, "name", f"{where}.", problems, pattern=_KEY_RE) if "name" in chk else ""
-        if not name:
-            problems.append(f"{where}.name: required")
-        elif name in names:
-            problems.append(f"{where}.name: duplicate check name {name!r}")
-        names.add(name)
+        name = _check_name(chk, where, names, problems)
         try:
             source = chk.get("expr")
             # not a string: parsed as the empty expression, which is refused the same way
@@ -436,18 +478,9 @@ def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> 
         except ExprError as exc:
             problems.append(f"{where}.expr: {exc}")
             continue
-        for n in expr.names:
-            if n not in fields:
-                problems.append(f"{where}.expr: unknown field {n!r}")
-            elif fields[n].type not in NUMERIC_TYPES:
-                problems.append(
-                    f"{where}.expr: field {n!r} has type {fields[n].type}; only "
-                    f"{', '.join(NUMERIC_TYPES)} can be used in arithmetic"
-                )
+        _check_expr_fields(expr, fields, where, problems)
         try:
-            tol = Decimal(str(chk.get("tolerance", 0)))
-            if tol < 0:
-                raise InvalidOperation
+            tol = _tolerance(chk)
         except InvalidOperation:
             problems.append(f"{where}.tolerance: must be a non-negative number")
             tol = Decimal(0)

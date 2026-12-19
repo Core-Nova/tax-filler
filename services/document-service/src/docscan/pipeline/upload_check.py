@@ -85,21 +85,29 @@ def _inspect_pdf(data: bytes, max_pages: int) -> int:
     except Exception as exc:  # pypdfium2 raises PdfiumError, and others on odd input
         raise UploadRejected("unreadable_file", "The PDF could not be read") from exc
     try:
-        _check_pdfium_active(pdf)
-        pages = len(pdf)
-        if pages < 1:
-            raise UploadRejected("unreadable_file", "The PDF has no pages")
-        if pages > max_pages:
-            raise UploadRejected("too_many_pages", f"The document has more than {max_pages} pages")
-        for index in range(pages):
-            _check_page_size(pdf, index)
-        return pages
+        pages = _check_pdfium_pages(pdf, max_pages)
     except UploadRejected:
         raise
     except Exception as exc:
         raise UploadRejected("unreadable_file", "The PDF could not be read") from exc
+    else:
+        return pages
     finally:
         pdf.close()
+
+
+def _check_pdfium_pages(pdf: pdfium.PdfDocument, max_pages: int) -> int:
+    """The page count of an opened PDF; UploadRejected for active content, none or too many pages
+    or a page of an impossible size."""
+    _check_pdfium_active(pdf)
+    pages = len(pdf)
+    if pages < 1:
+        raise UploadRejected("unreadable_file", "The PDF has no pages")
+    if pages > max_pages:
+        raise UploadRejected("too_many_pages", f"The document has more than {max_pages} pages")
+    for index in range(pages):
+        _check_page_size(pdf, index)
+    return pages
 
 
 def _check_object_counts(data: bytes) -> None:

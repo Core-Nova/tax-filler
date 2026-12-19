@@ -11,6 +11,7 @@ from psycopg.rows import DictRow, dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from docscan.errors import UnknownColumnError
 from docscan.migrations.runner import check_schema, upgrade
 
 STATUSES = (
@@ -161,7 +162,7 @@ class Database:
     ) -> bool:
         """Compare-and-set status change; extra columns may be set. True if a row changed."""
         if not set(fields) <= TRANSITION_COLUMNS:
-            raise ValueError("unknown column")
+            raise UnknownColumnError
         sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in fields]
         args: list[Any] = [to, *fields.values(), doc_id]
         condition = sql.SQL("id = %s")
