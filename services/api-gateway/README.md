@@ -6,17 +6,18 @@ The edge: Kong OSS 3.8 in DB-less mode. There is no code here; the configuration
 
 ## What the configuration does
 
-| Path                                                          | Upstream                                              | At the edge                                                                                                   |
-| ------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `/api` with `Authorization: Bearer …`                         | bff                                                   | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per token `sub`           |
-| `/api` otherwise (web, session cookie)                        | bff                                                   | passes through, the BFF checks the session; same limit                                                        |
-| `/login`                                                      | identity-service                                      | 5 requests a minute and 20 an hour per IP                                                                     |
-| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service                                      | none (public OIDC endpoints)                                                                                  |
-| `/api/firm/v1/events`, `/api/portal/v1/events` (SSE, AF15)     | bff                                                   | the `/api` checks and limits; response buffering off, one hour read timeout (own service entity `bff-events`) |
-| `POST /webhooks/mail/<token>`                                 | conversation-service (`/v1/inbound/<token>`)          | none: the service checks the provider's HMAC; 1 MB, 600 a minute per IP, open if Redis is down                |
-| `POST /webhooks/payments/<provider>`                          | billing-service (`/v1/webhooks/payments/<provider>`)  | same, 64 KB                                                                                                   |
-| `POST /webhooks/esign/<proposal id>`                          | practice-service (`/v1/proposals/<id>/sign-callback`) | same, 64 KB                                                                                                   |
-| anything else (also `/auth`, `/authz/check`, `/users`)        | none                                                  | 404 from the gateway                                                                                          |
+| Path                                                          | Upstream                                              | At the edge                                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `/api` with `Authorization: Bearer …`                         | bff                                                   | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per token `sub`             |
+| `/api` otherwise (web, session cookie)                        | bff                                                   | passes through, the BFF checks the session; same limit                                                          |
+| `/login`                                                      | identity-service                                      | 5 requests a minute and 20 an hour per IP                                                                       |
+| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service                                      | none (public OIDC endpoints)                                                                                    |
+| `/api/firm/v1/events`, `/api/portal/v1/events` (SSE, AF15)    | bff                                                   | the `/api` checks and limits; response buffering off, one hour read timeout (own service entity `bff-events`)   |
+| `POST /webhooks/mail/<token>`                                 | conversation-service (`/v1/inbound/<token>`)          | none: the service checks the provider's HMAC; 1 MB, 600 a minute per IP, open if Redis is down                  |
+| `POST /webhooks/payments/<provider>`                          | billing-service (`/v1/webhooks/payments/<provider>`)  | same, 64 KB                                                                                                     |
+| `POST /webhooks/esign/<proposal id>`                          | practice-service (`/v1/proposals/<id>/sign-callback`) | same, 64 KB                                                                                                     |
+| `POST /webhooks/text-events` (STOP texts, AF21)               | notification-service (`/v1/webhooks/text-events`)     | same, 64 KB; the service checks the HMAC over timestamp, a dot and the body, the five-minute window and repeats |
+| anything else (also `/auth`, `/authz/check`, `/users`)        | none                                                  | 404 from the gateway                                                                                            |
 
 Paths match on a boundary (`/api` and `/api/...`, not `/apiary`). Counters live in Redis (`ratelimit:*`), per route and
 scope: the token subject for bearer calls (a `pre-function` copies `sub` into the internal header `X-Tf-Rate-Subject`;

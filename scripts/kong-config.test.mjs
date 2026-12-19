@@ -22,7 +22,7 @@ const cfg = (name, route) =>
     routes.find((r) => r.name === route),
     name,
   ).config;
-const WEBHOOKS = ['webhook-mail', 'webhook-payments', 'webhook-esign'];
+const WEBHOOKS = ['webhook-mail', 'webhook-payments', 'webhook-esign', 'webhook-text-events'];
 const EVENTS = ['bff-events-bearer', 'bff-events'];
 const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = (kid) => ({ ...publicKey.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' });
@@ -39,7 +39,7 @@ test('the upstreams are the bff, identity-service and the three services that ta
     'http://billing-service.taxfiller.svc:8096',
     'http://conversation-service.taxfiller.svc:8093',
     'http://identity-service.taxfiller.svc:8081',
-    'http://notification-service.taxfiller.svc:8086', // the one-click unsubscribe link (U11)
+    'http://notification-service.taxfiller.svc:8086', // the one-click unsubscribe link (U11) and STOP texts (AF21)
     'http://practice-service.taxfiller.svc:8091',
   ]);
 });
@@ -60,6 +60,7 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
     '~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$',
     '~/webhooks/payments/(?<provider>[a-z][a-z0-9-]{1,30})$',
+    '~/webhooks/text-events$',
   ]);
   for (const r of routes) assert.equal(r.strip_path, false, r.name);
   const re = new RegExp('^' + routes.find((r) => r.name === 'bff-api').paths[0].slice(1));
@@ -310,6 +311,7 @@ test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the pro
       64,
       'kilobytes',
     ],
+    'webhook-text-events': ['/webhooks/text-events', '/v1/webhooks/text-events', 64, 'kilobytes'],
   };
   for (const [name, [sample, uri, size, unit]] of Object.entries(targets)) {
     const r = routes.find((x) => x.name === name);
@@ -346,6 +348,55 @@ test('U11: the one-click unsubscribe link: GET and POST, no token, no rewrite, n
   assert.equal(cfg('request-size-limiting', r.name).allowed_payload_size, 4);
   assert.equal(cfg('rate-limiting', r.name).limit_by, 'ip');
   assert.equal(cfg('rate-limiting', r.name).fault_tolerant, true);
+});
+
+test('AF21: notification-service is reached at two paths only: the unsubscribe link and the STOP texts webhook', () => {
+  const notification = routes.filter((r) => r.service === 'notification');
+  assert.deepEqual(notification.map((r) => r.name).sort(), [
+    'email-unsubscribe',
+    'webhook-text-events',
+  ]);
+  const r = routes.find((x) => x.name === 'webhook-text-events');
+  assert.deepEqual(r.paths, ['~/webhooks/text-events$']);
+  assert.equal(r.preserve_host, true);
+  // the signature is the only proof: no token, session, CSRF or cookie handling at the edge
+  assert.deepEqual(r.plugins.map((p) => p.name).sort(), [
+    'rate-limiting',
+    'request-size-limiting',
+    'request-transformer',
+  ]);
+  for (const path of [
+    '/webhooks/email-events',
+    '/v1/webhooks/email-events',
+    '/v1/webhooks/text-events',
+    '/webhooks/text-events/',
+    '/webhooks/text-eventsx',
+  ]) {
+    assert.notEqual(routeOf(path)?.service, 'notification', path);
+  }
+  assert.equal(routeOf('/webhooks/text-events')?.name, 'webhook-text-events');
+});
+
+// local-vm mounts the base file itself; the other overlays get a copy with their own namespaces (k8s:gen).
+test('the generated overlays carry the STOP texts webhook with the same path, method and plugins', () => {
+  const base = routes.find((x) => x.name === 'webhook-text-events');
+  const shape = (r) => [r.paths, r.methods, r.plugins.map((p) => p.name), r.strip_path];
+  for (const env of ['dev', 'staging', 'prod']) {
+    const file = new URL(`../deploy/k8s/overlays/${env}/apps/kong.yml`, import.meta.url);
+    const overlay = parse(readFileSync(file, 'utf8'));
+    const svc = overlay.services.find((s) => s.name === 'notification');
+    const r = svc?.routes.find((x) => x.name === 'webhook-text-events');
+    assert.ok(r, `${env}: no webhook-text-events route`);
+    assert.deepEqual(shape(r), shape(base), env);
+    assert.equal(
+      r.plugins.find((p) => p.name === 'request-transformer').config.replace.uri,
+      '/v1/webhooks/text-events',
+    );
+    assert.match(
+      svc.url,
+      new RegExp(`^http://notification-service\\.taxfiller-${env}\\.svc:8086$`),
+    );
+  }
 });
 
 test('the generated overlays carry their own web origin', () => {

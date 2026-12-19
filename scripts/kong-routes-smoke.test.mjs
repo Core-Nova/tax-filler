@@ -60,7 +60,7 @@ test('every /api contract path (BFF, firm, portal, admin) is reached by a route 
   }
 });
 
-test('no contract path of another service is reachable at the edge, apart from the three webhook targets', () => {
+test('no contract path of another service is reachable at the edge, apart from the routed webhook targets', () => {
   const edge = routes.filter((r) => !r.name.startsWith('bff-'));
   for (const name of Object.keys(contracts).filter((n) => !BFF_CONTRACTS.includes(n))) {
     for (const { path } of operations(name)) {
@@ -104,7 +104,7 @@ test('the identity routes carry the OIDC endpoints that the contract lists and t
 
 test('every webhook route rewrites onto a POST path of its service contract', () => {
   const webhooks = routes.filter((r) => r.name.startsWith('webhook-'));
-  assert.equal(webhooks.length, 3);
+  assert.equal(webhooks.length, 4);
   for (const r of webhooks) {
     assert.deepEqual(r.methods, ['POST'], r.name);
     const uri = plugin(r, 'request-transformer').config.replace.uri.replace(
@@ -179,7 +179,7 @@ test('no route is without a check: bearer routes verify the token, the rest are 
       `${path}: no security statement`,
     );
   }
-  // Everything else without a token is public by design: OIDC, login, the three signed webhooks and the signed unsubscribe link (U11).
+  // Everything else without a token is public by design: OIDC, login, the four signed webhooks (STOP texts: AF21) and the signed unsubscribe link (U11).
   const publicRoutes = routes
     .filter((r) => hostOf(r.service) !== 'bff')
     .map((r) => r.name)
@@ -191,5 +191,6 @@ test('no route is without a check: bearer routes verify the token, the rest are 
     'webhook-esign',
     'webhook-mail',
     'webhook-payments',
+    'webhook-text-events',
   ]);
 });

@@ -88,6 +88,9 @@ const HIDDEN_PATHS = [
   '/webhooks/unknown/x',
   '/webhooks/mail/abc/extra',
   '/webhooks/esign/not-a-uuid',
+  '/webhooks/text-events/x', // AF21: only the exact path is routed
+  '/webhooks/email-events',
+  '/v1/webhooks/text-events', // the service path itself is not routed, only the rewrite
   '/health',
   '/version',
   '/.env',
