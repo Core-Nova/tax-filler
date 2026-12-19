@@ -23,6 +23,7 @@ from docscan.clients.malware import ClamdScanner, MalwareGate
 from docscan.clients.storage import Storage
 from docscan.clients.tokens import TokenVerifier
 from docscan.config import Settings
+from docscan.errortracking import ErrorTrackingSettings, build_reporter, install
 from docscan.events.revoked import RevokedGrantFollower
 from docscan.firm.bridges_controller import router as bridges_router
 from docscan.firm.config import FileAccessDeps, build_file_service
@@ -33,7 +34,7 @@ from docscan.firm.ingest_controller import router as ingest_router
 from docscan.firm.sort_controller import router as sort_router
 from docscan.firm.statement_controller import router as statement_router
 from docscan.firm.store_controller import router as store_router
-from docscan.flags import FlagStore
+from docscan.flags import ERROR_REPORTING, FlagStore
 from docscan.logs import actor_var, request_id_var
 from docscan.logs import configure as configure_logging
 from docscan.repositories.db import Database
@@ -122,6 +123,13 @@ async def _lifespan(app: FastAPI):
     own: bool = app.state.own_components
     if own:
         configure_logging(c.settings.log_level)
+        flags = c.flags  # OP01: no DSN, no reporter; the flag is read at every report
+        install(
+            build_reporter(
+                ErrorTrackingSettings.from_env(),
+                lambda: flags is not None and flags.enabled(ERROR_REPORTING, None),
+            )
+        )
         await to_thread.run_sync(c.db.open)
         await c.bus.connect()
         if c.revoked is not None:

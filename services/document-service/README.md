@@ -212,6 +212,28 @@ Malware scan (P08): `CLAMD_HOST` (`localhost`), `CLAMD_PORT` (3310), `CLAMD_TIME
 development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` starts clamd from docker-compose (profile
 `clamav`), `pnpm vm vm-clamav.sh eicar` checks it with the EICAR test string, `pnpm vm vm-clamav.sh down` stops it.
 
+## Error reports to GlitchTip (OP01, ADR 0005)
+
+`src/docscan/errortracking/` reports unexpected errors of the API and the worker, off by default: no `ERROR_TRACKING_DSN`,
+no reporter, no thread, no network call. With a DSN it still sends only while the flag `ops.error_reporting` is on (asked at
+every report; `DOCUMENT_FLAGS_ENABLED=ops.error_reporting` until the admin snapshot is read). Variables, the BFF's names:
+`ERROR_TRACKING_DSN`, `ERROR_TRACKING_ENVIRONMENT` (else `VERSION_ENVIRONMENT`), `TAXFILLER_COMMIT` (release),
+`ERROR_TRACKING_TIMEOUT_MS` (2000), `ERROR_TRACKING_MAX_PER_MINUTE` (30), `ERROR_TRACKING_PATTERNS_PATH` (default: the
+shipped `log-patterns.json`, a copy of `deploy/platform/monitoring/log-patterns.json` that a test compares).
+
+- **Own sender, no Sentry SDK** (ADR 0005, point 3): `http.client`, no proxy, no redirect, one background thread with a
+  bounded queue, a 2 s timeout; it talks only to the DSN's host; a failure drops the event.
+- **What is reported:** the catch-all 500 handler of the API (`api/problems.py`; problems, validation and HTTP errors are
+  never reported) and an unexpected failure of a worker job (`events/worker.py`: scan, user deletion, the loops). A scan
+  that ends `rejected`, `unknown` or `unreadable_file` is a result, not an error.
+- **What leaves:** class names, scrubbed messages, stack frames (module path below `src/` or `site-packages/`, function,
+  line; no source lines, no local variables), tags `service`, `kind` (`request` or `job`), the route template, method,
+  request id, job name, a few scalar extras. Never a body, query string, header, cookie, file name or content, OCR text,
+  user or IP. Messages pass the log patterns (EGN, IBAN, e-mail, tokens, phones), then the reporter's own rules (names,
+  Cyrillic words, UUIDs, runs of 6+ digits, document file names, paths); a serialised event that still matches a pattern
+  is dropped.
+- Tests: `tests/test_error_tracking.py` (fake transport; one loopback server for the real one).
+
 ## Hostile uploads, determinism, broker CSV (K24, K19)
 
 - `src/docscan/pipeline/upload_check.py`: header-level limits shared by `complete` (API and firm files) and `scan()`: magic bytes,

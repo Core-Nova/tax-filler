@@ -40,10 +40,17 @@ from nats.errors import TimeoutError as NatsTimeout
 from docscan.clients.bus import Bus
 from docscan.clients.storage import ObjectMissingError, Storage
 from docscan.config import Settings
+from docscan.errortracking import (
+    ErrorContext,
+    ErrorTrackingSettings,
+    build_reporter,
+    install,
+    report_error,
+)
 from docscan.events.metrics import record_stop, serve_metrics
 from docscan.firm.config import build_access_follower, build_bin_purge, build_export_builder
 from docscan.firm.consumer import AccessConsumer
-from docscan.flags import BARCODES, FlagClient, FlagStore
+from docscan.flags import BARCODES, ERROR_REPORTING, FlagClient, FlagStore
 from docscan.logs import configure as configure_logging
 from docscan.logs import ctx
 from docscan.pipeline import ocr
@@ -75,6 +82,11 @@ LEGACY_COUNTRY = "BG"  # the country of every job on the pre-CY14 subject
 UNREADABLE_FILE = "unreadable_file"  # problem code of the document contract (ProblemCode)
 # document.failed carries its own reasons (asyncapi): the stored code, as the event names it
 EVENT_REASON = {UNREADABLE_FILE: "unreadable"}
+
+
+def _job(name: str, **extra: int) -> ErrorContext:
+    """OP01: the context of an unexpected job failure: the job's name and counts, nothing else."""
+    return ErrorContext(kind="job", job=name, extra=dict(extra))
 
 
 class Worker:
@@ -199,6 +211,7 @@ class Worker:
                 await poll(timeout=2.0)
             except Exception as exc:
                 log.error("poll failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("poll"))
                 await asyncio.sleep(2)
 
     async def _cleanup_loop(self) -> None:
@@ -214,6 +227,7 @@ class Worker:
                 )
             except Exception as exc:
                 log.error("cleanup failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("cleanup"))
             await asyncio.sleep(600)
 
     async def purge_bin(self) -> int:
@@ -231,6 +245,7 @@ class Worker:
                 await self.purge_bin()
             except Exception as exc:
                 log.error("bin purge failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("bin_purge"))
             await asyncio.sleep(self.s.bin_purge_interval_seconds)
 
     async def sweep_exports(self) -> int:
@@ -246,6 +261,7 @@ class Worker:
                 await self.sweep_exports()
             except Exception as exc:
                 log.error("client export sweep failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("client_export"))
             await asyncio.sleep(self.s.client_export_interval_seconds)
 
     async def sweep_stuck(self) -> int:
@@ -260,6 +276,7 @@ class Worker:
                 log.error(
                     "sweep failed", extra=ctx(documentId=str(doc_id), error=type(exc).__name__)
                 )
+                report_error(exc, _job("sweep"))
         return n
 
     async def _sweep_loop(self) -> None:
@@ -268,6 +285,7 @@ class Worker:
                 await self.sweep_stuck()
             except Exception as exc:
                 log.error("sweep failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("sweep"))
             await asyncio.sleep(self.s.sweep_interval_seconds)
 
     def stop(self) -> None:
@@ -293,6 +311,7 @@ class Worker:
                 "scan failed",
                 extra=ctx(documentId=doc_id, deliveries=deliveries, error=type(exc).__name__),
             )
+            report_error(exc, _job("scan", deliveries=deliveries))
             if deliveries >= self.s.max_deliveries:
                 await self._give_up(doc_id)
                 await msg.term()
@@ -501,6 +520,7 @@ class Worker:
             await to_thread.run_sync(self.keys.shred, user_id, "user_deleted")
         except Exception as exc:
             log.error("user deletion failed", extra=ctx(error=type(exc).__name__))
+            report_error(exc, _job("user_deleted"))
             await msg.nak(delay=5)
             return
         log.info("documents of deleted user removed", extra=ctx(count=n))
@@ -509,6 +529,7 @@ class Worker:
         except Exception as exc:
             # the deletion is repeatable: the redelivery deletes nothing more and confirms again
             log.error("erasure confirmation not published", extra=ctx(error=type(exc).__name__))
+            report_error(exc, _job("user_deleted"))
             await msg.nak(delay=5)
             return
         await msg.ack()
@@ -552,6 +573,11 @@ async def amain() -> None:
     if sandbox is not None:
         await to_thread.run_sync(sandbox.start)  # imports and templates load now, not later
     worker = Worker(settings, db, Storage(settings), bus, sandbox=sandbox)
+    install(  # OP01: no DSN, no reporter; the flag is read at every report
+        build_reporter(
+            ErrorTrackingSettings.from_env(), lambda: worker.flags.enabled(ERROR_REPORTING, None)
+        )
+    )
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:

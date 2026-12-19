@@ -141,7 +141,7 @@ ignored_imports = ["docscan.firm.* -> docscan.api.principal"]
 [[tool.importlinter.contracts]]
 name = "shared modules import no layer (W11)"
 type = "forbidden"
-source_modules = ["docscan.config", "docscan.logs", "docscan.flags"]
+source_modules = ["docscan.config", "docscan.logs", "docscan.flags", "docscan.errortracking"]
 forbidden_modules = [
     "docscan.api",
     "docscan.events",

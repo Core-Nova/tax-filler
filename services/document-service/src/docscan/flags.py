@@ -28,6 +28,7 @@ BARCODES = "document.barcodes"  # K09; targeting key is the document id
 MALWARE_SCAN = "document.malware_scan"  # P08; targeting key is the document or firm file id
 TAXPAYER_ACCESS = "accountant.taxpayer_access"  # AC01; targeting key is the taxpayer (sub)
 TAXPAYER_KEYS = "privacy.taxpayer_keys"  # AC09; targeting key is the taxpayer
+ERROR_REPORTING = "ops.error_reporting"  # OP01; no subject (process-wide), needs ERROR_TRACKING_DSN
 CODE_DEFAULTS: dict[str, bool] = {
     FIRM_FILES: False,
     FIRM_DOCUMENT_SORTING: False,
@@ -39,6 +40,7 @@ CODE_DEFAULTS: dict[str, bool] = {
     MALWARE_SCAN: False,
     TAXPAYER_ACCESS: False,
     TAXPAYER_KEYS: False,
+    ERROR_REPORTING: False,
 }
 
 

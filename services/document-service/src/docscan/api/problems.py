@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from docscan.errortracking import ErrorContext, report_error
 from docscan.schemas.problems import ProblemError
 
 log = logging.getLogger("docscan.api")
@@ -62,8 +63,21 @@ async def _http(request: Request, e: StarletteHTTPException) -> JSONResponse:
     return problem_response(request, e.status_code, code, "Request failed")
 
 
+def _error_context(request: Request) -> ErrorContext:
+    """Route template, method and request id only; never the path, query, headers or body."""
+    route = request.scope.get("route")
+    template = getattr(route, "path", None)
+    return ErrorContext(
+        kind="request",
+        route=template if isinstance(template, str) else None,
+        method=request.method,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
 async def _unexpected(request: Request, e: Exception) -> JSONResponse:
     log.error("unexpected error", exc_info=e)
+    report_error(e, _error_context(request))  # OP01: the only place that reports a request
     return problem_response(request, 500, "internal_error", "Something went wrong")
 
 

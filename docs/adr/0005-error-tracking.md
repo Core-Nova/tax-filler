@@ -1,6 +1,6 @@
 # ADR 0005: Error tracking with a self-hosted GlitchTip, scrubbed at the source
 
-- **Status:** Accepted (first slice: platform and BFF; Kotlin services done in OP01c; app and document-service follow)
+- **Status:** Accepted (first slice: platform and BFF; Kotlin services done in OP01c; document-service done in OP01d; the app follows)
 - **Date:** 2026-12-19
 - **Deciders:** project owner
 - **Design doc:** item OP01 ("UI · To-do"), phase OP
@@ -92,8 +92,12 @@ Error reports from a browser or phone are a different case, so no client SDK is 
   - errors outside Spring MVC's handler (a servlet filter, Spring Security's own chain in identity-service, its
     authorization-server endpoints) reach Spring Boot's `/error` page, not the shared problem handler, and are not
     reported.
-- **OP01d, document-service:** Python `sentry-sdk` with `send_default_pii=False`, `include_local_variables=False`,
-  no integrations that capture requests or logs as breadcrumbs, and a `before_send` with the same patterns.
+- **OP01d, document-service: done.** Not `sentry-sdk` as first planned: for the reasons of point 3 it has an own sender
+  too (`services/document-service/src/docscan/errortracking`, stdlib only, no new dependency), with the BFF's variable
+  names, the flag `ops.error_reporting`, the same patterns (a shipped copy that a test compares) and the same own rules
+  plus document file names and paths. Hooks: the API's catch-all 500 handler and the worker's job handlers. Owner step as
+  for the Kotlin services: `ERROR_TRACKING_DSN` in the Secret and the Deployments (API and `document-worker-*`), the pods
+  admitted in GlitchTip's NetworkPolicy, the flag on. Details: document-service README, "Error reports to GlitchTip".
 - Alerts from GlitchTip (needs a mail account or chat bot, same gap as Alertmanager and Uptime Kuma).
 
 ## Consequences
