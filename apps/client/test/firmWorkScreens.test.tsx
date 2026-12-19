@@ -121,7 +121,8 @@ describe('Pipelines', () => {
   it('drops a dragged card on another column (web)', async () => {
     const transition = ok(waiting);
     renderFirm(<PipelineScreen />, boardApi({ transition }));
-    await waitFor(() => dom.getByTestId('job-ja'));
+    // The card gets its drag listener in an effect after the board is read; it is draggable once that ran.
+    await waitFor(() => expect(dom.getByTestId('job-ja').draggable).toBe(true));
     const data: Record<string, string> = {};
     const dataTransfer = {
       setData: (k: string, v: string) => (data[k] = v),
