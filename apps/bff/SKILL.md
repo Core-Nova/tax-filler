@@ -56,6 +56,7 @@ GET  /api/admin/templates, GET /api/admin/templates/{name}/{locale}, POST .../te
 GET  /api/admin/audit?staffId&permission&cursor&limit (ADMIN) → audit-service /v1/audit/admin, staff actions newest first (X18)
 /api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
+GET  /metrics                    → Prometheus text, no session, outside /api, not routed by the ingress or Kong (OP01; section "Metrics")
 
 /api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
@@ -262,6 +263,19 @@ cookie, body, user or breadcrumb), `services/errorScrubber.ts` masks message, ta
 drops the event if anything still matches or scrubbing throws; `clients/errorTracker.ts` posts it to the store endpoint
 (2 s timeout, dropped on failure; no `@sentry/node`, see the ADR). `report` never throws or rejects, and the error handler
 does not wait for it. Tests: `test/errorReporting.test.ts`.
+
+## Metrics (OP01)
+
+`GET /metrics` (`routes/metrics.ts`) serves the Prometheus text of `metrics.ts` (client `@prometheus-io/client`; `prom-client`
+is deprecated in its favour): the default process and Node.js metrics, `http_server_requests_seconds{method, uri, status}`
+(the Micrometer name, so the shared RED alerts apply; SLO buckets 0.05 to 5 s) and `bff_downstream_requests_seconds{downstream,
+outcome}` (one attempt of a call through `clients/downstream.ts`). `uri` is the Fastify route template
+(`request.routeOptions.url`), `NOT_FOUND` when none matched, never the raw URL. `metricLabels.ts` mirrors libs/web
+`MetricTagGuard`: an id-like literal segment becomes `{}`, any label value that looks like an e-mail address, a UUID or six
+or more digits `redacted`; no user, firm, case or token is ever a label. The route has no session and lives outside `/api`;
+the ingress and Kong route no `/metrics` (`scripts/kong-e2e.test.mjs`, `test/metrics.test.ts` read the route lists) and
+`allow-scrape-bff` admits Prometheus alone. A failing collector is swallowed; a failed render answers 503 on the scrape only.
+Tests: `test/metrics.test.ts`, `test/metricLabels.test.ts`.
 
 ## Client version (PV16)
 

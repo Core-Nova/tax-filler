@@ -7,6 +7,7 @@ import {
 import { RetryBudget } from './retryBudget.js';
 import { currentTrace, outgoingHeaders } from '../traceContext.js';
 import { telemetry } from '../telemetry.js';
+import { downstreamOutcome, metrics } from '../metrics.js';
 
 /** Limits of one downstream call. `totalTimeoutMs` is the deadline of the whole call, retries included. */
 export interface DownstreamPolicy {
@@ -222,8 +223,15 @@ export class DownstreamCaller {
       trace?.traceparent,
     );
     const headers = { ...outgoingHeaders(trace, undefined, span?.traceparent), ...init.headers };
+    const began = performance.now();
     const result = await this.attempt(name, target, { ...init, headers }, total, connect.signal);
     clearTimeout(timer);
+    // OP01: seconds, service name and outcome only (never the address, a header or a body)
+    metrics().downstream(
+      name,
+      downstreamOutcome(result.response?.status, result.error?.name),
+      (performance.now() - began) / 1000,
+    );
     span?.end(result.response ? { status: result.response.status } : { error: result.error?.name });
     return result;
   }

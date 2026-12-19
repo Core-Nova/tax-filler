@@ -2,7 +2,8 @@
 # exist (an environment that is parked, a service that does not expose metrics yet) is simply absent or `up == 0`.
 # The alerts do NOT depend on `up` for "service down" (they use kube-state-metrics), so a service without a metrics
 # endpoint is not reported as down by a failed scrape. Missing endpoints today: see README "Services without metrics".
-# The `app` list of taxfiller-spring-services is read by scripts/k8s-gen-overlays.mjs (NetworkPolicies): after a change
+# The `app` selectors of every ServiceMonitor below (the list of taxfiller-spring-services, the matchLabels of the BFF and of
+# the document-service API) are read by scripts/k8s-gen-overlays.mjs (NetworkPolicies allow-scrape-<app>): after a change
 # run `pnpm k8s:gen`.
 #
 # Spring Boot services (Kotlin): libs/web gives every service /actuator/prometheus on its `http` port (the registry, the
@@ -48,7 +49,8 @@ spec:
       metricRelabelings:
         - { action: labeldrop, regex: exported_service }
 ---
-# The BFF (Node): no metrics endpoint yet; when it gets one on /metrics of its HTTP port this picks it up.
+# The BFF (Node, OP01): GET /metrics on its HTTP port (8080), no session; http_server_requests_seconds{method,uri,status} has the
+# Micrometer name, so the RED alerts of rules.yaml cover it. Kong and the ingress route no /metrics.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -60,6 +62,28 @@ spec:
     matchNames: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
   selector:
     matchLabels: { app: bff }
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - { sourceLabels: [__meta_kubernetes_service_label_app], targetLabel: service }
+        - { sourceLabels: [__meta_kubernetes_namespace], targetLabel: environment }
+---
+# The document-service API (Python, OP01): GET /metrics on its HTTP port (8085), no token, same series name and labels as the
+# BFF and the Spring services (the RED alerts cover it). The scan workers have their own PodMonitor below (port 9102).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: taxfiller-document-service
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: taxfiller-monitoring }
+spec:
+  namespaceSelector:
+    matchNames: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+  selector:
+    matchLabels: { app: document-service }
   endpoints:
     - port: http
       path: /metrics

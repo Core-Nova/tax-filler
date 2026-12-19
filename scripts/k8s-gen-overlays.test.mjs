@@ -54,14 +54,19 @@ test('an unknown service or a tag instead of a digest is refused', () => {
   }
 });
 
-test('Y12: Prometheus may scrape each Spring service on its own port only, and the committed policies are current', async () => {
-  const { SCRAPE_POLICY_FILE, metricsScrapePolicy, springScrapeTargets } =
+test('Y12, OP01: Prometheus may scrape each monitored app (Spring services, BFF, document-service API) on its own port only, and the committed policies are current', async () => {
+  const { SCRAPE_POLICY_FILE, metricsScrapePolicy, scrapeTargets } =
     await import('./k8s-gen-overlays.mjs');
   const { loadCallMap } = await import('./lib/service-calls.mjs');
   const { readFileSync } = await import('node:fs');
-  const apps = springScrapeTargets();
-  assert.ok(apps.includes('tax-engine') && apps.includes('billing-service') && apps.length >= 13);
-  assert.ok(!apps.includes('bff') && !apps.includes('document-service'));
+  const apps = scrapeTargets();
+  assert.ok(apps.includes('tax-engine') && apps.includes('billing-service') && apps.length >= 15);
+  assert.ok(apps.includes('bff') && apps.includes('document-service'));
+  assert.deepEqual(apps, [...new Set(apps)].sort(), 'sorted, each app once');
+  assert.ok(
+    !apps.includes('document-worker-bg'),
+    'the scan workers have a PodMonitor and their own policy',
+  );
   const services = loadCallMap().services;
   const yaml = metricsScrapePolicy(apps, services);
   assert.equal(readFileSync(join(import.meta.dirname, '..', SCRAPE_POLICY_FILE), 'utf8'), yaml);

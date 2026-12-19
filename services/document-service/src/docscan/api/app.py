@@ -15,6 +15,8 @@ from docscan.api.documents import API_PREFIX
 from docscan.api.documents import router as documents_router
 from docscan.api.export import router as export_router
 from docscan.api.health import router as health_router
+from docscan.api.metrics import MetricsMiddleware
+from docscan.api.metrics import router as metrics_router
 from docscan.api.problems import install_handlers
 from docscan.clients.bus import Bus
 from docscan.clients.malware import ClamdScanner, MalwareGate
@@ -85,6 +87,7 @@ def build_components(
 
 _ROUTERS: tuple[APIRouter, ...] = (
     health_router,
+    metrics_router,
     documents_router,
 )
 
@@ -152,6 +155,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app.state.c = components or build_components()
     install_handlers(app)
     app.middleware("http")(request_context)
+    app.add_middleware(MetricsMiddleware)  # OP01: outermost, so it sees the final status
     _include_routers(app)
     return app
 

@@ -236,6 +236,7 @@ Adding a layout:
 - `POST /v1/documents` → `{documentId, uploadUrl}` (pre-signed PUT, 10 min)
 - `POST /v1/documents/{id}/complete` → enqueue pipeline
 - `GET /version` → `{service, version, commit, builtAt}` from `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`, `TAXFILLER_BUILT_AT` (defaults `dev`/`unknown`), no token (`docscan/api/version.py`, PV22)
+- `GET /metrics` → Prometheus text (`http_server_requests_seconds{method,uri,status}`: route template, guarded labels, SLO buckets), no token, not routed by the ingress or Kong, scraped by Prometheus only (`docscan/api/metrics.py`, OP01). The worker's own endpoint is on 9102.
 - `GET /v1/documents/{id}` → status, `doc_type`, fields
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `DELETE /v1/documents/{id}`

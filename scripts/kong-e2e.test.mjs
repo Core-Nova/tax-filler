@@ -80,6 +80,7 @@ const HIDDEN_PATHS = [
   '/v1/internal/accounts/0b9d6c0e-1111-4222-8333-444455556666/contact-points',
   '/actuator/health',
   '/actuator/prometheus',
+  '/metrics', // BFF and document-service API metrics (OP01), scraped inside the cluster only
   '/admin',
   '/apiary',
   '/oauth',

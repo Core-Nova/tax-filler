@@ -4,17 +4,17 @@ Prometheus, Grafana, kube-state-metrics and the Prometheus operator (kube-promet
 definitions, alert rules and dashboards. **Written and validated offline; not installed** in the running cluster: the owner
 runs the install script. The log stack (Y13: Loki and Grafana Alloy) is a second, separate install, see "Logs (Y13)" below.
 
-| File                                                                     | What                                                                                                  |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `kube-prometheus-stack-values.yaml`                                      | values for chart 96.6.0 (pinned by SHA-256 in the scripts); what is left out is listed there          |
-| `namespace.yaml`                                                         | namespace `monitoring`, Pod Security `restricted` (enforced)                                          |
-| `monitors.yaml`                                                          | ServiceMonitors (Kotlin services, BFF), PodMonitors (scan workers, cert-manager)                      |
-| `rules.yaml`, `tests/rules.test.yaml`                                    | PrometheusRule with our alerts; promtool unit tests                                                   |
-| `dashboards/`                                                            | one JSON per service plus the platform overview, **generated** by `scripts/monitoring-dashboards.mjs` |
-| `grafana-admin.env`                                                      | git-ignored, made by the install script (Grafana admin user and password)                             |
-| `scripts/vm-k8s-monitoring.sh`, `scripts/vm-monitoring-check.sh`         | install (owner) and offline checks                                                                    |
-| `loki-values.yaml`, `alloy-values.yaml`, `log-patterns.json`, `logging/` | log stack (Y13): see "Logs (Y13)" below                                                               |
-| `tempo-values.yaml`, `logging/datasource-tempo.yaml`                     | trace store (OP04): see "Traces (OP04)" below                                                         |
+| File                                                                     | What                                                                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `kube-prometheus-stack-values.yaml`                                      | values for chart 96.6.0 (pinned by SHA-256 in the scripts); what is left out is listed there           |
+| `namespace.yaml`                                                         | namespace `monitoring`, Pod Security `restricted` (enforced)                                           |
+| `monitors.yaml`                                                          | ServiceMonitors (Kotlin services, BFF, document-service API), PodMonitors (scan workers, cert-manager) |
+| `rules.yaml`, `tests/rules.test.yaml`                                    | PrometheusRule with our alerts; promtool unit tests                                                    |
+| `dashboards/`                                                            | one JSON per service plus the platform overview, **generated** by `scripts/monitoring-dashboards.mjs`  |
+| `grafana-admin.env`                                                      | git-ignored, made by the install script (Grafana admin user and password)                              |
+| `scripts/vm-k8s-monitoring.sh`, `scripts/vm-monitoring-check.sh`         | install (owner) and offline checks                                                                     |
+| `loki-values.yaml`, `alloy-values.yaml`, `log-patterns.json`, `logging/` | log stack (Y13): see "Logs (Y13)" below                                                                |
+| `tempo-values.yaml`, `logging/datasource-tempo.yaml`                     | trace store (OP04): see "Traces (OP04)" below                                                          |
 
 ## Install and open
 
@@ -65,21 +65,20 @@ whichever comes first), Grafana 1 Gi, both `local-path` PVCs on drive C:. Images
 | kubelet, cAdvisor, kube-state-metrics | chart                                                              | works: container memory and CPU, restarts, replicas, PVC usage, node conditions                           |
 | cert-manager controller               | PodMonitor `cert-manager`, port `http-metrics`                     | works once installed (certificate expiry)                                                                 |
 | scan workers (`docscan_scan_pending`) | PodMonitor `taxfiller-document-workers`, port 9102                 | works, but the NetworkPolicy lets the `monitoring` namespace in already (document-worker-metrics-ingress) |
-| Kotlin services (13)                  | ServiceMonitor `taxfiller-spring-services`, `/actuator/prometheus` | served by libs/web in 12 of 13 (identity-service: see below); NetworkPolicies `allow-scrape-<app>`        |
-| BFF                                   | ServiceMonitor `taxfiller-bff`, `/metrics`                         | **no endpoint yet**                                                                                       |
+| Kotlin services (13)                  | ServiceMonitor `taxfiller-spring-services`, `/actuator/prometheus` | served by libs/web in all 13 (identity: own chain permits it); NetworkPolicies `allow-scrape-<app>`       |
+| BFF                                   | ServiceMonitor `taxfiller-bff`, `/metrics`                         | served on port 8080 (OP01); NetworkPolicy `allow-scrape-bff`                                              |
+| document-service API                  | ServiceMonitor `taxfiller-document-service`, `/metrics`            | served on port 8085 (OP01); NetworkPolicy `allow-scrape-document-service`                                 |
 
 ### Services without metrics (report for the service owners; nothing here changes a service)
 
-- **identity-service**: gets the endpoint from libs/web like the others, but its own Spring Security chain permits only
-  `/actuator/health/**` and `/actuator/info` (`config/SecurityConfig.kt`), so the scrape is refused (`up == 0`) until
-  `METRICS_PATH` (libs/web) is added to that `permitAll` matcher, with a test.
 - **NetworkPolicy**: the application namespaces have default-deny ingress. `deploy/k8s/base/apps/policies/metrics-scrape.yaml`
-  (generated by `pnpm k8s:gen` from the `app` list of `taxfiller-spring-services` and the ports of
-  `contracts/service-calls.yaml`) admits pods labelled `app.kubernetes.io/name: prometheus` in `monitoring` to each Kotlin
-  service's own port. The scan workers have their own rule (document-worker-metrics-ingress).
-- **BFF**: no `/metrics` (a `prom-client` registry with `http_request_duration_seconds` and the default process metrics is
-  the usual choice; then adapt the BFF dashboard).
-- **document-service API**: no `/metrics` on the API; the worker has it.
+  (generated by `pnpm k8s:gen` from the `app` selectors of every ServiceMonitor of `monitors.yaml` that selects services of
+  the `taxfiller` namespace, and the ports of `contracts/service-calls.yaml`) admits pods labelled
+  `app.kubernetes.io/name: prometheus` in `monitoring` to each scraped app's own port (Kotlin services, BFF, document-service
+  API). The scan workers have their own rule (document-worker-metrics-ingress).
+- **BFF and document-service API** now serve `/metrics` (OP01, section "The BFF and the document-service API" below). The
+  BFF and document-service dashboards still show container panels only; their RED panels can use
+  `http_server_requests_seconds` like the Spring ones.
 - **notification-service**: no dead-letter counter. Alert `TaxfillerDeadLetterDeliveries` waits for
   `notification_delivery_dead_total` (a Micrometer counter `notification.delivery.dead`, labelled by channel, incremented
   when a record becomes `dead`, AF22).
@@ -90,7 +89,7 @@ whichever comes first), Grafana 1 Gi, both `local-path` PVCs on drive C:. Images
 Until a service exports metrics its dashboard shows container panels only; the RED panels say "No data". The "service
 down", restart, memory, PVC, certificate and clamd alerts do not depend on service metrics.
 
-### What a service's metrics may carry (Kotlin services, libs/web `bg.taxfiller.web.metrics`)
+### What a service's metrics may carry (Kotlin services, libs/web `bg.taxfiller.web.metrics`; the BFF and document-service follow the same rules below)
 
 - **Where**: `/actuator/prometheus` on the service's `http` port, next to the health checks, without a token
   (`METRICS_PATH` is public in the bearer filter whatever `public-paths` says). Not reachable from outside: the ingress
@@ -113,6 +112,28 @@ down", restart, memory, PVC, certificate and clamd alerts do not depend on servi
   p95 panels and `TaxfillerHighLatencyP95` (1.5 s), without the ~70 buckets of a full percentile histogram.
 - Tests: `libs/web` `MetricsEndpointTest`, `MetricTagGuardTest`; one `MetricsEndpointTest` each in tax-engine,
   billing-service and audit-service.
+
+### The BFF and the document-service API (OP01)
+
+- **Where**: `GET /metrics` on the service's `http` port (BFF 8080, document-service API 8085), no session and no token
+  (`apps/bff/src/routes/metrics.ts`, `services/document-service/src/docscan/api/metrics.py`). The BFF registers it outside
+  `/api`. Not reachable from outside: the ingress sends only `/api`, the OIDC paths and `/` (to the web apps), Kong routes
+  only named paths, and `scripts/kong-e2e.test.mjs` asserts `/metrics` is not routed (`apps/bff/test/metrics.test.ts` and
+  `services/document-service/tests/test_api_metrics.py` also read the Kong and ingress route lists). Inside the cluster only
+  Prometheus reaches the port beyond the service's callers (`allow-scrape-bff`, `allow-scrape-document-service`).
+- **Series**: `http_server_requests_seconds{method, uri, status}` (histogram, the SLO buckets above) has the Micrometer name on
+  purpose, so `TaxfillerHigh5xxRate` and `TaxfillerHighLatencyP95` cover both without a rule of their own; `uri` is the
+  route template (`/api/v1/cases/:id` in the BFF, `/v1/files/{file_id}` in document-service) or `NOT_FOUND`, `status` the
+  code. Scrapes themselves are not counted. The BFF also serves the default process and Node.js metrics (client
+  `@prometheus-io/client`, the maintained successor of the deprecated `prom-client`) and
+  `bff_downstream_requests_seconds{downstream, outcome}` (one attempt of a call to another service, by configured service
+  name and `2xx`..`5xx` / `timeout` / `network`); document-service adds `process_start_time_seconds` and
+  `process_cpu_seconds_total`.
+- **Label rule**: the same guard as `MetricTagGuard` (`apps/bff/src/metricLabels.ts`, `docscan.api.metrics`): a literal path
+  segment that looks like an id becomes `{}`, a method outside the HTTP methods `OTHER`, any value that looks like an
+  e-mail address, a UUID or six or more digits `redacted`. No user, firm, case or document id and no token is a label.
+- **Safety**: recording never breaks a request (a throwing collector is swallowed); a failed render answers 503 on the
+  scrape only.
 
 ## Dashboards
 

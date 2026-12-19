@@ -21,6 +21,7 @@ import { isDownstreamFailure } from './upstreamErrors.js';
 import { upstreamFailure } from './routes/problem.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { registerVersionRoute } from './routes/version.js';
+import { registerMetricsRoute } from './routes/metrics.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
 import { registerCorrectionRoutes } from './routes/corrections.js';
 import { registerDocumentRequestRoutes } from './routes/documentRequests.js';
@@ -275,6 +276,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     endRequestSpan(req, reply.statusCode);
     done();
   });
+  registerMetricsRoute(app); // OP01: GET /metrics, not routed publicly
 
   // In development the web app is served from another port, so the browser needs explicit
   // permission to call this API with the cookie. Only the configured app origin is allowed;
