@@ -17,11 +17,29 @@ import {
   passwordVar,
   readOperation,
 } from './lib/nats-auth.mjs';
+import {
+  codeUse,
+  knownNames,
+  messagingConstants,
+  refusals,
+  scanText,
+  sourceRoot,
+} from './lib/nats-code-use.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const doc = loadCatalogue(root);
 const users = natsUsers(doc);
 const JS = /^\$JS\./;
+const CATALOGUE_NAME = 'contracts/asyncapi/events.yaml';
+/**
+ * Uses found in code that the contract does not give the service yet. Each one is a ROLLOUT BLOCKER for P06a: with
+ * users on, the server refuses it. Remove the entry once the contract has the operation (the test fails while an entry
+ * is no longer needed, so the list cannot go stale).
+ *   document-service: the firm access consumers of the worker (AX11, docscan/firm/consumer.py; durables
+ *   `document-firm-members` on `identity.member.>` and `document-firm-practice` on `practice.>`) have no receive
+ *   operations in the contract; the worker's start fails on STREAM.INFO.MEMBERS (probed 2026-12-19).
+ */
+const KNOWN_GAPS = { 'document-service': ['stream MEMBERS', 'stream PRACTICE'] };
 
 /** Per user, straight from the operations: the subjects it sends and the core subjects it reads. */
 function expected() {
@@ -148,5 +166,68 @@ describe('NATS users from the event contract (P06a)', () => {
       checked++;
     }
     assert.ok(checked >= 14, `only ${checked} Deployments checked`);
+  });
+});
+
+describe('NATS use in the services’ own code (P06a)', () => {
+  it('lets no service code use a subject, stream or durable its user is not allowed', () => {
+    const uses = contractUse(doc);
+    const known = knownNames(doc, uses);
+    const constants = messagingConstants(root);
+    const replay = new Set(doc['x-nats'].replayConsumers);
+    assert.ok(
+      constants.get('ErasureEvents.STREAM') === 'IDENTITY',
+      'aliases of libs/messaging resolved',
+    );
+    for (const [user, use] of uses) {
+      const found = codeUse(root, user, known, constants);
+      const refused = refusals(found, use, { replay: replay.has(user) }).sort();
+      assert.deepEqual(refused, KNOWN_GAPS[user] ?? [], `${user} (contract: ${CATALOGUE_NAME})`);
+    }
+    const filing = codeUse(root, 'filing-service', known, constants);
+    assert.ok(
+      filing.subjects.has('case.created') && filing.streams.has('FILING'),
+      'scanner reads filing-service',
+    );
+  });
+
+  it('refuses code that uses another service’s subject, stream or durable', () => {
+    const uses = contractUse(doc);
+    const known = knownNames(doc, uses);
+    const constants = messagingConstants(root);
+    const text = [
+      'val a = "user.registered"',
+      'val b = ConsumerSettings(BillingEvents.STREAM, "audit-service-decisions", "x")',
+      "const SOME_CONSUMER = 'a-new-durable'",
+    ].join('\n');
+    const found = scanText(text, known, constants);
+    const refused = refusals(found, uses.get('submission-service'));
+    for (const want of [
+      'subject user.registered',
+      'stream BILLING',
+      'durable audit-service-decisions',
+      'durable a-new-durable',
+    ]) {
+      assert.ok(refused.includes(want), `${want} not refused: ${refused.join(', ')}`);
+    }
+  });
+
+  it('has a NATS user for every service and app whose code connects to NATS', () => {
+    for (const top of ['services', 'apps']) {
+      for (const name of readdirSync(path.join(root, top))) {
+        const dir = sourceRoot(root, name) ?? path.join(root, top, name, 'src');
+        if (!existsSync(dir)) continue;
+        const talks = readdirSync(dir, { recursive: true })
+          .map(String)
+          .filter((f) => /\.(kt|ts|py|ya?ml)$/.test(f) && !f.includes('__pycache__'))
+          .some((f) =>
+            /nats_url|natsUrl|nats-url|nats:\/\//i.test(readFileSync(path.join(dir, f), 'utf8')),
+          );
+        assert.ok(
+          !talks || users[name],
+          `${top}/${name} connects to NATS but has no user in the contract`,
+        );
+      }
+    }
   });
 });

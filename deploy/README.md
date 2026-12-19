@@ -234,6 +234,20 @@ appears in a URL that a client or a log might print. The keys are in `overlays/<
 `nats-<32 hex digits>` (NATS parses the variable, so a password must start with a letter) and create `nats-credentials`
 in both namespaces of the environment. Rolling it out and rotating a password: runbook 5.5.
 
+The code side is checked too: `scripts/lib/nats-code-use.mjs` reads each service's main sources (subject literals and
+the libs/messaging subject and stream constants it references, durable names in `ConsumerSettings`, YAML and
+`*CONSUMER` constants), and `scripts/nats-auth.test.mjs` fails when the code uses a subject, stream or durable the
+service's user is not allowed, or when a service or app whose code connects to NATS has no user. Names built at run time
+(`"${prefix}-user-deleted"`) are not seen statically; the probes and the server's refusal cover them.
+
+Status (2026-12-19): built, rendered, validated with `nats-server -t` and probed against a throwaway server with all
+three clients (`node scripts/nats-auth-probe.mjs`); **not rolled out** to any environment and not run on the full stack.
+**Rollout blocker**: document-service's worker also reads MEMBERS (`identity.member.>`, durable `document-firm-members`)
+and PRACTICE (`practice.>`, durable `document-firm-practice`) for the firm-file access projection (AX11), and the
+contract has no operations for them, so its user may not; with users on, the worker's start fails on
+`$JS.API.STREAM.INFO.MEMBERS` (probed). Add the two receive operations to `contracts/asyncapi/events.yaml`, run
+`pnpm k8s:gen` and drop the entry from `KNOWN_GAPS` in `scripts/nats-auth.test.mjs` before rolling out.
+
 ## Disk and what is not installed
 
 The VM disk file lives on drive C:. Check free space (`(Get-PSDrive C).Free/1GB`) before pulling images;

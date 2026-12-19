@@ -480,8 +480,13 @@ One NATS user per service, permissions generated from `contracts/asyncapi/events
 namespace), keys `NATS_PASSWORD_<USER>`, from the git-ignored `deploy/k8s/overlays/<env>/nats-secrets.env`.
 
 **First rollout to an environment** (needs every image rebuilt: the clients must send the user and use their own reply
-inbox, an old image is refused once NATS has users). Not yet done on any environment (2026-12-18: rendered and validated
-only; the local-vm cluster runs NATS without users):
+inbox, an old image is refused once NATS has users). Not yet done on any environment (2026-12-19: rendered, validated
+and probed against a throwaway server only; the local-vm cluster runs NATS without users). **Blocked** until the
+contract has document-service's two firm access consumers (MEMBERS and PRACTICE, see
+[deploy/README.md](../../deploy/README.md#nats-users-p06a)): without them its worker does not start once NATS has users.
+
+0. Before anything: `pnpm contracts:check` passes with `KNOWN_GAPS` in `scripts/nats-auth.test.mjs` empty, and
+   `node scripts/nats-auth-probe.mjs` passes.
 
 1. Rebuild and push every image that talks to NATS (in the VM): `scripts/docker-build-all.sh --push` (or one by one:
    identity-service tax-engine filing-service submission-service document-service notification-service practice-service
@@ -490,6 +495,10 @@ only; the local-vm cluster runs NATS without users):
    overlay (the new `nats-config` ConfigMap restarts NATS with users, the Secret `nats-credentials` in both namespaces) and
    restarts every Deployment onto the new images. Other environments: `pnpm vm vm-k8s-env-secrets.sh <env>` first, then the
    commit through Argo CD as usual.
+   Order, so that nothing is lost: the new images first (they send a user and work against the server without users,
+   which ignores credentials), NATS with users last. Its streams and consumers stay in `/data` (the same store directory
+   as before), publishers buffer and outboxes keep their rows while NATS restarts, and durable consumers resume from
+   their last acknowledgement.
 3. Check: `wsl -d Ubuntu-24.04 -- kubectl -n taxfiller-data logs statefulset/nats | grep -i violation` is empty (a line
    names the user and the subject it was refused), every Deployment is ready (`pnpm vm vm-k8s-apps-check.sh`), and
    `pnpm k8s:smoke` passes (an upload is scanned: document-service publishes and the worker consumes).
@@ -502,11 +511,16 @@ never in chat, a ticket or a commit), `pnpm vm vm-k8s-env-secrets.sh <env>` (loc
 deployment/<service>`. Between the two restarts the service cannot reconnect (it retries every second and buffers
 publishes; outboxes keep their rows until NATS answers).
 
-**Check the permissions without a cluster**: `pnpm vm vm-nats-auth-check.sh test` (`nats-server -t` on both generated
-configs), `pnpm vm vm-nats-auth-check.sh start` (a throwaway NATS on port 14222 with the development passwords), then
-the probes: `$env:NATS_AUTH_CHECK_URL='nats://localhost:14222'; .\gradlew.bat :libs:messaging:test --tests
-'*NatsPermissionsProbeTest'` (jnats: own durable, refused foreign durable and subject, ordered consumer, insights rebuild),
-`pnpm vm vm-nats-auth-check.sh logs` (only the refusals the probe expects), `pnpm vm vm-nats-auth-check.sh stop`.
+**Check the permissions without a cluster**: `node scripts/nats-auth-probe.mjs` does it all and cleans up: `nats-server -t`
+on both generated configs, a throwaway NATS (container `taxfiller-nats-auth-check`, port `NATS_CHECK_PORT`, default
+14222, the development passwords of `infra/nats/nats.conf`; never the compose NATS or the cluster), the probes of the
+three clients with `NATS_AUTH_CHECK_URL` set, the refusals the server logged, and the container removed. The probes:
+jnats `libs/messaging` `NatsPermissionsProbeTest` (filing-service publishes its events and is refused `user.registered`,
+consumes with its own durable and is refused notification-service's; submission-service's ordered consumer;
+insights-service's rebuild consumer), BFF `test/natsBus.test.ts` (its durable `bff-portal-access`, a core firm event
+subject, refused `STREAM.INFO.BILLING`), document-service `tests/test_bus_auth.py` (its three streams, the erasure durable
+`document-user-deleted`, refused BILLING and filing-service's durable). Step by step: `pnpm vm vm-nats-auth-check.sh
+test|start|logs|stop`, with the probes run in between. Every logged refusal is one a probe expects.
 
 ## 6. Read alerts
 
