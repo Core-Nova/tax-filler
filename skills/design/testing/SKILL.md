@@ -13,21 +13,21 @@ are release-blocking. Everything else is ordinary software quality.
 
 ## Layers
 
-| Layer | Tool | Where | What it proves | Runs |
-| --- | --- | --- | --- | --- |
-| Unit | JUnit 5 + Kotest (Kotlin), pytest (Python), Vitest/Jest (TS) | each service | logic in isolation | every commit |
-| Tax golden cases | JUnit, cases as YAML | tax-engine | each tax year's results match accountant-approved answers | every commit |
-| Property / mutation | Kotest property, Pitest | tax-engine, identity | invariants hold; tests actually detect changes | PR, nightly |
-| OCR golden set | pytest + sample corpus | document-service | classification and field accuracy do not regress | every commit to service or templates |
-| Component | Testcontainers (PostgreSQL, Redis, NATS, MinIO) | each service | service + its real stores | PR |
-| Contract | Pact (consumer-driven), OpenAPI diff | between client↔bff↔services | no provider breaks a consumer | PR |
-| End-to-end, web | **Playwright** | `e2e/` against full stack | user journeys through the real UI | PR (smoke), nightly (full) |
-| End-to-end, native | Maestro | `e2e/native/` | camera, biometrics, push, deep links | nightly, pre-release |
-| API security | Playwright API tests + OWASP ZAP baseline | `e2e/security/` | cross-tenant access, auth edge cases | PR, nightly |
-| Load | k6 | `perf/` | season-peak capacity | weekly pre-season, pre-release |
-| Accessibility | axe-core via Playwright | `e2e/` | WCAG 2.2 AA on web | PR |
-| Visual | Playwright screenshots | client, rendered forms | UI and form PDFs unchanged | PR |
-| Cluster policy | Kyverno CLI (`kyverno test`, `kyverno apply`) | `deploy/platform/kyverno/tests` | each admission policy refuses its bad pods, passes its good ones; every rendered environment complies | `pnpm k8s:policy:test`, `k8s:policy:check` |
+| Layer               | Tool                                                         | Where                           | What it proves                                                                                        | Runs                                       |
+| ------------------- | ------------------------------------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Unit                | JUnit 5 + Kotest (Kotlin), pytest (Python), Vitest/Jest (TS) | each service                    | logic in isolation                                                                                    | every commit                               |
+| Tax golden cases    | JUnit, cases as YAML                                         | tax-engine                      | each tax year's results match accountant-approved answers                                             | every commit                               |
+| Property / mutation | Kotest property, Pitest                                      | tax-engine, identity            | invariants hold; tests actually detect changes                                                        | PR, nightly                                |
+| OCR golden set      | pytest + sample corpus                                       | document-service                | classification and field accuracy do not regress                                                      | every commit to service or templates       |
+| Component           | Testcontainers (PostgreSQL, Redis, NATS, MinIO)              | each service                    | service + its real stores                                                                             | PR                                         |
+| Contract            | Pact (consumer-driven), OpenAPI diff                         | between client↔bff↔services     | no provider breaks a consumer                                                                         | PR                                         |
+| End-to-end, web     | **Playwright**                                               | `e2e/` against full stack       | user journeys through the real UI                                                                     | PR (smoke), nightly (full)                 |
+| End-to-end, native  | Maestro                                                      | `e2e/native/`                   | camera, biometrics, push, deep links                                                                  | nightly, pre-release                       |
+| API security        | Playwright API tests + OWASP ZAP baseline                    | `e2e/security/`                 | cross-tenant access, auth edge cases                                                                  | PR, nightly                                |
+| Load                | k6                                                           | `perf/`                         | season-peak capacity                                                                                  | weekly pre-season, pre-release             |
+| Accessibility       | axe-core via Playwright                                      | `e2e/`                          | WCAG 2.2 AA on web                                                                                    | PR                                         |
+| Visual              | Playwright screenshots                                       | client, rendered forms          | UI and form PDFs unchanged                                                                            | PR                                         |
+| Cluster policy      | Kyverno CLI (`kyverno test`, `kyverno apply`)                | `deploy/platform/kyverno/tests` | each admission policy refuses its bad pods, passes its good ones; every rendered environment complies | `pnpm k8s:policy:test`, `k8s:policy:check` |
 
 ## Playwright end-to-end
 
@@ -35,6 +35,7 @@ Runs against the Expo **web** build with the whole stack in Docker Compose
 (or an ephemeral namespace), seeded per test.
 
 Setup rules:
+
 - Each test creates its own users through API fixtures; no shared accounts.
 - Auth via `storageState` per role produced by a setup project, not UI login,
   except in the login tests themselves.
@@ -47,25 +48,25 @@ Setup rules:
 
 ### Journeys (each is one spec file)
 
-| # | Journey | Asserts |
-| --- | --- | --- |
-| 1 | Anonymous estimate → sign-up | estimate shown without account; no identifiers requested |
-| 2 | Employee with two children claims relief | upload employer certificate → fields proposed → confirm → relief found → review shows refund matching the golden case |
-| 3 | Freelancer with civil-contract income | payment slips uploaded, 25% expenses applied, equalisation table shown, tax due matches golden case |
-| 4 | Landlord, tenant is a private person | manual entry, 10% expenses, no document needed |
-| 5 | Document the scanner cannot identify | stored as unknown, user types values, flow continues |
-| 6 | Low-confidence field | shown empty with highlighted region; cannot proceed without confirming |
-| 7 | Pay → approve → guided filing → enter NRA number | case reaches `filed`; PDF downloadable |
-| 8 | Accountant invites client; client grants edit for 2025 | invitation email link works; grant visible to both |
-| 9 | Accountant prepares client's return; client approves | acting banner visible; client sees audit entries; accountant cannot approve |
-| 10 | Client revokes grant mid-session | accountant's next action is refused; UI returns to client list |
-| 11 | Accountant tries another accountant's client (URL tampering) | 403/404, nothing rendered, audit row written |
-| 12 | Two editors on one case | second writer sees the conflict state, no data lost |
-| 13 | Change after approval | approval voided; filing blocked until re-approved |
-| 14 | Tax year 2025 vs 2026 | amounts in лв vs €; correct rule pack; no mixing |
-| 15 | Language switch bg/en | every screen in the journey renders without missing keys |
-| 16 | Account deletion | data gone from every service API; login refused |
-| 17 | Session expiry and rate limiting | graceful re-login; 429 handled with a wait message |
+| #   | Journey                                                      | Asserts                                                                                                               |
+| --- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | Anonymous estimate → sign-up                                 | estimate shown without account; no identifiers requested                                                              |
+| 2   | Employee with two children claims relief                     | upload employer certificate → fields proposed → confirm → relief found → review shows refund matching the golden case |
+| 3   | Freelancer with civil-contract income                        | payment slips uploaded, 25% expenses applied, equalisation table shown, tax due matches golden case                   |
+| 4   | Landlord, tenant is a private person                         | manual entry, 10% expenses, no document needed                                                                        |
+| 5   | Document the scanner cannot identify                         | stored as unknown, user types values, flow continues                                                                  |
+| 6   | Low-confidence field                                         | shown empty with highlighted region; cannot proceed without confirming                                                |
+| 7   | Pay → approve → guided filing → enter NRA number             | case reaches `filed`; PDF downloadable                                                                                |
+| 8   | Accountant invites client; client grants edit for 2025       | invitation email link works; grant visible to both                                                                    |
+| 9   | Accountant prepares client's return; client approves         | acting banner visible; client sees audit entries; accountant cannot approve                                           |
+| 10  | Client revokes grant mid-session                             | accountant's next action is refused; UI returns to client list                                                        |
+| 11  | Accountant tries another accountant's client (URL tampering) | 403/404, nothing rendered, audit row written                                                                          |
+| 12  | Two editors on one case                                      | second writer sees the conflict state, no data lost                                                                   |
+| 13  | Change after approval                                        | approval voided; filing blocked until re-approved                                                                     |
+| 14  | Tax year 2025 vs 2026                                        | amounts in лв vs €; correct rule pack; no mixing                                                                      |
+| 15  | Language switch bg/en                                        | every screen in the journey renders without missing keys                                                              |
+| 16  | Account deletion                                             | data gone from every service API; login refused                                                                       |
+| 17  | Session expiry and rate limiting                             | graceful re-login; 429 handled with a wait message                                                                    |
 
 Journeys 2, 3, 7, 9, 10, 11 are the PR smoke set.
 
@@ -107,6 +108,37 @@ OCR golden suites pass with no accuracy regression, the authorization matrix
 passes, Playwright smoke passes, no new high-severity dependency finding.
 Nightly: full Playwright, Maestro, ZAP, mutation tests. Pre-season: load test
 and the accountant manual comparison.
+
+## Coverage (TP03)
+
+Coverage is a floor, not a goal: it catches a module whose tests were never written, it does not show that the tests
+are good (the rules below and mutation tests do that). The minimum comes from the **type** of the folder; the table is
+the `coverage:` section of `docs/engineering/service-types.yaml`, in percent, set at or just under what was measured, so
+a figure only goes up.
+
+| Type                                      | lines / statements | functions | branches | Measured 2026-12-18 (lines, functions, branches)                   |
+| ----------------------------------------- | ------------------ | --------- | -------- | ------------------------------------------------------------------ |
+| library (`packages/*`)                    | 88                 | 85        | 85       | flags 91.4/90.0/89.4, test-data 94.0/89.3/89.4, authz 100/100/97.3 |
+| client app (`apps/client`, `apps/admin`)  | 88                 | 80        | 85       | client 91.6/84.0/89.1, admin 96.2/91.6/88.2                        |
+| BFF (`apps/bff`)                          | 83                 | 88        | 85       | 86.1/90.8/88.5                                                     |
+| REST service, Python (`document-service`) | 70                 |           |          | not measured (pytest-cov is not in the offline cache)              |
+
+- **TypeScript:** every Vitest config reads its minimum with `coverageFor()` from `scripts/lib/coverage-thresholds.mjs`
+  (v8 provider, `src/**`, reports in `coverage/`). The plain `test` script does not measure; `pnpm --filter
+@taxfiller/bff run test:coverage` does (`scripts/run-coverage.mjs`) and fails below the minimum. The provider
+  `@vitest/coverage-v8` is a devDependency only where the lockfile has it (today `apps/client`); elsewhere the script
+  prints "coverage skipped" and exits 0. It is added to the other packages with a real `pnpm install` when the registry
+  is reachable (a hand-edited lockfile is not accepted).
+- **Python:** `uv run --with pytest-cov pytest --cov` in `services/document-service`; `fail_under` in `pyproject.toml`
+  equals the lines minimum of the table (checked by `scripts/coverage-thresholds.test.mjs`). Plain `uv run pytest` does
+  not measure.
+- **Kotlin:** not wired yet. The plan is Kover applied once in the `buildSrc` convention plugin with a `koverVerify`
+  rule whose minimum is read from the same table; it waits until the Kover plugin can be resolved (it was not in the
+  Gradle cache when TP03 was built).
+- **CI:** the `typescript` job runs `test:coverage` (where a package has it) and, with the `python` job, prints a table into the job summary (`scripts/coverage-summary.mjs`) and
+  upload the reports as artifacts; the services and packages are not listed by hand.
+- A new package gets a line in `folders:` (already required) and its type needs a `coverage:` line; the config fails
+  loudly otherwise.
 
 ## Test data
 

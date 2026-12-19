@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { coverageFor } from '../../scripts/lib/coverage-thresholds.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -10,4 +12,6 @@ const require = createRequire(import.meta.url);
  */
 export default defineConfig({
   resolve: { alias: [{ find: /^graphql$/, replacement: require.resolve('graphql') }] },
+  // TP03: the minimum comes from the app type in docs/engineering/service-types.yaml
+  test: { coverage: coverageFor(fileURLToPath(new URL('.', import.meta.url))) },
 });

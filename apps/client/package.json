@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "pnpm run test:web && pnpm run test:native",
     "test:web": "vitest run",
+    "test:coverage": "node ../../scripts/run-coverage.mjs",
     "test:native": "vitest run -c vitest.native.config.ts",
     "graphql:gen": "node scripts/graphql-codegen.mjs",
     "graphql:check": "node scripts/graphql-codegen.mjs --check",

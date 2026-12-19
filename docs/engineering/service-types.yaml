@@ -51,3 +51,14 @@ folders:
   jurisdictions/bg: library
   jurisdictions/xt: library
   scripts: scripts
+
+# Coverage minimum per type (TP03), in percent. Vitest reads it through scripts/lib/coverage-thresholds.mjs (a package
+# below its type's minimum fails `pnpm --filter <pkg> test`); document-service's `fail_under` (lines, REST service) in
+# pyproject.toml must equal it (scripts/coverage-thresholds.test.mjs). Set at or just under the figure measured on
+# 2026-12-18 (see skills/design/testing/SKILL.md), so a figure may only be raised. Types without a line have no measured
+# module yet; the Kotlin types follow once Kover is resolvable (TP03 note).
+coverage:
+  library: { lines: 88, statements: 88, functions: 85, branches: 85 }
+  client app: { lines: 88, statements: 88, functions: 80, branches: 85 }
+  BFF: { lines: 83, statements: 83, functions: 88, branches: 85 }
+  REST service: { lines: 70, statements: 70, functions: 60, branches: 55 }

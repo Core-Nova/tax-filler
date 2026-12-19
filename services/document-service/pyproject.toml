@@ -68,6 +68,17 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 asyncio_default_test_loop_scope = "function"
 
+# TP03: measured with `uv run --with pytest-cov pytest --cov` (CI does; pytest-cov is not in uv.lock). fail_under is the
+# minimum of the service type "REST service" in docs/engineering/service-types.yaml (`coverage:`); the test
+# scripts/coverage-thresholds.test.mjs keeps the two equal.
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 70
+skip_covered = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

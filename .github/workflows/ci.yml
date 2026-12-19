@@ -135,6 +135,24 @@ jobs:
       - name: Test
         if: matrix.test
         run: pnpm --filter "${{ matrix.name }}" run test
+      # TP03: Vitest with v8 coverage (skips when the package has no provider installed); the minimum per type is in
+      # docs/engineering/service-types.yaml and a package below it fails here.
+      - name: Coverage
+        if: matrix.test
+        run: pnpm --filter "${{ matrix.name }}" run --if-present test:coverage
+      - name: Coverage summary
+        if: always() && matrix.test
+        env:
+          DIR: ${{ matrix.dir }}
+          NAME: ${{ matrix.name }}
+        run: node scripts/coverage-summary.mjs "$NAME" "$DIR/coverage/coverage-summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage
+        if: always() && matrix.test
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-ts-${{ strategy.job-index }}
+          path: ${{ matrix.dir }}/coverage
+          if-no-files-found: ignore
 
   # MB09: any workspace package with a budget:startup script (scripts/ci-affected.mjs derives the list)
   budget:
@@ -195,7 +213,24 @@ jobs:
       - run: uv run ruff check .
       - run: uv run python ../../scripts/check-code-shape.py
       - run: uv run --with import-linter lint-imports
-      - run: uv run pytest -q
+      # TP03: coverage with the fail_under of pyproject.toml; pytest-cov is added for the run (not in uv.lock)
+      - run: uv run --with pytest-cov pytest -q --cov --cov-report=term --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+      - name: Coverage summary
+        if: always()
+        working-directory: ${{ github.workspace }}
+        env:
+          NAME: ${{ matrix.name }}
+          DIR: ${{ matrix.dir }}
+        run: node scripts/coverage-summary.mjs "$NAME" "$DIR/coverage.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-python-${{ strategy.job-index }}
+          path: |
+            ${{ matrix.dir }}/coverage.xml
+            ${{ matrix.dir }}/coverage.json
+          if-no-files-found: ignore
 
   contracts:
     name: contracts lint
