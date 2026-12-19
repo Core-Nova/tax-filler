@@ -1001,6 +1001,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbound/delivery-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delivery events of sent firm e-mail from the mail provider (webhook)
+         * @description AX08, flag `firm.mail`. The provider reports what became of the firm's sent mail, in our own provider-neutral
+         *     shape (`DeliveryEventBatch`; a vendor's format is mapped to it by its adapter). Authenticated exactly like the
+         *     inbound webhook but under its own secret (`CONVERSATION_DELIVERY_SECRET`): before the body is read, its size (413
+         *     above the configured limit, 64 KiB by default), the HMAC-SHA256 over `X-Timestamp`, a dot and the raw body, and
+         *     the time within five minutes (401 `invalid_signature`). Each event finds its mail by `messageId`, the id the mail
+         *     sender answered at send time (SMTP: the `Message-ID` `<mail id@domain>`); an unknown id, a firm with `firm.mail`
+         *     off, a repeated `eventId` and an event the precedence rule ignores all answer 202 and change nothing, so the
+         *     answer never tells whether an id exists. `delivered` stamps `deliveredAt` (never on a bounced mail); `opened`,
+         *     `bounced` and an inbound reply move the mail only by its state machine (sent → opened, sent/opened → bounced or
+         *     replied), so a late event never undoes a later state. Only the status, the time and the bounce class are kept,
+         *     never a diagnostic text. A `hard` bounce makes a `new` triage item naming the mail (`mailId`); nothing is resent.
+         *     `opened` is taken only where the environment allows it (`CONVERSATION_DELIVERY_ACCEPT_OPENED`); the service adds
+         *     no tracking to outgoing mail. Nothing of an event is logged.
+         */
+        post: operations["receiveDeliveryEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inbound/{mailboxToken}": {
         parameters: {
             query?: never;
@@ -1373,6 +1405,11 @@ export interface components {
              * @enum {string}
              */
             priority?: "normal" | "urgent";
+            /**
+             * Format: uuid
+             * @description AX08: the firm e-mail that bounced hard; the item asks a member to correct the address and resend (nothing is resent by itself). Set by the service only
+             */
+            readonly mailId?: string;
         };
         AssignInput: {
             /** Format: uuid */
@@ -1518,6 +1555,26 @@ export interface components {
              * @description Read-only
              */
             sentAt?: string | null;
+            /**
+             * Format: date-time
+             * @description AX08: when the provider reported it delivered (flag `firm.mail`); cleared by `resend`
+             */
+            readonly deliveredAt?: string;
+            /**
+             * Format: date-time
+             * @description AX08: when the provider reported it opened, where the environment takes opens; cleared by `resend`
+             */
+            readonly openedAt?: string;
+            /**
+             * Format: date-time
+             * @description AX08: when the provider reported the bounce; cleared by `resend`
+             */
+            readonly bouncedAt?: string;
+            /**
+             * @description AX08: the coarse class of the bounce, never the provider diagnostic text; cleared by `resend`
+             * @enum {string}
+             */
+            readonly bounceClass?: "hard" | "soft" | "blocked";
         };
         SendInput: {
             /**
@@ -1575,6 +1632,25 @@ export interface components {
         CommentPage: {
             items: components["schemas"]["Comment"][];
             nextCursor: string | null;
+        };
+        /** @description AX08: provider delivery events in our own provider-neutral shape (a vendor adapter maps its format to it). Ids, codes and times only */
+        DeliveryEventBatch: {
+            events: components["schemas"]["DeliveryEvent"][];
+        };
+        DeliveryEvent: {
+            /** @description The provider id of the event; a repeat changes nothing */
+            eventId: string;
+            /** @description The id the mail sender answered when the mail was sent (SMTP: its `Message-ID`) */
+            messageId: string;
+            /** @enum {string} */
+            type: "delivered" | "bounced" | "opened";
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * @description Required for `bounced`: `hard` the address takes no mail, `soft` a passing failure, `blocked` refused by policy. No diagnostic text is taken
+             * @enum {string}
+             */
+            bounceClass?: "hard" | "soft" | "blocked";
         };
         /** @description The provider's parsed message (field names are mapped by the provider adapter) */
         InboundMail: {
@@ -3717,6 +3793,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    receiveDeliveryEvents: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the delivery secret, hex */
+                "X-Signature": string;
+                /** @description Provider time of sending (RFC 3339) */
+                "X-Timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryEventBatch"];
+            };
+        };
+        responses: {
+            /** @description Accepted: applied, a repeat, ignored by precedence, or naming a message not known here */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
         };
     };
     receiveInboundMail: {

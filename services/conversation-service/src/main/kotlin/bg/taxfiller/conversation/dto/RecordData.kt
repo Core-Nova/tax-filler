@@ -58,6 +58,8 @@ data class TriageItemData(
     val taskId: UUID? = null,
     @field:Size(max = 200) val taskTitle: String? = null,
     @field:Pattern(regexp = "normal|urgent") val priority: String? = null,
+    /** The firm e-mail that bounced hard (AX08): the item asks a member to fix the address and resend; server-owned. */
+    val mailId: UUID? = null,
 )
 
 /**
@@ -142,6 +144,12 @@ data class MailData(
     @field:Size(max = 100) val authorId: String? = null,
     val sendAt: Instant? = null,
     val sentAt: Instant? = null,
+    /** AX08, from the provider's delivery events (server-kept, cleared by `resend`): when it was delivered, opened, bounced. */
+    val deliveredAt: Instant? = null,
+    val openedAt: Instant? = null,
+    val bouncedAt: Instant? = null,
+    /** AX08: the coarse class of a bounce; never the provider's diagnostic text. */
+    @field:Pattern(regexp = "hard|soft|blocked") val bounceClass: String? = null,
 )
 
 /**

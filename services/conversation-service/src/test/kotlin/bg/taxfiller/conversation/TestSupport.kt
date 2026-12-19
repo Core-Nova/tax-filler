@@ -139,9 +139,10 @@ class FakeMailSender : MailSender {
 
     @Volatile var failing = false
 
-    override fun send(mail: OutgoingMail) {
+    override fun send(mail: OutgoingMail): String {
         if (failing) throw MailUnavailableException()
         sent += mail
+        return mail.messageId
     }
 
     /** What went out with [messageId] (`<mail id@domain>`). */

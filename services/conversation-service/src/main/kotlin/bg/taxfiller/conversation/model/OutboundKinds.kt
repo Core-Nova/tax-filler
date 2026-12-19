@@ -13,7 +13,8 @@ import java.time.Instant
  * Firm e-mail to a client (demo `LIFE.mail`, contract statuses): a `draft` is sent by the `send` command (its own route,
  * not `/transitions`) at once (`sent`) or at a time (`scheduled`, sent by the schedule sweep or by `send` again). Once
  * sent it is locked (`mail_sent`: no edit, no delete) but still moves the way the provider reports it: `sent` → `opened`
- * → `replied`, and `bounced`, from which `resend` sends it again. Recipients, subject and body are personal data and
+ * → `replied`, and `bounced`, from which `resend` sends it again (AX08: driven by the provider's delivery events and by
+ * inbound replies, [DeliveryPrecedence]; members can still move it). Recipients, subject and body are personal data and
  * stay sealed; `subjectIndex` (a keyed index of the whole subject) is what `q` matches.
  */
 object MailKind : RecordKind {
@@ -48,7 +49,7 @@ object MailKind : RecordKind {
     override val table = RecordTables.MAIL
     override val initialStatus = DRAFT
     override val writePermission = ConversationPermissions.MAIL_SEND
-    override val readOnlyFields = setOf(AUTHOR_ID, SEND_AT, SENT_AT)
+    override val readOnlyFields = setOf(AUTHOR_ID, SEND_AT, SENT_AT) + DeliveryPrecedence.FIELDS
     override val sealedFields = setOf(TO, CC, SUBJECT, BODY)
     override val indexFields = setOf(SUBJECT_INDEX)
     override val movesWhenLocked = true

@@ -8,11 +8,13 @@ private const val DEFAULT_RESEAL_INTERVAL_MS = 300_000L
 private const val DEFAULT_RESEAL_BATCH = 200
 private const val DEFAULT_RAW_MAX_BYTES = 26_214_400
 private const val DEFAULT_ATTACHMENT_BYTES = 10_485_760
+private const val DEFAULT_DELIVERY_MAX_BYTES = 65_536
 
 /**
  * `taxfiller.conversation`: NATS, the consumers, the outbox relay, the flags this environment turns on, the inbound
  * webhook (signing secret, size limit, inbound domain), the body keys, the snooze sweep, the owners of commented records
- * and the firm's e-mail (schedule sweep, `Message-ID` domain, where template names come from).
+ * and the firm's e-mail (schedule sweep, `Message-ID` domain, where template names come from), and the delivery-event
+ * webhook (AX08).
  */
 @ConfigurationProperties("taxfiller.conversation")
 data class ConversationProperties(
@@ -27,7 +29,18 @@ data class ConversationProperties(
     val comments: Comments = Comments(),
     val mail: Mail = Mail(),
     val firmMail: FirmMail = FirmMail(),
+    val delivery: Delivery = Delivery(),
 ) {
+    /** AX08: the provider's delivery-event webhook (`/v1/inbound/delivery-events`), signed like the inbound one under its own secret. */
+    data class Delivery(
+        /** HMAC-SHA256 key shared with the mail provider for delivery events, not the inbound one. Empty refuses every call. Never logged. */
+        val signingSecret: String = "",
+        /** The largest body taken (413 above it). */
+        val maxBytes: Int = DEFAULT_DELIVERY_MAX_BYTES,
+        /** Whether provider-reported opens move mail to `opened`; off, `opened` events are taken and ignored. No tracking is added here. */
+        val acceptOpened: Boolean = false,
+    )
+
     /** AF14 (flag `firm.mail`): firm addresses, raw inbound mail, its limits and sources, contact matching and attachment filing. */
     data class FirmMail(
         /** The domain firm addresses live on (`<slug>@domain`, `<slug>+r-<token>@domain`). */

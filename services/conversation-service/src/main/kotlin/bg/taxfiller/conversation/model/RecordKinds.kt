@@ -165,6 +165,9 @@ object TriageItemKind : RecordKind {
     const val CLIENT_ID = "clientId"
     const val ENTITY_ID = "entityId"
     const val THREAD_ID = "threadId"
+
+    /** The firm e-mail a hard bounce item is about (AX08); server-owned. */
+    const val MAIL_ID = "mailId"
     const val SUBJECT = "subject"
     const val FROM_ADDRESS = "fromAddress"
     const val TASK_ID = "taskId"

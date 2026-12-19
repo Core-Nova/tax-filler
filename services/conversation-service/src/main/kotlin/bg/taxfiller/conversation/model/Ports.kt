@@ -123,7 +123,11 @@ data class OutgoingMail(
  * when the mail server cannot take it (nothing was sent).
  */
 fun interface MailSender {
-    fun send(mail: OutgoingMail)
+    /**
+     * Hands [mail] over and answers the provider's id of the message, which its delivery events will name (SMTP: the
+     * [OutgoingMail.messageId] set here; an API provider: the id it gives back).
+     */
+    fun send(mail: OutgoingMail): String
 }
 
 /**

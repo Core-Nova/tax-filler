@@ -435,6 +435,17 @@ interface RateFeedbackEndpoint {
     ): Feedback
 }
 
+/** `POST /v1/inbound/delivery-events` of conversation-service (`receiveDeliveryEvents`). */
+interface ReceiveDeliveryEventsEndpoint {
+    @PostMapping("/inbound/delivery-events")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun receiveDeliveryEvents(
+        @RequestBody request: DeliveryEventBatch,
+        @RequestHeader("X-Signature") xSignature: String,
+        @RequestHeader("X-Timestamp") xTimestamp: Instant,
+    )
+}
+
 /** `POST /v1/inbound/{mailboxToken}` of conversation-service (`receiveInboundMail`). */
 interface ReceiveInboundMailEndpoint {
     @PostMapping("/inbound/{mailboxToken}")

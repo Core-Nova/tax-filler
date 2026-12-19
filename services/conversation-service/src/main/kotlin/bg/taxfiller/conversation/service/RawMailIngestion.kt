@@ -105,6 +105,7 @@ class RawMailIngestion(
                 attachmentsJson = parts.json.writeValueAsString(filed.map { it.toMap() }),
                 filed = filed.filterIsInstance<Filing.Done>().map { it.attachment },
                 afterTaken = { thread -> remember(route.firmId, thread, messageId, mail) },
+                answers = listOfNotNull(mail.inReplyTo) + mail.references.reversed(),
             )
         val taken = parts.inbound.takeRouted(InboundRoute(route.firmId, route.mailboxId), message(messageId, mail, filed.size), hint)
         return if (taken) RawOutcome.TAKEN else RawOutcome.REPEAT

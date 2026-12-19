@@ -11,12 +11,12 @@ import org.springframework.mail.javamail.MimeMessageHelper
  * [MailSender] over SMTP (`spring.mail.*`): Mailpit in development, the firm's mail provider elsewhere. Plain text,
  * sent from the firm's mailbox address (AF14: or the firm address, with its name, `Reply-To` and `References`) with the
  * mail record's own `Message-ID`. A refusal of the server is 503
- * `mail_unavailable`; nothing of the mail is logged.
+ * `mail_unavailable`; nothing of the mail is logged. The provider id answered is the `Message-ID` set here.
  */
 class SmtpMailSender(
     private val mailSender: JavaMailSender,
 ) : MailSender {
-    override fun send(mail: OutgoingMail) {
+    override fun send(mail: OutgoingMail): String {
         val message = mailSender.createMimeMessage()
         MimeMessageHelper(message, false, "UTF-8").apply {
             if (mail.fromName.isNullOrBlank()) setFrom(mail.from) else setFrom(mail.from, mail.fromName)
@@ -34,6 +34,7 @@ class SmtpMailSender(
         } catch (_: MailException) {
             throw MailUnavailableException()
         }
+        return mail.messageId
     }
 
     private companion object {

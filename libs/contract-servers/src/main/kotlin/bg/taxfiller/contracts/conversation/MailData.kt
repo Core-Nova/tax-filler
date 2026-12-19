@@ -22,4 +22,8 @@ data class MailData(
     val authorId: String? = null,
     val sendAt: Instant? = null,
     val sentAt: Instant? = null,
+    val deliveredAt: Instant? = null,
+    val openedAt: Instant? = null,
+    val bouncedAt: Instant? = null,
+    val bounceClass: String? = null,
 )

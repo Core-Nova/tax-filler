@@ -11,10 +11,8 @@ import bg.taxfiller.conversation.model.InboundMailReader
 import bg.taxfiller.conversation.model.InboundMessage
 import bg.taxfiller.conversation.model.InboundRoute
 import bg.taxfiller.conversation.model.InboundSignature
-import bg.taxfiller.conversation.model.InvalidSignatureException
 import bg.taxfiller.conversation.model.MailboxKind
 import bg.taxfiller.conversation.model.MessageKind
-import bg.taxfiller.conversation.model.PayloadTooLargeException
 import bg.taxfiller.conversation.model.RecordKind
 import bg.taxfiller.conversation.model.SenderMatch
 import bg.taxfiller.conversation.model.StoredRecord
@@ -30,8 +28,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Duration
 import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.format.DateTimeParseException
 import java.util.UUID
 
 /** Where the inbound webhook reads from: the mailbox tokens, the messages taken in, the parser and the signature check. */
@@ -48,8 +44,27 @@ data class InboundEffects(
     val events: ConversationEventRecorder,
     val sealed: SealedFields,
     val json: ObjectMapper,
-    val cover: CoverHooks,
+    val hooks: InboundHooks,
 )
+
+/** Who else hears of a message taken in: absence cover (AF05) and the replied mark of sent mail (AX08; none by default). */
+data class InboundHooks(
+    val cover: CoverHooks,
+    val replies: InboundReplies = InboundReplies.NONE,
+)
+
+/** Told, in the firm's transaction, that an inbound message joined [threadId] answering the Message-IDs [answers] (AX08). */
+fun interface InboundReplies {
+    fun threaded(
+        firmId: UUID,
+        threadId: UUID,
+        answers: List<String>,
+    )
+
+    companion object {
+        val NONE = InboundReplies { _, _, _ -> }
+    }
+}
 
 /** A record the system makes from inbound mail: its type, client group, `data` and the personal fields to seal. */
 private class NewRecord(
@@ -70,6 +85,8 @@ class ThreadHint(
     val attachmentsJson: String? = null,
     val filed: List<FiledAttachment> = emptyList(),
     val afterTaken: (threadId: UUID) -> Unit = {},
+    /** The Message-IDs the raw message answers (`In-Reply-To`, then `References` newest first), for the replied mark (AX08). */
+    val answers: List<String> = emptyList(),
 )
 
 /** How much the webhook takes: the largest body and how far the provider's time may be from ours. */
@@ -95,10 +112,10 @@ class InboundMailService(
     private val store = core.store
     private val transactions = core.transactions
     private val clock = core.clock
+    private val signatures = WebhookSignatureCheck(ports.signature, settings.maxBytes, settings.maxSkew, clock)
 
     fun receive(call: InboundCall) {
-        if (call.body.size > settings.maxBytes) throw PayloadTooLargeException()
-        verify(call)
+        signatures.verify(call.signature, call.timestamp, call.body)
         val route = route(call.mailboxToken) ?: throw NotFoundException()
         if (!effects.flags.enabled(FeatureFlags.CONVERSATION, route.firmId.toString(), emptySet())) throw NotFoundException()
         val mail = ports.reader.read(call.body)
@@ -115,18 +132,6 @@ class InboundMailService(
         mail: InboundMessage,
         hint: ThreadHint,
     ): Boolean = transactions.inFirm(route.firmId) { take(route, mail, hint) }
-
-    private fun verify(call: InboundCall) {
-        val timestamp = call.timestamp?.trim().orEmpty()
-        val sent =
-            try {
-                OffsetDateTime.parse(timestamp).toInstant()
-            } catch (_: DateTimeParseException) {
-                throw InvalidSignatureException()
-            }
-        if (!ports.signature.valid(timestamp, call.body, call.signature)) throw InvalidSignatureException()
-        if (Duration.between(sent, clock.instant()).abs() > settings.maxSkew) throw InvalidSignatureException()
-    }
 
     private fun route(token: String): InboundRoute? {
         if (!TOKEN.matches(token)) return null
@@ -166,7 +171,8 @@ class InboundMailService(
         received(system, mailbox, mail.receivedAt, now)
         effects.events.messageReceived(null, MessageFacts(firmId, message.id, thread.id, thread.clientId, EMAIL))
         effects.events.triageItemCreated(null, firmId, item.id, EMAIL)
-        effects.cover.mailReceived(MailArrival(mailbox, thread, item, mail))
+        effects.hooks.cover.mailReceived(MailArrival(mailbox, thread, item, mail))
+        effects.hooks.replies.threaded(firmId, thread.id, (listOfNotNull(mail.inReplyTo) + hint.answers).distinct())
         hint.afterTaken(thread.id)
         return true
     }

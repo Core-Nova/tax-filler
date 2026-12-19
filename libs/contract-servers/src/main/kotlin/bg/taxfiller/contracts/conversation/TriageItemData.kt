@@ -28,4 +28,5 @@ data class TriageItemData(
     val taskId: UUID? = null,
     val taskTitle: String? = null,
     val priority: String? = null,
+    val mailId: UUID? = null,
 )

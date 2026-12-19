@@ -549,6 +549,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/hand-back` | `mail.read` | @Requires |
 | PUT | `/v1/feedback/{id}` | `portal.message` | @DecidedInService |
 | POST | `/v1/inbound/raw` | none (mail relay webhook, signature checked) | @NoPermission |
+| POST | `/v1/inbound/delivery-events` | none (provider delivery webhook, signature checked) | @NoPermission |
 | POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |

@@ -1,6 +1,7 @@
 package bg.taxfiller.conversation.service
 
 import bg.taxfiller.conversation.model.ConversationPermissions
+import bg.taxfiller.conversation.model.DeliveryPrecedence
 import bg.taxfiller.conversation.model.MailKind
 import bg.taxfiller.conversation.model.RecordChange
 import bg.taxfiller.conversation.model.RecordTables
@@ -72,7 +73,7 @@ class TemplateRules : RecordRules {
  * `clientId`) and never changes; a reply's thread is a thread of the same client group (`not_thread_client`); the
  * mailbox is one of the firm's; the template it was made from never changes. Subject and body are required once the
  * template filled them. The author is the creator. `q` matches the whole subject through `subjectIndex`. A bounced mail
- * that is resent goes out again in the move's transaction.
+ * that is resent goes out again in the move's transaction, with its delivery fields (AX08) cleared.
  */
 class MailRules(
     private val reader: RecordReader,
@@ -106,7 +107,10 @@ class MailRules(
         move: Transition<TransitionContext>,
     ): ObjectNode {
         val data = context.record.data.deepCopy()
-        if (move.key == MailKind.RESEND) data.put(MailKind.SENT_AT, clock.instant().toString())
+        if (move.key == MailKind.RESEND) {
+            data.put(MailKind.SENT_AT, clock.instant().toString())
+            data.remove(DeliveryPrecedence.FIELDS)
+        }
         return data
     }
 

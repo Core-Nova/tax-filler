@@ -49,6 +49,13 @@ taxfiller:
       max-bytes: ${CONVERSATION_INBOUND_MAX_BYTES:1048576}
       max-skew-seconds: 300
       domain: ${CONVERSATION_INBOUND_DOMAIN:inbound.taxfiller.localhost}
+    delivery:
+      # AX08: the provider's delivery events (POST /v1/inbound/delivery-events), signed like the inbound webhook (same
+      # scheme and time window) under their own key. Empty refuses every call; set it from a secret, never log it.
+      signing-secret: ${CONVERSATION_DELIVERY_SECRET:}
+      max-bytes: ${CONVERSATION_DELIVERY_MAX_BYTES:65536}
+      # whether provider-reported opens move mail to `opened` (no tracking is added to outgoing mail here)
+      accept-opened: ${CONVERSATION_DELIVERY_ACCEPT_OPENED:false}
     crypto:
       # CONVERSATION_BODY_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
       body-keys: ${CONVERSATION_BODY_KEYS:}

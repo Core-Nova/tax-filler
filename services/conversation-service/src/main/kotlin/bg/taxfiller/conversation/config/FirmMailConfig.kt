@@ -33,6 +33,7 @@ import bg.taxfiller.conversation.service.RawMailParts
 import bg.taxfiller.conversation.service.RawMailStorage
 import bg.taxfiller.conversation.service.RawMailWebhook
 import bg.taxfiller.conversation.service.RecordStore
+import bg.taxfiller.conversation.service.WebhookSignatureCheck
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.HttpTokenEndpoint
@@ -181,11 +182,13 @@ class FirmMailConfig {
         clock: Clock,
     ): RawMailWebhook =
         RawMailWebhook(
-            HmacInboundSignature(props.inbound.signingSecret),
+            WebhookSignatureCheck(
+                HmacInboundSignature(props.inbound.signingSecret),
+                props.firmMail.maxBytes,
+                Duration.ofSeconds(props.inbound.maxSkewSeconds),
+                clock,
+            ),
             ingestion,
-            props.firmMail.maxBytes,
-            Duration.ofSeconds(props.inbound.maxSkewSeconds),
-            clock,
         )
 
     @Bean

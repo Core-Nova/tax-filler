@@ -132,7 +132,7 @@ class FirmMailFakes {
  * AF14 (flag `firm.mail` on): the firm's address and custom domain, raw mail in (routing, threading, idempotency,
  * sender matching, attachments) and replies out (headers). Synthetic data only: made-up addresses on example.test.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, MAIL_ON, SWEEP_OFF, SECRET_ON, SCHEDULE_OFF])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, MAIL_ON, SWEEP_OFF, SECRET_ON, SCHEDULE_OFF, DELIVERY_ON, OPENS_ON])
 @org.springframework.context.annotation.Import(FirmMailFakes::class)
 class FirmMailTest : ConversationTestBase() {
     @Autowired lateinit var contacts: FakeContactDirectory

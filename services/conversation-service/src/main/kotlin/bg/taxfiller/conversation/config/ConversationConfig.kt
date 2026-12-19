@@ -56,8 +56,10 @@ import bg.taxfiller.conversation.service.FeedbackRequests
 import bg.taxfiller.conversation.service.FeedbackService
 import bg.taxfiller.conversation.service.FirmTransactions
 import bg.taxfiller.conversation.service.InboundEffects
+import bg.taxfiller.conversation.service.InboundHooks
 import bg.taxfiller.conversation.service.InboundMailService
 import bg.taxfiller.conversation.service.InboundPorts
+import bg.taxfiller.conversation.service.InboundReplies
 import bg.taxfiller.conversation.service.InboundSettings
 import bg.taxfiller.conversation.service.InboxHooks
 import bg.taxfiller.conversation.service.InboxSla
@@ -75,6 +77,7 @@ import bg.taxfiller.conversation.service.MessageParts
 import bg.taxfiller.conversation.service.MessageRules
 import bg.taxfiller.conversation.service.MessageService
 import bg.taxfiller.conversation.service.OutboundEnvelope
+import bg.taxfiller.conversation.service.OutboundSteps
 import bg.taxfiller.conversation.service.OwnRecordReads
 import bg.taxfiller.conversation.service.PlainRules
 import bg.taxfiller.conversation.service.RecordAccessService
@@ -88,6 +91,7 @@ import bg.taxfiller.conversation.service.RecordTransitionService
 import bg.taxfiller.conversation.service.RecordViews
 import bg.taxfiller.conversation.service.RoutedRecordReads
 import bg.taxfiller.conversation.service.SealedFields
+import bg.taxfiller.conversation.service.SentMailLog
 import bg.taxfiller.conversation.service.SnoozeSweepService
 import bg.taxfiller.conversation.service.TemplateRules
 import bg.taxfiller.conversation.service.ThreadAccess
@@ -180,8 +184,15 @@ class ConversationConfig {
         sealed: SealedFields,
         sender: MailSender,
         props: ConversationProperties,
+        steps: OutboundSteps,
+    ): MailDelivery = MailDelivery(store, sealed, sender, props.mail.messageIdDomain, steps)
+
+    /** What happens around the hand-over: the AF14 envelope before, the AX08 provider id kept after. */
+    @Bean
+    fun outboundSteps(
         envelope: OutboundEnvelope,
-    ): MailDelivery = MailDelivery(store, sealed, sender, props.mail.messageIdDomain, envelope)
+        sentLog: SentMailLog,
+    ): OutboundSteps = OutboundSteps(envelope, sentLog)
 
     /** The names a template's `{{client}}` and `{{entity}}` take, from practice-service with the caller's token. */
     @Bean
@@ -363,8 +374,14 @@ class ConversationConfig {
         events: ConversationEventRecorder,
         sealed: SealedFields,
         json: ObjectMapper,
+        hooks: InboundHooks,
+    ): InboundEffects = InboundEffects(flags, events, sealed, json, hooks)
+
+    @Bean
+    fun inboundHooks(
         cover: CoverHooks,
-    ): InboundEffects = InboundEffects(flags, events, sealed, json, cover)
+        replies: InboundReplies,
+    ): InboundHooks = InboundHooks(cover, replies)
 
     @Bean
     fun inboundMailService(

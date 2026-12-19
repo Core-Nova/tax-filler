@@ -1,6 +1,6 @@
 ---
 name: svc-conversation-service
-description: Contract and rules for conversation-service, the firm's conversations (AX08) — mailboxes with per-mailbox inbound addresses, the mail provider's signed inbound webhook, triage items and their commands (assign, snooze, file, done, priority, bulk), threads, messages and client chat with portal contacts, the read state, team comments with @mentions on any record, the firm's own e-mail to clients (draft, send now or later, the `mail_sent` lock, provider moves) and message templates with placeholders filled per client, with subjects, addresses, bodies and comment text sealed at rest, on the record pattern of libs/records. Use when changing a conversation record type, the webhook, the firm mail address, raw inbound mail or outbound mail headers (AF14), the body seal, chat or comment access, mentions, sending mail, templates, `to-task` or the conversation events and commands.
+description: Contract and rules for conversation-service, the firm's conversations (AX08) — mailboxes with per-mailbox inbound addresses, the mail provider's signed inbound and delivery-event webhooks, triage items and their commands (assign, snooze, file, done, priority, bulk), threads, messages and client chat with portal contacts, the read state, team comments with @mentions on any record, the firm's own e-mail to clients (draft, send now or later, the `mail_sent` lock, provider moves) and message templates with placeholders filled per client, with subjects, addresses, bodies and comment text sealed at rest, on the record pattern of libs/records. Use when changing a conversation record type, the webhook, the firm mail address, raw inbound mail or outbound mail headers (AF14), the body seal, chat or comment access, mentions, sending mail, templates, `to-task` or the conversation events and commands.
 ---
 
 # conversation-service
@@ -158,10 +158,10 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 
 ## Built (slice C)
 
-| Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                               | Write permission |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| mail (`mail`)          | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled); `/transitions` while locked: sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
-| template (`template`)  | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                                                                                 | `firm.manage`    |
+| Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                                                           | Write permission |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| mail (`mail`)          | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled); `/transitions` while locked: sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again); the same moves made by provider events and replies (below). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
+| template (`template`)  | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                                                                                                                                             | `firm.manage`    |
 
 - **The firm's own correspondence** is sent here, not by notification-service (the approved exception, written in
   notification-service's SKILL too): `MailSender` (`SmtpMailSender` over `spring.mail.*`, Mailpit locally; a fake in
@@ -234,7 +234,7 @@ off, the routes below are 404 and mail goes out exactly as before):
   sender name (the firm's, never a person's), the mailbox raw mail lands in (400 `mailboxId` `not_found`) and optionally a
   custom domain with its local part. A new or changed domain (or local part) is `pending` with a new DKIM selector
   (`tfYYYYMM`). `records` lists what the firm adds at its DNS provider: SPF `TXT v=spf1 include:<CONVERSATION_SPF_INCLUDE>
-  ~all`, DKIM `CNAME <selector>._domainkey.<domain>` → `<localPart>-<selector>._domainkey.<CONVERSATION_DKIM_TARGET>`
+~all`, DKIM `CNAME <selector>._domainkey.<domain>` → `<localPart>-<selector>._domainkey.<CONVERSATION_DKIM_TARGET>`
   (the provider holds and rotates the key; no private key is stored here) and DMARC `TXT _dmarc.<domain>`.
   `POST /v1/mail-settings/verify` (`firm.manage`) looks them up (`DnsLookup`: `JndiDnsLookup`, the host's resolver; a
   fake in tests) outside any transaction and keeps `verified` (all three) or `failed` with the per-record result; a
@@ -270,12 +270,51 @@ off, the routes below are 404 and mail goes out exactly as before):
   the body key, SHA-256 kept in `reply_token`; after a key rotation a thread has two, both work), `In-Reply-To` the
   newest incoming Message-ID of the thread (else the newest), `References` the thread's ids (≤ 20), and its own
   Message-ID is recorded for the thread. The subject is generic, `Ново съобщение от <firm> / New message from <firm>
-  [<first 8 of the thread id>]`; the author's subject becomes the first line of the text. Transport unchanged (SMTP,
+[<first 8 of the thread id>]`; the author's subject becomes the first line of the text. Transport unchanged (SMTP,
   the approved exception).
 - Tests: `MimeMailParserTest` (charsets, nesting, HTML, limits, hostile headers), `FirmMailTest` (settings, uniqueness,
   DNS check, signature, routing, idempotency, sender match and attachment filing, document-service down and the poller,
   outbound headers and the three ways an answer finds its thread, forged reply tokens, RLS; fakes for the directory, the
   filer and DNS), `FirmMailFlagOffTest`.
+
+## Delivery status (AX08 leftover, flag `firm.mail`)
+
+Provider events and inbound replies drive the sent mail's `opened` / `replied` / `bounced` (members can still move them
+through `/transitions`). Code: `controller/DeliveryEventController.kt`, `service/DeliveryStatusService.kt`,
+`service/MailDeliveryMoves.kt` (moves, `BounceAttention`, `MailReplies`, `OutboundMailLog`), `model/Delivery.kt`
+(`DeliveryPrecedence`), `mapper/DeliveryEventParser.kt`, `repository/JdbcDeliveryStore.kt`, V13.
+
+- **Provider id kept at send time.** `MailSender.send` answers the provider's id of the message (SMTP: the
+  `Message-ID` `<mail id@CONVERSATION_MESSAGE_ID_DOMAIN>` set here); `MailDelivery` keeps it in `outbound_message`
+  (firm, mail, thread; forced RLS, plus the select-only policy `app.provider_message` for the webhook). A resend keeps
+  the same row.
+- **Webhook** `POST /v1/inbound/delivery-events` (`@NoPermission`, public path `/v1/inbound/*`), checked exactly like
+  the inbound ones by the shared `WebhookSignatureCheck` (also used by `InboundMailService` and `RawMailWebhook`): size
+  (413 above `taxfiller.conversation.delivery.max-bytes`, 64 KiB) → HMAC-SHA256 over `X-Timestamp`, `.` and the raw body
+  under its own secret `CONVERSATION_DELIVERY_SECRET` (constant-time compare; empty refuses everything; never logged) →
+  time within 5 minutes (401 `invalid_signature`). Replay: the window plus the event id.
+- **Payload** (ours, provider-neutral, behind `DeliveryReportReader`; a vendor format is a later adapter):
+  `{events: [{eventId, messageId, type: delivered|bounced|opened, occurredAt, bounceClass: hard|soft|blocked}]}` (1 to
+  100; `bounceClass` required for `bounced`; 400 naming the field). No diagnostic text is accepted.
+- **Each event, its own firm transaction:** `messageId` → firm and mail with no firm bound; unknown id, `firm.mail` or
+  `firm.conversation` off → nothing, 202 like any other (the answer never says whether an id exists). The event id is
+  claimed in `delivery_event` (type and times only; a repeat does nothing), then `DeliveryPrecedence` decides, the one
+  place the order lives: `delivered` only stamps `deliveredAt` once and never on a `bounced` mail; `opened`, `bounced` and
+  `replied` move the mail only by the state machine's `open` / `bounce` / `reply` (sent → opened, sent/opened → bounced
+  or replied), as the system (history `system`, allowed on the `mail_sent` lock); anything else is ignored, so a late
+  event never undoes a later state and the first of `replied` / `bounced` wins. Kept on the mail: `deliveredAt`,
+  `openedAt`, `bouncedAt`, `bounceClass` (read-only; `resend` clears them).
+- **Opened** only where `taxfiller.conversation.delivery.accept-opened` (`CONVERSATION_DELIVERY_ACCEPT_OPENED`, default
+  false) is on; the service adds no tracking pixel or link rewriting to outgoing mail.
+- **Replied.** When inbound mail (JSON webhook or raw) is taken into a thread, the sent mail whose provider id is its
+  `In-Reply-To` / `References` (else the thread's newest sent mail, for the reply address with no headers) moves to
+  `replied` by the same rule (`InboundHooks.replies`).
+- **Hard bounce** → a `new` triage item of the mail's client group with `mailId`, `mailboxId`, `threadId`, `entityId`
+  (no subject, no address) and `conversation.triage.item_created.v1` (channel `email`); once per move to `bounced`.
+  Nothing is resent by itself.
+- Tests `DeliveryStatusTest` (signature valid, wrong secret, stale, tampered, replayed; oversized; payload errors;
+  unknown id; each type; repeats; out-of-order pairs; the bounce item once; resend; replied by header and by thread;
+  tenant isolation; opens switched off; logs), `DeliveryPrecedenceTest` (the whole table, order independence).
 
 ## Thread states (AF13, flag `firm.thread_states`)
 
@@ -318,9 +357,10 @@ the live views of the app; nothing changes while the flag is off (routes 404, no
 ## Not built
 
 AF14 leftovers: a reply to a fresh mail (no thread) starting a thread, DKIM
-signing by our own relay (the provider signs today). `conversation.mention.created.v1` (design; mentions go through `notify.requested`), provider events driving
-opened/replied/bounced (members move them through `/transitions`), sending attachments, the mail provider's
-bounce webhook.
+signing by our own relay (the provider signs today). `conversation.mention.created.v1` (design; mentions go through `notify.requested`),
+sending attachments, a real vendor's delivery-event adapter (only our neutral payload is read), complaint and unsubscribe
+events (the mail state machine has no place for them), retention of `delivery_event` rows, a bounce of a first send
+arriving after `resend` being told apart from the resend's (SMTP reuses the Message-ID).
 
 ## Tests
 

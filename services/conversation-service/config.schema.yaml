@@ -58,6 +58,18 @@ keys:
       type: string,
       default: 'inbound.taxfiller.localhost',
     }
+  # AX08: the provider's delivery-event webhook, its own signing key (not the inbound one)
+  CONVERSATION_DELIVERY_SECRET:
+    {
+      property: taxfiller.conversation.delivery.signing-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  CONVERSATION_DELIVERY_MAX_BYTES:
+    { property: taxfiller.conversation.delivery.max-bytes, type: int, default: '65536' }
+  CONVERSATION_DELIVERY_ACCEPT_OPENED:
+    { property: taxfiller.conversation.delivery.accept-opened, type: boolean, default: 'false' }
   CONVERSATION_BODY_KEYS:
     { property: taxfiller.conversation.crypto.body-keys, type: string, default: '', secret: true }
   CONVERSATION_BODY_KEY_ACTIVE:
