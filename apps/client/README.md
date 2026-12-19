@@ -50,6 +50,8 @@ network and points the app at this computer instead of `localhost`. It never sta
    `EXPO_PUBLIC_WEB_URL` (:8082) and `REACT_NATIVE_PACKAGER_HOSTNAME`. The deep-link scheme `taxfiller://auth/callback` is
    fixed in `app.json` and registered at identity, so it needs no change.
 
+**What must be reachable.** From the phone: the BFF (8080), identity (8081, sign-in page) and Expo (8099) on the host address; the Kotlin services behind the BFF are called from the computer only. CORS and redirect allow lists need no change: the native app sends no `Origin` header, and its redirect is the fixed `taxfiller://auth/callback`, not a host. Only the issuer carries the host (`IDENTITY_ISSUER`, step 1); nothing in a service is opened for a LAN host.
+
 **Expo Go or development build.** The default is Expo Go (`--go`): screens and the BFF calls that need no sign-in work, but
 sign-in cannot finish, because the phone redirect is `taxfiller://`, which Expo Go does not handle (see SKILL.md, native
 sign-in). Signing in needs a development build (`pnpm mobile:dev -- --dev-client`; `eas.json` has the `development`
