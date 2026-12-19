@@ -49,7 +49,9 @@ class AutomationTest : WorkTestBase() {
                 .list()
         }
 
-    private val dueCalls = java.util.concurrent.atomic.AtomicLong()
+    private val dueCalls =
+        java.util.concurrent.atomic
+            .AtomicLong()
 
     /** Makes every waiting run of [automationId] due now; each call a millisecond later than the last, so runs keep their order. */
     private fun makeDue(
