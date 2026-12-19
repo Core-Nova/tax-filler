@@ -34,16 +34,21 @@ def test_camt053_gives_the_normalised_statement(seed):
     opening, rows = samples.lines(seed, count=4 + seed)
     iban, _ = samples.accounts(seed)
     got = parse_statement(samples.camt053(opening, rows, iban=iban))
-    assert got.format == FORMAT_CAMT053 and len(got.statements) == 1
+    assert got.format == FORMAT_CAMT053
+    assert len(got.statements) == 1
     st = got.statements[0]
-    assert st.iban == iban and st.currency == "EUR"
-    assert st.opening_balance == opening and st.closing_balance == samples.closing_of(opening, rows)
+    assert st.iban == iban
+    assert st.currency == "EUR"
+    assert st.opening_balance == opening
+    assert st.closing_balance == samples.closing_of(opening, rows)
     assert (st.period_from, st.period_to) == (date(2026, 11, 1), date(2026, 11, 30))
     assert [t.amount for t in st.transactions] == [r.amount for r in rows]
     assert all(isinstance(t.amount, Decimal) for t in st.transactions)
     first = st.transactions[0]
-    assert first.counterparty_name == rows[0].name and first.counterparty_iban == rows[0].iban
-    assert first.reference == rows[0].ref and first.booking_date == rows[0].day
+    assert first.counterparty_name == rows[0].name
+    assert first.counterparty_iban == rows[0].iban
+    assert first.reference == rows[0].ref
+    assert first.booking_date == rows[0].day
 
 
 @pytest.mark.parametrize("structured", [True, False])
@@ -54,7 +59,9 @@ def test_mt940_gives_the_same_model(seed, structured):
     got = parse_statement(samples.mt940(opening, rows, iban=iban, structured=structured))
     assert got.format == FORMAT_MT940
     st = got.statements[0]
-    assert st.iban == iban and st.currency == "EUR" and st.opening_balance == opening
+    assert st.iban == iban
+    assert st.currency == "EUR"
+    assert st.opening_balance == opening
     assert [t.amount for t in st.transactions] == [r.amount for r in rows]
     assert st.closing_balance == samples.closing_of(opening, rows)
     assert st.transactions[0].counterparty_iban == rows[0].iban
@@ -72,7 +79,8 @@ def test_both_formats_of_one_account_give_identical_amounts_and_dates():
 def test_an_opening_overdraft_and_a_debit_closing_balance():
     rows = [samples.Line(date(2026, 11, 2), Decimal("-10.50"))]
     st = parse_statement(samples.mt940(Decimal("-5.00"), rows)).statements[0]
-    assert st.opening_balance == Decimal("-5.00") and st.closing_balance == Decimal("-15.50")
+    assert st.opening_balance == Decimal("-5.00")
+    assert st.closing_balance == Decimal("-15.50")
     st = parse_statement(samples.camt053(Decimal("-5.00"), rows)).statements[0]
     assert st.closing_balance == Decimal("-15.50")
 
@@ -98,7 +106,8 @@ def test_a_reversal_flips_the_sign_and_an_unbooked_entry_is_skipped():
     closing = samples.closing_of(opening, rows) - Decimal("1.00")  # the reversed credit is -1.00
     xml = samples.camt053(opening, rows, closing=closing).decode().replace("</Stmt>", extra)
     st = parse_statement(xml.encode()).statements[0]
-    assert len(st.transactions) == len(rows) + 1 and st.transactions[-1].amount == Decimal("-1.00")
+    assert len(st.transactions) == len(rows) + 1
+    assert st.transactions[-1].amount == Decimal("-1.00")
     unmoved = samples.camt053(opening, rows).decode().replace("</Stmt>", extra)
     assert refused(unmoved.encode()) == "statement_balance_mismatch"
 
@@ -249,4 +258,5 @@ def test_errors_never_carry_content():
     with pytest.raises(StatementError) as info:
         parse_statement(bad)
     text = f"{info.value} {info.value.code} {info.value.where}"
-    assert rows[0].name not in text and samples.accounts()[0] not in text
+    assert rows[0].name not in text
+    assert samples.accounts()[0] not in text

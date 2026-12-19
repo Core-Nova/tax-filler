@@ -48,7 +48,8 @@ async def test_revoked_grant_is_refused_with_grant_expired(client, comps, token,
         "filename": "a.pdf",
     }
     r = await client.post("/v1/documents", json=body, headers=auth(delegate))
-    assert r.status_code == 403 and r.json()["code"] == "grant_expired"
+    assert r.status_code == 403
+    assert r.json()["code"] == "grant_expired"
     # the owner and another grant are not affected
     assert (
         await client.get(f"/v1/documents/{doc_id}", headers=auth(token("alice")))

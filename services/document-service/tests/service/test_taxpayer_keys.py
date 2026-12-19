@@ -53,7 +53,8 @@ async def test_flag_on_new_upload_is_sealed_under_the_taxpayer_prefix(client, co
     )
     assert row["object_key_id"] == DATA_KEY_ID
     stored = comps.storage.get(row["storage_key"])
-    assert is_sealed_object(stored) and stored != data
+    assert is_sealed_object(stored)
+    assert stored != data
     page = comps.storage.get(comps.storage.page_key(row["storage_key"], 0))
     assert is_sealed_object(page)  # the page image the pipeline read is sealed too
     assert comps.service.keys.store.find("alice").key is not None
@@ -61,7 +62,8 @@ async def test_flag_on_new_upload_is_sealed_under_the_taxpayer_prefix(client, co
     body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
     assert body["status"] in {"done", "needs_review", "unknown"}
     png = await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
-    assert png.status_code == 200 and png.content.startswith(b"\x89PNG")
+    assert png.status_code == 200
+    assert png.content.startswith(b"\x89PNG")
 
 
 async def test_a_plain_document_from_before_keeps_working_next_to_a_sealed_one(
@@ -74,12 +76,14 @@ async def test_a_plain_document_from_before_keeps_working_next_to_a_sealed_one(
     new = await _uploaded(client, worker, tok, data, ctype)
 
     old_row, new_row = comps.db.get_document(old), comps.db.get_document(new)
-    assert old_row["object_key_id"] is None and "/taxpayers/" not in f"/{old_row['storage_key']}"
+    assert old_row["object_key_id"] is None
+    assert "/taxpayers/" not in f"/{old_row['storage_key']}"
     assert comps.storage.get(old_row["storage_key"]) == data
     assert new_row["object_key_id"] == DATA_KEY_ID
     for doc_id in (old, new):
         png = await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
-        assert png.status_code == 200 and png.content.startswith(b"\x89PNG")
+        assert png.status_code == 200
+        assert png.content.startswith(b"\x89PNG")
     # deleting a sealed document removes its folder under the taxpayer prefix
     assert (await client.delete(f"/v1/documents/{new}", headers=auth(tok))).status_code == 204
     left = comps.storage.client.list_objects_v2(
@@ -113,7 +117,8 @@ async def test_user_deleted_removes_the_objects_and_shreds_the_key(
     )
     assert listing["KeyCount"] == 0
     stored = comps.service.keys.store.find("alice")
-    assert stored.key is None and stored.shredded_at is not None
+    assert stored.key is None
+    assert stored.shredded_at is not None
     # nothing in this service can open the backup's copy any more: a fresh process has no key
     with pytest.raises(DataKeyError):
         build_taxpayer_keys(comps.settings, comps.db).read_key("alice")
@@ -121,7 +126,8 @@ async def test_user_deleted_removes_the_objects_and_shreds_the_key(
         build_taxpayer_keys(comps.settings, comps.db).write_key("alice")
     # (the API process read the key before: its cache keeps it at most data_key_cache_seconds)
     lines = [r for r in caplog.records if r.name == "audit.crypto"]
-    assert len(lines) == 1 and lines[0].ctx["taxpayerId"] == "alice"
+    assert len(lines) == 1
+    assert lines[0].ctx["taxpayerId"] == "alice"
 
 
 async def test_the_export_links_a_plain_copy_of_a_sealed_original(client, comps, worker, token):
@@ -133,8 +139,10 @@ async def test_the_export_links_a_plain_copy_of_a_sealed_original(client, comps,
     link = r.json()["documents"][0]["downloadUrl"]
     async with httpx.AsyncClient() as raw:
         got = await raw.get(link)
-    assert got.status_code == 200 and got.content == data
-    assert doc_id in link and "/taxpayers/" not in link
+    assert got.status_code == 200
+    assert got.content == data
+    assert doc_id in link
+    assert "/taxpayers/" not in link
 
     later = datetime.now(UTC) + timedelta(hours=1)
     assert cleanup_export_copies(comps.storage, comps.settings.export_url_ttl, now=later) == 1

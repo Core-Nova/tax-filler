@@ -93,6 +93,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "document.file_purged": 1,
     "notify.calendar_invite.requested": 1,
     "notify.requested": 1,
+    "notify.sms.requested": 1,
     "work.job.planned.v1": 1,
     "work.time_entry.changed.v1": 1,
     "work.meeting.changed.v1": 1,

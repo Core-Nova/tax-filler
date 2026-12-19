@@ -98,20 +98,23 @@ async def test_a_file_in_the_bin_is_restored_with_its_place_and_history(client, 
     r = await client.post(f"/v1/files/{f['id']}/restore", headers=member())
     assert r.status_code == 428
     r = await client.post(f"/v1/files/{f['id']}/restore", headers=if_match(member(), 1))
-    assert r.status_code == 409 and r.json()["code"] == "record_changed"
+    assert r.status_code == 409
+    assert r.json()["code"] == "record_changed"
     r = await client.post(
         f"/v1/files/{f['id']}/restore", headers=if_match(member(), binned["version"])
     )
     assert r.status_code == 200, r.text
     back = r.json()
-    assert "deletedAt" not in back["data"] and back["data"]["shared"] is True
+    assert "deletedAt" not in back["data"]
+    assert back["data"]["shared"] is True
     assert back["data"]["folder"] == "2026/bank_statements"
     listed = (await client.get(f"/v1/files?client={CLIENT}", headers=member())).json()["items"]
     assert [i["id"] for i in listed] == [f["id"]]
     again = await client.post(
         f"/v1/files/{f['id']}/restore", headers=if_match(member(), back["version"])
     )
-    assert again.status_code == 409 and again.json()["code"] == "transition_not_allowed"
+    assert again.status_code == 409
+    assert again.json()["code"] == "transition_not_allowed"
     kinds = [
         h["kind"]
         for h in (await client.get(f"/v1/files/{f['id']}/history", headers=member())).json()[
@@ -157,7 +160,8 @@ async def test_download_is_streamed_with_the_read_decision_and_leaves_a_record(
 ):
     f = await stored(client, member(), sample.pdf)
     r = await client.get(f"/v1/files/{f['id']}/content", headers=member(READER, "read-only"))
-    assert r.status_code == 200 and r.content == sample.pdf
+    assert r.status_code == 200
+    assert r.content == sample.pdf
     assert r.headers["content-disposition"] == "attachment"
     assert r.headers["cache-control"] == "private, no-store"
     info = await comps.bus.js.stream_info(comps.settings.audit_stream)
@@ -183,20 +187,24 @@ async def test_a_new_upload_is_a_version_and_older_ones_can_be_downloaded(
     assert [(v["number"], v["current"]) for v in listed] == [(1, True)]
 
     v2 = await new_version(client, member(), f["id"], second)
-    assert v2["data"]["revision"] == 2 and v2["data"]["size"] == len(second)
-    assert v2["status"]["key"] == f["status"]["key"] and v2["version"] > f["version"]
+    assert v2["data"]["revision"] == 2
+    assert v2["data"]["size"] == len(second)
+    assert v2["status"]["key"] == f["status"]["key"]
+    assert v2["version"] > f["version"]
     assert (await client.get(f"/v1/files/{f['id']}/content", headers=member())).content == second
     listed = (await client.get(f"/v1/files/{f['id']}/versions", headers=member())).json()["items"]
     assert [(v["number"], v["current"]) for v in listed] == [(2, True), (1, False)]
     old = await client.get(f"/v1/files/{f['id']}/versions/1/content", headers=member())
-    assert old.status_code == 200 and old.content == first
+    assert old.status_code == 200
+    assert old.content == first
     now = await client.get(f"/v1/files/{f['id']}/versions/2/content", headers=member())
     assert now.content == second
     assert (
         await client.get(f"/v1/files/{f['id']}/versions/3/content", headers=member())
     ).status_code == 404
     history = (await client.get(f"/v1/files/{f['id']}/history", headers=member())).json()["items"]
-    assert history[0]["kind"] == "edited" and history[0]["changes"] == ["version"]
+    assert history[0]["kind"] == "edited"
+    assert history[0]["changes"] == ["version"]
 
 
 async def test_versions_refuse_bad_bytes_locked_files_and_contacts(
@@ -209,7 +217,8 @@ async def test_versions_refuse_bad_bytes_locked_files_and_contacts(
         json={"contentType": "text/plain", "size": 5},
         headers=member(),
     )
-    assert r.status_code == 422 and r.json()["code"] == "unsupported_content_type"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unsupported_content_type"
     r = await client.post(
         f"/v1/files/{f['id']}/versions",
         json={"contentType": "application/pdf", "size": 7},
@@ -260,14 +269,16 @@ async def test_versions_refuse_bad_bytes_locked_files_and_contacts(
         json={"contentType": "application/pdf", "size": 1},
         headers=member(),
     )
-    assert locked.status_code == 409 and locked.json()["code"] == "record_locked"
+    assert locked.status_code == 409
+    assert locked.json()["code"] == "record_locked"
 
 
 # ------------------------------------------------------------------ status, visibility, views
 async def test_status_visibility_and_the_archive(client, on, member, contact, sample):
     _portal(on, ["upload"])
     f = await stored(client, member(), sample.pdf, name="a.pdf", shared=False, source="nra")
-    assert f["data"]["docStatus"] == "new" and f["data"]["visibility"] == "internal"
+    assert f["data"]["docStatus"] == "new"
+    assert f["data"]["visibility"] == "internal"
     assert f["data"]["source"] == "nra"
     assert (await client.get(f"/v1/files/{f['id']}", headers=contact)).status_code == 404
     r = await client.patch(
@@ -280,7 +291,8 @@ async def test_status_visibility_and_the_archive(client, on, member, contact, sa
         json={"docStatus": "archived"},
         headers=if_match(member(), r.json()["version"]),
     )
-    assert r.status_code == 200 and r.json()["data"]["docStatus"] == "archived"
+    assert r.status_code == 200
+    assert r.json()["data"]["docStatus"] == "archived"
     r2 = await client.patch(
         f"/v1/files/{f['id']}",
         json={"docStatus": None},
@@ -338,7 +350,8 @@ async def test_new_since_my_last_visit_is_per_member_and_per_entity(client, on, 
     seen = await client.post(
         "/v1/files/visits", json={"clientId": CLIENT, "entityId": ENTITY}, headers=mine
     )
-    assert seen.status_code == 200 and "previousVisitAt" not in seen.json()
+    assert seen.status_code == 200
+    assert "previousVisitAt" not in seen.json()
     after = (await client.get(f"/v1/files?client={CLIENT}&new=true", headers=mine)).json()
     assert after["items"] == []
     for_other = (await client.get(f"/v1/files?client={CLIENT}&new=true", headers=other)).json()
@@ -392,9 +405,12 @@ async def test_re_filing_changes_folder_and_retention(client, on, member, sample
         headers=if_match(member(), f["version"]),
     )
     data = r.json()["data"]
-    assert data["folder"] == "2025/payroll" and data["period"] == "2025-12"
-    assert data["retention"]["keepUntil"] == "2075-12-31" and data["retention"]["held"] is True
-    assert data["retention"]["rule"] == "BG-1:payroll" and data["retention"]["verify"] is True
+    assert data["folder"] == "2025/payroll"
+    assert data["period"] == "2025-12"
+    assert data["retention"]["keepUntil"] == "2075-12-31"
+    assert data["retention"]["held"] is True
+    assert data["retention"]["rule"] == "BG-1:payroll"
+    assert data["retention"]["verify"] is True
 
 
 async def test_a_file_without_a_kind_has_no_retention_and_a_contact_does_not_see_it(
@@ -410,7 +426,8 @@ async def test_a_file_without_a_kind_has_no_retention_and_a_contact_does_not_see
     shared = await stored(client, member(), sample.pdf, kind="payroll", shared=True)
     assert "retention" in shared["data"]
     seen = (await client.get(f"/v1/files/{shared['id']}", headers=contact)).json()
-    assert "retention" not in seen["data"] and "isNew" not in seen["data"]
+    assert "retention" not in seen["data"]
+    assert "isNew" not in seen["data"]
 
 
 # ------------------------------------------------------------------ the purge
@@ -441,7 +458,8 @@ async def test_the_purge_deletes_bytes_and_rows_after_30_days_and_is_idempotent(
     await bin_it(client, member(), fresh_v)
     age_bin(comps, fresh["id"], 29)  # not yet
     prefix = comps.storage.firm_file_prefix(FIRM, f["id"])
-    assert comps.storage.exists(f"{prefix}original") and comps.storage.exists(f"{prefix}v2")
+    assert comps.storage.exists(f"{prefix}original")
+    assert comps.storage.exists(f"{prefix}v2")
 
     result, events = purge_of(comps).sweep()
     assert (result.deleted, result.archived) == (1, 0)
@@ -455,7 +473,8 @@ async def test_the_purge_deletes_bytes_and_rows_after_30_days_and_is_idempotent(
         "actorId",
         "outcome",
     }
-    assert not comps.storage.exists(f"{prefix}original") and not comps.storage.exists(f"{prefix}v2")
+    assert not comps.storage.exists(f"{prefix}original")
+    assert not comps.storage.exists(f"{prefix}v2")
     assert (await client.get(f"/v1/files/{f['id']}", headers=member())).status_code == 404
     with FirmDatabase(comps.db).bound(FIRM) as c:
         assert (
@@ -491,10 +510,13 @@ async def test_a_file_under_retention_is_archived_not_deleted(client, on, member
     await bin_it(client, member(), f)
     age_bin(comps, f["id"], 45)
     result, events = purge_of(comps).sweep()
-    assert (result.deleted, result.archived) == (0, 1) and events[0]["outcome"] == "archived"
+    assert (result.deleted, result.archived) == (0, 1)
+    assert events[0]["outcome"] == "archived"
     kept = (await client.get(f"/v1/files/{f['id']}", headers=member())).json()
-    assert kept["data"]["docStatus"] == "archived" and kept["data"]["visibility"] == "internal"
-    assert "deletedAt" not in kept["data"] and kept["data"]["retention"]["held"] is True
+    assert kept["data"]["docStatus"] == "archived"
+    assert kept["data"]["visibility"] == "internal"
+    assert "deletedAt" not in kept["data"]
+    assert kept["data"]["retention"]["held"] is True
     assert (
         await client.get(f"/v1/files/{f['id']}/content", headers=member())
     ).content == sample.pdf
@@ -533,13 +555,15 @@ async def test_the_sweep_policy_shows_binned_rows_only_and_only_in_sweep_mode(
         assert c.execute("select count(*) n from firm_file").fetchone()["n"] == 0
         c.execute("select set_config('app.sweep', 'bin', true)")
         ids = {str(r["id"]) for r in c.execute("select id from firm_file").fetchall()}
-    assert ids == {f["id"]} and live["id"] not in ids
+    assert ids == {f["id"]}
+    assert live["id"] not in ids
 
 
 def test_worker_wires_the_bin_loop():
     from docscan.events.worker import Worker
 
-    assert hasattr(Worker, "purge_bin") and hasattr(Worker, "_bin_loop")
+    assert hasattr(Worker, "purge_bin")
+    assert hasattr(Worker, "_bin_loop")
 
 
 @pytest.mark.parametrize("ctype", ["application/pdf"])

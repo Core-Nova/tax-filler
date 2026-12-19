@@ -74,11 +74,13 @@ def pack_template_files(country: str, root: Path | None = None) -> tuple[tuple[s
     """Every loadable template file of a country's packs as
     (``<YYYY>/templates/<doc_type>/<file>``, path), in name order: what the template set version is
     computed over."""
-    out = []
+    out: list[tuple[str, Path]] = []
     for pack in pack_template_dirs(country, root):
-        for p in sorted(pack.directory.glob("*/*.yaml")):
-            if not p.name.endswith(".example.yaml"):
-                out.append((f"{pack.year}/{TEMPLATES_DIR}/{p.parent.name}/{p.name}", p))
+        out.extend(
+            (f"{pack.year}/{TEMPLATES_DIR}/{p.parent.name}/{p.name}", p)
+            for p in sorted(pack.directory.glob("*/*.yaml"))
+            if not p.name.endswith(".example.yaml")
+        )
     return tuple(out)
 
 

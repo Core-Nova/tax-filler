@@ -71,7 +71,8 @@ async def test_only_a_partner_sets_retention_and_each_decision_names_the_client(
     client, on, comps, member, partner
 ):
     r = await client.put(url(), json={"clientId": CLIENT, "keepYears": 5}, headers=member())
-    assert r.status_code == 403 and r.json()["code"] == "partner_only"
+    assert r.status_code == 403
+    assert r.json()["code"] == "partner_only"
     assert (await run(client, member(), dry=True)).status_code == 403
     saved = await put_setting(client, partner, closedOn="2028-04-30", keepYears=5)
     assert saved == {
@@ -103,14 +104,17 @@ async def test_the_setting_is_versioned_and_belongs_to_one_client(client, on, pa
         json={"clientId": CLIENT, "keepYears": 7},
         headers={**partner, "If-Match": '"9"'},
     )
-    assert stale.status_code == 409 and stale.json()["code"] == "record_changed"
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "record_changed"
     second = await client.put(
         url(),
         json={"clientId": CLIENT, "keepYears": 7, "legalHold": True},
         headers={**partner, "If-Match": f'"{first["version"]}"'},
     )
-    assert second.status_code == 200 and second.headers["ETag"] == '"2"'
-    assert second.json()["keepYears"] == 7 and second.json()["legalHold"] is True
+    assert second.status_code == 200
+    assert second.headers["ETag"] == '"2"'
+    assert second.json()["keepYears"] == 7
+    assert second.json()["legalHold"] is True
     elsewhere = await client.put(
         url(), json={"clientId": SECRET_CLIENT, "keepYears": 1}, headers=partner
     )
@@ -130,10 +134,13 @@ async def test_the_dry_run_lists_what_would_go_and_changes_nothing(
         client, member(), pdf_bytes(sample, b"c"), kind="other", year=2001, entityId=OTHER_ENTITY
     )
     r = await run(client, partner, dry=True)
-    assert r.status_code == 200 and r.headers["Cache-Control"] == "private, no-store"
+    assert r.status_code == 200
+    assert r.headers["Cache-Control"] == "private, no-store"
     plan = r.json()
-    assert plan["blockers"] == [] and plan["today"] == "2031-06-01"
-    assert plan["due"]["files"] == 1 and plan["due"]["bytes"] == due["data"]["size"]
+    assert plan["blockers"] == []
+    assert plan["today"] == "2031-06-01"
+    assert plan["due"]["files"] == 1
+    assert plan["due"]["bytes"] == due["data"]["size"]
     assert plan["kept"] == {"files": 1, "until": "2076-12-31"}
     assert [(i["id"], i["keepUntil"], i["rule"]) for i in plan["items"]] == [
         (due["id"], "2029-12-31", "kind")
@@ -178,7 +185,8 @@ async def test_a_run_deletes_the_bytes_marks_the_rows_and_records_counts(
     runs = (await client.get(f"{url()}/erasures?client={CLIENT}", headers=partner)).json()
     assert runs["items"] == [done]
     again = await run(client, partner, dry=False)
-    assert again.status_code == 409 and again.json()["code"] == "nothing_due"
+    assert again.status_code == 409
+    assert again.json()["code"] == "nothing_due"
 
 
 async def test_the_entity_period_replaces_the_kind_rule_in_the_run_and_the_view(
@@ -191,16 +199,19 @@ async def test_the_entity_period_replaces_the_kind_rule_in_the_run_and_the_view(
     assert view["data"]["retention"]["rule"] == "entity"
     assert view["data"]["retention"]["verify"] is False
     plan = (await run(client, partner, dry=True)).json()
-    assert plan["due"]["files"] == 1 and plan["items"][0]["rule"] == "entity"
+    assert plan["due"]["files"] == 1
+    assert plan["items"][0]["rule"] == "entity"
 
 
 async def test_a_legal_hold_or_a_file_to_sort_refuses_the_run(client, on, member, partner, sample):
     await stored(client, member(), pdf_bytes(sample, b"a"), kind="other", year=2020)
     await put_setting(client, partner, legalHold=True)
     plan = (await run(client, partner, dry=True)).json()
-    assert plan["blockers"] == ["legal_hold"] and plan["due"]["files"] == 0
+    assert plan["blockers"] == ["legal_hold"]
+    assert plan["due"]["files"] == 0
     refused = await run(client, partner, dry=False)
-    assert refused.status_code == 409 and refused.json()["code"] == "legal_hold"
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "legal_hold"
     current = (await client.get(f"/v1/entity-retention?client={CLIENT}", headers=partner)).json()
     await client.put(
         url(),
@@ -209,7 +220,8 @@ async def test_a_legal_hold_or_a_file_to_sort_refuses_the_run(client, on, member
     )
     await stored(client, member(), pdf_bytes(sample, b"b"), kind=None, year=2020)
     refused = await run(client, partner, dry=False)
-    assert refused.status_code == 409 and refused.json()["code"] == "open_files"
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "open_files"
     assert refused.json()["blockers"] == ["open_files"]
 
 

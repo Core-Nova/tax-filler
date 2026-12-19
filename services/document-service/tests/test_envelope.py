@@ -54,7 +54,8 @@ def test_kek_rotation_keeps_old_wraps_readable_and_a_retired_kek_makes_them_unre
     rotated = DataKeyWrapper(KeyRing.parse(f"k1:{K1},k2:{K2}", "k2", "T"))
     assert rotated.needs_rewrap(old)
     new = rotated.wrap(rotated.unwrap(old, "t"), "t")
-    assert new.kek_id == "k2" and not rotated.needs_rewrap(new)
+    assert new.kek_id == "k2"
+    assert not rotated.needs_rewrap(new)
     retired = DataKeyWrapper(KeyRing.parse(f"k2:{K2}", "k2", "T"))
     assert retired.unwrap(new, "t") == dek
     with pytest.raises(EnvelopeError, match="unknown"):
@@ -62,7 +63,7 @@ def test_kek_rotation_keeps_old_wraps_readable_and_a_retired_kek_makes_them_unre
 
 
 @pytest.mark.parametrize(
-    "spec, active",
+    ("spec", "active"),
     [
         ("", ""),
         ("k1:" + base64.b64encode(b"x" * 16).decode(), ""),
@@ -73,7 +74,7 @@ def test_kek_rotation_keeps_old_wraps_readable_and_a_retired_kek_makes_them_unre
     ],
 )
 def test_the_key_ring_refuses_bad_settings_without_printing_a_key(spec, active):
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError, match="key") as err:
         KeyRing.parse(spec, active, "TEST_KEKS")
     assert K1 not in str(err.value)
 
@@ -81,8 +82,10 @@ def test_the_key_ring_refuses_bad_settings_without_printing_a_key(spec, active):
 def test_a_sealed_object_is_recognised_and_bound_to_taxpayer_document_and_part():
     dek = DataKeyWrapper.new_data_key()
     sealed = seal_object(dek, b"%PDF-1.7 synthetic", object_data("t1", "d1", "original"))
-    assert sealed.startswith(OBJECT_MAGIC) and b"synthetic" not in sealed
-    assert is_sealed_object(sealed) and not is_sealed_object(b"%PDF-1.7")
+    assert sealed.startswith(OBJECT_MAGIC)
+    assert b"synthetic" not in sealed
+    assert is_sealed_object(sealed)
+    assert not is_sealed_object(b"%PDF-1.7")
     assert open_object(dek, sealed, object_data("t1", "d1", "original")) == b"%PDF-1.7 synthetic"
     for other in (("t2", "d1", "original"), ("t1", "d2", "original"), ("t1", "d1", "page/0")):
         with pytest.raises(EnvelopeError):
@@ -102,7 +105,8 @@ def test_the_cache_expires_evicts_and_stays_within_its_size():
     cache.put("a", b"1")
     cache.put("b", b"2")
     cache.put("c", b"3")
-    assert len(cache) == 2 and cache.get("a") is None
+    assert len(cache) == 2
+    assert cache.get("a") is None
     cache.evict("b")
     assert cache.get("b") is None
     off: TtlCache[str, bytes] = TtlCache(0, 2)
@@ -112,5 +116,6 @@ def test_the_cache_expires_evicts_and_stays_within_its_size():
 
 def test_the_development_ring_is_marked():
     ring = KeyRing.development_ring()
-    assert ring.development and ring.active_id == "dev-insecure-kek"
+    assert ring.development
+    assert ring.active_id == "dev-insecure-kek"
     assert not KeyRing.parse(f"k1:{K1}", "", "T").development

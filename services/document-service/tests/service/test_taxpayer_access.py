@@ -117,7 +117,9 @@ async def test_a_lost_record_refuses_the_custodian_like_a_delegate(client, comps
     doc_id = await upload(client, custodian, sample.pdf)
     comps.audit.bus = None  # the record cannot be published
     r = await client.get(f"/v1/documents/{doc_id}", headers=auth(custodian))
-    assert r.status_code == 503 and r.json()["code"] == "audit_unavailable"
+    assert r.status_code == 503
+    assert r.json()["code"] == "audit_unavailable"
     delegate = token(client_a, act={"sub": "acc-9"}, scope="documents:read", tax_years=[2025])
     r = await client.get(f"/v1/documents/{doc_id}", headers=auth(delegate))
-    assert r.status_code == 503 and r.json()["code"] == "audit_unavailable"
+    assert r.status_code == 503
+    assert r.json()["code"] == "audit_unavailable"

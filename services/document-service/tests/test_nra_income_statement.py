@@ -67,7 +67,9 @@ GOOD_ROWS = [
 def test_the_template_is_in_the_pack_and_serves_2025_and_2026():
     for year in (2025, 2026):
         t = next(t for t in templates_for("BG", year) if t.doc_type == DOC)
-        assert t.layout == "standard" and t.valid_years == (2025, 2026) and not t.any_year
+        assert t.layout == "standard"
+        assert t.valid_years == (2025, 2026)
+        assert not t.any_year
 
 
 @pytest.mark.parametrize("i", range(5))
@@ -75,7 +77,8 @@ def test_the_statement_is_recognised_and_read_field_by_field(i):
     doc = make_document(DOC, "standard", 7, i)
     result = scan(doc.pdf, "", tax_year=2026)
     assert (result.doc_type, result.layout) == (DOC, "standard")
-    assert result.status == "ok" and not result.missing_required
+    assert result.status == "ok"
+    assert not result.missing_required
     for key, value in doc.expected.items():
         assert result.fields[key].value == value, key
         assert result.fields[key].confidence >= 0.9, key
@@ -163,7 +166,8 @@ def test_other_documents_are_not_taken_for_the_statement_and_it_is_not_taken_for
     other = classify(TEMPLATES, textlayer.extract_pages(make_document(doc_type, layout, 4, 0).pdf))
     assert (other.doc_type, other.layout) == (doc_type, layout)
     mine = classify(TEMPLATES, textlayer.extract_pages(make_document(DOC, "standard", 4, 0).pdf))
-    assert mine.doc_type == DOC and mine.margin >= 0.15
+    assert mine.doc_type == DOC
+    assert mine.margin >= 0.15
     template = next(t for t in TEMPLATES if t.doc_type == DOC)
 
     assert (
@@ -186,7 +190,8 @@ def test_a_photo_of_the_statement_is_read_without_a_confident_wrong_value():
     for variant in ("clean", "rot_m5_photo", "shadow"):
         data, _ = make_variant(base, variant, f"nra:{variant}")
         result = scan(data, "", tax_year=2026)
-        assert result.source == "ocr" and result.doc_type == DOC, variant
+        assert result.source == "ocr", variant
+        assert result.doc_type == DOC, variant
         for key, f in result.fields.items():
             if f.confidence >= 0.9:
                 assert f.value == doc.expected[key], (variant, key)

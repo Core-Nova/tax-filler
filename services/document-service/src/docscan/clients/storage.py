@@ -174,9 +174,9 @@ class Storage:
     def exists(self, key: str) -> bool:
         try:
             self.head(key)
-            return True
         except ObjectMissingError:
             return False
+        return True
 
     def delete_object(self, key: str) -> None:
         """One object by its exact key (a missing one is not an error)."""

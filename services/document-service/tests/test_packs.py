@@ -71,7 +71,8 @@ def test_every_shipped_template_names_its_years_and_bg_2026_is_unchanged():
     templates = templates_for("BG", 2026)
     assert {(t.doc_type, t.layout) for t in templates} == SHIPPED
     for t in templates:
-        assert t.pack_year == 2026 and (t.any_year or 2026 in t.valid_years), t.source
+        assert t.pack_year == 2026, t.source
+        assert t.any_year or 2026 in t.valid_years, t.source
     raw = [
         yaml.safe_load(p.read_text(encoding="utf-8"))
         for p in (repo_packs_root() / "BG" / "2026" / "templates").glob("*/*.yaml")
@@ -140,7 +141,8 @@ def test_valid_years_are_checked():
     assert parse_template(GOOD | {"validYears": [2026, 2025]}).valid_years == (2025, 2026)
     assert parse_template(GOOD).valid_years == ()
     free = parse_template(GOOD | {"validYears": "any"})
-    assert free.any_year and free.valid_years == ()
+    assert free.any_year
+    assert free.valid_years == ()
     for bad in ([], [2026, 2026], ["2026"], [26], 2026, [True], "all", "ANY", ["any"]):
         with pytest.raises(TemplateError, match="validYears"):
             parse_template(GOOD | {"validYears": bad})
@@ -148,7 +150,8 @@ def test_valid_years_are_checked():
 
 def test_the_template_set_version_covers_the_pack_templates():
     names = [name for name, _ in pack_template_files("BG")]
-    assert names and all(n.startswith("2026/templates/") for n in names)
+    assert names
+    assert all(n.startswith("2026/templates/") for n in names)
     assert not any(n.endswith(".example.yaml") for n in names)
     assert len(template_set_version()) == 16
 

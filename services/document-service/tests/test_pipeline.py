@@ -32,7 +32,8 @@ def test_text_layer_pdfs_extract_every_field_exactly(path):
     result = scan(path.read_bytes(), path.name)
     assert result.source == "text_layer"
     assert (result.doc_type, result.layout) == (exp["doc_type"], exp["layout"])
-    assert result.status == "ok" and not result.missing_required
+    assert result.status == "ok"
+    assert not result.missing_required
     for key, value in exp["fields"].items():
         assert result.fields[key].value == value, key
         assert result.fields[key].confidence >= 0.9 or result.fields[key].type == "checkbox"
@@ -63,7 +64,8 @@ def test_field_results_carry_the_published_shape():
     assert {"doc_type", "layout", "template_version", "status", "fields", "checks"} <= d.keys()
     f = d["fields"][0]
     assert {"key", "value", "raw", "confidence", "page", "bbox", "checks"} <= f.keys()
-    assert len(f["bbox"]) == 4 and all(0 <= v <= 1 for v in f["bbox"])
+    assert len(f["bbox"]) == 4
+    assert all(0 <= v <= 1 for v in f["bbox"])
 
 
 def test_unknown_documents():
@@ -72,7 +74,9 @@ def test_unknown_documents():
         make_unknown("rental", 4, 0).pdf,
     ):
         r = scan(data)
-        assert r.doc_type == "unknown" and r.status == "unknown" and not r.fields
+        assert r.doc_type == "unknown"
+        assert r.status == "unknown"
+        assert not r.fields
     img = render_image(make_unknown("prose", 4, 1).pdf)
     _, png = cv2.imencode(".png", img)
     assert scan(png.tobytes()).doc_type == "unknown"
@@ -97,7 +101,8 @@ def test_scanned_pdf_without_text_layer_uses_the_image_path():
     c.drawImage(ImageReader(io.BytesIO(jpg.tobytes())), 0, 0, 595.3, 841.9)
     c.save()
     result = scan(buf.getvalue(), "scan.pdf")
-    assert result.source == "ocr" and result.doc_type == "sb_45_5"
+    assert result.source == "ocr"
+    assert result.doc_type == "sb_45_5"
     assert result.fields["payer_eik"].value == doc.expected["payer_eik"]
 
 
@@ -120,9 +125,11 @@ def test_a_failed_arithmetic_check_means_review_and_lower_confidence():
     values["annual_tax_base"] += Decimal("100.00")  # no longer income - contributions
     pdf = samples.render_pdf(samples._draw_sb_45_1_label_value(values))
     r = scan(pdf)
-    assert r.doc_type == "sb_45_1" and r.status == "needs_review"
+    assert r.doc_type == "sb_45_1"
+    assert r.status == "needs_review"
     failed = [c for c in r.checks if c.status == "failed"]
-    assert failed and failed[0].name == "base_equals_income_minus_contributions"
+    assert failed
+    assert failed[0].name == "base_equals_income_minus_contributions"
     for key in failed[0].fields:
         assert r.fields[key].confidence < 0.9
         assert {"name": failed[0].name, "status": "failed"} in r.fields[key].checks
@@ -191,8 +198,10 @@ def test_a_certificate_from_an_employer_that_is_not_the_main_one_skips_the_base_
         del values[key]
     values["tax_total"] = values["advance_tax"]
     r = scan(samples.render_pdf(samples._draw_sb_45_1_label_value(values)))
-    assert r.doc_type == "sb_45_1" and r.status == "ok"
-    assert r.fields["main_employer"].value is False and "annual_tax_base" not in r.fields
+    assert r.doc_type == "sb_45_1"
+    assert r.status == "ok"
+    assert r.fields["main_employer"].value is False
+    assert "annual_tax_base" not in r.fields
     assert r.fields["tax_total"].value == f"{values['advance_tax']:.2f}"
     by_name = {c.name: c.status for c in r.checks}
     assert by_name["base_equals_income_minus_contributions"] == "skipped"

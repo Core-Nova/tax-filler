@@ -44,11 +44,13 @@ async def test_presigned_put_then_get_returns_the_same_bytes(storage):
     assert r.status_code in (200, 201, 204), r.text
 
     meta = storage.head(key)
-    assert meta["ContentLength"] == len(PDF) and meta["ContentType"] == "application/pdf"
+    assert meta["ContentLength"] == len(PDF)
+    assert meta["ContentType"] == "application/pdf"
     assert storage.get(key) == PDF
     async with httpx.AsyncClient() as raw:
         got = await raw.get(storage.presign_get(key, 60, "scan.pdf"))
-    assert got.status_code == 200 and got.content == PDF
+    assert got.status_code == 200
+    assert got.content == PDF
     assert "scan.pdf" in got.headers["content-disposition"]
 
 

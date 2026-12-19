@@ -51,7 +51,8 @@ async def test_scan_job_of_a_newer_version_is_scanned_and_acknowledged(
     finally:
         del comps.bus.publish
     assert done.status_code == 202
-    assert producer.sent[0][FIELD] == 2 and "fieldAddedInAFutureVersion" in producer.sent[0]
+    assert producer.sent[0][FIELD] == 2
+    assert "fieldAddedInAFutureVersion" in producer.sent[0]
 
     await run_worker(worker)
 

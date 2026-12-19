@@ -110,10 +110,13 @@ async def test_only_a_partner_may_export_and_each_decision_names_the_client(
     client, on, comps, member, partner
 ):
     r = await client.post("/v1/client-exports", json={"clientId": CLIENT}, headers=member())
-    assert r.status_code == 403 and r.json()["code"] == "partner_only"
+    assert r.status_code == 403
+    assert r.json()["code"] == "partner_only"
     job = await open_export(client, partner)
-    assert job["status"] == "collecting" and job["clientId"] == CLIENT
-    assert job["purpose"] == "export" and job["requestedBy"] == PARTNER
+    assert job["status"] == "collecting"
+    assert job["clientId"] == CLIENT
+    assert job["purpose"] == "export"
+    assert job["requestedBy"] == PARTNER
     info = await comps.bus.js.stream_info(comps.settings.audit_stream)
     records = [
         json.loads((await comps.bus.js.get_msg(comps.settings.audit_stream, seq)).data)
@@ -131,7 +134,8 @@ async def test_another_firm_never_sees_the_export(client, on, partner, token):
     other = member_headers(token, PARTNER, "partner", firm=OTHER_FIRM)
     assert (await client.get(f"/v1/client-exports/{job['id']}", headers=other)).status_code == 404
     listed = await client.get(f"/v1/client-exports?client={CLIENT}", headers=other)
-    assert listed.status_code == 200 and listed.json()["items"] == []
+    assert listed.status_code == 200
+    assert listed.json()["items"] == []
 
 
 async def test_a_partner_exports_a_restricted_client_they_are_not_assigned_to(
@@ -150,7 +154,8 @@ async def test_build_needs_every_part_and_a_part_is_a_json_object(client, on, pa
     job = await open_export(client, partner)
     await send_parts(client, partner, job["id"], PARTS[:2])
     r = await client.post(f"/v1/client-exports/{job['id']}/build", headers=partner)
-    assert r.status_code == 409 and r.json()["missing"] == ["billing", "conversation"]
+    assert r.status_code == 409
+    assert r.json()["missing"] == ["billing", "conversation"]
     r = await client.put(
         f"/v1/client-exports/{job['id']}/parts/billing", content=b"[1]", headers=partner
     )
@@ -170,19 +175,24 @@ async def test_the_zip_holds_records_csv_and_only_this_clients_files(
     job = await open_export(client, partner, purpose="handover")
     await send_parts(client, partner, job["id"])
     r = await client.post(f"/v1/client-exports/{job['id']}/link", headers=partner)
-    assert r.status_code == 409 and r.json()["code"] == "export_collecting"
+    assert r.status_code == 409
+    assert r.json()["code"] == "export_collecting"
     built = await client.post(f"/v1/client-exports/{job['id']}/build", headers=partner)
-    assert built.status_code == 202 and built.json()["status"] == "building"
+    assert built.status_code == 202
+    assert built.json()["status"] == "building"
 
     sweep(comps)
     ready = (await client.get(f"/v1/client-exports/{job['id']}", headers=partner)).json()
-    assert ready["status"] == "ready" and ready["fileCount"] == 1 and ready["size"] > 0
+    assert ready["status"] == "ready"
+    assert ready["fileCount"] == 1
+    assert ready["size"] > 0
     zf = await download(client, partner, job["id"])
     names = set(zf.namelist())
     assert {"README.txt", "manifest.json", "records/practice.json"} <= names
     assert "records/work/work-things.csv" in names
     manifest = json.loads(zf.read("manifest.json"))
-    assert manifest["purpose"] == "handover" and manifest["clientId"] == CLIENT
+    assert manifest["purpose"] == "handover"
+    assert manifest["clientId"] == CLIENT
     assert manifest["records"]["billing"] == {"billing-things": 1}
     assert [f["id"] for f in manifest["files"]] == [mine["id"]]
     assert other["id"] not in json.dumps(manifest)
@@ -206,9 +216,11 @@ async def test_a_ready_export_expires_and_its_zip_is_deleted(client, on, comps, 
     assert comps.storage.exists(zip_key)
     sweep(comps, datetime.now(UTC) + timedelta(days=8))
     after = (await client.get(f"/v1/client-exports/{job['id']}", headers=partner)).json()
-    assert after["status"] == "expired" and not comps.storage.exists(zip_key)
+    assert after["status"] == "expired"
+    assert not comps.storage.exists(zip_key)
     r = await client.post(f"/v1/client-exports/{job['id']}/link", headers=partner)
-    assert r.status_code == 409 and r.json()["code"] == "export_expired"
+    assert r.status_code == 409
+    assert r.json()["code"] == "export_expired"
 
 
 async def test_an_export_left_collecting_fails_and_a_cancel_deletes_its_parts(
@@ -218,7 +230,8 @@ async def test_an_export_left_collecting_fails_and_a_cancel_deletes_its_parts(
     await send_parts(client, partner, left["id"], PARTS[:1])
     sweep(comps, datetime.now(UTC) + timedelta(minutes=61))
     gone = (await client.get(f"/v1/client-exports/{left['id']}", headers=partner)).json()
-    assert gone["status"] == "failed" and gone["failure"] == "collect_timeout"
+    assert gone["status"] == "failed"
+    assert gone["failure"] == "collect_timeout"
 
     cancelled = await open_export(client, partner)
     await send_parts(client, partner, cancelled["id"], PARTS[:1])
@@ -237,4 +250,5 @@ async def test_a_part_over_the_limit_is_refused(client, on, comps, partner):
         f"/v1/client-exports/{job['id']}/parts/work", content=b'{"a": "0123456789"}',
         headers=partner,
     )  # fmt: skip
-    assert r.status_code == 413 and r.json()["code"] == "part_too_large"
+    assert r.status_code == 413
+    assert r.json()["code"] == "part_too_large"

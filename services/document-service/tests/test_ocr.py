@@ -27,7 +27,8 @@ def test_parse_tsv_keeps_words_scales_boxes_and_drops_noise():
     words = ocr.parse_tsv(TSV, page=2, width=1000, height=2000)
     assert [w.text for w in words] == ["ЕИК", "12345"]
     first = words[0]
-    assert first.page == 2 and first.conf == 0.965
+    assert first.page == 2
+    assert first.conf == 0.965
     assert (first.x0, first.y0, first.x1, first.y1) == (0.1, 0.1, 0.4, 0.125)
     assert words[1].x1 == 1.0  # clamped to the page
 
@@ -45,7 +46,8 @@ def test_missing_tesseract_is_a_clear_error(monkeypatch):
 
 def test_tessdata_dir_points_at_the_repo_data():
     d = ocr.tessdata_dir()
-    assert (d / "bul.traineddata").exists() and (d / "eng.traineddata").exists()
+    assert (d / "bul.traineddata").exists()
+    assert (d / "eng.traineddata").exists()
 
 
 @pytest.fixture(scope="module")
@@ -60,7 +62,8 @@ def test_ocr_page_reads_cyrillic_with_confidences(clean_page):
     page = ocr.ocr_page(img, 0)
     assert page.source == "ocr"
     texts = {w.text for w in page.words}
-    assert "СЛУЖЕБНА" in texts and doc.expected["employer_eik"] in texts
+    assert "СЛУЖЕБНА" in texts
+    assert doc.expected["employer_eik"] in texts
     assert all(0 <= w.conf <= 1 and 0 <= w.x0 < w.x1 <= 1 for w in page.words)
 
 
@@ -72,7 +75,8 @@ def test_ocr_region_rereads_with_whitelist_in_page_coordinates(clean_page):
     pad = (eik.x0 - 0.005, eik.y0 - 0.004, eik.x1 + 0.005, eik.y1 + 0.004)
     words = ocr.ocr_region(img, pad, OcrHints(7, "0123456789"), page=0)
     assert "".join(w.text for w in words) == doc.expected["employer_eik"]
-    assert abs(words[0].x0 - eik.x0) < 0.01 and abs(words[0].y0 - eik.y0) < 0.01
+    assert abs(words[0].x0 - eik.x0) < 0.01
+    assert abs(words[0].y0 - eik.y0) < 0.01
 
 
 @needs_tesseract

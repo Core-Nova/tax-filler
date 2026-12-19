@@ -224,8 +224,10 @@ def gate(scanner: CountingScanner) -> MalwareGate:
 def test_an_oversized_object_is_413_from_its_head_without_downloading_it():
     storage = FakeStorage(5 * GIB)
     pages, problem = inspector(storage).inspect(StoredUpload("k", 1000, "application/pdf", "d"))
-    assert problem is not None and (problem.status, problem.code) == (413, "file_too_large")
-    assert storage.gets == 0 and pages == 0
+    assert problem is not None
+    assert (problem.status, problem.code) == (413, "file_too_large")
+    assert storage.gets == 0
+    assert pages == 0
 
 
 def test_the_malware_scan_runs_before_any_parser(monkeypatch):
@@ -237,7 +239,8 @@ def test_the_malware_scan_runs_before_any_parser(monkeypatch):
     found = gate(CountingScanner(Verdict("Win.Test.EICAR_HDB-1")))
     upload = StoredUpload("k", len(data), "application/pdf", "d")
     _, problem = inspector(FakeStorage(len(data), data), found).inspect(upload)
-    assert problem is not None and (problem.status, problem.code) == (422, "malware_detected")
+    assert problem is not None
+    assert (problem.status, problem.code) == (422, "malware_detected")
     with pytest.raises(MalwareScanUnavailable):
         inspector(FakeStorage(len(data), data), gate(CountingScanner(down=True))).inspect(upload)
 

@@ -29,8 +29,10 @@ def test_passing_check_annotates_fields_and_corroborates_equalities():
 def test_failing_check_flags_every_involved_field():
     fields = {"a": fr("a", "10.00"), "b": fr("b", "9.50")}
     out = run_checks(template(on_fail="reject"), fields)
-    assert out[0].status == "failed" and out[0].on_fail == "reject"
-    assert out[0].left == "10.00" and out[0].right == "10.50"
+    assert out[0].status == "failed"
+    assert out[0].on_fail == "reject"
+    assert out[0].left == "10.00"
+    assert out[0].right == "10.50"
     assert all(f.confidence < 0.9 and f.checks[-1]["status"] == "failed" for f in fields.values())
     assert corroborated_fields(out) == set()
 
@@ -47,7 +49,8 @@ def test_an_equality_that_holds_only_within_tolerance_passes_but_does_not_corrob
     # then reported with high confidence
     fields = {"a": fr("a", "66466.00"), "b": fr("b", "66465.47")}
     out = run_checks(template(tol=1), fields)
-    assert out[0].status == "passed" and not out[0].corroborating
+    assert out[0].status == "passed"
+    assert not out[0].corroborating
     assert corroborated_fields(out) == set()
     fields = {"a": fr("a", "66466.47"), "b": fr("b", "66465.47")}
     assert corroborated_fields(run_checks(template(tol=1), fields)) == {"a", "b"}
@@ -63,7 +66,8 @@ def test_missing_or_non_numeric_value_skips_instead_of_failing():
 def test_inequality_checks_do_not_corroborate():
     fields = {"a": fr("a", "1.00"), "b": fr("b", "9.00")}
     out = run_checks(template(expr="a <= b"), fields)
-    assert out[0].status == "passed" and not out[0].corroborating
+    assert out[0].status == "passed"
+    assert not out[0].corroborating
     assert corroborated_fields(out) == set()
 
 
@@ -93,11 +97,14 @@ def _conditional(when_value):
 
 def test_a_check_with_when_runs_only_when_the_box_is_ticked():
     out, fields = _conditional(True)
-    assert out[0].status == "failed" and fields["a"].confidence < 0.9
+    assert out[0].status == "failed"
+    assert fields["a"].confidence < 0.9
     for value in (False, None):
         out, fields = _conditional(value)
-        assert out[0].status == "skipped" and "main" in out[0].message
-        assert fields["a"].confidence == 0.99 and fields["a"].checks == []
+        assert out[0].status == "skipped"
+        assert "main" in out[0].message
+        assert fields["a"].confidence == 0.99
+        assert fields["a"].checks == []
 
 
 def test_one_unit_of_tolerance_absorbs_the_cut_of_row_17():

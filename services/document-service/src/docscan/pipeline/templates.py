@@ -217,9 +217,11 @@ def _valid_years(v: Any, problems: list[str]) -> tuple[int, ...]:
 
 
 def _unknown(data: dict, allowed: set[str], where: str, problems: list[str]) -> None:
-    for k in data:
-        if k not in allowed:
-            problems.append(f"{where}{k}: unknown key (allowed: {', '.join(sorted(allowed))})")
+    problems.extend(
+        f"{where}{k}: unknown key (allowed: {', '.join(sorted(allowed))})"
+        for k in data
+        if k not in allowed
+    )
 
 
 def _str(d: dict, key: str, where: str, problems: list[str], *, default=None, pattern=None) -> str:

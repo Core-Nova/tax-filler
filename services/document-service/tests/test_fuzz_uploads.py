@@ -74,7 +74,8 @@ def test_the_corpus_is_stable_and_big_enough():
     again = fc.corpus(*_sample_inputs())
     assert [n for n, _ in again] == [n for n, _ in CASES]
     assert all(a == b for (_, a), (_, b) in zip(again, CASES, strict=True))
-    assert len(CASES) >= 80 and len({n for n, _ in CASES}) == len(CASES)
+    assert len(CASES) >= 80
+    assert len({n for n, _ in CASES}) == len(CASES)
     assert {n for n, _ in CASES} >= REJECTED_BY_HEADER
 
 
@@ -102,7 +103,13 @@ def test_the_upload_check_agrees_with_the_scan(name, data):
     try:
         kind, pages = inspect_upload(data, MAX_PAGES)
     except UploadRejected as exc:
-        assert exc.code in PROBLEM_CODES and exc.message
+        rejection = exc
+    else:
+        rejection = None
+    if rejection is not None:
+        assert rejection.code in PROBLEM_CODES
+        assert rejection.message
         return
-    assert kind in {"pdf", "png", "jpeg"} and 1 <= pages <= MAX_PAGES
+    assert kind in {"pdf", "png", "jpeg"}
+    assert 1 <= pages <= MAX_PAGES
     assert name not in REJECTED_BY_HEADER, f"{name} slipped through the upload check"

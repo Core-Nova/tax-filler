@@ -46,8 +46,10 @@ async def test_delegate_reads_and_refusals_are_recorded_owner_reads_are_not(
     ]
     delegate_read = records[1]
     assert delegate_read["service"] == "document-service"
-    assert delegate_read["subject"] == USER and delegate_read["actor"] == ACCOUNTANT
-    assert delegate_read["resourceType"] == "document" and delegate_read["resourceId"] == doc_id
+    assert delegate_read["subject"] == USER
+    assert delegate_read["actor"] == ACCOUNTANT
+    assert delegate_read["resourceType"] == "document"
+    assert delegate_read["resourceId"] == doc_id
     # O02: whose document it is, so audit-service lists the read for the owner ("who saw my data")
     assert delegate_read["owner"] == USER
     assert delegate_read["requestId"] == "req-12345678"
@@ -59,7 +61,8 @@ async def test_an_id_that_is_not_a_uuid_is_recorded_without_it(client, comps, to
         await client.get("/v1/documents/0101010000", headers=auth(token(USER)))
     ).status_code == 404
     [record] = await _records(comps)
-    assert record["reason"] == "not_found" and record["resourceId"] is None
+    assert record["reason"] == "not_found"
+    assert record["resourceId"] is None
 
 
 async def test_without_nats_a_delegate_is_refused_and_an_owner_goes_on(
@@ -69,7 +72,8 @@ async def test_without_nats_a_delegate_is_refused_and_an_owner_goes_on(
     comps.audit.bus = None  # the record cannot be published
     reader = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2025])
     r = await client.get(f"/v1/documents/{doc_id}", headers=auth(reader))
-    assert r.status_code == 503 and r.json()["code"] == "audit_unavailable"
+    assert r.status_code == 503
+    assert r.json()["code"] == "audit_unavailable"
     r = await client.post(
         "/v1/documents",
         json={

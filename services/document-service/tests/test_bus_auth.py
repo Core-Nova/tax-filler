@@ -22,7 +22,8 @@ def test_user_password_and_inbox(monkeypatch):
 def test_anonymous_without_a_user(monkeypatch):
     monkeypatch.delenv("NATS_USER", raising=False)
     options = connect_options(Settings())
-    assert "user" not in options and "inbox_prefix" not in options
+    assert "user" not in options
+    assert "inbox_prefix" not in options
     assert options["max_reconnect_attempts"] == -1
 
 

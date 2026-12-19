@@ -143,9 +143,7 @@ async def _publish_outcomes(worker) -> None:
     await worker._publish_outcome(_doc(status="done"), EXTRACTED)
     await worker._publish_outcome(_doc(status="needs_review"), EXTRACTED)
     await worker._publish_outcome(_doc(status="failed", failure_reason="processing_error"), None)
-    await worker._publish_outcome(
-        _doc(status="unknown", failure_reason="unknown_document"), None
-    )
+    await worker._publish_outcome(_doc(status="unknown", failure_reason="unknown_document"), None)
 
 
 def test_document_extracted_and_failed_match_the_catalogue():

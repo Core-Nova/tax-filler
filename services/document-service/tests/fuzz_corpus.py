@@ -25,9 +25,7 @@ def bilevel_png(width: int, height: int, rows_written: int | None = None) -> byt
     rows = height if rows_written is None else rows_written
     row = b"\x00" + b"\x00" * ((width + 7) // 8)
     comp = zlib.compressobj(9)
-    parts = []
-    for _ in range(rows // 1000):
-        parts.append(comp.compress(row * 1000))
+    parts = [comp.compress(row * 1000) for _ in range(rows // 1000)]
     parts.append(comp.compress(row * (rows % 1000)))
     parts.append(comp.flush())
     head = struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0)

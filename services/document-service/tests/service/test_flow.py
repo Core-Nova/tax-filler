@@ -41,7 +41,8 @@ async def test_full_flow(client, comps, worker, token, sample):
     doc_id = await upload(client, tok, sample.pdf)
 
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 202 and r.json()["status"] == "queued"
+    assert r.status_code == 202
+    assert r.json()["status"] == "queued"
     assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()[
         "status"
     ] == "queued"
@@ -61,12 +62,13 @@ async def test_full_flow(client, comps, worker, token, sample):
     extracted = await events(comps, "extracted")
     assert len(extracted) == 1
     ev = extracted[0]
-    assert (
-        ev["documentId"] == doc_id and ev["ownerId"] == "alice" and ev["docType"] == sample.doc_type
-    )
+    assert ev["documentId"] == doc_id
+    assert ev["ownerId"] == "alice"
+    assert ev["docType"] == sample.doc_type
     assert {f["key"]: f["value"] for f in ev["fields"]} == got
     assert all("raw" not in f and "text" not in f for f in ev["fields"])
-    assert "text" not in ev and "ocrText" not in ev
+    assert "text" not in ev
+    assert "ocrText" not in ev
     assert len(await events(comps, "uploaded")) == 1
 
     # list and page image
@@ -76,7 +78,8 @@ async def test_full_flow(client, comps, worker, token, sample):
     assert [d["documentId"] for d in listed] == [doc_id]
     assert "fields" not in listed[0]
     page = await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
-    assert page.status_code == 200 and page.headers["content-type"] == "image/png"
+    assert page.status_code == 200
+    assert page.headers["content-type"] == "image/png"
     assert page.content[:8] == b"\x89PNG\r\n\x1a\n"
     assert page.headers["cache-control"] == "private, no-store"
     assert (
@@ -115,10 +118,12 @@ async def test_photo_flow_serves_the_straightened_page(client, comps, worker, to
     await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     row = comps.db.get_document(doc_id)
-    assert row["status"] in {"done", "needs_review"} and row["doc_type"] == "sb_45_5"
+    assert row["status"] in {"done", "needs_review"}
+    assert row["doc_type"] == "sb_45_5"
     assert comps.storage.exists(comps.storage.page_key(row["storage_key"], 0))
     page = await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
-    assert page.status_code == 200 and page.content[:4] == b"\x89PNG"
+    assert page.status_code == 200
+    assert page.content[:4] == b"\x89PNG"
 
 
 async def test_unknown_document_is_reported_not_guessed(client, comps, worker, token):
@@ -129,9 +134,11 @@ async def test_unknown_document_is_reported_not_guessed(client, comps, worker, t
     await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
-    assert body["status"] == "unknown" and "fields" not in body
+    assert body["status"] == "unknown"
+    assert "fields" not in body
     failed = await events(comps, "failed")
-    assert failed and failed[0]["reason"] == "unknown_document"
+    assert failed
+    assert failed[0]["reason"] == "unknown_document"
 
 
 # ------------------------------------------------------------------------- validation
@@ -141,15 +148,18 @@ async def test_create_rejects_bad_type_and_oversize(client, token):
     r = await client.post(
         "/v1/documents", json={**base, "contentType": "text/plain", "size": 10}, headers=auth(tok)
     )
-    assert r.status_code == 400 and r.json()["code"] == "unsupported_content_type"
+    assert r.status_code == 400
+    assert r.json()["code"] == "unsupported_content_type"
     r = await client.post(
         "/v1/documents",
         json={**base, "contentType": "application/pdf", "size": 20 * MB + 1},
         headers=auth(tok),
     )
-    assert r.status_code == 413 and r.json()["code"] == "file_too_large"  # P08: 413, early
+    assert r.status_code == 413
+    assert r.json()["code"] == "file_too_large"
     r = await client.post("/v1/documents", json={**base, "taxYear": 2025}, headers=auth(tok))
-    assert r.status_code == 400 and r.json()["code"] == "validation_failed"
+    assert r.status_code == 400
+    assert r.json()["code"] == "validation_failed"
 
 
 @pytest.mark.parametrize("name", ["invoice.html", "scan.svg", "a.pdf.exe", "photo.png", "x.jar"])
@@ -157,7 +167,8 @@ async def test_create_refuses_a_name_of_another_or_an_active_type(client, token,
     tok = token("alice")
     body = {"caseId": "c", "taxYear": 2025, "contentType": "image/jpeg", "size": 10}
     r = await client.post("/v1/documents", json={**body, "filename": name}, headers=auth(tok))
-    assert r.status_code == 400 and r.json()["code"] == "unsupported_content_type"
+    assert r.status_code == 400
+    assert r.json()["code"] == "unsupported_content_type"
     r = await client.post(
         "/v1/documents", json={**body, "filename": "IMG_1.HEIC"}, headers=auth(tok)
     )
@@ -169,7 +180,8 @@ async def test_complete_rejects_content_that_is_not_pdf_jpeg_png(client, comps, 
     data = b"MZ\x90\x00 this is an executable pretending to be a pdf" * 20
     doc_id = await upload(client, tok, data)
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == "unsupported_file_type"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unsupported_file_type"
     row = comps.db.get_document(doc_id)
     assert row["status"] == "rejected"
     assert not comps.storage.exists(row["storage_key"])  # original removed
@@ -181,7 +193,8 @@ async def test_complete_rejects_declared_type_that_does_not_match_the_bytes(clie
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf, content_type="image/png")
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == "unsupported_file_type"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unsupported_file_type"
 
 
 async def test_upload_url_is_bound_to_declared_length(client, token, sample):
@@ -222,7 +235,8 @@ async def test_complete_without_upload_is_409(client, token):
     )
     doc_id = r.json()["documentId"]
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 409 and r.json()["code"] == "upload_missing"
+    assert r.status_code == 409
+    assert r.json()["code"] == "upload_missing"
 
 
 async def test_complete_rejects_too_many_pages(client, token):
@@ -239,7 +253,8 @@ async def test_complete_rejects_too_many_pages(client, token):
     tok = token("alice")
     doc_id = await upload(client, tok, buf.getvalue())
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == "too_many_pages"
+    assert r.status_code == 422
+    assert r.json()["code"] == "too_many_pages"
 
 
 async def test_complete_is_idempotent(client, comps, token, sample):
@@ -338,9 +353,11 @@ async def test_gives_up_after_max_deliveries(client, comps, worker, token, sampl
         if comps.db.get_document(doc_id)["status"] == "failed":
             break
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "failed" and row["failure_reason"] == "processing_error"
+    assert row["status"] == "failed"
+    assert row["failure_reason"] == "processing_error"
     failed = await events(comps, "failed")
-    assert failed and failed[0]["reason"] == "processing_error"
+    assert failed
+    assert failed[0]["reason"] == "processing_error"
     # the message was terminated: nothing more is delivered
     assert await worker.poll_scan(timeout=0.5) == 0
 
@@ -351,7 +368,8 @@ async def test_corrupt_file_fails_without_retry(client, comps, worker, token):
     doc_id = await upload(client, tok, bad)
     # validation catches it at complete
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == "unreadable_file"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unreadable_file"
 
 
 # ------------------------------------------------------------------------- delete and retention
@@ -391,7 +409,8 @@ async def test_user_deleted_event_removes_all_documents(client, comps, worker, t
     for _ in range(20):
         if await worker.poll_user_deleted(timeout=0.5):
             break
-    assert comps.db.get_document(a1) is None and comps.db.get_document(a2) is None
+    assert comps.db.get_document(a1) is None
+    assert comps.db.get_document(a2) is None
     assert comps.db.get_document(b1) is not None
     assert (
         comps.storage.client.list_objects_v2(
@@ -513,15 +532,19 @@ async def test_stuck_queued_document_is_requeued_and_then_scanned(
     comps.db.backdate_updated(doc_id, 300)
     assert await worker.sweep_stuck() == 1
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "queued" and row["attempts"] == 2
+    assert row["status"] == "queued"
+    assert row["attempts"] == 2
 
     await run_worker(worker)
     body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
-    assert body["status"] == "done" and body["attempts"] == 2 and body["updatedAt"]
+    assert body["status"] == "done"
+    assert body["attempts"] == 2
+    assert body["updatedAt"]
     listed = (await client.get("/v1/documents?caseId=case-1", headers=auth(tok))).json()[
         "documents"
     ]
-    assert listed[0]["attempts"] == 2 and listed[0]["updatedAt"]
+    assert listed[0]["attempts"] == 2
+    assert listed[0]["updatedAt"]
 
 
 async def test_stuck_reading_document_is_requeued(client, comps, worker, token, sample):
@@ -551,10 +574,12 @@ async def test_three_timeouts_fail_the_document_and_publish_the_event(
     comps.db.backdate_updated(doc_id, 300)
     assert await worker.sweep_stuck() == 1
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "failed" and row["failure_reason"] == "processing_timeout"
+    assert row["status"] == "failed"
+    assert row["failure_reason"] == "processing_timeout"
     failed = await events(comps, "failed")
     assert len(failed) == 1
-    assert failed[0]["documentId"] == doc_id and failed[0]["reason"] == "processing_timeout"
+    assert failed[0]["documentId"] == doc_id
+    assert failed[0]["reason"] == "processing_timeout"
     assert await worker.sweep_stuck() == 0  # final: left alone
 
 
@@ -565,7 +590,8 @@ async def test_complete_on_a_fresh_queued_document_does_nothing(
     doc_id = await upload(client, tok, sample.pdf)
     await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 202 and r.json()["status"] == "queued"
+    assert r.status_code == 202
+    assert r.json()["status"] == "queued"
     assert comps.db.get_document(doc_id)["attempts"] == 1
     await run_worker(worker)  # exactly one job on the stream
     assert await worker.poll_scan(timeout=0.5) == 0
@@ -578,7 +604,8 @@ async def test_complete_on_a_stale_document_requeues_it(client, comps, worker, t
     await lose_jobs(worker)
     comps.db.backdate_updated(doc_id, 300)
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 202 and r.json()["status"] == "queued"
+    assert r.status_code == 202
+    assert r.json()["status"] == "queued"
     assert comps.db.get_document(doc_id)["attempts"] == 2
     await run_worker(worker)
     assert comps.db.get_document(doc_id)["status"] == "done"
@@ -614,7 +641,8 @@ async def test_logs_never_contain_field_values_or_text(client, comps, worker, to
         root.setLevel(old_level)
 
     log_text = "\n".join(lines)
-    assert "scanned" in log_text and "request" in log_text  # something was logged
+    assert "scanned" in log_text
+    assert "request" in log_text
     secrets = [str(v) for v in sample.expected.values() if isinstance(v, str) and len(v) >= 6]
     assert any(len(s) == 10 and s.isdigit() for s in secrets) or any(
         s.startswith("BG") for s in secrets

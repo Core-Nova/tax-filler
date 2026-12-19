@@ -19,7 +19,8 @@ def test_each_layout_is_identified_with_its_own_layout(doc_type, layout):
     for i in range(3):
         c = classify(TEMPLATES, pages_of(make_document(doc_type, layout, 3, i)))
         assert (c.doc_type, c.layout) == (doc_type, layout)
-        assert c.score >= 0.95 and c.margin >= 0.15
+        assert c.score >= 0.95
+        assert c.margin >= 0.15
 
 
 def _template(doc_type, layout="standard"):
@@ -33,7 +34,8 @@ def test_sibling_forms_are_told_apart_by_the_article_paragraph():
     )
     # the shared payer box and wording reach the anchors; the title and the ал. 5 negative
     # keep it far below the threshold
-    assert one.negative > 0 and one.score < 0.5
+    assert one.negative > 0
+    assert one.score < 0.5
 
 
 @pytest.mark.parametrize("i", range(3))
@@ -47,17 +49,22 @@ def test_the_payment_slip_and_the_two_certificates_are_told_apart(i):
     }
     for want, doc in docs.items():
         c = classify(TEMPLATES, pages_of(doc))
-        assert c.doc_type == want and c.margin >= 0.5, (want, c.scores[:3])
+        assert c.doc_type == want, (want, c.scores[:3])
+        assert c.margin >= 0.5, (want, c.scores[:3])
     slip_on_cert = score_template(_template("sb_45_5"), pages_of(docs["smetka_izplateni_sumi"]))
     cert_on_slip = score_template(_template("smetka_izplateni_sumi"), pages_of(docs["sb_45_5"]))
-    assert slip_on_cert.negative > 0 and slip_on_cert.score < 0.5
-    assert cert_on_slip.negative > 0 and cert_on_slip.score < 0.5
+    assert slip_on_cert.negative > 0
+    assert slip_on_cert.score < 0.5
+    assert cert_on_slip.negative > 0
+    assert cert_on_slip.score < 0.5
 
 
 @pytest.mark.parametrize("kind", ["prose", "rental"])
 def test_unrelated_documents_are_unknown(kind):
     c = classify(TEMPLATES, pages_of(make_unknown(kind, 1, 0)))
-    assert c.doc_type == UNKNOWN and c.layout is None and c.score < 0.5
+    assert c.doc_type == UNKNOWN
+    assert c.layout is None
+    assert c.score < 0.5
 
 
 def test_no_templates_or_no_words_is_unknown():
@@ -88,7 +95,8 @@ def test_ambiguity_between_types_is_unknown(monkeypatch):
         type(tpls[0])(**{**tpls[0].__dict__, "doc_type": "b", "layout": "y"}),
     ]
     c = mod.classify(tpls, doc)
-    assert c.doc_type == UNKNOWN and c.margin < 0.15
+    assert c.doc_type == UNKNOWN
+    assert c.margin < 0.15
 
 
 FIRM_TYPES = ("invoice", "bank_statement", "payroll")
@@ -101,7 +109,8 @@ def test_the_firm_documents_are_told_apart(i):
     for want in FIRM_TYPES:
         pages = pages_of(make_document(want, "standard", 13, i))
         c = classify(TEMPLATES, pages)
-        assert c.doc_type == want and c.margin >= 0.5, (want, c.scores[:3])
+        assert c.doc_type == want, (want, c.scores[:3])
+        assert c.margin >= 0.5, (want, c.scores[:3])
         for other in FIRM_TYPES:
             if other != want:
                 assert score_template(_template(other), pages).score < 0.5, (want, other)

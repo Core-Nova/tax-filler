@@ -31,13 +31,15 @@ def test_held_until_the_last_day_inclusive_and_never_without_a_rule():
     rules = load_rules("BG")
     assert rules.held("other", 2020, date(2023, 12, 31))
     assert not rules.held("other", 2020, date(2024, 1, 1))
-    assert rules.keep_until(None, 2026) is None and not rules.held(None, 2026, date(2026, 1, 1))
+    assert rules.keep_until(None, 2026) is None
+    assert not rules.held(None, 2026, date(2026, 1, 1))
     assert rules.keep_until("nonsense", 2026) is None
 
 
 def test_a_country_without_rules_holds_nothing():
     xt = load_rules("XT")
-    assert xt.rules == {} and not xt.held("payroll", 2026, date(2026, 6, 1))
+    assert xt.rules == {}
+    assert not xt.held("payroll", 2026, date(2026, 6, 1))
 
 
 @pytest.mark.parametrize(
@@ -60,7 +62,8 @@ def test_without_a_setting_or_a_period_the_kind_rule_stays():
     plain = effective(rules, "other", 2026, None)
     assert (plain.keep_until, plain.source, plain.legal_hold) == (date(2029, 12, 31), KIND, False)
     closed_only = effective(rules, "other", 2026, EntityRetention(closed_on=date(2027, 3, 1)))
-    assert closed_only.keep_until == date(2029, 12, 31) and closed_only.source == KIND
+    assert closed_only.keep_until == date(2029, 12, 31)
+    assert closed_only.source == KIND
 
 
 def test_the_entity_period_replaces_the_kind_rule_and_counts_from_the_closure_year():
@@ -77,7 +80,9 @@ def test_the_entity_period_replaces_the_kind_rule_and_counts_from_the_closure_ye
 def test_a_legal_hold_keeps_a_file_whatever_the_day():
     rules = load_rules("BG")
     hold = effective(rules, None, 2001, EntityRetention(legal_hold=True))
-    assert hold.keep_until is None and hold.held(date(2099, 1, 1))
+    assert hold.keep_until is None
+    assert hold.held(date(2099, 1, 1))
     assert not effective(rules, None, 2001, None).held(date(2026, 1, 1))
     lapsed = effective(rules, "other", 2001, EntityRetention(keep_years=1))
-    assert lapsed.held(date(2002, 12, 31)) and not lapsed.held(date(2003, 1, 1))
+    assert lapsed.held(date(2002, 12, 31))
+    assert not lapsed.held(date(2003, 1, 1))

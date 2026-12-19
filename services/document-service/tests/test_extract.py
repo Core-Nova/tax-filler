@@ -76,7 +76,8 @@ def test_money_values_with_default_and_custom_patterns():
     p = parse_value(spec(type="money"), words("Сума:", "12", "345,67", "лв."))
     assert p is None or p.value  # "Сума:" has no digits, the number is found next
     p = parse_value(spec(type="money"), words("12", "345,67", "лв."))
-    assert p.value == "12345.67" and p.raw == "12 345,67"
+    assert p.value == "12345.67"
+    assert p.raw == "12 345,67"
     p = parse_value(spec(type="money"), words("100,00", "200,00"))
     assert p.value == "100.00"  # two adjacent amounts are not fused
     # CY21: thousands grouped by a comma or a dot are one amount (the BG adapter's parse_number)
@@ -88,25 +89,35 @@ def test_money_values_with_default_and_custom_patterns():
 
 def test_money_ocr_lookalikes_repaired_and_flagged():
     p = parse_value(spec(type="money"), words("1O5,5O", conf=0.95))
-    assert p.value == "105.50" and p.repaired and p.factor < 1
+    assert p.value == "105.50"
+    assert p.repaired
+    assert p.factor < 1
 
 
 def test_year_and_date_types():
     assert parse_value(spec(type="year"), words("през", "2024", "г.")).value == "2024"
     odd = parse_value(spec(type="year", pattern=r"\d{4}"), words("1850"))
-    assert not odd.valid and odd.factor < 1
+    assert not odd.valid
+    assert odd.factor < 1
     assert parse_value(spec(type="year"), words("2O24")).value == "2024"
     d = parse_value(spec(type="date"), words("15.03.2024", "г."))
-    assert d.value == "2024-03-15" and d.valid
+    assert d.value == "2024-03-15"
+    assert d.valid
     bad = parse_value(spec(type="date"), words("31.02.2024"))
-    assert bad.value == "2024-02-31" and not bad.valid
+    assert bad.value == "2024-02-31"
+    assert not bad.valid
 
 
 def test_egn_and_eik_validated_with_identifiers_module():
     ok = parse_value(spec(type="egn"), words(EGN))
-    assert ok.value == EGN and ok.valid and ok.factor == 1 and ok.checks[0]["status"] == "passed"
+    assert ok.value == EGN
+    assert ok.valid
+    assert ok.factor == 1
+    assert ok.checks[0]["status"] == "passed"
     bad = parse_value(spec(type="egn"), words("8001010009"))
-    assert not bad.valid and bad.factor < 0.5 and bad.checks[0]["status"] == "failed"
+    assert not bad.valid
+    assert bad.factor < 0.5
+    assert bad.checks[0]["status"] == "failed"
     assert parse_value(spec(type="eik"), words(EIK)).valid
     assert not parse_value(spec(type="eik"), words("831605807")).valid
 
@@ -114,23 +125,31 @@ def test_egn_and_eik_validated_with_identifiers_module():
 def test_id_repair_via_lookalikes_lowers_confidence():
     garbled = EGN[:1] + "O" + EGN[2:]  # a zero read as the letter O
     p = parse_value(spec(type="egn"), words(garbled))
-    assert p.value == EGN and p.valid and p.repaired and p.factor < 1
+    assert p.value == EGN
+    assert p.valid
+    assert p.repaired
+    assert p.factor < 1
     assert p.checks[0]["status"] == "repaired"
 
 
 def test_id_repair_never_accepts_a_value_that_fails_the_checksum():
     p = parse_value(spec(type="egn"), words("8001O10009"))
-    assert not p.valid and p.value != EGN
+    assert not p.valid
+    assert p.value != EGN
 
 
 def test_iban_with_folded_cyrillic_and_misread_prefix():
     iban = make_iban(random.Random(5))
     grouped = [iban[i : i + 4] for i in range(0, 22, 4)]
     p = parse_value(spec(type="iban"), words(*grouped))
-    assert p.value == iban and p.valid and p.factor == 1
+    assert p.value == iban
+    assert p.valid
+    assert p.factor == 1
     cyr = ["ВС" + grouped[0][2:], *grouped[1:]]  # Cyrillic В and С
     p = parse_value(spec(type="iban"), words(*cyr))
-    assert p.value == iban and p.repaired and p.factor < 1
+    assert p.value == iban
+    assert p.repaired
+    assert p.factor < 1
     broken = grouped.copy()
     broken[2] = "9999"
     assert not parse_value(spec(type="iban"), words(*broken)).valid
@@ -139,7 +158,8 @@ def test_iban_with_folded_cyrillic_and_misread_prefix():
 def test_checkbox():
     assert parse_value(spec(type="checkbox"), words("[X]", "Да", "[", "]", "Не")).value is True
     no = parse_value(spec(type="checkbox"), words("[", "]", "Да", "[X]", "Не"))
-    assert no.value is False and no.factor < 0.9  # absence of a mark is never high confidence
+    assert no.value is False
+    assert no.factor < 0.9
     assert parse_value(spec(type="checkbox"), words("|Х|", "Да", "|", "|", "Не")).value is True
     assert parse_value(spec(type="checkbox"), words("нищо")) is None
 
@@ -246,10 +266,12 @@ def test_find_anchor_occurrence_and_alternatives():
     )
     one = find_anchor(spec(anchors=("ЕИК",)), [lines])[1]
     two = find_anchor(spec(anchors=("ЕИК",), occurrence=2), [lines])[1]
-    assert one.line == 0 and two.line == 1
+    assert one.line == 0
+    assert two.line == 1
     assert find_anchor(spec(anchors=("ЕИК",), occurrence=3), [lines]) is None
     alt = find_anchor(spec(anchors=("Липсва", "ЕИК")), [lines])
-    assert alt is not None and alt[1].line == 0
+    assert alt is not None
+    assert alt[1].line == 0
     assert find_anchor(spec(anchors=("Нищо",)), [lines]) is None
 
 
@@ -268,16 +290,20 @@ def test_extract_end_to_end_on_word_model():
         word("Дата", 0.1, 0.50, 0.04), word("01.02.2024", 0.3, 0.50, 0.1),
     ]  # fmt: skip
     res = extract(tpl(), [PageWords(0, ws)])
-    assert res.fields["a"].value == "10.50" and res.fields["b"].value == "9.50"
+    assert res.fields["a"].value == "10.50"
+    assert res.fields["b"].value == "9.50"
     assert res.fields["c"].value == "2024-02-01"
-    assert res.missing == [] and res.fields["a"].bbox and res.fields["a"].page == 0
+    assert res.missing == []
+    assert res.fields["a"].bbox
+    assert res.fields["a"].page == 0
 
 
 def test_missing_fields_are_listed_and_required_ones_flagged():
     res = extract(
         tpl(), [PageWords(0, [word("Дата", 0.1, 0.5, 0.04), word("01.02.2024", 0.3, 0.5)])]
     )
-    assert res.missing == ["a", "b"] and res.missing_required == ["a"]
+    assert res.missing == ["a", "b"]
+    assert res.missing_required == ["a"]
 
 
 def test_confidence_is_min_word_confidence_times_validation_factor():
@@ -316,7 +342,8 @@ def test_reread_fixes_an_invalid_id_and_flags_disagreeing_amounts():
     calls: list = []
 
     res = extract(t, [PageWords(0, ws)], reread=partial(_reread_recording, calls))
-    assert res.fields["egn"].value == EGN and res.fields["egn"].confidence <= 0.85
+    assert res.fields["egn"].value == EGN
+    assert res.fields["egn"].confidence <= 0.85
     assert any(c["name"] == "reread" for c in res.fields["egn"].checks)
     assert res.fields["m"].value == "10.50"  # the original read is kept...
     assert res.fields["m"].checks[-1]["status"] == "disagrees"  # ...but flagged
@@ -342,7 +369,8 @@ def test_cap_unverified_on_ocr_path_only():
     assert fields["name"].confidence == VERIFIED_CAP
     assert fields["m_free"].confidence == VERIFIED_CAP
     assert fields["egn_repaired"].confidence == VERIFIED_CAP
-    assert fields["m_checked"].confidence == 0.99 and fields["egn_ok"].confidence == 0.99
+    assert fields["m_checked"].confidence == 0.99
+    assert fields["egn_ok"].confidence == 0.99
 
 
 # --------------------------------------------------------------------------- grid (образец № 3)
@@ -430,11 +458,13 @@ def test_long_identifier_label_takes_one_more_edit_when_the_checksum_passes():
 
 def test_relaxed_label_is_ignored_when_the_value_fails_its_checksum():
     res = extract(_pid_template(), [PageWords(0, _pid_line("8001010009"))])
-    assert "pid" not in res.fields and res.missing == ["pid"]
+    assert "pid" not in res.fields
+    assert res.missing == ["pid"]
 
 
 def test_relaxed_matching_never_applies_to_short_labels_or_other_types():
-    assert anchor_slack("ЕГН") == 0 and anchor_slack(PID_LABEL) == 2
+    assert anchor_slack("ЕГН") == 0
+    assert anchor_slack(PID_LABEL) == 2
     money = parse_template(
         {**GOOD, "fields": {"m": {"anchor": PID_LABEL, "type": "money"}}, "checks": []}
     )
@@ -472,10 +502,12 @@ def test_an_empty_box_that_ocr_reads_as_1_is_read_from_the_pixels():
     read_box = partial(_box_reader, calls, False)
     res = extract(_box_template(), [PageWords(0, _box_line("1"))], read_box=read_box)
     f = res.fields["main"]
-    assert f.value is False and f.raw == "[ ]"
+    assert f.value is False
+    assert f.raw == "[ ]"
     assert {"name": "box_pixels", "status": "read"} in f.checks
     assert f.confidence < 0.9
-    assert len(calls) == 1 and calls[0][0] == pytest.approx(0.15)  # the label's left edge
+    assert len(calls) == 1
+    assert calls[0][0] == pytest.approx(0.15)
 
 
 def test_box_pixels_are_not_consulted_when_the_text_shows_the_box():

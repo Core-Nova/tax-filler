@@ -35,7 +35,8 @@ def test_egn_sex_digit_and_century():
     rng = random.Random(1)
     male = make_egn(rng, date(1985, 6, 15), female=False)
     female = make_egn(rng, date(2003, 6, 15), female=True)
-    assert int(male[8]) % 2 == 0 and int(female[8]) % 2 == 1
+    assert int(male[8]) % 2 == 0
+    assert int(female[8]) % 2 == 1
     assert ids.egn_birth_date(female) == date(2003, 6, 15)
 
 
@@ -55,7 +56,8 @@ def test_documents_are_seeded_and_expected_values_are_consistent(doc_type, layou
     a = make_document(doc_type, layout, 5, 0)
     b = make_document(doc_type, layout, 5, 0)
     c = make_document(doc_type, layout, 5, 1)
-    assert a.pdf == b.pdf and a.expected == b.expected  # byte-identical
+    assert a.pdf == b.pdf
+    assert a.expected == b.expected
     assert a.expected != c.expected
     assert a.pdf.startswith(b"%PDF-")
     e = a.expected
@@ -65,35 +67,37 @@ def test_documents_are_seeded_and_expected_values_are_consistent(doc_type, layou
         if key.endswith("_eik"):
             assert ids.is_valid_eik(value)
         if key == "contract_date":
-            assert value[:4].isdigit() and value[4] == "-"
+            assert value[:4].isdigit()
+            assert value[4] == "-"
 
 
 def test_arithmetic_in_expected_values_holds():
-    from decimal import Decimal as D
+    from decimal import Decimal
 
     for i in range(10):
         e = make_document("sb_45_1", "label_value", 9, i).expected
-        base = D(e["taxable_income"]) - D(e["contributions_withheld"])
-        assert D(e["advance_tax"]) <= D(e["taxable_income"]) * D("0.10")
+        base = Decimal(e["taxable_income"]) - Decimal(e["contributions_withheld"])
+        assert Decimal(e["advance_tax"]) <= Decimal(e["taxable_income"]) * Decimal("0.10")
         if e["main_employer"]:
-            assert D(e["annual_tax_base"]) == base
+            assert Decimal(e["annual_tax_base"]) == base
             # row 20 differs from row 16 (10% of row 15 <= 10% of row 6) only by the cut of row 17
-            assert D(e["tax_total"]) <= base * D("0.10") + 1
+            assert Decimal(e["tax_total"]) <= base * Decimal("0.10") + 1
         else:
-            assert "annual_tax_base" not in e and e["tax_total"] == e["advance_tax"]
+            assert "annual_tax_base" not in e
+            assert e["tax_total"] == e["advance_tax"]
     for i in range(10):
         e = make_document("sb_45_5", "standard", 9, i).expected
         columns = [k.removeprefix("income_") for k in e if k.startswith("income_")]
         assert 1 <= len(columns) <= 3
         for c in columns:
-            assert D(e[f"tax_{c}"]) <= D(e[f"income_{c}"]) * D("0.10")
+            assert Decimal(e[f"tax_{c}"]) <= Decimal(e[f"income_{c}"]) * Decimal("0.10")
             assert (f"contributions_{c}" in e) == (c != "401_403")
         e = make_document("smetka_izplateni_sumi", "standard", 9, i).expected
-        gross, expenses = D(e["gross_amount"]), D(e["statutory_expenses"])
+        gross, expenses = Decimal(e["gross_amount"]), Decimal(e["statutory_expenses"])
         assert round(expenses / gross * 100) in {10, 25, 40, 60}
-        assert D(e["taxable_income"]) == gross - expenses
-        contributions = D(e.get("contributions_withheld", "0"))
-        assert D(e["net_amount"]) == gross - contributions - D(e["tax_withheld"])
+        assert Decimal(e["taxable_income"]) == gross - expenses
+        contributions = Decimal(e.get("contributions_withheld", "0"))
+        assert Decimal(e["net_amount"]) == gross - contributions - Decimal(e["tax_withheld"])
 
 
 def test_names_are_obviously_fake():
@@ -127,7 +131,8 @@ def test_generate_set_writes_manifest_pdfs_images_and_expected_json(tmp_path):
     on_disk = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
     assert on_disk == manifest
     kinds = {(m["doc_type"], m["kind"], m["variant"]) for m in manifest}
-    assert ("sb_45_1", "pdf", "clean") in kinds and (
+    assert ("sb_45_1", "pdf", "clean") in kinds
+    assert (
         "smetka_izplateni_sumi",
         "image",
         "blur",
@@ -162,12 +167,12 @@ def test_employer_certificates_cover_main_and_other_employers_and_foreigners():
 
 
 def test_payment_slips_cover_rent_and_business_rates():
-    from decimal import Decimal as D
+    from decimal import Decimal
 
     rates = set()
     for i in range(40):
         e = make_document("smetka_izplateni_sumi", "standard", 4, i).expected
-        rate = round(D(e["statutory_expenses"]) / D(e["gross_amount"]) * 100)
+        rate = round(Decimal(e["statutory_expenses"]) / Decimal(e["gross_amount"]) * 100)
         rates.add(rate)
         # note 2 of the form: rows 5 and 6 are not filled for rent
         assert ("contributions_withheld" in e) == (rate != 10)
@@ -179,16 +184,26 @@ def test_payment_slips_cover_rent_and_business_rates():
 
 @pytest.mark.parametrize("money", sorted(samples._MONEY_FORMATS))
 def test_every_money_style_reads_back_as_the_same_amount(money):
-    from decimal import Decimal as D
+    from decimal import Decimal
 
     from docscan.pipeline.numbers import parse_amount
 
-    amounts = [D("0"), D("5"), D("12.5"), D("999.99"), D("1000"), D("12345.67"), D("1234567.89")]
+    amounts = [
+        Decimal("0"),
+        Decimal("5"),
+        Decimal("12.5"),
+        Decimal("999.99"),
+        Decimal("1000"),
+        Decimal("12345.67"),
+        Decimal("1234567.89"),
+    ]
     for currency in ("", *samples.CURRENCIES):
         with samples.print_style(samples.PrintStyle(money, currency)):
-            for a in [*amounts, -D("2345.6")]:
+            for a in [*amounts, -Decimal("2345.6")]:
                 assert parse_amount(fmt_money(a)) == f"{a:.2f}", (money, currency, a)
-    assert fmt_money(D("12345.6")) == "12 345,60"  # the default style is back outside the block
+    assert (
+        fmt_money(Decimal("12345.6")) == "12 345,60"
+    )  # the default style is back outside the block
 
 
 @pytest.mark.parametrize("style", sorted(samples._DATE_FORMATS))
@@ -232,7 +247,8 @@ def test_extra_capture_conditions_decode_and_are_deterministic():
         data, ext = make_variant(base, cap.name, "k")
         assert ext == "jpg"
         img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
-        assert img is not None and not np.array_equal(img, base)
+        assert img is not None
+        assert not np.array_equal(img, base)
         shapes[cap.name] = img.shape[:2]
     h, w = base.shape
     assert shapes["scale_70"] == (round(h * 0.7), round(w * 0.7))

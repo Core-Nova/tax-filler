@@ -8,11 +8,15 @@ from .conftest import word
 def test_extracts_words_with_normalised_boxes():
     doc = make_document("sb_45_1", "label_value", seed=1, index=0)
     pages = textlayer.extract_pages(doc.pdf)
-    assert len(pages) == 1 and pages[0].source == "text_layer"
+    assert len(pages) == 1
+    assert pages[0].source == "text_layer"
     texts = [w.text for w in pages[0].words]
-    assert "СЛУЖЕБНА" in texts and doc.expected["employer_eik"] in texts
+    assert "СЛУЖЕБНА" in texts
+    assert doc.expected["employer_eik"] in texts
     for w in pages[0].words:
-        assert 0 <= w.x0 < w.x1 <= 1 and 0 <= w.y0 < w.y1 <= 1 and w.conf == 1.0
+        assert 0 <= w.x0 < w.x1 <= 1
+        assert 0 <= w.y0 < w.y1 <= 1
+        assert w.conf == 1.0
     title = next(w for w in pages[0].words if w.text == "СЛУЖЕБНА")
     assert title.y0 < 0.25  # upper part of the page, below the employer box as on the official form
 

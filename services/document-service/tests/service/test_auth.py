@@ -18,7 +18,8 @@ async def test_no_token_is_401(client):
     assert r.status_code == 401
     assert r.headers["content-type"].startswith("application/problem+json")
     body = r.json()
-    assert body["code"] == "unauthenticated" and body["requestId"]
+    assert body["code"] == "unauthenticated"
+    assert body["requestId"]
     assert (await client.post("/v1/documents", json=BODY)).status_code == 401
 
 
@@ -41,7 +42,8 @@ async def test_owner_ok_and_stranger_gets_404(client, token, sample):
         await client.get(f"/v1/documents/{doc_id}", headers=auth(token("alice")))
     ).status_code == 200
     r = await client.get(f"/v1/documents/{doc_id}", headers=auth(token("mallory")))
-    assert r.status_code == 404 and r.json()["code"] == "document_not_found"
+    assert r.status_code == 404
+    assert r.json()["code"] == "document_not_found"
     # a stranger cannot complete, delete or read pages either, and cannot tell it exists
     for method, path in (
         ("POST", f"/v1/documents/{doc_id}/complete"),
@@ -54,7 +56,8 @@ async def test_owner_ok_and_stranger_gets_404(client, token, sample):
     missing = await client.get(
         "/v1/documents/00000000-0000-0000-0000-000000000000", headers=auth(token("mallory"))
     )
-    assert missing.status_code == 404 and missing.json()["code"] == "document_not_found"
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "document_not_found"
     assert (
         await client.get("/v1/documents/not-a-uuid", headers=auth(token("alice")))
     ).status_code == 404
@@ -63,7 +66,8 @@ async def test_owner_ok_and_stranger_gets_404(client, token, sample):
 async def test_stranger_list_is_empty(client, token, sample):
     await upload(client, token("alice"), sample.pdf)
     r = await client.get("/v1/documents", headers=auth(token("mallory")))
-    assert r.status_code == 200 and r.json()["documents"] == []
+    assert r.status_code == 200
+    assert r.json()["documents"] == []
 
 
 @pytest.mark.parametrize(
@@ -88,10 +92,12 @@ async def test_delegate_write_rules(client, token, sample):
     doc_id = await upload(client, ok, sample.pdf)
     no_scope = token("alice", act={"sub": "acc"}, scope="documents:read", tax_years=[2025])
     r = await client.post("/v1/documents", json=BODY, headers=auth(no_scope))
-    assert r.status_code == 403 and r.json()["code"] == "permission_missing"
+    assert r.status_code == 403
+    assert r.json()["code"] == "permission_missing"
     wrong_year = token("alice", act={"sub": "acc"}, scope="documents:write", tax_years=[2024])
     r = await client.post("/v1/documents", json=BODY, headers=auth(wrong_year))
-    assert r.status_code == 403 and r.json()["code"] == "grant_year_mismatch"
+    assert r.status_code == 403
+    assert r.json()["code"] == "grant_year_mismatch"
     assert (
         await client.delete(f"/v1/documents/{doc_id}", headers=auth(no_scope))
     ).status_code == 404
@@ -102,7 +108,8 @@ async def test_delegate_is_audited_as_actor(client, comps, token, sample):
     delegate = token("alice", act={"sub": "acc"}, scope="documents:write", tax_years=[2025])
     doc_id = await upload(client, delegate, sample.pdf)
     row = comps.db.get_document(doc_id)
-    assert row["owner_id"] == "alice" and row["actor_id"] == "acc"
+    assert row["owner_id"] == "alice"
+    assert row["actor_id"] == "acc"
 
 
 async def test_delegate_list_only_granted_years(client, token, sample):

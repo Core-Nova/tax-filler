@@ -14,4 +14,5 @@ def test_ocr_path_exposes_the_straightened_pages_the_fields_refer_to():
 
 def test_text_layer_path_has_no_prepared_pages():
     result = scan((FIXTURES / "sb_45_5.standard.00.pdf").read_bytes())
-    assert result.source == "text_layer" and result.prepared_pages == []
+    assert result.source == "text_layer"
+    assert result.prepared_pages == []

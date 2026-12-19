@@ -63,18 +63,23 @@ async def test_a_camt053_file_is_imported_and_served(client, on, member):
     _, done = await upload(client, member(), data)
     assert done.status_code == 200, done.text
     record = done.json()
-    assert record["status"]["key"] == "received" and record["data"]["kind"] == "bank_statements"
-    assert record["data"]["period"] == "2026-11" and "pageCount" not in record["data"]
+    assert record["status"]["key"] == "received"
+    assert record["data"]["kind"] == "bank_statements"
+    assert record["data"]["period"] == "2026-11"
+    assert "pageCount" not in record["data"]
 
     got = await client.get(f"/v1/files/{record['id']}/statement", headers=member())
-    assert got.status_code == 200 and got.headers["cache-control"] == "private, no-store"
+    assert got.status_code == 200
+    assert got.headers["cache-control"] == "private, no-store"
     body = got.json()
-    assert body["fileId"] == record["id"] and body["format"] == "camt.053"
+    assert body["fileId"] == record["id"]
+    assert body["format"] == "camt.053"
     [st] = body["statements"]
     assert st["openingBalance"] == str(opening)
     assert st["closingBalance"] == str(samples.closing_of(opening, rows))
     assert [Decimal(t["amount"]) for t in st["transactions"]] == [r.amount for r in rows]
-    assert st["iban"] == samples.accounts()[0] and st["currency"] == "EUR"
+    assert st["iban"] == samples.accounts()[0]
+    assert st["currency"] == "EUR"
     content = await client.get(f"/v1/files/{record['id']}/content", headers=member())
     assert content.content == data
 
@@ -95,10 +100,13 @@ async def test_an_event_with_ids_only_announces_the_import(client, on, member):
     data, _, rows = statement_file()
     _, done = await upload(client, member(), data)
     [event] = await events(on, "statement_imported")
-    assert event["documentId"] == done.json()["id"] and event["firmId"] == FIRM
-    assert event["format"] == "camt.053" and event["transactionCount"] == len(rows)
+    assert event["documentId"] == done.json()["id"]
+    assert event["firmId"] == FIRM
+    assert event["format"] == "camt.053"
+    assert event["transactionCount"] == len(rows)
     text = json.dumps(event)
-    assert samples.accounts()[0] not in text and rows[0].name not in text
+    assert samples.accounts()[0] not in text
+    assert rows[0].name not in text
     assert set(event) == {
         "eventId", "occurredAt", "firmId", "documentId", "clientId", "actorId",
         "format", "statementCount", "transactionCount", "schemaVersion",
@@ -109,7 +117,8 @@ async def test_a_statement_that_does_not_add_up_is_rejected_with_the_reason(clie
     opening, rows = samples.lines(3, count=4)
     data = samples.camt053(opening, rows, closing=opening + Decimal("0.01"))
     created, done = await upload(client, member(), data)
-    assert done.status_code == 422 and done.json()["code"] == "statement_balance_mismatch"
+    assert done.status_code == 422
+    assert done.json()["code"] == "statement_balance_mismatch"
     file_id = created.json()["id"]
     record = (await client.get(f"/v1/files/{file_id}", headers=member())).json()
     assert record["status"]["key"] == "rejected"
@@ -117,7 +126,8 @@ async def test_a_statement_that_does_not_add_up_is_rejected_with_the_reason(clie
     assert (await client.get(f"/v1/files/{file_id}/statement", headers=member())).status_code == 404
     assert (await client.get(f"/v1/files/{file_id}/content", headers=member())).status_code == 404
     [event] = await events(on, "statement_refused")
-    assert event["reason"] == "statement_balance_mismatch" and event["documentId"] == file_id
+    assert event["reason"] == "statement_balance_mismatch"
+    assert event["documentId"] == file_id
     assert not await events(on, "statement_imported")
 
 
@@ -134,7 +144,8 @@ HOSTILE = [
 @pytest.mark.parametrize("data", [h[1] for h in HOSTILE], ids=[h[0] for h in HOSTILE])
 async def test_hostile_xml_is_rejected_and_nothing_is_kept(client, on, member, data):
     created, done = await upload(client, member(), data)
-    assert done.status_code == 422 and done.json()["code"] == "statement_forbidden_xml"
+    assert done.status_code == 422
+    assert done.json()["code"] == "statement_forbidden_xml"
     file_id = created.json()["id"]
     with on.db.pool.connection() as c:
         n = c.execute("select count(*) n from bank_statement").fetchone()["n"]
@@ -144,20 +155,25 @@ async def test_hostile_xml_is_rejected_and_nothing_is_kept(client, on, member, d
 
 async def test_not_a_statement_is_rejected(client, on, member):
     _, done = await upload(client, member(), b"hello, this is not a statement")
-    assert done.status_code == 422 and done.json()["code"] == "statement_unsupported_format"
+    assert done.status_code == 422
+    assert done.json()["code"] == "statement_unsupported_format"
     _, done = await upload(client, member(), b"<Document/>")
-    assert done.status_code == 422 and done.json()["code"] == "statement_unsupported_format"
+    assert done.status_code == 422
+    assert done.json()["code"] == "statement_unsupported_format"
 
 
 async def test_only_the_bank_statements_folder_takes_statement_files(client, on, member):
     data, _, _ = statement_file()
     for kind in ("payroll", "other", None):
         r = await create(client, member(), data, kind=kind, name="statement.xml", contentType=XML)
-        assert r.status_code == 422 and r.json()["code"] == "unsupported_content_type"
+        assert r.status_code == 422
+        assert r.json()["code"] == "unsupported_content_type"
     r = await create(client, member(), data, name="statement.exe", contentType=XML)
-    assert r.status_code == 422 and r.json()["code"] == "unsupported_content_type"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unsupported_content_type"
     r = await create(client, member(), data, name="x.xml", contentType="text/html")
-    assert r.status_code == 422 and r.json()["code"] == "unsupported_content_type"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unsupported_content_type"
     big = await client.post(
         "/v1/files",
         json={
@@ -170,14 +186,16 @@ async def test_only_the_bank_statements_folder_takes_statement_files(client, on,
         },
         headers={**member(), "Idempotency-Key": str(uuid.uuid4())},
     )
-    assert big.status_code == 413 and big.json()["code"] == "file_too_large"
+    assert big.status_code == 413
+    assert big.json()["code"] == "file_too_large"
 
 
 async def test_the_flag_gates_upload_and_route(client, comps, member):
     comps.flags.set_rule(FIRM_FILES, FlagRule(everyone=True))
     data, _, _ = statement_file()
     r = await create(client, member(), data, name="statement.xml", contentType=XML)
-    assert r.status_code == 422 and r.json()["code"] == "unsupported_content_type"
+    assert r.status_code == 422
+    assert r.json()["code"] == "unsupported_content_type"
     r = await client.get(f"/v1/files/{uuid.uuid4()}/statement", headers=member())
     assert r.status_code == 404
     # a file made while the flag was on is rejected at complete if the flag went off meanwhile
@@ -185,7 +203,8 @@ async def test_the_flag_gates_upload_and_route(client, comps, member):
     created, _ = await _create_only(client, member(), data)
     comps.flags.set_rule(FIRM_BANK_IMPORT, None)
     done = await client.post(f"/v1/files/{created.json()['id']}/complete", headers=member())
-    assert done.status_code == 422 and done.json()["code"] == "unsupported_content_type"
+    assert done.status_code == 422
+    assert done.json()["code"] == "unsupported_content_type"
 
 
 async def _create_only(client, headers, data):

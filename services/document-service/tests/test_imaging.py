@@ -33,7 +33,9 @@ def test_page_on_dark_background_is_found_and_warped(page):
     quad = imaging.find_page_quad(photo)
     assert quad is not None
     w = photo.shape[1]
-    assert quad[:, 0].min() > 0 and quad[:, 1].min() > 0 and quad[:, 0].max() < w
+    assert quad[:, 0].min() > 0
+    assert quad[:, 1].min() > 0
+    assert quad[:, 0].max() < w
     flat = imaging.warp_to_page(photo, quad)
     ratio = flat.shape[1] / flat.shape[0]
     assert abs(ratio - 210 / 297) < 0.06  # an A4 page again
@@ -52,7 +54,8 @@ def test_deskew_recovers_the_angle(page, angle):
 
 def test_deskew_leaves_straight_pages_alone(page):
     out, angle = imaging.deskew(page)
-    assert angle == 0.0 and out is page
+    assert angle == 0.0
+    assert out is page
 
 
 def test_blank_page_has_zero_skew():
@@ -82,22 +85,27 @@ def test_sauvola_is_binary_and_keeps_ink(page):
 
 def test_upscale_targets_300_dpi_and_never_shrinks(page):
     out, scale = imaging.upscale_to_dpi(page)
-    assert abs(out.shape[1] - 2480) <= 2 and scale > 1.5
+    assert abs(out.shape[1] - 2480) <= 2
+    assert scale > 1.5
     same, s = imaging.upscale_to_dpi(out)
-    assert s == 1.0 and same is out
+    assert s == 1.0
+    assert same is out
 
 
 def test_rotate_keeps_frame_size_and_fills_corners(page):
     r = imaging.rotate(page, 10)
-    assert r.shape == page.shape and r[0, 0] == 255
+    assert r.shape == page.shape
+    assert r[0, 0] == 255
 
 
 def test_preprocess_is_pure_and_deterministic(page):
     photo = rotate_photo(page, -5.0)
     before = photo.copy()
     a, b = imaging.preprocess(photo), imaging.preprocess(photo)
-    assert np.array_equal(photo, before) and np.array_equal(a, b)
-    assert a.ndim == 2 and a.shape[1] >= 2400
+    assert np.array_equal(photo, before)
+    assert np.array_equal(a, b)
+    assert a.ndim == 2
+    assert a.shape[1] >= 2400
     binary = imaging.preprocess(photo, binarise=True)
     assert set(np.unique(binary)) <= {0, 255}
 
@@ -115,7 +123,8 @@ def test_blur_estimate_grows_with_the_blur(page):
 
 def test_sharp_and_slightly_soft_photos_are_left_as_they_are(page):
     out, sigma = imaging.deblur(page)
-    assert sigma == 0.0 and out is page
+    assert sigma == 0.0
+    assert out is page
     _, sigma = imaging.deblur(blur(page, 0.6))
     assert sigma == 0.0
 
@@ -124,7 +133,8 @@ def test_an_out_of_focus_page_is_deconvolved_and_comes_out_sharper(page):
     soft = blur(page, 1.8)
     out, sigma = imaging.deblur(soft)
     assert 1.2 < sigma < 2.0
-    assert out.shape == soft.shape and out.dtype == np.uint8
+    assert out.shape == soft.shape
+    assert out.dtype == np.uint8
     assert imaging.estimate_blur(out) < imaging.estimate_blur(soft) - 0.3
 
 

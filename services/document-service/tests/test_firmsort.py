@@ -89,7 +89,8 @@ def test_the_bank_layout_is_named_from_its_cue(sorter):
 def test_what_is_not_a_known_document_is_left_for_a_person(sorter, make):
     sample = make(random.Random(3))
     result = sorter.sort(sample.text)
-    assert result.kind is None and not result.accepted
+    assert result.kind is None
+    assert not result.accepted
     assert result.reason in {BELOW_THRESHOLD, AMBIGUOUS, NO_TEXT, DIRECTION_UNKNOWN}
 
 
@@ -116,7 +117,8 @@ def test_a_number_that_fails_its_checksum_is_not_kept(sorter):
     result = sorter.sort(sample.text, own_identifiers=("-",))
     assert result.doc_type == "invoice"
     assert "issuer_eik" not in result.fields
-    assert "recipient_eik" in result.fields and "recipient_eik" in result.verified
+    assert "recipient_eik" in result.fields
+    assert "recipient_eik" in result.verified
 
 
 def test_a_bank_statement_with_a_bad_iban_keeps_no_iban(sorter):
@@ -124,7 +126,8 @@ def test_a_bank_statement_with_a_bad_iban_keeps_no_iban(sorter):
     iban = sample.fields["iban"]
     broken = iban[:-1] + str((int(iban[-1]) + 1) % 10)
     result = sorter.sort(sample.text.replace(iban, broken))
-    assert result.kind == "bank_statements" and "iban" not in result.fields
+    assert result.kind == "bank_statements"
+    assert "iban" not in result.fields
 
 
 def test_a_firms_own_keyword_adds_to_a_kind_and_can_give_a_kind_no_rule_has(sorter):
@@ -158,7 +161,8 @@ def test_only_what_filing_needs_is_kept(sorter):
 def test_the_result_json_has_no_text_of_the_document(sorter):
     sample = samples.contract(random.Random(1))
     stored = str(engine.to_json(sorter.sort(sample.text)))
-    assert "долуподписаните" not in stored and "Пловдив" not in stored
+    assert "долуподписаните" not in stored
+    assert "Пловдив" not in stored
 
 
 def test_golden_accuracy_over_generated_samples(sorter, capsys):
@@ -179,7 +183,8 @@ def test_golden_accuracy_over_generated_samples(sorter, capsys):
             f"\nAF12 golden: {len(positive)} positives, {len(negative)} negatives; "
             f"recall {recall:.3f}, wrong kind {wrong}, false accepts {false_accepts}"
         )
-    assert wrong == 0 and false_accepts == 0
+    assert wrong == 0
+    assert false_accepts == 0
     assert recall >= 0.95
 
 

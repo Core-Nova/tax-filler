@@ -23,11 +23,9 @@ def test_kind_is_decided_by_magic_bytes_only():
     assert sniff_kind(b"%PDF-1.7") == "pdf"
     assert sniff_kind(b"\x89PNG\r\n\x1a\n") == "png"
     assert sniff_kind(b"\xff\xd8\xff\xe0") == "jpeg"
-    assert (
-        sniff_kind(b"") is None
-        and sniff_kind(b"GIF89a") is None
-        and sniff_kind(b"PK\x03\x04") is None
-    )
+    assert sniff_kind(b"") is None
+    assert sniff_kind(b"GIF89a") is None
+    assert sniff_kind(b"PK\x03\x04") is None
 
 
 def test_unknown_magic_is_an_unsupported_file_type():

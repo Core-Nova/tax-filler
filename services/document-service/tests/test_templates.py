@@ -55,7 +55,8 @@ def problems(data) -> str:
 
 def test_good_template_parses():
     t = parse_template(GOOD)
-    assert t.doc_type == "demo" and set(t.fields) == {"a", "b", "c"}
+    assert t.doc_type == "demo"
+    assert set(t.fields) == {"a", "b", "c"}
     assert t.fields["b"].anchors == ("Сума Б", "Сума Бе")
     assert t.fields["c"].ocr.whitelist == "0123456789."
     assert t.checks[0].expr.names == ("a", "b")
@@ -64,7 +65,8 @@ def test_good_template_parses():
 def test_shipped_example_is_valid():
     example = BG_2026 / "sb_45_1" / "generic.example.yaml"
     t = load_template(example)
-    assert t.doc_type == "sb_45_1" and t.fields["tax_total"].required
+    assert t.doc_type == "sb_45_1"
+    assert t.fields["tax_total"].required
     assert t.fields["employee_egn"].type == "personal_id"
     assert {c.when for c in t.checks} == {"main_employer", None}
 
@@ -134,7 +136,9 @@ def test_invalid_templates_are_rejected_with_clear_errors(changes, expected):
 
 def test_all_problems_are_reported_together():
     text = problems(mutated(version=0, classify__threshold=2, fields__a__type="float"))
-    assert "version" in text and "threshold" in text and "fields.a.type" in text
+    assert "version" in text
+    assert "threshold" in text
+    assert "fields.a.type" in text
 
 
 def test_non_mapping_and_bad_yaml(tmp_path: Path):
@@ -162,12 +166,14 @@ def test_the_shipped_employer_certificate_templates_use_the_official_wording():
             continue
         assert t.fields["main_employer"].type == "checkbox"
         assert t.fields["employee_egn"].type == "personal_id"
-        assert "reconciliation_done" not in t.fields and "tax_withheld" not in t.fields
+        assert "reconciliation_done" not in t.fields
+        assert "tax_withheld" not in t.fields
         assert t.fields["tax_total"].anchors == (
             "Общ размер на удържания данък за доходите от трудови правоотношения",
         )
         base = next(c for c in t.checks if c.name == "base_equals_income_minus_contributions")
-        assert base.when == "main_employer" and base.tolerance == 1
+        assert base.when == "main_employer"
+        assert base.tolerance == 1
 
 
 def test_the_payer_templates_follow_the_official_forms():

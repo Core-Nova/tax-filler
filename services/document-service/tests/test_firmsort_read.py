@@ -36,5 +36,5 @@ def test_a_scanned_image_is_read_by_tesseract_and_sorted():
 
 
 def test_something_that_is_not_a_document_is_refused():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"unsupported file type|could not decode"):
         read_text(b"hello, this is not a pdf or an image", "x.pdf")

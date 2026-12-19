@@ -90,8 +90,10 @@ class StoreService:
             "created_at": row["revision_at"] or row["created_at"],
         }
         items = [version_view(str(row["id"]), row["revision"], current, True)]
-        for old in self.repo.versions(firm, row["id"]):
-            items.append(version_view(str(row["id"]), old["number"], old, False))
+        items.extend(
+            version_view(str(row["id"]), old["number"], old, False)
+            for old in self.repo.versions(firm, row["id"])
+        )
         return {"items": items}
 
     def start_version(

@@ -85,7 +85,8 @@ def letter() -> str:
 async def test_with_the_flag_off_a_file_without_a_kind_waits_as_before(client, comps, member):
     comps.flags.set_rule(FIRM_FILES, FlagRule(everyone=True))
     f = await arrive(client, member(), samples.payroll(random.Random(1)).text)
-    assert statuses(f) == ("to_sort", None) and "sorting" not in f["data"]
+    assert statuses(f) == ("to_sort", None)
+    assert "sorting" not in f["data"]
     for path in ("/v1/files/sort-queue", "/v1/files/sort-keywords"):
         assert (await client.get(path, headers=member())).status_code == 404
     sort = await client.post(
@@ -97,11 +98,14 @@ async def test_with_the_flag_off_a_file_without_a_kind_waits_as_before(client, c
 async def test_a_known_document_gets_its_kind_period_and_fields(client, on, comps, member):
     sample = samples.payroll(random.Random(1))
     f = await arrive(client, member(), sample.text)
-    assert statuses(f) == ("received", "payroll") and f["data"]["folder"].endswith("/payroll")
+    assert statuses(f) == ("received", "payroll")
+    assert f["data"]["folder"].endswith("/payroll")
     assert f["data"]["period"] == sample.fields["period"]
     sorting = f["data"]["sorting"]
-    assert sorting["decidedBy"] == "rules" and sorting["docType"] == "payroll_sheet"
-    assert sorting["rulesVersion"] == "BG-1" and sorting["confidence"] >= 0.65
+    assert sorting["decidedBy"] == "rules"
+    assert sorting["docType"] == "payroll_sheet"
+    assert sorting["rulesVersion"] == "BG-1"
+    assert sorting["confidence"] >= 0.65
     assert sorting["fields"]["issuer_eik"] == sample.fields["issuer_eik"]
     history = (await client.get(f"/v1/files/{f['id']}/history", headers=member())).json()["items"]
     assert any(h["kind"] == "system" and h["to"] == "received" for h in history)
@@ -109,7 +113,8 @@ async def test_a_known_document_gets_its_kind_period_and_fields(client, on, comp
         '"payroll_sheet"', ""
     )  # no values in history
     [event] = [e for e in await events(comps, "sorted") if e["documentId"] == f["id"]]
-    assert event["kind"] == "payroll" and event["decidedBy"] == "rules"
+    assert event["kind"] == "payroll"
+    assert event["decidedBy"] == "rules"
     assert set(event) == {
         "schemaVersion", "eventId", "occurredAt", "firmId", "actorId", "documentId", "clientId",
         "kind", "docType", "decidedBy", "rulesVersion",
@@ -119,13 +124,15 @@ async def test_a_known_document_gets_its_kind_period_and_fields(client, on, comp
 async def test_what_is_not_placed_waits_in_the_queue_with_the_best_guess(client, on, comps, member):
     unknown = await arrive(client, member(), letter(), name="a-letter.pdf")
     invoice = await arrive(client, member(), samples.invoice(random.Random(2)).text, name="inv.pdf")
-    assert statuses(unknown) == ("to_sort", None) and statuses(invoice) == ("to_sort", None)
+    assert statuses(unknown) == ("to_sort", None)
+    assert statuses(invoice) == ("to_sort", None)
     assert unknown["data"]["sorting"]["reason"] == "below_threshold"
     assert invoice["data"]["sorting"]["docType"] == "invoice"
     assert invoice["data"]["sorting"]["reason"] == "direction_unknown"
     queue = (await client.get("/v1/files/sort-queue", headers=member())).json()
     assert {i["id"] for i in queue["items"]} == {unknown["id"], invoice["id"]}
-    assert queue["counts"] == {"to_sort": 2} and "folders" not in queue
+    assert queue["counts"] == {"to_sort": 2}
+    assert "folders" not in queue
     assert (await client.get("/v1/files/sort-queue?limit=1", headers=member())).json()["nextCursor"]
     events_left = {e["documentId"]: e for e in await events(comps, "to_sort")}
     assert events_left[unknown["id"]]["reason"] == "below_threshold"
@@ -160,13 +167,15 @@ async def test_a_person_sorts_a_file_and_it_is_kept_as_a_labelled_example(
         {"kind": "sales_invoices", "guessed_type": "invoice", "guessed_reason": "direction_unknown"}
     ]
     [event] = [e for e in await events(comps, "sorted") if e["documentId"] == f["id"]]
-    assert event["decidedBy"] == "person" and event["kind"] == "sales_invoices"
+    assert event["decidedBy"] == "person"
+    assert event["kind"] == "sales_invoices"
     again = await client.post(
         f"/v1/files/{f['id']}/sort",
         json={"kind": "purchase_invoices"},
         headers=if_match(member(), 3),
     )
-    assert again.status_code == 409 and again.json()["code"] == "transition_not_allowed"
+    assert again.status_code == 409
+    assert again.json()["code"] == "transition_not_allowed"
 
 
 async def test_a_person_can_correct_a_kind_the_rules_gave(client, on, member):
@@ -200,7 +209,8 @@ async def test_a_taught_keyword_places_the_next_document_and_is_the_firms_own(cl
     )
     assert statuses(r.json()) == ("received", "other")
     [keyword] = (await client.get("/v1/files/sort-keywords", headers=member())).json()["items"]
-    assert keyword["text"] == "заповед за командировка" and keyword["kind"] == "other"
+    assert keyword["text"] == "заповед за командировка"
+    assert keyword["kind"] == "other"
     second = await arrive(client, member(), text, name="second.pdf")
     assert statuses(second) == ("received", "other")
     assert second["data"]["sorting"]["docType"] == "firm_rule"
@@ -226,7 +236,8 @@ async def test_a_keyword_may_not_hold_a_number_or_be_too_short(client, on, membe
         "/v1/files/sort-keywords", json={"kind": "other", "text": "Служебна бележка"},
         headers=member(),
     )  # fmt: skip
-    assert ok.status_code == 201 and ok.json()["weight"] == 3.0
+    assert ok.status_code == 201
+    assert ok.json()["weight"] == 3.0
     twice = await client.post(
         "/v1/files/sort-keywords", json={"kind": "other", "text": "служебна  бележка"},
         headers=member(),
@@ -241,7 +252,8 @@ async def test_a_keyword_may_not_hold_a_number_or_be_too_short(client, on, membe
 async def test_a_file_whose_text_cannot_be_read_waits_for_a_person(client, on, member):
     on.files.sorting.reader = Unreadable()
     f = await arrive(client, member(), letter())
-    assert statuses(f) == ("to_sort", None) and f["data"]["sorting"]["reason"] == "unreadable"
+    assert statuses(f) == ("to_sort", None)
+    assert f["data"]["sorting"]["reason"] == "unreadable"
 
 
 async def test_portal_contacts_see_neither_the_queue_nor_what_the_rules_found(
@@ -249,7 +261,8 @@ async def test_portal_contacts_see_neither_the_queue_nor_what_the_rules_found(
 ):
     _portal(comps, ["upload"])
     f = await arrive(client, contact, samples.payroll(random.Random(3)).text, shared=True)
-    assert statuses(f) == ("received", "payroll") and "sorting" not in f["data"]
+    assert statuses(f) == ("received", "payroll")
+    assert "sorting" not in f["data"]
     for path in ("/v1/files/sort-queue", "/v1/files/sort-keywords"):
         assert (await client.get(path, headers=contact)).status_code in (403, 404)
     r = await client.post(

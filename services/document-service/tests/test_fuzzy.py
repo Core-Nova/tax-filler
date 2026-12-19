@@ -31,7 +31,9 @@ def test_digits_are_expensive_to_edit():
 def test_phrase_found_despite_ocr_noise():
     lines = [line_of(0.1, ("Наименование", 0.1), ("на", 0.3), ("работадателя:", 0.4))]
     m = contains_phrase(lines, "Наименование на работодателя")
-    assert m is not None and m.dist == 1 and len(m.words) == 3
+    assert m is not None
+    assert m.dist == 1
+    assert len(m.words) == 3
 
 
 def test_phrase_found_across_split_and_merged_words():

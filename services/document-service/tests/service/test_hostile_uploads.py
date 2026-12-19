@@ -79,9 +79,11 @@ async def test_refused_at_complete_with_a_code_and_a_final_status(client, comps,
     tok = token("alice")
     doc_id = await upload(client, tok, data, content_type=ctype or "application/pdf")
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == code
+    assert r.status_code == 422
+    assert r.json()["code"] == code
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "rejected" and row["status"] in FINAL_STATUSES
+    assert row["status"] == "rejected"
+    assert row["status"] in FINAL_STATUSES
     assert not comps.storage.exists(row["storage_key"])
 
 
@@ -99,7 +101,7 @@ async def test_accepted_polyglots_still_reach_a_final_status(client, comps, work
     assert comps.db.get_document(doc_id)["status"] in FINAL_STATUSES
 
 
-# ------------------------------------------------------------------------------ malware (P08)
+# The malware scan (P08)
 class FindsEicar:
     """Stands in for clamd: finds the EICAR string, or has no verdict while ``down``."""
 
@@ -128,16 +130,20 @@ async def test_eicar_is_rejected_deleted_and_announced_without_content(
     tok = token("alice")
     doc_id = await upload(client, tok, PDF[:-6] + b"% " + eicar() + b"\n%%EOF\n")
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == "malware_detected"
+    assert r.status_code == 422
+    assert r.json()["code"] == "malware_detected"
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "rejected" and row["failure_reason"] == "malware_detected"
+    assert row["status"] == "rejected"
+    assert row["failure_reason"] == "malware_detected"
     assert not comps.storage.exists(row["storage_key"])
     failed = await events(comps, "failed")
     assert [e["reason"] for e in failed] == ["malware_detected"]
-    assert failed[0]["status"] == "rejected" and failed[0]["documentId"] == doc_id
+    assert failed[0]["status"] == "rejected"
+    assert failed[0]["documentId"] == doc_id
     assert "EICAR" not in json.dumps(failed), "no content, no signature in the event"
     again = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert again.status_code == 422 and again.json()["code"] == "malware_detected"
+    assert again.status_code == 422
+    assert again.json()["code"] == "malware_detected"
 
 
 async def test_clamd_down_fails_closed_and_the_upload_waits(client, comps, token, scanner):
@@ -145,12 +151,15 @@ async def test_clamd_down_fails_closed_and_the_upload_waits(client, comps, token
     doc_id = await upload(client, tok, PDF)
     scanner.down = True
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 503 and r.json()["code"] == "malware_scan_unavailable"
+    assert r.status_code == 503
+    assert r.json()["code"] == "malware_scan_unavailable"
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "awaiting_upload" and comps.storage.exists(row["storage_key"])
+    assert row["status"] == "awaiting_upload"
+    assert comps.storage.exists(row["storage_key"])
     scanner.down = False
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 202 and r.json()["status"] == "queued"
+    assert r.status_code == 202
+    assert r.json()["status"] == "queued"
     assert scanner.calls == 2
 
 
@@ -160,7 +169,8 @@ async def test_with_the_flag_off_nothing_is_scanned(client, comps, token, scanne
     tok = token("alice")
     doc_id = await upload(client, tok, PDF)
     r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
-    assert r.status_code == 202 and scanner.calls == 0
+    assert r.status_code == 202
+    assert scanner.calls == 0
 
 
 @pytest.mark.skipif(not os.environ.get("CLAMD_TEST_ADDRESS"), reason="no real clamd configured")
@@ -171,7 +181,8 @@ async def test_a_real_clamd_rejects_eicar_through_the_api(client, comps, token):
     tok = token("alice")
     bad = await upload(client, tok, eicar(), content_type="application/pdf")
     r = await client.post(f"/v1/documents/{bad}/complete", headers=auth(tok))
-    assert r.status_code == 422 and r.json()["code"] == "malware_detected"
+    assert r.status_code == 422
+    assert r.json()["code"] == "malware_detected"
     good = await upload(client, tok, PDF)
     r = await client.post(f"/v1/documents/{good}/complete", headers=auth(tok))
     assert r.status_code == 202

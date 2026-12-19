@@ -29,11 +29,12 @@ def test_a_valid_file_gives_one_sale_per_row_with_decimals():
     imported = parse_broker_csv(csv_of(GOOD, "2025-04-01,Fund A,bonds,USD,0.1,0.30000001"))
     first, second = imported.sales
     assert (first.row, first.trade_date, first.instrument) == (2, date(2025, 3, 14), "Example Corp")
-    assert first.proceeds == Decimal("1200.50") and first.cost == Decimal("1000")
-    assert isinstance(first.proceeds, Decimal) and isinstance(second.cost, Decimal)
-    assert second.cost == Decimal("0.30000001") and second.proceeds + second.cost == Decimal(
-        "0.40000001"
-    )
+    assert first.proceeds == Decimal("1200.50")
+    assert first.cost == Decimal("1000")
+    assert isinstance(first.proceeds, Decimal)
+    assert isinstance(second.cost, Decimal)
+    assert second.cost == Decimal("0.30000001")
+    assert second.proceeds + second.cost == Decimal("0.40000001")
 
 
 def test_optional_columns_are_read_and_validated():
@@ -72,7 +73,8 @@ def test_extraction_has_the_broker_statement_shape_and_no_floats():
 
 def test_no_tax_is_computed():
     out = json.dumps(parse_broker_csv(csv_of(GOOD)).to_extraction())
-    assert "tax" not in out.replace("tax_year", "") and "gain" not in out
+    assert "tax" not in out.replace("tax_year", "")
+    assert "gain" not in out
 
 
 # ---------------------------------------------------------------- encodings
@@ -105,7 +107,8 @@ def test_row_limit_counts_records_and_blank_lines_do_not_count(monkeypatch):
 
 
 def test_the_real_limits_are_sane():
-    assert bc.MAX_ROWS == 5000 and bc.MAX_BYTES == 2 * 1024 * 1024
+    assert bc.MAX_ROWS == 5000
+    assert bc.MAX_BYTES == 2 * 1024 * 1024
     assert len(parse_broker_csv(csv_of(*[GOOD] * bc.MAX_ROWS)).sales) == bc.MAX_ROWS
 
 
@@ -184,7 +187,8 @@ def test_amounts_must_be_plain_decimals(amount):
 
 def test_zero_and_the_largest_amount_are_accepted():
     sale = parse_broker_csv(csv_of("2025-03-14,A,shares,EUR,0,999999999999999.12345678")).sales[0]
-    assert sale.proceeds == 0 and sale.cost == Decimal("999999999999999.12345678")
+    assert sale.proceeds == 0
+    assert sale.cost == Decimal("999999999999999.12345678")
 
 
 @pytest.mark.parametrize(
@@ -293,7 +297,8 @@ def test_all_problems_of_a_file_are_collected_up_to_the_cap_and_never_echo_value
         "proceeds",
         "cost",
     }
-    assert secret not in repr(issues) and secret not in str(info.value)
+    assert secret not in repr(issues)
+    assert secret not in str(info.value)
 
 
 def test_a_file_with_one_bad_row_is_refused_as_a_whole():

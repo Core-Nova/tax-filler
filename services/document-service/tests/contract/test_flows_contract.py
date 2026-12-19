@@ -104,10 +104,12 @@ async def test_documents_family(client, comps, worker, token, sample):
     assert done.status_code == 202
     await run_worker(worker)
     got = await hit("GET", f"/v1/documents/{doc_id}", DOC)
-    assert got.status_code == 200 and got.json()["status"] == "done"
+    assert got.status_code == 200
+    assert got.json()["status"] == "done"
     assert (await hit("GET", "/v1/documents?caseId=case-1", "/v1/documents")).status_code == 200
     page = await hit("GET", f"/v1/documents/{doc_id}/pages/0.png", DOC + "/pages/{page}.png")
-    assert page.status_code == 200 and page.headers["content-type"] == "image/png"
+    assert page.status_code == 200
+    assert page.headers["content-type"] == "image/png"
     assert (
         await hit("GET", f"/v1/documents/{doc_id}/pages/9.png", DOC + "/pages/{page}.png")
     ).status_code == 404
@@ -152,7 +154,8 @@ async def test_firm_files_family(client, on, member, sample):
     # conditional writes: missing If-Match, stale, then right
     assert (await hit("PATCH", url, FILE, json={"name": "a.pdf"})).status_code == 428
     stale = await hit("PATCH", url, FILE, json={"name": "a.pdf"}, headers=match(h, 99))
-    assert stale.status_code == 409 and "currentVersion" in stale.json()
+    assert stale.status_code == 409
+    assert "currentVersion" in stale.json()
     edit = await hit("PATCH", url, FILE, json={"name": "a.pdf"}, headers=match(h, f["version"]))
     assert edit.status_code == 200
     moved = edit.json()
@@ -164,7 +167,8 @@ async def test_firm_files_family(client, on, member, sample):
     locked = await hit(
         "PATCH", url, FILE, json={"name": "b.pdf"}, headers=match(h, moved["version"])
     )
-    assert locked.status_code == 409 and locked.json()["lockReason"] == "file_booked"
+    assert locked.status_code == 409
+    assert locked.json()["lockReason"] == "file_booked"
     bad = await hit("POST", url + "/transitions", FILE + "/transitions", json={"to": "nowhere"},
                     headers=match(h, moved["version"]))  # fmt: skip
     assert bad.status_code in (400, 409, 422)
@@ -299,7 +303,8 @@ async def test_bank_statement_and_bookkeeping_bridges(client, on, member):
     stmt = await hit("GET", f"/v1/files/{sid}/statement", FILE + "/statement")
     assert stmt.status_code == 200, stmt.text
     csv = await hit("GET", f"/v1/files/{sid}/statement/export", FILE + "/statement/export")
-    assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
+    assert csv.status_code == 200
+    assert csv.headers["content-type"].startswith("text/csv")
     nope = await hit("GET", f"/v1/files/{uuid.uuid4()}/statement", FILE + "/statement")
     assert nope.status_code == 404
     index = "/v1/bookkeeping/files-index"

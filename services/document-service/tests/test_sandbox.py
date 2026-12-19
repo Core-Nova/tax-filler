@@ -226,9 +226,11 @@ def test_the_child_starts_no_program_but_tesseract(probe_box):
 
 def test_the_child_writes_to_its_own_scratch_directory_emptied_after_each_scan(probe_box):
     folder, files = probe_box.scan(b"tmp")
-    assert Path(folder).name.startswith("docscan-scan-") and len(files) == 1
+    assert Path(folder).name.startswith("docscan-scan-")
+    assert len(files) == 1
     again, files_again = probe_box.scan(b"tmp")
-    assert again == folder and len(files_again) == 1, "the first scan's file is gone"
+    assert again == folder, "the first scan's file is gone"
+    assert len(files_again) == 1, "the first scan's file is gone"
     probe_box.close()
     assert not Path(folder).exists(), "the directory goes with the child"
 

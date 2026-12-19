@@ -65,19 +65,24 @@ def test_repair_accepts_clean_value_unchanged():
 
 def test_repair_strips_separators():
     r = ids.repair_digits("800101 0008", ids.is_valid_egn)
-    assert r.valid and r.repaired and r.value == "8001010008"
+    assert r.valid
+    assert r.repaired
+    assert r.value == "8001010008"
 
 
 def test_repair_fixes_letter_lookalikes():
     # O for 0 and B for 8, as an OCR engine would misread them
     r = ids.repair_digits("8OO1O1OOOB", ids.is_valid_egn)
-    assert r.valid and r.repaired and r.value == "8001010008"
+    assert r.valid
+    assert r.repaired
+    assert r.value == "8001010008"
 
 
 def test_repair_never_invents_a_value():
     # a wrong digit (not a lookalike) must stay invalid
     r = ids.repair_digits("8001010007", ids.is_valid_egn)
-    assert not r.valid and not r.repaired
+    assert not r.valid
+    assert not r.repaired
 
 
 def test_personal_id_accepts_egn_and_lnch_only():

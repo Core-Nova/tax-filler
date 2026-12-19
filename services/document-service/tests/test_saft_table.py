@@ -34,7 +34,8 @@ def test_every_shipped_table_parses_and_every_phase_names_a_source():
     assert files, "no SAF-T table"
     for path in files:
         t = parse(path.read_text(encoding="utf-8"))
-        assert t.country == path.parent.name and t.edition == int(path.stem)
+        assert t.country == path.parent.name
+        assert t.edition == int(path.stem)
         assert all(p.sources and p.first_period for p in t.phases)
         assert t.undetermined.get("verify") is True
 
@@ -58,7 +59,8 @@ def test_only_the_two_source_wave_is_unmarked_every_other_date_is_verify(table):
 )  # fmt: skip
 def test_a_phase_is_found_from_the_facts(table, facts, status, key):
     result = assess(table, facts)
-    assert result["status"] == status and result["phase"]["key"] == key
+    assert result["status"] == status
+    assert result["phase"]["key"] == key
     assert result["table"] == "BG-2026"
 
 
@@ -72,17 +74,21 @@ def test_missing_facts_are_named_and_never_guessed(table):
     result = assess(table, EntityFacts("large"))
     assert result["status"] == FACTS_MISSING
     assert result["missing"] == ["netSalesRevenue", "taxesAndContributions"]
-    assert result["couldBe"]["key"] == "wave_1" and result["couldBe"]["cutOff"] == "2023-12-31"
+    assert result["couldBe"]["key"] == "wave_1"
+    assert result["couldBe"]["cutOff"] == "2023-12-31"
     one = assess(table, EntityFacts("large", None, {"netSalesRevenue": Decimal(5)}))
-    assert one["status"] == FACTS_MISSING and one["missing"] == ["taxesAndContributions"]
+    assert one["status"] == FACTS_MISSING
+    assert one["missing"] == ["taxesAndContributions"]
     assert assess(table, EntityFacts("micro"))["missing"] == ["vatRegistered"]
 
 
 @pytest.mark.parametrize("size", ["small", "medium"])
 def test_middle_waves_are_not_encoded_the_candidates_are_shown(table, size):
     result = assess(table, EntityFacts(size, True))
-    assert result["status"] == UNDETERMINED and "phase" not in result
-    assert result["noLaterThan"] == "2030-01" and result["verify"] is True
+    assert result["status"] == UNDETERMINED
+    assert "phase" not in result
+    assert result["noLaterThan"] == "2030-01"
+    assert result["verify"] is True
     assert {c["firstPeriod"] for c in result["candidates"]} == {"2028-01", "2029-01"}
     assert all(c["verify"] and c["source"].startswith("https://") for c in result["candidates"])
 

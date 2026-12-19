@@ -59,12 +59,14 @@ async def test_upload_scan_job_and_result_event_over_real_services(
     assert await worker.poll_scan(timeout=0.3) == 0  # consumed once: nothing left to deliver
 
     body = (await client.get(f"/v1/documents/{doc_id}", headers=headers)).json()
-    assert body["status"] == "done" and body["docType"] == sample.doc_type
+    assert body["status"] == "done"
+    assert body["docType"] == sample.doc_type
     got = {f["key"]: f["value"] for f in body["fields"]}
     assert all(got[k] == v for k, v in sample.expected.items())
 
     (extracted,) = await events(comps, "extracted")
-    assert extracted["documentId"] == doc_id and extracted["ownerId"] == "alice"
+    assert extracted["documentId"] == doc_id
+    assert extracted["ownerId"] == "alice"
     assert extracted[FIELD] == EVENT_VERSIONS["document.extracted"]
     assert {f["key"]: f["value"] for f in extracted["fields"]} == got
     (uploaded,) = await events(comps, "uploaded")
@@ -100,7 +102,8 @@ async def test_a_job_nacked_after_a_failed_scan_is_redelivered_and_scanned_once(
     await run_worker(w)  # second delivery: succeeds
 
     body = (await client.get(f"/v1/documents/{doc_id}", headers=headers)).json()
-    assert body["status"] == "done" and flaky.calls == 2
+    assert body["status"] == "done"
+    assert flaky.calls == 2
     assert len(await events(comps, "extracted")) == 1
     assert await drained(w)
 
@@ -117,4 +120,5 @@ async def test_the_uploaded_event_has_ids_only(client, comps, token, sample, sub
     doc_id, _ = await completed(client, token, sample)
     (ev,) = await events(comps, subject_name)
     assert ev["documentId"] == doc_id
-    assert "fields" not in ev and "ocrText" not in json.dumps(ev)
+    assert "fields" not in ev
+    assert "ocrText" not in json.dumps(ev)

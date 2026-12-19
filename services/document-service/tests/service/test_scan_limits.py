@@ -62,7 +62,8 @@ async def test_a_file_that_stops_the_scan_is_rejected_once_and_the_next_document
     await run_until_final(limited, comps, bad, good)
 
     row = comps.db.get_document(bad)
-    assert row["status"] == "rejected" and row["failure_reason"] == "unreadable_file"
+    assert row["status"] == "rejected"
+    assert row["failure_reason"] == "unreadable_file"
     assert not comps.storage.exists(row["storage_key"])
     body = (await client.get(f"/v1/documents/{bad}", headers=auth(tok))).json()
     assert body["status"] == "rejected"
@@ -70,7 +71,8 @@ async def test_a_file_that_stops_the_scan_is_rejected_once_and_the_next_document
 
     failed = [e for e in await events(comps, "failed") if e["documentId"] == bad]
     assert len(failed) == 1
-    assert failed[0]["status"] == "rejected" and failed[0]["reason"] == "unreadable"
+    assert failed[0]["status"] == "rejected"
+    assert failed[0]["reason"] == "unreadable"
     # it was tried a second time, then rejected; nothing is waiting any more
     assert await limited.poll_scan(timeout=0.5) == 0
     assert await limited.process(bad) == "skipped"
@@ -95,7 +97,8 @@ async def test_a_crash_that_does_not_repeat_is_not_the_files_fault(
     await run_until_final(limited, comps, doc_id)
 
     row = comps.db.get_document(doc_id)
-    assert row["status"] == "done" and row["failure_reason"] is None
+    assert row["status"] == "done"
+    assert row["failure_reason"] is None
     assert comps.storage.exists(row["storage_key"]), "the person's file is kept"
     assert [e for e in await events(comps, "failed") if e["documentId"] == doc_id] == []
 
@@ -117,4 +120,5 @@ async def test_the_job_is_kept_alive_while_a_slow_scan_runs(client, comps, token
     finally:
         await w.close()
     assert comps.db.get_document(doc_id)["status"] == "done"
-    assert len(BEATS) >= 2 and len(touches) >= 2
+    assert len(BEATS) >= 2
+    assert len(touches) >= 2

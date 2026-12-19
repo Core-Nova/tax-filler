@@ -26,7 +26,8 @@ def test_a_well_formed_problem_detail_passes():
 
 def test_a_problem_without_its_required_members_is_reported():
     found = check_response("GET", "/v1/documents", answer(401, {"title": "x"}))
-    assert found and "required" in found[0]
+    assert found
+    assert "required" in found[0]
 
 
 def test_an_undeclared_status_and_a_wrong_media_type_are_reported():

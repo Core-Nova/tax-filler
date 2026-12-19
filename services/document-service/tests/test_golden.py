@@ -57,8 +57,10 @@ def test_unknown_documents_are_classified_unknown_everywhere(golden_report):
 
 def test_report_formatting(golden_report):
     out = golden.format_report(golden_report)
-    assert "WRONG VALUE WITH HIGH CONFIDENCE: 0" in out and "degraded_image" in out
-    assert "sb_45_5" in out and "classification 100.0%" in out
+    assert "WRONG VALUE WITH HIGH CONFIDENCE: 0" in out
+    assert "degraded_image" in out
+    assert "sb_45_5" in out
+    assert "classification 100.0%" in out
 
 
 def test_cli_text_and_json(tmp_path, capsys):
@@ -74,4 +76,5 @@ def test_group_and_scoring_helpers():
     assert golden.group_of({"kind": "image", "variant": "clean"}) == "clean_image"
     assert golden.group_of({"kind": "image", "variant": "blur"}) == "degraded_image"
     c = golden.score_one(None, {"a": "1"}, "x")
-    assert c.errors == 1 and c.fields_expected == 1
+    assert c.errors == 1
+    assert c.fields_expected == 1

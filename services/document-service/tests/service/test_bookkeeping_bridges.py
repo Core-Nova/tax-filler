@@ -98,7 +98,8 @@ async def test_a_statement_exports_as_the_neutral_csv_and_reconciles(client, on,
     lines = _rows(r.text)
     assert [x["rowType"] for x in lines] == ["opening", *["transaction"] * len(rows), "closing"]
     signed = [Decimal(x["amount"]) * (-1 if x["direction"] == "D" else 1) for x in lines]
-    assert signed[0] == opening and signed[-1] == samples.closing_of(opening, rows)
+    assert signed[0] == opening
+    assert signed[-1] == samples.closing_of(opening, rows)
     assert sum(signed[1:-1], signed[0]) == signed[-1]  # opening + transactions = closing
     assert all(not x["amount"].startswith("-") for x in lines)
     assert {x["iban"] for x in lines} == {samples.accounts()[0]}
@@ -144,9 +145,12 @@ async def test_the_index_lists_this_clients_files_only_with_inert_names(client, 
     lines = _rows(r.text)
     assert [x["year"] for x in lines] == ["2025", "2026"]
     row = next(x for x in lines if x["fileId"] == first["id"])
-    assert row["name"] == "'=SUM(A1).pdf" and row["kind"] == "sales_invoices"
-    assert row["contentPath"] == f"/v1/files/{first['id']}/content" and row["size"].isdigit()
-    assert "note" not in lines[0] and "storage_key" not in r.text
+    assert row["name"] == "'=SUM(A1).pdf"
+    assert row["kind"] == "sales_invoices"
+    assert row["contentPath"] == f"/v1/files/{first['id']}/content"
+    assert row["size"].isdigit()
+    assert "note" not in lines[0]
+    assert "storage_key" not in r.text
     only = _rows((await client.get(f"{INDEX}?client={CLIENT}&year=2026", headers=member())).text)
     assert [x["fileId"] for x in only] == [first["id"]]
 
@@ -172,7 +176,8 @@ async def test_the_index_and_the_check_decide_on_the_client(client, on, member, 
         ("client.read", "allow"),
     }
     check = [r for r in records if r["resourceType"] == "client"]
-    assert check and all(r["resourceId"] == SECRET_CLIENT for r in check)
+    assert check
+    assert all(r["resourceId"] == SECRET_CLIENT for r in check)
 
 
 async def test_saft_readiness_finds_the_first_wave(client, on, member):
@@ -184,10 +189,14 @@ async def test_saft_readiness_finds_the_first_wave(client, on, member):
     assert r.status_code == 200, r.text
     assert r.headers["cache-control"] == "private, no-store"
     got = r.json()
-    assert got["status"] == "phase_found" and got["table"] == "BG-2026"
-    assert got["phase"]["key"] == "wave_1" and got["phase"]["firstPeriod"] == "2026-01"
-    assert got["phase"]["verify"] is False and got["phase"]["cutOff"] == "2023-12-31"
-    assert got["clientId"] == CLIENT and got["asOf"] == "2026-12-18"
+    assert got["status"] == "phase_found"
+    assert got["table"] == "BG-2026"
+    assert got["phase"]["key"] == "wave_1"
+    assert got["phase"]["firstPeriod"] == "2026-01"
+    assert got["phase"]["verify"] is False
+    assert got["phase"]["cutOff"] == "2023-12-31"
+    assert got["clientId"] == CLIENT
+    assert got["asOf"] == "2026-12-18"
     assert all(s.startswith("https://") for s in got["phase"]["sources"])
 
 
@@ -198,10 +207,13 @@ async def test_saft_readiness_names_missing_facts_and_marks_unsourced_dates(clie
     assert r.json()["missing"] == ["netSalesRevenue", "taxesAndContributions"]
     micro = {"clientId": CLIENT, "sizeClass": "micro", "vatRegistered": True}
     got = (await client.post(READINESS, json=micro, headers=member())).json()
-    assert got["phase"]["firstPeriod"] == "2030-01" and got["phase"]["verify"] is True
+    assert got["phase"]["firstPeriod"] == "2030-01"
+    assert got["phase"]["verify"] is True
     small = {"clientId": CLIENT, "sizeClass": "small", "vatRegistered": True}
     got = (await client.post(READINESS, json=small, headers=member())).json()
-    assert got["status"] == "undetermined" and got["verify"] is True and "phase" not in got
+    assert got["status"] == "undetermined"
+    assert got["verify"] is True
+    assert "phase" not in got
 
 
 @pytest.mark.parametrize(
@@ -237,5 +249,6 @@ async def test_logs_carry_no_content(client, on, member, caplog):
     messages = {r.getMessage() for r in caplog.records}
     assert {"bank statement exported", "saft readiness checked"} <= messages
     text = " ".join(f"{r.getMessage()} {getattr(r, 'ctx', '')}" for r in caplog.records)
-    assert samples.accounts()[0] not in text and rows[0].name not in text
+    assert samples.accounts()[0] not in text
+    assert rows[0].name not in text
     assert "987654321" not in text

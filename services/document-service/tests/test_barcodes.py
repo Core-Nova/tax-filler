@@ -143,7 +143,8 @@ def test_a_decoder_failure_gives_no_hits_and_logs_no_payload(monkeypatch, caplog
 # ----------------------------------------------------------------------------- BG parser
 def test_the_fiscal_receipt_payload_gives_five_fields():
     parsed = parse_fiscal_receipt(RECEIPT)
-    assert parsed is not None and parsed.kind == "fiscal_receipt"
+    assert parsed is not None
+    assert parsed.kind == "fiscal_receipt"
     assert {f.key: f.value for f in parsed.fields} == {
         "device_number": "DT123456",
         "receipt_number": "0001234",
@@ -216,7 +217,9 @@ def test_interpret_keys_a_second_receipt_apart_and_keeps_raw_text_of_unknown_cod
 
 def test_an_adapter_without_a_parser_leaves_every_payload_raw():
     results, fields = barcodes.interpret([barcodes.BarcodeHit(RECEIPT, "QRCode", 0)], object())
-    assert fields == {} and results[0].kind == "unknown" and results[0].text == RECEIPT
+    assert fields == {}
+    assert results[0].kind == "unknown"
+    assert results[0].text == RECEIPT
 
 
 # ----------------------------------------------------------------------------- pipeline
@@ -265,7 +268,8 @@ def test_flag_off_means_no_barcode_step(monkeypatch):
     data = png(on_page(qr_gray(RECEIPT)))
     for result in (pipeline.scan(data, ""), scan_on(data, enabled=False)):
         assert not any(k.startswith("barcode.") for k in result.fields)
-        assert result.barcodes == [] and "barcodes" not in result.to_dict()
+        assert result.barcodes == []
+        assert "barcodes" not in result.to_dict()
 
 
 def test_a_failing_barcode_step_does_not_fail_the_scan(monkeypatch):
