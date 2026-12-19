@@ -241,7 +241,7 @@ export interface paths {
         put?: never;
         /**
          * Pay an invoice with a saved card (AF40)
-         * @description Flag `billing.saved_methods` (off: 404). Needs the access right `pay` on the invoice's client group. An off-session charge through the payment provider for what is still open on an issued, part paid or overdue invoice, with the client group's active saved card (another group's, a removed one or a direct-debit mandate: 422 `method_not_usable`). The `Idempotency-Key` (required) is the provider's idempotency key too: a repeat answers the same attempt; the same key for another invoice or method is 422 `idempotency_key_reused`. One open attempt per invoice (409 `payment_in_progress`). The answer is the `pending` attempt; the invoice changes only when the provider's signed notice (`charge.succeeded`, `charge.failed`) arrives at the webhook. A paid or credited invoice is 409 `transition_not_allowed`; the provider unreachable fails the attempt with `provider_unavailable` and answers 503 `provider_unavailable`. Card data never reaches the service.
+         * @description Flag `billing.saved_methods` (off: 404). Needs the access right `pay` on the invoice's client group. An off-session charge through the payment provider for what is still open on an issued, part paid or overdue invoice, with the client group's active saved card (another group's, a removed one or a direct-debit mandate: 422 `method_not_usable`). The `Idempotency-Key` (required) is the provider's idempotency key too: a repeat answers the same attempt; the same key for another invoice or method is 422 `idempotency_key_reused`. One open attempt per invoice (409 `payment_in_progress`; an attempt waiting for the customer's step is open). The answer is the attempt after the provider's first answer (OP14): `pending` (the invoice changes only when the provider's signed notice `charge.succeeded` or `charge.failed` arrives at the webhook), `failed` at once when the provider declines (`failureReason`, the invoice unchanged, a history line `payment_failed:<reason>` and the portal contacts notified, as for a failed notice), or `requires_action` with `actionUrl`, the provider's page where the customer finishes the payment (3-D Secure); its outcome then comes through the webhook (`authentication_failed` when the step is not finished). A repeat with the same key answers the attempt as it now stands. A paid or credited invoice is 409 `transition_not_allowed`; the provider unreachable fails the attempt with `provider_unavailable` and answers 503 `provider_unavailable`. Card data never reaches the service.
          */
         post: operations["portalChargeInvoice"];
         delete?: never;
@@ -259,7 +259,7 @@ export interface paths {
         };
         /**
          * Payments of an invoice with saved methods and how they went (AF40)
-         * @description Charges and direct-debit collections of the invoice, newest first (at most 20): `scheduled` (a collection pre-notified for `collectOn`), `pending`, `succeeded`, `failed` (with `failureReason`; the invoice stays unpaid) or `cancelled` (the mandate was removed, or the invoice was paid or credited meanwhile). Visible as the invoice is.
+         * @description Charges and direct-debit collections of the invoice, newest first (at most 20): `scheduled` (a collection pre-notified for `collectOn`), `pending`, `requires_action` (OP14: the customer's step at the provider, with `actionUrl`), `succeeded`, `failed` (with `failureReason`; the invoice stays unpaid) or `cancelled` (the mandate was removed, or the invoice was paid or credited meanwhile). Visible as the invoice is.
          */
         get: operations["portalListPaymentAttempts"];
         put?: never;
@@ -325,7 +325,7 @@ export interface paths {
         put?: never;
         /**
          * A payment provider reports a payment, a saved method or a charge's outcome
-         * @description Reached through the gateway route `/webhooks/payments/*`; no token. In this order, before anything of the body is read: its size (413 above 64 KiB), the provider (404 when the service has no such provider), the signature (hex HMAC-SHA256 under the provider's secret from the service's configuration over `X-Timestamp`, a dot and the raw body) and the time (more than five minutes off): both 401 `invalid_signature`; an empty secret refuses everything. Then the body is read by the provider's adapter (400 `validation_failed`; the fake provider's shapes are `{eventId, type, checkoutId, amount: Money, paidAt}` for a checkout, `{eventId, type, setupId, method: {token, last4, brand?, expMonth?, expYear?, mandateReference?}}` for a saved method's setup and `{eventId, type, chargeId, at, failureCode?}` for a charge or collection, AF40), the checkout, method or attempt it names is found with no firm bound (404 when unknown, or when its firm's `firm.billing` is off; a setup also when its kind's flag is off) and, in that firm's transaction, a provider event id seen before changes nothing. `payment.succeeded` records a payment (`source` `provider`, `method` `card`) and moves the invoice as a recorded payment does; an invoice that is no longer payable keeps its status and the payment is kept for the firm to refund. `setup.succeeded` makes a pending method active (400 when a mandate has no reference), `setup.failed` removes it. `charge.succeeded` records the payment of a pending attempt (`method` `card`, or `direct_debit` for a collection); `charge.failed` fails it with the reason (`card_declined`, `insufficient_funds`, `expired_method`, `mandate_revoked`, else `other`), leaves the invoice unpaid, writes a `system` history line `payment_failed:<reason>` and notifies the portal contacts (`billing.invoice.payment_failed`); a revoked mandate is removed. Other event types are taken and ignored. 204 for a repeat too.
+         * @description Reached through the gateway route `/webhooks/payments/*`; no token. In this order, before anything of the body is read: its size (413 above 64 KiB), the provider (404 when the service has no such provider), the signature (hex HMAC-SHA256 under the provider's secret from the service's configuration over `X-Timestamp`, a dot and the raw body) and the time (more than five minutes off): both 401 `invalid_signature`; an empty secret refuses everything. Then the body is read by the provider's adapter (400 `validation_failed`; the fake provider's shapes are `{eventId, type, checkoutId, amount: Money, paidAt}` for a checkout, `{eventId, type, setupId, method: {token, last4, brand?, expMonth?, expYear?, mandateReference?}}` for a saved method's setup and `{eventId, type, chargeId, at, failureCode?}` for a charge or collection, AF40; the `sandbox` provider, OP14, uses the same shapes and posts its own notices signed with the same secret), the checkout, method or attempt it names is found with no firm bound (404 when unknown, or when its firm's `firm.billing` is off; a setup also when its kind's flag is off) and, in that firm's transaction, a provider event id seen before changes nothing. `payment.succeeded` records a payment (`source` `provider`, `method` `card`) and moves the invoice as a recorded payment does; an invoice that is no longer payable keeps its status and the payment is kept for the firm to refund. `setup.succeeded` makes a pending method active (400 when a mandate has no reference), `setup.failed` removes it. `charge.succeeded` records the payment of a pending or `requires_action` attempt (`method` `card`, or `direct_debit` for a collection); `charge.failed` fails it with the reason (`card_declined`, `insufficient_funds`, `expired_method`, `mandate_revoked`, `authentication_failed`, else `other`), leaves the invoice unpaid, writes a `system` history line `payment_failed:<reason>` and notifies the portal contacts (`billing.invoice.payment_failed`); a revoked mandate is removed. Other event types are taken and ignored. 204 for a repeat too.
          */
         post: operations["paymentProviderWebhook"];
         delete?: never;
@@ -1125,7 +1125,7 @@ export interface components {
             /** @enum {string} */
             kind: "charge" | "collection";
             /** @enum {string} */
-            status: "scheduled" | "pending" | "succeeded" | "failed" | "cancelled";
+            status: "scheduled" | "pending" | "requires_action" | "succeeded" | "failed" | "cancelled";
             amount: components["schemas"]["Money"];
             /**
              * Format: date
@@ -1133,7 +1133,12 @@ export interface components {
              */
             collectOn?: string;
             /** @enum {string} */
-            failureReason?: "card_declined" | "insufficient_funds" | "expired_method" | "mandate_revoked" | "provider_unavailable" | "method_removed" | "other";
+            failureReason?: "card_declined" | "insufficient_funds" | "expired_method" | "mandate_revoked" | "authentication_failed" | "provider_unavailable" | "method_removed" | "other";
+            /**
+             * Format: uri
+             * @description OP14: the payment provider's page where the customer finishes the payment (3-D Secure); only while `requires_action`
+             */
+            actionUrl?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1778,7 +1783,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The attempt, waiting for the provider's outcome */
+            /** @description The attempt after the provider's first answer (pending, requires_action or failed) */
             202: {
                 headers: {
                     [name: string]: unknown;
