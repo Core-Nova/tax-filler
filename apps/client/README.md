@@ -169,6 +169,8 @@ set it to `'ios'` and must set it back) and `Appearance.setColorScheme` exists. 
 - **Add an adapter or a `.native` file.** Its test goes in `test/native/`; `adapterParity` and `platformFiles` already
   fail when the two sides differ.
 
+Representative set on both projects: app lock (`appLock`), question flow (`questionScreen`, `questionTypes`, `interview*`), upload queue (`uploadQueue`, `uploadLeftovers`). Web-only on purpose, with the reason in `sharedWithPhone.ts`: `signInMethods` (browser sign-in page) and `nativeSignIn` (asserts the web build has no token session); phone sign-in is covered by `test/native/oauth.test.ts` and Maestro flow 01. The Playwright `mobile` project (375x812) runs the `@smoke` flows at phone size (`pnpm --filter @taxfiller/e2e smoke --project=mobile`).
+
 Not covered here: Maestro flows (Q07, see "Maestro flows" below; written, not run) and the phone-size Playwright
 flows (`packages/e2e`, item Z).
 `test/contrast.test.ts` recomputes the WCAG contrast of the design's colour pairs from the tokens.

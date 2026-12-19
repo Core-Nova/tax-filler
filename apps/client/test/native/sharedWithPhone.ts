@@ -9,9 +9,14 @@
  *    memory-only storage, the legal footer), because that is the web project's job;
  * 3. it passes in both projects without a platform branch in the test.
  *
+ * Web-only on purpose (not listed): signInMethods.test.tsx (renders the browser sign-in page; on the phone project the
+ * worker exits when the identity-redirect module loads, sign-in on a phone is covered by test/native/oauth.test.ts and
+ * Maestro flow 01), nativeSignIn.test.ts (asserts the web build has no token session, so it is web by design).
+ *
  * Add a file here when it meets the rule; `sharedWithPhone.test.ts` checks that every entry exists.
  */
 export const SHARED_WITH_PHONE: readonly string[] = [
+  'test/appLock.test.tsx',
   'test/blockPage.test.tsx',
   'test/buttonHierarchy.test.tsx',
   'test/buttons.test.tsx',
