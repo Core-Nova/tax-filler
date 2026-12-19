@@ -3,6 +3,7 @@ package bg.taxfiller.insights.service
 import bg.taxfiller.insights.entity.TodayCountsRow
 import bg.taxfiller.insights.model.FactCodes
 import bg.taxfiller.insights.model.InvoiceCounts
+import bg.taxfiller.insights.model.MeetingEntry
 import bg.taxfiller.insights.model.MyWork
 import bg.taxfiller.insights.model.Risk
 import bg.taxfiller.insights.model.Today
@@ -31,7 +32,8 @@ import java.util.UUID
  * The counts behind one member's Today page (`GET /v1/today/{memberId}`), from the read models. A member reads their
  * own day; another member's needs a partner (`firm.manage`, else 403 `permission_missing`) and a member of the
  * caller's firm (else 404). Every count covers only what the caller may see: restricted clients they are not assigned
- * to are left out, and the invoice, AML and timesheet counts only exist for roles that may read them.
+ * to are left out, and the invoice, AML and timesheet counts only exist for roles that may read them. The member's
+ * meetings that start today are listed (ids, times and status only), by the same access rule.
  */
 class TodayService(
     private val reader: TodayRepository,
@@ -80,6 +82,8 @@ class TodayService(
             today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
             today.plusDays(settings.atRiskDays),
             today.plusDays(settings.expiringDays),
+            today.atStartOfDay(settings.zone).toInstant(),
+            today.plusDays(1).atStartOfDay(settings.zone).toInstant(),
         )
     }
 
@@ -105,6 +109,7 @@ class TodayService(
                     week?.state in SUBMITTED,
                 ),
             invoices = row.invoices?.let { InvoiceCounts(it.unpaid, it.overdue) },
+            meetings = row.meetings.map { MeetingEntry(it.meetingId, it.clientId, it.start, it.end, it.status) },
         )
     }
 

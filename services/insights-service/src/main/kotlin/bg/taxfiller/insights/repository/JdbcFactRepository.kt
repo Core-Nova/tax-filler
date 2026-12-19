@@ -7,6 +7,7 @@ import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.MeetingSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -145,6 +146,21 @@ class JdbcFactRepository(
             .param("client", entry.clientId)
             .param("deleted", entry.deleted)
             .param("at", Timestamp.from(entry.at))
+            .update()
+    }
+
+    override fun saveMeeting(meeting: MeetingSnapshot) {
+        jdbc
+            .sql(SAVE_MEETING)
+            .param("firm", meeting.firmId)
+            .param("meeting", meeting.meetingId)
+            .param("client", meeting.clientId)
+            .param("host", meeting.hostId)
+            .param("start", Timestamp.from(meeting.start))
+            .param("end", meeting.end?.let(Timestamp::from))
+            .param("status", meeting.status)
+            .param("deleted", meeting.deleted)
+            .param("at", Timestamp.from(meeting.at))
             .update()
     }
 
@@ -298,6 +314,18 @@ class JdbcFactRepository(
                 job_id = excluded.job_id, client_id = excluded.client_id, deleted = excluded.deleted,
                 updated_at = excluded.updated_at
             where time_entry_fact.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        val SAVE_MEETING =
+            """
+            insert into meeting_fact (firm_id, meeting_id, client_id, host_id, starts_at, ends_at, status, deleted, updated_at)
+            values (:firm, :meeting, cast(:client as uuid), cast(:host as text), :start, cast(:end as timestamptz), :status,
+                    :deleted, :at)
+            on conflict (firm_id, meeting_id) do update set
+                client_id = excluded.client_id, host_id = excluded.host_id, starts_at = excluded.starts_at,
+                ends_at = excluded.ends_at, status = excluded.status, deleted = excluded.deleted,
+                updated_at = excluded.updated_at
+            where meeting_fact.updated_at <= excluded.updated_at
             """.trimIndent()
 
         val SAVE_CAPACITY =

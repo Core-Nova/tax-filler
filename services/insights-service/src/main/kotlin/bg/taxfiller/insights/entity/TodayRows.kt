@@ -42,4 +42,15 @@ data class TodayCountsRow(
     val lastEventAt: Instant?,
     /** The minutes of the member's time entries this week (null when insights knows none of them). */
     val entryMinutes: Long? = null,
+    /** The member's meetings that start today, in time order. */
+    val meetings: List<MeetingRow> = emptyList(),
+)
+
+/** One meeting in `meeting_fact`: ids, instants and the status code only. */
+data class MeetingRow(
+    val meetingId: java.util.UUID,
+    val clientId: java.util.UUID?,
+    val start: Instant,
+    val end: Instant?,
+    val status: String,
 )

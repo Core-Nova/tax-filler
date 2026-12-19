@@ -60,7 +60,7 @@ class ReportDtoMapper {
         PlannerDto(
             planner.weekStart,
             planner.weekEnd,
-            planner.items.map { PlannerItemDto(it.date, it.kind, it.refId, it.memberId, it.clientId, it.state) },
+            planner.items.map { PlannerItemDto(it.date, it.kind, it.refId, it.memberId, it.clientId, it.state, it.start, it.end) },
             planner.capacity.map {
                 PlannerCapacityDto(
                     it.memberId,

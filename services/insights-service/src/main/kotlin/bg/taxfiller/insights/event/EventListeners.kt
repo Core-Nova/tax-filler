@@ -8,6 +8,7 @@ import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.MeetingSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -31,6 +32,7 @@ import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
 import bg.taxfiller.messaging.KepExpiring
+import bg.taxfiller.messaging.MeetingChanged
 import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
@@ -185,6 +187,27 @@ class WorkEventsListener(
     fun onCapacityChanged(event: Event) {
         val changed = json.readValue(event.data, CapacityChanged::class.java)
         facts.capacity(CapacitySnapshot(changed.firmId, changed.memberId, changed.weeklyHours, changed.occurredAt))
+    }
+
+    /**
+     * `work.meeting.changed.v1`: a meeting booked, moved, cancelled or deleted: its client group, host, start, end and
+     * status. The event names no participants, so the host is the only member the meeting is shown to.
+     */
+    fun onMeetingChanged(event: Event) {
+        val meeting = json.readValue(event.data, MeetingChanged::class.java)
+        facts.meeting(
+            MeetingSnapshot(
+                meeting.firmId,
+                meeting.meetingId,
+                meeting.clientId,
+                meeting.hostId,
+                meeting.start,
+                meeting.end,
+                meeting.status,
+                meeting.deleted,
+                meeting.occurredAt,
+            ),
+        )
     }
 
     fun onJobAssigned(event: Event) {

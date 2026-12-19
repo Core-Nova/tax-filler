@@ -498,7 +498,7 @@ channels:
   workMeetingChanged:
     address: work.meeting.changed.v1
     description: |
-      A meeting was booked, changed, moved, cancelled or deleted: its client group, host, start, end and status; never its title, place or notes (AX12, for insights-service's planner). Published by work-service through its outbox. insights-service has no consumer for it yet, so its planner shows no `meeting` items until one is built. Firm workspace event; payload carries ids and codes only. schemaVersion 1.
+      A meeting was booked, changed, moved, cancelled or deleted: its client group, host, start, end and status; never its title, place or notes (AX12, for insights-service's planner). Published by work-service through its outbox. insights-service consumes it for the Today and planner meetings. Firm workspace event; payload carries ids and codes only. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkMeetingChanged' }
   conversationTriageItemCreated:
@@ -1537,7 +1537,11 @@ operations:
   work-service_publishWorkMeetingChanged:
     action: send
     channel: { $ref: '#/channels/workMeetingChanged' }
-    title: work-service publishes work.meeting.changed.v1 (AX12, outbox; Nats-Msg-Id = eventId; no consumer yet)
+    title: work-service publishes work.meeting.changed.v1 (AX12, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveWorkMeetingChanged:
+    action: receive
+    channel: { $ref: '#/channels/workMeetingChanged' }
+    title: insights-service consumes work.meeting.changed.v1 (AX12; durable `insights-work-meeting-changed`)
   conversation-service_publishConversationTriageItemCreated:
     action: send
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
@@ -2274,7 +2278,7 @@ components:
     WorkMeetingChanged:
       x-schema-version: 1
       name: work.meeting.changed.v1
-      summary: "A meeting was booked, changed, cancelled or deleted. Published by work-service through its outbox (AX12); no consumer yet."
+      summary: "A meeting was booked, changed, cancelled or deleted. Published by work-service through its outbox (AX12); insights-service keeps the Today and planner meetings from it."
       payload: { $ref: '#/components/schemas/WorkMeetingChanged' }
     ConversationTriageItemCreated:
       x-schema-version: 1

@@ -7,6 +7,7 @@ import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.MeetingSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -41,6 +42,9 @@ interface FactRepository {
     fun saveFeedback(feedback: FeedbackSnapshot)
 
     fun saveTimeEntry(entry: TimeEntrySnapshot)
+
+    /** Keeps the newest view of a meeting; a deleted one keeps its row (marked), so an older event cannot bring it back. */
+    fun saveMeeting(meeting: MeetingSnapshot)
 
     /** Keeps the newest weekly hours of a member or of the firm's default; a removal keeps its row with no hours (AF36). */
     fun saveCapacity(capacity: CapacitySnapshot)

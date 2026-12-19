@@ -42,6 +42,9 @@ data class TodayWindow(
     val weekStart: LocalDate,
     val atRiskUntil: LocalDate,
     val expiringUntil: LocalDate,
+    /** The instants today starts and ends at in the firm's time zone: the range of "today's meetings" (end excluded). */
+    val dayStart: Instant,
+    val dayEnd: Instant,
 )
 
 /** The counts behind the Today page (contract `Today`); [invoices] only for a caller who may read invoices. */
@@ -53,6 +56,16 @@ data class Today(
     val risk: Risk,
     val myTimeThisWeek: WeekTime,
     val invoices: InvoiceCounts?,
+    val meetings: List<MeetingEntry> = emptyList(),
+)
+
+/** One meeting of the member's day: ids, instants and the status code only (never a title, place or notes). */
+data class MeetingEntry(
+    val meetingId: UUID,
+    val clientId: UUID?,
+    val start: Instant,
+    val end: Instant?,
+    val status: String,
 )
 
 data class MyWork(

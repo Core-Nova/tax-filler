@@ -2,6 +2,7 @@ package bg.taxfiller.insights.service
 
 import bg.taxfiller.common.WeekCapacity
 import bg.taxfiller.insights.model.BadInputException
+import bg.taxfiller.insights.model.MeetingLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.Planner
 import bg.taxfiller.insights.model.PlannerCapacity
@@ -19,7 +20,8 @@ import java.time.format.DateTimeParseException
 /**
  * `GET /v1/planner` (`report.read`): what falls on each day of one week (Monday to Sunday), for the clients the caller
  * may see: open jobs due (`job_due`, the preparer), deadlines of open jobs (`deadline`) and members' absences (one
- * `absence` item per day away). Meetings are not fed to insights yet (work-service announces none), so none appear.
+ * `absence` item per day away) and meetings (`meeting`, from `work.meeting.changed.v1`: the host's, on the day they
+ * start in the firm's time zone, none cancelled or deleted; the event names no other participants).
  * `capacity` is each member's week by the shared formula ([WeekCapacity], as work-service's `/v1/capacity`): the
  * firm's active members and everyone with an item, or the one member asked for.
  */
@@ -72,7 +74,7 @@ class PlannerService(
             due.map { PlannerEntry(it.due!!, PlannerKinds.JOB_DUE, it.jobId, it.memberId, it.clientId, it.status) } +
                 reports.deadlinesDue(query, monday, query.to).map {
                     PlannerEntry(it.due, PlannerKinds.DEADLINE, it.deadlineId, it.assigneeId, it.clientId, it.state)
-                } + absences.flatMap { daysAway(it, monday, query.to) }
+                } + absences.flatMap { daysAway(it, monday, query.to) } + meetingEntries(query)
         val members =
             query.member?.let { listOf(it) }
                 ?: (reports.activeMembers(query.firmId) + items.mapNotNull { it.memberId }).distinct().sorted()
@@ -86,6 +88,26 @@ class PlannerService(
         val sorted = items.sortedWith(compareBy({ it.date }, { it.kind }, { it.refId }))
         return Planner(monday, query.to, sorted, capacity)
     }
+
+    private fun meetingEntries(query: ReportQuery): List<PlannerEntry> {
+        val zone = settings.zone
+        val from = query.from.atStartOfDay(zone).toInstant()
+        val after = query.to.plusDays(1)
+        val until = after.atStartOfDay(zone).toInstant()
+        return reports.meetings(query, from, until).map { entry(it) }
+    }
+
+    private fun entry(meeting: MeetingLine) =
+        PlannerEntry(
+            meeting.start.atZone(settings.zone).toLocalDate(),
+            PlannerKinds.MEETING,
+            meeting.meetingId,
+            meeting.hostId,
+            meeting.clientId,
+            meeting.status,
+            meeting.start,
+            meeting.end,
+        )
 
     private fun daysAway(
         absence: MemberAbsence,

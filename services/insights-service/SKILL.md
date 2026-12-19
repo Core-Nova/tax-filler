@@ -112,8 +112,13 @@ caller; asking for another member is 403 `permission_missing`). Response time en
 `amount.BGN` / `amount.EUR`, BGN and EUR are never added.
 
 `GET /v1/planner?week=&member=` (`report.read`; 400 `invalid_week`): the week's open jobs due (`job_due`), deadlines
-of open jobs and one `absence` item per day away, and `capacity` per member. Meetings are not fed yet: work-service now announces
-`work.meeting.changed.v1`, but insights has no consumer for it, so `meeting` items never appear until one is built.
+of open jobs, one `absence` item per day away and the `meeting` items, and `capacity` per member. Meetings come from
+`work.meeting.changed.v1` (durable `insights-work-meeting-changed`) into `meeting_fact` (V8: ids, instants, host, status;
+never a title, place, note or name; newest event wins, a deleted meeting keeps a marked row so an older event cannot bring it
+back). A `meeting` item shows on the day it starts in the firm's time zone (`startsAt`, `endsAt`), not when `cancelled` or
+deleted, filtered by client access like every entry. The event names the host only (no participants), so a meeting is the
+host's: `?member=` filters by host, a meeting with no client shows to its host only, and `GET /v1/today/{memberId}` lists
+the member's meetings of today in `meetings` (`meetingId`, `clientId`, `start`, `end`, `status`).
 
 **Capacity is one formula.** libs/common `WeekCapacity` (Monday to Friday at `hoursPerDay`, less absent working
 days; planned = budget − time spent of open jobs due that week, never below zero) is what work-service's

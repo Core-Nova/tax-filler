@@ -367,6 +367,23 @@ components:
           properties:
             unpaid: { type: integer, minimum: 0 }
             overdue: { type: integer, minimum: 0 }
+        meetings:
+          type: array
+          description: |
+            Added in AX12: the member's meetings that start today (the firm's time zone), in time order, from
+            `work.meeting.changed.v1`; none cancelled or deleted. Ids, times and the status key only, never a title,
+            place or notes. Only for clients the caller may see; the event names the host only, so a meeting is the
+            host's. Absent from an older release (read as empty).
+          items: { $ref: '#/components/schemas/TodayMeeting' }
+    TodayMeeting:
+      type: object
+      required: [meetingId, start, status]
+      properties:
+        meetingId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        status: { type: string, description: 'Status key (scheduled, accepted, done)', example: scheduled }
     ReportName:
       type: string
       enum: [wip, workload, aging, utilisation, deadlines-at-risk, deadlines, revenue, aml, overdue-work, deadlines-upcoming, documents-waiting, response-times, satisfaction-by-member, satisfaction-by-client, hours-billed, revenue-by-client, profitability]
@@ -587,7 +604,8 @@ components:
         memberId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         state: { type: string, description: State key of the referenced record, example: in_progress }
-        startsAt: { type: string, format: date-time, description: Meetings only }
+        startsAt: { type: string, format: date-time, description: 'Meetings only: when the meeting starts (`date` is that day in the firm''s time zone)' }
+        endsAt: { type: string, format: date-time, description: 'Meetings only: when it ends, if the event names an end' }
     SearchType:
       type: string
       enum: [client, entity, person, job, file, invoice]

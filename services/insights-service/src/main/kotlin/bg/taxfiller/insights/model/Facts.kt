@@ -155,6 +155,22 @@ data class FeedbackSnapshot(
     val at: Instant,
 )
 
+/**
+ * A meeting of work-service after a change: ids, instants and the status code only. [clientId] and [hostId] are null
+ * when the event names none; [deleted] when the meeting was deleted.
+ */
+data class MeetingSnapshot(
+    val firmId: UUID,
+    val meetingId: UUID,
+    val clientId: UUID?,
+    val hostId: String?,
+    val start: Instant,
+    val end: Instant?,
+    val status: String,
+    val deleted: Boolean,
+    val at: Instant,
+)
+
 /** The codes the read models keep. */
 object FactCodes {
     const val INVOICE_ISSUED = "issued"
@@ -194,4 +210,7 @@ object FactCodes {
     val JOB_READY = setOf("ready_to_file", "filed", "invoiced")
 
     const val JOB_REVIEW = "review"
+
+    /** work-service's meeting status after which a meeting no longer takes place. */
+    const val MEETING_CANCELLED = "cancelled"
 }

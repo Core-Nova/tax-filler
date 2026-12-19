@@ -341,6 +341,16 @@ data class MemberAbsence(
     val absenceId: UUID,
 )
 
+/** A meeting that takes place in a planner week: ids, instants and the status code only. */
+data class MeetingLine(
+    val meetingId: UUID,
+    val hostId: String?,
+    val clientId: UUID?,
+    val start: Instant,
+    val end: Instant?,
+    val status: String,
+)
+
 /** The planner's week for the caller; [member] narrows it to one member. */
 data class PlannerQuery(
     val firmId: UUID,
@@ -357,6 +367,9 @@ data class PlannerEntry(
     val memberId: String?,
     val clientId: UUID?,
     val state: String?,
+    /** Meetings only: when it starts and ends. */
+    val start: Instant? = null,
+    val end: Instant? = null,
 )
 
 /** One member's week by the shared capacity formula. */
@@ -398,4 +411,5 @@ object PlannerKinds {
     const val JOB_DUE = "job_due"
     const val DEADLINE = "deadline"
     const val ABSENCE = "absence"
+    const val MEETING = "meeting"
 }

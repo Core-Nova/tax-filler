@@ -3,6 +3,7 @@ package bg.taxfiller.insights.repository
 import bg.taxfiller.insights.entity.InvoiceCountsRow
 import bg.taxfiller.insights.entity.ItemCountsRow
 import bg.taxfiller.insights.entity.JobCountsRow
+import bg.taxfiller.insights.entity.MeetingRow
 import bg.taxfiller.insights.entity.TodayCountsRow
 import bg.taxfiller.insights.entity.WeekRow
 import bg.taxfiller.insights.model.FactCodes
@@ -26,6 +27,7 @@ class JdbcTodayRepository(
             week = week(query),
             invoices = if (query.sections.invoices) invoices(query) else null,
             entryMinutes = entryMinutes(query),
+            meetings = meetings(query),
             lastEventAt =
                 jdbc
                     .sql("select last_event_at from projection_state where firm_id = :firm")
@@ -113,6 +115,34 @@ class JdbcTodayRepository(
                     if (query.sections.triage) rs.getInt("triage") else 0,
                 )
             }.single()
+
+    /**
+     * The member's meetings that start today (not cancelled or deleted), for clients the caller may see; one with no
+     * client only to its host.
+     */
+    private fun meetings(query: TodayQuery): List<MeetingRow> =
+        jdbc
+            .sql(
+                """
+                select f.meeting_id, f.client_id, f.starts_at, f.ends_at, f.status from meeting_fact f
+                where f.firm_id = :firm and f.host_id = :member and not f.deleted and f.status <> :cancelled
+                    and f.starts_at >= :dayStart and f.starts_at < :dayEnd and $VISIBLE
+                    and (f.client_id is not null or f.host_id = :viewer)
+                order by f.starts_at, f.meeting_id
+                """.trimIndent(),
+            ).params(common(query))
+            .param("cancelled", FactCodes.MEETING_CANCELLED)
+            .param("dayStart", Timestamp.from(query.window.dayStart))
+            .param("dayEnd", Timestamp.from(query.window.dayEnd))
+            .query { rs, _ ->
+                MeetingRow(
+                    rs.getObject("meeting_id", UUID::class.java),
+                    rs.getObject("client_id", UUID::class.java),
+                    rs.getTimestamp("starts_at").toInstant(),
+                    rs.getTimestamp("ends_at")?.toInstant(),
+                    rs.getString("status"),
+                )
+            }.list()
 
     private fun timesheets(query: TodayQuery): Int =
         jdbc

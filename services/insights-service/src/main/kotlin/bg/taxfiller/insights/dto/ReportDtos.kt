@@ -190,6 +190,8 @@ data class PlannerItemDto(
     val memberId: String?,
     val clientId: UUID?,
     val state: String?,
+    val startsAt: Instant? = null,
+    val endsAt: Instant? = null,
 )
 
 data class PlannerCapacityDto(

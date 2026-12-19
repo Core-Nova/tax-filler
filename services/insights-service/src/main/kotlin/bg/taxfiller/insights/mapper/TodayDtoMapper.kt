@@ -5,6 +5,7 @@ import bg.taxfiller.insights.dto.MyTimeThisWeekDto
 import bg.taxfiller.insights.dto.MyWorkDto
 import bg.taxfiller.insights.dto.RiskDto
 import bg.taxfiller.insights.dto.TodayDto
+import bg.taxfiller.insights.dto.TodayMeetingDto
 import bg.taxfiller.insights.dto.WaitingForMyReviewDto
 import bg.taxfiller.insights.model.Today
 
@@ -30,5 +31,6 @@ class TodayDtoMapper {
                     today.myTimeThisWeek.submitted,
                 ),
             invoices = today.invoices?.let { InvoiceCountsDto(it.unpaid, it.overdue) },
+            meetings = today.meetings.map { TodayMeetingDto(it.meetingId, it.clientId, it.start, it.end, it.status) },
         )
 }

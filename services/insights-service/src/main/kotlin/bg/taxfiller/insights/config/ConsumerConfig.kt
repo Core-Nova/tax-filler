@@ -189,6 +189,7 @@ class EventListenersConfig {
             Subscription(stream, WorkEvents.JOB_ASSIGNED, "insights-work-job-assigned", work::onJobAssigned),
             Subscription(stream, WorkEvents.JOB_PLANNED, "insights-work-job-planned", work::onJobPlanned),
             Subscription(stream, WorkEvents.TIME_ENTRY_CHANGED, "insights-work-time-entry-changed", work::onTimeEntryChanged),
+            Subscription(stream, WorkEvents.MEETING_CHANGED, "insights-work-meeting-changed", work::onMeetingChanged),
             Subscription(stream, WorkEvents.CAPACITY_CHANGED, "insights-work-capacity-changed", work::onCapacityChanged),
             Subscription(stream, WorkEvents.APPROVAL_REQUESTED, "insights-work-approval-requested", work::onApprovalRequested),
             Subscription(stream, WorkEvents.APPROVAL_ANSWERED, "insights-work-approval-answered", work::onApprovalAnswered),

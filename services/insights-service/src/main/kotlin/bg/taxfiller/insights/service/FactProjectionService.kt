@@ -7,6 +7,7 @@ import bg.taxfiller.insights.model.FeedbackSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.MeetingSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -44,6 +45,8 @@ class FactProjectionService(
     fun capacity(capacity: CapacitySnapshot) = apply(capacity.firmId, capacity.at) { facts.saveCapacity(capacity) }
 
     fun timeEntry(entry: TimeEntrySnapshot) = apply(entry.firmId, entry.at) { facts.saveTimeEntry(entry) }
+
+    fun meeting(meeting: MeetingSnapshot) = apply(meeting.firmId, meeting.at) { facts.saveMeeting(meeting) }
 
     fun membership(
         firmId: UUID,

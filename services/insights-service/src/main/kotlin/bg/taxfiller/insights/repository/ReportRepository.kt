@@ -6,6 +6,7 @@ import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRow
 import bg.taxfiller.insights.model.HoursBilledLine
 import bg.taxfiller.insights.model.JobDueLine
+import bg.taxfiller.insights.model.MeetingLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.OpenRequestGroup
@@ -60,6 +61,16 @@ interface ReportRepository {
         from: LocalDate,
         to: LocalDate,
     ): List<DeadlineRow>
+
+    /**
+     * Meetings that start from [from] (included) to [to] (excluded) and take place (not cancelled or deleted): the
+     * planner's. A meeting with no client is left out unless the caller hosts it; [ReportQuery.member] narrows to one host.
+     */
+    fun meetings(
+        query: ReportQuery,
+        from: Instant,
+        to: Instant,
+    ): List<MeetingLine>
 
     fun deadlineOutcomes(query: ReportQuery): List<DeadlineOutcomeLine>
 

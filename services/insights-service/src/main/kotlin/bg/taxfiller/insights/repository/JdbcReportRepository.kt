@@ -7,6 +7,7 @@ import bg.taxfiller.insights.model.DeadlineRow
 import bg.taxfiller.insights.model.FactCodes
 import bg.taxfiller.insights.model.HoursBilledLine
 import bg.taxfiller.insights.model.JobDueLine
+import bg.taxfiller.insights.model.MeetingLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.OpenRequestGroup
@@ -121,6 +122,36 @@ class JdbcReportRepository(
                     rs.getObject("from_date", LocalDate::class.java),
                     rs.getObject("to_date", LocalDate::class.java),
                     uuid(rs, "absence_id")!!,
+                )
+            }.list()
+
+    override fun meetings(
+        query: ReportQuery,
+        from: Instant,
+        to: Instant,
+    ): List<MeetingLine> =
+        jdbc
+            .sql(
+                """
+                select f.meeting_id, f.host_id, f.client_id, f.starts_at, f.ends_at, f.status from meeting_fact f
+                where f.firm_id = :firm and not f.deleted and f.status <> :cancelled
+                    and f.starts_at >= :startFrom and f.starts_at < :startTo and $VISIBLE and $CLIENT
+                    and (f.client_id is not null or f.host_id = :viewer)
+                    and (cast(:member as text) is null or f.host_id = cast(:member as text))
+                order by f.starts_at, f.meeting_id
+                """.trimIndent(),
+            ).params(common(query))
+            .param("cancelled", FactCodes.MEETING_CANCELLED)
+            .param("startFrom", Timestamp.from(from))
+            .param("startTo", Timestamp.from(to))
+            .query { rs, _ ->
+                MeetingLine(
+                    uuid(rs, "meeting_id")!!,
+                    rs.getString("host_id"),
+                    uuid(rs, "client_id"),
+                    rs.getTimestamp("starts_at").toInstant(),
+                    rs.getTimestamp("ends_at")?.toInstant(),
+                    rs.getString("status"),
                 )
             }.list()
 

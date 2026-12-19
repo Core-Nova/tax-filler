@@ -293,6 +293,28 @@ export interface components {
                 unpaid: number;
                 overdue: number;
             };
+            /**
+             * @description Added in AX12: the member's meetings that start today (the firm's time zone), in time order, from
+             *     `work.meeting.changed.v1`; none cancelled or deleted. Ids, times and the status key only, never a title,
+             *     place or notes. Only for clients the caller may see; the event names the host only, so a meeting is the
+             *     host's. Absent from an older release (read as empty).
+             */
+            meetings?: components["schemas"]["TodayMeeting"][];
+        };
+        TodayMeeting: {
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end?: string;
+            /**
+             * @description Status key (scheduled, accepted, done)
+             * @example scheduled
+             */
+            status: string;
         };
         /** @enum {string} */
         ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times" | "satisfaction-by-member" | "satisfaction-by-client" | "hours-billed" | "revenue-by-client" | "profitability";
@@ -553,9 +575,14 @@ export interface components {
             state?: string;
             /**
              * Format: date-time
-             * @description Meetings only
+             * @description Meetings only: when the meeting starts (`date` is that day in the firm's time zone)
              */
             startsAt?: string;
+            /**
+             * Format: date-time
+             * @description Meetings only: when it ends, if the event names an end
+             */
+            endsAt?: string;
         };
         /** @enum {string} */
         SearchType: "client" | "entity" | "person" | "job" | "file" | "invoice";
