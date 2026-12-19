@@ -1,11 +1,12 @@
 package bg.taxfiller.billing.model
 
+import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.records.LockReason
+import bg.taxfiller.records.RecordLifecycle
 import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.StateMachine
 import bg.taxfiller.records.Tone
 import bg.taxfiller.records.Transition
-import bg.taxfiller.security.authz.DenyReason
 import java.util.UUID
 
 /**
@@ -37,6 +38,12 @@ interface RecordKind {
     /** Why the record itself no longer changes (its own status), or null. */
     fun ownLock(record: StoredRecord): RecordLock? = null
 
+    /** The moves the service makes outside `/transitions` (none in billing: invoices and extra work move only by [machine]). */
+    val otherMoves: List<StateMachine<TransitionContext>> get() = emptyList()
+
+    /** The lifecycle `GET /v1/record-kinds` serves (AF52): the machine as enforced. */
+    fun lifecycle(): RecordLifecycle = machine.lifecycle(initialStatus, otherMoves)
+
     /** Whether its moves go on while [ownLock] holds (an issued invoice is still credited). */
     val movesWhenLocked: Boolean get() = false
 }
@@ -58,9 +65,8 @@ object BillingPermissions {
     const val PORTAL_PAY = "portal.pay"
 }
 
-/** Moves only the system makes (an issued invoice bills extra work): a member is never offered them and is refused. */
-internal fun systemOnly(context: TransitionContext): String? =
-    if (context.caller.principal != null) DenyReason.PERMISSION_MISSING.code else null
+/** Whether the system itself makes the move: [Transition.automatic] moves are refused to members (`permission_missing`). */
+internal fun isSystem(context: TransitionContext): Boolean = context.caller.principal == null
 
 /**
  * Invoice or credit note of a client group (demo `LIFE.inv`): draft → issued (`issue`: numbered, dated, locked with
@@ -106,6 +112,10 @@ object InvoiceKind : RecordKind {
     const val PAY = "pay"
     const val MARK_OVERDUE = "overdue"
 
+    /** What makes the automatic moves (AF52): a payment taken, and the overdue sweep. */
+    const val PAYMENT_RECORDED = "payment.recorded"
+    const val OVERDUE_SWEEP = "overdue_sweep"
+
     /** Statuses a payment is taken in (and a reminder or a checkout made for). */
     val PAYABLE = setOf(ISSUED, PARTIAL, OVERDUE)
 
@@ -132,10 +142,11 @@ object InvoiceKind : RecordKind {
             listOf(
                 Transition(ISSUE, setOf(DRAFT), ISSUED, BillingPermissions.INVOICE_ISSUE),
                 Transition(CREDIT, setOf(ISSUED, PARTIAL, OVERDUE), CREDITED, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
-                Transition(PAY_PART, setOf(ISSUED), PARTIAL, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
-                Transition(PAY, PAYABLE, PAID, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
-                Transition(MARK_OVERDUE, setOf(ISSUED, PARTIAL), OVERDUE, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
+                Transition(PAY_PART, setOf(ISSUED), PARTIAL, BillingPermissions.INVOICE_ISSUE, automatic = PAYMENT_RECORDED),
+                Transition(PAY, PAYABLE, PAID, BillingPermissions.INVOICE_ISSUE, automatic = PAYMENT_RECORDED),
+                Transition(MARK_OVERDUE, setOf(ISSUED, PARTIAL), OVERDUE, BillingPermissions.INVOICE_ISSUE, automatic = OVERDUE_SWEEP),
             ),
+            isSystem = ::isSystem,
         )
 
     override fun ownLock(record: StoredRecord): RecordLock? =
@@ -186,9 +197,10 @@ object ExtraWorkKind : RecordKind {
             listOf(
                 Transition(WRITEOFF, setOf(OPEN), WRITTEN_OFF, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
                 Transition(REOPEN, setOf(WRITTEN_OFF), OPEN, BillingPermissions.INVOICE_CREDIT),
-                Transition(BILL, setOf(OPEN), BILLED, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
-                Transition(UNBILL, setOf(BILLED), OPEN, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
+                Transition(BILL, setOf(OPEN), BILLED, BillingPermissions.INVOICE_ISSUE, automatic = BillingEvents.FIRM_INVOICE_ISSUED),
+                Transition(UNBILL, setOf(BILLED), OPEN, BillingPermissions.INVOICE_ISSUE, automatic = BillingEvents.FIRM_INVOICE_CREDITED),
             ),
+            isSystem = ::isSystem,
         )
 
     override fun ownLock(record: StoredRecord): RecordLock? =
@@ -200,6 +212,9 @@ class RecordKinds(
     kinds: List<RecordKind>,
 ) {
     private val byType = kinds.associateBy { it.type }
+
+    /** Every kind, in registration order. */
+    val all: List<RecordKind> = kinds
 
     fun of(type: String): RecordKind? = byType[type]
 

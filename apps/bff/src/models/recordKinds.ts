@@ -46,7 +46,7 @@ export const RECORD_KIND_TYPES: Record<RecordType, string> = {
 };
 
 /** The services that serve `GET /v1/record-kinds`; the BFF asks each of them in parallel. */
-export const LIFECYCLE_SERVICES: readonly FirmService[] = ['work'];
+export const LIFECYCLE_SERVICES: readonly FirmService[] = ['work', 'billing'];
 
 /**
  * Statuses of the kinds whose owner does not serve its lifecycles yet (A-AF52b), in lifecycle order; the page shows
@@ -77,8 +77,6 @@ export const LISTED_STATUSES: Partial<Record<RecordType, readonly string[]>> = {
     'not_needed',
     'rejected',
   ],
-  invoices: ['draft', 'issued', 'partial', 'paid', 'overdue', 'credited'],
-  'extra-work': ['open', 'billed', 'written_off'],
   'aml-files': ['draft', 'submitted', 'approved', 'rejected', 'rereview'],
   members: ['active', 'inactive'],
   invites: ['open', 'accepted', 'cancelled', 'expired'],

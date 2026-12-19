@@ -40,12 +40,23 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
 | `POST /v1/invoices/{id}/payments`                         | A payment by hand (`Idempotency-Key`, `If-Match`): above zero, the invoice's currency, not in the future, at most what is open (422 `overpayment`); answers the invoice (201)                                                                                            | `invoice.issue`                  |
 | `POST /v1/invoices/{id}/remind`                           | `notify.requested` `billing.invoice.reminder` to the client's portal contacts; a history line `system` note `reminder`; 202                                                                                                                                              | `invoice.issue`                  |
+| `GET /v1/record-kinds`                                    | The lifecycles of invoice and extra work as the machines enforce them (AF52, below)                                                                                                                                                                                      | `firm.read` (any member)         |
 | `GET /v1/invoice-totals?ids=`                             | The total and currency of each named non-draft invoice (at most 200 ids, 400 `too_many`; drafts, unknown ids and restricted clients' invoices left out): the one way other services read amounts, since events carry none (insights-service's aging and revenue reports) | `invoice.read`                   |
 | `GET /v1/payments`                                        | Payments newest first (`client`, `invoice`, page); restricted clients left out                                                                                                                                                                                           | `invoice.read`                   |
 | `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}` | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                                                                                                                         | `portal.read` (list: in service) |
 | `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                                                                                                                   | `portal.pay`                     |
 | `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                   | none (signature)                 |
-| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only), `debitNoticeDays` (AF40)                                                                                                                                                                     | `invoice.read` / `firm.manage`   |
+| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only), `debitNoticeDays` (AF40)                                                                                                                                           | `invoice.read` / `firm.manage`   |
+
+**Record kinds (AF52).** `GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, no flag)
+serves `RecordKinds.ALL` with `kind.lifecycle()`: statuses (initial first, `terminal` where no move leaves) and the
+moves of each kind's machine, the one `/transitions`, the payment path, the sweep and the invoice events use (billing
+has no `otherMoves`: nothing changes a status outside its machine). Moves only the system makes are `automatic` with
+their trigger, and the machine refuses members (`permission_missing`, `isSystem` = no principal): invoice `pay_part`
+and `pay` on `payment.recorded`, `overdue` on `overdue_sweep`; extra work `bill` on `billing.firm_invoice.issued.v1`,
+`unbill` on `billing.firm_invoice.credited.v1`. `RecordKindsTest` tries every pair of statuses through the machines
+against the served moves, checks every status is reached from the initial one and that members are refused the
+automatic moves. The BFF's Workflows page reads it.
 
 ## Saved methods and direct debit (AF40, flags `billing.saved_methods`, `billing.direct_debit`)
 
@@ -55,13 +66,13 @@ the mandate reference and display hints (brand, last four digits, expiry); one a
 (a newer one replaces the older, whose token is detached at the provider). `payment_attempt` keeps every charge and
 collection with its idempotency key, the provider's reference, the collection day and a failure reason.
 
-| Route                                       | What                                                                                                                       | Permission                   |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `GET /v1/portal/payment-methods`            | Active methods of the contact's client groups and the kinds on offer; both flags off is 404                                 | `portal.read` (in service)   |
-| `POST /v1/portal/payment-methods`           | `{clientId, kind}`: a pending method and the provider's setup page; the kind's flag off is 404                             | `portal.pay` (in service)    |
-| `DELETE /v1/portal/payment-methods/{id}`    | Removes it; its scheduled collections are cancelled (`method_removed`); 204                                                 | `portal.pay` (in service)    |
-| `POST /v1/portal/invoices/{id}/charges`     | `{paymentMethodId}` + `Idempotency-Key`: an off-session charge of what is open with the group's active card; 202 pending    | `portal.pay` on the invoice  |
-| `GET /v1/portal/invoices/{id}/attempts`     | The invoice's attempts, newest first (at most 20)                                                                            | `portal.read` on the invoice |
+| Route                                    | What                                                                                                                     | Permission                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `GET /v1/portal/payment-methods`         | Active methods of the contact's client groups and the kinds on offer; both flags off is 404                              | `portal.read` (in service)   |
+| `POST /v1/portal/payment-methods`        | `{clientId, kind}`: a pending method and the provider's setup page; the kind's flag off is 404                           | `portal.pay` (in service)    |
+| `DELETE /v1/portal/payment-methods/{id}` | Removes it; its scheduled collections are cancelled (`method_removed`); 204                                              | `portal.pay` (in service)    |
+| `POST /v1/portal/invoices/{id}/charges`  | `{paymentMethodId}` + `Idempotency-Key`: an off-session charge of what is open with the group's active card; 202 pending | `portal.pay` on the invoice  |
+| `GET /v1/portal/invoices/{id}/attempts`  | The invoice's attempts, newest first (at most 20)                                                                        | `portal.read` on the invoice |
 
 - **Charges.** The same key answers the same attempt (another invoice or method under it is 409 `idempotency_key_reused`);
   one open attempt (scheduled or pending) per invoice (409 `payment_in_progress`); only an active card of the invoice's

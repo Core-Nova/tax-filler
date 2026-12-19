@@ -27,6 +27,7 @@ import bg.taxfiller.billing.service.LineSources
 import bg.taxfiller.billing.service.RecordAccessService
 import bg.taxfiller.billing.service.RecordCommandService
 import bg.taxfiller.billing.service.RecordCore
+import bg.taxfiller.billing.service.RecordKindCatalogue
 import bg.taxfiller.billing.service.RecordQueryService
 import bg.taxfiller.billing.service.RecordRules
 import bg.taxfiller.billing.service.RecordRulesRegistry
@@ -54,6 +55,9 @@ import java.time.Clock
 class BillingConfig {
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun recordKindCatalogue(kinds: RecordKinds): RecordKindCatalogue = RecordKindCatalogue(kinds)
 
     @Bean
     fun recordStore(

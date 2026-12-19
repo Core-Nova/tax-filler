@@ -691,7 +691,7 @@ nothing about them is decided here. Test `recurringWork.test.ts`.
 
 `GET /api/firm/v1/workflows` (`routes/firmServices.ts`, `services/workflows.ts`, `services/recordKindsCache.ts`), for every
 member: `kinds` is every record type with its owning service. The lifecycles come from the services: each service of
-`LIFECYCLE_SERVICES` (`models/recordKinds.ts`; work-service today) is asked for `GET /v1/record-kinds` with the member's
+`LIFECYCLE_SERVICES` (`models/recordKinds.ts`; work-service and billing-service today) is asked for `GET /v1/record-kinds` with the member's
 token, in parallel with the rules, and its answer is kept a minute (`RecordKindsCache`, only answers, never failures).
 Such a kind is `origin: service`: its statuses in lifecycle order (initial first, `terminal` where no move leaves) labelled
 in the caller's language, and `transitions` (`key`, `from`, `to`, `automatic` for the moves only the service makes). A

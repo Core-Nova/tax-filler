@@ -345,11 +345,37 @@ const workKinds = {
   ],
 };
 
+const billingKinds = {
+  kinds: [
+    {
+      type: 'invoice',
+      initialStatus: 'draft',
+      statuses: [
+        { key: 'draft', tone: 'neutral', terminal: false },
+        { key: 'issued', tone: 'info', terminal: false },
+        { key: 'paid', tone: 'success', terminal: true },
+      ],
+      transitions: [
+        { key: 'issue', from: ['draft'], to: 'issued', permission: 'invoice.issue', input: [] },
+        {
+          key: 'pay',
+          from: ['issued'],
+          to: 'paid',
+          permission: 'invoice.issue',
+          input: [],
+          automatic: 'payment.recorded',
+        },
+      ],
+    },
+  ],
+};
+
 describe('the Workflows page (AF52)', () => {
   it('serves each kind from its service, the rest from the list, and the rules with the member token', async () => {
     ctx = await firmApp();
     ctx.upstream.answers['work GET /v1/automations'] = { status: 200, body: automationPage };
     ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 200, body: workKinds };
+    ctx.upstream.answers['billing GET /v1/record-kinds'] = { status: 200, body: billingKinds };
     const res = await ctx.app.inject({
       method: 'GET',
       url: '/api/firm/v1/workflows',
@@ -368,8 +394,11 @@ describe('the Workflows page (AF52)', () => {
       automatic: 'billing.firm_invoice.issued.v1',
     });
     const invoices = view.kinds.find((k: { type: string }) => k.type === 'invoices');
-    expect(invoices.origin).toBe('bff');
+    expect(invoices).toMatchObject({ service: 'billing', origin: 'service' });
     expect(invoices.statuses[0].key).toBe('draft');
+    expect(invoices.transitions[1]).toMatchObject({ key: 'pay', automatic: 'payment.recorded' });
+    const extraWork = view.kinds.find((k: { type: string }) => k.type === 'extra-work');
+    expect(extraWork).toMatchObject({ origin: 'unavailable', statuses: [] });
     const deadlines = view.kinds.find((k: { type: string }) => k.type === 'deadlines');
     expect(deadlines).toMatchObject({ origin: 'unavailable', statuses: [] });
     expect(view.kinds).toHaveLength(37);
@@ -438,7 +467,9 @@ describe('the Workflows page when a service is away (AF52)', () => {
     ctx.upstream.answers['work GET /v1/record-kinds'] = 'throw';
     const kept = (await get('/api/firm/v1/workflows')).json();
     expect(kept.kinds.find((k: { type: string }) => k.type === 'jobs').origin).toBe('service');
-    const asked = ctx.upstream.seen.filter((s) => s.call.path === '/v1/record-kinds');
+    const asked = ctx.upstream.seen.filter(
+      (s) => s.service === 'work' && s.call.path === '/v1/record-kinds',
+    );
     expect(asked).toHaveLength(2);
   });
 });

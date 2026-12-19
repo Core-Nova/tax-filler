@@ -77,6 +77,8 @@ tags:
     description: Matches between the firm's own bank statement lines and its open invoices (AF41c, flag `billing.statement_matching`)
   - name: slots
     description: A workspace's client slots per season (AC08, flag `accountant.slots`)
+  - name: record-kinds
+    description: The lifecycles of the record types (AF52)
   - name: ops
     description: Health and build
 security:
@@ -357,6 +359,22 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/record-kinds:
+    get:
+      tags: [record-kinds]
+      operationId: listRecordKinds
+      summary: The lifecycles of the record types this service owns (AF52)
+      description: |
+        Every record type of this service (invoice, extra work) with its statuses (the one a record starts in first; `terminal` when no move leaves it) and its moves as the service enforces them: the state machine of `/transitions`, with `automatic` naming what makes a move only the system makes (a payment taken, the overdue sweep, an invoice issued or credited). Read from the code, the same for every firm; any member of the active firm may read it. The BFF's Workflows page reads it instead of keeping its own list.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The record kinds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordKindsPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/portal/invoices:
     get:
       tags: [portal]
@@ -1125,6 +1143,47 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    RecordKindsPage:
+      type: object
+      required: [kinds]
+      properties:
+        kinds:
+          type: array
+          items: { $ref: '#/components/schemas/RecordKindLifecycle' }
+    RecordKindLifecycle:
+      type: object
+      description: One record type's lifecycle (AF52)
+      required: [type, initialStatus, statuses, transitions]
+      properties:
+        type: { type: string, description: The record `type` on the wire, example: invoice }
+        initialStatus: { type: string, example: draft }
+        statuses:
+          type: array
+          description: The initial status first, then the others in the machine's order
+          items: { $ref: '#/components/schemas/LifecycleStatus' }
+        transitions:
+          type: array
+          items: { $ref: '#/components/schemas/LifecycleTransition' }
+    LifecycleStatus:
+      type: object
+      required: [key, tone, terminal]
+      properties:
+        key: { type: string }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+        terminal: { type: boolean, description: No move leaves this status }
+    LifecycleTransition:
+      type: object
+      required: [key, from, to, permission, input]
+      properties:
+        key: { type: string, example: credit }
+        from: { type: array, items: { type: string } }
+        to: { type: string }
+        permission: { type: string, description: The catalogue key the move needs, example: invoice.credit }
+        input: { type: array, description: The input fields the move asks for, items: { type: string } }
+        automatic:
+          type: string
+          description: Set when only the service makes the move, naming what makes it (an event key, a sweep, a payment); a member is never offered it
+          example: overdue_sweep
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]
