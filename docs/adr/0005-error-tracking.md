@@ -86,11 +86,17 @@ Error reports from a browser or phone are a different case; the list below was t
 
 - **OP01b, app: built** (own sender, see "Decision update (OP01b)"). What remains is in "Owner steps" below (public ingest Ingress, source maps, consent purpose and texts, DSN in the build).
 - **OP01c, Kotlin services: done** (see "Decision update (OP01c)" below). What remains of it:
-  - the deployment side is written: with `errorTracking: true` for an environment the generator gives audit-service and
-    submission-service `ERROR_TRACKING_DSN` (optional Secret key `KOTLIN_ERROR_TRACKING_DSN`, the one project for the
-    Kotlin services), `ERROR_TRACKING_ENVIRONMENT`, `TAXFILLER_ENVIRONMENT` and their flag variable
-    (`AUDIT_FLAGS_ENABLED`, `SUBMISSION_FLAGS_ENABLED`, value `ops.error_reporting`). The other Kotlin services get nothing
-    yet: they declare the variables (billing-service, tax-engine) or still need them (see "Owner steps");
+  - the deployment side is written for every Kotlin service that is deployed: the generator derives them (every
+    service in its deployment list whose build depends on libs/web, through `scripts/ci-affected.mjs`; no hand list). With
+    `errorTracking: true` for an environment each gets `ERROR_TRACKING_DSN` (optional Secret key
+    `KOTLIN_ERROR_TRACKING_DSN`, the one project for the Kotlin services), `ERROR_TRACKING_ENVIRONMENT`, the pod label
+    `taxfiller.io/error-reports` (what GlitchTip's NetworkPolicy admits) and, where its flag client is switched by a
+    variable (the `*_FLAGS_ENABLED` key of its `config.schema.yaml`), that variable set to `ops.error_reporting` plus
+    `TAXFILLER_ENVIRONMENT`. That variable is **replaced**, not extended: an environment that turns other flags on through
+    it must add them in the generator first. audit-service and admin-service are not in the apps kustomization yet; they get
+    the wiring when they are added to the generator's deployment list. The `config.schema.yaml` of all services declare
+    `ERROR_TRACKING_DSN` and `ERROR_TRACKING_ENVIRONMENT` except identity-service's (see "Owner steps"). notification-service's
+    egress policy allows GlitchTip; the other Kotlin pods have open egress;
   - NATS consumers: **done.** libs/messaging has no dependency on libs/web, so it defines the port
     `DeliveryFailureReporter` (`DeliveryFailures.kt`) and libs/web's `DeliveryFailureAutoConfiguration` wires the
     reporter to it when a DSN is set. `DurableConsumer` (so `ConsumerRunner`) reports once per delivery whose handler
@@ -102,7 +108,7 @@ Error reports from a browser or phone are a different case; the list below was t
   - audit-service and submission-service had no flag client (libs/flags), so they never reported: **done**, both now
     have `config/FlagConfig.kt` (the configured snapshot as in filing-service, variables `AUDIT_FLAGS_ENABLED` and
     `SUBMISSION_FLAGS_ENABLED`, `TAXFILLER_ENVIRONMENT`) and the generator sets them (above). admin-service has its own
-    flag client (HelpSupportConfig) and api-gateway is Kong (no code);
+    flag client (HelpSupportConfig; it needs no variable) and api-gateway is Kong (no code);
   - errors outside Spring MVC's handler (a servlet filter, Spring Security's own chain in identity-service, its
     authorization-server endpoints) reach Spring Boot's `/error` page, not the shared problem handler, and are not
     reported.
@@ -125,16 +131,14 @@ Error reports from a browser or phone are a different case; the list below was t
 3. Put the DSNs into the optional keys of the Secret `app-credentials` (`BFF_ERROR_TRACKING_DSN`,
    `KOTLIN_ERROR_TRACKING_DSN`, `DOCUMENT_ERROR_TRACKING_DSN`); the app's public DSN goes into the build
    (`EXPO_PUBLIC_ERROR_TRACKING_DSN`).
-4. Admit the Kotlin service pods (and the BFF's namespace rules as they are) in `deploy/platform/glitchtip/networkpolicy.yaml`:
-   it admits only ingress-nginx, the BFF and document-service today.
-5. Set `errorTracking: true` per environment in `scripts/k8s-gen-overlays.mjs`, run `pnpm k8s:gen`, and turn
+4. Set `errorTracking: true` per environment in `scripts/k8s-gen-overlays.mjs`, run `pnpm k8s:gen`, and turn
    `ops.error_reporting` on in the admin panel (BFF, document-service; the Kotlin services read it from their
-   `*_FLAGS_ENABLED` variable, which the generator sets).
-6. For the Kotlin services other than audit- and submission-service: add `ERROR_TRACKING_DSN` and
-   `ERROR_TRACKING_ENVIRONMENT` to their `config.schema.yaml`, their flag variable to the generator's
-   `KOTLIN_ERROR_SERVICES`. audit- and submission-service's schemas also lack `ERROR_TRACKING_DSN` and
-   `ERROR_TRACKING_ENVIRONMENT` (`config:check` does not read Deployment env patches, so it does not notice).
-7. The app: a public ingest path (own Ingress for `/api/<project>/store/` and `/envelope/` only, with CORS and a rate
+   `*_FLAGS_ENABLED` variable, which the generator sets). GlitchTip's NetworkPolicy and notification-service's egress
+   policy already admit the pods (label `taxfiller.io/error-reports`).
+5. Declare `ERROR_TRACKING_DSN` and `ERROR_TRACKING_ENVIRONMENT` in `services/identity-service/config.schema.yaml` (copy
+   the keys of billing-service; left out because another change was editing that file), and when audit-service or
+   admin-service is deployed, add it to the generator's deployment list (the rest is derived).
+6. The app: a public ingest path (own Ingress for `/api/<project>/store/` and `/envelope/` only, with CORS and a rate
    limit; the admin host is behind the allow list), source maps uploaded at build time and never served publicly, a
    diagnostics consent purpose (today the `analytics` cookie consent is assumed; phones send nothing without a native
    purpose), and the notice texts (cookie notice and privacy text) that mention error reports.

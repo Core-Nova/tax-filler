@@ -92,3 +92,9 @@ spec:
         - podSelector: { matchLabels: { app: identity-service } }
       ports:
         - { protocol: TCP, port: 8081 }
+    # OP01c: error reports to GlitchTip (only used once an environment has errorTracking: true)
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: glitchtip } }
+          podSelector: { matchLabels: { app: glitchtip } }
+      ports:
+        - { protocol: TCP, port: 8000 }

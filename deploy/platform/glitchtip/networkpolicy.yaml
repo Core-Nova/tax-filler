@@ -1,8 +1,9 @@
 # Ingress of the glitchtip namespace: nothing by default; the database only from GlitchTip; GlitchTip only from
-# ingress-nginx (the UI at errors.taxfiller.localhost) and from the BFF, document-service API and document scan worker
-# pods (document-worker-<cc>, label taxfiller.io/scan-country) of the app namespaces (error reports to the Service).
+# ingress-nginx (the UI at errors.taxfiller.localhost) and from the BFF, document-service API, document scan worker
+# pods (document-worker-<cc>, label taxfiller.io/scan-country) and Kotlin service pods (label taxfiller.io/error-reports)
+# of the app namespaces (error reports to the Service).
 # Egress stays open (GlitchTip sends no mail yet; DNS and PostgreSQL are all it needs). The BFF's and the API's own egress
-# is not restricted by any policy today; the scan workers' is, and document-worker-egress there allows this port
+# is not restricted by any policy today; the scan workers' and notification-service's are, and their egress policies there allow this port
 # (deploy/k8s/base/apps/policies/networkpolicy.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -57,5 +58,12 @@ spec:
           podSelector:
             matchExpressions:
               - { key: taxfiller.io/scan-country, operator: Exists }
+        # the Kotlin services: the generator labels their pods with this when the environment has errorTracking: true
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+          podSelector: { matchLabels: { taxfiller.io/error-reports: 'true' } }
       ports:
         - { protocol: TCP, port: 8000 }

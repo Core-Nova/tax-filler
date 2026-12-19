@@ -188,16 +188,32 @@ test('OP01: the BFF gets the GlitchTip DSN only from an optional Secret key, and
   }
   assert.match(patch, new RegExp(`"key": "${DOCUMENT_ERROR_TRACKING_KEY}"`));
   assert.match(patch, /"name": "ERROR_TRACKING_ENVIRONMENT",\s+"value": "prod"/);
-  // Kotlin services without another source: the flag client switched on, the environment's name and the shared key
+  // every deployed Kotlin service that depends on libs/web: derived, not listed by hand
   const { KOTLIN_ERROR_TRACKING_KEY, KOTLIN_ERROR_SERVICES } =
     await import('./k8s-gen-overlays.mjs');
+  const kotlin = Object.keys(KOTLIN_ERROR_SERVICES);
+  for (const n of [
+    'identity-service',
+    'tax-engine',
+    'filing-service',
+    'submission-service',
+    'billing-service',
+  ]) {
+    assert.ok(kotlin.includes(n), `${n} reports errors`);
+  }
+  for (const n of ['bff', 'document-service', 'kong', 'client', 'admin-web']) {
+    assert.ok(!kotlin.includes(n), `${n} is not a Kotlin reporter`);
+  }
   for (const [n, flagsVar] of Object.entries(KOTLIN_ERROR_SERVICES)) {
     assert.match(patch, new RegExp(`target: \\{ kind: Deployment, name: ${n} \\}`));
-    assert.match(patch, new RegExp(`target: \\{ kind: ConfigMap, name: ${n}-config \\}`));
-    assert.match(
-      patch,
-      new RegExp(`"path": "/data/${flagsVar}",\\s+"value": "ops.error_reporting"`),
-    );
+    assert.match(patch, /taxfiller\.io~1error-reports/);
+    if (flagsVar) {
+      assert.match(patch, new RegExp(`target: \\{ kind: ConfigMap, name: ${n}-config \\}`));
+      assert.match(
+        patch,
+        new RegExp(`"path": "/data/${flagsVar}",\\s+"value": "ops.error_reporting"`),
+      );
+    }
   }
   assert.match(patch, new RegExp(`"key": "${KOTLIN_ERROR_TRACKING_KEY}"`));
   assert.match(patch, /"path": "\/data\/TAXFILLER_ENVIRONMENT",\s+"value": "prod"/);

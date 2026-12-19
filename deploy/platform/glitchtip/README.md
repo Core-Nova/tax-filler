@@ -5,16 +5,16 @@ collects reports of unexpected errors. **Written and validated offline; not inst
 Why GlitchTip, what is sent and how it is scrubbed: [ADR 0005](../../../docs/adr/0005-error-tracking.md). Operation:
 [runbook 6.7](../../../docs/operations/runbook.md#67-error-tracking-glitchtip-op01).
 
-| File                                                           | What                                                                                                                        |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `namespace.yaml`, `pvc.yaml`                                   | namespace `glitchtip` (Pod Security `restricted`), volumes `glitchtip-postgres` (2 Gi) and `glitchtip-uploads` (1 Gi)       |
-| `postgres.yaml`                                                | PostgreSQL 17, one pod (Recreate), role and database `glitchtip`, password from the Secret                                  |
-| `glitchtip.yaml`                                               | GlitchTip all-in-one (web and task worker in one pod, `GLITCHTIP_EMBED_WORKER`), Service `glitchtip` port 80                |
-| `certificate.yaml`                                             | certificate for `errors.taxfiller.localhost` (issuer `taxfiller-ca`)                                                        |
-| `networkpolicy.yaml`                                           | ingress denied by default; PostgreSQL only from GlitchTip; GlitchTip only from ingress-nginx, BFF and document-service pods |
-| `ingress/`                                                     | applied **last** by the installer: `errors.taxfiller.localhost` with the admin allow list                                   |
-| `glitchtip.env.example`                                        | template of the git-ignored `glitchtip.env` (made by the installer, mode 600): Django secret, database and admin password   |
-| `scripts/vm-k8s-glitchtip.sh`, `scripts/vm-glitchtip-check.sh` | install (owner) and offline checks                                                                                          |
+| File                                                           | What                                                                                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `namespace.yaml`, `pvc.yaml`                                   | namespace `glitchtip` (Pod Security `restricted`), volumes `glitchtip-postgres` (2 Gi) and `glitchtip-uploads` (1 Gi)                       |
+| `postgres.yaml`                                                | PostgreSQL 17, one pod (Recreate), role and database `glitchtip`, password from the Secret                                                  |
+| `glitchtip.yaml`                                               | GlitchTip all-in-one (web and task worker in one pod, `GLITCHTIP_EMBED_WORKER`), Service `glitchtip` port 80                                |
+| `certificate.yaml`                                             | certificate for `errors.taxfiller.localhost` (issuer `taxfiller-ca`)                                                                        |
+| `networkpolicy.yaml`                                           | ingress denied by default; PostgreSQL only from GlitchTip; GlitchTip only from ingress-nginx, BFF, document-service and Kotlin service pods |
+| `ingress/`                                                     | applied **last** by the installer: `errors.taxfiller.localhost` with the admin allow list                                                   |
+| `glitchtip.env.example`                                        | template of the git-ignored `glitchtip.env` (made by the installer, mode 600): Django secret, database and admin password                   |
+| `scripts/vm-k8s-glitchtip.sh`, `scripts/vm-glitchtip-check.sh` | install (owner) and offline checks                                                                                                          |
 
 ## Choices
 
@@ -50,10 +50,11 @@ overlay generator to hand to every service, instead of a dozen projects, keys an
 an install with one operator; flooding is held at the source (30 events a minute per process). Split a service into its
 own project only if it needs its own alert rule or retention. The BFF keeps its own project (another platform and sender).
 The DSN goes into the optional key `KOTLIN_ERROR_TRACKING_DSN` of the Secret `app-credentials`. With `errorTracking: true` the generator
-hands it to audit-service and submission-service as `ERROR_TRACKING_DSN` (with `ERROR_TRACKING_ENVIRONMENT`, `TAXFILLER_ENVIRONMENT` and
-their flag variable set to `ops.error_reporting`). Not done yet (owner step, ADR 0005 "Owner steps"): the other Kotlin services in the
-generator, and their pods in `networkpolicy.yaml`, which today admits only ingress-nginx, the BFF and document-service (audit- and
-submission-service included).
+hands it to every deployed Kotlin service (derived from the build graph: those that depend on libs/web) as `ERROR_TRACKING_DSN`, with
+`ERROR_TRACKING_ENVIRONMENT`, the pod label `taxfiller.io/error-reports` (which `networkpolicy.yaml` here admits) and, for services whose
+flag client is switched by a `*_FLAGS_ENABLED` variable, that variable set to `ops.error_reporting`. notification-service's egress policy
+allows this namespace; the others have open egress. audit-service and admin-service are not deployed yet, identity-service's
+`config.schema.yaml` still lacks the two keys (ADR 0005 "Owner steps").
 
 **The app (OP01b)**: a project of platform JavaScript; its public DSN (no password) goes into the build as `EXPO_PUBLIC_ERROR_TRACKING_DSN`,
 not into a Secret. It needs a public ingest Ingress (CORS, rate limit; not written), source maps and a consent purpose with notice

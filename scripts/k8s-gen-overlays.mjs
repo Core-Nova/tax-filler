@@ -21,6 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseAllDocuments } from 'yaml';
+import { kotlinProjects, withDependents } from './ci-affected.mjs';
 import { canaryServices, canaryYaml, hpaTarget } from './lib/k8s-canary.mjs';
 import { CALL_MAP, POLICY_FILE, loadCallMap, networkPolicies } from './lib/service-calls.mjs';
 import {
@@ -628,14 +629,28 @@ spec:
 // through the egress rule of document-worker-egress (base/apps/policies/networkpolicy.yaml).
 export const ERROR_TRACKING_KEY = 'BFF_ERROR_TRACKING_DSN';
 export const DOCUMENT_ERROR_TRACKING_KEY = 'DOCUMENT_ERROR_TRACKING_DSN';
-// Kotlin services (OP01c): one GlitchTip project and one key for all of them. A service is listed here once its
-// config.schema.yaml declares ERROR_TRACKING_DSN or its flag client needs switching on: `flags` is the variable of its
-// flag client (turned on with ops.error_reporting). audit-service and submission-service have no other source of either.
+// Kotlin services (OP01c): one GlitchTip project and one key for all of them. The list is derived: every deployed
+// service whose build depends on libs/web (directly or through a lib or convention plugin, scripts/ci-affected.mjs).
+// `flags` is the variable of its configured flag client (the `*_FLAGS_ENABLED` key of its config.schema.yaml), turned on
+// with ops.error_reporting; null where the service has no such variable (it reads its own snapshot) and needs nothing.
 export const KOTLIN_ERROR_TRACKING_KEY = 'KOTLIN_ERROR_TRACKING_DSN';
-export const KOTLIN_ERROR_SERVICES = {
-  'audit-service': 'AUDIT_FLAGS_ENABLED',
-  'submission-service': 'SUBMISSION_FLAGS_ENABLED',
-};
+export function kotlinErrorServices(rootDir = root) {
+  const projects = kotlinProjects(rootDir);
+  const reporting = withDependents([':libs:web'], projects);
+  return Object.fromEntries(
+    projects
+      .filter(
+        (p) =>
+          reporting.has(p.key) && p.dir.startsWith('services/') && p.dir.slice(9) in DEPLOYMENTS,
+      )
+      .map((p) => {
+        const schemaFile = path.join(rootDir, p.dir, 'config.schema.yaml');
+        const schema = existsSync(schemaFile) ? readFileSync(schemaFile, 'utf8') : '';
+        return [p.dir.slice(9), /^ {2}(\w+_FLAGS_ENABLED):/m.exec(schema)?.[1] ?? null];
+      }),
+  );
+}
+export const KOTLIN_ERROR_SERVICES = kotlinErrorServices();
 function dsnVar(key) {
   return {
     name: 'ERROR_TRACKING_DSN',
@@ -650,9 +665,21 @@ function appendEnv(deployment, vars) {
 }
 function kotlinErrorPatches(env) {
   return Object.entries(KOTLIN_ERROR_SERVICES).flatMap(([service, flagsVar]) => [
-    jsonPatch({ kind: 'ConfigMap', name: `${service}-config` }, [
-      { op: 'add', path: `/data/${flagsVar}`, value: 'ops.error_reporting' },
-      { op: 'add', path: '/data/TAXFILLER_ENVIRONMENT', value: env.name },
+    ...(flagsVar
+      ? [
+          jsonPatch({ kind: 'ConfigMap', name: `${service}-config` }, [
+            { op: 'add', path: `/data/${flagsVar}`, value: 'ops.error_reporting' },
+            { op: 'add', path: '/data/TAXFILLER_ENVIRONMENT', value: env.name },
+          ]),
+        ]
+      : []),
+    // the label glitchtip/networkpolicy.yaml admits (the pods have no label of their own that all Kotlin services share)
+    jsonPatch({ kind: 'Deployment', name: service }, [
+      {
+        op: 'add',
+        path: '/spec/template/metadata/labels/taxfiller.io~1error-reports',
+        value: 'true',
+      },
     ]),
     appendEnv(service, [
       dsnVar(KOTLIN_ERROR_TRACKING_KEY),

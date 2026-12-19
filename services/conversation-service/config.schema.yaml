@@ -148,5 +148,18 @@ keys:
     }
   CONVERSATION_FLAGS_ENABLED:
     { property: taxfiller.conversation.flags.enabled, type: list, default: '' }
+  # OP01c: error reports to GlitchTip (libs/web, bg.taxfiller.web.errors; ADR 0005). Empty DSN: no reporter at all; the
+  # flag ops.error_reporting must also be on. Read through Spring's environment by name; set by the overlay generator
+  # (scripts/k8s-gen-overlays.mjs) only for an environment with errorTracking: true.
+  ERROR_TRACKING_DSN:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/web ErrorReportingAutoConfiguration,
+      secret: true,
+    }
+  ERROR_TRACKING_ENVIRONMENT:
+    { type: string, default: '', binding: env, reader: libs/web ErrorReportingAutoConfiguration }
   TAXFILLER_ENVIRONMENT:
     { property: taxfiller.conversation.flags.environment, type: string, default: 'local' }
