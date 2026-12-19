@@ -465,7 +465,7 @@ bearer token except the health probes and `/dev/**` (which exists only in the `d
 Owner in person only (403 `owner_in_person_required` for a delegate; `@Requires("account.export", resource = "self")`,
 PV06). The dev template preview declares `@NoPermission` (dev and local profiles only); `EndpointAccessTest` checks every
 endpoint declares one or the other. Service `MessageLogExportService`,
-read-only `MessageLogExportRepository`, mapper `MessageExportMapper`; test `AccountExportTest`. The k3s
+read-only `MessageLogExportRepository`, mapper `MessageExportMapper`; test `AccountExportTest`. The same response has `preferences` (AX11): language, quiet hours, own channel choices, e-mail categories, Viber opt-in, digest, "urgent only" and mutes per firm (ids only; firm defaults, device tokens and numbers are never in it); `PreferenceExportService`, `PreferenceExportRepository`, test `AccountPreferenceExportTest`. The k3s
 deployment needs `IDENTITY_JWKS_URI` in its config like the other services (`deploy/k8s/base`). Flow and file:
 [contracts/events/export.md](../../contracts/events/export.md).
 

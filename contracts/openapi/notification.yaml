@@ -453,7 +453,9 @@ paths:
       operationId: exportMyMessages
       summary: The caller's e-mail log for "download my data" (M14)
       description: |
-        Template, language, status, reason and times of every e-mail sent to the caller; never an address, a body, a
+        Template, language, status, reason and times of every e-mail sent to the caller (`messages`), and the caller's
+        preference records (`preferences`: language, quiet hours, own channel choices, e-mail categories, Viber opt-in,
+        digest, "urgent only" and mutes per firm); never an address, a phone number, a device token, a body, a
         provider id or failure text. Owner in person only. `Cache-Control: no-store`. Flow: events/export.md.
       x-permission: account.export
       responses:
@@ -1009,6 +1011,70 @@ components:
               reason: { type: [string, 'null'] }
               requestedAt: { type: string, format: date-time }
               updatedAt: { type: string, format: date-time }
+        preferences: { $ref: '#/components/schemas/PreferenceExport' }
+    PreferenceExport:
+      type: object
+      description: |
+        Every preference record of the caller (AX11). The firm's own defaults are not listed (they belong to the firm).
+        No device token, number or address; a mute names a client or thread by id only.
+      required: [locale, quietHours, channels, email, texts, digest, urgentOnly, mutes]
+      properties:
+        locale: { type: [string, 'null'], description: The chosen language; null when none was chosen }
+        quietHours:
+          type: [object, 'null']
+          description: Start and end as HH:mm (Europe/Sofia); null when there are none
+          required: [start, end]
+          properties:
+            start: { type: string, example: '22:00' }
+            end: { type: string, example: '07:00' }
+        channels:
+          type: array
+          description: The caller's own choices per key and channel (defaults are not listed)
+          items:
+            type: object
+            required: [eventKey, channel, enabled]
+            properties:
+              eventKey: { type: string }
+              channel: { type: string, enum: [email, push, sms, viber, in_app] }
+              enabled: { type: boolean }
+        email:
+          type: array
+          description: Every e-mail category; a category never changed is on
+          items:
+            type: object
+            required: [category, enabled]
+            properties:
+              category: { type: string, enum: [security, transactional, reminders, digest] }
+              enabled: { type: boolean }
+        texts:
+          type: object
+          required: [viberOptIn]
+          properties:
+            viberOptIn: { type: boolean }
+        digest:
+          type: [object, 'null']
+          description: The daily digest; null when it is off
+          required: [hour]
+          properties:
+            hour: { type: integer, minimum: 0, maximum: 23 }
+        urgentOnly:
+          type: array
+          items:
+            type: object
+            required: [firmId, urgentOnly]
+            properties:
+              firmId: { type: string, format: uuid }
+              urgentOnly: { type: boolean }
+        mutes:
+          type: array
+          items:
+            type: object
+            required: [firmId, kind, id, until]
+            properties:
+              firmId: { type: string, format: uuid }
+              kind: { type: string, enum: [client, thread] }
+              id: { type: string, format: uuid, description: The client or thread id; nothing else about it }
+              until: { type: [string, 'null'], format: date-time }
     AdminTemplateList:
       type: object
       required: [items]

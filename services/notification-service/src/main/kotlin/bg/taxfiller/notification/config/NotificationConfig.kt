@@ -19,10 +19,16 @@ import bg.taxfiller.notification.mapper.MessageExportMapper
 import bg.taxfiller.notification.mapper.TemplateSummaryMapper
 import bg.taxfiller.notification.mapper.TemplateYamlMapper
 import bg.taxfiller.notification.repository.ClasspathTemplateRepository
+import bg.taxfiller.notification.repository.DigestRepository
+import bg.taxfiller.notification.repository.EmailPreferenceRepository
 import bg.taxfiller.notification.repository.JdbcMessageLogRepository
+import bg.taxfiller.notification.repository.JdbcPreferenceExportRepository
 import bg.taxfiller.notification.repository.MessageLogExportRepository
 import bg.taxfiller.notification.repository.MessageLogRepository
+import bg.taxfiller.notification.repository.PreferenceExportRepository
+import bg.taxfiller.notification.repository.PreferenceRepository
 import bg.taxfiller.notification.repository.TemplateRepository
+import bg.taxfiller.notification.repository.TextPreferenceRepository
 import bg.taxfiller.notification.service.AdminTemplateService
 import bg.taxfiller.notification.service.DispatchEffects
 import bg.taxfiller.notification.service.EmailComposer
@@ -30,6 +36,7 @@ import bg.taxfiller.notification.service.EmailDispatchService
 import bg.taxfiller.notification.service.EmailSendPolicy
 import bg.taxfiller.notification.service.MessageLogExportService
 import bg.taxfiller.notification.service.ParamValidator
+import bg.taxfiller.notification.service.PreferenceExportService
 import bg.taxfiller.notification.service.TemplatePreviewService
 import bg.taxfiller.notification.service.TemplateRenderer
 import bg.taxfiller.notification.service.TestSendEffects
@@ -93,6 +100,18 @@ class NotificationConfig {
 
     @Bean
     fun messageLogExportService(repository: MessageLogExportRepository): MessageLogExportService = MessageLogExportService(repository)
+
+    @Bean
+    fun preferenceExportRepository(jdbc: JdbcClient): PreferenceExportRepository = JdbcPreferenceExportRepository(jdbc)
+
+    @Bean
+    fun preferenceExportService(
+        preferences: PreferenceRepository,
+        emailPreferences: EmailPreferenceRepository,
+        textPreferences: TextPreferenceRepository,
+        digests: DigestRepository,
+        perFirm: PreferenceExportRepository,
+    ): PreferenceExportService = PreferenceExportService(preferences, emailPreferences, textPreferences, digests, perFirm)
 
     @Bean
     fun messageExportMapper(): MessageExportMapper = MessageExportMapper()

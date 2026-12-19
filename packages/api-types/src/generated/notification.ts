@@ -302,7 +302,9 @@ export interface paths {
         };
         /**
          * The caller's e-mail log for "download my data" (M14)
-         * @description Template, language, status, reason and times of every e-mail sent to the caller; never an address, a body, a
+         * @description Template, language, status, reason and times of every e-mail sent to the caller (`messages`), and the caller's
+         *     preference records (`preferences`: language, quiet hours, own channel choices, e-mail categories, Viber opt-in,
+         *     digest, "urgent only" and mutes per firm); never an address, a phone number, a device token, a body, a
          *     provider id or failure text. Owner in person only. `Cache-Control: no-store`. Flow: events/export.md.
          */
         get: operations["exportMyMessages"];
@@ -764,6 +766,60 @@ export interface components {
                 requestedAt: string;
                 /** Format: date-time */
                 updatedAt: string;
+            }[];
+            preferences?: components["schemas"]["PreferenceExport"];
+        };
+        /**
+         * @description Every preference record of the caller (AX11). The firm's own defaults are not listed (they belong to the firm).
+         *     No device token, number or address; a mute names a client or thread by id only.
+         */
+        PreferenceExport: {
+            /** @description The chosen language; null when none was chosen */
+            locale: string | null;
+            /** @description Start and end as HH:mm (Europe/Sofia); null when there are none */
+            quietHours: {
+                /** @example 22:00 */
+                start: string;
+                /** @example 07:00 */
+                end: string;
+            } | null;
+            /** @description The caller's own choices per key and channel (defaults are not listed) */
+            channels: {
+                eventKey: string;
+                /** @enum {string} */
+                channel: "email" | "push" | "sms" | "viber" | "in_app";
+                enabled: boolean;
+            }[];
+            /** @description Every e-mail category; a category never changed is on */
+            email: {
+                /** @enum {string} */
+                category: "security" | "transactional" | "reminders" | "digest";
+                enabled: boolean;
+            }[];
+            texts: {
+                viberOptIn: boolean;
+            };
+            /** @description The daily digest; null when it is off */
+            digest: {
+                hour: number;
+            } | null;
+            urgentOnly: {
+                /** Format: uuid */
+                firmId: string;
+                urgentOnly: boolean;
+            }[];
+            mutes: {
+                /** Format: uuid */
+                firmId: string;
+                /** @enum {string} */
+                kind: "client" | "thread";
+                /**
+                 * Format: uuid
+                 * @description The client or thread id; nothing else about it
+                 */
+                id: string;
+                /** Format: date-time */
+                until: string | null;
             }[];
         };
         AdminTemplateList: {
