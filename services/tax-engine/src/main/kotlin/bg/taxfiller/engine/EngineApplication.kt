@@ -1,7 +1,7 @@
 package bg.taxfiller.engine
 
+import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
-import org.springframework.boot.runApplication
 
 /**
  * The tax-engine service. Only the application class lives in this package (W10): HTTP in `controller/`, use cases in
@@ -12,5 +12,6 @@ import org.springframework.boot.runApplication
 class EngineApplication
 
 fun main(args: Array<String>) {
-    runApplication<EngineApplication>(*args)
+    // The overload with an array of sources takes the arguments as one array, so no spread copy is made.
+    SpringApplication.run(arrayOf<Class<*>>(EngineApplication::class.java), args)
 }

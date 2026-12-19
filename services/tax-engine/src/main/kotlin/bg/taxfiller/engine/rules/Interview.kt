@@ -76,13 +76,7 @@ class Interview(
         view: String? = null,
     ): InterviewStep {
         val (effective, applicable) = walk(answers)
-        val obsolete =
-            answers.keys.filter {
-                it !in effective &&
-                    answers[it] != null &&
-                    // a key the pack no longer declares (removed question) is ignored, never reported: its answer stays in storage
-                    pack.question(it)?.let { q -> q !in applicable } ?: false
-            }
+        val obsolete = obsoleteKeys(answers, effective, applicable)
         val firstUnanswered = applicable.firstOrNull { it.key !in effective }
         // `at` revisits an answered question or names the current one; an unknown, non-applicable
         // or not yet reachable key (after the first unanswered question) is ignored
@@ -90,19 +84,7 @@ class Interview(
         val before = if (next == null) applicable else applicable.takeWhile { it.key != next.key }
         val previous = before.lastOrNull { it.key in effective }?.key
 
-        val blocks =
-            pack.blocks
-                .filter { b -> applicable.any { it.block == b.key } }
-                .map { b ->
-                    val inBlock = applicable.filter { it.block == b.key }
-                    val state =
-                        when {
-                            inBlock.all { it.key in effective } -> "done"
-                            firstUnanswered?.block == b.key -> "current"
-                            else -> "todo"
-                        }
-                    BlockState(b.key, b.title, state, b.guide)
-                }
+        val blocks = blockStates(applicable, effective, firstUnanswered)
 
         val outcome = if (next == null) outcomeFor(effective) else null
         return InterviewStep(
@@ -120,6 +102,36 @@ class Interview(
             blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
     }
+
+    private fun obsoleteKeys(
+        answers: Map<String, Any?>,
+        effective: Map<String, Any?>,
+        applicable: List<Question>,
+    ): List<String> =
+        answers.keys.filter {
+            it !in effective &&
+                answers[it] != null &&
+                // a key the pack no longer declares (removed question) is ignored, never reported: its answer stays in storage
+                pack.question(it)?.let { q -> q !in applicable } ?: false
+        }
+
+    private fun blockStates(
+        applicable: List<Question>,
+        effective: Map<String, Any?>,
+        firstUnanswered: Question?,
+    ): List<BlockState> =
+        pack.blocks
+            .filter { b -> applicable.any { it.block == b.key } }
+            .map { b ->
+                val inBlock = applicable.filter { it.block == b.key }
+                val state =
+                    when {
+                        inBlock.all { it.key in effective } -> "done"
+                        firstUnanswered?.block == b.key -> "current"
+                        else -> "todo"
+                    }
+                BlockState(b.key, b.title, state, b.guide)
+            }
 
     /**
      * Walk in order, treating an answer as present only if its question still applies given the
@@ -194,55 +206,72 @@ class Interview(
             QuestionType.SINGLE ->
                 if (value is String && q.options.any { it.value == value }) Validation.Ok else Validation.Invalid("not_an_option")
 
-            QuestionType.MULTI -> {
-                val list = (value as? Collection<*>)?.map { it?.toString() } ?: return Validation.Invalid("not_a_list")
-                val allowed = q.options.associateBy { it.value }
-                when {
-                    list.isEmpty() -> Validation.Invalid("required")
-                    list.toSet().size != list.size -> Validation.Invalid("duplicate_option")
-                    list.any { it !in allowed } -> Validation.Invalid("not_an_option")
-                    list.size > 1 && list.any { allowed[it]!!.exclusive } -> Validation.Invalid("exclusive_option")
-                    else -> Validation.Ok
-                }
-            }
+            QuestionType.MULTI -> validateMulti(q, value)
 
-            QuestionType.MONEY, QuestionType.NUMBER, QuestionType.PERCENT -> {
-                val n = toDecimal(value) ?: return Validation.Invalid("not_a_number")
-                val min = q.min ?: BigDecimal.ZERO
-                val max = q.max ?: if (q.type == QuestionType.PERCENT) BigDecimal(100) else BigDecimal("1000000000")
-                when {
-                    n < min -> Validation.Invalid("too_small")
-                    n > max -> Validation.Invalid("too_large")
-                    q.type == QuestionType.MONEY && n.scale() > 2 -> Validation.Invalid("too_many_decimals")
-                    q.type == QuestionType.NUMBER && n.stripTrailingZeros().scale() > 0 -> Validation.Invalid("not_a_whole_number")
-                    else -> Validation.Ok
-                }
-            }
+            QuestionType.MONEY, QuestionType.NUMBER, QuestionType.PERCENT -> validateNumber(q, value)
 
             QuestionType.COUNTRY ->
                 if (value is String && COUNTRY.matches(value)) Validation.Ok else Validation.Invalid("not_a_country")
 
-            QuestionType.TEXT -> {
-                val s = (value as? String)?.trim() ?: return Validation.Invalid("not_text")
-                when {
-                    s.isEmpty() -> Validation.Invalid("required")
-                    s.length > (q.maxLength ?: 500) -> Validation.Invalid("too_long")
-                    // control characters have no place in an answer and can break logs and PDFs
-                    s.any { it.isISOControl() && it != '\n' } -> Validation.Invalid("invalid_characters")
-                    else -> Validation.Ok
-                }
-            }
+            QuestionType.TEXT -> validateText(q, value)
 
-            QuestionType.DATE -> {
-                val s = value as? String ?: return Validation.Invalid("not_a_date")
-                val d =
-                    if (DATE.matches(s)) runCatching { java.time.LocalDate.parse(s) }.getOrNull() else null
-                when {
-                    d == null -> Validation.Invalid("not_a_date")
-                    d.year < 1900 || d.year > 2100 -> Validation.Invalid("out_of_range")
-                    else -> Validation.Ok
-                }
-            }
+            QuestionType.DATE -> validateDate(value)
+        }
+    }
+
+    private fun validateMulti(
+        q: Question,
+        value: Any,
+    ): Validation {
+        val list = (value as? Collection<*>)?.map { it?.toString() } ?: return Validation.Invalid("not_a_list")
+        val allowed = q.options.associateBy { it.value }
+        return when {
+            list.isEmpty() -> Validation.Invalid("required")
+            list.toSet().size != list.size -> Validation.Invalid("duplicate_option")
+            list.any { it !in allowed } -> Validation.Invalid("not_an_option")
+            list.size > 1 && list.any { allowed[it]!!.exclusive } -> Validation.Invalid("exclusive_option")
+            else -> Validation.Ok
+        }
+    }
+
+    private fun validateNumber(
+        q: Question,
+        value: Any,
+    ): Validation {
+        val n = toDecimal(value) ?: return Validation.Invalid("not_a_number")
+        val min = q.min ?: BigDecimal.ZERO
+        val max = q.max ?: if (q.type == QuestionType.PERCENT) BigDecimal(100) else BigDecimal("1000000000")
+        return when {
+            n < min -> Validation.Invalid("too_small")
+            n > max -> Validation.Invalid("too_large")
+            q.type == QuestionType.MONEY && n.scale() > 2 -> Validation.Invalid("too_many_decimals")
+            q.type == QuestionType.NUMBER && n.stripTrailingZeros().scale() > 0 -> Validation.Invalid("not_a_whole_number")
+            else -> Validation.Ok
+        }
+    }
+
+    private fun validateText(
+        q: Question,
+        value: Any,
+    ): Validation {
+        val s = (value as? String)?.trim() ?: return Validation.Invalid("not_text")
+        return when {
+            s.isEmpty() -> Validation.Invalid("required")
+            s.length > (q.maxLength ?: 500) -> Validation.Invalid("too_long")
+            // control characters have no place in an answer and can break logs and PDFs
+            s.any { it.isISOControl() && it != '\n' } -> Validation.Invalid("invalid_characters")
+            else -> Validation.Ok
+        }
+    }
+
+    private fun validateDate(value: Any): Validation {
+        val s = value as? String ?: return Validation.Invalid("not_a_date")
+        val d =
+            if (DATE.matches(s)) runCatching { java.time.LocalDate.parse(s) }.getOrNull() else null
+        return when {
+            d == null -> Validation.Invalid("not_a_date")
+            d.year < 1900 || d.year > 2100 -> Validation.Invalid("out_of_range")
+            else -> Validation.Ok
         }
     }
 

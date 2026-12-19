@@ -240,43 +240,44 @@ class FakeEngine : EngineClient {
         return json.valueToTree(mapOf("currency" to "EUR", "missing" to missingFromEngine))
     }
 
+    private fun field(
+        key: String,
+        type: String,
+        required: Boolean = false,
+    ) = mapOf("key" to key, "type" to type, "required" to required, "label" to mapOf("bg" to "bg $key", "en" to "en $key"))
+
     override fun documentFields(
         jurisdiction: EngineJurisdiction,
         docType: String,
         bearerToken: String,
     ): JsonNode? {
-        fun f(
-            key: String,
-            type: String,
-            required: Boolean = false,
-        ) = mapOf("key" to key, "type" to type, "required" to required, "label" to mapOf("bg" to "bg $key", "en" to "en $key"))
         val fields =
             when (docType) {
                 "sb_45_1" ->
                     listOf(
-                        f("employer_eik", "eik", true),
-                        f("taxable_income", "money", true),
-                        f("employee_egn", "egn"),
-                        f("tax_year", "year"),
-                        f("employer_name", "text"),
+                        field("employer_eik", "eik", true),
+                        field("taxable_income", "money", true),
+                        field("employee_egn", "egn"),
+                        field("tax_year", "year"),
+                        field("employer_name", "text"),
                     )
                 "other" ->
                     listOf(
-                        f("description", "text", true),
-                        f("amount", "money"),
-                        f("paid_on", "date"),
-                        f("iban", "iban"),
-                        f("flag", "checkbox"),
+                        field("description", "text", true),
+                        field("amount", "money"),
+                        field("paid_on", "date"),
+                        field("iban", "iban"),
+                        field("flag", "checkbox"),
                     )
                 "donation" ->
                     listOf(
-                        f("recipient_name", "text"),
-                        f("recipient_class", "choice", true) +
+                        field("recipient_name", "text"),
+                        field("recipient_class", "choice", true) +
                             (
                                 "options" to
                                     listOf("low", "mid", "high").map { mapOf("value" to it, "label" to mapOf("bg" to it, "en" to it)) }
                             ),
-                        f("amount", "money", true),
+                        field("amount", "money", true),
                     )
                 else -> return null
             }
@@ -718,19 +719,21 @@ class FilingServiceTest {
         mvc.get("/v1/cases") { header("Authorization", stranger) }.andExpect { jsonPath("$.length()") { value(0) } }
     }
 
+    private fun delegatedAuth(
+        client: String,
+        accountant: String,
+        scopes: Set<String>,
+        years: Set<Int> = setOf(2026),
+    ) = "Bearer ${tokens.delegated(client, accountant, scopes, years)}"
+
     @Test
     fun `an accountant acts only inside the granted scopes and years, and is recorded as the actor`() {
         val client = user()
         val accountant = user()
         val id = createCase(bearer(client))["id"].asText()
 
-        fun delegated(
-            scopes: Set<String>,
-            years: Set<Int> = setOf(2026),
-        ) = "Bearer ${tokens.delegated(client, accountant, scopes, years)}"
-
         // read-only grant: may read, may not write
-        val readOnly = delegated(setOf(Scopes.CASE_READ))
+        val readOnly = delegatedAuth(client, accountant, setOf(Scopes.CASE_READ))
         mvc.get("/v1/cases/$id") { header("Authorization", readOnly) }.andExpect { status { isOk() } }
         answer(readOnly, id, "Q1", "\"a\"").andExpect {
             status { isForbidden() }
@@ -738,7 +741,7 @@ class FilingServiceTest {
         }
 
         // grant for another year: nothing
-        val wrongYear = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE), setOf(2025))
+        val wrongYear = delegatedAuth(client, accountant, setOf(Scopes.CASE_READ, Scopes.CASE_WRITE), setOf(2025))
         mvc.get("/v1/cases/$id") { header("Authorization", wrongYear) }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("grant_year_mismatch") }
@@ -746,10 +749,14 @@ class FilingServiceTest {
         mvc.get("/v1/cases") { header("Authorization", wrongYear) }.andExpect { jsonPath("$.length()") { value(0) } }
 
         // no scopes at all: nothing
-        mvc.get("/v1/cases/$id") { header("Authorization", delegated(emptySet())) }.andExpect { status { isForbidden() } }
+        mvc
+            .get(
+                "/v1/cases/$id",
+            ) { header("Authorization", delegatedAuth(client, accountant, emptySet())) }
+            .andExpect { status { isForbidden() } }
 
         // read and write: works, and the answer records the accountant, not the client
-        val full = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE))
+        val full = delegatedAuth(client, accountant, setOf(Scopes.CASE_READ, Scopes.CASE_WRITE))
         answer(full, id, "Q1", "\"b\"").andExpect { status { isOk() } }
         jdbc
             .sql("select answered_by from answer where case_id = ? and question_key = 'Q1'")

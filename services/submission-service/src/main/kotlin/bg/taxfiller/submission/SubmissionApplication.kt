@@ -1,11 +1,12 @@
 package bg.taxfiller.submission
 
+import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
-import org.springframework.boot.runApplication
 
 @SpringBootApplication
 class SubmissionApplication
 
 fun main(args: Array<String>) {
-    runApplication<SubmissionApplication>(*args)
+    // The overload with an array of sources takes the arguments as one array, so no spread copy is made.
+    SpringApplication.run(arrayOf<Class<*>>(SubmissionApplication::class.java), args)
 }

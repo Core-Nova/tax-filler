@@ -2,9 +2,7 @@ package bg.taxfiller.engine
 
 import bg.taxfiller.engine.rules.Conditions
 import bg.taxfiller.engine.rules.Interview
-import bg.taxfiller.engine.rules.InterviewStep
 import bg.taxfiller.engine.rules.LocalTextJson
-import bg.taxfiller.engine.rules.OUTCOME_REASONS
 import bg.taxfiller.engine.rules.PackPaths
 import bg.taxfiller.engine.rules.QUESTION_SCHEMA_VERSION
 import bg.taxfiller.engine.rules.Question
@@ -12,7 +10,6 @@ import bg.taxfiller.engine.rules.QuestionType
 import bg.taxfiller.engine.rules.RulePack
 import bg.taxfiller.engine.rules.Validation
 import com.fasterxml.jackson.databind.ObjectMapper
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
@@ -26,35 +23,19 @@ class InterviewTest {
     private val interview = Interview(pack)
     private val json = ObjectMapper().registerModule(LocalTextJson.module)
 
-    /** Answers the interview from start to finish with the given answers; returns the keys asked, in order. */
-    private fun walk(script: Map<String, Any>): List<String> {
-        val answers = LinkedHashMap<String, Any?>()
-        val asked = mutableListOf<String>()
-        while (true) {
-            val step = interview.next(answers)
-            val q = step.question ?: break
-            asked += q.key
-            answers[q.key] = script[q.key] ?: error("the script has no answer for ${q.key}: ${q.text.byLanguage.getValue("en")}")
-            check(asked.size < 200) { "interview does not terminate" }
-        }
-        return asked
-    }
+    private fun walk(script: Map<String, Any>): List<String> = interview.walkScript(script)
 
-    private val noReliefs =
-        mapOf(
-            // employment checks (DX16): asked only of employees, ignored otherwise
-            "E4" to "yes",
-            "E5" to "no",
-            "S4" to "no",
-            "L3" to "no",
-            "L4" to "no",
-            "L5" to "no",
-            "L6" to "no",
-            "L7" to "no",
-            "L8" to "no",
-            "L9" to "no",
-            "L10" to "no",
-        )
+    private val noReliefs = INTERVIEW_NO_RELIEFS
+
+    private fun code(
+        key: String,
+        value: Any?,
+    ) = (interview.validate(key, value) as? Validation.Invalid)?.code
+
+    private fun holds(
+        cond: String,
+        answers: Map<String, Any?>,
+    ) = Conditions.holds(json.readTree(cond), answers)
 
     @Test
     fun `the rule pack loads and is internally consistent`() {
@@ -342,11 +323,6 @@ class InterviewTest {
 
     @Test
     fun `answers are validated against the question`() {
-        fun code(
-            key: String,
-            value: Any?,
-        ) = (interview.validate(key, value) as? Validation.Invalid)?.code
-
         interview.validate("S2", "yes") shouldBe Validation.Ok
         code("S2", "maybe") shouldBe "not_an_option"
         code("S2", null) shouldBe "required"
@@ -388,11 +364,6 @@ class InterviewTest {
 
     @Test
     fun `conditions evaluate as documented`() {
-        fun holds(
-            cond: String,
-            answers: Map<String, Any?>,
-        ) = Conditions.holds(json.readTree(cond), answers)
-
         holds("""{"eq":["A","x"]}""", mapOf("A" to "x")) shouldBe true
         holds("""{"eq":["A","x"]}""", emptyMap()) shouldBe false
         holds("""{"in":["A",["x","y"]]}""", mapOf("A" to "y")) shouldBe true
@@ -409,11 +380,6 @@ class InterviewTest {
 
     @Test
     fun `open text and date answers are validated`() {
-        fun code(
-            key: String,
-            value: Any?,
-        ) = (interview.validate(key, value) as? Validation.Invalid)?.code
-
         interview.validate("P7", "a painting") shouldBe Validation.Ok
         code("P7", "   ") shouldBe "required"
         code("P7", "x".repeat(301)) shouldBe "too_long"
@@ -536,250 +502,6 @@ class InterviewTest {
         }
     }
 
-    @Test
-    fun `the pack has the none-path questions S5 to S7 in the situation block`() {
-        listOf("S5", "S6", "S7").forEach { key -> pack.question(key)!!.block shouldBe "situation" }
-        pack.question("S5")!!.type shouldBe QuestionType.MULTI
-        pack.question("S6")!!.type shouldBe QuestionType.SINGLE
-        pack.question("S7")!!.type shouldBe QuestionType.MULTI
-        pack.question("S5")!!.options.map { it.value } shouldContainExactly
-            listOf("pension", "student", "parental_leave", "unemployed", "dividends_interest", "other")
-        pack.question("S5")!!.options.any { it.exclusive } shouldBe false
-        pack.question("S6")!!.options.map { it.value } shouldContainExactly listOf("yes", "no", "unsure")
-        pack.question("S7")!!.options.map { it.value } shouldContainExactly listOf("holdings_abroad", "large_loan", "none")
-        pack
-            .question("S7")!!
-            .options
-            .first { it.value == "none" }
-            .exclusive shouldBe true
-        pack.version shouldBe "2026.0.23"
-    }
-
-    @Test
-    fun `F1 is multi-choice and an answer stored as one option is read as a list of one`() {
-        val f1 = pack.question("F1")!!
-        f1.type shouldBe QuestionType.MULTI
-        // the option values of DX07 are kept, so stored answers keep their meaning
-        f1.options.map { it.value } shouldContainExactly listOf("civil", "profession", "lawyer", "royalties", "farming")
-        val stored = mapOf("S1" to listOf("freelance"), "S2" to "yes", "F1" to "farming")
-        interview.effective(stored)["F1"] shouldBe listOf("farming")
-        // F1 is not asked again, and the farming follow-up still applies to the old answer
-        interview.next(stored).question!!.key shouldBe "F1A"
-        interview.next(stored + mapOf("F1" to listOf("civil", "royalties"))).question!!.key shouldBe "F2"
-    }
-
-    @Test
-    fun `the other income path asks O1 and O2 only when S1 includes other sources`() {
-        val asked =
-            walk(
-                mapOf("S1" to listOf("other_sources"), "S2" to "yes", "S3" to "no", "O1" to listOf("interest"), "O2" to "individual") +
-                    noReliefs,
-            )
-        asked.filter { it.startsWith("O") } shouldContainExactly listOf("O1", "O2")
-        pack.question("O1")!!.block shouldBe "other"
-        walk(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs).none { it.startsWith("O") } shouldBe
-            true
-    }
-
-    @Test
-    fun `S5 is asked only after none of these at S1`() {
-        interview.next(mapOf("S1" to listOf("none"), "S2" to "yes")).question?.key shouldBe "S5"
-        val employed = walk(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs)
-        employed shouldNotContain "S5"
-        employed shouldNotContain "S7"
-        val none =
-            walk(
-                mapOf("S1" to listOf("none"), "S2" to "yes", "S3" to "no", "S5" to listOf("student"), "S7" to listOf("none")) +
-                    noReliefs,
-            )
-        // reliefs are not offered on the none path
-        none shouldContainExactly listOf("S1", "S2", "S5", "S7")
-    }
-
-    @Test
-    fun `S6 is asked only when S5 includes pension or dividends and interest`() {
-        val base =
-            mapOf("S1" to listOf("none"), "S2" to "yes", "S3" to "no", "S6" to "yes", "S7" to listOf("none")) + noReliefs
-        walk(base + mapOf("S5" to listOf("pension"))) shouldContain "S6"
-        walk(base + mapOf("S5" to listOf("dividends_interest"))) shouldContain "S6"
-        walk(base + mapOf("S5" to listOf("pension", "student"))) shouldContain "S6"
-        walk(base + mapOf("S5" to listOf("student", "unemployed", "parental_leave", "other"))) shouldNotContain "S6"
-    }
-
-    private fun nonePath(
-        s5: List<String>,
-        s6: String? = null,
-        s7: List<String> = listOf("none"),
-    ): InterviewStep {
-        val answers = mutableMapOf<String, Any?>("S1" to listOf("none"), "S2" to "yes", "S5" to s5, "S7" to s7)
-        s6?.let { answers["S6"] = it }
-        return interview.next(answers)
-    }
-
-    @Test
-    fun `no outcome while a question is left unanswered`() {
-        interview.next(mapOf("S1" to listOf("none"), "S2" to "yes", "S5" to listOf("student"))).outcome shouldBe null
-        interview.next(emptyMap()).outcome shouldBe null
-        // pension needs S6 first
-        nonePath(listOf("pension")).outcome shouldBe null
-    }
-
-    @Test
-    fun `an outcome is returned when the none path is complete`() {
-        val step = nonePath(listOf("student"))
-        step.done shouldBe true
-        step.question shouldBe null
-        step.outcome!!.key shouldBe "no_return_student"
-        step.outcome!!.needsReturn shouldBe false
-        step.outcome!!.verify shouldBe null
-        step.previous shouldBe "S7"
-    }
-
-    @Test
-    fun `the none path ends with an outcome for each situation`() {
-        nonePath(listOf("pension"), "no").outcome!!.key shouldBe "no_return_pension"
-        nonePath(listOf("pension"), "unsure").outcome!!.key shouldBe "no_return_pension"
-        nonePath(listOf("parental_leave")).outcome!!.key shouldBe "no_return_maternity"
-        nonePath(listOf("unemployed")).outcome!!.verify shouldBe true
-        nonePath(listOf("dividends_interest"), "no").outcome!!.key shouldBe "no_return_dividends"
-    }
-
-    @Test
-    fun `an outcome that needs a return wins over one that does not`() {
-        val abroad = nonePath(listOf("pension"), "yes").outcome!!
-        abroad.key shouldBe "abroad_pension"
-        abroad.needsReturn shouldBe true
-        abroad.verify shouldBe true
-        // pension from abroad and a student: the return-needed outcome wins although it comes later in file order
-        nonePath(listOf("student", "pension"), "yes").outcome!!.key shouldBe "abroad_pension"
-        nonePath(listOf("student"), s7 = listOf("large_loan")).outcome!!.key shouldBe "loans_not_covered"
-    }
-
-    @Test
-    fun `among outcomes that do not need a return the first in file order wins`() {
-        nonePath(listOf("unemployed", "student")).outcome!!.key shouldBe "no_return_student"
-        nonePath(listOf("dividends_interest", "pension"), "no").outcome!!.key shouldBe "no_return_pension"
-    }
-
-    @Test
-    fun `no outcome when none holds`() {
-        nonePath(listOf("other")).outcome shouldBe null
-        nonePath(listOf("other")).done shouldBe true
-        nonePath(listOf("student"), s7 = listOf("holdings_abroad")).outcome shouldBe null
-        nonePath(listOf("student", "other")).outcome shouldBe null
-    }
-
-    @Test
-    fun `revisiting an answered question shows the question, not the outcome`() {
-        val answers = mapOf("S1" to listOf("none"), "S2" to "yes", "S5" to listOf("student"), "S7" to listOf("none"))
-        val step = interview.next(answers, at = "S7")
-        step.question!!.key shouldBe "S7"
-        step.outcome shouldBe null
-    }
-
-    @Test
-    fun `employed users get no outcome`() {
-        val answers = mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs
-        interview.next(answers).outcome shouldBe null
-    }
-
-    @Test
-    fun `every outcome has both languages and a Bulgarian Cyrillic text`() {
-        pack.outcomes.isNotEmpty() shouldBe true
-        pack.outcomes.forEach { o ->
-            o.title.byLanguage
-                .getValue("en")
-                .isNotBlank() shouldBe true
-            o.text.byLanguage
-                .getValue("en")
-                .isNotBlank() shouldBe true
-            Regex("[А-Яа-я]").containsMatchIn(o.text.byLanguage.getValue("bg")) shouldBe true
-            Regex("[А-Яа-я]").containsMatchIn(o.title.byLanguage.getValue("bg")) shouldBe true
-        }
-    }
-
-    @Test
-    fun `an outcome that names an unknown question fails at load`() {
-        val bad = pack.outcomes.first().copy(`when` = json.readTree("""{"eq":["ZZ","x"]}"""))
-        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
-    }
-
-    @Test
-    fun `an outcome with an unknown operator fails at load`() {
-        val bad = pack.outcomes.first().copy(`when` = json.readTree("""{"bogus":["S1","x"]}"""))
-        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
-    }
-
-    @Test
-    fun `every outcome has a reason from the closed set that fits needsReturn`() {
-        pack.outcomes.forEach { o ->
-            (o.reason in OUTCOME_REASONS) shouldBe true
-            (o.reason == "noReturn") shouldBe !o.needsReturn
-        }
-        pack.outcomes.map { it.reason }.toSet() shouldBe OUTCOME_REASONS
-    }
-
-    @Test
-    fun `an outcome with an unknown reason fails at load`() {
-        val bad = pack.outcomes.first().copy(reason = "somethingElse")
-        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
-    }
-
-    @Test
-    fun `an outcome whose reason contradicts needsReturn fails at load`() {
-        val bad = pack.outcomes.first { it.reason == "noReturn" }.copy(needsReturn = true)
-        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
-        val bad2 = pack.outcomes.first { it.reason == "handoff" }.copy(needsReturn = false)
-        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad2)) }
-    }
-
-    @Test
-    fun `a rule pack file with an outcome without a reason is refused`() {
-        val yaml =
-            """
-            taxYear: 2026
-            version: '9.9.9'
-            currency: EUR
-            blocks: [{ key: b, title: { bg: 'б', en: 'b' } }]
-            questions:
-              - { key: Q1, block: b, type: TEXT, text: { bg: 'в', en: 'q' } }
-            outcomes:
-              - { key: x, when: { answered: Q1 }, needsReturn: false, title: { bg: 'а', en: 'a' }, text: { bg: 'а', en: 'a' } }
-            """.trimIndent()
-        shouldThrow<Exception> { RulePack.parse(yaml.byteInputStream()) }
-        val fixed = yaml.replace("needsReturn: false", "needsReturn: false, reason: noReturn")
-        RulePack
-            .parse(fixed.byteInputStream())
-            .outcomes
-            .single()
-            .reason shouldBe "noReturn"
-    }
-
-    @Test
-    fun `golden stop path per reason`() {
-        // noReturn: only a scholarship
-        nonePath(listOf("student")).outcome!!.reason shouldBe "noReturn"
-        // notCovered: a large loan
-        nonePath(listOf("student"), s7 = listOf("large_loan")).outcome!!.reason shouldBe "notCovered"
-        // handoff: a pension from abroad
-        nonePath(listOf("pension"), "yes").outcome!!.reason shouldBe "handoff"
-    }
-
-    @Test
-    fun `the step names the question that decided the outcome`() {
-        nonePath(listOf("pension"), "yes").outcomeQuestion shouldBe "S6"
-        nonePath(listOf("student"), s7 = listOf("large_loan")).outcomeQuestion shouldBe "S7"
-        nonePath(listOf("student")).outcomeQuestion shouldBe "S7"
-        // not set without an outcome
-        nonePath(listOf("other")).outcomeQuestion shouldBe null
-        interview.next(emptyMap()).outcomeQuestion shouldBe null
-    }
-
-    @Test
-    fun `duplicate outcome keys fail at load`() {
-        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = pack.outcomes + pack.outcomes.first()) }
-    }
-
     private fun noReliefsAnswer(q: Question): Any =
         when (q.type) {
             QuestionType.SINGLE -> q.options.first().value
@@ -789,68 +511,4 @@ class InterviewTest {
             QuestionType.TEXT -> "x"
             QuestionType.DATE -> "2021-06-30"
         }
-
-    @Test
-    fun `no view gives no page and view=block gives the current block with only applicable questions`() {
-        val answers = mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no") + noReliefs
-        interview.next(answers).page shouldBe null
-        val start = interview.next(answers + mapOf("R1" to "1"), view = "block")
-        start.question?.key shouldBe "R2"
-        start.page?.block shouldBe "rent"
-        // R3 and R4 hang on R2 and R5A on R5: not on the page yet
-        start.page
-            ?.questions
-            ?.map { it.key }
-            .orEmpty() shouldContainExactly listOf("R1", "R2", "R5")
-    }
-
-    @Test
-    fun `a follow-up shows on the page only after the answer that enables it`() {
-        val base = mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no", "R1" to "1") + noReliefs
-        val company =
-            interview
-                .next(base + mapOf("R2" to "company"), view = "block")
-                .page!!
-                .questions
-                .map { it.key }
-        company shouldNotContain "R3"
-        val individual =
-            interview
-                .next(base + mapOf("R2" to "individual"), view = "block")
-                .page!!
-                .questions
-                .map { it.key }
-        individual shouldContainExactly listOf("R1", "R2", "R3", "R4", "R5")
-        val withR5 =
-            interview
-                .next(base + mapOf("R2" to "individual", "R5" to "yes"), view = "block")
-                .page!!
-                .questions
-                .map { it.key }
-        withR5 shouldContain "R5A"
-    }
-
-    @Test
-    fun `the page never holds questions of other blocks and at in an earlier block returns that block`() {
-        val answers =
-            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no", "R1" to "1", "R2" to "company", "R5" to "yes") +
-                noReliefs
-        val current = interview.next(answers, view = "block")
-        current.page!!.questions.all { it.block == current.question!!.block } shouldBe true
-        val earlier = interview.next(answers, at = "S2", view = "block")
-        earlier.page!!.block shouldBe "situation"
-        earlier.page!!.questions.map { it.key } shouldContainExactly listOf("S1", "S2")
-        earlier.question?.key shouldBe "S2"
-    }
-
-    @Test
-    fun `the page is absent when the interview is done and an unknown view is ignored`() {
-        val all =
-            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no", "R1" to "1", "R2" to "company", "R5" to "no") +
-                noReliefs
-        val done = interview.next(all, view = "block")
-        done.done shouldBe true
-        done.page shouldBe null
-        interview.next(emptyMap(), view = "other").page shouldBe null
-    }
 }

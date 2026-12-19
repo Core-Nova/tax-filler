@@ -12,6 +12,7 @@ import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.shouldBe
+import io.nats.client.JetStream
 import io.nats.client.impl.Headers
 import io.nats.client.impl.NatsMessage
 import org.junit.jupiter.api.Test
@@ -31,7 +32,7 @@ import org.springframework.test.web.servlet.post
 import java.util.UUID
 import javax.sql.DataSource
 
-private fun registerDatabase(registry: DynamicPropertyRegistry) {
+internal fun registerDatabase(registry: DynamicPropertyRegistry) {
     registry.add("spring.datasource.url") { FilingTestDatabase.url }
     registry.add("spring.flyway.default-schema") { FilingTestDatabase.schema }
 }
@@ -420,6 +421,20 @@ class DocumentsTest : DocumentsTestBase() {
         proposalStatus(doc) shouldBe "pending"
     }
 
+    private fun badRequestBody(
+        auth: String,
+        caseId: UUID,
+        doc: UUID,
+        fields: String,
+    ): JsonNode =
+        json.readTree(
+            confirm(auth, caseId, doc, fields)
+                .andExpect {
+                    status { isBadRequest() }
+                }.andReturn()
+                .response.contentAsString,
+        )
+
     @Test
     fun `values are validated by type and required fields must be present`() {
         val owner = user()
@@ -429,22 +444,22 @@ class DocumentsTest : DocumentsTestBase() {
         val auth = bearer(owner)
         val eik = synthetic.eik()
 
-        fun code(fields: String): JsonNode =
-            json.readTree(
-                confirm(auth, case.id, doc, fields)
-                    .andExpect {
-                        status { isBadRequest() }
-                    }.andReturn()
-                    .response.contentAsString,
-            )
-
-        code("""{"employer_eik":"$eik","taxable_income":"12,5"}""")["code"].asText() shouldBe "invalid_money"
-        code("""{"employer_eik":"$eik","taxable_income":12.5}""")["code"].asText() shouldBe "invalid_money"
-        code("""{"employer_eik":"123456789","taxable_income":"1.00"}""")["code"].asText() shouldBe "invalid_eik"
-        code("""{"employer_eik":"$eik","taxable_income":"1.00","employee_egn":"1234567890"}""")["code"].asText() shouldBe "invalid_egn"
-        code("""{"employer_eik":"$eik","taxable_income":"1.00","tax_year":"26"}""")["code"].asText() shouldBe "invalid_year"
-        code("""{"employer_eik":"$eik","taxable_income":"1.00","surprise":"x"}""")["code"].asText() shouldBe "unknown_field"
-        val missing = code("""{"employer_eik":"$eik","taxable_income":""}""")
+        badRequestBody(auth, case.id, doc, """{"employer_eik":"$eik","taxable_income":"12,5"}""")["code"].asText() shouldBe "invalid_money"
+        badRequestBody(auth, case.id, doc, """{"employer_eik":"$eik","taxable_income":12.5}""")["code"].asText() shouldBe "invalid_money"
+        badRequestBody(auth, case.id, doc, """{"employer_eik":"123456789","taxable_income":"1.00"}""")["code"].asText() shouldBe
+            "invalid_eik"
+        badRequestBody(
+            auth,
+            case.id,
+            doc,
+            """{"employer_eik":"$eik","taxable_income":"1.00","employee_egn":"1234567890"}""",
+        )["code"].asText() shouldBe
+            "invalid_egn"
+        badRequestBody(auth, case.id, doc, """{"employer_eik":"$eik","taxable_income":"1.00","tax_year":"26"}""")["code"].asText() shouldBe
+            "invalid_year"
+        badRequestBody(auth, case.id, doc, """{"employer_eik":"$eik","taxable_income":"1.00","surprise":"x"}""")["code"].asText() shouldBe
+            "unknown_field"
+        val missing = badRequestBody(auth, case.id, doc, """{"employer_eik":"$eik","taxable_income":""}""")
         missing["code"].asText() shouldBe "required"
         missing["detail"].asText() shouldBe "taxable_income"
         itemCount(case.id) shouldBe 0
@@ -487,248 +502,6 @@ class DocumentsTest : DocumentsTestBase() {
     }
 
     @Test
-    fun `typed values become items with source typed, replace earlier ones and set a waiting proposal aside`() {
-        val owner = user()
-        val case = newCase(owner)
-        val doc = UUID.randomUUID()
-        intake.handle("document.extracted", extractedEvent(case, doc, docType = "other", fields = emptyList()))
-        val auth = bearer(owner)
-        val before = version(case.id)
-        manual(
-            auth,
-            case.id,
-            doc,
-            "other",
-            """{"description":"Rent receipt","amount":"300","paid_on":"2026-03-01","flag":true}""",
-        ).andExpect {
-            status { isOk() }
-            jsonPath("$.source") { value("typed") }
-            jsonPath("$.case.version") { value(before + 1) }
-            jsonPath("$.items.length()") { value(4) }
-        }
-        proposalStatus(doc) shouldBe "discarded"
-        manual(auth, case.id, doc, "other", """{"description":"Corrected"}""").andExpect { status { isOk() } }
-        itemCount(case.id) shouldBe 1
-        jdbc
-            .sql("select source from item where case_id = ?")
-            .param(case.id)
-            .query(String::class.java)
-            .single() shouldBe "typed"
-    }
-
-    @Test
-    fun `typed values are validated, need a known document type and the right scopes`() {
-        val owner = user()
-        val case = newCase(owner)
-        val auth = bearer(owner)
-        val doc = UUID.randomUUID()
-        manual(auth, case.id, doc, "nope", """{}""").andExpect {
-            status { isBadRequest() }
-            jsonPath("$.code") { value("unknown_document_type") }
-        }
-        manual(auth, case.id, doc, null, """{}""").andExpect { status { isBadRequest() } }
-        manual(
-            auth,
-            case.id,
-            doc,
-            "other",
-            """{"description":"x","amount":"abc"}""",
-        ).andExpect { jsonPath("$.code") { value("invalid_money") } }
-        manual(auth, case.id, doc, "other", """{"description":"x","paid_on":"01.03.2026"}""").andExpect {
-            jsonPath("$.code") { value("invalid_date") }
-        }
-        manual(
-            auth,
-            case.id,
-            doc,
-            "other",
-            """{"description":"x","iban":"BG00XXXX"}""",
-        ).andExpect { jsonPath("$.code") { value("invalid_iban") } }
-        manual(
-            auth,
-            case.id,
-            doc,
-            "other",
-            """{"description":"x","flag":"maybe"}""",
-        ).andExpect { jsonPath("$.code") { value("invalid_checkbox") } }
-        manual(auth, case.id, doc, "other", """{"amount":"1"}""").andExpect { jsonPath("$.code") { value("required") } }
-        manual(bearer(user()), case.id, doc, "other", """{"description":"x"}""").andExpect { status { isNotFound() } }
-        manual(delegated(owner, user(), Scopes.DOCUMENTS_WRITE), case.id, doc, "other", """{"description":"x"}""").andExpect {
-            status { isForbidden() }
-        }
-        itemCount(case.id) shouldBe 0
-        manual(auth, case.id, doc, "other", """{"description":"x","iban":"${synthetic.bulgarianIban()}"}""").andExpect { status { isOk() } }
-    }
-
-    @Test
-    fun `the case documents list tells scanned from typed and carries status and year warnings`() {
-        val owner = user()
-        val case = newCase(owner)
-        val auth = bearer(owner)
-        val list = { mvc.get("/v1/cases/${case.id}/documents") { header("Authorization", auth) } }
-        list().andExpect {
-            status { isOk() }
-            jsonPath("$.documents.length()") { value(0) }
-        }
-        val waiting = UUID.randomUUID()
-        val confirmed = UUID.randomUUID()
-        val typedOnly = UUID.randomUUID()
-        val typedAfterScan = UUID.randomUUID()
-        val failed = UUID.randomUUID()
-        val oldYearFields =
-            listOf(mapOf("key" to "tax_year", "type" to "number", "value" to 2022, "confidence" to 0.99, "page" to 1))
-        intake.handle("document.extracted", extractedEvent(case, waiting, fields = oldYearFields))
-        intake.handle("document.extracted", extractedEvent(case, confirmed))
-        intake.handle("document.extracted", extractedEvent(case, typedAfterScan, docType = "other", fields = emptyList()))
-        intake.handle(
-            "document.failed",
-            json.writeValueAsBytes(
-                mapOf(
-                    "documentId" to failed,
-                    "ownerId" to owner,
-                    "caseId" to case.id,
-                    "taxYear" to 2026,
-                    "actorId" to owner,
-                    "status" to "unknown",
-                    "reason" to "unknown_document",
-                ),
-            ),
-        )
-        confirm(auth, case.id, confirmed, """{"employer_eik":"${synthetic.eik()}","taxable_income":"1"}""").andExpect { status { isOk() } }
-        manual(auth, case.id, typedOnly, "other", """{"description":"Rent receipt"}""").andExpect { status { isOk() } }
-        manual(auth, case.id, typedAfterScan, "other", """{"description":"Typed"}""").andExpect { status { isOk() } }
-        val text = list().andReturn().response.contentAsString
-        val body = json.readTree(text)["documents"]
-        body.size() shouldBe 5
-        val by = body.associateBy { it["documentId"].asText() }
-        by[waiting.toString()]!!.let {
-            it["source"].asText() shouldBe "SCANNED"
-            it["status"].asText() shouldBe "proposed"
-            it["docType"].asText() shouldBe "sb_45_1"
-            it["warnings"][0]["code"].asText() shouldBe "year_mismatch"
-            it["warnings"][0]["documentYear"].asInt() shouldBe 2022
-        }
-        by[confirmed.toString()]!!.let {
-            it["source"].asText() shouldBe "SCANNED"
-            it["status"].asText() shouldBe "confirmed"
-            it["warnings"].size() shouldBe 0
-        }
-        by[typedOnly.toString()]!!.let {
-            it["source"].asText() shouldBe "TYPED"
-            it["status"].asText() shouldBe "confirmed"
-            it["docType"].asText() shouldBe "other"
-        }
-        by[typedAfterScan.toString()]!!["source"].asText() shouldBe "TYPED"
-        by[failed.toString()]!!["status"].asText() shouldBe "failed"
-        // no field values anywhere in the answer
-        text.contains("Rent receipt") shouldBe false
-    }
-
-    @Test
-    fun `several donations are typed, a choice outside the options is refused, and each is listed`() {
-        val owner = user()
-        val case = newCase(owner)
-        val auth = bearer(owner)
-        manual(auth, case.id, UUID.randomUUID(), "donation", """{"recipient_name":"Red Cross","recipient_class":"mid","amount":"120.50"}""")
-            .andExpect { status { isOk() } }
-        manual(
-            auth,
-            case.id,
-            UUID.randomUUID(),
-            "donation",
-            """{"recipient_class":"high","amount":"300"}""",
-        ).andExpect { status { isOk() } }
-        manual(auth, case.id, UUID.randomUUID(), "donation", """{"recipient_class":"huge","amount":"1.00"}""").andExpect {
-            status { isBadRequest() }
-            jsonPath("$.code") { value("invalid_choice") }
-            jsonPath("$.detail") { value("recipient_class") }
-        }
-        manual(auth, case.id, UUID.randomUUID(), "donation", """{"amount":"1.00"}""").andExpect {
-            jsonPath("$.code") { value("required") }
-        }
-        val list =
-            mvc
-                .get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
-                .andReturn()
-                .response.contentAsString
-        json.readTree(list)["documents"].count { it["docType"].asText() == "donation" } shouldBe 2
-    }
-
-    @Test
-    fun `a document is named by the label field of its type, in the list only`() {
-        val owner = user()
-        val case = newCase(owner)
-        val auth = bearer(owner)
-        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null)
-        val named = UUID.randomUUID()
-        val unnamed = UUID.randomUUID()
-        manual(
-            auth,
-            case.id,
-            named,
-            "sb_45_1",
-            """{"employer_name":"Acme Ltd","taxable_income":"100.00","employer_eik":"${synthetic.eik()}"}""",
-        ).andExpect { status { isOk() } }
-        manual(auth, case.id, unnamed, "sb_45_1", """{"taxable_income":"50.00","employer_eik":"${synthetic.eik()}"}""")
-            .andExpect { status { isOk() } }
-        val text =
-            mvc
-                .get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
-                .andReturn()
-                .response.contentAsString
-        val by = json.readTree(text)["documents"].associateBy { it["documentId"].asText() }
-        by[named.toString()]!!["label"].asText() shouldBe "Acme Ltd"
-        by[unnamed.toString()]!!.has("label") shouldBe false
-        text.contains("100.00") shouldBe false
-    }
-
-    @Test
-    fun `stored values of a document can be read back by the owner and by nobody else`() {
-        val owner = user()
-        val case = newCase(owner)
-        val auth = bearer(owner)
-        val doc = UUID.randomUUID()
-        manual(auth, case.id, doc, "donation", """{"recipient_name":"Red Cross","recipient_class":"low","amount":"10.00"}""")
-            .andExpect { status { isOk() } }
-        mvc.get("/v1/cases/${case.id}/documents/$doc/values") { header("Authorization", auth) }.andExpect {
-            status { isOk() }
-            header { string("Cache-Control", "no-store") }
-            jsonPath("$.docType") { value("donation") }
-            jsonPath("$.source") { value("TYPED") }
-            jsonPath("$.values.recipient_class") { value("low") }
-            jsonPath("$.values.amount") { value("10.00") }
-        }
-        mvc.get("/v1/cases/${case.id}/documents/${UUID.randomUUID()}/values") { header("Authorization", auth) }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.code") { value("document_not_found") }
-        }
-        mvc
-            .get(
-                "/v1/cases/${case.id}/documents/$doc/values",
-            ) { header("Authorization", bearer(user())) }
-            .andExpect { status { isNotFound() } }
-    }
-
-    @Test
-    fun `field definitions of a type come from the engine, with the choices`() {
-        val owner = user()
-        val case = newCase(owner)
-        mvc.get("/v1/cases/${case.id}/documents/fields/donation") { header("Authorization", bearer(owner)) }.andExpect {
-            status { isOk() }
-            jsonPath("$.fields[?(@.key=='recipient_class')].options.length()") { value(3) }
-        }
-        mvc.get("/v1/cases/${case.id}/documents/fields/nothing") { header("Authorization", bearer(owner)) }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.code") { value("document_type_unknown") }
-        }
-        mvc
-            .get(
-                "/v1/cases/${case.id}/documents/fields/donation",
-            ) { header("Authorization", bearer(user())) }
-            .andExpect { status { isNotFound() } }
-    }
-
-    @Test
     fun `removing one of two donations keeps the other, moves the version and refuses a stale one`() {
         val owner = user()
         val case = newCase(owner)
@@ -767,16 +540,20 @@ class DocumentsTest : DocumentsTestBase() {
             }.andExpect { status { isForbidden() } }
     }
 
+    private fun documentsList(
+        caseId: UUID,
+        auth: String,
+    ) = mvc.get("/v1/cases/$caseId/documents") { header("Authorization", auth) }
+
     @Test
     fun `the case documents list is private to the owner and to delegates with documents read`() {
         val owner = user()
         val case = newCase(owner)
         val accountant = user()
 
-        fun get(auth: String) = mvc.get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
-        get(bearer(user())).andExpect { status { isNotFound() } }
-        get(delegated(owner, accountant, Scopes.CASE_READ)).andExpect { status { isForbidden() } }
-        get(delegated(owner, accountant, Scopes.DOCUMENTS_READ)).andExpect { status { isOk() } }
+        documentsList(case.id, bearer(user())).andExpect { status { isNotFound() } }
+        documentsList(case.id, delegated(owner, accountant, Scopes.CASE_READ)).andExpect { status { isForbidden() } }
+        documentsList(case.id, delegated(owner, accountant, Scopes.DOCUMENTS_READ)).andExpect { status { isOk() } }
         mvc.get("/v1/cases/${UUID.randomUUID()}/documents") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
         mvc.get("/v1/cases/${case.id}/documents").andExpect { status { isUnauthorized() } }
     }
@@ -818,6 +595,20 @@ class DocumentEventConsumerTest : DocumentsTestBase() {
         return condition()
     }
 
+    private fun publish(
+        js: JetStream,
+        subject: String,
+        body: ByteArray,
+    ) = js.publish(
+        NatsMessage
+            .builder()
+            .subject(
+                subject,
+            ).headers(Headers().add("Nats-Msg-Id", UUID.randomUUID().toString()))
+            .data(body)
+            .build(),
+    )
+
     @Test
     fun `a document extracted message published to NATS is stored as a proposal`() {
         val owner = user()
@@ -828,20 +619,9 @@ class DocumentEventConsumerTest : DocumentsTestBase() {
             Bus.ensureStream(nc, "DOCUMENT", listOf("document.>"))
             val js = nc.jetStream()
 
-            fun publish(
-                subject: String,
-                body: ByteArray,
-            ) = js.publish(
-                NatsMessage
-                    .builder()
-                    .subject(
-                        subject,
-                    ).headers(Headers().add("Nats-Msg-Id", UUID.randomUUID().toString()))
-                    .data(body)
-                    .build(),
-            )
-            publish("document.extracted", extractedEvent(case, doc))
+            publish(js, "document.extracted", extractedEvent(case, doc))
             publish(
+                js,
                 "document.failed",
                 json.writeValueAsBytes(
                     mapOf(

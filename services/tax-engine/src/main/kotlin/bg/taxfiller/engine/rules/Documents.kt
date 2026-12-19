@@ -90,43 +90,53 @@ data class DocumentRules(
     fun validate(questions: RulePack) {
         require(byType.size == documents.size) { "duplicate document types in the documents rule pack" }
         require(fields.keys == byType.keys) { "fields and documents differ: ${fields.keys.symmetricDifference(byType.keys)}" }
-        documents.forEach { d ->
-            listOfNotNull(d.`when`, d.required).forEach { c ->
-                Conditions.referencedKeys(c).forEach { ref ->
-                    require(questions.question(ref) != null) { "${d.docType} depends on unknown question $ref" }
-                }
-            }
-            require(!d.retired || (d.`when` == null && d.required == null && !d.scanned)) {
-                "${d.docType} is retired: it has no when, no required and no scanner"
-            }
-            d.satisfiedBy.forEach { other ->
-                require(other in byType && other != d.docType && byType.getValue(other).retired.not()) {
-                    "${d.docType} is satisfied by unknown or retired type $other"
-                }
-            }
-            d.labelField?.let { f ->
-                val field = fields[d.docType]?.firstOrNull { it.key == f }
-                require(field != null && field.type == "text") { "${d.docType}: labelField $f must be a text field of the type" }
-            }
-            d.count?.let { c ->
-                require(c.isInt || c.isObject) { "${d.docType}: count is a number or {from, map, default}" }
-                if (c.isObject) {
-                    val spec = mapper.convertValue(c, DocumentCount::class.java)
-                    require(questions.question(spec.from) != null) { "${d.docType} counts from unknown question ${spec.from}" }
-                }
+        documents.forEach { validateDocument(it, questions) }
+        fields.forEach { (type, list) -> validateFieldList(type, list) }
+    }
+
+    private fun validateDocument(
+        d: DocumentRule,
+        questions: RulePack,
+    ) {
+        listOfNotNull(d.`when`, d.required).forEach { c ->
+            Conditions.referencedKeys(c).forEach { ref ->
+                require(questions.question(ref) != null) { "${d.docType} depends on unknown question $ref" }
             }
         }
-        fields.forEach { (type, list) ->
-            require(list.isNotEmpty()) { "$type has no fields" }
-            require(list.map { it.key }.toSet().size == list.size) { "duplicate field keys in $type" }
-            list.forEach { f ->
-                require(f.type in FIELD_TYPES) { "$type.${f.key} has unknown type ${f.type}" }
-                require((f.type == "choice") == (f.options != null)) {
-                    "$type.${f.key}: options belong to choice fields only, and a choice field needs them"
-                }
-                f.options?.let { o ->
-                    require(o.isNotEmpty() && o.map { it.value }.toSet().size == o.size) { "$type.${f.key} needs distinct options" }
-                }
+        require(!d.retired || (d.`when` == null && d.required == null && !d.scanned)) {
+            "${d.docType} is retired: it has no when, no required and no scanner"
+        }
+        d.satisfiedBy.forEach { other ->
+            require(other in byType && other != d.docType && byType.getValue(other).retired.not()) {
+                "${d.docType} is satisfied by unknown or retired type $other"
+            }
+        }
+        d.labelField?.let { f ->
+            val field = fields[d.docType]?.firstOrNull { it.key == f }
+            require(field != null && field.type == "text") { "${d.docType}: labelField $f must be a text field of the type" }
+        }
+        d.count?.let { c ->
+            require(c.isInt || c.isObject) { "${d.docType}: count is a number or {from, map, default}" }
+            if (c.isObject) {
+                val spec = mapper.convertValue(c, DocumentCount::class.java)
+                require(questions.question(spec.from) != null) { "${d.docType} counts from unknown question ${spec.from}" }
+            }
+        }
+    }
+
+    private fun validateFieldList(
+        type: String,
+        list: List<DocumentField>,
+    ) {
+        require(list.isNotEmpty()) { "$type has no fields" }
+        require(list.map { it.key }.toSet().size == list.size) { "duplicate field keys in $type" }
+        list.forEach { f ->
+            require(f.type in FIELD_TYPES) { "$type.${f.key} has unknown type ${f.type}" }
+            require((f.type == "choice") == (f.options != null)) {
+                "$type.${f.key}: options belong to choice fields only, and a choice field needs them"
+            }
+            f.options?.let { o ->
+                require(o.isNotEmpty() && o.map { it.value }.toSet().size == o.size) { "$type.${f.key} needs distinct options" }
             }
         }
     }
