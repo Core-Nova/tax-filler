@@ -4,6 +4,13 @@
   "comment": "The one place that states the time budget of every request group (tag ep) and the groups each journey touches. Scripts read it with open(); lib/budgets.js turns it into k6 thresholds. p95 API under 400 ms is the testing skill's target; a group may state p99 (ms) and the highest share of failed requests (errors).",
   "global": { "checksOk": 0.99, "rateLimited": 0 },
   "groups": {
+    "health": { "p95": 400, "p99": 3000, "errors": 0.01, "why": "prod-vm anonymous probe" },
+    "flags": { "p95": 400, "p99": 3000, "errors": 0.01, "why": "prod-vm anonymous client flags" },
+    "login-form": {
+      "p95": 1500,
+      "errors": 0.01,
+      "why": "prod-vm: BFF redirect to the identity form"
+    },
     "signin": { "p95": 1500, "errors": 0.01, "why": "password hash and three redirects" },
     "home": { "p95": 400, "errors": 0.01 },
     "interview": { "p95": 400, "errors": 0.01 },
@@ -56,6 +63,9 @@
     "portal-approve": { "p95": 400, "p99": 1000, "errors": 0.01 }
   },
   "journeys": {
+    "prod-vm-anon": { "groups": ["health", "flags", "login-form"] },
+    "prod-vm-user": { "groups": ["signin", "home", "case-create", "interview", "answer"] },
+    "prod-vm-firm": { "groups": ["firm-signin", "firm-today", "firm-clients", "firm-client-file"] },
     "peak": {
       "groups": [
         "signin",

@@ -173,3 +173,8 @@ Limit found: none at 1/10 scale. No group crossed its threshold; the slowest p95
 the 400 ms budget, and home and review, the slowest groups, were no slower than in the smoke run. The one outlier is a single 1.56 s answer. The real limit, where a group first breaks its
 threshold, lies above this rate; to find it, raise the rates in `lib/config.js` (the `peak` profile) in steps and rerun, and
 record the rate at which the first group crosses. Absolute numbers are for one machine running the whole stack and k6.
+
+## prod-vm (OP11)
+
+`prod-vm.js` drives `https://prod.taxfiller.localhost` (anonymous probes, a registered user, a firm member's reads) with the
+profiles smoke, load and stress: run it with `pnpm load:k6 <profile>`; see [docs/operations/capacity.md](../docs/operations/capacity.md).

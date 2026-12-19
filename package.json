@@ -105,6 +105,7 @@
     "gateway:check": "node --test scripts/kong-config.test.mjs scripts/kong-routes-smoke.test.mjs scripts/web-headers.test.mjs",
     "load:firm": "k6 run --summary-export perf/results/last-summary.json perf/firm-day.js",
     "load:portal": "k6 run --summary-export perf/results/last-summary.json perf/portal.js",
+    "load:k6": "node scripts/load-k6.mjs",
     "perf:inspect": "node --test scripts/perf-budgets.test.mjs && node scripts/perf-inspect.mjs",
     "gateway:keys": "node scripts/kong-keys.mjs",
     "keys:status": "node --test scripts/keys-status.test.mjs && node scripts/keys-status.mjs",
