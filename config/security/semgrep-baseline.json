@@ -1,12 +1,6 @@
 [
   {
     "rule": "javascript.express.security.audit.xss.direct-response-write.direct-response-write",
-    "path": "apps/bff/src/app.ts",
-    "count": 1,
-    "reason": "False positive: the rule treats every Fastify reply.send as an Express res.send with HTML. Both replies send a JSON object (the BFF serialises it as application/json) and the handoff reply is marked cache-control no-store; no markup is built from request data."
-  },
-  {
-    "rule": "javascript.express.security.audit.xss.direct-response-write.direct-response-write",
     "path": "apps/bff/src/routes/handoff.ts",
     "count": 1,
     "reason": "False positive: the rule treats every Fastify reply.send as an Express res.send with HTML. Both replies send a JSON object (the BFF serialises it as application/json) and the handoff reply is marked cache-control no-store; no markup is built from request data."

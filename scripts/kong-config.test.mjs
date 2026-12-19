@@ -377,10 +377,11 @@ test('AF21: notification-service is reached at two paths only: the unsubscribe l
   assert.equal(routeOf('/webhooks/text-events')?.name, 'webhook-text-events');
 });
 
+const shape = (r) => [r.paths, r.methods, r.plugins.map((p) => p.name), r.strip_path];
+
 // local-vm mounts the base file itself; the other overlays get a copy with their own namespaces (k8s:gen).
 test('the generated overlays carry the STOP texts webhook with the same path, method and plugins', () => {
   const base = routes.find((x) => x.name === 'webhook-text-events');
-  const shape = (r) => [r.paths, r.methods, r.plugins.map((p) => p.name), r.strip_path];
   for (const env of ['dev', 'staging', 'prod']) {
     const file = new URL(`../deploy/k8s/overlays/${env}/apps/kong.yml`, import.meta.url);
     const overlay = parse(readFileSync(file, 'utf8'));
