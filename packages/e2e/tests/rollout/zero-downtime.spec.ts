@@ -17,13 +17,16 @@ import { heading } from '../helpers';
 //   E2E_ROLLOUT_STOP_FILE  when set, the run continues until this file exists (the driver writes it), then ends
 //   E2E_ROLLOUT_PROBES_ONLY=1  skip the questionnaire walk and only probe the API and the web app (for an environment whose
 //                         questionnaire does not work, e.g. services of different ages); the report says so
+//   E2E_ROLLOUT_ANONYMOUS=1  no sign-up and no sign-in (implies probes-only): probes the public paths only. For an environment
+//                         where identity-service is down, so nobody can sign in; the report says `mode: anonymous-probes`
 //   E2E_ROLLOUT_READY_FILE written once the walk has started (the runner starts the restarts then)
 //   E2E_ROLLOUT_REPORT     where the json report goes (default rollout-results/report.json)
 
 const MIN_MS = Number(process.env.E2E_ROLLOUT_MINUTES ?? '3') * 60_000;
 const MAX_MS = Number(process.env.E2E_ROLLOUT_MAX_MINUTES ?? '45') * 60_000;
 const STOP_FILE = process.env.E2E_ROLLOUT_STOP_FILE;
-const PROBES_ONLY = process.env.E2E_ROLLOUT_PROBES_ONLY === '1';
+const ANONYMOUS = process.env.E2E_ROLLOUT_ANONYMOUS === '1';
+const PROBES_ONLY = ANONYMOUS || process.env.E2E_ROLLOUT_PROBES_ONLY === '1';
 const READY_FILE = process.env.E2E_ROLLOUT_READY_FILE;
 const REPORT = process.env.E2E_ROLLOUT_REPORT ?? 'rollout-results/report.json';
 const PROBE_EVERY_MS = 700; // Kong allows 300 requests a minute per signed-in person; the walk shares that budget
@@ -80,9 +83,11 @@ async function probeLoop(
   stop: () => boolean,
 ): Promise<void> {
   let caseId: string | undefined;
-  const paths = PROBES_ONLY
-    ? ['/api/v1/flags', '/api/v1/me', '/', '/api/v1/health']
-    : ['/api/v1/flags', '/api/v1/me', '/api/v1/cases', '/'];
+  const paths = ANONYMOUS
+    ? ['/api/v1/flags', '/', '/api/v1/health']
+    : PROBES_ONLY
+      ? ['/api/v1/flags', '/api/v1/me', '/', '/api/v1/health']
+      : ['/api/v1/flags', '/api/v1/me', '/api/v1/cases', '/'];
   let n = 0;
   while (!stop()) {
     const target =
@@ -176,11 +181,15 @@ test.describe('@rollout zero downtime', () => {
     const startedAt = now();
 
     // sign-up through the BFF (the verification mail is read from Mailpit), sign-in through the identity form
-    const { email } = await registerUser(request); // synthetic address @example.test
-    await pinFlags(page, PINNED_FLAGS);
-    await signIn(page, email);
-    expect(email).toMatch(/@example\.test$/);
-    process.stdout.write('rollout: signed up and signed in\n');
+    if (ANONYMOUS) {
+      process.stdout.write('rollout: anonymous probes, no sign-in\n');
+    } else {
+      const { email } = await registerUser(request); // synthetic address @example.test
+      await pinFlags(page, PINNED_FLAGS);
+      await signIn(page, email);
+      expect(email).toMatch(/@example\.test$/);
+      process.stdout.write('rollout: signed up and signed in\n');
+    }
     if (!PROBES_ONLY) watchTraffic(page, incidents, counts);
 
     if (!PROBES_ONLY) {
@@ -234,7 +243,7 @@ test.describe('@rollout zero downtime', () => {
       // test-quality: allow-clock real seconds the walk took, for the report
       seconds: Math.round((Date.now() - t0) / 1000),
       url: page.url(),
-      mode: PROBES_ONLY ? 'probes-only' : 'questionnaire',
+      mode: ANONYMOUS ? 'anonymous-probes' : PROBES_ONLY ? 'probes-only' : 'questionnaire',
       ...counts,
       incidents,
     };

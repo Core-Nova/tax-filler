@@ -75,6 +75,14 @@ claimed only for prod (two replicas, PDB).
 
 Each run: date, environment, duration, requests, errors. Newest first.
 
+### 2026-12-19, prod (`taxfiller-prod`, 2 replicas, PDBs), anonymous probes
+
+- Command: `pnpm rollout:test taxfiller-prod --anonymous --minutes 3` (new options: `--anonymous --probes-only --only a,b --rounds n --minutes n --url origin`; `packages/e2e/scripts/rollout-args.mjs`, tested by `rollout-args.test.mjs`).
+- Signing in was impossible: `identity-service` has been in CrashLoopBackOff for weeks in prod (`IDENTITY_SIGNING_KEK must be set when the issuer is https`, an owner-run secret), so the run is the anonymous mode (`E2E_ROLLOUT_ANONYMOUS=1`: `/api/v1/flags`, `/api/v1/health` and the web app `/` through Kong, no sign-up). No questionnaire was answered.
+- Restarted: filing-service 52 s, tax-engine 41 s, admin-web 12 s, bff 33 s, client 16 s, kong 30 s (identity-service skipped: no ready replica). Argo CD stayed `Synced` (Degraded because of identity-service) before, during and 20 s after.
+- Duration 215 s, 853 probes (three loops, one every 700 ms each), none throttled. Errors: **0**.
+- Caveat: prod was running the manifests from before the `preStop` and graceful-shutdown change (live Deployments have no `preStop`; Argo CD syncs from Gitea, which was not pushed to), so this run measures the old configuration. A short probe of only the web app is a weak load; repeat after the next sync, with identity-service healthy, for the questionnaire walk.
+
 ### 2026-12-18, local-vm (`taxfiller`, 1 replica each), probes only
 
 - Environment: local-vm, 17 Deployments restarted (`document-worker-bg` skipped: its image was never built), after the
@@ -96,4 +104,4 @@ reporting a pass. Once the images and databases of an environment agree (`pnpm k
 `pnpm rollout:test` without `E2E_ROLLOUT_PROBES_ONLY`, then on prod when `pnpm k8s:check` is green:
 add the result here.
 
-Open: the check in prod (two replicas, PodDisruptionBudgets) is still to do.
+Open: the questionnaire walk in prod (needs identity-service running there, and the preStop change synced).

@@ -21,6 +21,7 @@ async function reachable(url: string): Promise<boolean> {
  */
 export default async function globalSetup(): Promise<(() => void) | undefined> {
   if (!IS_CLUSTER) return undefined;
+  if (process.env.E2E_ROLLOUT_ANONYMOUS === '1') return undefined; // no sign-up, so no mail to read
   if (await reachable(MAILPIT_URL)) return undefined; // someone already forwards it
 
   const forward: ChildProcess = linuxSpawn(
