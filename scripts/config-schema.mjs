@@ -8,6 +8,10 @@
 //   - a secret is set as a plain value (ConfigMap or `value:`) instead of from a Secret
 //   - a Secret key the deployment reads is missing from an overlay's secret template (app-secrets.env.example, ...)
 //   - a variable without a default is not set by the deployment, or a set value does not parse as its type
+// A Python service (document-service: pyproject.toml, no application.yml) is read from its source instead: every literal
+// environment read in src/docscan (os.environ.get, os.getenv, os.environ[], the injectable mapping `e.get`, the helpers `_env`
+// and `_int`) against the schema's keys both ways, the `reader` file of each key (it must exist and contain the name), and
+// literal defaults against the schema's defaults (computed ones are skipped). Its Deployments are every .yaml of its base folder.
 //   node scripts/config-schema.mjs                  check every service that has a schema
 //   node scripts/config-schema.mjs --scaffold <svc> print a first schema from application.yml (then add types, secrets)
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -221,6 +225,162 @@ export function deployProblems(schema, base, overlays, templates) {
   return problems;
 }
 
+/** A Python service (document-service) has a pyproject.toml and no Spring application.yml. */
+export function isPythonService(service, rootDir = root) {
+  const dir = path.join(rootDir, 'services', service);
+  return existsSync(path.join(dir, 'pyproject.toml')) && !existsSync(springYml(dir));
+}
+
+function springYml(dir) {
+  return path.join(dir, 'src/main/resources/application.yml');
+}
+
+/** Package folders of a Python service whose environment reads are the service's configuration (not the sample tool). */
+const PYTHON_PACKAGE = 'src/docscan';
+const ENV_NAME = '[A-Z][A-Z0-9_]*';
+/** The name of a read (groups 1 and 2: a literal, or a constant of the file) and its default (group 3: a literal only). */
+const NAME = String.raw`(?:"(${ENV_NAME})"|(\w+))`;
+const DEFAULT = String.raw`(?:\s*,\s*(?:("[^"\\\n]*"|'[^'\\\n]*'|-?\d+(?:\.\d+)?)(?=\s*[,)])|[^\n]*?))?`;
+
+/** The read forms of the service, all with the same groups: os.environ.get / os.getenv / os.environ[...], the injectable
+ * mapping (`e.get`, `env.get`, `source.get`) and the service's own helpers (`_env` in config.py, `_int` in errortracking). */
+const READ_PATTERNS = [
+  String.raw`\bos\.(?:environ\.get|getenv)\(\s*${NAME}${DEFAULT}`,
+  String.raw`\bos\.environ\[\s*${NAME}\s*\](?!\s*=[^=])`,
+  String.raw`\b(?:e|env|source)\.get\(\s*${NAME}${DEFAULT}`,
+  String.raw`\b_env\(\s*${NAME}${DEFAULT}`,
+  String.raw`\b_int\(\s*\w+\s*,\s*${NAME}${DEFAULT}`,
+].map((source) => new RegExp(source, 'g'));
+
+function literalValue(token) {
+  if (token === undefined) return undefined;
+  return /^["']/.test(token) ? token.slice(1, -1) : token;
+}
+
+/** `NAME_ENV = "X"` constants of one file, to resolve `os.environ.get(NAME_ENV)`. */
+function envConstants(text) {
+  const out = {};
+  for (const m of text.matchAll(new RegExp(`^(\\w+)\\s*=\\s*"(${ENV_NAME})"\\s*$`, 'gm')))
+    out[m[1]] = m[2];
+  return out;
+}
+
+function addRead(reads, env, file, token) {
+  const entry = reads.get(env) ?? { files: new Set(), defaults: [] };
+  entry.files.add(file);
+  if (token !== undefined) entry.defaults.push({ file, value: literalValue(token) });
+  reads.set(env, entry);
+}
+
+/**
+ * Every environment variable a Python service reads, from its source: Map name → { files, defaults }.
+ * `files` is { 'docscan/config.py': text }. Only literal names (or a constant of the same file) count.
+ */
+export function pythonReads(files) {
+  const reads = new Map();
+  for (const [file, text] of Object.entries(files)) {
+    const consts = envConstants(text);
+    const matches = READ_PATTERNS.flatMap((pattern) => [...text.matchAll(pattern)]);
+    for (const m of matches) {
+      const env = m[1] ?? consts[m[2]];
+      if (env) addRead(reads, env, file, m[3]);
+    }
+  }
+  return reads;
+}
+
+function entryTypeProblems(env, entry) {
+  const problems = [];
+  if (!TYPES[entry.type])
+    problems.push(`${env}: type must be one of ${Object.keys(TYPES).join(', ')}`);
+  else if (
+    entry.default !== undefined &&
+    entry.default !== '' &&
+    !TYPES[entry.type](String(entry.default))
+  )
+    problems.push(`${env}: default ${entry.default} is not a ${entry.type}`);
+  return problems;
+}
+
+function readerProblems(env, entry, files) {
+  if (!entry.reader) return [`${env}: binding env names its reader`];
+  const text = files[entry.reader];
+  if (text === undefined)
+    return [`${env}: reader ${entry.reader} is not a source file of the service`];
+  return text.includes(env) ? [] : [`${env}: reader ${entry.reader} does not contain ${env}`];
+}
+
+/** Problems of a Python service's environment reads against the schema (both directions). */
+export function pythonProblems(schema, files) {
+  const problems = [];
+  const keys = schema.keys ?? {};
+  const reads = pythonReads(files);
+  for (const [env, read] of reads) {
+    const entry = keys[env];
+    if (!entry) {
+      problems.push(`${[...read.files][0]} reads ${env}, which the schema does not declare`);
+      continue;
+    }
+    const declared = entry.default === undefined ? undefined : String(entry.default);
+    for (const d of read.defaults) {
+      if (declared !== d.value)
+        problems.push(
+          `${env}: default ${JSON.stringify(d.value)} in ${d.file}, ${JSON.stringify(declared)} in the schema`,
+        );
+    }
+  }
+  for (const [env, entry] of Object.entries(keys)) {
+    if (entry.binding !== 'env')
+      problems.push(`${env}: a Python service reads the environment itself (binding: env)`);
+    else problems.push(...readerProblems(env, entry, files));
+    if (!reads.has(env))
+      problems.push(`${env}: declared, but no source file of the service reads it`);
+    problems.push(...entryTypeProblems(env, entry));
+  }
+  return problems;
+}
+
+/** The `.py` files of the service's package: { 'docscan/config.py': text }. */
+export function pythonSources(service, rootDir = root) {
+  const base = path.join(rootDir, 'services', service, 'src');
+  const files = {};
+  for (const rel of readdirSync(path.join(rootDir, 'services', service, PYTHON_PACKAGE), {
+    recursive: true,
+  })) {
+    const name = String(rel).replaceAll('\\', '/');
+    if (!name.endsWith('.py')) continue;
+    files[`docscan/${name}`] = readFileSync(path.join(base, 'docscan', name), 'utf8');
+  }
+  return files;
+}
+
+/**
+ * What the service's manifests set: every .yaml of its base folder (the API and the scan worker Deployments share one
+ * ConfigMap). A variable another one expands as `$(NAME)` is a helper of the manifest (DB_PASSWORD), not configuration, and
+ * a value that expands a Secret's variable carries the secret: it is not a plain value.
+ */
+export function pythonDeploymentSettings(texts, service) {
+  const all = texts.flatMap((t) => deploymentSettings(t, service));
+  const expanded = new Set(
+    all.flatMap((s) =>
+      [...String(s.value ?? '').matchAll(/\$\(([A-Z][A-Z0-9_]*)\)/g)].map((m) => m[1]),
+    ),
+  );
+  return all
+    .filter((s) => !expanded.has(s.name))
+    .map((s) =>
+      /\$\([A-Z][A-Z0-9_]*\)/.test(String(s.value ?? '')) ? { ...s, value: undefined } : s,
+    );
+}
+
+function deploymentTexts(service, rootDir) {
+  const dir = path.join(rootDir, 'deploy/k8s/base/apps', service);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.yaml'))
+    .map((f) => readFileSync(path.join(dir, f), 'utf8'));
+}
+
 /** All problems of one service (empty when its configuration agrees everywhere). */
 export function serviceProblems(service, rootDir = root) {
   const dir = path.join(rootDir, 'services', service);
@@ -228,11 +388,18 @@ export function serviceProblems(service, rootDir = root) {
   const problems = [];
   if (schema.service !== service)
     problems.push(`service: is ${schema.service}, the folder is ${service}`);
-  const yml = readFileSync(path.join(dir, 'src/main/resources/application.yml'), 'utf8');
-  problems.push(...ymlProblems(schema, placeholders(yml)));
-  const deployment = path.join(rootDir, 'deploy/k8s/base/apps', service, 'deployment.yaml');
-  if (existsSync(deployment)) {
-    const base = deploymentSettings(readFileSync(deployment, 'utf8'), service);
+  const python = isPythonService(service, rootDir);
+  if (python) problems.push(...pythonProblems(schema, pythonSources(service, rootDir)));
+  else problems.push(...ymlProblems(schema, placeholders(readFileSync(springYml(dir), 'utf8'))));
+  const texts = python
+    ? deploymentTexts(service, rootDir)
+    : [path.join(rootDir, 'deploy/k8s/base/apps', service, 'deployment.yaml')]
+        .filter((f) => existsSync(f))
+        .map((f) => readFileSync(f, 'utf8'));
+  if (texts.length) {
+    const base = python
+      ? pythonDeploymentSettings(texts, service)
+      : deploymentSettings(texts[0], service);
     problems.push(
       ...deployProblems(schema, base, overlaySettings(service, rootDir), secretTemplates(rootDir)),
     );
@@ -240,10 +407,10 @@ export function serviceProblems(service, rootDir = root) {
   return problems.map((p) => `${service}: ${p}`);
 }
 
-/** The services with a schema, and those still without one. */
+/** The services with a schema, and those still without one (Spring services and the Python document-service). */
 export function coverage(rootDir = root) {
-  const all = readdirSync(path.join(rootDir, 'services')).filter((s) =>
-    existsSync(path.join(rootDir, 'services', s, 'src/main/resources/application.yml')),
+  const all = readdirSync(path.join(rootDir, 'services')).filter(
+    (s) => existsSync(springYml(path.join(rootDir, 'services', s))) || isPythonService(s, rootDir),
   );
   const covered = all.filter((s) => existsSync(path.join(rootDir, 'services', s, SCHEMA_FILE)));
   return { covered, missing: all.filter((s) => !covered.includes(s)) };

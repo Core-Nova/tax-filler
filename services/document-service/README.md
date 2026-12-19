@@ -236,7 +236,7 @@ shipped `log-patterns.json`, a copy of `deploy/platform/monitoring/log-patterns.
 - **Deployment:** with `errorTracking: true` for an environment in `scripts/k8s-gen-overlays.mjs`, the API and `document-worker-*`
   Deployments get `ERROR_TRACKING_DSN` from the optional key `DOCUMENT_ERROR_TRACKING_DSN` of the Secret `app-credentials` and
   `ERROR_TRACKING_ENVIRONMENT` (the environment's name); a missing key leaves the reporter off. All variables of the service
-  are declared in `config.schema.yaml` (not yet read by `pnpm config:check`, which covers Spring services only).
+  are declared in `config.schema.yaml` (`pnpm config:check` compares it with the environment reads in `src/docscan`, their defaults and the manifests).
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)
 

@@ -6,6 +6,9 @@ import {
   deployProblems,
   deploymentSettings,
   placeholders,
+  pythonDeploymentSettings,
+  pythonProblems,
+  pythonReads,
   relaxedEnv,
   scaffold,
   serviceProblems,
@@ -196,4 +199,116 @@ test('a key a library reads from the environment itself (binding env) needs no a
   };
   const problems = ymlProblems({ ...SCHEMA, keys }, placeholders(YML));
   assert.deepEqual(problems, ['NATS_PASSWORD: binding env names its reader']);
+});
+
+const PY_CONFIG = `
+def _env(name, default):
+    return os.environ.get(name, default)
+
+PORT = _env("PORT", "8085")
+MAX = _env("UPLOAD_MAX_BYTES", str(20 * MB))
+`;
+const PY_OTHER = `
+COUNTRY_ENV = "SCAN_COUNTRY"
+a = os.environ.get(COUNTRY_ENV) or "BG"
+b = os.getenv("TESSDATA_DIR", "")
+c = os.environ["TESSERACT_CMD"]
+os.environ["WRITTEN_ONLY"] = "x"
+d = e.get("LOG_LEVEL", "INFO")
+f = _int(e, "TIMEOUT_MS", 2000)
+`;
+const PY_FILES = { 'docscan/config.py': PY_CONFIG, 'docscan/other.py': PY_OTHER };
+const PY_SCHEMA = {
+  service: 'p-service',
+  keys: {
+    PORT: { type: 'int', default: '8085', binding: 'env', reader: 'docscan/config.py' },
+    UPLOAD_MAX_BYTES: {
+      type: 'int',
+      default: '20971520',
+      binding: 'env',
+      reader: 'docscan/config.py',
+    },
+    SCAN_COUNTRY: { type: 'string', default: 'BG', binding: 'env', reader: 'docscan/other.py' },
+    TESSDATA_DIR: { type: 'string', default: '', binding: 'env', reader: 'docscan/other.py' },
+    TESSERACT_CMD: { type: 'string', binding: 'env', reader: 'docscan/other.py' },
+    LOG_LEVEL: { type: 'string', default: 'INFO', binding: 'env', reader: 'docscan/other.py' },
+    TIMEOUT_MS: { type: 'int', default: '2000', binding: 'env', reader: 'docscan/other.py' },
+  },
+};
+
+test('a Python service: every literal environment read is found, with its literal default', () => {
+  const reads = pythonReads(PY_FILES);
+  assert.deepEqual([...reads.keys()].sort(), [
+    'LOG_LEVEL',
+    'PORT',
+    'SCAN_COUNTRY',
+    'TESSDATA_DIR',
+    'TESSERACT_CMD',
+    'TIMEOUT_MS',
+    'UPLOAD_MAX_BYTES',
+  ]);
+  assert.deepEqual(reads.get('PORT').defaults, [{ file: 'docscan/config.py', value: '8085' }]);
+  assert.deepEqual(reads.get('TIMEOUT_MS').defaults[0].value, '2000');
+  assert.deepEqual(reads.get('UPLOAD_MAX_BYTES').defaults, []); // computed: skipped
+  assert.deepEqual(pythonProblems(PY_SCHEMA, PY_FILES), []);
+});
+
+test('a Python service: an undeclared read, an unread key, a wrong default and a wrong reader are found', () => {
+  const undeclared = { ...PY_FILES, 'docscan/more.py': 'x = os.environ.get("X_TEST")\n' };
+  assert.match(
+    pythonProblems(PY_SCHEMA, undeclared).join('\n'),
+    /docscan\/more\.py reads X_TEST, which the schema does not declare/,
+  );
+  const unread = {
+    keys: {
+      ...PY_SCHEMA.keys,
+      GONE: { type: 'string', default: '', binding: 'env', reader: 'docscan/config.py' },
+    },
+  };
+  assert.match(
+    pythonProblems(unread, PY_FILES).join('\n'),
+    /GONE: declared, but no source file of the service reads it/,
+  );
+  const moved = { keys: { ...PY_SCHEMA.keys, PORT: { ...PY_SCHEMA.keys.PORT, default: '9000' } } };
+  assert.match(
+    pythonProblems(moved, PY_FILES).join('\n'),
+    /PORT: default "8085" in docscan\/config.py, "9000" in the schema/,
+  );
+  const away = {
+    keys: { ...PY_SCHEMA.keys, PORT: { ...PY_SCHEMA.keys.PORT, reader: 'docscan/other.py' } },
+  };
+  assert.match(
+    pythonProblems(away, PY_FILES).join('\n'),
+    /PORT: reader docscan\/other\.py does not contain PORT/,
+  );
+  const missing = {
+    keys: { ...PY_SCHEMA.keys, PORT: { ...PY_SCHEMA.keys.PORT, reader: 'docscan/nope.py' } },
+  };
+  assert.match(
+    pythonProblems(missing, PY_FILES).join('\n'),
+    /PORT: reader docscan\/nope\.py is not a source file/,
+  );
+});
+
+test('a Python service: a helper variable of the manifest is not configuration, a value expanding a secret is not plain', () => {
+  const manifest = `
+kind: Deployment
+metadata: { name: p-service }
+spec:
+  template:
+    spec:
+      containers:
+        - name: p
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            - name: DOCUMENT_DB_URL
+              value: host=db password=$(DB_PASSWORD)
+`;
+  const settings = pythonDeploymentSettings([manifest], 'p-service');
+  assert.deepEqual(
+    settings.map((s) => s.name),
+    ['DOCUMENT_DB_URL'],
+  );
+  assert.equal(settings[0].value, undefined);
 });

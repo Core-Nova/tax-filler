@@ -1,9 +1,10 @@
 # F02/OP01: every environment variable document-service takes (API and scan workers), read by
 # src/docscan/config.py (Settings), pipeline/adapters.py, pipeline/packs.py, pipeline/ocr.py, api/version.py and
 # errortracking/settings.py. Same format as tax-engine's and billing-service's. `pnpm config:check`
-# (scripts/config-schema.mjs) does not read this file yet: it only checks services with a Spring
-# application.yml, so keep it in step with config.py by hand. `reader` names the Python module that takes the variable
-# from the environment. A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+# (scripts/config-schema.mjs) reads every literal environment read in src/docscan (os.environ.get, os.getenv, os.environ[],
+# the mapping `e.get`, the helpers _env and _int) and compares both ways, and the literal defaults. `reader` names the
+# Python module (relative to src/) that takes the variable from the environment; it must contain the name.
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
 # Types: string, int, boolean, duration, url, list (comma separated).
 service: document-service
 keys:
@@ -112,7 +113,10 @@ keys:
   TESSERACT_CMD: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }
   TESSDATA_DIR: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }
   TAXFILLER_COMMIT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
-  VERSION_ENVIRONMENT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
+  TAXFILLER_VERSION: { type: string, default: '', binding: env, reader: docscan/api/version.py }
+  TAXFILLER_BUILT_AT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
+  VERSION_ENVIRONMENT:
+    { type: string, default: '', binding: env, reader: docscan/errortracking/settings.py }
   # OP01, ADR 0005: error reports to GlitchTip. Off while the DSN is empty; it also needs the flag ops.error_reporting.
   # The deployment (scripts/k8s-gen-overlays.mjs, `errorTracking: true`) reads the DSN from the optional key
   # DOCUMENT_ERROR_TRACKING_DSN of the Secret app-credentials, and sets the environment's name.
