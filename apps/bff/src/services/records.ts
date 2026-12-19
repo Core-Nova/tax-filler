@@ -1,4 +1,5 @@
 import type { RecordCall, RecordUpstream } from '../clients/records.js';
+export type { RecordCall } from '../clients/records.js';
 import { RECORD_COPY } from '../models/recordCopy.js';
 import {
   RECORD_OWNERS,
