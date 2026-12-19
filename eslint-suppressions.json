@@ -4,13 +4,29 @@
       "count": 1
     }
   },
+  "apps/admin/src/app/App.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/components/ConfirmDialog.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/admin/src/features/accountants/components/AccountantsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/accountants/components/DecisionDialog.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -25,6 +41,17 @@
     },
     "@typescript-eslint/no-deprecated": {
       "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/audit/components/AuditTable.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/audit/hooks/useStaffActions.ts": {
@@ -37,9 +64,17 @@
       "count": 1
     }
   },
+  "apps/admin/src/features/breakglass/components/AccessBanner.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/admin/src/features/breakglass/components/ApprovalQueue.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/breakglass/components/BreakGlassScreen.tsx": {
@@ -49,6 +84,9 @@
   },
   "apps/admin/src/features/breakglass/components/MyRequests.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -64,6 +102,12 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/admin/src/features/breakglass/components/RequestForm.tsx": {
@@ -71,6 +115,12 @@
       "count": 6
     },
     "@typescript-eslint/no-deprecated": {
+      "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -87,21 +137,41 @@
   "apps/admin/src/features/flags/components/FlagDrawer.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/flags/components/FlagHistory.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/flags/components/FlagTable.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/admin/src/features/flags/components/FlagsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/flags/components/RuleEditor.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 9
+    },
+    "jsx-a11y/label-has-associated-control": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/admin/src/features/flags/hooks/useFlags.ts": {
@@ -123,6 +193,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/helpcenter/components/ArticlesScreen.tsx": {
@@ -131,10 +204,16 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/helpcenter/components/InboxScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -144,6 +223,9 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/admin/src/features/helpcenter/hooks/useHelpcenter.ts": {
@@ -154,11 +236,20 @@
   "apps/admin/src/features/packs/components/PackTable.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/admin/src/features/packs/components/PendingChanges.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/admin/src/features/packs/components/PublishForm.tsx": {
@@ -170,6 +261,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/admin/src/features/packs/hooks/usePackRegistry.ts": {
@@ -190,11 +287,17 @@
   "apps/admin/src/features/session/components/SessionGate.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/admin/src/features/session/hooks/useSession.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/system/components/FlagsSummary.tsx": {
@@ -205,6 +308,14 @@
   "apps/admin/src/features/system/components/SystemScreen.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/system/components/VersionTable.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/admin/src/features/system/hooks/useSystemVersions.ts": {
@@ -212,13 +323,24 @@
       "count": 3
     }
   },
+  "apps/admin/src/features/templates/components/ParamTable.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/admin/src/features/templates/components/PreviewPanel.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/templates/components/TemplatesScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -227,6 +349,9 @@
       "count": 2
     },
     "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -238,21 +363,53 @@
   "apps/admin/src/features/usage/components/DailyChart.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/usage/components/FunnelChart.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/usage/components/ProductAnalytics.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/admin/src/features/usage/components/RangeForm.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/usage/components/ReportsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/usage/components/ScannerResults.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/usage/components/StateNote.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/usage/components/UsageScreen.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/usage/hooks/useRemote.ts": {
@@ -278,6 +435,14 @@
   "apps/admin/src/features/users/components/RolesEditor.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/admin/src/features/users/components/SessionList.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/admin/src/features/users/components/UserCard.tsx": {
@@ -285,6 +450,9 @@
       "count": 6
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -297,6 +465,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
     }
   },
   "apps/admin/src/features/users/hooks/useUserActions.ts": {
@@ -314,9 +485,17 @@
       "count": 1
     }
   },
+  "apps/admin/src/pages/ComingSoonPage.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/admin/test/a11yScreens.test.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/anchor-precedence": {
+      "count": 1
     }
   },
   "apps/admin/test/accountants.test.tsx": {
@@ -333,6 +512,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
     }
   },
   "apps/admin/test/breakGlass.test.tsx": {
@@ -411,6 +593,14 @@
   "apps/bff/src/app.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "apps/bff/src/appShared.ts": {
+    "sonarjs/no-try-promise": {
+      "count": 1
     }
   },
   "apps/bff/src/clients/breakGlassStore.ts": {
@@ -421,6 +611,11 @@
   "apps/bff/src/clients/caseHistory.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    }
+  },
+  "apps/bff/src/clients/dataAccess.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
     }
   },
   "apps/bff/src/clients/downstream.ts": {
@@ -454,9 +649,22 @@
       "count": 1
     }
   },
+  "apps/bff/src/clients/submission.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
   "apps/bff/src/handoffStore.ts": {
     "@typescript-eslint/require-await": {
       "count": 2
+    }
+  },
+  "apps/bff/src/metricLabels.ts": {
+    "sonarjs/concise-regex": {
+      "count": 3
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/bff/src/metrics.ts": {
@@ -467,6 +675,12 @@
   "apps/bff/src/models/finish.ts": {
     "@typescript-eslint/no-deprecated": {
       "count": 3
+    },
+    "sonarjs/deprecation": {
+      "count": 3
+    },
+    "sonarjs/redundant-type-aliases": {
+      "count": 1
     }
   },
   "apps/bff/src/models/firmEvents.ts": {
@@ -507,11 +721,29 @@
       "count": 1
     }
   },
+  "apps/bff/src/routes/booking.ts": {
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "apps/bff/src/routes/calendar.ts": {
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    }
+  },
   "apps/bff/src/routes/caseDocumentRoutes.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "apps/bff/src/routes/caseRoutes.ts": {
+    "sonarjs/concise-regex": {
       "count": 2
     }
   },
@@ -545,7 +777,7 @@
       "count": 1
     },
     "@typescript-eslint/return-await": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/bff/src/routes/firmStore.ts": {
@@ -557,6 +789,11 @@
     }
   },
   "apps/bff/src/routes/firmTemplates.ts": {
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    }
+  },
+  "apps/bff/src/routes/firmWork.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
@@ -607,6 +844,21 @@
       "count": 1
     }
   },
+  "apps/bff/src/schemas/account.ts": {
+    "sonarjs/concise-regex": {
+      "count": 2
+    }
+  },
+  "apps/bff/src/schemas/approvalLinks.ts": {
+    "sonarjs/concise-regex": {
+      "count": 1
+    }
+  },
+  "apps/bff/src/schemas/firm.ts": {
+    "sonarjs/concise-regex": {
+      "count": 1
+    }
+  },
   "apps/bff/src/server.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
@@ -634,6 +886,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/no-inverted-boolean-check": {
+      "count": 1
     }
   },
   "apps/bff/src/services/errorReporting.ts": {
@@ -658,6 +913,11 @@
       "count": 1
     }
   },
+  "apps/bff/src/services/firmAccount.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    }
+  },
   "apps/bff/src/services/firmRail.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -669,10 +929,18 @@
   "apps/bff/src/services/firmScreens.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
     }
   },
   "apps/bff/src/services/flags.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    }
+  },
+  "apps/bff/src/services/homeStages.ts": {
+    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
@@ -687,6 +955,14 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 3
+    }
+  },
+  "apps/bff/src/services/portalHomeRank.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/bff/src/services/prepare.ts": {
@@ -694,11 +970,22 @@
       "count": 2
     }
   },
+  "apps/bff/src/services/records.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
   "apps/bff/src/services/reviewBuilder.ts": {
     "@typescript-eslint/no-deprecated": {
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
@@ -722,6 +1009,9 @@
   },
   "apps/bff/src/telemetry.ts": {
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
       "count": 1
     }
   },
@@ -749,6 +1039,15 @@
       "count": 30
     },
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
+    },
+    "sonarjs/no-hardcoded-passwords": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
       "count": 1
     }
   },
@@ -779,6 +1078,9 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-identical-functions": {
       "count": 1
     }
   },
@@ -835,6 +1137,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 5
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 3
     }
   },
   "apps/bff/test/app.test.ts": {
@@ -851,6 +1156,9 @@
       "count": 21
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
       "count": 1
     }
   },
@@ -906,6 +1214,14 @@
       "count": 3
     }
   },
+  "apps/bff/test/bootstrap.test.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 25
+    }
+  },
   "apps/bff/test/breakGlass.test.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 6
@@ -918,6 +1234,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/bff/test/caseHistory.test.ts": {
@@ -926,6 +1245,28 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 6
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/chaos.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 8
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/chaosHarness.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
     },
     "@typescript-eslint/require-await": {
       "count": 1
@@ -947,6 +1288,96 @@
   "apps/bff/test/contract/adminContract.test.ts": {
     "@typescript-eslint/require-await": {
       "count": 7
+    }
+  },
+  "apps/bff/test/contract/consumer/cannedAnswers.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "apps/bff/test/contract/consumer/example.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    }
+  },
+  "apps/bff/test/contract/consumer/fieldReads.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unnecessary-template-expression": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/contract/consumer/hops.ts": {
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/contract/consumer/identityFirm.test.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/contract/consumer/ids.ts": {
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/contract/consumer/serviceContract.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/contract/consumer/support.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 3
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 3
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 3
+    }
+  },
+  "apps/bff/test/contract/consumer/transport.test.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 2
     }
   },
   "apps/bff/test/contract/emailPreferencesContract.test.ts": {
@@ -974,6 +1405,20 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
+    }
+  },
+  "apps/bff/test/contract/serviceContract.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 5
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 2
     }
   },
   "apps/bff/test/contract/taxpayerContract.test.ts": {
@@ -1007,6 +1452,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/concise-regex": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/bff/test/dataAccess.test.ts": {
@@ -1026,6 +1477,9 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 9
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/bff/test/delegation.test.ts": {
@@ -1055,6 +1509,9 @@
   "apps/bff/test/documents.test.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 14
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/bff/test/documentsHarness.ts": {
@@ -1079,6 +1536,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 3
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/bff/test/downstreamApp.test.ts": {
@@ -1124,6 +1584,12 @@
     },
     "@typescript-eslint/require-await": {
       "count": 11
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 5
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 4
     }
   },
   "apps/bff/test/estimate.test.ts": {
@@ -1132,6 +1598,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-hardcoded-ip": {
+      "count": 1
     }
   },
   "apps/bff/test/finishApproval.test.ts": {
@@ -1190,6 +1659,14 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    }
+  },
+  "apps/bff/test/firmContract.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
+    },
+    "sonarjs/no-empty-collection": {
       "count": 2
     }
   },
@@ -1254,6 +1731,9 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 8
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/bff/test/firmReportsCapacity.test.ts": {
@@ -1286,13 +1766,13 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 4
+      "count": 9
     },
     "@typescript-eslint/no-unsafe-call": {
-      "count": 4
+      "count": 8
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 17
+      "count": 26
     }
   },
   "apps/bff/test/firmSort.test.ts": {
@@ -1304,6 +1784,14 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    }
+  },
+  "apps/bff/test/firmStatementMatching.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 3
     }
   },
   "apps/bff/test/firmStore.test.ts": {
@@ -1326,6 +1814,12 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 3
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/bff/test/firmTimeTracking.test.ts": {
@@ -1346,7 +1840,7 @@
   },
   "apps/bff/test/flags.test.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 11
+      "count": 13
     }
   },
   "apps/bff/test/handBack.test.ts": {
@@ -1357,6 +1851,9 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
       "count": 1
     }
   },
@@ -1416,6 +1913,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/bff/test/jurisdictions.test.ts": {
@@ -1449,6 +1949,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
     }
   },
   "apps/bff/test/metrics.test.ts": {
@@ -1465,6 +1968,14 @@
       "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/natsBus.test.ts": {
+    "sonarjs/no-hardcoded-passwords": {
+      "count": 1
+    },
+    "sonarjs/void-use": {
       "count": 1
     }
   },
@@ -1518,6 +2029,12 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 19
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 4
+    },
+    "sonarjs/no-undefined-argument": {
+      "count": 2
     }
   },
   "apps/bff/test/portalBranding.test.ts": {
@@ -1556,6 +2073,9 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
+    },
+    "sonarjs/no-hardcoded-ip": {
+      "count": 4
     }
   },
   "apps/bff/test/records.test.ts": {
@@ -1617,6 +2137,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 11
     }
   },
   "apps/bff/test/version.test.ts": {
@@ -1630,6 +2153,14 @@
       "count": 8
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/workflows.test.ts": {
+    "@typescript-eslint/require-await": {
       "count": 1
     }
   },
@@ -1674,12 +2205,22 @@
       "count": 1
     }
   },
+  "apps/client/src/api/retryPolicy.ts": {
+    "sonarjs/pseudo-random": {
+      "count": 1
+    }
+  },
   "apps/client/src/api/typed.ts": {
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    }
+  },
+  "apps/client/src/app/+html.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/app/+not-found.tsx": {
@@ -1706,6 +2247,15 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
     }
   },
   "apps/client/src/app/documents/camera.tsx": {
@@ -1719,6 +2269,15 @@
     },
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/app/firm/access-log.tsx": {
@@ -1859,44 +2418,147 @@
       "count": 3
     }
   },
+  "apps/client/src/components/AnswerTile.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/client/src/components/ConfirmDialog.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/components/DocumentTile.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/components/FixItCard.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/components/RepeaterTile.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/components/ShortcutsHost.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/components/SkipToMain.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/components/SummaryCard.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/components/ValueRow.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/components/announcer.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/components/answerTileStyle.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "apps/client/src/components/buttons.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 2
     }
   },
   "apps/client/src/components/ui.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
     }
   },
   "apps/client/src/documents/CaptureSheet.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/documents/HandoffPanel.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 2
     }
   },
   "apps/client/src/documents/ManualForm.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/documents/handoffPanelModel.ts": {
@@ -1924,11 +2586,22 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-inverted-boolean-check": {
+      "count": 3
     }
   },
   "apps/client/src/documents/qr.ts": {
     "@typescript-eslint/no-unsafe-enum-assignment": {
       "count": 1
+    }
+  },
+  "apps/client/src/documents/types.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 2
     }
   },
   "apps/client/src/features/account/api/saveFile.ts": {
@@ -1947,11 +2620,27 @@
       "count": 5
     }
   },
+  "apps/client/src/features/account/components/AccountView.tsx": {
+    "sonarjs/no-redundant-optional": {
+      "count": 9
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
   "apps/client/src/features/account/components/ConsentGate.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/account/components/ConsentsSection.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -1963,14 +2652,51 @@
       "count": 1
     }
   },
+  "apps/client/src/features/account/components/DataAccessView.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/account/components/DeleteSection.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
   "apps/client/src/features/account/components/EmailChangeSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/account/components/EmailPreferencesSection.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/account/components/ExportSection.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/account/components/GoogleNoticeBanner.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/account/components/PasswordChangeSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/account/components/PhoneScreen.tsx": {
@@ -1984,31 +2710,74 @@
   "apps/client/src/features/account/components/PhoneSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/account/components/PhoneView.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/account/components/ReauthPrompt.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/account/components/SessionsSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/account/components/SignInMethodsSection.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/account/components/TextSettingsSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/account/components/TierSection.tsx": {
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/account/components/UpdatedTermsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
+      "count": 6
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/account/hooks/useAccountDeletion.ts": {
@@ -2021,6 +2790,14 @@
       "count": 3
     }
   },
+  "apps/client/src/features/account/hooks/useConsents.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/account/hooks/useDataAccess.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
@@ -2029,16 +2806,33 @@
   "apps/client/src/features/account/hooks/useEmailChange.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/account/hooks/useEmailPreferences.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/account/hooks/usePasswordChange.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
       "count": 2
     }
   },
   "apps/client/src/features/account/hooks/usePhone.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
     }
   },
   "apps/client/src/features/account/hooks/useReauthentication.ts": {
@@ -2049,11 +2843,31 @@
   "apps/client/src/features/account/hooks/useSessions.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/account/hooks/useSignInMethods.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/account/hooks/useTextSettings.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/account/model/consentGate.ts": {
@@ -2061,9 +2875,24 @@
       "count": 1
     }
   },
+  "apps/client/src/features/account/model/consents.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/account/model/phone.ts": {
+    "sonarjs/concise-regex": {
+      "count": 2
+    }
+  },
   "apps/client/src/features/accountantProfile/components/AccountantProfileScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    }
+  },
+  "apps/client/src/features/accountantProfile/components/AccountantProfileView.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/accountantProfile/hooks/useAccountantProfile.ts": {
@@ -2085,16 +2914,25 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/accountantWorkspace/components/ClientClaimScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/accountantWorkspace/components/ManagedClients.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/accountantWorkspace/hooks/useAccountantWorkspaces.ts": {
@@ -2110,12 +2948,43 @@
       "count": 1
     }
   },
+  "apps/client/src/features/accountantWorkspace/model/accountantWorkspace.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/appLock/AppLockProvider.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/appLock/components/AppLockOverlay.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/appLock/model/appLockController.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/approval/components/ApprovalScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/approval/components/ApprovalView.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/approvalLink/api/approvalLinkApi.ts": {
@@ -2123,14 +2992,33 @@
       "count": 2
     }
   },
+  "apps/client/src/features/approvalLink/components/ApprovalLinkPanel.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/approvalLink/components/LinkApprovalScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
     }
   },
   "apps/client/src/features/approvalLink/hooks/useLinkApproval.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    }
+  },
+  "apps/client/src/features/approvalLink/model/approvalLink.ts": {
+    "sonarjs/concise-regex": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
     }
   },
   "apps/client/src/features/booking/components/AvailabilityScreen.tsx": {
@@ -2145,6 +3033,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/booking/components/BookingHomeCard.tsx": {
@@ -2158,11 +3049,31 @@
   "apps/client/src/features/booking/components/PortalBookingScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 8
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/calendarLink/RespondScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/capture/components/CameraScreen.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/capture/components/CameraStage.tsx": {
@@ -2171,16 +3082,30 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/capture/components/PagesStrip.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "apps/client/src/features/capture/components/PermissionGate.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/capture/components/QuadOverlay.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/capture/hooks/detectionLoop.ts": {
@@ -2211,9 +3136,27 @@
       "count": 12
     }
   },
+  "apps/client/src/features/capture/model/quad.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/capture/model/warp.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/chat/components/ChatView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/chat/components/FirmClientChat.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/chat/hooks/useChatOutbox.ts": {
@@ -2223,6 +3166,11 @@
   },
   "apps/client/src/features/chat/hooks/useLiveChat.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/chat/model/chatLines.ts": {
+    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
@@ -2242,10 +3190,21 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/cookieConsent/components/PurposeSwitch.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/cookieConsent/components/StorageList.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -2267,11 +3226,27 @@
   "apps/client/src/features/corrections/components/CorrectionPanel.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
+    }
+  },
+  "apps/client/src/features/corrections/components/CorrectionSection.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/corrections/hooks/useCorrection.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    }
+  },
+  "apps/client/src/features/corrections/model/correction.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/delegation/components/AcceptInvitationScreen.tsx": {
@@ -2280,10 +3255,18 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/delegation/components/ActingBanner.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/delegation/components/ActingBannerView.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -2298,6 +3281,9 @@
   "apps/client/src/features/delegation/components/ClientsView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/delegation/components/DelegationsScreen.tsx": {
@@ -2311,6 +3297,9 @@
   "apps/client/src/features/delegation/components/DelegationsView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
     }
   },
   "apps/client/src/features/delegation/components/InviteFormView.tsx": {
@@ -2325,16 +3314,43 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
+  "apps/client/src/features/delegation/components/SignedInGate.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/delegation/hooks/useClients.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
   "apps/client/src/features/delegation/hooks/useDelegationManager.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    }
+  },
+  "apps/client/src/features/delegation/hooks/useDelegations.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/delegation/model/delegation.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/src/features/documentRequests/api/documentRequests.ts": {
@@ -2345,11 +3361,32 @@
   "apps/client/src/features/documentRequests/components/AskForDocuments.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/documentRequests/components/DocumentRequestsPanel.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/documentRequests/components/DocumentRequestsSection.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/documentRequests/components/RequestLists.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/documents/components/DocumentDropZone.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/documents/components/DocumentGroups.tsx": {
@@ -2358,10 +3395,21 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/documents/components/DocumentsStates.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/documents/components/DropArea.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -2371,10 +3419,16 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/documents/components/UploadProgressBar.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -2393,6 +3447,19 @@
       "count": 1
     }
   },
+  "apps/client/src/features/documents/model/uploadQueue.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/void-use": {
+      "count": 4
+    }
+  },
+  "apps/client/src/features/errorReporting/api/install.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    }
+  },
   "apps/client/src/features/errorReporting/api/transport.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -2400,6 +3467,17 @@
   },
   "apps/client/src/features/errorReporting/components/ReportingErrorBoundary.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/function-return-type": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/finish/components/AckCheckbox.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -2409,21 +3487,49 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 9
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 9
     }
   },
   "apps/client/src/features/finish/components/DetailsView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/finish/components/FinishView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/finish/components/LoadStates.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/finish/components/PreparedView.tsx": {
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/finish/components/ReliefPartiesSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/finish/components/ReviewView.tsx": {
@@ -2435,6 +3541,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 15
     }
   },
   "apps/client/src/features/finish/components/Screens.tsx": {
@@ -2446,6 +3558,15 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    },
+    "sonarjs/todo-tag": {
+      "count": 1
     }
   },
   "apps/client/src/features/finish/hooks/useChildForms.ts": {
@@ -2457,6 +3578,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 2
     }
   },
   "apps/client/src/features/finish/hooks/useDetailsForm.ts": {
@@ -2472,6 +3596,9 @@
   "apps/client/src/features/finish/model/children.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/finish/model/details.ts": {
@@ -2479,9 +3606,25 @@
       "count": 1
     }
   },
+  "apps/client/src/features/finish/model/money.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/finish/model/reliefParties.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
+    },
+    "sonarjs/concise-regex": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/finish/model/validators.ts": {
+    "sonarjs/concise-regex": {
+      "count": 4
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/api/firmApi.ts": {
@@ -2490,6 +3633,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 17
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/api/jobRequestsQueries.ts": {
@@ -2510,11 +3659,29 @@
   "apps/client/src/features/firm/components/AccessLogScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 9
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/AmlScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 10
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/firm/components/AreaTabs.tsx": {
@@ -2523,11 +3690,23 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/AuthoritiesCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/BillingForms.tsx": {
@@ -2536,11 +3715,23 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/BillingScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/BillingSettingsCard.tsx": {
@@ -2549,16 +3740,25 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/BridgesCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/CalendarBoard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 10
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/CalendarLists.tsx": {
@@ -2567,16 +3767,25 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/CalendarScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/CalendarView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/CapacitySettings.tsx": {
@@ -2584,6 +3793,9 @@
       "count": 2
     },
     "@typescript-eslint/no-misused-promises": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 2
     }
   },
@@ -2596,11 +3808,23 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/ClientOverviewScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/ClientOverviewView.tsx": {
@@ -2618,11 +3842,23 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/ClientRail.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
     }
   },
   "apps/client/src/features/firm/components/ClientsScreen.tsx": {
@@ -2633,6 +3869,12 @@
   "apps/client/src/features/firm/components/ClientsView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/CrmCards.tsx": {
@@ -2641,6 +3883,12 @@
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/DocumentViews.tsx": {
@@ -2652,6 +3900,12 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/DocumentsScreen.tsx": {
@@ -2663,6 +3917,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 8
     }
   },
   "apps/client/src/features/firm/components/EngagementForms.tsx": {
@@ -2670,6 +3930,9 @@
       "count": 21
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 4
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 4
     }
   },
@@ -2679,6 +3942,15 @@
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/EntityRetentionSection.tsx": {
@@ -2687,10 +3959,22 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/FileParts.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 6
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 6
     }
   },
@@ -2700,21 +3984,57 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
+    }
+  },
+  "apps/client/src/features/firm/components/FindMatchesButton.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/FirmDefaults.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
       "count": 1
     }
   },
   "apps/client/src/features/firm/components/FirmEntry.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/FirmMailCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 8
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/firm/components/FirmParts.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
+    }
+  },
+  "apps/client/src/features/firm/components/FirmPeople.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/FirmShell.tsx": {
@@ -2723,16 +4043,25 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/FirstReplySetting.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/HandBackCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/HandBackScreen.tsx": {
@@ -2741,6 +4070,12 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/InboxScreen.tsx": {
@@ -2751,6 +4086,9 @@
   "apps/client/src/features/firm/components/InboxToolsSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/InboxView.tsx": {
@@ -2762,6 +4100,17 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/firm/components/IntakeScreen.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/JobRequestsCard.tsx": {
@@ -2770,6 +4119,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/JobReview.tsx": {
@@ -2778,10 +4133,22 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/JobReviewSection.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -2794,6 +4161,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/MeetingPanel.tsx": {
@@ -2802,6 +4175,18 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/firm/components/MoreScreen.tsx": {
@@ -2812,14 +4197,40 @@
       "count": 6
     }
   },
+  "apps/client/src/features/firm/components/MoreView.tsx": {
+    "sonarjs/no-redundant-optional": {
+      "count": 7
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
   "apps/client/src/features/firm/components/NotificationsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/NraScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/OffboardingScreen.tsx": {
@@ -2828,11 +4239,20 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/PaletteList.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/PenaltiesScreen.tsx": {
@@ -2840,6 +4260,9 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
       "count": 1
     }
   },
@@ -2854,6 +4277,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/firm/components/PlannerCard.tsx": {
@@ -2862,16 +4288,28 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/PortalAccessCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 5
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 5
     }
   },
   "apps/client/src/features/firm/components/PortalBrandingCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/RecordScreen.tsx": {
@@ -2880,26 +4318,44 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/RecordSections.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 9
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/RecordSheet.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/firm/components/RecordSheetTabs.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 9
     }
   },
   "apps/client/src/features/firm/components/RecurringTemplateEditor.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 9
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/RecurringWorkScreen.tsx": {
@@ -2911,6 +4367,18 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/RegistersScreen.tsx": {
@@ -2919,11 +4387,23 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/ReportsScreen.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/ReportsView.tsx": {
@@ -2932,6 +4412,15 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/RunningTimerBar.tsx": {
@@ -2940,11 +4429,17 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/SearchHost.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/SearchOverlay.tsx": {
@@ -2953,6 +4448,12 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/SettingsTabs.tsx": {
@@ -2961,6 +4462,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/SideSheet.tsx": {
@@ -2968,6 +4472,28 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/firm/components/StatementMatchesView.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 6
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "apps/client/src/features/firm/components/StatementMatchingSetting.tsx": {
+    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
@@ -2977,11 +4503,23 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 6
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/TeamScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 9
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/firm/components/TemplateEditor.tsx": {
@@ -2990,6 +4528,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/TemplateEditorParts.tsx": {
@@ -2998,6 +4542,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/TemplateLibraryScreen.tsx": {
@@ -3005,6 +4555,9 @@
       "count": 9
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -3014,6 +4567,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/TemplatesScreen.tsx": {
@@ -3022,6 +4581,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/ThreadStatesSection.tsx": {
@@ -3030,11 +4595,26 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/TimeScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/TimeSettingsCard.tsx": {
@@ -3046,6 +4626,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/firm/components/TimerControl.tsx": {
@@ -3054,6 +4637,9 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/TodayScreen.tsx": {
@@ -3067,11 +4653,27 @@
   "apps/client/src/features/firm/components/TodayView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
+  "apps/client/src/features/firm/components/UpdatesButton.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/UpdatesSheet.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/firm/components/WebOnlyGate.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/WorkflowGuideTabs.tsx": {
@@ -3083,10 +4685,19 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/WorkflowKindHow.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -3096,6 +4707,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/firm/components/WorkflowsPhoneList.tsx": {
@@ -3103,6 +4717,9 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -3112,11 +4729,20 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/components/WorkspaceFrame.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/components/WorkspaceSidebar.tsx": {
@@ -3125,6 +4751,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/dragDrop.ts": {
@@ -3135,6 +4767,14 @@
   "apps/client/src/features/firm/hooks/FirmLive.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/firm/hooks/FirmProvider.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/hooks/liveConnection.ts": {
@@ -3184,6 +4824,9 @@
   "apps/client/src/features/firm/hooks/useFirmShortcuts.ts": {
     "@typescript-eslint/no-deprecated": {
       "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/hooks/useHandBack.ts": {
@@ -3247,6 +4890,9 @@
   "apps/client/src/features/firm/hooks/useTemplateLibrary.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/hooks/useTemplateSave.ts": {
@@ -3265,6 +4911,9 @@
   "apps/client/src/features/firm/hooks/useThreadStates.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/hooks/useTimeSettings.ts": {
@@ -3281,16 +4930,30 @@
     },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/firm/model/accessFilter.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/aml.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/clientFile.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/crm.ts": {
@@ -3299,6 +4962,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/documentStore.ts": {
@@ -3323,6 +4989,9 @@
   "apps/client/src/features/firm/model/engagements.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/concise-regex": {
+      "count": 2
     }
   },
   "apps/client/src/features/firm/model/entityRetention.ts": {
@@ -3330,6 +4999,9 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/different-types-comparison": {
       "count": 1
     }
   },
@@ -3349,20 +5021,50 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/concise-regex": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/firm/model/letters.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/palette.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/firm/model/pipeline.ts": {
+    "sonarjs/different-types-comparison": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
       "count": 1
     }
   },
   "apps/client/src/features/firm/model/plannerWeek.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-inverted-boolean-check": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/portalAccess.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/firm/model/recordSheet.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-selector-parameter": {
       "count": 1
     }
   },
@@ -3391,6 +5093,19 @@
       "count": 1
     }
   },
+  "apps/client/src/features/firm/model/team.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/firm/model/templateLibrary.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 4
+    }
+  },
   "apps/client/src/features/firm/model/threadStates.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -3402,11 +5117,17 @@
   "apps/client/src/features/firm/model/time.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/timer.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/function-return-type": {
+      "count": 1
     }
   },
   "apps/client/src/features/firm/model/triage.ts": {
@@ -3416,6 +5137,12 @@
   },
   "apps/client/src/features/firm/model/webLink.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
       "count": 1
     }
   },
@@ -3427,6 +5154,9 @@
   "apps/client/src/features/firm/model/workspaceNav.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/src/features/firmInvite/components/JoinFirmScreen.tsx": {
@@ -3435,11 +5165,17 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/guide/components/MaraAvatar.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/help/components/HelpArticleScreen.tsx": {
@@ -3448,6 +5184,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/help/components/HelpGate.tsx": {
@@ -3461,6 +5200,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/help/components/HelpSection.tsx": {
@@ -3480,6 +5222,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/history/api/history.ts": {
@@ -3493,6 +5238,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/client/src/features/history/components/HistoryView.tsx": {
@@ -3504,6 +5252,17 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
+    }
+  },
+  "apps/client/src/features/history/components/VersionDiffView.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 5
     }
   },
   "apps/client/src/features/history/hooks/useHistory.ts": {
@@ -3511,9 +5270,20 @@
       "count": 3
     }
   },
+  "apps/client/src/features/history/model/history.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/home/components/HomeBody.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/home/components/HomeReturns.tsx": {
@@ -3525,6 +5295,17 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
+  "apps/client/src/features/home/components/HomeStages.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/home/components/SignedInHome.tsx": {
@@ -3533,16 +5314,25 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 7
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/home/hooks/useReturns.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
   "apps/client/src/features/home/model/returns.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-misleading-array-reverse": {
+      "count": 1
     }
   },
   "apps/client/src/features/legal/components/LegalFooter.tsx": {
@@ -3559,6 +5349,9 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/legal/components/LegalSection.tsx": {
@@ -3578,6 +5371,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/function-return-type": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
     }
   },
   "apps/client/src/features/legal/hooks/useLegalDocument.ts": {
@@ -3588,12 +5387,25 @@
       "count": 1
     }
   },
+  "apps/client/src/features/legal/model/markdown.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 5
+    }
+  },
   "apps/client/src/features/links/components/NotificationLinkHandler.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    }
+  },
+  "apps/client/src/features/links/model/deepLink.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
     }
   },
   "apps/client/src/features/notifications/api/notificationsApi.ts": {
@@ -3604,6 +5416,15 @@
   "apps/client/src/features/notifications/components/ControlsSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/notifications/components/NotificationSettingsScreen.tsx": {
@@ -3612,10 +5433,22 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/notifications/components/PushSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -3624,6 +5457,12 @@
       "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -3642,9 +5481,20 @@
       "count": 1
     }
   },
+  "apps/client/src/features/portal/components/AccountScreen.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/portal/components/DocumentsView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/portal/components/FeedbackCard.tsx": {
@@ -3666,10 +5516,19 @@
   "apps/client/src/features/portal/components/HomeView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/portal/components/InvoicesScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -3679,36 +5538,78 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "apps/client/src/features/portal/components/MessagesView.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/portal/components/PaymentMethodsSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/portal/components/PortalEntry.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/portal/components/PortalHeader.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/portal/components/PortalParts.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/portal/components/PortalShell.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/portal/components/ProposalsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
     }
   },
   "apps/client/src/features/portal/components/RequestChecklist.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "apps/client/src/features/portal/hooks/PortalProvider.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/portal/hooks/useBranding.ts": {
@@ -3718,6 +5619,9 @@
   },
   "apps/client/src/features/portal/hooks/useFeedback.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
       "count": 1
     }
   },
@@ -3731,6 +5635,11 @@
   },
   "apps/client/src/features/portal/hooks/usePortalAccess.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/portal/hooks/usePortalRequests.ts": {
+    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
@@ -3752,6 +5661,11 @@
       "count": 2
     }
   },
+  "apps/client/src/features/portal/model/away.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    }
+  },
   "apps/client/src/features/portal/model/invoices.ts": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
@@ -3770,12 +5684,25 @@
       "count": 1
     }
   },
+  "apps/client/src/features/portal/model/requests.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/portal/model/types.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    }
+  },
   "apps/client/src/features/portalInvite/components/JoinPortalScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/portalInvite/hooks/useJoinPortal.ts": {
@@ -3793,12 +5720,20 @@
       "count": 3
     }
   },
+  "apps/client/src/features/questionnaire/api/encryptedStore.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 2
+    }
+  },
   "apps/client/src/features/questionnaire/components/BlockInterviewScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/components/BlockPageScreen.tsx": {
@@ -3810,6 +5745,44 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
+  "apps/client/src/features/questionnaire/components/EstimateBanner.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/GreetingHeader.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/HelpSheet.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/InterviewFrame.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/questionnaire/components/InterviewScreen.tsx": {
@@ -3821,45 +5794,135 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
+    },
+    "sonarjs/different-types-comparison": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/InterviewStates.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/questionnaire/components/OutcomeScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/questionnaire/components/QuestionHeading.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/components/QuestionScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "apps/client/src/features/questionnaire/components/ReassuranceStrip.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/ReliefsFound.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/components/SaveIndicator.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/SectionBreakGate.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/SectionBreakScreen.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/SectionDoneScreen.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/SidePanel.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
   "apps/client/src/features/questionnaire/components/SkipLink.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/StageDrawer.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/components/StageList.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/features/questionnaire/components/StageProgress.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/questionnaire/components/StopScreens.tsx": {
+    "sonarjs/no-redundant-optional": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/questionnaire/components/useInterviewFrame.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
       "count": 1
     }
   },
@@ -3882,6 +5945,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
     }
   },
   "apps/client/src/features/questionnaire/hooks/useOfflineSave.ts": {
@@ -3902,6 +5968,12 @@
   "apps/client/src/features/questionnaire/model/answerQueue.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/different-types-comparison": {
+      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/model/chunkedStore.ts": {
@@ -3912,6 +5984,11 @@
       "count": 2
     }
   },
+  "apps/client/src/features/questionnaire/model/routing.ts": {
+    "sonarjs/concise-regex": {
+      "count": 1
+    }
+  },
   "apps/client/src/features/questionnaire/model/stage.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
@@ -3920,6 +5997,12 @@
   "apps/client/src/features/records/components/FieldParts.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
     }
   },
   "apps/client/src/features/records/components/PanelParts.tsx": {
@@ -3928,11 +6011,20 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 6
     }
   },
   "apps/client/src/features/records/components/RecordPanel.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/features/records/hooks/useRecordPanel.ts": {
@@ -3953,6 +6045,16 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "apps/client/src/features/records/model/types.ts": {
+    "sonarjs/no-redundant-optional": {
+      "count": 4
+    }
+  },
+  "apps/client/src/features/settings/components/BiometricLockSection.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },
@@ -3981,9 +6083,23 @@
       "count": 1
     }
   },
+  "apps/client/src/i18n/portalMessages.ts": {
+    "sonarjs/todo-tag": {
+      "count": 1
+    }
+  },
   "apps/client/src/interview/QuestionRenderer.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 10
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    },
+    "sonarjs/use-type-alias": {
+      "count": 1
     }
   },
   "apps/client/src/interview/choices.tsx": {
@@ -3995,16 +6111,33 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
+    },
+    "sonarjs/different-types-comparison": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/interview/fields.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
     }
   },
   "apps/client/src/interview/helpOwner.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
+    }
+  },
+  "apps/client/src/interview/identifiers.ts": {
+    "sonarjs/concise-regex": {
+      "count": 1
     }
   },
   "apps/client/src/interview/keyboard.ts": {
@@ -4018,6 +6151,20 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/function-return-type": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 2
+    }
+  },
+  "apps/client/src/platform/PlatformProvider.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/src/platform/keyValueStore.ts": {
@@ -4027,6 +6174,11 @@
   },
   "apps/client/src/platform/native/files.ts": {
     "@typescript-eslint/return-await": {
+      "count": 1
+    }
+  },
+  "apps/client/src/platform/native/oauth.ts": {
+    "sonarjs/super-linear-regex": {
       "count": 1
     }
   },
@@ -4049,6 +6201,9 @@
   "apps/client/src/platform/testing.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/void-use": {
+      "count": 5
     }
   },
   "apps/client/src/platform/testingScanner.ts": {
@@ -4056,6 +6211,9 @@
       "count": 2
     },
     "@typescript-eslint/unbound-method": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
@@ -4088,6 +6246,12 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -4126,6 +6290,12 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/client/test/a11yFirmPortal.test.tsx": {
@@ -4133,6 +6303,12 @@
       "count": 8
     },
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
       "count": 1
     }
   },
@@ -4148,6 +6324,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 1
     }
   },
   "apps/client/test/account.test.tsx": {
@@ -4168,6 +6347,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/test/accountChanges.test.tsx": {
@@ -4199,6 +6381,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/accountantProfile.test.tsx": {
@@ -4213,6 +6398,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/accountantWorkspace.test.tsx": {
@@ -4239,11 +6427,22 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    }
+  },
+  "apps/client/test/answerTile.test.tsx": {
+    "sonarjs/no-floating-point-equality": {
+      "count": 1
     }
   },
   "apps/client/test/apiQuery.test.ts": {
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
     }
   },
   "apps/client/test/apiQueryHooks.test.tsx": {
@@ -4303,6 +6502,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 4
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
     }
   },
   "apps/client/test/authorities.test.tsx": {
@@ -4336,6 +6538,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 23
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 2
     }
   },
   "apps/client/test/bookkeepingBridges.test.tsx": {
@@ -4350,6 +6555,11 @@
     },
     "@typescript-eslint/require-await": {
       "count": 9
+    }
+  },
+  "apps/client/test/bootstrap.test.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
     }
   },
   "apps/client/test/buttonHierarchy.test.tsx": {
@@ -4378,6 +6588,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-functions": {
+      "count": 1
     }
   },
   "apps/client/test/captureModels.test.ts": {
@@ -4410,6 +6623,20 @@
   "apps/client/test/catalogue.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    }
+  },
+  "apps/client/test/chaosDegrade.test.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 6
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/no-unused-collection": {
+      "count": 1
     }
   },
   "apps/client/test/chatOutboxChunks.test.ts": {
@@ -4466,6 +6693,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 12
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/clientRail.test.tsx": {
@@ -4477,6 +6707,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 4
     }
   },
   "apps/client/test/clientVersion.test.tsx": {
@@ -4496,6 +6729,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/componentsA11yGuard.test.tsx": {
@@ -4513,7 +6749,7 @@
   },
   "apps/client/test/consents.test.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 20
+      "count": 24
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -4539,6 +6775,15 @@
     },
     "@typescript-eslint/require-await": {
       "count": 7
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/client/test/corrections.test.tsx": {
@@ -4572,6 +6817,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 1
     }
   },
   "apps/client/test/dataAccess.test.tsx": {
@@ -4583,11 +6831,22 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    }
+  },
+  "apps/client/test/deepLinks.test.ts": {
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
     }
   },
   "apps/client/test/delegationModel.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/delegationScreens.test.tsx": {
@@ -4620,6 +6879,9 @@
       "count": 2
     },
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
       "count": 1
     }
   },
@@ -4655,6 +6917,9 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 3
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/client/test/documents.test.ts": {
@@ -4701,6 +6966,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 2
     }
   },
   "apps/client/test/entityRetention.test.tsx": {
@@ -4738,6 +7006,9 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 2
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 3
     }
   },
   "apps/client/test/finishModel.test.ts": {
@@ -4761,6 +7032,9 @@
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 5
     }
   },
   "apps/client/test/firmBankImportUpload.test.tsx": {
@@ -4792,6 +7066,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 8
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/test/firmCapacityReports.test.tsx": {
@@ -4842,6 +7119,12 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 3
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 1
+    },
+    "sonarjs/testing-library-query-assertion": {
+      "count": 1
     }
   },
   "apps/client/test/firmFixtures.tsx": {
@@ -4906,6 +7189,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 5
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
     }
   },
   "apps/client/test/firmPlanner.test.tsx": {
@@ -4945,6 +7231,9 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 2
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/client/test/firmScreens.test.tsx": {
@@ -4962,6 +7251,9 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 4
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 1
     }
   },
   "apps/client/test/firmShortcuts.test.tsx": {
@@ -4976,6 +7268,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 3
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/test/firmTimeTracking.test.tsx": {
@@ -5007,6 +7302,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
     }
   },
   "apps/client/test/firmWorkScreens.test.tsx": {
@@ -5032,6 +7330,23 @@
       "count": 9
     },
     "@typescript-eslint/unbound-method": {
+      "count": 2
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 3
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 8
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "apps/client/test/flags.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
       "count": 2
     }
   },
@@ -5076,6 +7391,9 @@
       "count": 1
     },
     "@typescript-eslint/require-await": {
+      "count": 2
+    },
+    "sonarjs/no-alphabetical-sort": {
       "count": 2
     }
   },
@@ -5123,6 +7441,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 8
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/test/inboxTools.test.tsx": {
@@ -5148,6 +7469,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 3
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/interviewFrame.test.tsx": {
@@ -5160,6 +7484,12 @@
       "count": 1
     },
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
       "count": 1
     }
   },
@@ -5208,6 +7538,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 2
     }
   },
   "apps/client/test/keyboard.test.tsx": {
@@ -5240,11 +7573,22 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/mara.test.tsx": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    }
+  },
+  "apps/client/test/native/adapterParity.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 4
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/test/native/files.test.ts": {
@@ -5260,11 +7604,17 @@
   "apps/client/test/native/pageViews.test.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/native/platformFiles.test.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/test/native/platformSelection.test.tsx": {
@@ -5280,6 +7630,11 @@
   "apps/client/test/native/scanner.test.ts": {
     "@typescript-eslint/require-await": {
       "count": 2
+    }
+  },
+  "apps/client/test/native/sharedWithPhone.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/test/native/support.ts": {
@@ -5313,6 +7668,17 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 12
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "apps/client/test/offlineProbe.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/test/offlineQueue.test.ts": {
@@ -5321,6 +7687,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 6
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/test/offlineSave.test.tsx": {
@@ -5335,6 +7704,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 4
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/outcomeScreen.test.tsx": {
@@ -5385,6 +7757,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/phone.test.tsx": {
@@ -5409,6 +7784,9 @@
   },
   "apps/client/test/phoneModel.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
       "count": 1
     }
   },
@@ -5454,6 +7832,9 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "apps/client/test/portalProposals.test.tsx": {
@@ -5461,6 +7842,9 @@
       "count": 4
     },
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/assertions-in-tests": {
       "count": 1
     }
   },
@@ -5479,6 +7863,9 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 12
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 3
     }
   },
   "apps/client/test/primitives.test.tsx": {
@@ -5492,6 +7879,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 9
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
     }
   },
   "apps/client/test/questionScreen.test.tsx": {
@@ -5519,6 +7909,12 @@
     },
     "@typescript-eslint/require-await": {
       "count": 3
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/test/records.test.tsx": {
@@ -5530,6 +7926,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/client/test/recurringWork.test.tsx": {
@@ -5561,6 +7960,9 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/reliefDetails.test.ts": {
@@ -5606,6 +8008,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/test/retryPolicy.test.ts": {
@@ -5614,6 +8022,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
     }
   },
   "apps/client/test/routing.test.ts": {
@@ -5624,17 +8035,36 @@
       "count": 2
     }
   },
+  "apps/client/test/rowCard.test.tsx": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
   "apps/client/test/rulepack-contract.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/concise-regex": {
+      "count": 1
+    }
+  },
+  "apps/client/test/secretStorage.test.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/test/sectionBreak.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/setupNative.ts": {
@@ -5648,6 +8078,14 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "apps/client/test/shortcuts.test.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
     }
   },
   "apps/client/test/signInMethods.test.tsx": {
@@ -5667,6 +8105,40 @@
       "count": 2
     },
     "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "sonarjs/no-hardcoded-passwords": {
+      "count": 1
+    }
+  },
+  "apps/client/test/statementMatches.test.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 13
+    },
+    "sonarjs/assertions-in-tests": {
+      "count": 3
+    }
+  },
+  "apps/client/test/storageInventory.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "sonarjs/explicit-test-skip": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
       "count": 1
     }
   },
@@ -5716,6 +8188,9 @@
   "apps/client/test/support/importGraph.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "apps/client/test/tabletSheets.test.tsx": {
@@ -5744,6 +8219,11 @@
     },
     "@typescript-eslint/require-await": {
       "count": 3
+    }
+  },
+  "apps/client/test/themeContrast.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/themeMode.test.tsx": {
@@ -5777,6 +8257,9 @@
     },
     "@typescript-eslint/require-await": {
       "count": 7
+    },
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
     }
   },
   "apps/client/test/uploadFailures.test.tsx": {
@@ -5799,6 +8282,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/public-static-readonly": {
+      "count": 1
     }
   },
   "apps/client/test/uploadLeftovers.test.tsx": {
@@ -5821,6 +8310,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "apps/client/test/workflows.test.tsx": {
@@ -5833,17 +8325,29 @@
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     },
+    "@typescript-eslint/no-unsafe-argument": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 2
+    },
     "@typescript-eslint/no-unsafe-call": {
-      "count": 1
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
+      "count": 3
     },
     "@typescript-eslint/require-await": {
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "sonarjs/assertions-in-tests": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/client/test/workspaceFrame.test.tsx": {
@@ -5884,6 +8388,27 @@
       "count": 1
     }
   },
+  "packages/api-types/src/index.ts": {
+    "sonarjs/redundant-type-aliases": {
+      "count": 1
+    }
+  },
+  "packages/authz/test/catalogue.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
+    },
+    "sonarjs/no-misleading-array-reverse": {
+      "count": 1
+    }
+  },
+  "packages/authz/test/vectors.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 5
+    },
+    "sonarjs/no-misleading-array-reverse": {
+      "count": 1
+    }
+  },
   "packages/authz/vitest.config.ts": {
     "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -5900,6 +8425,11 @@
       "count": 2
     }
   },
+  "packages/e2e/scripts/rollout-args.mjs": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "packages/e2e/tests/a11y-baseline.test.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 10
@@ -5908,6 +8438,9 @@
   "packages/e2e/tests/a11y.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "packages/e2e/tests/account.spec.ts": {
@@ -5948,6 +8481,9 @@
   "packages/e2e/tests/admin/admin-screens.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
     }
   },
   "packages/e2e/tests/admin/help-support.spec.ts": {
@@ -5974,6 +8510,9 @@
     },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 1
     }
   },
   "packages/e2e/tests/chaos/chaos.spec.ts": {
@@ -5994,6 +8533,12 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
     }
   },
   "packages/e2e/tests/chaos/vm.ts": {
@@ -6001,6 +8546,9 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
       "count": 1
     }
   },
@@ -6045,6 +8593,9 @@
   "packages/e2e/tests/env.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 2
     }
   },
   "packages/e2e/tests/firm/identity.ts": {
@@ -6068,6 +8619,18 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 10
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-assignments": {
+      "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "packages/e2e/tests/firm/month-end.spec.ts": {
@@ -6088,6 +8651,18 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
+    },
+    "sonarjs/concise-regex": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 1
+    },
+    "sonarjs/no-misleading-array-reverse": {
+      "count": 1
     }
   },
   "packages/e2e/tests/firm/phone.spec.ts": {
@@ -6127,6 +8702,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 9
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
     }
   },
   "packages/e2e/tests/firm/world.ts": {
@@ -6150,10 +8728,16 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 39
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
     }
   },
   "packages/e2e/tests/fixtures.ts": {
     "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
       "count": 2
     }
   },
@@ -6184,6 +8768,9 @@
   "packages/e2e/tests/i18n.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "sonarjs/concise-regex": {
+      "count": 1
     }
   },
   "packages/e2e/tests/isolation/isolation.spec.ts": {
@@ -6235,6 +8822,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
+    },
+    "sonarjs/pseudo-random": {
+      "count": 1
     }
   },
   "packages/e2e/tests/journey-change-after-approval.spec.ts": {
@@ -6277,6 +8867,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 2
     }
   },
   "packages/e2e/tests/keyboard.spec.ts": {
@@ -6301,11 +8894,20 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 6
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "packages/e2e/tests/log-audit.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 1
+    },
+    "sonarjs/pseudo-random": {
+      "count": 5
     }
   },
   "packages/e2e/tests/milestone-2.spec.ts": {
@@ -6314,6 +8916,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 14
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
     }
   },
   "packages/e2e/tests/pdfText.ts": {
@@ -6345,11 +8950,17 @@
   "packages/e2e/tests/privacy-no-tracking.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    },
+    "sonarjs/void-use": {
+      "count": 1
     }
   },
   "packages/e2e/tests/relief-details.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/argument-type": {
+      "count": 1
     }
   },
   "packages/e2e/tests/rollout/zero-downtime.spec.ts": {
@@ -6358,6 +8969,15 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 10
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
     }
   },
   "packages/e2e/tests/text-sink.ts": {
@@ -6375,6 +8995,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
+    },
+    "sonarjs/pseudo-random": {
+      "count": 1
     }
   },
   "packages/e2e/tests/visual/firm.spec.ts": {
@@ -6391,6 +9014,19 @@
   "packages/e2e/tests/visual/support.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
+    },
+    "sonarjs/regex-complexity": {
+      "count": 1
+    }
+  },
+  "packages/flags/src/evaluate.ts": {
+    "sonarjs/function-return-type": {
+      "count": 1
+    }
+  },
+  "packages/flags/src/provider.ts": {
+    "sonarjs/no-identical-functions": {
+      "count": 1
     }
   },
   "packages/flags/src/snapshot.ts": {
@@ -6404,6 +9040,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "packages/flags/vitest.config.ts": {
@@ -6415,6 +9054,11 @@
     },
     "@typescript-eslint/no-useless-default-assignment": {
       "count": 1
+    }
+  },
+  "packages/test-data/src/identifiers.ts": {
+    "sonarjs/concise-regex": {
+      "count": 4
     }
   },
   "packages/test-data/src/synthetic.ts": {
@@ -6435,6 +9079,11 @@
       "count": 1
     },
     "@typescript-eslint/no-useless-default-assignment": {
+      "count": 1
+    }
+  },
+  "scripts/ci-affected.test.mjs": {
+    "no-restricted-syntax": {
       "count": 1
     }
   }

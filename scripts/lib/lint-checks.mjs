@@ -21,7 +21,7 @@ const NOT_DOCS = /^(?!docs\/)(?!.*\.md$)/;
 const KOTLIN =
   /\.(kt|kts)$|^(buildSrc|gradle|config\/detekt|tools\/detekt-rules)\/|detekt-baseline\.xml$|^\.editorconfig$/;
 const TS =
-  /\.(ts|tsx|js|mjs|cjs|json|jsonc)$|^(eslint\.config\.mjs|\.prettierrc\.json|\.prettierignore|pnpm-lock\.yaml)$/;
+  /\.(ts|tsx|js|mjs|cjs|json|jsonc)$|^(eslint\.config\.mjs|knip\.json|\.prettierrc\.json|\.prettierignore|pnpm-lock\.yaml)$/;
 const PYTHON =
   /^(services\/document-service|tests\/roundtrip)\/.*\.(py|toml|txt|json)$|^scripts\/check-code-shape\.py$|^config\/quality\/python-/;
 
@@ -57,6 +57,7 @@ export const CHECKS = [
   { id: 'prettier', run: 'pnpm lint:format', paths: TS, ci: 'ts', ciTool: true },
   { id: 'typecheck', run: 'pnpm -r --if-present typecheck', paths: TS, ci: 'ts', ciTool: true },
   { id: 'depcruise', run: 'pnpm -r --if-present depcruise', paths: TS, ci: 'ts', ciTool: true },
+  { id: 'knip', run: 'pnpm lint:knip', paths: TS, ci: 'ts', ciTool: true },
   // Python (CE06)
   {
     id: 'ruff',

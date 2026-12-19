@@ -322,7 +322,9 @@ export default function DocumentsScreen() {
   const router = useRouter();
   const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
   const handoffOn = useFlag('documents.qr_handoff');
-  const scanOn = useFlag('documents.camera_scanner') && usePlatform().scanner.available;
+  const scannerAvailable = usePlatform().scanner.available;
+  const scanFlag = useFlag('documents.camera_scanner');
+  const scanOn = scanFlag && scannerAvailable;
   const { width } = useWindowDimensions();
   const desktop = width >= breakpoints.desktop;
   // the drop area is for a computer: web, from the tablet width

@@ -734,9 +734,11 @@ hook `useLinkApproval.ts`, `components/LinkApprovalScreen.tsx`, `components/Appr
   a numeric `fontSize` literal outside `src/theme` fails lint; use `type.*`.
 - Unused exports: `pnpm check:unused-exports` (`scripts/unused-exports.mjs`) fails on a new export under `src/` (outside
   `src/app`) that no other file mentions. Existing ones are frozen in `unused-exports-baseline.json`, which may only shrink
-  (`--update` rewrites it). CI runs it in the TypeScript job; knip (CE05) can replace it once installed.
-- `eslint-plugin-react-hooks` and the React Native plugin are not installed and cannot be resolved by
-  `pnpm install --offline`; add them (rules-of-hooks, exhaustive-deps) when the network is available.
+  (`--update` rewrites it). CI runs it in the TypeScript job; knip (`knip.json`, `scripts/check-knip.mjs`, baseline `scripts/knip-baseline.json`) backs it
+  for files, dependencies and exports of the whole app.
+- ESLint runs `react-hooks` (rules-of-hooks, exhaustive-deps), `react-native` (no-unused-styles, split-platform-components,
+  no-single-element-style-arrays) and `jsx-a11y` on the client; today's findings are frozen in `eslint-suppressions.json`.
+  Call every hook unconditionally (no `flag && useX()`).
 
 ## Tests
 

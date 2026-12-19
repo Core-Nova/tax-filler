@@ -152,6 +152,11 @@ jobs:
       # MB07: exports nobody uses (a package with a check:unused-exports script; findings frozen in its baseline file)
       - name: Unused exports
         run: pnpm --filter "${{ matrix.name }}" run --if-present check:unused-exports
+      # CE05: unused files, exports and dependencies (knip, findings frozen in scripts/knip-baseline.json), for the package's folder
+      - name: Unused code (knip)
+        env:
+          DIR: ${{ matrix.dir }}
+        run: node scripts/check-knip.mjs --workspace "$DIR"
       - name: Script tests
         run: pnpm --filter "${{ matrix.name }}" run --if-present test:scripts
       - name: Test

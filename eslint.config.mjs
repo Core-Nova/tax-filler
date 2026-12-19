@@ -1,5 +1,11 @@
 import js from '@eslint/js';
 import globals from 'globals';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import importX from 'eslint-plugin-import-x';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactNative from 'eslint-plugin-react-native';
+import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 
 /** Function-shape selectors (code guidelines section 2), reused by blocks that add selectors. */
@@ -51,6 +57,44 @@ export default tseslint.config(
         },
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+  },
+  // CE05: sonarjs recommended (bugs and code smells) and import-x/no-cycle for all TypeScript of apps/ and packages/.
+  {
+    ...sonarjs.configs.recommended,
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+  },
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    plugins: { 'import-x': importX },
+    settings: {
+      'import-x/extensions': ['.ts', '.tsx', '.cts', '.mts', '.js', '.jsx', '.cjs', '.mjs'],
+      'import-x/resolver-next': [createTypeScriptImportResolver()],
+    },
+    rules: { 'import-x/no-cycle': 'error' },
+  },
+  {
+    // CE05, MB07: hooks rules for the React code (client and admin); exhaustive-deps is part of the recommended set.
+    files: ['apps/client/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
+  {
+    // CE05: accessibility of what renders in a browser: the admin app and the client's web build.
+    ...jsxA11y.flatConfigs.recommended,
+    files: ['apps/client/**/*.tsx', 'apps/admin/**/*.tsx'],
+  },
+  {
+    // MB07: React Native rules. Colour and font-size literals are already forbidden by the selectors below.
+    files: ['apps/client/**/*.{ts,tsx}'],
+    plugins: { 'react-native': reactNative },
+    rules: {
+      'react-native/no-unused-styles': 'error',
+      'react-native/split-platform-components': 'error',
+      'react-native/no-single-element-style-arrays': 'error',
     },
   },
   {
