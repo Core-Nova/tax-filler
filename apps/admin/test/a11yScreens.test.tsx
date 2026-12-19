@@ -380,7 +380,24 @@ const auditApi: Handler = (url) =>
     ? { status: 200, body: { items: [auditEntry(1), auditEntry(2)], nextCursor: 'c1' } }
     : undefined;
 
+const helpApi: Handler = (url) => {
+  if (url === '/api/admin/help/articles') {
+    const article = { id: ID, slug: 'upload-a-document', language: 'bg', category: 'documents' };
+    const rest = { title: 'Sample article', status: 'draft', updatedAt: T };
+    return { status: 200, body: { articles: [{ ...article, ...rest }] } };
+  }
+  if (url.startsWith('/api/admin/support/requests?')) {
+    const row = { id: REQ, userId: 'user-1', category: 'account', status: 'open' };
+    return {
+      status: 200,
+      body: { requests: [{ ...row, createdAt: T, updatedAt: T, replyCount: 0 }] },
+    };
+  }
+  return undefined;
+};
+
 const API = [
+  helpApi,
   flagsApi,
   usersApi,
   accountantsApi,
@@ -450,6 +467,8 @@ describe('admin screens', () => {
     ['system versions', 'ADMIN', '/system', 'System', 'tax-engine'],
     ['rule packs', 'ADMIN', '/rule-packs', 'Rule packs', '2026.0.17'],
     ['audit list', 'ADMIN', '/audit', 'Audit', 'staff-1'],
+    ['help articles', 'ADMIN', '/help-articles', 'Help articles', 'Sample article'],
+    ['support inbox', 'SUPPORT', '/support', 'Support inbox', 'user-1'],
     ['not available', 'ANALYST', '/flags', 'Not available', 'Your role cannot open this section.'],
   ];
 

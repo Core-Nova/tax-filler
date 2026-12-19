@@ -11,9 +11,11 @@ import { EmailTemplatesPage } from '../pages/EmailTemplatesPage';
 import { EmergencyAccessPage } from '../pages/EmergencyAccessPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
+import { HelpArticlesPage } from '../pages/HelpArticlesPage';
 import { OverviewPage } from '../pages/OverviewPage';
 import { PacksPage } from '../pages/PacksPage';
 import { ReportsPage } from '../pages/ReportsPage';
+import { SupportInboxPage } from '../pages/SupportInboxPage';
 import { SystemPage } from '../pages/SystemPage';
 import { UsagePage } from '../pages/UsagePage';
 import { UsersPage } from '../pages/UsersPage';
@@ -31,6 +33,8 @@ const PAGES: Record<string, () => ReactElement> = {
   packs: () => <PacksPage />,
   email: () => <EmailTemplatesPage />,
   audit: () => <AuditPage />,
+  help: () => <HelpArticlesPage />,
+  support: () => <SupportInboxPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

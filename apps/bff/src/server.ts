@@ -49,6 +49,8 @@ import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpAdminAuditClient } from './clients/adminAudit.js';
 import { HttpAdminPacksClient } from './clients/adminPacks.js';
 import { HttpAdminTemplatesClient } from './clients/adminTemplates.js';
+import { HttpAdminHelpSupportClient, HttpHelpSupportClient } from './clients/helpSupport.js';
+import { AdminHelpSupportService, HelpSupportService } from './services/helpSupport.js';
 import { HttpBreakGlassClient, HttpBreakGlassReader } from './clients/breakGlass.js';
 import { RedisBreakGlassStore } from './clients/breakGlassStore.js';
 import { AdminPacksService } from './services/adminPacks.js';
@@ -301,6 +303,7 @@ const app = await buildApp({
   ),
   packUi: new PackUiService(new HttpPackUiClient(config.TAX_ENGINE_URL)),
   legal: new LegalService(new HttpLegalClient(config.IDENTITY_INTERNAL_URL)),
+  helpSupport: new HelpSupportService(new HttpHelpSupportClient(config.ADMIN_URL)),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,
     windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,
@@ -349,6 +352,7 @@ const app = await buildApp({
     packs: new AdminPacksService(new HttpAdminPacksClient(config.TAX_ENGINE_URL)),
     templates: new AdminTemplatesService(new HttpAdminTemplatesClient(config.NOTIFICATION_URL)),
     audit: new AdminAuditService(new HttpAdminAuditClient(config.AUDIT_URL)),
+    helpSupport: new AdminHelpSupportService(new HttpAdminHelpSupportClient(config.ADMIN_URL)),
   },
 });
 

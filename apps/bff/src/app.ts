@@ -52,6 +52,8 @@ import { registerPublicBrandingRoute } from './routes/portalBranding.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerLegalRoutes } from './routes/legal.js';
 import type { LegalService } from './services/legal.js';
+import { registerHelpSupportRoutes } from './routes/helpSupport.js';
+import type { HelpSupportService } from './services/helpSupport.js';
 import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
 import { registerSecurityHeaders } from './securityHeaders.js';
 import { registerClientVersionCheck } from './clientVersion.js';
@@ -110,6 +112,8 @@ export interface Deps {
   packUi?: PackUiService;
   /** The public legal texts (V08); when absent `/api/v1/legal` does not exist. */
   legal?: LegalService;
+  /** Help articles and the person's own support requests (OP08); when absent those routes do not exist. */
+  helpSupport?: HelpSupportService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
@@ -405,6 +409,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
   if (deps.legal) registerLegalRoutes(app, deps.legal);
+  if (deps.helpSupport) registerHelpSupportRoutes(app, deps.helpSupport);
   if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);
   if (deps.account) {
     registerAccountRoutes(app, {

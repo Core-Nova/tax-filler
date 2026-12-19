@@ -9,6 +9,7 @@ import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
 import { consentMessages } from './consentMessages';
 import { legalMessages } from './legalMessages';
+import { helpMessages } from './helpMessages';
 import { delegationMessages } from './delegationMessages';
 import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
@@ -293,6 +294,7 @@ export const messages = {
     ...notificationMessages.bg,
     ...consentMessages.bg,
     ...legalMessages.bg,
+    ...helpMessages.bg,
     ...accountantProfileMessages.bg,
     ...delegationMessages.bg,
     ...documentRequestMessages.bg,
@@ -573,6 +575,7 @@ export const messages = {
     ...notificationMessages.en,
     ...consentMessages.en,
     ...legalMessages.en,
+    ...helpMessages.en,
     ...accountantProfileMessages.en,
     ...delegationMessages.en,
     ...documentRequestMessages.en,

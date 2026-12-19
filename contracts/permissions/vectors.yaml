@@ -254,6 +254,10 @@ cases:
   - { name: staff member is owner of own case without second factor, subject: admin-owner, permission: case.write, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: staff member who owns the record still needs the factor for staff work, subject: admin-owner, permission: audit.read.all, resource: case-2025, expect: { decision: deny, reason: second_factor_required } }
   - { name: analyst reads usage, subject: analyst, permission: usage.read, resource: platform, expect: { decision: allow, relationship: staff, bundle: ANALYST } }
+  - { name: support answers support requests, subject: support, permission: support.inbox, resource: platform, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
+  - { name: analyst cannot open the support inbox, subject: analyst, permission: support.inbox, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+  - { name: admin writes help articles, subject: admin, permission: help.articles.write, resource: platform, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
+  - { name: support cannot write help articles, subject: support, permission: help.articles.write, resource: platform, expect: { decision: deny, reason: staff_role_required } }
   - { name: analyst cannot read every audit trail, subject: analyst, permission: audit.read.all, resource: platform, expect: { decision: deny, reason: staff_role_required } }
   - { name: admin signed in to the taxpayer app cannot use staff permissions, subject: admin-taxpayer-app, permission: admin.users.read, resource: platform, expect: { decision: deny, reason: staff_client_required } }
   - { name: staff token without a client is refused, subject: admin-no-client, permission: admin.flags.write, resource: platform, expect: { decision: deny, reason: staff_client_required } }

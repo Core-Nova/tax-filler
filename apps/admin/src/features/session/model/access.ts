@@ -58,6 +58,13 @@ export const SECTIONS: readonly Section[] = [
       "Read one user's case for a support ticket after a second staff member approves (support asks, admins approve).",
   },
   {
+    id: 'support',
+    path: '/support',
+    label: 'Support inbox',
+    roles: ['ADMIN', 'SUPPORT'],
+    summary: 'Requests people sent from the app: read, answer and close them.',
+  },
+  {
     id: 'usage',
     path: '/usage',
     label: 'Usage',
@@ -78,6 +85,14 @@ export const SECTIONS: readonly Section[] = [
     roles: ['ADMIN'],
     summary:
       'Every email in Bulgarian and English with sample values, and a test send to yourself.',
+  },
+  {
+    id: 'help',
+    path: '/help-articles',
+    label: 'Help articles',
+    roles: ['ADMIN'],
+    summary:
+      'The help articles of the app in Bulgarian and English: write, edit, publish and unpublish.',
   },
   {
     id: 'system',

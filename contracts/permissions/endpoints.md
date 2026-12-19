@@ -22,6 +22,21 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/usage/summary` | `usage.read` | not compared |
 | GET | `/v1/usage/daily` | `usage.read` | not compared |
 | GET | `/v1/usage/funnel` | `usage.read` | not compared |
+| GET | `/v1/help/articles` | none (published help articles: reference text for everyone, no user data) | not compared |
+| GET | `/v1/help/articles/{slug}` | none (published help articles: reference text for everyone, no user data) | not compared |
+| GET | `/v1/support/requests` | `account.manage` (in person); only the caller's own requests (owner = token `sub`, in person) | not compared |
+| POST | `/v1/support/requests` | `account.manage` (in person); the request belongs to the token `sub`, in person | not compared |
+| GET | `/v1/support/requests/{id}` | `account.manage` (in person); only the caller's own request (owner = token `sub`, in person) | not compared |
+| GET | `/v1/admin/help/articles` | `help.articles.write` | not compared |
+| POST | `/v1/admin/help/articles` | `help.articles.write` | not compared |
+| GET | `/v1/admin/help/articles/{id}` | `help.articles.write` | not compared |
+| PUT | `/v1/admin/help/articles/{id}` | `help.articles.write` | not compared |
+| POST | `/v1/admin/help/articles/{id}/publish` | `help.articles.write` | not compared |
+| POST | `/v1/admin/help/articles/{id}/unpublish` | `help.articles.write` | not compared |
+| GET | `/v1/admin/support/requests` | `support.inbox` | not compared |
+| GET | `/v1/admin/support/requests/{id}` | `support.inbox` | not compared |
+| POST | `/v1/admin/support/requests/{id}/replies` | `support.inbox` | not compared |
+| POST | `/v1/admin/support/requests/{id}/close` | `support.inbox` | not compared |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
@@ -373,6 +388,21 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/admin/templates` | `admin.templates.read` | not compared |
 | GET | `/api/admin/templates/{name}/{locale}` | `admin.templates.read` | not compared |
 | POST | `/api/admin/templates/{name}/{locale}/test-send` | `admin.templates.send` | not compared |
+| GET | `/api/v1/help/articles` | none (published help articles: reference text for everyone signed in, no user data) | not compared |
+| GET | `/api/v1/help/articles/{slug}` | none (published help articles: reference text for everyone signed in, no user data) | not compared |
+| GET | `/api/v1/support/requests` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/support/requests` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/support/requests/{id}` | `account.manage` (in person) | not compared |
+| GET | `/api/admin/help/articles` | `help.articles.write` | not compared |
+| POST | `/api/admin/help/articles` | `help.articles.write` | not compared |
+| GET | `/api/admin/help/articles/{id}` | `help.articles.write` | not compared |
+| PUT | `/api/admin/help/articles/{id}` | `help.articles.write` | not compared |
+| POST | `/api/admin/help/articles/{id}/publish` | `help.articles.write` | not compared |
+| POST | `/api/admin/help/articles/{id}/unpublish` | `help.articles.write` | not compared |
+| GET | `/api/admin/support/requests` | `support.inbox` | not compared |
+| GET | `/api/admin/support/requests/{id}` | `support.inbox` | not compared |
+| POST | `/api/admin/support/requests/{id}/replies` | `support.inbox` | not compared |
+| POST | `/api/admin/support/requests/{id}/close` | `support.inbox` | not compared |
 | GET | `/api/admin/audit` | `audit.read.all` | not compared |
 | GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |

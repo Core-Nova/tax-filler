@@ -229,6 +229,18 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="staff",
         in_person=False,
     ),
+    "support.inbox": Permission(
+        key="support.inbox",
+        description="Read, answer and close people's support requests in the admin panel (OP08)",
+        audience="staff",
+        in_person=False,
+    ),
+    "help.articles.write": Permission(
+        key="help.articles.write",
+        description="Write, edit, publish and unpublish the app's help articles (OP08)",
+        audience="staff",
+        in_person=False,
+    ),
     "audit.read.all": Permission(
         key="audit.read.all",
         description="Read the audit trail of every user",
@@ -529,12 +541,12 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "SUPPORT": Bundle(
         description="Customer support",
-        permissions=frozenset({"admin.users.read", "usage.read", "breakglass.request"}),
+        permissions=frozenset({"admin.users.read", "usage.read", "breakglass.request", "support.inbox"}),
         conditional={"case.read": "breakGlass", "document.read": "breakGlass"},
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "admin.templates.read", "admin.templates.send", "usage.read", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "admin.templates.read", "admin.templates.send", "usage.read", "support.inbox", "help.articles.write", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(

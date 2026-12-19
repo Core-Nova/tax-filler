@@ -326,6 +326,17 @@ public, no session, no token. Relays identity's V05 endpoints (`IDENTITY_INTERNA
 holds, keeps the last good text per document and language (at most 64), answers 304 to a matching `If-None-Match`, and serves the
 kept text when identity is down (502 only if it never had one). Test `test/legal.test.ts`.
 
+## Help articles and support requests (OP08)
+
+`routes/helpSupport.ts` (person) and `routes/adminHelpSupport.ts` (admin panel), `services/helpSupport.ts`,
+`clients/helpSupport.ts`, `schemas/helpSupport.ts`; upstream admin-service (`ADMIN_URL`), always with the caller's own token.
+`/api/v1/help/articles[/{slug}]` (signed in; `lang` defaults to the `Accept-Language` language) and
+`/api/v1/support/requests[/{id}]` (GET, POST with CSRF) pass on; admin-service decides (owner = `sub`, in person) and answers 404
+while the flag `support.help_center` is off. `/api/admin/help/articles*` need the area `help` and `/api/admin/support/requests*` the area
+`support` in `services/adminAccess.ts` before the call (the staff roles holding `help.articles.write` and `support.inbox` in the
+permission catalogue: ADMIN, and SUPPORT with ADMIN); the service
+checks again. Only types and sizes are checked here. Messages are never logged. Test `test/helpSupport.test.ts`.
+
 ## Account and privacy routes (M13, M14)
 
 `POST /api/v1/auth/logout` ends identity's session of that sign-in too (`AccountService.endSignIn`, by the `sid` the callback

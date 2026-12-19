@@ -115,6 +115,14 @@ tags:
     description: What staff did, from audit-service (X18, ADMIN)
   - name: admin-packs
     description: The tax-engine pack registry - publish and change the status of rule packs with a second admin (CY07, ADMIN)
+  - name: help
+    description: Help articles in the app (OP08, flag support.help_center)
+  - name: support
+    description: A person's own support requests (OP08, flag support.help_center)
+  - name: admin-help
+    description: Help articles - create, edit, publish and unpublish (OP08, ADMIN)
+  - name: admin-support
+    description: The support inbox - read, answer and close requests (OP08, SUPPORT and ADMIN)
 security:
   - sessionCookie: []
   - bearer: []
@@ -4781,6 +4789,375 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/help/articles:
+    get:
+      tags: [help]
+      operationId: listHelpArticles
+      summary: Published help articles in one language, optionally filtered by title (OP08)
+      description: |
+        admin-service `GET /v1/help/articles` with the caller's token. Without `lang` the BFF sends the caller's language
+        (`Accept-Language`, `bg` unless English). 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: none
+      x-permission-reason: 'published help articles: reference text for everyone signed in, no user data'
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters:
+        - { name: lang, in: query, required: false, description: 'Language of the articles; `bg` when absent', schema: { type: string, enum: [bg, en], default: bg } }
+        - { name: q, in: query, required: false, description: Words of the title, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Articles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticleList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/help/articles/{slug}:
+    get:
+      tags: [help]
+      operationId: getHelpArticle
+      summary: One published help article (OP08)
+      description: |
+        404 `article_not_found` when there is no published article with this slug in the language. 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: none
+      x-permission-reason: 'published help articles: reference text for everyone signed in, no user data'
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 80 } }
+        - { name: lang, in: query, required: false, description: 'Language of the articles; `bg` when absent', schema: { type: string, enum: [bg, en], default: bg } }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/support/requests:
+    get:
+      tags: [support]
+      operationId: listOwnSupportRequests
+      summary: My support requests, newest first, with the answers (OP08)
+      description: |
+        admin-service `GET /v1/support/requests`: only the caller's own requests. 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: account.manage
+      security:
+        - sessionCookie: []
+        - bearer: []
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [support]
+      operationId: createSupportRequest
+      summary: Send a support request (category and message, no attachments)
+      description: |
+        400 `invalid_category`, `invalid_message` (1 to 4000 characters); 409 `too_many_open_requests` (5 not closed).
+        The message is personal data: never logged. 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: account.manage
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewSupportRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/support/requests/{id}:
+    get:
+      tags: [support]
+      operationId: getOwnSupportRequest
+      summary: One of my support requests with the answers (OP08)
+      description: |
+        Another person's request is 404 `request_not_found`, like one that does not exist.
+      x-permission: account.manage
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/help/articles:
+    get:
+      tags: [admin-help]
+      operationId: adminListHelpArticles
+      summary: Every help article, drafts included (OP08, ADMIN)
+      description: |
+        admin-service `GET /v1/admin/help/articles`, ADMIN only (checked here and again upstream). 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: help.articles.write
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Articles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminHelpArticleList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [admin-help]
+      operationId: adminCreateHelpArticle
+      summary: Create a help article as a draft (OP08, ADMIN)
+      description: |
+        400 `invalid_slug`, `invalid_language`, `invalid_category`, `invalid_title`, `invalid_body`; 409 `article_exists`.
+      x-permission: help.articles.write
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewHelpArticle' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/help/articles/{id}:
+    get:
+      tags: [admin-help]
+      operationId: adminGetHelpArticle
+      summary: One help article, draft or published (OP08, ADMIN)
+      x-permission: help.articles.write
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [admin-help]
+      operationId: adminUpdateHelpArticle
+      summary: Change the category, title and body of an article (OP08, ADMIN)
+      description: |
+        Slug, language and status stay. Same 400 codes as create.
+      x-permission: help.articles.write
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HelpArticleChange' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/help/articles/{id}/publish:
+    post:
+      tags: [admin-help]
+      operationId: adminPublishHelpArticle
+      summary: Show the article in the app (OP08, ADMIN)
+      x-permission: help.articles.write
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/help/articles/{id}/unpublish:
+    post:
+      tags: [admin-help]
+      operationId: adminUnpublishHelpArticle
+      summary: Take the article back to draft (OP08, ADMIN)
+      x-permission: help.articles.write
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/support/requests:
+    get:
+      tags: [admin-support]
+      operationId: adminListSupportRequests
+      summary: The support inbox, oldest first, without message text (OP08, SUPPORT and ADMIN)
+      description: |
+        admin-service `GET /v1/admin/support/requests`; `status` filters (default `open`), 400 `invalid_status`. 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: support.inbox
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SupportStatus' } }
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/support/requests/{id}:
+    get:
+      tags: [admin-support]
+      operationId: adminGetSupportRequest
+      summary: One support request with the message and the answers (OP08)
+      x-permission: support.inbox
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/support/requests/{id}/replies:
+    post:
+      tags: [admin-support]
+      operationId: adminReplyToSupportRequest
+      summary: Answer a request; it becomes answered (OP08)
+      description: |
+        400 `invalid_message`; 409 `request_closed`. The answer is personal data, never logged.
+      x-permission: support.inbox
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupportReplyBody' }
+      responses:
+        '200':
+          description: The request with the answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/support/requests/{id}/close:
+    post:
+      tags: [admin-support]
+      operationId: adminCloseSupportRequest
+      summary: Close a request (OP08)
+      x-permission: support.inbox
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The closed request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/admin/audit:
     get:
       tags: [admin-audit]
@@ -7009,3 +7386,144 @@ components:
                 type: string
                 enum: [signups, verified, first_answers, documents_started, review_opened, prepared]
               count: { type: integer }
+    HelpArticleSummary:
+      type: object
+      required: [id, slug, language, category, title, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        language: { type: string, enum: [bg, en] }
+        category: { type: string, description: 'Lower case words joined by `-`, such as `documents`' }
+        title: { type: string }
+        status: { type: string, enum: [draft, published] }
+        updatedAt: { type: string, format: date-time }
+    HelpArticle:
+      type: object
+      required: [id, slug, language, category, title, body, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        language: { type: string, enum: [bg, en] }
+        category: { type: string }
+        title: { type: string }
+        body: { type: string, description: 'Plain text; blank lines separate paragraphs' }
+        status: { type: string, enum: [draft, published] }
+        updatedAt: { type: string, format: date-time }
+        publishedAt: { type: [string, 'null'], format: date-time }
+    HelpArticleList:
+      type: object
+      required: [articles]
+      properties:
+        articles:
+          type: array
+          items: { $ref: '#/components/schemas/HelpArticleSummary' }
+    AdminHelpArticleList:
+      type: object
+      required: [articles]
+      properties:
+        articles:
+          type: array
+          items: { $ref: '#/components/schemas/HelpArticleSummary' }
+    NewHelpArticle:
+      type: object
+      required: [slug, language, category, title, body]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 80 }
+        language: { type: string, enum: [bg, en] }
+        category: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 40 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+    HelpArticleChange:
+      type: object
+      required: [category, title, body]
+      properties:
+        category: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 40 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+    SupportStatus:
+      type: string
+      description: '`open` until staff answer, then `answered`; `closed` by staff'
+      enum: [open, answered, closed]
+    SupportCategory:
+      type: string
+      enum: [account, documents, filing, payments, other]
+    NewSupportRequest:
+      type: object
+      required: [category, message]
+      properties:
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        message: { type: string, minLength: 1, maxLength: 4000 }
+    SupportReplyBody:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 4000 }
+    SupportReply:
+      type: object
+      required: [id, message, createdAt]
+      description: A staff answer; the person sees it as from Support, never who wrote it
+      properties:
+        id: { type: string, format: uuid }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+    SupportRequest:
+      type: object
+      required: [id, category, message, status, createdAt, updatedAt, replies]
+      properties:
+        id: { type: string, format: uuid }
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        message: { type: string }
+        status: { $ref: '#/components/schemas/SupportStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/SupportReply' }
+    SupportRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/SupportRequest' }
+    AdminSupportRequestSummary:
+      type: object
+      required: [id, userId, category, status, createdAt, updatedAt, replyCount]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, description: 'Opaque account id (token `sub`)' }
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        status: { $ref: '#/components/schemas/SupportStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        replyCount: { type: integer }
+    AdminSupportRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSupportRequestSummary' }
+    AdminSupportReply:
+      type: object
+      required: [id, message, createdAt, authorId]
+      properties:
+        id: { type: string, format: uuid }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        authorId: { type: string, description: 'Opaque staff id (token `act`, else `sub`)' }
+    AdminSupportRequest:
+      type: object
+      required: [id, userId, category, message, status, createdAt, updatedAt, replies]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string }
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        message: { type: string }
+        status: { $ref: '#/components/schemas/SupportStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSupportReply' }

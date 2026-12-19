@@ -1,6 +1,7 @@
 # admin-service
 
-Owns the feature flag store and the usage counters of the admin panel. Flags are defined in
+Owns the feature flag store, the usage counters, the help articles and the support inbox (OP08, flag
+`support.help_center`) of the admin panel. Flags are defined in
 [flags/registry.yaml](../../flags/README.md); this service holds the overrides and targeting per
 environment, keeps a history of every change and serves a snapshot that other services read
 through OpenFeature ([libs/flags](../../libs/flags/README.md)). Contract and rules for agents:

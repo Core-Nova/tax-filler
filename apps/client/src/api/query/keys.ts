@@ -38,6 +38,7 @@ const jobRequests = keyFactory('jobRequests');
 const firmInbox = keyFactory('firmInbox');
 const firmMail = keyFactory('firmMail');
 const firmTime = keyFactory('firmTime');
+const help = keyFactory('help');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -119,6 +120,13 @@ export const queryKeys = {
     all: firmTime.all,
     timer: () => firmTime.of('timer'),
     settings: () => firmTime.of('settings'),
+  },
+  /** Help articles in one language and the person's own support requests (OP08). */
+  help: {
+    all: help.all,
+    articles: (lang: string, q: string) => help.of('articles', lang, q),
+    article: (slug: string, lang: string) => help.of('article', slug, lang),
+    requests: () => help.of('requests'),
   },
   accountantWorkspace: {
     all: accountantWorkspace.all,

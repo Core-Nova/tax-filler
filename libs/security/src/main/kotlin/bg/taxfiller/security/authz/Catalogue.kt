@@ -116,6 +116,12 @@ enum class Permission(
     /** Read usage counters (no personal data) */
     USAGE_READ("usage.read", Audience.STAFF, false),
 
+    /** Read, answer and close people's support requests in the admin panel (OP08) */
+    SUPPORT_INBOX("support.inbox", Audience.STAFF, false),
+
+    /** Write, edit, publish and unpublish the app's help articles (OP08) */
+    HELP_ARTICLES_WRITE("help.articles.write", Audience.STAFF, false),
+
     /** Read the audit trail of every user */
     AUDIT_READ_ALL("audit.read.all", Audience.STAFF, false),
 
@@ -519,6 +525,7 @@ object RoleBundles {
                     Permission.ADMIN_USERS_READ,
                     Permission.USAGE_READ,
                     Permission.BREAKGLASS_REQUEST,
+                    Permission.SUPPORT_INBOX,
                 ),
             conditional =
                 mapOf(
@@ -540,6 +547,8 @@ object RoleBundles {
                     Permission.ADMIN_TEMPLATES_READ,
                     Permission.ADMIN_TEMPLATES_SEND,
                     Permission.USAGE_READ,
+                    Permission.SUPPORT_INBOX,
+                    Permission.HELP_ARTICLES_WRITE,
                     Permission.AUDIT_READ_ALL,
                     Permission.BREAKGLASS_APPROVE,
                     Permission.JURISDICTION_PACK_READ,

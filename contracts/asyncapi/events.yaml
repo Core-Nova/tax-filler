@@ -767,6 +767,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
     title: audit-service notes the subject as erased and keeps its records for the legal period (durable `audit-service-user-deleted`; no confirmation)
+  adminService_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: admin-service erases the user's support requests and their replies (OP08; durable `admin-service-user-deleted`; no confirmation yet)
   filingService_publishErasureCompleted:
     action: send
     channel: { $ref: '#/channels/userErasureCompleted' }

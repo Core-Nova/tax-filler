@@ -30,7 +30,7 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 
 ## Rules
 
-- Roles: `ADMIN` (all), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests), `ANALYST` (Usage and Reports only). One table,
+- Roles: `ADMIN` (all), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests, Support inbox), `ANALYST` (Usage and Reports only). One table,
   `src/features/session/model/access.ts`; a new section is a new entry there plus a page in `src/app/App.tsx`.
   The BFF (`src/services/adminAccess.ts`) and the upstream services enforce the same roles; the UI only hides.
 - Calls go to the BFF's `/api/admin/**` through `src/api/http.ts`: same origin, cookie `tf_admin`, header
@@ -97,6 +97,17 @@ address, looked up by notification-service; `ConfirmDialog` first; at most 5 an 
 `src/features/audit` (route `/audit`, ADMIN only): staff actions from audit-service (`GET /api/admin/audit`, newest first,
 filters staff id and permission, "Show older" by cursor); staff shown by opaque id and role only. Reading it is recorded.
 Tests `test/templates.test.tsx`, `test/audit.test.tsx`, `test/system.test.tsx`, `test/shell.test.tsx`.
+
+## Help articles and Support inbox (OP08)
+
+`src/features/helpcenter`: model (`helpcenter.ts`: types from `@taxfiller/api-types`, labels, the form check mirroring
+admin-service, problem texts), api (`/api/admin/help/articles*`, `/api/admin/support/requests*`), hooks (`useArticles`,
+`useInbox`), components (`ArticlesScreen`, `ArticleEditor`, `InboxScreen`, `RequestPanel`). "Help articles" (route
+`/help-articles`, ADMIN): every article in both languages with its status, a new draft (address, language, category, title,
+plain-text body), edit (address and language stay), publish and unpublish. "Support inbox" (route `/support`, SUPPORT and
+ADMIN): requests by status (waiting, answered, closed), oldest first, without text; open one to read the message and the
+answers, answer, or close it through `ConfirmDialog`. Accounts are shown by opaque id only. While the flag
+`support.help_center` is off the service answers 404 and the page says so. Test `test/helpcenter.test.tsx`.
 
 ## Rule packs (CY07)
 

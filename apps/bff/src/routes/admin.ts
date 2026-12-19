@@ -6,6 +6,8 @@ import type { AdminAuditService, AdminTemplatesService } from '../services/admin
 import type { AdminProxyService } from '../services/adminProxy.js';
 import type { AdminSessionService } from '../services/adminSession.js';
 import type { BreakGlassService } from '../services/breakGlass.js';
+import type { AdminHelpSupportService } from '../services/helpSupport.js';
+import { registerAdminHelpSupportRoutes } from './adminHelpSupport.js';
 import { registerAdminAccountantRoutes } from './adminAccountants.js';
 import { registerAdminBreakGlassRoutes } from './adminBreakGlass.js';
 import { registerAdminAuditRoutes, registerAdminTemplateRoutes } from './adminTemplates.js';
@@ -34,6 +36,8 @@ export interface AdminDeps {
   templates?: AdminTemplatesService;
   /** What staff did (X18); when absent that route does not exist. */
   audit?: AdminAuditService;
+  /** Help articles and the support inbox (OP08); when absent those routes do not exist. */
+  helpSupport?: AdminHelpSupportService;
 }
 
 /** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
@@ -56,5 +60,6 @@ export async function registerAdminRoutes(
     if (admin.packs) registerAdminPackRoutes(scope, admin.packs);
     if (admin.templates) registerAdminTemplateRoutes(scope, admin.templates);
     if (admin.audit) registerAdminAuditRoutes(scope, admin.audit);
+    if (admin.helpSupport) registerAdminHelpSupportRoutes(scope, admin.helpSupport);
   });
 }

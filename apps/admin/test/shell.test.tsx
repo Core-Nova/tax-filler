@@ -30,19 +30,27 @@ describe('navigation by role', () => {
       'Users',
       'Accountants',
       'Emergency access',
+      'Support inbox',
       'Usage',
       'Reports',
       'Email templates',
+      'Help articles',
       'System',
       'Rule packs',
       'Audit',
     ]);
   });
 
-  it('shows SUPPORT only Overview, Users, Accountants and Emergency access', async () => {
+  it('shows SUPPORT only Overview, Users, Accountants, Emergency access and Support inbox', async () => {
     mockFetch(signedInAs('SUPPORT'));
     renderApp();
-    expect(await navLabels()).toEqual(['Overview', 'Users', 'Accountants', 'Emergency access']);
+    expect(await navLabels()).toEqual([
+      'Overview',
+      'Users',
+      'Accountants',
+      'Emergency access',
+      'Support inbox',
+    ]);
   });
 
   it('shows ANALYST only Overview, Usage and Reports', async () => {

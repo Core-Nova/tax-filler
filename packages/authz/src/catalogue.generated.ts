@@ -34,6 +34,8 @@ export type Permission =
   | 'admin.templates.send'
   | 'admin.rulepacks.publish'
   | 'usage.read'
+  | 'support.inbox'
+  | 'help.articles.write'
   | 'audit.read.all'
   | 'jurisdiction.pack.read'
   | 'workspace.read'
@@ -300,6 +302,16 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'staff',
     inPerson: false,
   },
+  'support.inbox': {
+    description: "Read, answer and close people's support requests in the admin panel (OP08)",
+    audience: 'staff',
+    inPerson: false,
+  },
+  'help.articles.write': {
+    description: "Write, edit, publish and unpublish the app's help articles (OP08)",
+    audience: 'staff',
+    inPerson: false,
+  },
   'audit.read.all': {
     description: 'Read the audit trail of every user',
     audience: 'staff',
@@ -557,7 +569,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
   SUPPORT: {
     kind: 'staff',
     description: 'Customer support',
-    permissions: ['admin.users.read', 'usage.read', 'breakglass.request'],
+    permissions: ['admin.users.read', 'usage.read', 'breakglass.request', 'support.inbox'],
     conditional: { 'case.read': 'breakGlass', 'document.read': 'breakGlass' },
   },
   ADMIN: {
@@ -571,6 +583,8 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
       'admin.templates.read',
       'admin.templates.send',
       'usage.read',
+      'support.inbox',
+      'help.articles.write',
       'audit.read.all',
       'breakglass.approve',
       'jurisdiction.pack.read',

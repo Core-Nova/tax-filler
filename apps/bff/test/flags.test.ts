@@ -105,6 +105,7 @@ describe('GET /api/v1/flags without admin-service', () => {
         'firm.workspace_frame': false,
         'firm.bank_import': false,
         'firm.bookkeeping_bridges': false,
+        'support.help_center': false,
       },
       revision: -1,
     });

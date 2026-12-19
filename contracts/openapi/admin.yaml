@@ -15,6 +15,10 @@ info:
       `GET /v1/admin/flags/{key}/evaluate`: the admin panel's flag screen (staff, `admin.flags.write`).
     - `GET /v1/usage/summary`, `/daily`, `/funnel`: counters fed by usage events
       ([contracts/events/usage.md](../events/usage.md)), counted in Europe/Sofia days (staff, `usage.read`).
+    - `/v1/help/articles*` and `/v1/support/requests*` (OP08): published help articles for every signed-in person and
+      the person's own support requests (`account.manage`, in person); `/v1/admin/help/**` (articles, `help.articles.write`,
+      ADMIN) and `/v1/admin/support/**` (the inbox, `support.inbox`: SUPPORT and ADMIN) for staff. All of them answer
+      404 `not_found` while the flag `support.help_center` is off. Support messages are personal data: never logged.
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`; the snapshot takes a service token for
     admin-service); every operation is checked with the shared decision function (`x-permission`). The environments
@@ -30,6 +34,10 @@ tags:
     description: Flag overrides
   - name: usage
     description: Usage counters
+  - name: help
+    description: Help articles (OP08)
+  - name: support
+    description: Support requests (OP08)
   - name: ops
     description: Health and build
 security:
@@ -191,6 +199,302 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/help/articles:
+    get:
+      tags: [help]
+      operationId: listHelpArticles
+      summary: Published help articles in one language, optionally filtered by title (OP08)
+      description: |
+        For any signed-in person: published articles only, newest change first, without the body. `q` matches the
+        title, case ignored. 404 `not_found` while the flag `support.help_center` is off.
+      x-permission: none
+      x-permission-reason: 'published help articles: reference text for everyone, no user data'
+      parameters:
+        - { $ref: '#/components/parameters/HelpLanguage' }
+        - { name: q, in: query, required: false, description: Words of the title, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Articles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticleList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/help/articles/{slug}:
+    get:
+      tags: [help]
+      operationId: getHelpArticle
+      summary: One published help article in one language (OP08)
+      description: 404 `article_not_found` when there is no published article with this slug in the language.
+      x-permission: none
+      x-permission-reason: 'published help articles: reference text for everyone, no user data'
+      parameters:
+        - { $ref: '#/components/parameters/ArticleSlug' }
+        - { $ref: '#/components/parameters/HelpLanguage' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/support/requests:
+    get:
+      tags: [support]
+      operationId: listOwnSupportRequests
+      summary: The caller's own support requests, newest first, with the replies (OP08)
+      x-permission: account.manage
+      x-permission-note: 'only the caller''s own requests (owner = token `sub`, in person)'
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [support]
+      operationId: createSupportRequest
+      summary: Send a support request (category and message, no attachments)
+      description: |
+        400 `invalid_category`, `invalid_message` (1 to 4000 characters); 409 `too_many_open_requests` when the caller
+        already has 5 requests that are not closed. The message is personal data: never logged.
+      x-permission: account.manage
+      x-permission-note: 'the request belongs to the token `sub`, in person'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewSupportRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/support/requests/{id}:
+    get:
+      tags: [support]
+      operationId: getOwnSupportRequest
+      summary: One of the caller's own support requests with the replies
+      description: Another person's request is 404 `request_not_found`, exactly like one that does not exist.
+      x-permission: account.manage
+      x-permission-note: 'only the caller''s own request (owner = token `sub`, in person)'
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/help/articles:
+    get:
+      tags: [help]
+      operationId: listAdminHelpArticles
+      summary: Every help article, drafts included, both languages (staff)
+      x-permission: help.articles.write
+      responses:
+        '200':
+          description: Articles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminHelpArticleList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [help]
+      operationId: createHelpArticle
+      summary: Create a help article as a draft
+      description: |
+        400 `invalid_slug`, `invalid_language`, `invalid_category`, `invalid_title` (1 to 200 characters),
+        `invalid_body` (1 to 20000 characters); 409 `article_exists` for the same slug and language.
+      x-permission: help.articles.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewHelpArticle' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/admin/help/articles/{id}:
+    get:
+      tags: [help]
+      operationId: getAdminHelpArticle
+      summary: One help article, draft or published (staff)
+      x-permission: help.articles.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [help]
+      operationId: updateHelpArticle
+      summary: Change the category, title and body of an article (slug and language stay)
+      description: The status does not change; a published article shows the new text at once. Same 400 codes as create.
+      x-permission: help.articles.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HelpArticleChange' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/help/articles/{id}/publish:
+    post:
+      tags: [help]
+      operationId: publishHelpArticle
+      summary: Show the article in the app (idempotent)
+      x-permission: help.articles.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/help/articles/{id}/unpublish:
+    post:
+      tags: [help]
+      operationId: unpublishHelpArticle
+      summary: Take the article back to draft (idempotent)
+      x-permission: help.articles.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpArticle' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/support/requests:
+    get:
+      tags: [support]
+      operationId: listAdminSupportRequests
+      summary: The support inbox, oldest waiting first, without message text (staff)
+      description: '`status` filters (default `open`). 400 `invalid_status`.'
+      x-permission: support.inbox
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/SupportStatus' }
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequestList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/support/requests/{id}:
+    get:
+      tags: [support]
+      operationId: getAdminSupportRequest
+      summary: One support request with the message and the replies (staff)
+      x-permission: support.inbox
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/support/requests/{id}/replies:
+    post:
+      tags: [support]
+      operationId: replyToSupportRequest
+      summary: Answer a request; it becomes `answered` (staff)
+      description: 400 `invalid_message`; 409 `request_closed`. The reply is personal data, never logged.
+      x-permission: support.inbox
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupportReplyBody' }
+      responses:
+        '200':
+          description: The request with the reply
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/admin/support/requests/{id}/close:
+    post:
+      tags: [support]
+      operationId: closeSupportRequest
+      summary: Close a request (idempotent; staff)
+      x-permission: support.inbox
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The closed request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSupportRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
   /actuator/health/liveness:
     get:
       tags: [ops]
@@ -257,6 +561,22 @@ components:
       in: query
       required: false
       schema: { type: integer, minimum: 2000, maximum: 2100 }
+    HelpLanguage:
+      name: lang
+      in: query
+      required: false
+      description: Language of the articles; `bg` when absent. 400 `invalid_language` for any other value.
+      schema: { type: string, enum: [bg, en], default: bg }
+    ArticleSlug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 80 }
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   responses:
     Forbidden:
       description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
@@ -433,3 +753,144 @@ components:
                 type: string
                 enum: [signups, verified, first_answers, documents_started, review_opened, prepared]
               count: { type: integer, format: int64 }
+    HelpArticleSummary:
+      type: object
+      required: [id, slug, language, category, title, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        language: { type: string, enum: [bg, en] }
+        category: { type: string, description: 'Lower case words joined by `-`, such as `documents`' }
+        title: { type: string }
+        status: { type: string, enum: [draft, published] }
+        updatedAt: { type: string, format: date-time }
+    HelpArticle:
+      type: object
+      required: [id, slug, language, category, title, body, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        language: { type: string, enum: [bg, en] }
+        category: { type: string }
+        title: { type: string }
+        body: { type: string, description: 'Plain text; blank lines separate paragraphs' }
+        status: { type: string, enum: [draft, published] }
+        updatedAt: { type: string, format: date-time }
+        publishedAt: { type: [string, 'null'], format: date-time }
+    HelpArticleList:
+      type: object
+      required: [articles]
+      properties:
+        articles:
+          type: array
+          items: { $ref: '#/components/schemas/HelpArticleSummary' }
+    AdminHelpArticleList:
+      type: object
+      required: [articles]
+      properties:
+        articles:
+          type: array
+          items: { $ref: '#/components/schemas/HelpArticleSummary' }
+    NewHelpArticle:
+      type: object
+      required: [slug, language, category, title, body]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 80 }
+        language: { type: string, enum: [bg, en] }
+        category: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 40 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+    HelpArticleChange:
+      type: object
+      required: [category, title, body]
+      properties:
+        category: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 40 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+    SupportStatus:
+      type: string
+      description: '`open` until staff answer, then `answered`; `closed` by staff'
+      enum: [open, answered, closed]
+    SupportCategory:
+      type: string
+      enum: [account, documents, filing, payments, other]
+    NewSupportRequest:
+      type: object
+      required: [category, message]
+      properties:
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        message: { type: string, minLength: 1, maxLength: 4000 }
+    SupportReplyBody:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 4000 }
+    SupportReply:
+      type: object
+      required: [id, message, createdAt]
+      description: A staff answer; the person sees it as from Support, never who wrote it
+      properties:
+        id: { type: string, format: uuid }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+    SupportRequest:
+      type: object
+      required: [id, category, message, status, createdAt, updatedAt, replies]
+      properties:
+        id: { type: string, format: uuid }
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        message: { type: string }
+        status: { $ref: '#/components/schemas/SupportStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/SupportReply' }
+    SupportRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/SupportRequest' }
+    AdminSupportRequestSummary:
+      type: object
+      required: [id, userId, category, status, createdAt, updatedAt, replyCount]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, description: 'Opaque account id (token `sub`)' }
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        status: { $ref: '#/components/schemas/SupportStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        replyCount: { type: integer }
+    AdminSupportRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSupportRequestSummary' }
+    AdminSupportReply:
+      type: object
+      required: [id, message, createdAt, authorId]
+      properties:
+        id: { type: string, format: uuid }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        authorId: { type: string, description: 'Opaque staff id (token `act`, else `sub`)' }
+    AdminSupportRequest:
+      type: object
+      required: [id, userId, category, message, status, createdAt, updatedAt, replies]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string }
+        category: { $ref: '#/components/schemas/SupportCategory' }
+        message: { type: string }
+        status: { $ref: '#/components/schemas/SupportStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSupportReply' }

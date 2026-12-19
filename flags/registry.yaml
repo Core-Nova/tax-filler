@@ -829,6 +829,17 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # OP08: in-app help articles (written and published in the admin panel) and the support inbox (a person sends a request
+  # from the app, staff answer and close it in the admin panel). admin-service answers 404 on /v1/help, /v1/support,
+  # /v1/admin/help and /v1/admin/support while off; the app hides the Help entry.
+  support.help_center:
+    description: In-app help articles and the support inbox, both managed from the admin panel
+    owner: admin
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # OP01: the BFF reports unexpected errors (its 500s and crashes, never 4xx) to the self-hosted GlitchTip, scrubbed with
   # the log redaction patterns (deploy/platform/glitchtip, ADR 0005). Needs ERROR_TRACKING_DSN as well: without it
   # nothing is initialised whatever this flag says. Server side only.

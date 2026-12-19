@@ -72,6 +72,12 @@ export const FLAG_DEFINITIONS = {
       'The firm workspace frame on the web from 1024 px: a grouped sidebar, a top bar with search and the main area; off, the plain side tab bar',
     removeBy: '2027-12-31',
   },
+  'support.help_center': {
+    default: false,
+    owner: 'admin',
+    description: 'In-app help articles and the support inbox, both managed from the admin panel',
+    removeBy: '2027-12-31',
+  },
   'firm.bank_import': {
     default: false,
     owner: 'firm',

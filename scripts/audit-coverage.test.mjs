@@ -74,6 +74,10 @@ export const NO_PERMISSION = {
     "services only (@ServiceCall, contacts:match): conversation-service files a firm's own incoming mail to the one client whose contact wrote it; answers ids only, inside that firm",
   'admin-service GET /v1/flags/snapshot':
     'services only (@ServiceCall): flag definitions, no personal data',
+  'admin-service GET /v1/help/articles':
+    'published help articles (OP08): reference text written by staff for every signed-in person, no personal data',
+  'admin-service GET /v1/help/articles/{}':
+    'published help articles (OP08): reference text written by staff for every signed-in person, no personal data',
   'notification-service GET /dev/templates': OPS,
   'notification-service GET /dev/templates/{}/{}': OPS,
   'notification-service POST /v1/webhooks/email-events': OPS,

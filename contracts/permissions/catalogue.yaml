@@ -129,6 +129,12 @@ permissions:
   usage.read:
     description: Read usage counters (no personal data)
     audience: staff
+  support.inbox:
+    description: Read, answer and close people's support requests in the admin panel (OP08)
+    audience: staff
+  help.articles.write:
+    description: Write, edit, publish and unpublish the app's help articles (OP08)
+    audience: staff
   audit.read.all:
     description: Read the audit trail of every user
     audience: staff
@@ -303,14 +309,14 @@ roles:
   SUPPORT:
     kind: staff
     description: Customer support
-    permissions: [admin.users.read, usage.read, breakglass.request]
+    permissions: [admin.users.read, usage.read, breakglass.request, support.inbox]
     conditional:
       case.read: breakGlass
       document.read: breakGlass
   ADMIN:
     kind: staff
     description: Runs the platform (accounts, flags, rule packs)
-    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, admin.templates.read, admin.templates.send, usage.read, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read, slots.manage]
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, admin.templates.read, admin.templates.send, usage.read, support.inbox, help.articles.write, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read, slots.manage]
     conditional:
       admin.rulepacks.publish: secondApprover
   ANALYST:

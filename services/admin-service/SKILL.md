@@ -13,7 +13,7 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 ## Contracts
 
 - [events/usage.md](../../contracts/events/usage.md): the usage events it counts
-- [openapi/admin.yaml](../../contracts/openapi/admin.yaml): `/v1/flags/snapshot`, `/v1/admin/flags*`, `/v1/usage/*` (TP04j). The BFF passes the admin ones on as `/api/admin/flags*` and `/api/admin/usage*` in [openapi/bff.yaml](../../contracts/openapi/bff.yaml).
+- [openapi/admin.yaml](../../contracts/openapi/admin.yaml): `/v1/flags/snapshot`, `/v1/admin/flags*`, `/v1/usage/*` (TP04j), `/v1/help/*`, `/v1/support/*`, `/v1/admin/help/*`, `/v1/admin/support/*` (OP08). The BFF passes the admin ones on as `/api/admin/flags*` and `/api/admin/usage*` in [openapi/bff.yaml](../../contracts/openapi/bff.yaml).
 
 ## Responsibilities
 
@@ -54,6 +54,34 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
   checks the range (from, to required, at most 366 days, 400 problem codes `missing_from`, `missing_to`,
   `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`).
 - Never log or store a payload, user id, case id, email or field value in the usage path.
+
+## Help articles and support inbox (OP08)
+
+Behind the flag `support.help_center` (default off), read through libs/flags: `HelpSupportConfig` builds the service's own
+`FlagSnapshotStore` over `LocalSnapshotSource` (its own `FlagStateLoader`, refreshed every 30 s) and `HelpCenterFlagGate`
+answers 404 `not_found` on `/v1/help/**`, `/v1/support/**`, `/v1/admin/help/**` and `/v1/admin/support/**` before the access
+check. Migration `V4__help_support.sql` (`help_article`, `support_request`, `support_reply`).
+
+- `GET /v1/help/articles?lang=&q=`, `GET /v1/help/articles/{slug}?lang=`: published articles only, `bg` unless `lang=en`
+  (400 `invalid_language`), `q` matches the title, case ignored; `@NoPermission` (reference text), a token is still needed.
+- `/v1/support/requests` (GET, POST) and `/{id}`: `@Requires("account.manage", resource = SELF)`, the owner in person;
+  rows are read by `owner_id = sub`, so another person's request is 404 `request_not_found`. A person may have 5 requests
+  that are not closed (409 `too_many_open_requests`). Categories: account, documents, filing, payments, other.
+- `/v1/admin/help/articles*`: `help.articles.write` (ADMIN only), reading drafts included. Slug and language never
+  change; 409 `article_exists`.
+- `/v1/admin/support/requests*`: `support.inbox` (SUPPORT and ADMIN): the inbox by status without message text (platform
+  decision); one request, a reply (status `answered`; 409 `request_closed`) and close (idempotent) are decided on the
+  request itself (`@Requires(resource = "support-request")`, `SupportRequestOwners`, the service's one
+  `ResourceOwnerLoader`), so the decision record names the person who sent it and they see the access under "who saw my
+  data". A missing request is 404 `request_not_found` before the handler. Staff are stored as the token's audit actor.
+- Messages and replies are personal data: never logged (log lines hold ids, the category, the actor id and counts); they
+  are not encrypted at rest (the service has no field encryption).
+- Erasure (M14): the durable consumer `admin-service-user-deleted` on `user.deleted` (IDENTITY; `UserDeletedConsumer`,
+  `ConsumerRunner` of libs/messaging, on while `taxfiller.admin.nats.enabled`) deletes the person's requests; the replies
+  go with them (`on delete cascade`). Idempotent, acknowledged after the commit. admin-service does not publish
+  `user.erasure_completed` yet, so identity's erasure status does not list it.
+- Tests: `HelpSupportTest.kt` (flag off, drafts hidden, search, roles refused, another user's request, logs clean, the
+  decision record naming the owner, erasure after `user.deleted`).
 
 ## Decision records (PV08)
 
