@@ -1,7 +1,8 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import type { PickedFile } from '../../../platform/types';
-import type { UploadPlace } from '../model/documents';
+import { useFlag } from '../../flags/useFlag';
+import { type UploadPlace, takesStatements, withStatementType } from '../model/documents';
 import { splitPicked } from '../model/documentStore';
 import { useFirm } from './FirmProvider';
 import { uploadFile } from './useFileUpload';
@@ -27,12 +28,18 @@ function setLine(
  */
 export function useBulkUpload(onDone: () => void) {
   const { api } = useFirm();
+  const importOn = useFlag('firm.bank_import');
   const [lines, setLines] = useState<BulkLine[]>([]);
   const [running, setRunning] = useState(false);
 
   const run = useCallback(
-    async (place: UploadPlace, files: PickedFile[]) => {
-      const verdicts = files.map((f) => ({ file: f, reason: splitPicked([f]).refused[0]?.reason }));
+    async (place: UploadPlace, picked: PickedFile[]) => {
+      const statements = takesStatements(place.kind, importOn);
+      const files = statements ? picked.map(withStatementType) : picked;
+      const verdicts = files.map((f) => ({
+        file: f,
+        reason: splitPicked([f], statements).refused[0]?.reason,
+      }));
       setLines(
         verdicts.map(({ file, reason }): BulkLine =>
           reason
@@ -57,7 +64,7 @@ export function useBulkUpload(onDone: () => void) {
       setRunning(false);
       if (done > 0) onDone();
     },
-    [api, onDone],
+    [api, onDone, importOn],
   );
   return { lines, running, run };
 }

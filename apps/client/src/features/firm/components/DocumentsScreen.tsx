@@ -7,6 +7,7 @@ import { Text } from '../../../components/ui';
 import { Announcement } from '../../../components/announcer';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
+import { useFlag } from '../../flags/useFlag';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
@@ -17,12 +18,13 @@ import { useFirm } from '../hooks/FirmProvider';
 import { isoDay } from '../../../i18n/dates';
 import {
   FILE_KINDS,
-  UPLOAD_TYPES,
   type Folder,
   fileRow,
   folderKey,
   foldersOf,
   sizeLabel,
+  takesStatements,
+  uploadTypesFor,
   yearChoices,
 } from '../model/documents';
 import {
@@ -93,6 +95,7 @@ function UploadBox({
   const colors = useColors();
   const platform = usePlatform();
   const upload = useFileUpload(onDone);
+  const importOn = useFlag('firm.bank_import');
   const { state } = upload;
   return (
     <View style={{ gap: space.sm }} testID="upload-box">
@@ -103,7 +106,7 @@ function UploadBox({
         disabled={!clientId || !platform.files.available || state.kind === 'working'}
         onPress={() => {
           void platform.files
-            .pickFile({ accept: UPLOAD_TYPES })
+            .pickFile({ accept: uploadTypesFor(kind, importOn) })
             .then((file) => (file ? shrinkForUpload(file, platform.files) : null))
             .then((file) => {
               if (file)
@@ -114,6 +117,11 @@ function UploadBox({
             });
         }}
       />
+      {takesStatements(kind, importOn) ? (
+        <Text variant="caption" color={colors.textSecondary} testID="upload-bank-hint">
+          {copyOf('firm.doc.pickBank')}
+        </Text>
+      ) : null}
       {!clientId ? (
         <Text variant="caption" color={colors.textSecondary}>
           {copyOf('firm.doc.pickClientFirst')}
@@ -130,7 +138,7 @@ function UploadBox({
       ) : null}
       {state.kind === 'refused' ? (
         <Text testID="upload-refused" color={colors.error} accessibilityRole="alert">
-          {copyOf(`firm.doc.refused.${state.reason}`)}
+          {copyOf(`firm.doc.refused.${state.reason}${state.statements ? '.bank' : ''}`)}
         </Text>
       ) : null}
       {state.kind === 'failed' ? (

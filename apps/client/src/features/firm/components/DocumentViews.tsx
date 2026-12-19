@@ -4,9 +4,10 @@ import { Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { useFlag } from '../../flags/useFlag';
 import { useBulkUpload } from '../hooks/useBulkUpload';
 import { useCopy } from '../../../i18n/useCopy';
-import { UPLOAD_TYPES, type Folder, folderKey } from '../model/documents';
+import { type Folder, folderKey, uploadTypesFor } from '../model/documents';
 import {
   DOC_STATUSES,
   DOC_VIEWS,
@@ -155,6 +156,7 @@ export function BulkUploadBox({
   const colors = useColors();
   const platform = usePlatform();
   const bulk = useBulkUpload(onDone);
+  const importOn = useFlag('firm.bank_import');
   if (!platform.files.pickFiles) return null;
   const pick = platform.files.pickFiles;
   return (
@@ -164,7 +166,7 @@ export function BulkUploadBox({
         label={copyOf('firm.doc.bulkPick')}
         disabled={!place.clientId || bulk.running}
         onPress={() => {
-          void pick({ accept: UPLOAD_TYPES }).then((files) => {
+          void pick({ accept: uploadTypesFor(place.kind, importOn) }).then((files) => {
             if (files.length === 0) return;
             void bulk.run(
               {

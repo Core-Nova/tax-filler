@@ -1,11 +1,14 @@
 import { useCallback, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import type { PickedFile } from '../../../platform/types';
+import { useFlag } from '../../flags/useFlag';
 import {
   type UploadPlace,
   createFileBody,
+  takesStatements,
   uploadProblem,
   uploadTargetOf,
+  withStatementType,
 } from '../model/documents';
 import { useFirm } from './FirmProvider';
 
@@ -26,7 +29,7 @@ export type UploadState =
   | { kind: 'idle' }
   | { kind: 'working'; name: string }
   | { kind: 'done'; name: string }
-  | { kind: 'refused'; reason: 'type' | 'size' }
+  | { kind: 'refused'; reason: 'type' | 'size'; statements: boolean }
   | { kind: 'failed'; code: string };
 
 /**
@@ -35,13 +38,16 @@ export type UploadState =
  */
 export function useFileUpload(onDone: () => void) {
   const { api } = useFirm();
+  const importOn = useFlag('firm.bank_import');
   const [state, setState] = useState<UploadState>({ kind: 'idle' });
 
   const run = useCallback(
-    async (place: UploadPlace, file: PickedFile) => {
-      const reason = uploadProblem(file);
+    async (place: UploadPlace, picked: PickedFile) => {
+      const statements = takesStatements(place.kind, importOn);
+      const file = statements ? withStatementType(picked) : picked;
+      const reason = uploadProblem(file, statements);
       if (reason) {
-        setState({ kind: 'refused', reason });
+        setState({ kind: 'refused', reason, statements });
         return;
       }
       setState({ kind: 'working', name: file.name });
@@ -53,7 +59,7 @@ export function useFileUpload(onDone: () => void) {
         setState({ kind: 'failed', code: e instanceof ApiError ? e.code : 'generic' });
       }
     },
-    [api, onDone],
+    [api, onDone, importOn],
   );
   return { state, run };
 }

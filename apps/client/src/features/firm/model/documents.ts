@@ -16,6 +16,39 @@ export const FILE_KINDS = [
 export const UPLOAD_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
+/**
+ * AF41e: in the folder bank_statements, with flag `firm.bank_import` on, document-service also takes a camt.053 (XML)
+ * or an MT940 (text) file, at most 5 MB. These mirror `firm/upload.py` there; the service decides, this only spares
+ * a round trip.
+ */
+export const STATEMENT_TYPES = ['application/xml', 'text/xml', 'text/plain'];
+export const STATEMENT_EXTENSIONS = ['xml', 'sta', 'mt940', '940', 'swi', 'txt'];
+export const MAX_STATEMENT_BYTES = 5 * 1024 * 1024;
+
+/** Whether the place takes statement files: the bank statements folder, flag on. */
+export const takesStatements = (kind: string | undefined, importOn: boolean): boolean =>
+  importOn && kind === 'bank_statements';
+
+/** The types the picker offers for a place: the old list, plus the statement types where they are taken. */
+export function uploadTypesFor(kind: string | undefined, importOn: boolean): string[] {
+  return takesStatements(kind, importOn) ? [...UPLOAD_TYPES, ...STATEMENT_TYPES] : UPLOAD_TYPES;
+}
+
+const extensionOf = (name: string): string =>
+  name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '';
+
+/**
+ * Systems report `.sta`, `.mt940` and `.swi` files with no type (or as a binary stream) and `.xml` as text/xml or
+ * application/xml; the service wants one of its three statement types, so a file with a statement extension and
+ * no usable type is given the one that fits. Anything else is returned as it is.
+ */
+export function withStatementType<T extends { name: string; type: string }>(file: T): T {
+  if (file.type !== '' && file.type !== 'application/octet-stream') return file;
+  const ext = extensionOf(file.name);
+  if (!STATEMENT_EXTENSIONS.includes(ext)) return file;
+  return { ...file, type: ext === 'xml' ? 'application/xml' : 'text/plain' };
+}
+
 export interface Folder {
   year: number;
   kind: string;
@@ -84,7 +117,15 @@ export function sizeLabel(bytes: number): string {
 }
 
 /** Why a chosen file is refused before any call: its type, or its size (and 0 bytes). */
-export function uploadProblem(file: { type: string; size: number }): 'type' | 'size' | null {
+export function uploadProblem(
+  file: { type: string; size: number; name?: string },
+  statements = false,
+): 'type' | 'size' | null {
+  if (statements && STATEMENT_TYPES.includes(file.type)) {
+    const ext = extensionOf(file.name ?? '');
+    if (ext !== '' && !STATEMENT_EXTENSIONS.includes(ext)) return 'type';
+    return file.size < 1 || file.size > MAX_STATEMENT_BYTES ? 'size' : null;
+  }
   if (!UPLOAD_TYPES.includes(file.type)) return 'type';
   return file.size < 1 || file.size > MAX_FILE_BYTES ? 'size' : null;
 }

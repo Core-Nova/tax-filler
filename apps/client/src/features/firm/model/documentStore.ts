@@ -86,14 +86,17 @@ export function periodInput(text: string): string | null | undefined {
 }
 
 /** The files of a bulk pick split into those the store takes and those it refuses before any call. */
-export function splitPicked(files: PickedFile[]): {
+export function splitPicked(
+  files: PickedFile[],
+  statements = false,
+): {
   accepted: PickedFile[];
   refused: { name: string; reason: 'type' | 'size' }[];
 } {
   const accepted: PickedFile[] = [];
   const refused: { name: string; reason: 'type' | 'size' }[] = [];
   for (const file of files) {
-    const reason = uploadProblem(file);
+    const reason = uploadProblem(file, statements);
     if (reason) refused.push({ name: file.name, reason });
     else accepted.push(file);
   }
