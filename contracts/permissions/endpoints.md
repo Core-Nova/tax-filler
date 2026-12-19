@@ -651,6 +651,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/users/me/password` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/email-change` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/email-change/confirm` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/phone` | `account.manage` (in person) | @Requires |
+| PUT | `/v1/users/me/phone` | `account.manage` (in person) | @Requires |
+| DELETE | `/v1/users/me/phone` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/phone/code` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/phone/confirm` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/consents` | `account.manage` (in person) | @Requires |
@@ -775,12 +780,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | --- | --- | --- | --- |
 | GET | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
 | PUT | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| GET | `/v1/notifications/preferences/texts` | `account.manage` (in person) | not compared |
+| PUT | `/v1/notifications/preferences/texts` | `account.manage` (in person) | not compared |
 | GET | `/v1/notifications/controls` | `account.manage` (in person) | not compared |
 | PUT | `/v1/notifications/controls/urgent-only` | `account.manage` (in person) | not compared |
 | PUT | `/v1/notifications/controls/mutes` | `account.manage` (in person) | not compared |
 | DELETE | `/v1/notifications/controls/mutes/{kind}/{sourceId}` | `account.manage` (in person) | not compared |
 | GET | `/v1/notifications/firm-defaults` | `firm.read` | not compared |
 | PUT | `/v1/notifications/firm-defaults` | `firm.manage` | not compared |
+| GET | `/v1/notifications/text-costs` | `firm.manage` | not compared |
 | GET | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
 | POST | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
 | DELETE | `/v1/notifications/devices/{id}` | `account.manage` (in person) | not compared |
@@ -792,6 +800,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
 | POST | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
 | POST | `/v1/webhooks/email-events` | none (provider webhook, signature over the exact body checked) | not compared |
+| POST | `/v1/webhooks/text-events` | none (provider webhook, signature over the exact body checked) | not compared |
 | GET | `/v1/admin/templates` | `admin.templates.read` | not compared |
 | GET | `/v1/admin/templates/{name}/{locale}` | `admin.templates.read` | not compared |
 | POST | `/v1/admin/templates/{name}/{locale}/test-send` | `admin.templates.send` | not compared |

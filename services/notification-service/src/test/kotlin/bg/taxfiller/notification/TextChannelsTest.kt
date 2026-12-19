@@ -8,6 +8,7 @@ import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.ChannelSetting
 import bg.taxfiller.notification.model.FeatureFlags
 import bg.taxfiller.notification.model.PreferenceChange
+import bg.taxfiller.notification.repository.TextPreferenceRepository
 import bg.taxfiller.notification.service.DeliveryService
 import bg.taxfiller.notification.service.PreferenceService
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -30,7 +31,9 @@ import java.util.UUID
 /**
  * AF22 on the real database: SMS and Viber behind their flags, retries with backoff ending in the dead letter, a
  * permanent refusal ending `failed` at once, one delivery per (event, account, channel), and the newest status per
- * channel in the preferences. Phone numbers never reach a log line or the preferences.
+ * channel in the preferences. Phone numbers never reach a log line or the preferences. AF21 changed the planning: with
+ * both text cells on only the Viber delivery is made (it falls back to SMS, TextFallbackTest), so each test here opens
+ * the one channel it is about.
  */
 @SpringBootTest(properties = ["taxfiller.notification.nats.enabled=false"])
 @Import(TestBeans::class, NoticeTestBeans::class)
@@ -67,6 +70,8 @@ class TextChannelsTest {
 
     @Autowired lateinit var json: ObjectMapper
 
+    @Autowired lateinit var textPreferences: TextPreferenceRepository
+
     private val firm = UUID.randomUUID()
 
     @BeforeEach
@@ -87,10 +92,14 @@ class TextChannelsTest {
         jdbc.sql("update notification_delivery set status = 'skipped' where status in ('scheduled', 'retrying', 'sending')").update()
     }
 
-    /** A contact with SMS and Viber switched on for the reminder; [phone] is its number. */
-    private fun contact(phone: String? = PHONE): UUID {
+    /** A contact with [text] the only text channel switched on for the reminder (opted in to Viber); [phone] is its number. */
+    private fun contact(
+        phone: String? = PHONE,
+        text: Channel = Channel.SMS,
+    ): UUID {
         val id = UUID.randomUUID()
         directory.points[id] = ContactPoints(null, phone)
+        textPreferences.setViberOptIn(id, true, clock.now)
         preferences.update(
             id,
             PreferenceChange(
@@ -98,8 +107,8 @@ class TextChannelsTest {
                 false,
                 null,
                 listOf(
-                    ChannelSetting(KEY, Channel.SMS, true),
-                    ChannelSetting(KEY, Channel.VIBER, true),
+                    ChannelSetting(KEY, Channel.SMS, text == Channel.SMS),
+                    ChannelSetting(KEY, Channel.VIBER, text == Channel.VIBER),
                     ChannelSetting(KEY, Channel.EMAIL, false),
                     ChannelSetting(KEY, Channel.PUSH, false),
                 ),
@@ -149,19 +158,19 @@ class TextChannelsTest {
         val off = send(contact())
         row(off, "sms").first shouldBe "skipped"
         row(off, "sms").third shouldBe "sms_off"
-        row(off, "viber").third shouldBe "viber_off"
+        row(send(contact(text = Channel.VIBER)), "viber").third shouldBe "viber_off"
         sms.sent.shouldBeEmpty()
         flags.off.clear()
-        val on = send(contact())
-        row(on, "sms").first shouldBe "sent"
-        row(on, "viber").first shouldBe "sent"
+        row(send(contact()), "sms").first shouldBe "sent"
+        row(send(contact(text = Channel.VIBER)), "viber").first shouldBe "sent"
         sms.sent.single().phone shouldBe PHONE
+        viber.sent.single().phone shouldBe PHONE
     }
 
     @Test
     fun `no number and a malformed number are skipped, never sent`() {
         row(send(contact(null)), "sms").third shouldBe "no_phone"
-        row(send(contact("0888 123 456")), "viber").third shouldBe "invalid_phone"
+        row(send(contact("0888 123 456", Channel.VIBER)), "viber").third shouldBe "invalid_phone"
         sms.sent.shouldBeEmpty()
         viber.sent.shouldBeEmpty()
     }
@@ -173,7 +182,6 @@ class TextChannelsTest {
         row(event, "sms") shouldBe Triple("retrying", 1, "http_503")
         passTime(4)
         row(event, "sms") shouldBe Triple("dead", 5, "http_503")
-        row(event, "viber").first shouldBe "sent"
         passTime(1)
         row(event, "sms").first shouldBe "dead"
     }
@@ -191,7 +199,9 @@ class TextChannelsTest {
     fun `a permanent refusal ends failed at once and is not retried`() {
         viber.failuresLeft.set(100)
         viber.failure = ProviderFailureException("http_400", false)
-        val event = send(contact())
+        // with SMS off there is no fallback: the permanent refusal stands
+        flags.off += FeatureFlags.SMS
+        val event = send(contact(text = Channel.VIBER))
         row(event, "viber") shouldBe Triple("failed", 1, "http_400")
         passTime(2)
         row(event, "viber").second shouldBe 1
@@ -222,7 +232,6 @@ class TextChannelsTest {
         val byChannel = view.lastDeliveries.associateBy { it.channel }
         byChannel.getValue(Channel.SMS).status.code shouldBe "dead"
         byChannel.getValue(Channel.SMS).failure shouldBe "http_503"
-        byChannel.getValue(Channel.VIBER).status.code shouldBe "sent"
         view.lastDeliveries.toString() shouldNotContain PHONE
     }
 

@@ -38,7 +38,8 @@ import javax.sql.DataSource
 /** `taxfiller.identity.erasure`: who must confirm an erasure, and the confirmation consumer (tests switch it off). */
 @ConfigurationProperties("taxfiller.identity.erasure")
 data class ErasureProperties(
-    val expectedServices: List<String> = listOf("filing-service", "submission-service", "document-service", "notification-service"),
+    val expectedServices: List<String> =
+        listOf("filing-service", "submission-service", "document-service", "notification-service", "admin-service"),
     val consumerEnabled: Boolean = true,
     val durable: String = "identity-erasure-completed",
 )

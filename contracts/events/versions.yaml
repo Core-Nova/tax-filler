@@ -100,5 +100,6 @@ events:
   document.file_purged: 1
   notify.calendar_invite.requested: 1
   notify.requested: 1
+  notify.sms.requested: 1
   work.create_from_template: 1
   work.create_task: 1

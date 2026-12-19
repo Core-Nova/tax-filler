@@ -40,6 +40,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications/preferences/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own text settings (AF21)
+         * @description `viberOptIn`: the explicit Viber opt-in (off unless switched on); with it and the flag `notifications.viber`,
+         *     texts go by Viber first and by SMS when Viber cannot deliver; without it, by SMS. `stopped`: the caller's verified
+         *     number asked to stop texts (STOP keyword or this setting); a stopped number gets no notice by SMS or Viber.
+         *     `hasPhone`: identity-service has a verified number for the account. The number itself is never returned.
+         *     503 `address_unavailable` when identity-service cannot be asked.
+         */
+        get: operations["getMyTextSettings"];
+        /**
+         * Change the caller's own text settings (AF21)
+         * @description Either or both fields. `stopped: true` puts the verified number on the stop list, `stopped: false` takes it off:
+         *     the only way to opt in again after a STOP. 409 `no_phone` to change `stopped` without a verified number, 503
+         *     `text_settings_unavailable` without a hash key, 503 `address_unavailable` when identity-service cannot be asked.
+         */
+        put: operations["updateMyTextSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notifications/controls": {
         parameters: {
             query?: never;
@@ -146,6 +176,30 @@ export interface paths {
          *     who chose keep their choice and the others follow the new default.
          */
         put: operations["updateNotificationFirmDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/text-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the active firm's texts cost in one month (AF21)
+         * @description Per channel the channel actually used (Viber, or SMS also as Viber's fallback), the messages, the parts billed
+         *     (SMS: 160 GSM-7 or 70 other characters, then 153 or 67 per part; Viber: one) and the amount at the configured
+         *     price, as a decimal string in the configured currency. `month` is `yyyy-mm` in Europe/Sofia (default: the current
+         *     month). No account, number or text is recorded. For the firm's partners; 404 without an active firm or while
+         *     `firm.notifications` is off for it; 400 `invalid_month`.
+         */
+        get: operations["getNotificationTextCosts"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -345,6 +399,34 @@ export interface paths {
          *     sign-in, second factor changed); the message log records `suppressed`. The address is never logged.
          */
         post: operations["receiveEmailEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/text-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * STOP and other inbound texts from the SMS or Viber provider (provider-neutral webhook, AF21)
+         * @description One event per call, `{eventId, type, phone}`; `type` `stop` (the STOP keyword or the vendor's own unsubscribe)
+         *     puts the number on the stop list; any other type is acknowledged and ignored. No vendor is chosen: a relay maps
+         *     the vendor's format to this one. Checked as the e-mail events: size (413 above 64 KiB), the signature (hex
+         *     HMAC-SHA256 of `X-Timestamp`, a dot and the exact body under `NOTIFICATION_TEXT_EVENTS_SECRET`) and the time
+         *     (more than five minutes off), both 401 `invalid_signature` (every call while no secret is configured); 503
+         *     `text_events_unavailable` without `NOTIFICATION_ADDRESS_HASH_KEY`; 400 `invalid_event` for a malformed body. A
+         *     repeat of an `eventId` (kept 30 days) answers 202 and does nothing. Only an HMAC of the number is stored; the
+         *     number is never logged. A stopped number gets no notice by SMS or Viber until the person switches texts on again
+         *     in their settings.
+         */
+        post: operations["receiveTextEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -780,6 +862,40 @@ export interface components {
             /** @description Whether the account still gets this category */
             subscribed: boolean;
         };
+        TextEvent: {
+            /** @description The provider's id of the event; a repeat does nothing */
+            eventId: string;
+            /** @description `stop`; other values are ignored */
+            type: string;
+            /** @description The number in E.164; hashed for the stop list and never stored or logged */
+            phone: string;
+        };
+        TextSettings: {
+            viberOptIn: boolean;
+            stopped: boolean;
+            hasPhone: boolean;
+        };
+        TextSettingsUpdate: {
+            viberOptIn?: boolean;
+            stopped?: boolean;
+        };
+        TextCosts: {
+            /** @description yyyy-mm */
+            month: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            until: string;
+            lines: {
+                /** @enum {string} */
+                channel: "sms" | "viber";
+                messages: number;
+                segments: number;
+                /** @description Decimal */
+                amount: string;
+                currency: string;
+            }[];
+        };
         EmailEvent: {
             /** @description The provider's id of the event; a repeat does nothing */
             eventId: string;
@@ -886,6 +1002,60 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getMyTextSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateMyTextSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getNotificationControls: {
@@ -1033,6 +1203,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FirmDefaults"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getNotificationTextCosts: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month's sums */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextCosts"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -1311,6 +1507,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EmailEvent"];
+            };
+        };
+        responses: {
+            /** @description Taken in, or a repeat, or a type that is ignored */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    receiveTextEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex */
+                "X-Signature": string;
+                /** @description When the provider sent it (ISO 8601 with offset); signed together with the body */
+                "X-Timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextEvent"];
             };
         };
         responses: {

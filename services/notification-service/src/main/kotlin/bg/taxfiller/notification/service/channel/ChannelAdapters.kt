@@ -4,9 +4,6 @@ import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.client.PushMessage
 import bg.taxfiller.notification.client.PushSender
 import bg.taxfiller.notification.client.RecipientDirectory
-import bg.taxfiller.notification.client.SmsSender
-import bg.taxfiller.notification.client.TextMessage
-import bg.taxfiller.notification.client.ViberSender
 import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.DeliveryOutcome
 import bg.taxfiller.notification.model.EmailCategory
@@ -128,45 +125,26 @@ class PushChannel(
     }
 }
 
-/** SMS: the title and a link, kept short. Behind the flag `notifications.sms`; a number that is not E.164 is skipped, never sent. */
+/** SMS: the fixed text `notice` of the text catalogue and a link (AF21). Behind the flag `notifications.sms`. */
 class SmsChannel(
-    private val directory: RecipientDirectory,
-    private val sender: SmsSender,
-    private val links: LinkBuilder,
-    private val flags: FeatureFlags,
+    private val texts: TextDelivery,
 ) : ChannelAdapter {
     override val channel = Channel.SMS
 
     override fun deliver(
         accountId: UUID,
         notice: Notice,
-    ): DeliveryOutcome {
-        if (!flags.enabled(FeatureFlags.SMS, null)) return DeliveryOutcome.Skipped("sms_off")
-        val phone = directory.lookup(accountId).phone ?: return DeliveryOutcome.Skipped("no_phone")
-        if (!E164.matches(phone)) return DeliveryOutcome.Skipped("invalid_phone")
-        return DeliveryOutcome.Sent(sender.send(TextMessage(phone, "${notice.title}: ${links.web(notice.path)}")))
-    }
+    ): DeliveryOutcome = texts.sms(accountId, notice)
 }
 
-/** Viber: title, body and a link. Behind the flag `notifications.viber`. */
+/** Viber, with SMS as the fallback (AF21): the same fixed text. Viber needs the flag `notifications.viber` and the person's opt-in. */
 class ViberChannel(
-    private val directory: RecipientDirectory,
-    private val sender: ViberSender,
-    private val links: LinkBuilder,
-    private val flags: FeatureFlags,
+    private val texts: TextDelivery,
 ) : ChannelAdapter {
     override val channel = Channel.VIBER
 
     override fun deliver(
         accountId: UUID,
         notice: Notice,
-    ): DeliveryOutcome {
-        if (!flags.enabled(FeatureFlags.VIBER, null)) return DeliveryOutcome.Skipped("viber_off")
-        val phone = directory.lookup(accountId).phone ?: return DeliveryOutcome.Skipped("no_phone")
-        if (!E164.matches(phone)) return DeliveryOutcome.Skipped("invalid_phone")
-        return DeliveryOutcome.Sent(sender.send(TextMessage(phone, "${notice.title}\n${notice.body}\n${links.web(notice.path)}")))
-    }
+    ): DeliveryOutcome = texts.viber(accountId, notice)
 }
-
-/** An international phone number: `+`, then 7 to 15 digits, the first not 0. */
-private val E164 = Regex("^\\+[1-9][0-9]{6,14}$")

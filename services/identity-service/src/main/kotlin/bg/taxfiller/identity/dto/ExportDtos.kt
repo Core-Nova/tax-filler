@@ -9,6 +9,8 @@ data class AccountExportDto(
     val consents: List<ExportConsentDto>,
     val sessions: List<ExportSessionDto>,
     val mfa: ExportMfaDto,
+    /** AF21: the account's phone number; null when it has none. */
+    val phone: ExportPhoneDto? = null,
 )
 
 data class ExportAccountDto(
@@ -35,6 +37,12 @@ data class ExportSessionDto(
     val device: String?,
     val createdAt: Instant,
     val lastSeenAt: Instant,
+)
+
+/** The account's phone number (E.164) and when it was verified (null: not verified). */
+data class ExportPhoneDto(
+    val number: String,
+    val verifiedAt: Instant?,
 )
 
 data class ExportMfaDto(

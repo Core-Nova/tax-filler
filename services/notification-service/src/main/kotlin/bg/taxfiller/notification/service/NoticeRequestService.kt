@@ -68,17 +68,32 @@ class NoticeRequestService(
         val scope = context.scopes.of(preferences.accountId, command.firmId, now)
         val digest = flags.enabled(FeatureFlags.DIGEST, null)
         val planned = Planned(entry, command, preferences, now)
-        return entry.defaults.keys.count { channel ->
-            val verdict = context.policy.verdict(ChannelRequest(entry, channel, command.refs), preferences, scope, now)
-            if (verdict is ChannelVerdict.Block) {
-                log.debug("channel left out eventId={} key={} channel={} reason={}", command.eventId, entry.key, channel.code, verdict.code)
-                false
-            } else {
-                val held = digest && context.policy.holdsForDigest(entry, channel, preferences)
-                context.deliveries.insertIfAbsent(mapper.toEntity(delivery(planned, channel, held)))
+        val open =
+            entry.defaults.keys.filter { channel ->
+                val verdict = context.policy.verdict(ChannelRequest(entry, channel, command.refs), preferences, scope, now)
+                if (verdict is ChannelVerdict.Block) {
+                    log.debug(
+                        "channel left out eventId={} key={} channel={} reason={}",
+                        command.eventId,
+                        entry.key,
+                        channel.code,
+                        verdict.code,
+                    )
+                }
+                verdict !is ChannelVerdict.Block
             }
+        return textRouted(open).count { channel ->
+            val held = digest && context.policy.holdsForDigest(entry, channel, preferences)
+            context.deliveries.insertIfAbsent(mapper.toEntity(delivery(planned, channel, held)))
         }
     }
+
+    /**
+     * AF21: one text per notice. When both SMS and Viber are open, only the Viber delivery is made: it goes by Viber when
+     * the person opted in (and the flag is on) and falls back to SMS otherwise, so the person never gets the text twice.
+     */
+    private fun textRouted(open: List<Channel>): List<Channel> =
+        if (Channel.VIBER in open && Channel.SMS in open) open - Channel.SMS else open
 
     /** What planning one recipient of one command works with. */
     private data class Planned(

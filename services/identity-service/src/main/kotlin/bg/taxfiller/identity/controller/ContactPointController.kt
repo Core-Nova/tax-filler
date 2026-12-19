@@ -25,5 +25,8 @@ class ContactPointController(
     fun contactPoints(
         @AuthenticationPrincipal jwt: Jwt?,
         @PathVariable id: String,
-    ): ContactPointsDto = ContactPointsDto(service.of(jwt?.let { TokenClaims.principal(it.claims) }, mapper.userId(id)).email)
+    ): ContactPointsDto {
+        val points = service.of(jwt?.let { TokenClaims.principal(it.claims) }, mapper.userId(id))
+        return ContactPointsDto(points.email, points.phone)
+    }
 }

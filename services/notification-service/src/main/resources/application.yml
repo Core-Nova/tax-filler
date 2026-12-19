@@ -32,7 +32,7 @@ taxfiller:
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
     # the delivery webhook (signature) and the unsubscribe link (signed token) carry no bearer token
-    public-paths: /actuator/health/**,/actuator/info,/dev/**,/v1/webhooks/email-events,/v1/email/unsubscribe/*
+    public-paths: /actuator/health/**,/actuator/info,/dev/**,/v1/webhooks/email-events,/v1/webhooks/text-events,/v1/email/unsubscribe/*
   notification:
     # smtp: real delivery (Mailpit in development); log: records nothing but a log line, for tests
     sender: ${NOTIFICATION_SENDER:smtp}
@@ -123,3 +123,13 @@ taxfiller:
     # on the NOTIFY stream; durable notification-calendar-invite). A mail goes out only with the flag firm.notifications.
     calendar-invites:
       enabled: ${NOTIFICATION_CALENDAR_INVITES_ENABLED:true}
+    # AF21: phone texts. The provider's webhook for STOP (POST /v1/webhooks/text-events, HMAC like the e-mail events; blank
+    # secret: every call refused), the price of one SMS part and one Viber message and their currency (decimal strings;
+    # vendor and prices are an owner decision), and the consumer of notify.sms.requested (identity's verification codes,
+    # durable notification-sms-requested; a text goes out only with the flag notifications.sms).
+    texts:
+      events-secret: ${NOTIFICATION_TEXT_EVENTS_SECRET:}
+      price-sms: ${NOTIFICATION_TEXT_PRICE_SMS:0}
+      price-viber: ${NOTIFICATION_TEXT_PRICE_VIBER:0}
+      currency: ${NOTIFICATION_TEXT_CURRENCY:EUR}
+      commands-enabled: ${NOTIFICATION_TEXT_COMMANDS_ENABLED:true}

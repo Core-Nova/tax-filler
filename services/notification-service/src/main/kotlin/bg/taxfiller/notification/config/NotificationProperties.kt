@@ -17,6 +17,7 @@ data class NotificationProperties(
     val identity: Identity = Identity(),
     val flags: Flags = Flags(),
     val caseMail: CaseMail = CaseMail(),
+    val texts: Texts = Texts(),
 ) {
     data class Nats(
         val enabled: Boolean = true,
@@ -99,6 +100,20 @@ data class NotificationProperties(
      */
     data class CaseMail(
         val enabled: Boolean = true,
+    )
+
+    /**
+     * AF21: the text webhook's secret (blank: every call refused), the price of one SMS part and one Viber message, and
+     * the currency of both (decimal strings; the vendor and its prices are an owner decision), and whether the consumer
+     * of `notify.sms.requested` runs (off in tests).
+     */
+    data class Texts(
+        val eventsSecret: String = "",
+        val priceSms: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+        val priceViber: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+        val currency: String = "EUR",
+        val commandsEnabled: Boolean = true,
+        val durable: String = "notification-sms-requested",
     )
 
     /** Flag keys switched on for everyone in this environment; every other flag keeps its registry default. */

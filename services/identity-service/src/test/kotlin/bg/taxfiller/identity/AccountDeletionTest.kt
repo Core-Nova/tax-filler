@@ -357,7 +357,7 @@ class AccountDeletionTest : IdentityTestBase() {
         mvc.get("/v1/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
             status { isOk() }
             jsonPath("$.complete") { value(false) }
-            jsonPath("$.services.length()") { value(4) }
+            jsonPath("$.services.length()") { value(5) }
             jsonPath("$.services[0].confirmedAt") { doesNotExist() }
         }
     }
@@ -426,6 +426,9 @@ class AccountDeletionTest : IdentityTestBase() {
             jsonPath("$.services[?(@.service == 'filing-service')].confirmedAt") { value("2026-11-17T10:00:00Z") }
         }
         listOf("submission-service", "document-service", "notification-service").forEach { confirm(id, it) }
+        // admin-service (support correspondence, OP08) is expected too: the erasure is not complete without it
+        mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(false) } }
+        confirm(id, "admin-service")
         mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(true) } }
     }
 

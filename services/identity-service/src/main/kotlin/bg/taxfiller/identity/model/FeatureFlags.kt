@@ -32,5 +32,12 @@ interface FeatureFlags {
          * and the public `/v1/approval-links/open|code|verify`). Off: those routes answer 404 `not_found`.
          */
         const val CLIENT_APPROVAL_LINK = "accountant.client_approval_link"
+
+        /**
+         * AF21: the account's phone number, verified with a code by SMS (`/v1/users/me/phone`), and its use for SMS and
+         * Viber notices. Off: those routes answer 404 `not_found` and the contact-point lookup gives no number, so nothing
+         * is texted whatever notification-service's own flags say (a kill switch); the stored numbers stay.
+         */
+        const val PHONE_NUMBER = "identity.phone_number"
     }
 }

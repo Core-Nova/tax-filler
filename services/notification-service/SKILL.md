@@ -222,7 +222,7 @@ default, firm default, own choice; AF20), unchanged.
   defaults calls an external service.
 - **Flags** `notifications.sms` and `notifications.viber` (default off, not firm-targeted): off, the delivery is skipped `sms_off` /
   `viber_off`. A number that is not E.164 is skipped `invalid_phone`. The number comes from `RecipientDirectory` at send time and is
-  never stored or logged (identity-service has none yet, so `no_phone` until it has).
+  never stored or logged (identity-service gives only a verified number, AF21; none: `no_phone`).
 - **Failures**: retryable (provider down, 408, 429, 5xx, no answer) are retried with the usual backoff (30 s doubling, 5 attempts) and
   end `dead` (the dead letter: final, kept, with the code); permanent (any other 4xx, an answer with no id, `retryable=false`) end
   `failed` at once, without retries. Failure codes only: `http_503`, `provider_unreachable`, `provider_no_id`, an exception class.
@@ -233,6 +233,42 @@ default, firm default, own choice; AF20), unchanged.
 
 Tests: `TextProvidersTest` (fake HTTP provider, both channels, status mapping, dev sink), `TextChannelsTest` (flags, numbers, retry,
 dead letter, permanent failure, idempotency, status in the preferences), `NoticeRoutingTest`, `IdempotentDeliveryTest`.
+
+## Phone texts: fixed texts, Viber opt-in, STOP and costs (AF21)
+
+- **Fixed texts only** (`catalogue/texts.yaml`, `TextTemplates`): SMS and Viber never carry a notice's own words. Every
+  catalogue notice is the text `notice` ("Ново съобщение от вашия счетоводител: {{link}}" / "New message from your accountant:
+  {{link}}"); the command `notify.sms.requested` may use only `use: command` texts (`verify_phone`, "{{code}}"). Placeholders
+  are `link` and `code` only, each text uses exactly the ones it declares; anything else stops the start
+  (`TextTemplatesTest` is the guard).
+- **Viber first, SMS as fallback** (`service/channel/TextDelivery`, `SmsChannel`, `ViberChannel`): with both text cells of a key
+  open, only the Viber delivery is planned (`NoticeRequestService.textRouted`), so a person gets one text. The Viber delivery goes
+  by Viber when `notifications.viber` is on and the person opted in (`text_preference.viber_opt_in`, off by default), else by SMS
+  (`notifications.sms`); a permanent Viber refusal (`retryable=false`: not a Viber user, blocked) falls back to SMS at once, a
+  retryable one is retried as Viber. With neither usable it is skipped `viber_off` / `viber_not_opted_in`.
+- **STOP**: `POST /v1/webhooks/text-events` (provider-neutral `{eventId, type, phone}`, public path, `@NoPermission`): the same
+  checks as the e-mail events (413, `X-Signature` hex HMAC-SHA256 of `X-Timestamp` + `.` + body under
+  `NOTIFICATION_TEXT_EVENTS_SECRET`, 5 minutes skew, 401 `invalid_signature`; 503 `text_events_unavailable` without
+  `NOTIFICATION_ADDRESS_HASH_KEY`; 400 `invalid_event`); event ids are kept 30 days (`text_event`), a replay does nothing. `stop`
+  puts HMAC-SHA256(`phone-number:` + number) under the address hash key in `text_stop`; other types are ignored. A stopped number
+  is skipped `stopped` on both text channels. `GET|PUT /v1/notifications/preferences/texts {viberOptIn, stopped}` (SELF,
+  `account.manage`) shows and changes the opt-in and the stop of the caller's verified number (409 `no_phone`, 503
+  `address_unavailable`); `stopped: false` is the only way to opt in again.
+- **Verification codes** (`notify.sms.requested`, durable `notification-sms-requested`, `TextRequestedListener` ->
+  `TextCommandService`; off in tests with `taxfiller.notification.texts.commands-enabled=false`): `notifications.sms` on, E.164,
+  a `command` text with exactly its params (`code` 6 to 8 digits), by SMS. Like security e-mail after a complaint, a code the person
+  asked for in that moment also goes to a stopped number. Refused commands are logged with a code and dropped; a retryable
+  provider failure redelivers. No message log row (the stream's `Nats-Msg-Id` de-duplicates).
+- **Costs per firm** (`text_cost`, `TextCostService`): one row per text sent: the channel actually used, parts (SMS: GSM-7 160 /
+  153, else 70 / 67; Viber 1), unit price and currency from `NOTIFICATION_TEXT_PRICE_SMS`, `NOTIFICATION_TEXT_PRICE_VIBER`,
+  `NOTIFICATION_TEXT_CURRENCY` (decimals, default 0 and EUR until the owner picks a vendor), amount, and the firm of the notice
+  (null for a person's own message such as a code). No account, number or text. `GET /v1/notifications/text-costs?month=yyyy-mm`
+  (`firm.manage` on the active firm: the partners; 404 while `firm.notifications` is off) gives the month's sums per channel.
+- **Erasure**: `text_preference` is erased with the account; `text_stop` and `text_cost` hold no account id.
+- Tests: `TextFallbackTest` (fallback order, fixed text, stop and opt-in again, costs without personal data, code command),
+  `TextEventsTest` (signature, replay, malformed), `TextTemplatesTest`, `TextChannelsTest`, `NoticeRoutingTest`.
+- Next slice (not built): BFF routes and app screens (Viber opt-in, stop/start), the vendor adapter or relay (owner's choice,
+  with real prices), gateway routing of the webhook, a real-phone test.
 
 ## The recipient's address
 
@@ -245,7 +281,7 @@ the token in memory until 30 s before it expires and replaces it once after a 40
   retried with the usual backoff (and ends `failed` after the last attempt, never `no_address`), the digest gives its claim back
   and its rows stay held. After a call without any answer, calls in the next 5 s fail at once.
 - **The address is never stored, cached, logged or put in an exception**; reasons are codes. Keep `ContactPoints.toString` blind.
-- identity-service has no phone numbers: SMS and Viber end `no_phone`.
+- `phone` is the account's verified number (AF21; null while identity's `identity.phone_number` is off): no number, `no_phone`.
 - **Settings**: `NOTIFICATION_IDENTITY_URL`, `NOTIFICATION_SERVICE_CLIENT_SECRET`. A blank URL, or in development a blank secret,
   gives `NoRecipientDirectory` (everything `no_address`) and a warning at start. Behind an https issuer a blank or development
   secret stops the start.
@@ -371,7 +407,7 @@ Sending subdomain, SPF, DKIM, DMARC ramp, bounce handling and the owner's checkl
 | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
 | `notify.email.requested` (`verify_email`, from identity-service)                                                                  | Verify address                                        | email                   |
 | `user.verified` (O05)                                                                                                             | "Your account is verified"                            | in-app                  |
-| `user.registered`                                                                                                                 | Verify address (SMS variant, later)                   | SMS                     |
+| `notify.sms.requested` (`verify_phone`, from identity-service, AF21)                                                              | Phone verification code                               | SMS                     |
 | `document.extracted` (O05: `document.read`)                                                                                       | "We read your document, please confirm"               | in-app, push            |
 | `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; template `return_awaiting_approval`, N13) | "Your accountant finished your return"                | email (push later)      |
 | `case.documents_requested` (N12; ids and the item count; template `documents_requested`)                                          | "Your accountant asked for documents"                 | email                   |

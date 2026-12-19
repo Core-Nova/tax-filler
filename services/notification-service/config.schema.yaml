@@ -175,3 +175,16 @@ keys:
     { property: taxfiller.notification.account-events.enabled, type: boolean, default: 'true' }
   NOTIFICATION_CALENDAR_INVITES_ENABLED:
     { property: taxfiller.notification.calendar-invites.enabled, type: boolean, default: 'true' }
+  # AF21: phone texts (STOP webhook secret, prices as decimal strings, currency, the notify.sms.requested consumer)
+  NOTIFICATION_TEXT_EVENTS_SECRET:
+    {
+      property: taxfiller.notification.texts.events-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  NOTIFICATION_TEXT_PRICE_SMS: { property: taxfiller.notification.texts.price-sms, type: string, default: '0' }
+  NOTIFICATION_TEXT_PRICE_VIBER: { property: taxfiller.notification.texts.price-viber, type: string, default: '0' }
+  NOTIFICATION_TEXT_CURRENCY: { property: taxfiller.notification.texts.currency, type: string, default: 'EUR' }
+  NOTIFICATION_TEXT_COMMANDS_ENABLED:
+    { property: taxfiller.notification.texts.commands-enabled, type: boolean, default: 'true' }

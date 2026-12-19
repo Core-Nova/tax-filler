@@ -180,6 +180,14 @@ interface ConfirmMyEmailChangeEndpoint {
     ): EndedSessions
 }
 
+/** `POST /v1/users/me/phone/confirm` of identity-service (`confirmMyPhone`). */
+interface ConfirmMyPhoneEndpoint {
+    @PostMapping("/users/me/phone/confirm")
+    fun confirmMyPhone(
+        @RequestBody request: ConfirmMyPhoneRequest,
+    ): PhoneStatus
+}
+
 /** `POST /v1/password-reset/confirm` of identity-service (`confirmPasswordReset`). */
 interface ConfirmPasswordResetEndpoint {
     @PostMapping("/password-reset/confirm")
@@ -341,6 +349,12 @@ interface GetMyAccountantProfileEndpoint {
 interface GetMyAccountTierEndpoint {
     @GetMapping("/users/me/tier")
     fun getMyAccountTier(): AccountTier
+}
+
+/** `GET /v1/users/me/phone` of identity-service (`getMyPhone`). */
+interface GetMyPhoneEndpoint {
+    @GetMapping("/users/me/phone")
+    fun getMyPhone(): PhoneStatus
 }
 
 /** `GET /v1/taxpayers/me` of identity-service (`getMyTaxpayer`). */
@@ -548,6 +562,13 @@ interface RejectBreakGlassEndpoint {
     ): BreakGlassSession
 }
 
+/** `DELETE /v1/users/me/phone` of identity-service (`removeMyPhone`). */
+interface RemoveMyPhoneEndpoint {
+    @DeleteMapping("/users/me/phone")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun removeMyPhone()
+}
+
 /** `POST /v1/users/me/tier/upgrade` of identity-service (`requestAccountantTier`). */
 interface RequestAccountantTierEndpoint {
     @PostMapping("/users/me/tier/upgrade")
@@ -582,6 +603,13 @@ interface RequestPasswordResetEndpoint {
         @RequestBody request: RequestPasswordResetRequest,
         @RequestHeader("X-Client-Ip", required = false) xClientIp: String?,
     ): RequestPasswordResetResponse
+}
+
+/** `POST /v1/users/me/phone/code` of identity-service (`resendMyPhoneCode`). */
+interface ResendMyPhoneCodeEndpoint {
+    @PostMapping("/users/me/phone/code")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun resendMyPhoneCode(): PhoneCodeSent
 }
 
 /** `POST /v1/admin/users/{id}/resend-verification` of identity-service (`resendVerification`). */
@@ -620,6 +648,15 @@ interface SendApprovalLinkEndpoint {
         @PathVariable("taxpayerId") taxpayerId: String,
         @RequestBody request: ApprovalLinkCreate,
     ): ApprovalLink
+}
+
+/** `PUT /v1/users/me/phone` of identity-service (`setMyPhone`). */
+interface SetMyPhoneEndpoint {
+    @PutMapping("/users/me/phone")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun setMyPhone(
+        @RequestBody request: SetMyPhoneRequest,
+    ): PhoneCodeSent
 }
 
 /** `PUT /v1/admin/users/{id}/roles` of identity-service (`setRoles`). */

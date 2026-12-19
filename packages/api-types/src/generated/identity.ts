@@ -266,6 +266,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The account's phone number and whether it is verified (AF21)
+         * @description The owner in person. `number` is null when the account has none; `verified` is true once its code was confirmed;
+         *     `codeExpiresAt` is set while a code for an unverified number still works. Behind the flag `identity.phone_number`
+         *     (off: 404 `not_found`). `Cache-Control: no-store`.
+         */
+        get: operations["getMyPhone"];
+        /**
+         * Set the account's phone number and text it a code (AF21)
+         * @description The owner in person names a number in E.164 (`+` and 7 to 15 digits, nothing else); needs a recent sign-in of the
+         *     token's session, as the e-mail change does. The number is stored unverified (a change of number un-verifies it at
+         *     once) and a 6-digit code (10 minutes, single use, 5 tries, only a keyed hash stored) is texted through
+         *     notification-service (`notify.sms.requested`, template `verify_phone`, the code only). Limits: one code a minute
+         *     and 5 a day per account (429), 5 a day per number by any account (past that nothing is texted and the answer is
+         *     the same). The number is never logged. Behind the flag `identity.phone_number` (off: 404). `Cache-Control: no-store`.
+         */
+        put: operations["setMyPhone"];
+        post?: never;
+        /**
+         * Remove the account's phone number (AF21)
+         * @description The owner in person, at any time and without a recent sign-in; any open code ends. The same answer when there was
+         *     no number. Behind the flag `identity.phone_number` (off: 404).
+         */
+        delete: operations["removeMyPhone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/phone/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Text a new code for the unverified number (AF21)
+         * @description Ends the open code and texts a new one, under the same limits as setting the number. Behind the flag
+         *     `identity.phone_number` (off: 404). `Cache-Control: no-store`.
+         */
+        post: operations["resendMyPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/phone/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the number with the texted code (AF21)
+         * @description The owner in person sends the code; the number becomes verified and from then on is given to notification-service
+         *     for SMS and Viber notices. Attempts are counted before the code is compared; the fifth wrong one ends the code
+         *     (429 `too_many_attempts`, ask for a new one). A code works once. Behind the flag `identity.phone_number`
+         *     (off: 404). `Cache-Control: no-store`.
+         */
+        post: operations["confirmMyPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/export": {
         parameters: {
             query?: never;
@@ -277,8 +357,8 @@ export interface paths {
          * The account's own data for "export my data" (M14, GDPR art. 15 and 20)
          * @description The BFF joins this with the exports of the other services into one file
          *     (`contracts/events/export.md`). Holds the account, its consents, a summary of the signed-in devices
-         *     (device label and times, no session id, no address) and whether a second factor is set up as yes or
-         *     no. Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
+         *     (device label and times, no session id, no address), whether a second factor is set up as yes or
+         *     no, and the phone number with the time it was verified (AF21; null without one). Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
          */
         get: operations["exportMyAccount"];
         put?: never;
@@ -1020,14 +1100,15 @@ export interface paths {
         };
         /**
          * Where one account can be reached (notification-service only)
-         * @description The verified e-mail address of one account, asked at the moment a notice is sent. Only a client-credentials token
+         * @description The verified e-mail address and phone number (AF21) of one account, asked at the moment a notice is sent. Only a client-credentials token
          *     with the scope `contact-points:read` is answered, and only `taxfiller-notification-service` can get one. A
          *     person's token (firm owner and staff included), a delegated token and any other service's token get 403
          *     `service_scope_required`.
          *
          *     `email` is null when the account cannot be written to. The answer is the same for an unverified, locked, deleted or
-         *     unknown account, so it does not say why. Accounts have no phone number. There is no list, search or bulk form. The
-         *     caller must not store, cache or log the address; the answer is `Cache-Control: no-store`.
+         *     unknown account, so it does not say why. `phone` is only a verified number, and null while the flag
+         *     `identity.phone_number` is off. There is no list, search or bulk form. The caller must not store, cache or log the
+         *     address or the number; the answer is `Cache-Control: no-store`.
          */
         get: operations["getAccountContactPoints"];
         put?: never;
@@ -2610,6 +2691,39 @@ export interface components {
             mfa: {
                 enrolled: boolean;
             };
+            /** @description The account's phone number (AF21); null when it has none */
+            phone?: {
+                /** @description E.164 */
+                number: string;
+                /** Format: date-time */
+                verifiedAt: string | null;
+            } | null;
+        };
+        PhoneStatus: {
+            /** @description E.164; null when the account has none */
+            number: string | null;
+            verified: boolean;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set while a code for the unverified number works
+             */
+            codeExpiresAt: string | null;
+        };
+        PhoneCodeSent: {
+            /** @enum {string} */
+            status: "code_sent";
+            /**
+             * Format: date-time
+             * @description When the code stops working
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description The earliest time another code may be asked for
+             */
+            resendAfter: string;
         };
         Me: {
             /** Format: uuid */
@@ -2718,6 +2832,8 @@ export interface components {
         ContactPoints: {
             /** @description The verified address; null when there is none to use */
             email: string | null;
+            /** @description The verified number in E.164 (AF21); null when there is none, it is not verified, or `identity.phone_number` is off */
+            phone: string | null;
         };
         ErasureStatus: {
             /** Format: uuid */
@@ -3761,6 +3877,239 @@ export interface operations {
             };
             /** @description `email_unavailable` (another account took the address meanwhile) or `session_required` */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number, or none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found`: the flag `identity.phone_number` is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description E.164, e.g. +359888000000 */
+                    number: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A code was texted if the number can take one */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSent"];
+                };
+            };
+            /** @description `invalid_phone` (not E.164), `same_phone` (the verified number the account already has) or `validation_failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `reauthentication_required`, or `owner_in_person_required` for a delegated token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the flag `identity.phone_number` is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `too_many_requests`: a code less than a minute ago, or 5 in the last day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    removeMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (or there was none) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found`: the flag `identity.phone_number` is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    resendMyPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A code was texted if the number can take one */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found`: the flag `identity.phone_number` is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `no_pending_phone`: no unverified number waits for a code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `too_many_requests`: a code less than a minute ago, or 5 in the last day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneStatus"];
+                };
+            };
+            /** @description `invalid_code` (wrong, malformed, expired, used or replaced code, or none open) or `validation_failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found`: the flag `identity.phone_number` is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `too_many_attempts`: the last attempt of the code was wrong; the code ended */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5145,7 +5494,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The contact points; `email` is always present and may be null */
+            /** @description The contact points; `email` and `phone` are always present and may be null */
             200: {
                 headers: {
                     [name: string]: unknown;

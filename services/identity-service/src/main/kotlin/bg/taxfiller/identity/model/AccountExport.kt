@@ -18,4 +18,6 @@ data class AccountExport(
     val sessions: List<SessionInfo>,
     /** Whether a second factor is set up. Never the secret, the recovery codes or any hash. */
     val mfaEnrolled: Boolean,
+    /** The account's phone number (AF21) and whether it is verified; null when it has none. */
+    val phone: PhoneStatus? = null,
 )

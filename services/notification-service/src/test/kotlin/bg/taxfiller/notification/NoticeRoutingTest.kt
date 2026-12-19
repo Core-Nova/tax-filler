@@ -189,10 +189,11 @@ class NoticeRoutingTest {
             ),
         )
         val event = send("work.request.reminder", listOf(contact))
-        statuses(event) shouldBe mapOf("in_app" to "sent", "push" to "sent", "sms" to "sent", "viber" to "sent")
+        // AF21: with SMS and Viber both on, one text: the Viber delivery, by SMS for a person who did not opt in to Viber
+        statuses(event) shouldBe mapOf("in_app" to "sent", "push" to "sent", "viber" to "sent")
         email.to(directory.points.getValue(contact).email!!).shouldBeEmpty()
         sms.sent.last().phone shouldBe PHONE
-        viber.sent.last().text shouldContain "/portal/requests/"
+        sms.sent.last().text shouldContain "/portal/requests/"
     }
 
     @Test

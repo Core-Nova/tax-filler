@@ -56,6 +56,7 @@ class UserErasureCoverageTest {
                     "insert into notification_firm_mode (account_id, firm_id, urgent_only, updated_at) " +
                     "values (?, gen_random_uuid(), true, now())",
                 "notification_digest" to "insert into notification_digest (account_id, hour, updated_at) values (?, 8, now())",
+                "text_preference" to "insert into text_preference (account_id, viber_opt_in, updated_at) values (?, true, now())",
                 "email_suppression" to
                     "insert into email_suppression (address_hash, reason, user_id, created_at, updated_at) " +
                     "values ('h-' || ?::text, 'complaint', ?, now(), now())",

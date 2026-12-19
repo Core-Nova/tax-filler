@@ -81,6 +81,7 @@ export const NO_PERMISSION = {
   'notification-service GET /dev/templates': OPS,
   'notification-service GET /dev/templates/{}/{}': OPS,
   'notification-service POST /v1/webhooks/email-events': OPS,
+  'notification-service POST /v1/webhooks/text-events': OPS,
   'notification-service GET /v1/email/unsubscribe/{}': ANONYMOUS,
   'notification-service POST /v1/email/unsubscribe/{}': ANONYMOUS,
   'tax-engine POST /v1/{}/{}/carryover': STATELESS,

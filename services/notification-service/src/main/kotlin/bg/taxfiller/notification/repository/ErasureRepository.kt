@@ -74,6 +74,7 @@ class JdbcErasureRepository(
                 UserIdColumn("notification_mute", "account_id"),
                 UserIdColumn("notification_firm_mode", "account_id"),
                 UserIdColumn("notification_digest", "account_id"),
+                UserIdColumn("text_preference", "account_id"),
             )
 
         /**

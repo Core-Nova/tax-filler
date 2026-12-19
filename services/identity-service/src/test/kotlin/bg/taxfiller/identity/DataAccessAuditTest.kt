@@ -88,7 +88,8 @@ class DataAccessAuditTest : IdentityTestBase() {
 
     @Test
     fun `a contact read whose record cannot be written is refused, not answered`() {
-        val unrecorded = ContactPointService(contacts, decider, DecisionAudit(DecisionRecorder.UNAVAILABLE, "identity-service"), clock)
+        val audit = DecisionAudit(DecisionRecorder.UNAVAILABLE, "identity-service")
+        val unrecorded = ContactPointService(contacts, decider, audit, clock) { null }
         val client = props.clients.notificationService.id
         val caller = TokenClaims.principal(mapOf("sub" to client, "azp" to client, "scope" to "contact-points:read"))
         shouldThrow<AuditUnavailableException> { unrecorded.of(caller, UUID.randomUUID()) }

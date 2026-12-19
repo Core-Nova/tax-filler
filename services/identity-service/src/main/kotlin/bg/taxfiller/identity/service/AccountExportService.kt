@@ -1,8 +1,10 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.model.AccountExport
+import bg.taxfiller.identity.model.PhoneStatus
 import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.ConsentRepository
+import bg.taxfiller.identity.repository.PhoneNumberRepository
 import bg.taxfiller.web.NotFoundException
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -14,6 +16,8 @@ class AccountExportService(
     private val users: AdminUserRepository,
     private val consents: ConsentRepository,
     private val sessions: UserSessions,
+    private val phones: PhoneNumberRepository,
+    private val crypto: PhoneCrypto,
 ) {
     private val log = LoggerFactory.getLogger(AccountExportService::class.java)
 
@@ -31,6 +35,7 @@ class AccountExportService(
                 consents = consents.history(userId),
                 sessions = sessions.list(userId),
                 mfaEnrolled = user.mfaEnabled,
+                phone = phones.find(userId)?.let { PhoneStatus(crypto.cipher.decrypt(it.phoneCipher), it.verifiedAt, null) },
             )
         log.info("account data exported user={} sessions={} consents={}", userId, result.sessions.size, result.consents.size)
         return result

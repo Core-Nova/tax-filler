@@ -21,10 +21,13 @@ object SealedColumnSpecs {
     /** Managed clients' label and contact address (AC06), under the MFA keys. */
     val MANAGED_CLIENT = SealedColumns("managed_client", "taxpayer_id", "uuid", listOf("display_name_cipher", "email_cipher"))
 
+    /** Accounts' phone numbers (AF21), under the MFA keys. */
+    val ACCOUNT_PHONE = SealedColumns("account_phone", "user_id", "uuid", listOf("phone_cipher"))
+
     /** The private halves of the signing keys, under the signing KEKs (a retired key has none). */
     val SIGNING_KEY = SealedColumns("signing_key", "kid", "text", listOf("private_key_enc"))
 
-    val ALL = listOf(TOTP, MANAGED_CLIENT, SIGNING_KEY)
+    val ALL = listOf(TOTP, MANAGED_CLIENT, ACCOUNT_PHONE, SIGNING_KEY)
 }
 
 /** One row of a [SealedColumns] table: its id as text and the stored values by column (null where empty). */

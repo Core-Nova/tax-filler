@@ -633,6 +633,12 @@ channels:
       Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/NotifyRequested' }
+  notifySmsRequested:
+    address: notify.sms.requested
+    description: |
+      Command: identity-service asks notification-service to text one fixed message by SMS (AF21; today the phone verification code, template `verify_phone`, param `code`). Handled by notification-service (durable `notification-sms-requested`; flag `notifications.sms`): only a `command` template of its text catalogue with exactly its params, to an E.164 number. The number is used to deliver only, never stored or logged; no other personal data, no tax data. Published after the commit, no outbox (a lost code is asked for again). schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/TextRequested' }
   notifyCalendarInvite:
     address: notify.calendar_invite.requested
     description: |
@@ -1772,6 +1778,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/notifyCalendarInvite' }
     title: work-service asks for an invitation, update or cancellation of a meeting (AF16, outbox, stream NOTIFY; Nats-Msg-Id = messageId)
+  identityService_publishSmsRequested:
+    action: send
+    channel: { $ref: '#/channels/notifySmsRequested' }
+    title: identity-service asks for the phone verification code by SMS (AF21, template `verify_phone`, param `code`; after the commit, Nats-Msg-Id = messageId)
+  notification-service_receiveSmsRequested:
+    action: receive
+    channel: { $ref: '#/channels/notifySmsRequested' }
+    title: notification-service texts it (AF21; durable `notification-sms-requested`; flag `notifications.sms`)
   notification-service_receiveNotifyCalendarInvite:
     action: receive
     channel: { $ref: '#/channels/notifyCalendarInvite' }
@@ -2382,6 +2396,11 @@ components:
       name: notify.requested
       summary: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."
       payload: { $ref: '#/components/schemas/NotifyRequested' }
+    TextRequested:
+      x-schema-version: 1
+      name: notify.sms.requested
+      summary: "Command: text one fixed message by SMS (AF21; the phone verification code). Handled by notification-service; the number is used to deliver only."
+      payload: { $ref: '#/components/schemas/TextRequested' }
     NotifyCalendarInvite:
       x-schema-version: 1
       name: notify.calendar_invite.requested
@@ -3519,6 +3538,26 @@ components:
         eventKey: { type: string, description: Notification key, a template or rule code }
         recipientIds: { type: array, items: { type: string, format: uuid } }
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
+    TextRequested:
+      type: object
+      description: "Command: identity-service asks notification-service to text one fixed message by SMS (AF21; today the phone verification code, template `verify_phone`, param `code`). Handled by notification-service (durable `notification-sms-requested`; flag `notifications.sms`): only a `command` template of its text catalogue with exactly its params, to an E.164 number. The number is used to deliver only, never stored or logged; no other personal data, no tax data. Published after the commit, no outbox (a lost code is asked for again). schemaVersion 1."
+      required: [messageId, template, locale, recipient, params, reason]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        messageId: { type: string, pattern: '^[A-Za-z0-9._:-]{8,100}$', description: Unique per text; also the `Nats-Msg-Id` header }
+        template: { type: string, description: 'A `command` template of notification-service catalogue/texts.yaml: verify_phone' }
+        locale: { type: string, enum: [bg, en] }
+        recipient:
+          type: object
+          required: [userId, phone]
+          properties:
+            userId: { type: string, format: uuid }
+            phone: { type: string, description: 'E.164; used to deliver, never stored, never logged' }
+        params:
+          type: object
+          description: Exactly the template's params; `code` is 6 to 8 digits. Never names, amounts, identifiers or tax data.
+          additionalProperties: { type: string }
+        reason: { type: string, description: 'Short code for the log (phone.verification), no personal data' }
     NotifyCalendarInvite:
       type: object
       description: "Command: work-service asks notification-service to mail one person an `.ics` invitation, an update or a cancellation of a meeting (AF16, flag `firm.calendar`). Handled by notification-service (flag `firm.notifications`; durable `notification-calendar-invite`): it resolves the recipient's address from identity at send time (never in the command), picks the template `meeting_invite` or `meeting_cancelled` in the language of the recipient's preferences, builds the iCalendar object (RFC 5545: UID the meeting id, SEQUENCE, TZID Europe/Sofia with VTIMEZONE, ORGANIZER, ATTENDEE with RSVP, VALARM reminders) and attaches it as `invite.ics` (`text/calendar; method=REQUEST|CANCEL`). Idempotent by `messageId`. The title is sealed in work-service; it travels in this command only (24 h stream retention) so the mail can show it, and is never logged or put in an event. Answers by e-mail (iTIP REPLY) are not read (needs AF14); the accept and decline links in the mail carry a signed token. schemaVersion 1."

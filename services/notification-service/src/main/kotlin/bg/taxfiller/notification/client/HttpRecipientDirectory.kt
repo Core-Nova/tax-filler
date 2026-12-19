@@ -160,7 +160,7 @@ class IdentityTokenSource(
  * [RecipientDirectory] over identity-service's `GET /v1/internal/accounts/{id}/contact-points`. Only a readable 200 says
  * anything about the account: an `email` of null is "has no address". Everything else, a refusal or a 404 included, is
  * [RecipientDirectoryUnavailableException]. A 401 gets one new token and one more try. Nothing of an answer is kept.
- * identity-service holds no phone numbers, so [ContactPoints.phone] is always null.
+ * `phone` is the account's verified number (AF21), null when it has none or identity's `identity.phone_number` is off.
  *
  * After a call without any answer the next [PAUSE] fails at once: a batch of deliveries or a digest sweep then does not wait out
  * the time limit for every account (both run on the one timer thread); each is retried later as after any failure.
@@ -203,7 +203,7 @@ class HttpRecipientDirectory(
             } catch (_: JacksonException) {
                 throw RecipientDirectoryUnavailableException("identity_answer_unreadable")
             }
-        return ContactPoints(points.email?.takeIf(String::isNotBlank), null)
+        return ContactPoints(points.email?.takeIf(String::isNotBlank), points.phone?.takeIf(String::isNotBlank))
     }
 
     private companion object {

@@ -95,7 +95,8 @@ class ContactPointsTest : IdentityTestBase() {
     fun `notification-service gets the verified address and nothing else`() {
         val (id, email) = createUser(Role.ACCOUNTANT)
         val answer = lookup(id).andExpect { header { string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")) } }
-        json.readTree(body(answer)) shouldBe json.readTree("""{"email":"$email"}""")
+        // no phone number: the account has none (AF21; PhoneNumberTest covers a verified one)
+        json.readTree(body(answer)) shouldBe json.readTree("""{"email":"$email","phone":null}""")
     }
 
     @Test
@@ -117,7 +118,7 @@ class ContactPointsTest : IdentityTestBase() {
             }.andExpect { status { isAccepted() } }
 
         listOf(userId(unverified), locked, deleted, UUID.randomUUID()).forEach {
-            body(lookup(it)) shouldBe """{"email":null}"""
+            body(lookup(it)) shouldBe """{"email":null,"phone":null}"""
         }
     }
 

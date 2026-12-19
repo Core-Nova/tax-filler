@@ -11,4 +11,5 @@ data class AccountExport(
     val consents: List<AccountExportConsentsItem>,
     val sessions: List<AccountExportSessionsItem>,
     val mfa: AccountExportMfa,
+    val phone: AccountExportPhone? = null,
 )

@@ -8,6 +8,7 @@ import bg.taxfiller.notification.model.ChannelVerdict
 import bg.taxfiller.notification.model.Delivery
 import bg.taxfiller.notification.model.DeliveryOutcome
 import bg.taxfiller.notification.model.DeliveryStatus
+import bg.taxfiller.notification.model.NoticeCommand
 import bg.taxfiller.notification.repository.DeliveryUpdate
 import bg.taxfiller.notification.service.channel.ChannelAdapter
 import org.slf4j.LoggerFactory
@@ -73,7 +74,9 @@ class DeliveryService(
             return
         }
         val adapter = byChannel[delivery.channel] ?: return finish(delivery, DeliveryOutcome.Skipped("no_adapter"))
-        val notice = renderer.render(catalogue, entry, preferences.locale, delivery.refs)
+        // AF21: the firm goes with the notice so a text's cost is recorded for it (none for a person's own notice)
+        val firm = delivery.firmId.takeUnless { it == NoticeCommand.NO_FIRM }
+        val notice = renderer.render(catalogue, entry, preferences.locale, delivery.refs).copy(firmId = firm)
         val outcome =
             try {
                 adapter.deliver(delivery.accountId, notice)

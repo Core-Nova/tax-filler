@@ -78,6 +78,13 @@ export const FLAG_DEFINITIONS = {
     description: 'In-app help articles and the support inbox, both managed from the admin panel',
     removeBy: '2027-12-31',
   },
+  'identity.phone_number': {
+    default: false,
+    owner: 'identity',
+    description:
+      "The account's phone number, verified with a code by SMS, for SMS and Viber notices",
+    removeBy: '2027-12-31',
+  },
   'firm.bank_import': {
     default: false,
     owner: 'firm',

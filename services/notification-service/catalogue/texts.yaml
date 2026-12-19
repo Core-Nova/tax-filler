@@ -1,0 +1,19 @@
+# AF21: the only texts SMS and Viber ever carry. Fixed wording, nothing personal, no tax data, no names, no amounts:
+# a notice says that a new message waits and links into the app; the verification message carries its code.
+# Placeholders are {{link}} and {{code}} only (TextTemplatesTest fails on any other); each template lists the ones it uses.
+#
+#   use     notice (every catalogue notice sent by SMS or Viber) | command (sent by `notify.sms.requested`)
+#   params  the placeholders the text uses, all required
+#   bg, en  the text
+texts:
+  notice:
+    use: notice
+    params: [link]
+    bg: 'Ново съобщение от вашия счетоводител: {{link}}'
+    en: 'New message from your accountant: {{link}}'
+
+  verify_phone:
+    use: command
+    params: [code]
+    bg: 'Кодът ви за TaxFiller е {{code}}. Не го споделяйте с никого.'
+    en: 'Your TaxFiller code is {{code}}. Do not share it with anyone.'

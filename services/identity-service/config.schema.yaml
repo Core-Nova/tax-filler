@@ -31,6 +31,16 @@ keys:
       reader: libs/messaging NatsCredentials,
       secret: true,
     }
+  ERROR_TRACKING_DSN:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/web ErrorReportingAutoConfiguration,
+      secret: true,
+    }
+  ERROR_TRACKING_ENVIRONMENT:
+    { type: string, default: '', binding: env, reader: libs/web ErrorReportingAutoConfiguration }
   BFF_CLIENT_SECRET:
     {
       property: taxfiller.identity.clients.bff.secret,
@@ -109,7 +119,7 @@ keys:
     {
       property: taxfiller.identity.erasure.expected-services,
       type: list,
-      default: 'filing-service,submission-service,document-service,notification-service',
+      default: 'filing-service,submission-service,document-service,notification-service,admin-service',
     }
   DEV_ADMINS_FILE:
     { property: taxfiller.identity.dev-seed.file, type: string, default: 'dev-admins.env' }

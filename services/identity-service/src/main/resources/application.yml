@@ -116,7 +116,7 @@ taxfiller:
       reseal-batch: 200
     # M14: services that must confirm (user.erasure_completed) before an erasure counts as complete
     erasure:
-      expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service}
+      expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service,admin-service}
     outbox:
       relay-enabled: true
       interval-ms: 2000

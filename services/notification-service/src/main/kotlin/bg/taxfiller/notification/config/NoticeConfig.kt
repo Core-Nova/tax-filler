@@ -84,6 +84,7 @@ import bg.taxfiller.notification.service.channel.EmailChannel
 import bg.taxfiller.notification.service.channel.InAppChannel
 import bg.taxfiller.notification.service.channel.PushChannel
 import bg.taxfiller.notification.service.channel.SmsChannel
+import bg.taxfiller.notification.service.channel.TextDelivery
 import bg.taxfiller.notification.service.channel.ViberChannel
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.micrometer.core.instrument.MeterRegistry
@@ -230,13 +231,14 @@ class NoticeConfig {
         renderer: TemplateRenderer,
         links: LinkBuilder,
         pushing: PushingSupport,
+        texts: TextDelivery,
     ): List<ChannelAdapter> =
         listOf(
             InAppChannel(),
             EmailChannel(providers.directory, providers.email, renderer, links, providers.suppression),
             PushChannel(pushing.devices, pushing.cipher, providers.push, links, pushing.tickets, pushing.flags, pushing.clock),
-            SmsChannel(providers.directory, providers.sms, links, pushing.flags),
-            ViberChannel(providers.directory, providers.viber, links, pushing.flags),
+            SmsChannel(texts),
+            ViberChannel(texts),
         )
 
     @Bean

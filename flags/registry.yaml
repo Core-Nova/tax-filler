@@ -665,6 +665,18 @@ flags:
     client: false
     removeBy: '2027-09-30'
 
+  # AF21 phone number. identity-service (IDENTITY_FLAGS_ENABLED, not targeted): `/v1/users/me/phone` (set, code, confirm,
+  # remove; off: 404) and the verified number in the contact-point lookup notification-service uses (off: no number, so
+  # no SMS or Viber whatever `notifications.sms` / `notifications.viber` say). `client: true` so the app shows the phone
+  # settings only when it is on. Stays off until a text vendor is chosen (owner decision).
+  identity.phone_number:
+    description: The account's phone number, verified with a code by SMS, for SMS and Viber notices
+    owner: identity
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # AC08 client slots. Off (default): billing-service's `/v1/workspaces/{id}/slots` routes answer 404 (the case events
   # are still recorded, so the counts are right when it goes on). Read by billing-service from BILLING_FLAGS_ENABLED.
   accountant.slots:

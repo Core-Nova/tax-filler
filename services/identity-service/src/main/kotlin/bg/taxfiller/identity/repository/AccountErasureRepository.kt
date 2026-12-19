@@ -120,6 +120,8 @@ class AccountErasureRepository(
                 "accountant_profile",
                 "workspace_member",
                 "email_change",
+                "account_phone",
+                "phone_verification",
             )
     }
 }

@@ -566,6 +566,174 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/phone:
+    get:
+      tags: [accounts]
+      operationId: getMyPhone
+      summary: The account's phone number and whether it is verified (AF21)
+      description: |
+        The owner in person. `number` is null when the account has none; `verified` is true once its code was confirmed;
+        `codeExpiresAt` is set while a code for an unverified number still works. Behind the flag `identity.phone_number`
+        (off: 404 `not_found`). `Cache-Control: no-store`.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The number, or none
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found`: the flag `identity.phone_number` is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [accounts]
+      operationId: setMyPhone
+      summary: Set the account's phone number and text it a code (AF21)
+      description: |
+        The owner in person names a number in E.164 (`+` and 7 to 15 digits, nothing else); needs a recent sign-in of the
+        token's session, as the e-mail change does. The number is stored unverified (a change of number un-verifies it at
+        once) and a 6-digit code (10 minutes, single use, 5 tries, only a keyed hash stored) is texted through
+        notification-service (`notify.sms.requested`, template `verify_phone`, the code only). Limits: one code a minute
+        and 5 a day per account (429), 5 a day per number by any account (past that nothing is texted and the answer is
+        the same). The number is never logged. Behind the flag `identity.phone_number` (off: 404). `Cache-Control: no-store`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [number]
+              properties:
+                number: { type: string, maxLength: 16, description: 'E.164, e.g. +359888000000' }
+      responses:
+        '202':
+          description: A code was texted if the number can take one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneCodeSent' }
+        '400':
+          description: "`invalid_phone` (not E.164), `same_phone` (the verified number the account already has) or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`reauthentication_required`, or `owner_in_person_required` for a delegated token"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`not_found`: the flag `identity.phone_number` is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: "`too_many_requests`: a code less than a minute ago, or 5 in the last day"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [accounts]
+      operationId: removeMyPhone
+      summary: Remove the account's phone number (AF21)
+      description: |
+        The owner in person, at any time and without a recent sign-in; any open code ends. The same answer when there was
+        no number. Behind the flag `identity.phone_number` (off: 404).
+      x-permission: account.manage
+      responses:
+        '204': { description: Removed (or there was none) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found`: the flag `identity.phone_number` is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/phone/code:
+    post:
+      tags: [accounts]
+      operationId: resendMyPhoneCode
+      summary: Text a new code for the unverified number (AF21)
+      description: |
+        Ends the open code and texts a new one, under the same limits as setting the number. Behind the flag
+        `identity.phone_number` (off: 404). `Cache-Control: no-store`.
+      x-permission: account.manage
+      responses:
+        '202':
+          description: A code was texted if the number can take one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneCodeSent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found`: the flag `identity.phone_number` is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`no_pending_phone`: no unverified number waits for a code"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: "`too_many_requests`: a code less than a minute ago, or 5 in the last day"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/phone/confirm:
+    post:
+      tags: [accounts]
+      operationId: confirmMyPhone
+      summary: Confirm the number with the texted code (AF21)
+      description: |
+        The owner in person sends the code; the number becomes verified and from then on is given to notification-service
+        for SMS and Viber notices. Attempts are counted before the code is compared; the fifth wrong one ends the code
+        (429 `too_many_attempts`, ask for a new one). A code works once. Behind the flag `identity.phone_number`
+        (off: 404). `Cache-Control: no-store`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 12 }
+      responses:
+        '200':
+          description: Verified
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneStatus' }
+        '400':
+          description: "`invalid_code` (wrong, malformed, expired, used or replaced code, or none open) or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found`: the flag `identity.phone_number` is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: "`too_many_attempts`: the last attempt of the code was wrong; the code ended"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/users/me/export:
     get:
       tags: [accounts]
@@ -574,8 +742,8 @@ paths:
       description: |
         The BFF joins this with the exports of the other services into one file
         (`contracts/events/export.md`). Holds the account, its consents, a summary of the signed-in devices
-        (device label and times, no session id, no address) and whether a second factor is set up as yes or
-        no. Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
+        (device label and times, no session id, no address), whether a second factor is set up as yes or
+        no, and the phone number with the time it was verified (AF21; null without one). Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
       x-permission: account.export
       responses:
         '200':
@@ -1590,20 +1758,21 @@ paths:
       operationId: getAccountContactPoints
       summary: Where one account can be reached (notification-service only)
       description: |
-        The verified e-mail address of one account, asked at the moment a notice is sent. Only a client-credentials token
+        The verified e-mail address and phone number (AF21) of one account, asked at the moment a notice is sent. Only a client-credentials token
         with the scope `contact-points:read` is answered, and only `taxfiller-notification-service` can get one. A
         person's token (firm owner and staff included), a delegated token and any other service's token get 403
         `service_scope_required`.
 
         `email` is null when the account cannot be written to. The answer is the same for an unverified, locked, deleted or
-        unknown account, so it does not say why. Accounts have no phone number. There is no list, search or bulk form. The
-        caller must not store, cache or log the address; the answer is `Cache-Control: no-store`.
+        unknown account, so it does not say why. `phone` is only a verified number, and null while the flag
+        `identity.phone_number` is off. There is no list, search or bulk form. The caller must not store, cache or log the
+        address or the number; the answer is `Cache-Control: no-store`.
       x-permission: none
       x-permission-reason: 'services only: a client-credentials token with the scope contact-points:read, checked in ContactPointService'
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '200':
-          description: The contact points; `email` is always present and may be null
+          description: The contact points; `email` and `phone` are always present and may be null
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ContactPoints' }
@@ -3701,6 +3870,28 @@ components:
           required: [enrolled]
           properties:
             enrolled: { type: boolean }
+        phone:
+          type: [object, 'null']
+          description: The account's phone number (AF21); null when it has none
+          required: [number, verifiedAt]
+          properties:
+            number: { type: string, description: E.164 }
+            verifiedAt: { type: [string, 'null'], format: date-time }
+    PhoneStatus:
+      type: object
+      required: [number, verified, verifiedAt, codeExpiresAt]
+      properties:
+        number: { type: [string, 'null'], description: 'E.164; null when the account has none' }
+        verified: { type: boolean }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        codeExpiresAt: { type: [string, 'null'], format: date-time, description: Set while a code for the unverified number works }
+    PhoneCodeSent:
+      type: object
+      required: [status, expiresAt, resendAfter]
+      properties:
+        status: { type: string, enum: [code_sent] }
+        expiresAt: { type: string, format: date-time, description: When the code stops working }
+        resendAfter: { type: string, format: date-time, description: The earliest time another code may be asked for }
     Me:
       type: object
       required: [id, email, emailVerified, roles, tier]
@@ -3823,9 +4014,13 @@ components:
         expiresAt: { type: string, format: date-time }
     ContactPoints:
       type: object
-      required: [email]
+      required: [email, phone]
       properties:
         email: { type: [string, 'null'], description: The verified address; null when there is none to use }
+        phone:
+          type: [string, 'null']
+          description: 'The verified number in E.164 (AF21); null when there is none, it is not verified, or `identity.phone_number` is off'
+
     ErasureStatus:
       type: object
       required: [userId, deletedAt, complete, services]

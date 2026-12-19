@@ -611,8 +611,46 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   refuses the call with 503 `audit_unavailable` (fail closed, as AC07); the notice waits for the consumer's next delivery.
   Tests: `DataAccessAuditTest`.
 - **What**: `email` is null for an unverified, locked (by an admin), deleted or unknown account, always the same answer. A lock
-  after failed sign-ins (`locked_until`) does not count: else anyone could silence an account's notices. Accounts have no phone.
+  after failed sign-ins (`locked_until`) does not count: else anyone could silence an account's notices. `phone` is the
+  verified number (AF21, `VerifiedPhones`), null when there is none, it is unverified, or `identity.phone_number` is off.
 - No list, search or bulk form: do not add one. The gateway does not route `/v1/internal` (`scripts/kong-config.test.mjs`).
+
+## Phone number (AF21)
+
+Behind the flag `identity.phone_number` (default off, `IDENTITY_FLAGS_ENABLED`; off: every route below is 404 `not_found` and the
+contact-point lookup gives no number). `PhoneNumberController` -> `PhoneNumberService` -> `PhoneNumberRepository` (`account_phone`)
+and `PhoneVerificationRepository` (`phone_verification`), V26. Owner in person, `account.manage` on SELF (as the e-mail change; a
+delegated token is 403 `owner_in_person_required`), `Cache-Control: no-store`.
+
+- `GET /v1/users/me/phone` -> `{number, verified, verifiedAt, codeExpiresAt}`; `PUT /v1/users/me/phone {number}` (needs a recent
+  sign-in, `RecentSignIn.require`, 403 `reauthentication_required`) -> 202 `{status: code_sent, expiresAt, resendAfter}`;
+  `POST /v1/users/me/phone/code` (resend; 409 `no_pending_phone`); `POST /v1/users/me/phone/confirm {code}`; `DELETE
+  /v1/users/me/phone` (204, any time, no recent sign-in; ends an open code).
+- **Number**: E.164 only (`+`, 7 to 15 digits, first not 0; spaces, dashes or a national form are 400 `invalid_phone`); 400
+  `same_phone` for the verified number the account already has. Setting a number (also the same one again) stores it
+  unverified: a change un-verifies at once. Stored sealed with the MFA `SecretCipher` (`kid:` prefix, re-sealed by the key
+  rotation job, `SealedColumnSpecs.ACCOUNT_PHONE`). Never logged (log lines carry the account id only).
+- **Code**: 6 digits (`SecureRandom`), 10 minutes, single use, 5 attempts (counted before the comparison, kept when the answer is
+  an error; the fifth wrong one ends the code with 429 `too_many_attempts`), compared in constant time. Only
+  HMAC-SHA256(`code:<row id>:<code>`) is stored. A newer code, a change or removal of the number ends the open one. Wrong,
+  malformed, expired, used, replaced or another account's code: 400 `invalid_code`.
+- **Throttles**: per account one code a minute and 5 a day (429 `too_many_requests`); per number 5 a day by any account, counted
+  by HMAC-SHA256(`number:<E.164>`) (past it nothing is texted and the answer is the same, so it does not tell who else uses the
+  number). The HMAC key is derived from the MFA key material (`HmacPhoneHasher.derivedFrom`, no new secret); a key rotation
+  ends open codes and restarts the counts. Rows are purged two days after they were made.
+- **Texting the code**: `PhoneCodeNotifier` -> `NotifyPhoneCodeNotifier` publishes `notify.sms.requested` (stream NOTIFY, after the
+  commit, no outbox: a lost code is asked for again) with template `verify_phone`, param `code`, the number and the account id,
+  reason `phone.verification`; notification-service texts it by SMS (its flag `notifications.sms`). The text has the code and
+  nothing personal. The payload class `TextRequested` lives here (libs/messaging has no text command yet).
+- **Lookup**: `GET /v1/internal/accounts/{id}/contact-points` now answers `{email, phone}`; `phone` only a verified number of an
+  active account, same authorization and decision record as the address.
+- **Erasure and export**: both tables are in `DEPENDENT_TABLES` (and cascade); `GET /v1/users/me/export` has `phone {number,
+  verifiedAt}` (null without one).
+- Tests: `PhoneNumberTest` (flag on: verify, wrong, malformed, expired, attempts, single use, resend throttle, per-number limit,
+  another account, change un-verifies, remove, recent sign-in, no number in logs, export), `PhoneNumberFlagOffTest` (404, no
+  number in the lookup), `ContactPointsTest`.
+- Next slice (not built): BFF routes and the app's settings screens (number with code entry, Viber opt-in), the vendor adapter,
+  a real-phone test.
 
 ## Staff on one account (O02)
 
@@ -690,7 +728,8 @@ admin-service's durable consumers keep working; only the delivery changed: the r
   the address can be registered again at once.
 - Confirmations: durable `identity-erasure-completed` reads `user.erasure_completed {userId, service}`
   into `user_erasure(user_id, service, confirmed_at)`, once per service, only for deleted accounts and
-  for services in `taxfiller.identity.erasure.expected-services` (`ERASURE_EXPECTED_SERVICES`).
+  for services in `taxfiller.identity.erasure.expected-services` (`ERASURE_EXPECTED_SERVICES`; default filing-, submission-,
+  document-, notification- and admin-service, the last since OP08 for support requests and replies).
 - `GET /v1/users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
   confirmation time and `complete`.
 - Tests switch the relay and the consumer off (`src/test/resources/application.properties`).

@@ -182,6 +182,8 @@ data class Notice(
     val path: String,
     val locale: TemplateLocale,
     val button: String,
+    /** The firm the notice belongs to (AF21: a text's cost is the firm's); null for a person's own notice. */
+    val firmId: java.util.UUID? = null,
 )
 
 /** What a channel adapter reports. Codes only: never the address, the token or the provider's error text. */

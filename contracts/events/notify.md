@@ -100,6 +100,15 @@ the links in the mail do.
 Reminders are not mail of their own: work-service sends `notify.requested` with the keys `work.meeting.reminder` (members)
 and `work.meeting.reminder_contact` (portal contacts), refs `meetingId` only.
 
+## Texts: `notify.sms.requested` (AF21)
+
+The text command, on the same stream: `{messageId, template, locale, recipient: {userId, phone}, params, reason}` (schema
+`TextRequested` in `contracts/asyncapi/events.yaml`). `template` is a `command` text of notification-service's
+`catalogue/texts.yaml` (today `verify_phone`, param `code`, 6 to 8 digits); `phone` is E.164, used to deliver only. Sent by
+identity-service for the phone verification code (after the commit, no outbox); handled with durable
+`notification-sms-requested` while `notifications.sms` is on. Texts carry no names, amounts or tax data: notices by SMS or
+Viber are always the fixed "new message from your accountant" and a link.
+
 ## Outcomes
 
 | Case | Result | Message log status |

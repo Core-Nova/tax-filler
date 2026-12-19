@@ -37,10 +37,14 @@ class ContactPointService(
     private val decider: PolicyDecider,
     private val audit: DecisionAudit,
     private val clock: Clock,
+    private val phones: VerifiedPhones,
 ) {
     private val log = LoggerFactory.getLogger(ContactPointService::class.java)
 
-    /** An unknown, unverified, locked or deleted account gives the same answer: no address. */
+    /**
+     * An unknown, unverified, locked or deleted account gives the same answer: no address and no number. The number is
+     * only a verified one (AF21), and none while `identity.phone_number` is off.
+     */
     fun of(
         caller: Principal?,
         accountId: UUID,
@@ -50,7 +54,7 @@ class ContactPointService(
             throw ForbiddenException(REFUSED)
         }
         record(caller, accountId)
-        return ContactPoints(contacts.verifiedEmail(accountId))
+        return ContactPoints(contacts.verifiedEmail(accountId), phones.of(accountId))
     }
 
     /** Decides and records the read; a service the catalogue gives no `account.contact.read` is refused as before. */
