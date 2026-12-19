@@ -1,0 +1,21 @@
+# Response compression at the edge (GQ06 follow-up 2, assumption A-GZIP). ingress-nginx has no per-Ingress switch
+# for gzip or brotli: it is the controller ConfigMap, for every Ingress. Applied by scripts/vm-k8s-install.sh
+# (kubectl apply merges these keys into the ConfigMap the official manifest created).
+#
+# Only the types listed here are compressed. text/event-stream (the firm and portal event streams) is NOT listed,
+# so those frames are never buffered for compression; the same holds for images, PDFs and other binary bodies.
+# Kong OSS has no compression plugin and the BFF does not compress, so this is the one place.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingress-nginx-controller
+  namespace: ingress-nginx
+data:
+  use-gzip: 'true'
+  gzip-level: '5'
+  gzip-min-length: '512'
+  gzip-types: 'application/json application/problem+json application/javascript text/plain text/css text/html image/svg+xml'
+  enable-brotli: 'true'
+  brotli-level: '5'
+  brotli-min-length: '512'
+  brotli-types: 'application/json application/problem+json application/javascript text/plain text/css text/html image/svg+xml'

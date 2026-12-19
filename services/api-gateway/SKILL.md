@@ -71,3 +71,4 @@ request, never by hand on a running node.
 - The e2e also checks the three webhook rewrites whose services the stub upstream serves (the text-events route is checked offline, and that its neighbours are 404), POST only, the size limits, and that the event stream delivers frames one by one (stub upstream streams a frame a second) for bearer and cookie callers. `scripts/vm-sse-check.sh` is the in-cluster version.
 - k6 scripts for the hot paths are in [perf/](../../perf/README.md) (peak journeys, token refresh, firm search); run by hand, not in CI.
 - Not covered yet: k6 limits per scope, the staging port scan, Redis-down behaviour, HSTS (ingress-nginx's).
+- Compression: Kong OSS has none and the BFF sends none; ingress-nginx compresses JSON and text (gzip, brotli) for every environment, event streams excluded (`deploy/platform/ingress-nginx`, A-GZIP). Do not add a Kong plugin for it.

@@ -53,7 +53,7 @@ already: one round trip per answer.
 - **No HTTP caching.** Every `/api` answer is `Cache-Control: no-store` unless a route sets otherwise (page images are
   `private, max-age=300`). There are no conditional GETs (`If-None-Match`). Personal and tax data should stay this way.
 - **No response compression** was found in the BFF, Kong or the ingress configuration. GQ06 confirmed it for the BFF itself: an answer to a request with `Accept-Encoding: gzip`
-  carries no `Content-Encoding`. Kong and the ingress were not checked.
+  carries no `Content-Encoding`. Kong OSS has no compression plugin. Fixed at the edge (GQ06 follow-up 2): ingress-nginx compresses JSON and text with gzip and brotli, event streams excluded ([settings](../../deploy/platform/ingress-nginx/README.md)); dev stack and the BFF stay uncompressed.
 - **Authorization.** Each service decides for itself: authorize on token `sub`, audit on `act`
   ([design considerations](../../skills/design/design-considerations/SKILL.md), section 4). The BFF checks only that a
   session exists and passes the right token (the acting token while an accountant acts). `@taxfiller/authz` holds the

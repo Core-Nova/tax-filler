@@ -97,6 +97,8 @@ else
   kubectl -n ingress-nginx wait --for=condition=complete job --all --timeout=300s
 fi
 kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller --timeout=300s
+# Response compression (GQ06, A-GZIP): the controller ConfigMap, applied every run (idempotent, no restart needed).
+kubectl apply -f "${REPO:-$(git rev-parse --show-toplevel)}/deploy/platform/ingress-nginx/controller-config.yaml"
 echo "waiting for the LoadBalancer address"
 for _ in $(seq 1 60); do
   IP="$(kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)"
