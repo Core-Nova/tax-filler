@@ -271,6 +271,19 @@ layout and index chunks and the shared chunks they need) went from 677 KB to 466
 
 Next candidate: the English text (about 25 KB gzip of the first load) could load when someone switches language.
 
+**Start-up re-measured (R09, 2026-12-19).** `expo export --platform web` (offline, works) gives, on the current tree: first
+load 455 KB gzip (34 files), entry 1218 KB raw / 296 KB gzip (framework: expo-router, react-native-web, react-dom), all
+JavaScript 928 KB gzip (200 files); `startup-budget.json` (514 KB first load, 329 KB entry, 1042 KB total) is unchanged
+and passes. The largest first-load file is a shared chunk of 99 KB gzip: query-core, `api/client.ts` and the
+merged message catalogues (`messages.ts`, account, finish, delegation, portal). Making those catalogues load per
+feature needs an async catalogue registry because `translate` is synchronous; not done, it touches every
+screen's first render and the catalogue tests (next step, with the English split above). Native start: the
+root layout renders nothing while the five font files load, which showed a blank frame after the OS splash;
+`startup/splash.ts` now holds the native splash (`holdSplash`, at module load) and `_layout.tsx` hides it
+when the fonts are ready (`releaseSplash`); on the web both calls do nothing (`test/splash.test.ts`). No other
+awaited work sits before the first render on native (session restore runs in effects in `providers.tsx`).
+Fonts still block the first web render (no reflow); a `font-display: swap` start is a design choice, not taken.
+
 **Question transition.** The server picks the next question, so the client cannot prefetch it; but the
 answer's own response carries the next step, which `stepMemory` hands to the next address
 (`putHandoff` / `takeHandoff`), so going forward needs no second request. R09 closes the remaining gap:

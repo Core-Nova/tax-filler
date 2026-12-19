@@ -24,9 +24,11 @@ import { PlatformProvider } from '../platform';
 import { ShortcutsHost } from '../components/ShortcutsHost';
 import { ThemedStack, ThemedStatusBar } from '../components/ThemedChrome';
 import { Providers, useUpdateRequired } from '../providers';
+import { holdSplash, releaseSplash } from '../startup/splash';
 
 // OP01: unexpected errors go to GlitchTip only with a public DSN and consent (features/errorReporting)
 installErrorReporting();
+holdSplash(); // R09: the native splash covers the font wait
 
 /** Sends the person to the update screen as soon as the BFF says this version is too old (426). */
 function UpdateGate() {
@@ -54,6 +56,9 @@ export default function RootLayout() {
     Inter_700Bold,
     SourceSerif4_700Bold,
   });
+  useEffect(() => {
+    if (loaded) releaseSplash();
+  }, [loaded]);
   if (!loaded) return null;
   return (
     <SafeAreaProvider>
