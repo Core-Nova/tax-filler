@@ -84,8 +84,47 @@ Platform-specific code stays in the adapter layer (`src/platform/`, planned in M
 
 ## Tests
 
-Component tests render the real components through react-native-web and `react-dom/server`
-(`vitest.config.ts` aliases `react-native`; `test/stubs/` replaces the two native-only packages).
+Two vitest projects, each runnable alone; `pnpm --filter @taxfiller/client test` runs both (web first):
+
+| Project | Command                                       | Config                    | Runs                                                                                    |
+| ------- | --------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| web     | `pnpm --filter @taxfiller/client test:web`    | `vitest.config.ts`        | every test in `test/` except `test/native/`                                             |
+| native  | `pnpm --filter @taxfiller/client test:native` | `vitest.native.config.ts` | `test/native/*.test.ts(x)` and the web tests listed in `test/native/sharedWithPhone.ts` |
+
+**Web project.** Component tests render the real components through react-native-web and `react-dom/server`
+(`vitest.config.ts` aliases `react-native`; `test/stubs/` replaces the native-only packages).
+
+**Native project.** The same components and the phone adapters, resolved the way Metro resolves them for a phone:
+`.android.*` and `.native.*` files before the plain file, never `.web.*` (so `defaultAdapters.native.ts`,
+`saveFile.native.ts`, `useFrameMode.native.ts` and the other `.native` files are the ones that load). `react-native` is
+aliased to `test/stubs/react-native-native.ts`: react-native-web's components, but `Platform.OS` is `android` (a test may
+set it to `'ios'` and must set it back) and `Appearance.setColorScheme` exists. Nothing needs a device or an emulator.
+
+- **Which tests run there.** (1) Everything in `test/native/`: one file per phone adapter (`secureStorage`, `biometrics`,
+  `camera`, `files`, `scanner`, `share`, `haptics`, `push`, `oauth`, `liveEvents`), `platformSelection.test.tsx` (the
+  `.native` files and connectivity), `adapterParity.test.ts` (phone and web adapters have the same members, except those
+  `types.ts` marks optional with `?`) and `platformFiles.test.ts` (every `.native.ts(x)` has a plain or `.web` sibling that
+  exports the same names). (2) The web tests named in `test/native/sharedWithPhone.ts`. A test goes on that list when it is
+  about what a person does on a phone (questionnaire, documents and capture, upload queue, home, finish, deep links, theme
+  and touch layout), asserts no browser-only behaviour (keyboard shortcuts, skip links, print, cookies, drag and drop,
+  memory-only storage, legal footer) and passes in both projects without a platform branch. The firm's desktop screens
+  stay web only. Running all of `test/` twice would double the time for no new information.
+- **Expo modules.** The phone adapters load their module with `require()` when called. Node's `require` ignores bundler
+  aliases, so `test/setupNative.ts` answers those requests (`Module._load`) from `test/stubs/native/modules.ts`: one fresh
+  set of `vi.fn()` stubs per test, read in a test with `nativeStubs()` (for example
+  `nativeStubs().secureStore.getItemAsync.mockResolvedValue('x')`). Stubbed today: expo-secure-store,
+  expo-local-authentication, expo-image-picker, expo-document-picker, expo-image-manipulator, expo-file-system,
+  expo-haptics, expo-sharing, expo-notifications, expo-camera, expo-auth-session, expo-constants. expo-web-browser is not
+  stubbed: no adapter loads it (the sign-in goes through expo-auth-session).
+- **Add a stub.** When an adapter starts to `require('expo-something')`: add its stand-in to `createNativeModuleStubs()`
+  in `test/stubs/native/modules.ts`, its package name to `moduleRegistry()`, then write the adapter test in `test/native/`
+  against `nativeStubs().yourModule`. A package that only the aliases need (a view library `import`ed by the app) goes
+  into `vitest.native.config.ts` `alias` and, if a CommonJS file `require`s it, into `ALIASED` in `test/setupNative.ts`.
+- **Add an adapter or a `.native` file.** Its test goes in `test/native/`; `adapterParity` and `platformFiles` already
+  fail when the two sides differ.
+
+Not covered here: Maestro flows (Q07, needs the Android SDK and an emulator, not installed) and the phone-size Playwright
+flows (`packages/e2e`, item Z).
 `test/contrast.test.ts` recomputes the WCAG contrast of the design's colour pairs from the tokens.
 Tests that need real click and key events start with `// @vitest-environment jsdom` and render with
 `renderDom` from `test/dom.tsx` (Testing Library); the others use `html` from `test/render.tsx`.

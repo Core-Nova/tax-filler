@@ -14,9 +14,26 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Камерата се ползва само за да снимаш документ за декларацията."
+          "cameraPermission": "Камерата се ползва само за да снимаш документ за декларацията.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Камерата се ползва само за да снимаш документ за декларацията.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Лицето ти се ползва само за да отключиш приложението с декларацията."
+        }
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

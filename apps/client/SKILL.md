@@ -37,6 +37,13 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
   the refresh token in the keystore (G10, section "Native sign-in").
 - Deep links use the `taxfiller://` scheme from `app.json`; no personal or tax data in a URL.
 - The admin panel never runs on the phone.
+- Tests run in two vitest projects (MB08): `pnpm --filter @taxfiller/client test` runs `test:web` (every test, files as the
+  browser resolves them) and `test:native` (`vitest.native.config.ts`: phone file resolution `.android`, `.native`, then
+  plain; `Platform.OS` is `android`; Expo modules replaced by `test/stubs/native/modules.ts`). The native project runs
+  `test/native/*.test.ts` (every adapter in `src/platform/native` and the `.native.ts(x)` files, plus a test that each
+  `.native` file and its web sibling export the same names and that each phone and web adapter has the same members) and the
+  web tests listed in `test/native/sharedWithPhone.ts` (rule in README, "Tests"). A new `.native` file or phone adapter needs a
+  test in `test/native/`; a new Expo module an adapter loads needs a stub (README, "Add a stub").
 - Test on a real phone over the LAN (Expo Go or a development build, MB04); Maestro later (Q07).
 - EAS builds and over-the-air updates per environment, gated by the minimum-version check (PV16). Nothing goes to
   Expo's cloud without the owner's approval. Profiles, channels, runtime version and how a native change bumps it:

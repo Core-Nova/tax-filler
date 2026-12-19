@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
  * Component tests render the real React Native components through react-native-web and
@@ -30,6 +30,8 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
+    // the adapter tests of the native project (vitest.native.config.ts)
+    exclude: [...configDefaults.exclude, 'test/native/**'],
     setupFiles: ['./test/setup.ts'],
     testTimeout: 20_000,
     server: { deps: { inline: [/react-native/, /@react-native/, /expo/] } },
