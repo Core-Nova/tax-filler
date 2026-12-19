@@ -3,30 +3,31 @@
 Umami 2 (image `ghcr.io/umami-software/umami:postgresql-v2.19.0`) with its own PostgreSQL (`postgres:17.6-alpine`) holds
 aggregated page views of the app by **route template**, and admin-service shows page views, visitors and the top route
 templates per period on the admin panel's **Usage** screen. **Written and validated offline; not installed**: the owner
-runs the install script once hosting and privacy are signed off (see "Open decisions"). Nothing sends page views to it
-yet: the app's sender is a follow-up (below), so even after an install the Usage panel shows zero until that lands.
+runs the install script once hosting and privacy are signed off (see "Open decisions"). The BFF's sender
+(`POST /api/analytics/view`) is built; the app does not call it yet (section "The sender"), so even after an install the
+Usage panel shows zero until the app half lands.
 
-**Nothing is collected or read until switched on twice**: admin-service calls Umami only when `UMAMI_URL` and
-`UMAMI_WEBSITE_ID` are set **and** the flag `ops.product_analytics` (default off) is on. Otherwise the summary says
+**Nothing is collected or read until switched on twice**: the BFF sends and admin-service reads only when `UMAMI_URL`
+and `UMAMI_WEBSITE_ID` are set **and** the flag `ops.product_analytics` (default off) is on. Otherwise the summary says
 `analytics.status: off` and the Usage screen says the analytics source is unavailable; the counters are unaffected.
 
-| File                                                   | What                                                                                                                             |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `namespace.yaml`, `pvc.yaml`                           | namespace `umami` (Pod Security `restricted`), volume `umami-postgres` (2 Gi)                                                    |
-| `postgres.yaml`                                        | PostgreSQL 17, one pod (Recreate), role and database `umami`, password from the Secret                                           |
-| `umami.yaml`                                           | Umami, one pod, telemetry and update check off, no client IP header; Service `umami` port 80                                     |
-| `certificate.yaml`                                     | certificate for `analytics.taxfiller.localhost` (issuer `taxfiller-ca`)                                                          |
-| `networkpolicy.yaml`                                   | ingress and egress denied by default; database only from Umami; Umami only from ingress-nginx and admin-service; egress DNS + DB |
-| `ingress/`                                             | applied **last** by the installer: `analytics.taxfiller.localhost` (UI only) with the admin allow list                           |
-| `umami.env.example`                                    | template of the git-ignored `umami.env` (made by the installer, mode 600)                                                        |
-| `scripts/vm-k8s-umami.sh`, `scripts/vm-umami-check.sh` | install (owner) and offline checks                                                                                               |
+| File                                                   | What                                                                                                                                      |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `namespace.yaml`, `pvc.yaml`                           | namespace `umami` (Pod Security `restricted`), volume `umami-postgres` (2 Gi)                                                             |
+| `postgres.yaml`                                        | PostgreSQL 17, one pod (Recreate), role and database `umami`, password from the Secret                                                    |
+| `umami.yaml`                                           | Umami, one pod, telemetry and update check off, no client IP header; Service `umami` port 80                                              |
+| `certificate.yaml`                                     | certificate for `analytics.taxfiller.localhost` (issuer `taxfiller-ca`)                                                                   |
+| `networkpolicy.yaml`                                   | ingress and egress denied by default; database only from Umami; Umami only from ingress-nginx, admin-service and the BFF; egress DNS + DB |
+| `ingress/`                                             | applied **last** by the installer: `analytics.taxfiller.localhost` (UI only) with the admin allow list                                    |
+| `umami.env.example`                                    | template of the git-ignored `umami.env` (made by the installer, mode 600)                                                                 |
+| `scripts/vm-k8s-umami.sh`, `scripts/vm-umami-check.sh` | install (owner) and offline checks                                                                                                        |
 
 ## Choices
 
 - **Self-hosted, own PostgreSQL**, like GlitchTip (OP01): no third-party host, page-view aggregates kept apart from tax data
   (own credentials and volume, removed with the namespace). Umami 2 needs PostgreSQL (or MySQL); there is no SQLite mode.
-- **No cookies, no personal data**: Umami sets no cookie. The sender (follow-up) sends route templates only, never an id,
-  number, e-mail address, EGN or query string, and no user id. admin-service checks again (`RouteTemplateFilter`): a path
+- **No cookies, no personal data**: Umami sets no cookie. The sender sends route templates only, never an id,
+  number, e-mail address, EGN or query string, and no user id; the BFF refuses anything else with 400. admin-service checks again (`RouteTemplateFilter`): a path
   that is not a clean template is shown only as `(other)`.
 - **Closed egress**: the NetworkPolicy lets Umami reach DNS and its own database, nothing else, so no setting can make it
   phone home. `DISABLE_TELEMETRY` and `DISABLE_UPDATES` are set as well.
@@ -53,21 +54,27 @@ pnpm vm vm-k8s-umami.sh               # env file, Secret, workload, replace the 
    access to the website (in Umami 2 through a team the website belongs to) [verify: how 2.19 grants a view-only user one website].
 4. Put `UMAMI_WEBSITE_ID`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` into the environment's `app-secrets.env` (Secret
    `app-credentials`, optional keys) and set `analytics: true` for that environment in `scripts/k8s-gen-overlays.mjs`, then
-   `pnpm k8s:gen`. The generator refuses this while admin-service is not deployed (it is not in `base/apps` yet).
+   `pnpm k8s:gen`: the BFF gets `UMAMI_URL` and `UMAMI_WEBSITE_ID` (`analyticsSenderPatch`), admin-service also the
+   account (`analyticsReaderPatch`). The generator refuses the switch while admin-service is not deployed (it is not in
+   `base/apps` yet).
 5. Turn on `ops.product_analytics` in the admin panel (Flags) for that environment.
 
-Local development (no cluster): run Umami however you like and start admin-service with `UMAMI_URL`, `UMAMI_WEBSITE_ID`,
-`UMAMI_USERNAME`, `UMAMI_PASSWORD` set; turn the flag on in the admin panel.
+Local development (no cluster): run Umami however you like, start the BFF with `UMAMI_URL` and `UMAMI_WEBSITE_ID` and
+admin-service with `UMAMI_URL`, `UMAMI_WEBSITE_ID`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` set; turn the flag on in the admin
+panel.
 
 ### Unverified against a running image [verify]
 
 Nothing below could be checked offline; all of it is isolated in `services/admin-service/.../client/UmamiAnalyticsClient.kt`
-(API) or in this folder (image):
+and `apps/bff/src/clients/umami.ts` (API) or in this folder (image):
 
 - API: `POST /api/auth/login` answers `{token, user: {id}}`; `GET /api/websites/{id}/stats?startAt&endAt` (epoch ms) answers
   `{pageviews: {value}, visitors: {value}}` (bare numbers are read too); `GET /api/websites/{id}/metrics?...&type=url` answers
   `[{x, y}]` (`type=path` in later releases: change `PATH_METRIC`); a token stays valid between calls (the client signs in
   again once on 401); `POST /api/users/{id}` with `{password}` changes a password (installer).
+- Collect: `POST /api/send` with `{type: "event", payload: {website, hostname, url, screen}}` records a page view without
+  `language`, `referrer` or `title`; the two fixed browser-like User-Agents of the BFF are not classed as bots, and Umami
+  derives a mobile or desktop device from them and the screen size.
 - Image: user id 1001, starts with a read-only root file system (only `/tmp` and `/app/.next/cache` writable; if not, find
   the path in the pod log and add an `emptyDir`), runs its migrations with `DATABASE_URL`, answers `GET /api/heartbeat`,
   honours `DISABLE_TELEMETRY` and `DISABLE_UPDATES`, and the default login is `admin` / `umami`.
@@ -96,23 +103,45 @@ says no analytics) need a sentence such as:
 Bulgarian text, legal basis (legitimate interest, Art. 6(1)(f)) and retention to be written with the owner; raise the
 versions in `docs/legal/versions.yaml` in the same change.
 
-## Follow-up: the app's sender (apps/client, not in this item)
+## The sender
 
-Plan for the item that adds the sender (it also adds the BFF to `networkpolicy.yaml` here and sets the flag `client: true`):
+### Built: the BFF half
 
-1. **BFF route** `POST /api/analytics/view` with body `{route}` only: zod-validates `route` against the same template rule
-   as admin-service (`/`, lower-case words, `[param]`, `:param`; at most 120 characters), answers 204 always (also when off),
-   and forwards to Umami `POST /api/send` (`{type: "event", payload: {website, hostname, url: route, language}}`
-   [verify]) from the server, with a fixed User-Agent and **no** client address, cookie, referrer, title or user id; only
-   when `ops.product_analytics` is on and `UMAMI_WEBSITE_ID` is set. Rate-limited per session.
-2. **Client** (`src/features/analytics/`): one hook on Expo Router's navigation state that takes the **route template**
-   from the matched route file (`useSegments()` joined, for example `/cases/[id]`), never `usePathname()` and never
-   search params; sends one call per screen change, fire-and-forget, no retries, no queue.
-3. **Gates**, all required: the flag `ops.product_analytics` (from the BFF's client flags), `navigator.doNotTrack === "1"`
-   or `navigator.globalPrivacyControl === true` (web) turns it off, and, if the owner chooses consent (decision 3), the
-   consent purpose. Native apps send only with the flag (and consent if chosen).
-4. **Tests**: a route with an id gives its template; DNT and GPC send nothing; flag off sends nothing; the BFF drops a body
-   with anything but `route`, refuses a non-template route, and never forwards an address.
+`POST /api/analytics/view` with body `{route}` (contract `contracts/openapi/bff.yaml`, `recordPageView`; code and rules in
+`apps/bff/SKILL.md`, section "Product analytics"):
+
+- **Accepts a route template only**: `/`, or segments that are lower-case words (`tax-years`) or placeholders (`[id]`,
+  `[...rest]`, `:id`), at most 120 characters; no query string, fragment, trailing `/`, route group (`(tabs)`) or special
+  route (`+not-found`). Any other body, or any field besides `route`, is 400 and nothing is forwarded. The rule
+  (`apps/bff/src/models/pageView.ts`) is admin-service's `RouteTemplateFilter`, stricter at the edges; change both together.
+- **Sends only when all hold**: `UMAMI_URL` and a UUID `UMAMI_WEBSITE_ID` are set, the request has neither `DNT: 1` nor
+  `Sec-GPC: 1`, and `ops.product_analytics` is on. Otherwise **204** and no network call, so the app needs no knowledge of
+  the configuration. A down or refusing Umami is also 204 (`bff_analytics_views_total{outcome="failed"}`); the route is
+  never logged. Over the limit (per session, else per client address; 60 per minute by default) it is 429 with `Retry-After`.
+- **Sends** website id, the app's host name, the template and a fixed screen size, with one fixed User-Agent per device
+  class (`phone` / `desktop`, derived from the request's User-Agent, which is not passed on). No client address, cookie,
+  user or session id, referrer, title, language, trace header or request id.
+- Signed in or signed out, no CSRF token needed (like `/api/v1/estimate`).
+- The flag is now `client: true`, so the app can read it from `GET /api/v1/flags` and skip the call while it is off.
+- Deployment: this folder's NetworkPolicy admits the BFF pods; `analytics: true` in `scripts/k8s-gen-overlays.mjs` hands
+  the BFF `UMAMI_URL` and the optional Secret key `UMAMI_WEBSITE_ID` (still refused as a whole while admin-service is not
+  deployed).
+
+### To do: the app half (apps/client)
+
+1. **Template, not address**: one hook (`src/features/analytics/`) that takes the route template from Expo Router's
+   matched segments: `useSegments()`, route groups such as `(tabs)` dropped, joined with `/` and prefixed with `/`
+   (`/cases/[id]`; the start page is `/`). Never `usePathname()`, never search params, never anything typed or loaded.
+   A screen whose template the BFF would refuse (`+not-found`, a segment with a digit or capital) sends nothing.
+2. **Once per screen focus**: one `POST /api/analytics/view` with `{route}` when a screen gains focus (a change of the
+   template, or returning to it), fire-and-forget: no await in the render path, no retry, no queue, errors ignored
+   (also a 429). Same-origin `fetch` with the session cookie as for other calls; no CSRF header is needed.
+3. **Gates**: send only while `ops.product_analytics` is true in the client flags (saves the call; the BFF checks again)
+   and, on web, not when `navigator.doNotTrack === "1"` or `navigator.globalPrivacyControl === true` (the browser
+   usually sends the headers too, but not every one does). If the owner chooses consent (decision 3), also the consent purpose.
+4. **Native: nothing** until the owner decides (no Do Not Track signal exists there): the hook is a no-op on iOS and Android.
+5. **Tests**: a route with an id gives its template; a group segment is dropped; DNT, GPC and the flag off send nothing;
+   native sends nothing; one focus sends one call.
 
 ## Kyverno
 

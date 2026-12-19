@@ -23,6 +23,7 @@ import type { RecordProxy } from './services/records.js';
 import type { LegalService } from './services/legal.js';
 import type { HelpSupportService } from './services/helpSupport.js';
 import type { EstimateService } from './services/estimate.js';
+import type { ProductAnalyticsService } from './services/productAnalytics.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
 import type { PackUiService } from './services/packUi.js';
 import type { ClientFlagService } from './services/flags.js';
@@ -76,6 +77,8 @@ export interface Deps {
   helpSupport?: HelpSupportService;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
+  /** OP03: page views by route template; when absent `/api/analytics/view` does not exist. */
+  analytics?: ProductAnalyticsService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
   account?: Omit<AccountDeps, 'endAllSessions' | 'endSessionsOf'>;
   /** The person's own accountant profile and its verification (N01); when absent those routes do not exist. */

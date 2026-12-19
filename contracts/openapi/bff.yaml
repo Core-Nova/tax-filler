@@ -26,7 +26,7 @@ info:
     - *CSRF.* Every non-safe request (anything but GET, HEAD, OPTIONS) made with a **cookie** session must
       send the per-session token in the `X-CSRF-Token` header (the value comes from `GET /api/v1/me` or
       `GET /api/admin/me`, field `csrfToken`), else 403 `csrf_token_invalid`. Bearer requests are not
-      subject to it. `POST /api/v1/auth/register`, `/verify-email`, `/password-reset/requests`, `/password-reset/confirm` and `/api/v1/estimate` need no session and no token.
+      subject to it. `POST /api/v1/auth/register`, `/verify-email`, `/password-reset/requests`, `/password-reset/confirm`, `/api/v1/estimate` and `/api/analytics/view` (OP03) need no session and no token.
     - *Bearer.* `Authorization: Bearer <access token>`; verified against identity's keys. Only the phone app's own
       tokens are taken (G10): `azp` must be one of `BEARER_CLIENT_IDS` (default `taxfiller-mobile`, the public client
       that signs in with PKCE), and a token with `act` (delegation or custodian exchange) is never a bearer. Any other
@@ -91,6 +91,8 @@ tags:
     description: The legal texts in force, readable signed out (V08)
   - name: estimate
     description: The anonymous quick estimate (public, rate limited)
+  - name: analytics
+    description: Cookieless page-view counts by route template for the self-hosted Umami (OP03, flag ops.product_analytics)
   - name: auth
     description: Sign-in, sign-out, registration, the signed-in user
   - name: cases
@@ -281,6 +283,71 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/analytics/view:
+    post:
+      tags: [analytics]
+      operationId: recordPageView
+      summary: Count one opened screen by its route template (OP03)
+      description: |
+        The app calls this once per screen focus with the screen's **route template** (Expo Router's file route,
+        for example `/cases/[id]`), never the address in the address bar. Signed in or signed out: no session is
+        needed and no CSRF token is checked (like `/api/v1/estimate`); a session, when there is one, only keys the
+        rate limit.
+
+        **What is accepted.** `{route}` and nothing else. `route` starts with `/`, has at most 120 characters, and
+        each segment is a lower-case word (`a-z`, words joined by `-`) or a placeholder (`[id]`, `[...rest]`,
+        `:id`); `/` alone is allowed. No query string, no fragment, no trailing `/`, no route group such as
+        `(tabs)`. Anything else is 400 `validation_failed` and nothing is forwarded. The same rule is the second
+        line of defence in admin-service (`RouteTemplateFilter`), which counts anything else under `(other)`.
+
+        **When something is sent.** Only when all hold: the flag `ops.product_analytics` is on, the BFF has
+        `UMAMI_URL` and a `UMAMI_WEBSITE_ID`, and the request carries neither `DNT: 1` nor `Sec-GPC: 1`. Otherwise
+        the answer is still 204 and nothing is sent, so the app needs to know none of this.
+
+        **What is sent.** From the server to Umami's collect endpoint: the website id, the app's host name, the
+        route template and a coarse device class (`phone` or `desktop`, derived here from the User-Agent, which is
+        not passed on). No client address, cookie, user or session id, referrer, title or language. An unreachable
+        or failing Umami is still 204 (counted in `bff_analytics_views_total{outcome="failed"}`); the route is never
+        logged.
+
+        **Rate limit** per session (signed in) or client address (signed out), fixed window, default 60 per 60
+        seconds (`ANALYTICS_RATE_LIMIT`, `ANALYTICS_RATE_WINDOW_SECONDS`), counted only while sending is on. Over
+        the limit: 429 `rate_limited` with `Retry-After`. If the counter store is down nothing is sent (204).
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: counts a screen by its template; no person, session or address is passed on'
+      parameters:
+        - name: DNT
+          in: header
+          required: false
+          description: '`1` turns sending off for this request'
+          schema: { type: string }
+        - name: Sec-GPC
+          in: header
+          required: false
+          description: '`1` (Global Privacy Control) turns sending off for this request'
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PageViewRequest' }
+      responses:
+        '204': { description: 'Accepted: counted, or nothing sent because it is off, not configured or not wanted' }
+        '400':
+          description: '`validation_failed`: not a route template, or another field than `route`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: '`rate_limited`'
+          headers:
+            Retry-After:
+              description: Seconds until the next window
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /api/v1/home:
     get:
       tags: [finish]
@@ -7581,6 +7648,51 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: integer }
+        analytics:
+          $ref: '#/components/schemas/UsageAnalytics'
+          description: Passed on from admin-service unchanged; missing only from an admin-service older than OP03.
+    PageViewRequest:
+      type: object
+      additionalProperties: false
+      required: [route]
+      properties:
+        route:
+          type: string
+          maxLength: 120
+          pattern: '^/$|^(/([a-z]+(-[a-z]+)*|\[(\.\.\.)?[a-zA-Z]+\]|:[a-zA-Z]+))+$'
+          description: 'A route template such as `/cases/[id]`; never a real address, id, query string or fragment'
+          examples: ['/', '/cases/[id]', '/firm/clients/[id]/documents']
+    UsageAnalytics:
+      type: object
+      description: >-
+        OP03: cookieless product analytics read from the self-hosted Umami for the same periods. `off` while Umami is not
+        configured or the flag `ops.product_analytics` is off (Umami is never called), `unavailable` when it did not
+        answer; `periods` is empty unless `available`. Aggregates only: no person, session, address or query string.
+      required: [status, periods]
+      properties:
+        status: { type: string, enum: [available, off, unavailable] }
+        periods:
+          type: object
+          description: 'Keys today, 7d, 30d'
+          additionalProperties: { $ref: '#/components/schemas/PeriodAnalytics' }
+    PeriodAnalytics:
+      type: object
+      required: [pageviews, visitors, topRoutes]
+      properties:
+        pageviews: { type: integer, format: int64 }
+        visitors: { type: integer, format: int64 }
+        topRoutes:
+          type: array
+          description: >-
+            At most 10, most viewed first. Route templates only (`/cases/[id]`); a path that is not a clean template
+            is counted under `(other)`.
+          items: { $ref: '#/components/schemas/RouteViews' }
+    RouteViews:
+      type: object
+      required: [route, views]
+      properties:
+        route: { type: string }
+        views: { type: integer, format: int64 }
     UsageDaily:
       type: object
       required: [days]

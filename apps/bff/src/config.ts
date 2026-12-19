@@ -137,6 +137,18 @@ const Schema = z.object({
   ERROR_TRACKING_MAX_PER_MINUTE: z.coerce.number().int().positive().default(30),
   /** Path of the shared redaction patterns (deploy/platform/monitoring/log-patterns.json) when not at its place. */
   ERROR_TRACKING_PATTERNS_PATH: z.string().optional(),
+  /**
+   * OP03: the self-hosted Umami that counts page views by route template (deploy/platform/umami). Empty URL or website
+   * id (the default): `POST /api/analytics/view` sends nothing. Set, it still sends only while the flag
+   * `ops.product_analytics` is on. The website id comes from a Secret.
+   */
+  UMAMI_URL: z.string().default(''),
+  UMAMI_WEBSITE_ID: z.string().default(''),
+  /** Deadline of one page view sent to Umami; a slower Umami drops it. */
+  UMAMI_TIMEOUT_MS: z.coerce.number().int().positive().default(1500),
+  /** Page views per session (signed in) or client address (signed out) in one window. */
+  ANALYTICS_RATE_LIMIT: z.coerce.number().int().positive().default(60),
+  ANALYTICS_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
 });
 
 export type Config = z.infer<typeof Schema>;

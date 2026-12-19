@@ -2380,7 +2380,7 @@ export interface paths {
         put?: never;
         /**
          * Pay an invoice with a saved card (AF40)
-         * @description billing-service charges the card off-session through the payment provider; the answer is the pending attempt and the invoice turns paid when the provider's signed notice arrives. The `Idempotency-Key` makes a repeat the same payment. Flag `billing.saved_methods` off is 404.
+         * @description billing-service charges the card off-session through the payment provider; the answer is the attempt and the invoice turns paid when the provider's signed notice arrives. The attempt may be `requires_action` with `actionUrl`, the provider's page for the customer's step (OP14; the app opens it and the outcome still arrives by the signed notice), or `failed` at once with a `failureReason` (`authentication_failed` when that step failed). The `Idempotency-Key` makes a repeat the same payment. Flag `billing.saved_methods` off is 404.
          */
         post: operations["portalChargeInvoice"];
         delete?: never;
@@ -4107,12 +4107,17 @@ export interface components {
             /** @enum {string} */
             kind: "charge" | "collection";
             /** @enum {string} */
-            status: "scheduled" | "pending" | "succeeded" | "failed" | "cancelled";
+            status: "scheduled" | "pending" | "requires_action" | "succeeded" | "failed" | "cancelled";
             amount: components["schemas"]["Money"];
             /** Format: date */
             collectOn?: string;
             /** @enum {string} */
-            failureReason?: "card_declined" | "insufficient_funds" | "expired_method" | "mandate_revoked" | "provider_unavailable" | "method_removed" | "other";
+            failureReason?: "card_declined" | "insufficient_funds" | "expired_method" | "mandate_revoked" | "authentication_failed" | "provider_unavailable" | "method_removed" | "other";
+            /**
+             * Format: uri
+             * @description OP14: the payment provider's page where the customer finishes the payment (3-D Secure). Present only while `requires_action` and only when it is an https address on a host of the BFF's allow list (`PAYMENT_ACTION_HOSTS`); otherwise left out and the status is still shown.
+             */
+            actionUrl?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -9356,7 +9361,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The attempt, waiting for the provider's outcome */
+            /** @description The attempt, waiting for the provider's outcome or the customer's step */
             202: {
                 headers: {
                     [name: string]: unknown;

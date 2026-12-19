@@ -110,6 +110,7 @@ describe('GET /api/v1/flags without admin-service', () => {
         'firm.bookkeeping_bridges': false,
         'support.help_center': false,
         'identity.phone_number': false,
+        'ops.product_analytics': false,
       },
       revision: -1,
     });

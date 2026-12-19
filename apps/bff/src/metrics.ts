@@ -1,4 +1,4 @@
-import { Histogram, Registry, collectDefaultMetrics } from '@prometheus-io/client';
+import { Counter, Histogram, Registry, collectDefaultMetrics } from '@prometheus-io/client';
 import { guardValue, methodLabel, routeLabel, statusLabel } from './metricLabels.js';
 
 /**
@@ -9,6 +9,8 @@ import { guardValue, methodLabel, routeLabel, statusLabel } from './metricLabels
  * - `http_server_requests_seconds{method, uri, status}`: histogram of incoming requests; `uri` is the route template.
  * - `bff_downstream_requests_seconds{downstream, outcome}`: histogram of one attempt of a call to another service;
  *   `downstream` is the configured service name, `outcome` a status class (`2xx`) or `timeout` / `network`.
+ * - `bff_analytics_views_total{outcome}`: page views of `POST /api/analytics/view` (OP03) that reached the sending step:
+ *   `sent`, `failed` (Umami down or refusing) or `rate_limited`; the route itself is never a label.
  * - the default process and Node.js metrics.
  *
  * Labels are guarded (metricLabels.ts); no user, firm, case or token value is ever a label. A failing collector never
@@ -20,6 +22,7 @@ export const SLO_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 1.5, 2.5, 5];
 export interface MetricsRecorder {
   request(method: string, route: string | undefined, status: number, seconds: number): void;
   downstream(service: string, outcome: string, seconds: number): void;
+  pageView(outcome: string): void;
   render(): Promise<{ contentType: string; body: string }>;
 }
 
@@ -27,6 +30,7 @@ export class PromMetrics implements MetricsRecorder {
   readonly registry: Registry;
   private readonly requests: Histogram<'method' | 'uri' | 'status'>;
   private readonly calls: Histogram<'downstream' | 'outcome'>;
+  private readonly views: Counter<'outcome'>;
 
   constructor(registry: Registry = new Registry(), options: { defaults?: boolean } = {}) {
     this.registry = registry;
@@ -45,6 +49,12 @@ export class PromMetrics implements MetricsRecorder {
       buckets: SLO_BUCKETS,
       registers: [registry],
     });
+    this.views = new Counter({
+      name: 'bff_analytics_views_total',
+      help: 'Page views sent to the product analytics store by outcome.',
+      labelNames: ['outcome'],
+      registers: [registry],
+    });
   }
 
   request(method: string, route: string | undefined, status: number, seconds: number): void {
@@ -57,6 +67,10 @@ export class PromMetrics implements MetricsRecorder {
     this.calls
       .labels({ downstream: guardValue(service), outcome: guardValue(outcome) })
       .observe(seconds);
+  }
+
+  pageView(outcome: string): void {
+    this.views.labels({ outcome: guardValue(outcome) }).inc();
   }
 
   async render(): Promise<{ contentType: string; body: string }> {
@@ -79,6 +93,14 @@ export class SafeMetrics implements MetricsRecorder {
   downstream(service: string, outcome: string, seconds: number): void {
     try {
       this.inner.downstream(service, outcome, seconds);
+    } catch {
+      // metrics are best effort
+    }
+  }
+
+  pageView(outcome: string): void {
+    try {
+      this.inner.pageView(outcome);
     } catch {
       // metrics are best effort
     }

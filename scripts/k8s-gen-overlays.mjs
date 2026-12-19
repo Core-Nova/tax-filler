@@ -172,9 +172,10 @@ export const ENVS = {
     // OP01: the BFF may report unexpected errors to GlitchTip (deploy/platform/glitchtip, runbook 6.8). true only adds the
     // optional Secret key below to the BFF; reports still need that key in app-secrets.env and the flag ops.error_reporting.
     errorTracking: false,
-    // OP03: admin-service reads page-view aggregates from the self-hosted Umami (deploy/platform/umami). true only hands
-    // admin-service the in-cluster address and the optional Secret keys below; nothing is read without them and the flag
-    // ops.product_analytics. Refused while admin-service is not deployed (analyticsPatch).
+    // OP03: product analytics with the self-hosted Umami (deploy/platform/umami). true hands the BFF (the sender of
+    // POST /api/analytics/view) and admin-service (the reader) the in-cluster address and the optional Secret keys below;
+    // nothing is sent or read without them and the flag ops.product_analytics. Refused while admin-service is not
+    // deployed (analyticsPatch).
     analytics: false,
     adminAllow: ADMIN_ALLOW,
     // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
@@ -725,35 +726,56 @@ export function errorTrackingPatch(env) {
   ].join('');
 }
 
-// OP03: product analytics. admin-service is the only reader; it gets Umami's in-cluster Service as UMAMI_URL and the
-// website id and its view-only account from the optional keys of the Secret app-credentials (app-secrets.env of the
-// environment). Without those keys or with the flag ops.product_analytics off it never calls Umami. umami's NetworkPolicy
-// admits admin-service pods (app: admin-service). The BFF gets nothing yet: the app's sender is a follow-up.
+// OP03: product analytics. The BFF sends page views (POST /api/analytics/view, server-side, no visitor address) and
+// admin-service reads aggregates for the Usage screen. Both get Umami's in-cluster Service as UMAMI_URL and the website
+// id from the optional keys of the Secret app-credentials (app-secrets.env of the environment); admin-service also its
+// view-only account. Without those keys or with the flag ops.product_analytics off neither calls Umami. umami's
+// NetworkPolicy admits the pods `app: bff` and `app: admin-service`; the BFF's egress is not restricted.
 export const UMAMI_URL = 'http://umami.umami.svc';
 export const UMAMI_SECRET_KEYS = {
   UMAMI_WEBSITE_ID: 'UMAMI_WEBSITE_ID',
   UMAMI_USERNAME: 'UMAMI_USERNAME',
   UMAMI_PASSWORD: 'UMAMI_PASSWORD',
 };
+/** The keys the sender needs: the website id only (it never signs in). */
+export const UMAMI_SENDER_KEYS = { UMAMI_WEBSITE_ID: 'UMAMI_WEBSITE_ID' };
 export const ANALYTICS_READER = 'admin-service';
-/** The patches for an environment with `analytics: true` ('' when off); `deployed`: the Deployments of the base. */
-export function analyticsPatch(env, deployed = DEPLOYMENTS) {
+export const ANALYTICS_SENDER = 'bff';
+function secretVars(keys) {
+  return Object.entries(keys).map(([name, key]) => ({
+    name,
+    valueFrom: { secretKeyRef: { name: 'app-credentials', key, optional: true } },
+  }));
+}
+/** The address and optional Secret keys for one workload of the analytics (`app`: its Deployment and ConfigMap prefix). */
+function umamiPatch(app, keys) {
+  return [
+    jsonPatch({ kind: 'ConfigMap', name: `${app}-config` }, [
+      { op: 'add', path: '/data/UMAMI_URL', value: UMAMI_URL },
+    ]),
+    appendEnv(app, secretVars(keys)),
+  ].join('');
+}
+/** The sender's part (the BFF): '' when off. Needs nothing but the BFF, which every environment deploys. */
+export function analyticsSenderPatch(env) {
+  return env.analytics ? umamiPatch(ANALYTICS_SENDER, UMAMI_SENDER_KEYS) : '';
+}
+/** The reader's part (admin-service): '' when off; refused while admin-service is not in `deployed`. */
+export function analyticsReaderPatch(env, deployed = DEPLOYMENTS) {
   if (!env.analytics) return '';
   if (!(ANALYTICS_READER in deployed)) {
     throw new Error(
       `${env.name}: analytics: true needs ${ANALYTICS_READER} deployed (it is not in base/apps yet); keep it false`,
     );
   }
-  const secretVars = Object.entries(UMAMI_SECRET_KEYS).map(([name, key]) => ({
-    name,
-    valueFrom: { secretKeyRef: { name: 'app-credentials', key, optional: true } },
-  }));
-  return [
-    jsonPatch({ kind: 'ConfigMap', name: `${ANALYTICS_READER}-config` }, [
-      { op: 'add', path: '/data/UMAMI_URL', value: UMAMI_URL },
-    ]),
-    appendEnv(ANALYTICS_READER, secretVars),
-  ].join('');
+  return umamiPatch(ANALYTICS_READER, UMAMI_SECRET_KEYS);
+}
+/** The patches for an environment with `analytics: true` ('' when off); `deployed`: the Deployments of the base. */
+export function analyticsPatch(env, deployed = DEPLOYMENTS) {
+  if (!env.analytics) return '';
+  // the reader first: its refusal keeps the whole switch off until admin-service is deployed
+  const reader = analyticsReaderPatch(env, deployed);
+  return reader + analyticsSenderPatch(env);
 }
 
 function appsKustomization(env, app, data) {

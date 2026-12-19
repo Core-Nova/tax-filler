@@ -121,6 +121,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analytics/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count one opened screen by its route template (OP03)
+         * @description The app calls this once per screen focus with the screen's **route template** (Expo Router's file route,
+         *     for example `/cases/[id]`), never the address in the address bar. Signed in or signed out: no session is
+         *     needed and no CSRF token is checked (like `/api/v1/estimate`); a session, when there is one, only keys the
+         *     rate limit.
+         *
+         *     **What is accepted.** `{route}` and nothing else. `route` starts with `/`, has at most 120 characters, and
+         *     each segment is a lower-case word (`a-z`, words joined by `-`) or a placeholder (`[id]`, `[...rest]`,
+         *     `:id`); `/` alone is allowed. No query string, no fragment, no trailing `/`, no route group such as
+         *     `(tabs)`. Anything else is 400 `validation_failed` and nothing is forwarded. The same rule is the second
+         *     line of defence in admin-service (`RouteTemplateFilter`), which counts anything else under `(other)`.
+         *
+         *     **When something is sent.** Only when all hold: the flag `ops.product_analytics` is on, the BFF has
+         *     `UMAMI_URL` and a `UMAMI_WEBSITE_ID`, and the request carries neither `DNT: 1` nor `Sec-GPC: 1`. Otherwise
+         *     the answer is still 204 and nothing is sent, so the app needs to know none of this.
+         *
+         *     **What is sent.** From the server to Umami's collect endpoint: the website id, the app's host name, the
+         *     route template and a coarse device class (`phone` or `desktop`, derived here from the User-Agent, which is
+         *     not passed on). No client address, cookie, user or session id, referrer, title or language. An unreachable
+         *     or failing Umami is still 204 (counted in `bff_analytics_views_total{outcome="failed"}`); the route is never
+         *     logged.
+         *
+         *     **Rate limit** per session (signed in) or client address (signed out), fixed window, default 60 per 60
+         *     seconds (`ANALYTICS_RATE_LIMIT`, `ANALYTICS_RATE_WINDOW_SECONDS`), counted only while sending is on. Over
+         *     the limit: 429 `rate_limited` with `Retry-After`. If the counter store is down nothing is sent (204).
+         */
+        post: operations["recordPageView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/home": {
         parameters: {
             query?: never;
@@ -5471,6 +5514,39 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            /** @description Passed on from admin-service unchanged; missing only from an admin-service older than OP03. */
+            analytics?: components["schemas"]["UsageAnalytics"];
+        };
+        PageViewRequest: {
+            /**
+             * @description A route template such as `/cases/[id]`; never a real address, id, query string or fragment
+             * @example /
+             * @example /cases/[id]
+             * @example /firm/clients/[id]/documents
+             */
+            route: string;
+        };
+        /** @description OP03: cookieless product analytics read from the self-hosted Umami for the same periods. `off` while Umami is not configured or the flag `ops.product_analytics` is off (Umami is never called), `unavailable` when it did not answer; `periods` is empty unless `available`. Aggregates only: no person, session, address or query string. */
+        UsageAnalytics: {
+            /** @enum {string} */
+            status: "available" | "off" | "unavailable";
+            /** @description Keys today, 7d, 30d */
+            periods: {
+                [key: string]: components["schemas"]["PeriodAnalytics"];
+            };
+        };
+        PeriodAnalytics: {
+            /** Format: int64 */
+            pageviews: number;
+            /** Format: int64 */
+            visitors: number;
+            /** @description At most 10, most viewed first. Route templates only (`/cases/[id]`); a path that is not a clean template is counted under `(other)`. */
+            topRoutes: components["schemas"]["RouteViews"][];
+        };
+        RouteViews: {
+            route: string;
+            /** Format: int64 */
+            views: number;
         };
         UsageDaily: {
             days: {
@@ -5861,6 +5937,53 @@ export interface operations {
                 };
             };
             502: components["responses"]["Problem"];
+        };
+    };
+    recordPageView: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `1` turns sending off for this request */
+                DNT?: string;
+                /** @description `1` (Global Privacy Control) turns sending off for this request */
+                "Sec-GPC"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted: counted, or nothing sent because it is off, not configured or not wanted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `validation_failed`: not a route template, or another field than `route` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` */
+            429: {
+                headers: {
+                    /** @description Seconds until the next window */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getHome: {

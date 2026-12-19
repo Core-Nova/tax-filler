@@ -96,6 +96,8 @@ import {
   telemetrySettings,
 } from './telemetry.js';
 import { ERROR_REPORTING_FLAG, buildErrorReporter } from './errorReporting.js';
+import { buildProductAnalytics } from './productAnalytics.js';
+import { PRODUCT_ANALYTICS_FLAG } from './services/productAnalytics.js';
 
 const config = loadConfig();
 // C20: OpenTelemetry traces only when OTEL_EXPORTER_OTLP_ENDPOINT (or ..._TRACES_ENDPOINT) is set
@@ -311,6 +313,11 @@ const app = await buildApp({
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,
     windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,
+  }),
+  // OP03: page views go to Umami only with UMAMI_URL and UMAMI_WEBSITE_ID set and while ops.product_analytics is on
+  analytics: buildProductAnalytics(config, {
+    enabled: () => flags.enabled(PRODUCT_ANALYTICS_FLAG),
+    limiter,
   }),
   admin: {
     sessions: new AdminSessionService(

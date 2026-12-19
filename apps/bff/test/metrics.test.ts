@@ -98,6 +98,9 @@ describe('metrics never break a request', () => {
     downstream() {
       throw new Error('collector failed');
     },
+    pageView() {
+      throw new Error('collector failed');
+    },
     async render() {
       throw new Error('collector failed');
     },

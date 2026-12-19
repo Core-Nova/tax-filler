@@ -18,6 +18,7 @@ import { registerAccountRoutes } from './routes/account.js';
 import { registerAccountantProfileRoutes } from './routes/accountantProfile.js';
 import { registerAccountantWorkspaceRoutes } from './routes/accountantWorkspaces.js';
 import { registerAdminRoutes } from './routes/admin.js';
+import { registerAnalyticsRoutes } from './routes/analytics.js';
 import { registerApprovalLinkRoutes } from './routes/approvalLinks.js';
 import { registerCalendarLinkRoute } from './routes/calendar.js';
 import { registerCaseDocumentRoutes } from './routes/caseDocumentRoutes.js';
@@ -124,6 +125,7 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
   if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
+  if (deps.analytics) registerAnalyticsRoutes(app, deps.analytics);
   if (deps.legal) registerLegalRoutes(app, deps.legal);
   if (deps.helpSupport) registerHelpSupportRoutes(app, deps.helpSupport);
   if (deps.accountantProfile) registerAccountantProfileRoutes(app, deps.accountantProfile);

@@ -31,6 +31,8 @@ const ANONYMOUS_POSTS = new Set([
   '/api/v1/estimate',
   // AF16: the answer link of a meeting invitation; the signed token in the body is the proof
   '/api/v1/calendar/rsvp',
+  // OP03: a page view by route template, signed in or out; it changes nothing but a counter
+  '/api/analytics/view',
 ]);
 
 /** What the authentication hook needs besides the context: the session refresher and the token checks. */

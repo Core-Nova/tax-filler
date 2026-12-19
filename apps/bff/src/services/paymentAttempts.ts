@@ -1,4 +1,4 @@
-import type { BillingApi } from '@taxfiller/api-types';
+import type { BffFirmApi } from '@taxfiller/api-types';
 import type { UpstreamResponse } from '../upstream.js';
 
 /**
@@ -7,9 +7,10 @@ import type { UpstreamResponse } from '../upstream.js';
  * `failureReason`, or fail later with `authentication_failed`. Everything is passed on as sent except `actionUrl`: that
  * address goes to the client only when it is an https address (http on localhost in development) on a host of the
  * allow list from configuration, and only while the attempt waits for the customer's step. Otherwise the field is
- * dropped and the status is still shown. Amounts are never logged here.
+ * dropped and the status is still shown. Amounts are never logged here. The type is what the portal receives
+ * (`PaymentAttempt` in contracts/openapi/bff-firm.yaml, the same fields as billing's).
  */
-export type PaymentAttempt = BillingApi.components['schemas']['PaymentAttempt'];
+export type PaymentAttempt = BffFirmApi.components['schemas']['PaymentAttempt'];
 
 export interface ActionUrlPolicy {
   /** Host names (no scheme, no port) the customer's step may be on; empty drops every address. */

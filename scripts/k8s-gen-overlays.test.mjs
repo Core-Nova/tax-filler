@@ -271,7 +271,30 @@ test('OP03: analytics is off everywhere, refused while admin-service is not depl
   for (const key of Object.values(UMAMI_SECRET_KEYS)) {
     assert.match(patch, new RegExp(`"key": "${key}",\\s+"optional": true`));
   }
-  // the website id and the account come only from the Secret; the BFF gets nothing until the app's sender exists
+  // the website id and the account come only from the Secret
   assert.doesNotMatch(patch, /"name": "UMAMI_(WEBSITE_ID|USERNAME|PASSWORD)",\s+"value"/);
-  assert.doesNotMatch(patch, /name: bff/);
+  // the sender (the BFF) comes with the reader
+  assert.match(patch, /target: \{ kind: Deployment, name: bff \}/);
+});
+
+test('OP03: the sender part hands the BFF the address and the website id only, from the Secret', async () => {
+  const { ENVS, UMAMI_URL, analyticsSenderPatch, analyticsPatch } =
+    await import('./k8s-gen-overlays.mjs');
+  for (const [n, env] of Object.entries(ENVS)) {
+    assert.equal(analyticsSenderPatch({ ...env, name: n }), '', `${n}: off by default`);
+  }
+  const on = { ...ENVS.prod, name: 'prod', analytics: true };
+  const sender = analyticsSenderPatch(on);
+  assert.match(sender, /target: \{ kind: ConfigMap, name: bff-config \}/);
+  assert.match(sender, new RegExp(`"path": "/data/UMAMI_URL",\\s+"value": "${UMAMI_URL}"`));
+  assert.match(sender, /target: \{ kind: Deployment, name: bff \}/);
+  assert.match(
+    sender,
+    /"name": "UMAMI_WEBSITE_ID",\s+"valueFrom": \{\s+"secretKeyRef": \{\s+"name": "app-credentials",\s+"key": "UMAMI_WEBSITE_ID",\s+"optional": true/,
+  );
+  // the sender never signs in to Umami and touches nothing of admin-service
+  assert.doesNotMatch(sender, /UMAMI_(USERNAME|PASSWORD)/);
+  assert.doesNotMatch(sender, /admin-service/);
+  // the switch as a whole still waits for admin-service
+  assert.throws(() => analyticsPatch(on, { bff: 2 }), /needs admin-service deployed/);
 });

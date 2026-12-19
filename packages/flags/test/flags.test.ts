@@ -117,7 +117,6 @@ describe('registry', () => {
     expect(registry.expired(new Date('2027-04-01T00:00:00Z')).map((d) => d.key)).toEqual([
       'questionnaire.guide',
       'questionnaire.question_urls',
-      'support.help_center',
     ]);
   });
 
@@ -246,10 +245,12 @@ describe('snapshot store and provider', () => {
       'identity.phone_number',
       'notifications.account_events',
       'notifications.push',
+      'ops.product_analytics',
       'portal.entity_switcher',
       'questionnaire.desktop_block_page',
       'questionnaire.guide',
       'questionnaire.question_urls',
+      'support.help_center',
     ]);
     expect(anonymous['email.reminders']).toBeUndefined();
     expect(anonymous['documents.qr_handoff']).toBe(false);

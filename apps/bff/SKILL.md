@@ -57,6 +57,7 @@ GET  /api/admin/audit?staffId&permission&cursor&limit (ADMIN) → audit-service 
 /api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 GET  /metrics                    → Prometheus text, no session, outside /api, not routed by the ingress or Kong (OP01; section "Metrics")
+POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 always (also when off), 400 for a non-template, 429 over the limit (OP03; section "Product analytics")
 
 /api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
@@ -264,6 +265,21 @@ drops the event if anything still matches or scrubbing throws; `clients/errorTra
 (2 s timeout, dropped on failure; no `@sentry/node`, see the ADR). `report` never throws or rejects, and the error handler
 does not wait for it. Tests: `test/errorReporting.test.ts`.
 
+## Product analytics (OP03)
+
+`POST /api/analytics/view` counts one opened screen by its **route template** in the self-hosted Umami
+([deploy/platform/umami](../../deploy/platform/umami/README.md)). Signed in or out, no CSRF token (`ANONYMOUS_POSTS`).
+The body is exactly `{route}`; `models/pageView.ts` `isRouteTemplate` accepts `/` and segments that are lower-case words
+or placeholders (`[id]`, `[...rest]`, `:id`), at most 120 characters, no query, fragment, trailing `/` or route group: the
+same rule as admin-service's `RouteTemplateFilter` (change both together). Anything else is 400 and nothing is sent.
+Sent only when `UMAMI_URL` and a UUID `UMAMI_WEBSITE_ID` are set (`productAnalytics.ts`, else no sender at all), no
+`DNT: 1` / `Sec-GPC: 1`, and the flag `ops.product_analytics` is on (read through the flag client per view); otherwise 204.
+`clients/umami.ts` (every Umami API assumption, marked [verify]) posts website id, the app's host name, the template and a
+fixed screen size, with a fixed User-Agent per device class (`phone`/`desktop` from the request's User-Agent, which is not
+passed on); plain `fetch`, so no trace header, request id, cookie, token, address, referrer or language goes out. Limited
+per session, user or address (`analytics-view` in the shared limiter); a failing flag client, limiter or Umami ends as 204
+and nothing is logged (`bff_analytics_views_total{outcome=sent|failed|rate_limited}`). Tests: `test/analytics.test.ts`.
+
 ## Metrics (OP01)
 
 `GET /metrics` (`routes/metrics.ts`) serves the Prometheus text of `metrics.ts` (client `@prometheus-io/client`; `prom-client`
@@ -272,7 +288,8 @@ is deprecated in its favour): the default process and Node.js metrics, `http_ser
 outcome}` (one attempt of a call through `clients/downstream.ts`). `uri` is the Fastify route template
 (`request.routeOptions.url`), `NOT_FOUND` when none matched, never the raw URL. `metricLabels.ts` mirrors libs/web
 `MetricTagGuard`: an id-like literal segment becomes `{}`, any label value that looks like an e-mail address, a UUID or six
-or more digits `redacted`; no user, firm, case or token is ever a label. The route has no session and lives outside `/api`;
+or more digits `redacted`; no user, firm, case or token is ever a label. `bff_analytics_views_total{outcome}` counts the
+page views of OP03 (section "Product analytics"). The route has no session and lives outside `/api`;
 the ingress and Kong route no `/metrics` (`scripts/kong-e2e.test.mjs`, `test/metrics.test.ts` read the route lists) and
 `allow-scrape-bff` admits Prometheus alone. A failing collector is swallowed; a failed render answers 503 on the scrape only.
 Tests: `test/metrics.test.ts`, `test/metricLabels.test.ts`.

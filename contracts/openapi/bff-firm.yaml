@@ -3690,7 +3690,7 @@ paths:
       tags: [portal]
       operationId: portalChargeInvoice
       summary: 'Pay an invoice with a saved card (AF40)'
-      description: billing-service charges the card off-session through the payment provider; the answer is the pending attempt and the invoice turns paid when the provider's signed notice arrives. The `Idempotency-Key` makes a repeat the same payment. Flag `billing.saved_methods` off is 404.
+      description: billing-service charges the card off-session through the payment provider; the answer is the attempt and the invoice turns paid when the provider's signed notice arrives. The attempt may be `requires_action` with `actionUrl`, the provider's page for the customer's step (OP14; the app opens it and the outcome still arrives by the signed notice), or `failed` at once with a `failureReason` (`authentication_failed` when that step failed). The `Idempotency-Key` makes a repeat the same payment. Flag `billing.saved_methods` off is 404.
       x-permission: portal.pay
       parameters:
         - $ref: '#/components/parameters/RecordId'
@@ -3703,7 +3703,7 @@ paths:
             schema: { $ref: '#/components/schemas/ChargeInput' }
       responses:
         '202':
-          description: The attempt, waiting for the provider's outcome
+          description: The attempt, waiting for the provider's outcome or the customer's step
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PaymentAttempt' }
@@ -5676,12 +5676,26 @@ components:
         invoiceId: { type: string, format: uuid }
         paymentMethodId: { type: string, format: uuid }
         kind: { type: string, enum: [charge, collection] }
-        status: { type: string, enum: [scheduled, pending, succeeded, failed, cancelled] }
+        status: { type: string, enum: [scheduled, pending, requires_action, succeeded, failed, cancelled] }
         amount: { $ref: '#/components/schemas/Money' }
         collectOn: { type: string, format: date }
         failureReason:
           type: string
-          enum: [card_declined, insufficient_funds, expired_method, mandate_revoked, provider_unavailable, method_removed, other]
+          enum:
+            [
+              card_declined,
+              insufficient_funds,
+              expired_method,
+              mandate_revoked,
+              authentication_failed,
+              provider_unavailable,
+              method_removed,
+              other,
+            ]
+        actionUrl:
+          type: string
+          format: uri
+          description: "OP14: the payment provider's page where the customer finishes the payment (3-D Secure). Present only while `requires_action` and only when it is an https address on a host of the BFF's allow list (`PAYMENT_ACTION_HOSTS`); otherwise left out and the status is still shown."
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     PaymentAttemptList:
