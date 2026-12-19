@@ -11,6 +11,11 @@
       "errors": 0.01,
       "why": "prod-vm: BFF redirect to the identity form"
     },
+    "register": {
+      "p95": 1500,
+      "errors": 0.01,
+      "why": "TP08b: POST /auth/register in setup(), password hash like sign-in"
+    },
     "signin": { "p95": 1500, "errors": 0.01, "why": "password hash and three redirects" },
     "home": { "p95": 400, "errors": 0.01 },
     "interview": { "p95": 400, "errors": 0.01 },
@@ -21,6 +26,13 @@
     "upload-put": { "p95": 400, "errors": 0.01 },
     "upload-complete": { "p95": 400, "errors": 0.01 },
     "review": { "p95": 400, "errors": 0.01, "why": "the engine computes on every call" },
+    "missing": { "p95": 400, "errors": 0.01, "why": "TP08b: the to-finish screen" },
+    "prepare": {
+      "p95": 800,
+      "p99": 2000,
+      "errors": 0.01,
+      "why": "TP08b: engine re-read, two filing transitions and the submission preparation"
+    },
 
     "firm-signin": {
       "p95": 2000,
@@ -40,6 +52,12 @@
       "p99": 2000,
       "errors": 0.01,
       "why": "client overview fans out"
+    },
+    "firm-records": {
+      "p95": 400,
+      "p99": 1000,
+      "errors": 0.01,
+      "why": "TP08b: record list, pass-through"
     },
     "firm-inbox": { "p95": 400, "p99": 1000, "errors": 0.01 },
     "firm-thread": { "p95": 400, "p99": 1000, "errors": 0.01 },
@@ -65,9 +83,12 @@
   "journeys": {
     "prod-vm-anon": { "groups": ["health", "flags", "login-form"] },
     "prod-vm-user": { "groups": ["signin", "home", "case-create", "interview", "answer"] },
-    "prod-vm-firm": { "groups": ["firm-signin", "firm-today", "firm-clients", "firm-client-file"] },
+    "prod-vm-firm": {
+      "groups": ["firm-signin", "firm-today", "firm-clients", "firm-client-file", "firm-records"]
+    },
     "peak": {
       "groups": [
+        "register",
         "signin",
         "home",
         "interview",
@@ -77,7 +98,9 @@
         "upload-create",
         "upload-put",
         "upload-complete",
-        "review"
+        "review",
+        "missing",
+        "prepare"
       ]
     },
     "firm-day": {
@@ -86,6 +109,7 @@
         "firm-today",
         "firm-clients",
         "firm-client-file",
+        "firm-records",
         "firm-inbox",
         "firm-thread",
         "firm-time-log",

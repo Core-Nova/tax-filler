@@ -74,3 +74,23 @@ export function reviewJourney(pool) {
   ensureCase(s);
   ok(call('GET', `/api/v1/cases/${s.caseId}/review`, s, 'review'), 'review 200');
 }
+
+/** The "to finish" screen and the prepare step. A synthetic case is rarely complete, so 409 and 422 are answers, not failures. */
+export function finishJourney(pool) {
+  const s = ensureSession(pool, false);
+  if (!s) return;
+  ensureCase(s);
+  ok(call('GET', `/api/v1/cases/${s.caseId}/missing`, s, 'missing'), 'missing 200');
+  think();
+  const review = call('GET', `/api/v1/cases/${s.caseId}/review`, s, 'review');
+  if (!ok(review, 'review 200')) return;
+  // The case version for If-Match comes from the interview read, as the answers do.
+  const step = call('GET', `/api/v1/cases/${s.caseId}/interview`, s, 'interview');
+  if (!ok(step, 'interview 200')) return;
+  const prepare = call('POST', `/api/v1/cases/${s.caseId}/prepare`, s, 'prepare', {
+    body: { acknowledged: [] },
+    expected: [200, 409, 422],
+    headers: { 'If-Match': `"${step.json('case.version')}"` },
+  });
+  ok(prepare, 'prepare answered', [200, 409, 422]);
+}

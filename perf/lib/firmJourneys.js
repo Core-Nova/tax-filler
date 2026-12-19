@@ -48,6 +48,11 @@ function readClient(s) {
   return clientId;
 }
 
+/** A records list the way the "Records" screen opens it (pass-through to the owning service). */
+function readRecords(s) {
+  ok(call('GET', '/api/firm/v1/engagements?limit=20', s, 'firm-records'), 'records 200');
+}
+
 function readInbox(s) {
   const threads = call('GET', '/api/firm/v1/threads?limit=20', s, 'firm-inbox');
   ok(threads, 'inbox 200');
@@ -103,6 +108,8 @@ export function firmDayJourney(accounts) {
   ok(call('GET', '/api/firm/v1/today', s, 'firm-today'), 'today 200');
   think();
   const clientId = readClient(s);
+  think();
+  readRecords(s);
   think();
   readInbox(s);
   if (!FIRM_WRITES) return;

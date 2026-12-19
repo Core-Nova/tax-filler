@@ -84,6 +84,37 @@ nothing to act on (no client, no thread, no open request line, no approval to gi
 
 Not measured yet: these two journeys have not been run, only inspected; the budgets are the stated targets, not results.
 
+## Journey coverage (TP08b)
+
+`pnpm perf:journeys` (`list`, the default) prints the table below from the real scripts and `budgets.json`; it exits non-zero on a step
+with no budget. `pnpm perf:journeys smoke [--insecure]` runs one virtual user for 30 s of the anonymous probe (health, flags, the
+sign-in redirect) of `prod-vm.js` against `LOAD_BASE_URL` (default `https://taxfiller.localhost`, the local k3s). It needs no account.
+`--insecure` skips TLS verification, because k6 on Windows does not read the local CA from `SSL_CERT_FILE`. The offline check is
+`scripts/perf-journeys.test.mjs` (run by `pnpm perf:inspect`): every script applies a budgeted journey, every journey in
+`budgets.json` is run by a script, every group belongs to a journey, and every step below has an enforced budget.
+
+| Journey / step                         | Script(s)                     | p95 budget (ms)                                                       | Before TP08b                 |
+| -------------------------------------- | ----------------------------- | --------------------------------------------------------------------- | ---------------------------- |
+| Taxpayer / register                    | `peak.js` (setup)             | register 1500                                                         | run, not timed (tag `setup`) |
+| Taxpayer / sign in                     | `peak.js`, `prod-vm.js`       | signin 1500                                                           | covered                      |
+| Taxpayer / interview                   | `peak.js`, `prod-vm.js`       | home, case-create, interview, answer 400                              | covered                      |
+| Taxpayer / upload                      | `peak.js`                     | documents, upload-create, -put, -complete 400                         | covered                      |
+| Taxpayer / review                      | `peak.js`                     | review 400                                                            | covered                      |
+| Taxpayer / finish (to-finish, prepare) | `peak.js` (`finish` scenario) | missing 400, prepare 800 (p99 2000)                                   | missing                      |
+| Firm member / sign in, Today           | `firm-day.js`, `prod-vm.js`   | firm-signin 2000, firm-today 800                                      | covered                      |
+| Firm member / client file              | `firm-day.js`, `prod-vm.js`   | firm-clients 400, firm-client-file 800                                | covered                      |
+| Firm member / records                  | `firm-day.js`, `prod-vm.js`   | firm-records 400 (engagements list)                                   | missing                      |
+| Portal contact / sign in to approve    | `portal.js`                   | portal-signin 1500, home, requests, upload steps 400/600, approve 400 | covered                      |
+
+Finish: the `finish` scenario reads the to-finish screen, the review and the case version, then posts `prepare` with no
+acknowledged warnings. A synthetic case is seldom complete, so 409 (`case_not_complete`, `warnings_not_acknowledged`,
+`case_changed`) and 422 count as answers, and the time is still measured; a successful prepare needs a case the questionnaire
+completed, which the load accounts do not have. Rates: 0.2 (smoke) and 0.1 (peak) journeys a second, as the review journey's
+half. The records step lists `engagements` (record pattern, bff-firm.yaml); one type stands for the screen.
+
+Not covered and why: taxpayer `submit` and the firm's write paths beyond time entry and invoice (they change shared state of a firm
+made for load); the scan queue (see Thresholds).
+
 ## Model
 
 Assumptions (not measured; change them in `lib/config.js` and here together):
@@ -104,6 +135,7 @@ Journeys (one scenario each, `ramping-arrival-rate`, so the arrival rate follows
 | questionnaire | `GET /home`, `POST /cases` once, then up to 6 times `GET interview` and `PUT answers/{key}`       |
 | upload        | `GET documents`, `POST documents`, `PUT` of 70 bytes to the object store, `POST .../complete`     |
 | review        | `GET review` (the engine computes on every call)                                                  |
+| finish        | `GET missing`, `GET review`, `GET interview` (case version), `POST prepare` (409 and 422 allowed) |
 
 A virtual user is one browser: it signs in once and keeps its session cookie (`noCookiesReset`); only the signin journey
 signs in again each time.
@@ -178,3 +210,17 @@ record the rate at which the first group crosses. Absolute numbers are for one m
 
 `prod-vm.js` drives `https://prod.taxfiller.localhost` (anonymous probes, a registered user, a firm member's reads) with the
 profiles smoke, load and stress: run it with `pnpm load:k6 <profile>`; see [docs/operations/capacity.md](../docs/operations/capacity.md).
+
+### Smoke numbers (TP08b)
+
+`pnpm perf:journeys smoke --insecure`, 2026-12-19, one virtual user for 30 s against `https://taxfiller.localhost` (k3s local-vm),
+anonymous probe only, from the Windows host (k6 v2.x): 27 iterations, 81 requests (2.6 a second), 0 failed, 100% of 81 checks ok, no 429. All thresholds passed. The finish, register and records steps need accounts (taxpayer through Mailpit, a firm member) and
+were not run. They are inspected (`k6 inspect`) and budgeted only; nothing was measured for them.
+
+| Group      | p95    | p99        | Budget p95 / p99 |
+| ---------- | ------ | ---------- | ---------------- |
+| health     | 247 ms | 309 ms     | 400 / 3000       |
+| flags      | 94 ms  | 244 ms     | 400 / 3000       |
+| login-form | 78 ms  | not stated | 1500             |
+
+Taken on a stack another agent was also using, so read it as "the route answers well inside the budget", not as capacity.

@@ -31,7 +31,7 @@ export function registerAccount(i) {
   const reg = http.post(
     `${BASE}/api/v1/auth/register`,
     JSON.stringify({ email, password: PASSWORD, acceptTerms: true }),
-    { headers: { 'Content-Type': 'application/json' }, tags: { ep: 'setup' } },
+    { headers: { 'Content-Type': 'application/json' }, tags: { ep: 'register' } },
   );
   if (reg.status !== 202) return null;
   const token = tokenFromMail(email);

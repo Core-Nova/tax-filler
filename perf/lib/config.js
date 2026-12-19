@@ -23,7 +23,7 @@ const PROFILES = {
       { duration: '20s', fraction: 0 },
     ],
     // Journeys per second at the top of the ramp, by journey.
-    rate: { signin: 0.4, questionnaire: 1, upload: 0.4, review: 0.4 },
+    rate: { signin: 0.4, questionnaire: 1, upload: 0.4, review: 0.4, finish: 0.2 },
     // Journeys per second of the firm's day and the portal journey (budgets.json, "journeys").
     other: { 'firm-day': 0.1, portal: 0.2 },
   },
@@ -34,7 +34,7 @@ const PROFILES = {
       { duration: '10m', fraction: 1 },
       { duration: '1m', fraction: 0 },
     ],
-    rate: { signin: 0.1, questionnaire: 0.5, upload: 0.2, review: 0.2 },
+    rate: { signin: 0.1, questionnaire: 0.5, upload: 0.2, review: 0.2, finish: 0.1 },
     // A firm day is about 15 requests with think time, so 0.05 a second is a dozen accountants working at once.
     other: { 'firm-day': 0.05, portal: 0.1 },
   },

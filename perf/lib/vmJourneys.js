@@ -77,4 +77,6 @@ export function firmReadJourney(accounts) {
     call('GET', `/api/firm/v1/clients/${items[0].id}/overview`, s, 'firm-client-file'),
     'client file 200',
   );
+  sleep(1);
+  ok(call('GET', '/api/firm/v1/engagements?limit=20', s, 'firm-records'), 'records 200');
 }

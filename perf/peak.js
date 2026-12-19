@@ -7,6 +7,7 @@ import { thresholdsFor } from './lib/budgets.js';
 import { assertOwnedTarget } from './lib/guard.js';
 import { registerAccount } from './lib/session.js';
 import {
+  finishJourney,
   questionnaireJourney,
   reviewJourney,
   signinJourney,
@@ -18,6 +19,7 @@ const EXEC = {
   questionnaire: 'questionnaire',
   upload: 'upload',
   review: 'review',
+  finish: 'finish',
 };
 
 function scenario(name, rate, ramp) {
@@ -73,4 +75,7 @@ export function upload(data) {
 }
 export function review(data) {
   reviewJourney(data.pool);
+}
+export function finish(data) {
+  finishJourney(data.pool);
 }
