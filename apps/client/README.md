@@ -7,14 +7,14 @@ Expo (React Native) app for iOS, Android and web, one codebase. Rules and contra
 Web on port **8082**. Needs Node 22 and pnpm, `pnpm install` at the root, and the BFF on :8080 (`pnpm dev:stack` starts
 both). Never set `CI=1` for the web app: Expo then stops watching files.
 
-| Goal                         | Command                                                                                                                                                                           | Where                                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Web app                      | `pnpm --filter @taxfiller/client web`                                                                                                                                             | any OS                                     |
-| iOS simulator                | `pnpm --filter @taxfiller/client ios`                                                                                                                                             | macOS with Xcode only                      |
-| Android emulator             | `pnpm --filter @taxfiller/client android`                                                                                                                                         | any OS with Android Studio and an emulator |
-| Real phone                   | `pnpm --filter @taxfiller/client start`, then scan the QR code with Expo Go; set `EXPO_PUBLIC_BFF_URL` to your computer's network address, for example `http://192.168.1.20:8080` | any OS                                     |
-| Tests and type check         | `pnpm --filter @taxfiller/client test`, `pnpm --filter @taxfiller/client typecheck`                                                                                               | any OS                                     |
-| Container image (web, way B) | `docker build -f apps/client/Dockerfile -t taxfiller/client:dev .` from the root; on Windows `pnpm vm docker-build-all.sh client`                                                 | any OS                                     |
+| Goal                         | Command                                                                                                                           | Where                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Web app                      | `pnpm --filter @taxfiller/client web`                                                                                             | any OS                                     |
+| iOS simulator                | `pnpm --filter @taxfiller/client ios`                                                                                             | macOS with Xcode only                      |
+| Android emulator             | `pnpm --filter @taxfiller/client android`                                                                                         | any OS with Android Studio and an emulator |
+| Real phone                   | `pnpm mobile:dev` (see [Real phone](#real-phone-without-the-android-sdk) below)                                                   | any OS                                     |
+| Tests and type check         | `pnpm --filter @taxfiller/client test`, `pnpm --filter @taxfiller/client typecheck`                                               | any OS                                     |
+| Container image (web, way B) | `docker build -f apps/client/Dockerfile -t taxfiller/client:dev .` from the root; on Windows `pnpm vm docker-build-all.sh client` | any OS                                     |
 
 After adding route files, restart the web app with `--clear`. Set-up of the tools: [root README, Getting
 started](../../README.md#getting-started).
@@ -29,6 +29,40 @@ pnpm --filter @taxfiller/client depcruise  # layer rules and cycles (CE03), base
 ```
 
 The BFF is expected at `EXPO_PUBLIC_BFF_URL` (default `http://localhost:8080`).
+
+## Real phone without the Android SDK
+
+`pnpm mobile:dev` (root; script `scripts/mobile-dev.mjs`) starts the Expo dev server on port 8099 for a phone on the same
+network and points the app at this computer instead of `localhost`. It never starts or stops the stack and does not touch
+`pnpm --filter @taxfiller/client web`.
+
+1. Start the stack as usual (`pnpm infra:up`), but with identity's issuer set to the computer's address, in the same
+   shell: `IDENTITY_ISSUER=http://<address>:8081 pnpm dev:stack` (PowerShell: `$env:IDENTITY_ISSUER='http://<address>:8081'`
+   first). Every Kotlin service and the BFF read `IDENTITY_ISSUER`; with `localhost` there, tokens issued to the phone are
+   refused. The dev stack runs the services on the host, so no WSL port forwarding is needed (only the containers run in
+   the VM, and the phone never calls them).
+2. `pnpm mobile:dev`. It picks the Wi-Fi/Ethernet IPv4 address (skipping WSL, Hyper-V, Docker, VPN and link-local
+   adapters), prints the addresses the app will call, a pre-flight (are 8080, 8081, 8082 listening and answering on that
+   address, does identity report the same issuer) and then Expo's QR code. Several candidates: it lists them, rerun with
+   `--host <ip>`. `--tunnel` tunnels only Expo's bundle (needs `@expo/ngrok`); the API is still called on the host address,
+   so the phone must reach it. `--dry-run` prints everything and starts nothing.
+3. It sets `EXPO_PUBLIC_BFF_URL` (:8080), `EXPO_PUBLIC_IDENTITY_URL` (:8081, the sign-in page opened in the system browser),
+   `EXPO_PUBLIC_WEB_URL` (:8082) and `REACT_NATIVE_PACKAGER_HOSTNAME`. The deep-link scheme `taxfiller://auth/callback` is
+   fixed in `app.json` and registered at identity, so it needs no change.
+
+**Expo Go or development build.** The default is Expo Go (`--go`): screens and the BFF calls that need no sign-in work, but
+sign-in cannot finish, because the phone redirect is `taxfiller://`, which Expo Go does not handle (see SKILL.md, native
+sign-in). Signing in needs a development build (`pnpm mobile:dev -- --dev-client`; `eas.json` has the `development`
+profile). `expo-dev-client` is not yet a dependency of this app and no development build exists yet: building one is
+EAS in the cloud (no Android SDK), and is an owner step.
+
+**Windows.** The first start prompts Windows Defender Firewall for Node (and Java for the services): allow _private_
+networks, otherwise the phone times out. The pre-flight connects from this machine to its own address, so it shows what is
+bound beyond loopback but cannot see the firewall.
+
+**Not verified without a phone:** that the QR code opens the app, that the firewall and router (no client isolation) let
+the phone through, and the sign-in round trip on a development build. Verified here: the address selection, the
+environment and Expo's manifest advertising the LAN address (node tests in `scripts/mobile-dev.test.mjs`).
 
 ## Phone and web
 
