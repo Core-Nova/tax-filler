@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, screen as dom, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RECORD_STATUSES } from '../../bff/src/models/recordStatuses';
+import { RECORD_STATUSES } from './recordStatusesFixture';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
 import { HowTab } from '../src/features/firm/components/RecordSheetTabs';
 import { WorkflowsScreen } from '../src/features/firm/components/WorkflowsScreen';

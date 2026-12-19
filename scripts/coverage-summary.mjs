@@ -9,14 +9,16 @@ import { pathToFileURL } from 'node:url';
 /** Percent figures from the report-level counters (the last ones in the file) of a Kover/JaCoCo XML text, or null. */
 export function summariseXml(text) {
   const counters = [...text.matchAll(/<counter type="(\w+)" missed="(\d+)" covered="(\d+)"\/>/g)];
-  const total = (type) => {
-    const last = counters.filter((c) => c[1] === type).at(-1);
-    if (!last) return null;
-    const all = Number(last[2]) + Number(last[3]);
-    return all === 0 ? null : (100 * Number(last[3])) / all;
-  };
-  const lines = total('LINE');
-  return lines === null ? null : { lines, branches: total('BRANCH') };
+  const lines = counterPercent(counters, 'LINE');
+  return lines === null ? null : { lines, branches: counterPercent(counters, 'BRANCH') };
+}
+
+/** Covered percent of the last counter of one type, or null when there is none or it counts nothing. */
+function counterPercent(counters, type) {
+  const last = counters.filter((c) => c[1] === type).at(-1);
+  if (!last) return null;
+  const all = Number(last[2]) + Number(last[3]);
+  return all === 0 ? null : (100 * Number(last[3])) / all;
 }
 
 /** Percent figures `{ lines, statements, functions, branches }` from either report shape, or null. */

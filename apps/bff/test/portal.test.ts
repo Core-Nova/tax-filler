@@ -152,8 +152,9 @@ describe('portal home order (AF51)', () => {
   });
 });
 
-describe('portal home document requests', () => {
-  const request = (over: Record<string, unknown> = {}) => ({
+/** A synthetic document request with one missing required line, one received and one optional. */
+function request(over: Record<string, unknown> = {}) {
+  return {
     id: ENTITY,
     clientId: CLIENT,
     status: 'sent',
@@ -164,8 +165,10 @@ describe('portal home document requests', () => {
       { id: KEY, title: 'Sample extra', required: false, received: false },
     ],
     ...over,
-  });
+  };
+}
 
+describe('portal home document requests', () => {
   it('home: a request_item to-do per missing required line, ranked before payments', async () => {
     ctx = await portalApp();
     ctx.upstream.answers['billing GET /v1/portal/invoices'] = {

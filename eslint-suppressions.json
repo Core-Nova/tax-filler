@@ -951,10 +951,13 @@
   },
   "apps/bff/src/services/portal.ts": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 3
+      "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
       "count": 3
@@ -1731,9 +1734,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 8
-    },
-    "sonarjs/no-alphabetical-sort": {
-      "count": 2
     }
   },
   "apps/bff/test/firmReportsCapacity.test.ts": {
@@ -1766,13 +1766,16 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 9
+      "count": 10
     },
     "@typescript-eslint/no-unsafe-call": {
-      "count": 8
+      "count": 11
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 26
+      "count": 30
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
     }
   },
   "apps/bff/test/firmSort.test.ts": {
@@ -1879,7 +1882,7 @@
       "count": 4
     },
     "@typescript-eslint/require-await": {
-      "count": 2
+      "count": 3
     }
   },
   "apps/bff/test/home.test.ts": {
@@ -2022,13 +2025,13 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
+      "count": 6
     },
     "@typescript-eslint/no-unsafe-call": {
-      "count": 3
+      "count": 4
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 19
+      "count": 27
     },
     "sonarjs/no-clear-text-protocols": {
       "count": 4
@@ -2162,6 +2165,9 @@
   "apps/bff/test/workflows.test.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
     }
   },
   "apps/bff/test/workspaces.test.ts": {
@@ -2286,11 +2292,6 @@
     }
   },
   "apps/client/src/app/firm/aml.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "apps/client/src/app/firm/billing.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
@@ -7385,7 +7386,7 @@
   },
   "apps/client/test/help.test.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 12
+      "count": 14
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -8698,10 +8699,10 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 9
+      "count": 7
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 9
+      "count": 7
     },
     "sonarjs/no-nested-template-literals": {
       "count": 2

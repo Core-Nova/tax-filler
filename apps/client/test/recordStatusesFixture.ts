@@ -1,0 +1,63 @@
+import type { RecordType } from '@taxfiller/api-types';
+
+/**
+ * The statuses each owner service serves for its record kinds at `GET /v1/record-kinds` (AF52), as the client's
+ * Workflows guides expect them: the start first, then the usual path, side states last. The services are the source;
+ * this copy lets the guide tests run without them, and a status a service adds must be added here and to the guide.
+ */
+export const RECORD_STATUSES: Record<RecordType, readonly string[]> = {
+  jobs: [
+    'waiting',
+    'in_progress',
+    'review',
+    'client_approval',
+    'ready_to_file',
+    'filed',
+    'invoiced',
+  ],
+  tasks: ['open', 'in_progress', 'done', 'cancelled'],
+  deadlines: ['upcoming', 'met', 'missed'],
+  requests: ['sent', 'viewed', 'partial', 'complete', 'cancelled'],
+  meetings: ['scheduled', 'accepted', 'done', 'cancelled'],
+  'nra-letters': ['received', 'drafting', 'approval', 'filed', 'closed'],
+  approvals: ['sent', 'approved', 'query'],
+  'time-entries': ['open', 'submitted', 'approved'],
+  timesheets: ['open', 'submitted', 'approved'],
+  automations: ['on', 'off'],
+  'job-templates': ['active', 'paused'],
+  clients: ['prospect', 'client', 'leaving', 'former'],
+  entities: ['active', 'dormant', 'closed'],
+  contacts: ['active', 'inactive'],
+  services: ['live', 'retired'],
+  engagements: ['active', 'ended'],
+  proposals: ['draft', 'sent', 'viewed', 'signed', 'declined', 'withdrawn'],
+  poas: ['draft', 'signing', 'signed', 'active', 'renewing', 'revoked'],
+  keps: ['valid', 'ordered'],
+  mailboxes: ['setup', 'testing', 'live', 'paused'],
+  'triage-items': ['new', 'assigned', 'waiting', 'snoozed', 'done'],
+  messages: ['received', 'read', 'sent'],
+  threads: ['open', 'archived'],
+  templates: ['draft', 'live', 'archived'],
+  files: [
+    'uploading',
+    'to_sort',
+    'received',
+    'reviewed',
+    'booked',
+    'unreadable',
+    'not_needed',
+    'rejected',
+  ],
+  invoices: ['draft', 'issued', 'partial', 'paid', 'overdue', 'credited'],
+  'extra-work': ['open', 'billed', 'written_off'],
+  'aml-files': ['draft', 'submitted', 'approved', 'rejected', 'rereview'],
+  members: ['active', 'inactive'],
+  invites: ['open', 'expired', 'accepted', 'cancelled'],
+  absences: ['set'],
+  assignments: ['active'],
+  facts: ['pinned'],
+  'intake-forms': ['draft', 'sent', 'submitted'],
+  'portal-access': ['invited', 'active', 'removed'],
+  leads: ['new', 'contacted', 'proposal_sent', 'won', 'lost'],
+  'related-people': ['active'],
+};

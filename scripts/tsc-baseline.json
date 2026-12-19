@@ -7,8 +7,6 @@
   "apps/client|test/identityPagesTokens.test.ts|TS2345": 1,
   "apps/client|test/portalHomeLayout.test.tsx|TS2488": 1,
   "apps/client|test/support/buttonHierarchy.ts|TS2488": 2,
-  "apps/client|test/workflows.test.tsx|TS2307": 1,
-  "apps/client|test/workflows.test.tsx|TS7006": 1,
   "apps/client|vitest.config.ts|TS2345": 4,
   "apps/client|vitest.config.ts|TS2769": 1,
   "apps/client|vitest.native.config.ts|TS2345": 1
