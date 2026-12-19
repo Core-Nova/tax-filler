@@ -82,5 +82,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     # the jobs are ids and counts only (their policies go with them); an archive still under
     # firm-exports/ in the object store is no longer expired by the worker after this
+    # contract: downgrade only; removes the two tables this migration created
     op.execute("drop table if exists firm_export_client")
+    # contract: downgrade only; removes the two tables this migration created
     op.execute("drop table if exists firm_export")
