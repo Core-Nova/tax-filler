@@ -1,6 +1,6 @@
 import type { StatementMatch } from '@taxfiller/api-types';
 import type { PanelProblem } from '../../records';
-import type { CallNotice } from '../hooks/useRecordCalls';
+import type { CallNotice } from './callNotice';
 
 /** The matches a person still decides: proposed and unclear ones. */
 export const isOpenMatch = (m: Pick<StatementMatch, 'status'>) =>

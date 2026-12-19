@@ -582,14 +582,6 @@
       "count": 2
     }
   },
-  "apps/admin/vite.config.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 1
-    }
-  },
   "apps/bff/src/app.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
@@ -2229,11 +2221,6 @@
       "count": 1
     }
   },
-  "apps/client/src/app/+not-found.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "apps/client/src/app/_layout.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -2618,7 +2605,7 @@
       "count": 11
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/client/src/features/account/components/AccountView.tsx": {
@@ -2775,7 +2762,7 @@
       "count": 6
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/prefer-read-only-props": {
       "count": 2
@@ -4311,9 +4298,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 2
     }
@@ -4442,7 +4426,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "jsx-a11y/no-autofocus": {
       "count": 1
@@ -4453,9 +4437,6 @@
   },
   "apps/client/src/features/firm/components/SettingsTabs.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {
@@ -5308,7 +5289,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 7
+      "count": 6
     },
     "sonarjs/prefer-read-only-props": {
       "count": 1
@@ -5333,9 +5314,6 @@
   "apps/client/src/features/legal/components/LegalFooter.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/legal/components/LegalScreen.tsx": {
@@ -5352,17 +5330,11 @@
   "apps/client/src/features/legal/components/LegalSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/legal/components/MarkdownView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -5389,9 +5361,6 @@
   },
   "apps/client/src/features/links/components/NotificationLinkHandler.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -5427,7 +5396,7 @@
       "count": 3
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
       "count": 2
@@ -5725,7 +5694,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/prefer-read-only-props": {
       "count": 1
@@ -5929,15 +5898,9 @@
   "apps/client/src/features/questionnaire/hooks/useBlockPage.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
     }
   },
   "apps/client/src/features/questionnaire/hooks/useInterviewStep.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     },
@@ -5953,11 +5916,6 @@
   "apps/client/src/features/questionnaire/hooks/useReviewPeek.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    }
-  },
-  "apps/client/src/features/questionnaire/hooks/useStepNavigation.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/model/answerQueue.ts": {
@@ -7293,7 +7251,7 @@
       "count": 5
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -7316,7 +7274,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
@@ -8320,23 +8278,17 @@
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-call": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/require-await": {
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/assertions-in-tests": {
       "count": 1
@@ -8372,14 +8324,6 @@
       "count": 1
     },
     "@typescript-eslint/require-await": {
-      "count": 1
-    }
-  },
-  "apps/client/vitest.mutation.config.ts": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-spread": {
       "count": 1
     }
   },
