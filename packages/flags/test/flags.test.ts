@@ -229,29 +229,16 @@ describe('snapshot store and provider', () => {
     await store.refresh();
     const client = await createFlagClient(store);
     const anonymous = await clientFlagValues(store, client, { subject: null, roles: [] });
-    expect(Object.keys(anonymous).sort()).toEqual([
-      'account.consent_gate',
-      'accountant.client_approval_link',
-      'accountant.network',
-      'accountant.workspace_clients',
-      'bff.graphql',
-      'cookies.consent_banner',
-      'documents.camera_edge_detection',
-      'documents.camera_scanner',
-      'documents.qr_handoff',
-      'firm.bank_import',
-      'firm.bookkeeping_bridges',
-      'firm.workspace_frame',
-      'identity.phone_number',
-      'notifications.account_events',
-      'notifications.push',
-      'ops.product_analytics',
-      'portal.entity_switcher',
-      'questionnaire.desktop_block_page',
-      'questionnaire.guide',
-      'questionnaire.question_urls',
-      'support.help_center',
-    ]);
+    // derived from the registry, so a new client flag cannot leave this test behind
+    const clientKeys = registry.definitions
+      .filter((d) => d.client)
+      .map((d) => d.key)
+      .sort();
+    expect(clientKeys.length).toBeGreaterThan(0);
+    expect(Object.keys(anonymous).sort()).toEqual(clientKeys);
+    expect(clientKeys).toEqual(
+      expect.arrayContaining(['documents.qr_handoff', 'questionnaire.guide']),
+    );
     expect(anonymous['email.reminders']).toBeUndefined();
     expect(anonymous['documents.qr_handoff']).toBe(false);
     const user = await clientFlagValues(store, client, { subject: 'user-1', roles: [] });

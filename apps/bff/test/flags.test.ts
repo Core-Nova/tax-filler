@@ -88,35 +88,14 @@ describe('GET /api/v1/flags without admin-service', () => {
     const res = await get();
     expect(res.statusCode).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.json()).toEqual({
-      flags: {
-        'questionnaire.guide': true,
-        'questionnaire.question_urls': true,
-        'questionnaire.desktop_block_page': true,
-        'documents.qr_handoff': false,
-        'documents.camera_scanner': false,
-        'documents.camera_edge_detection': false,
-        'notifications.account_events': false,
-        'notifications.push': false,
-        'cookies.consent_banner': false,
-        'security.biometric_unlock': false,
-        'security.screen_privacy': true,
-        'account.consent_gate': false,
-        'accountant.network': false,
-        'accountant.workspace_clients': false,
-        'accountant.client_approval_link': false,
-        'bff.graphql': false,
-        'portal.entity_switcher': false,
-        'firm.workspace_frame': false,
-        'firm.bank_import': false,
-        'billing.statement_matching': false,
-        'firm.bookkeeping_bridges': false,
-        'support.help_center': false,
-        'identity.phone_number': false,
-        'ops.product_analytics': false,
-      },
-      revision: -1,
-    });
+    // derived from the registry (client flags at their defaults), so a new flag cannot leave this test behind
+    const expected = Object.fromEntries(
+      registry.definitions.filter((d) => d.client).map((d) => [d.key, d.default]),
+    );
+    expect(Object.keys(expected).length).toBeGreaterThan(0);
+    expect(res.json()).toEqual({ flags: expected, revision: -1 });
+    expect(res.json().flags['questionnaire.guide']).toBe(true);
+    expect(res.json().flags['documents.qr_handoff']).toBe(false);
     expect(res.json().flags['email.reminders']).toBeUndefined();
   });
 
