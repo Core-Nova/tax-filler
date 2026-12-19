@@ -80,6 +80,9 @@ export const queryKeys = {
     /** AF32: the proposals sent to the contact (per client group, '' for all) and one of them. */
     proposals: (client: string) => portal.of('proposals', client),
     proposal: (id: string) => portal.of('proposal', id),
+    /** The sent fee-change letter of a proposal, and the letters of a client group ('' for all). */
+    feeLetter: (proposalId: string) => portal.of('fee-letter', proposalId),
+    feeLetters: (client: string) => portal.of('fee-letters', client),
     /** The payments of one invoice with saved methods (AF40). */
     attempts: (invoiceId: string) => portal.of('attempts', invoiceId),
   },

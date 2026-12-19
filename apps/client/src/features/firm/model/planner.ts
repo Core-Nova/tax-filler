@@ -7,6 +7,9 @@ export interface AgendaItem {
   refId: string;
   state?: string;
   startsAt?: string;
+  /** Meetings: when the event names an end. */
+  endsAt?: string;
+  clientId?: string;
 }
 
 export interface AgendaDay {
@@ -24,8 +27,12 @@ function itemOf(row: Record<string, unknown>): AgendaItem {
   const item: AgendaItem = { kind: str(row, 'kind') ?? '', refId: str(row, 'refId') ?? '' };
   const state = str(row, 'stateLabel') ?? str(row, 'state');
   const startsAt = str(row, 'startsAt');
+  const endsAt = str(row, 'endsAt');
+  const clientId = str(row, 'clientId');
   if (state) item.state = state;
   if (startsAt) item.startsAt = startsAt;
+  if (endsAt) item.endsAt = endsAt;
+  if (clientId) item.clientId = clientId;
   return item;
 }
 

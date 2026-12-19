@@ -8,7 +8,14 @@ import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../../i18n/useCopy';
 import { usePortal } from '../hooks/PortalProvider';
-import { useProposal, useProposalList } from '../hooks/useProposals';
+import {
+  useFeeLetterList,
+  useProposal,
+  useProposalFeeLetter,
+  useProposalList,
+} from '../hooks/useProposals';
+import { FeeLetterView } from '../../feeLetter';
+import { formatDate } from '../../../i18n/dates';
 import { canAccept, proposalRow, type ProposalRow } from '../model/proposals';
 import type { PortalProposal } from '../api/proposalsApi';
 
@@ -40,6 +47,56 @@ function Lines({ row }: { row: ProposalRow }) {
   );
 }
 
+/** The fee-change letters sent to the client group: a tap opens the proposal they belong to, which shows the letter. */
+function FeeLetterLinks({ client }: Readonly<{ client: string | undefined }>) {
+  const router = useRouter();
+  const { lang } = useI18n();
+  const copyOf = useCopy();
+  const letters = useFeeLetterList(client).data?.items ?? [];
+  if (letters.length === 0) return null;
+  return (
+    <View style={{ gap: space.sm }} testID="fee-letter-links">
+      <Text variant="title" accessibilityRole="header" aria-level={2}>
+        {copyOf('feeLetter.portalTitle')}
+      </Text>
+      {letters.map((letter) => {
+        const label = copyOf('feeLetter.portalOpen', {
+          date: formatDate(letter.sentAt ?? letter.createdAt, lang),
+        });
+        return (
+          <Card key={letter.id}>
+            <Tap
+              testID={`fee-letter-link-${letter.proposalId}`}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              onPress={() => {
+                router.push(`/portal/proposals/${letter.proposalId}` as Href);
+              }}
+            >
+              <Text variant="answer">{label}</Text>
+            </Tap>
+          </Card>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The letter of a proposal, read-only; nothing when the proposal has none. */
+function ProposalFeeLetter({ id }: Readonly<{ id: string }>) {
+  const copyOf = useCopy();
+  const letter = useProposalFeeLetter(id).data;
+  if (!letter) return null;
+  return (
+    <View style={{ gap: space.sm }} testID="proposal-fee-letter">
+      <Text variant="answer" accessibilityRole="header" aria-level={3}>
+        {copyOf('feeLetter.title')}
+      </Text>
+      <FeeLetterView letter={letter} />
+    </View>
+  );
+}
+
 /** The proposals sent to the contact, newest first; a tap opens one. */
 export function ProposalsScreen() {
   const router = useRouter();
@@ -64,6 +121,7 @@ export function ProposalsScreen() {
           ListEmptyComponent={
             <Text testID="proposals-empty">{copyOf('portal.proposals.empty')}</Text>
           }
+          ListFooterComponent={<FeeLetterLinks client={client} />}
           renderItem={({ item }) => {
             const row = proposalRow(item, lang);
             return (
@@ -199,6 +257,7 @@ export function ProposalScreen({ id }: { id: string }) {
           </Text>
           {proposal.letter ? <Text testID="proposal-letter">{proposal.letter}</Text> : null}
           <Lines row={row} />
+          <ProposalFeeLetter id={id} />
           {row.total ? <Text variant="amountLarge">{row.total}</Text> : null}
           {row.validUntil ? (
             <Text variant="caption" color={colors.textSecondary}>

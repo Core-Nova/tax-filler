@@ -48,6 +48,8 @@ const fakeApi = (over: Partial<ProposalsApi> = {}): ProposalsApi => ({
   get: never(),
   accept: never(),
   decline: never(),
+  feeLetter: never(),
+  feeLetters: never(),
   ...over,
 });
 

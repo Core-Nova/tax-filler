@@ -54,8 +54,21 @@ const isObject = (value: unknown): value is Row => typeof value === 'object' && 
 
 const counted = (key: string, count: number) => ({ key, count });
 
+/**
+ * Today's meetings of the member as the `meetings` section: ids, times and the status key with its label (insights
+ * sends no title, place or client name; the app names the client the way it does for every other entry). An older
+ * insights-service sends none, read as empty.
+ */
+function meetingsSection(today: Today, language: Language): Section {
+  const items = (today.meetings ?? []).map((meeting) => {
+    const label = statusLabel('meetings', meeting.status, language);
+    return label ? { ...meeting, statusLabel: label } : { ...meeting };
+  });
+  return { key: 'meetings', count: items.length, items };
+}
+
 /** The Today counts of insights-service as sections; nothing when the body is not a Today. */
-export function todaySections(body: unknown): Section[] {
+export function todaySections(body: unknown, language: Language = 'bg'): Section[] {
   if (!isObject(body) || !isObject(body.myWork)) return [];
   const today = body as unknown as Today;
   const { myWork, waitingForMyReview: review, risk } = today;
@@ -97,6 +110,7 @@ export function todaySections(body: unknown): Section[] {
       items: [counted('unpaid', today.invoices.unpaid), counted('overdue', today.invoices.overdue)],
     });
   }
+  sections.push(meetingsSection(today, language));
   return sections;
 }
 
@@ -261,14 +275,14 @@ export class FirmScreenService {
   async today(caller: FirmCaller): Promise<ScreenOutcome<Screen>> {
     const { memberId, roles } = caller.claims;
     const counts = rolesHold(roles, 'invoice.read')
-      ? [...TODAY_SECTIONS, 'invoices']
-      : TODAY_SECTIONS;
+      ? [...TODAY_SECTIONS, 'invoices', 'meetings']
+      : [...TODAY_SECTIONS, 'meetings'];
     return this.screen(caller.token, [
       {
         sections: counts,
         service: 'insights',
         call: { path: `/v1/today/${encodeURIComponent(memberId)}` },
-        build: todaySections,
+        build: (body) => todaySections(body, caller.language),
       },
       listPart(
         'my-jobs',

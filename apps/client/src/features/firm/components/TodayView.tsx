@@ -8,6 +8,7 @@ import { rowOf } from '../model/rows';
 import { type TodayBlock, todayBlocks } from '../model/today';
 import { PartialNote, RowCard } from './FirmParts';
 import { HandBackCard } from './HandBackCard';
+import { MeetingsToday } from './MeetingsToday';
 
 interface BlockProps {
   block: TodayBlock;
@@ -64,6 +65,14 @@ function BlockCard({ block, onRetry, onOpen }: BlockProps) {
         ) : (
           <>
             <CountList block={block} />
+            {block.key === 'meetings' ? (
+              <MeetingsToday
+                meetings={block.meetings}
+                onOpen={(id) => {
+                  onOpen('meetings', id);
+                }}
+              />
+            ) : null}
             <TimeLine block={block} />
             {block.jobs.length > 0 ? (
               <Text variant="label">{copyOf('firm.today.myJobs')}</Text>
@@ -79,7 +88,7 @@ function BlockCard({ block, onRetry, onOpen }: BlockProps) {
 }
 
 /**
- * Today as stacked blocks: my work, waiting for my review, risk, my time this week (and unpaid invoices), under the
+ * Today as stacked blocks: my work, today's meetings, waiting for my review, risk, my time this week (and unpaid invoices), under the
  * hand-back card when the member is back from an absence (AF05).
  */
 export function TodayView({

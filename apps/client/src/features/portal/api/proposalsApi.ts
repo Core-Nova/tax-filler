@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from 'react';
 import type { Api } from '../../../api/client';
 import { useAuth } from '../../../providers';
+import type { FeeLetter, FeeLetterPage } from '../../feeLetter';
 
 import type { PortalProposal, PortalProposalPage } from '../model/proposalTypes';
 
@@ -22,6 +23,10 @@ export interface ProposalsApi {
   get(id: string): Promise<PortalProposal>;
   accept(id: string, body: AcceptBody): Promise<PortalProposal>;
   decline(id: string, reason: string): Promise<PortalProposal>;
+  /** The sent fee-change letter of a proposal (`GET /proposals/{id}/fee-letter`); 404 when it has none. */
+  feeLetter(id: string): Promise<FeeLetter>;
+  /** The sent fee-change letters of a client group, newest first (`GET /fee-letters`). */
+  feeLetters(client?: string): Promise<FeeLetterPage>;
 }
 
 const BASE = '/api/portal/v1/proposals';
@@ -47,6 +52,19 @@ export class HttpProposalsApi implements ProposalsApi {
 
   decline(id: string, reason: string) {
     return this.api.request<PortalProposal>('POST', `${BASE}/${seg(id)}/decline`, { reason });
+  }
+
+  feeLetter(id: string) {
+    return this.api.request<FeeLetter>('GET', `${BASE}/${seg(id)}/fee-letter`, undefined, {
+      retries: 0,
+    });
+  }
+
+  feeLetters(client?: string) {
+    const query = client ? `?client=${seg(client)}` : '';
+    return this.api.request<FeeLetterPage>('GET', `/api/portal/v1/fee-letters${query}`, undefined, {
+      retries: 0,
+    });
   }
 }
 

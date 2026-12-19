@@ -188,6 +188,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{country}/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
 | GET | `/api/firm/v1/workflows` | `firm.read`; Every member of the firm (owner decision 2026-12-18). The kinds are the BFF's record catalogue (the owning service and the statuses of its state machine, labelled in the caller's language); the rules are work-service's `GET /v1/automations` with the member's token. A member without `automation.manage` gets `automations.access: forbidden` and no rules; work-service out of reach is `unavailable`. Ids and codes only. | not compared |
 | POST | `/api/firm/v1/proposals/{id}/send` | `firm.read`; practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`). | not compared |
+| GET | `/api/firm/v1/proposals/{id}/fee-letter` | `firm.read`; practice-service decides (`client.read` and client access); the BFF forwards the token and relays a 403 or 404 unchanged. | not compared |
+| POST | `/api/firm/v1/proposals/{id}/fee-change` | `firm.read`; practice-service decides (`proposal.write`); firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/portal-access/{id}/invite` | `firm.read`; practice-service decides (`client.write`); the BFF forwards the token and relays a 400, 403, 404, 409 or 503 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/firm/v1/{records}/{id}/history` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}/bulk` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
@@ -200,6 +202,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/portal/v1/approvals/{id}` | `portal.approve` | not compared |
 | GET | `/api/portal/v1/proposals` | `portal.read` | not compared |
 | GET | `/api/portal/v1/proposals/{id}` | `portal.read` | not compared |
+| GET | `/api/portal/v1/proposals/{id}/fee-letter` | `portal.read` | not compared |
+| GET | `/api/portal/v1/fee-letters` | `portal.read` | not compared |
 | POST | `/api/portal/v1/proposals/{id}/accept` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/proposals/{id}/decline` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/poas/{id}/sign` | `portal.sign` | not compared |

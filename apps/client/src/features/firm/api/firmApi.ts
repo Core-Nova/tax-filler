@@ -39,6 +39,7 @@ import type {
   StatementMatchingSettings,
   TransitionRequest,
 } from '@taxfiller/api-types';
+import type { FeeLetter } from '../../feeLetter';
 import type { FilingAuthority } from '../model/authorities';
 import type {
   CalendarMeeting,
@@ -152,6 +153,13 @@ export interface FirmApi {
   create(type: RecordType, body: Patch): Promise<RecordEnvelope>;
   /** Sends a draft proposal for e-signature (`POST /proposals/{id}/send`); it is locked afterwards. */
   sendProposal(id: string, version: number, body: SendProposalBody): Promise<RecordEnvelope>;
+  /** The newest fee-change letter of a proposal, draft or sent (`GET /proposals/{id}/fee-letter`); 404 when it has none. */
+  feeLetter(proposalId: string): Promise<FeeLetter>;
+  /**
+   * Applies a percent (decimal text) to the fees of a draft proposal and drafts the client's letter
+   * (`POST /proposals/{id}/fee-change`, `If-Match`). 400 `notice_period` names the line whose start date is too soon.
+   */
+  changeProposalFees(id: string, version: number, percent: string): Promise<RecordEnvelope>;
   /**
    * Mails the contact of a portal access the invitation, or again (`POST /portal-access/{id}/invite`, `If-Match`).
    * 400 the contact has no address, 503 `identity_unavailable` nothing was sent, 409 the record changed.
@@ -460,6 +468,27 @@ export class HttpFirmApi implements FirmApi {
       ifMatch: `"${version}"`,
       language: this.language(),
     });
+  }
+
+  feeLetter(proposalId: string) {
+    return this.api.request<FeeLetter>(
+      'GET',
+      `${BASE}/proposals/${seg(proposalId)}/fee-letter`,
+      undefined,
+      {
+        language: this.language(),
+        retries: 0,
+      },
+    );
+  }
+
+  changeProposalFees(id: string, version: number, percent: string) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/proposals/${seg(id)}/fee-change`,
+      { percent },
+      { ifMatch: `"${String(version)}"`, language: this.language() },
+    );
   }
 
   invitePortalAccess(id: string, version: number) {

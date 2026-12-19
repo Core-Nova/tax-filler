@@ -125,6 +125,7 @@ describe('composed screens', () => {
       'waiting-for-review',
       'risk',
       'my-time',
+      'meetings',
       'my-jobs',
     ]);
     expect(screen.sections[0]).toEqual({
@@ -136,7 +137,7 @@ describe('composed screens', () => {
         { key: 'triage', count: 3 },
       ],
     });
-    const jobs = screen.sections[4];
+    const jobs = screen.sections[5];
     expect(jobs.count).toBe(3);
     expect(jobs.items[0].status.label).toBe('In review');
     expect(jobs.items[0].actions[0].label).toBe('Approve');
@@ -159,6 +160,7 @@ describe('composed screens', () => {
       'risk',
       'my-time',
       'invoices',
+      'meetings',
       'my-jobs',
     ]);
     expect(res.json().sections.map((s: { key: string }) => s.key)).toEqual(['my-triage']);
@@ -196,6 +198,80 @@ describe('triage inbox lists (AF37)', () => {
     const paths = ctx.upstream.seen.map((s) => s.call.path);
     expect(paths).toContain('/v1/triage-items?status=waiting&limit=10');
     expect(paths).toContain('/v1/triage-items?overdue=true&limit=10');
+  });
+});
+
+interface Body {
+  sections: { key: string; items: unknown[] }[];
+}
+
+describe('meetings of the day (AX12)', () => {
+  it('today lists the meetings of the day with their status label in the caller language', async () => {
+    ctx = await firmApp();
+    const meeting = {
+      meetingId: '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b91',
+      clientId: CLIENT,
+      start: '2026-12-09T09:00:00Z',
+      end: '2026-12-09T09:30:00Z',
+      status: 'accepted',
+    };
+    const bare = {
+      meetingId: '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b92',
+      start: '2026-12-09T11:00:00Z',
+      status: 'x',
+    };
+    ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = {
+      status: 200,
+      body: { ...today, meetings: [meeting, bare] },
+    };
+    ctx.upstream.answers['work GET /v1/jobs'] = { status: 200, body: page([]) };
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = { status: 200, body: page([]) };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/today',
+      headers: { cookie, 'accept-language': 'bg' },
+    });
+    const section = res.json<Body>().sections.find((s) => s.key === 'meetings');
+    expect(section).toEqual({
+      key: 'meetings',
+      count: 2,
+      items: [{ ...meeting, statusLabel: 'Потвърдена' }, bare],
+    });
+  });
+
+  it('today has an empty meetings section when insights sends none (older release)', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = { status: 200, body: today };
+    ctx.upstream.answers['work GET /v1/jobs'] = { status: 200, body: page([]) };
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = { status: 200, body: page([]) };
+    const res = await get('/api/firm/v1/today');
+    const section = res.json<Body>().sections.find((s) => s.key === 'meetings');
+    expect(section).toEqual({ key: 'meetings', count: 0, items: [] });
+  });
+
+  it('planner items of kind meeting keep their times and get a state label', async () => {
+    ctx = await firmApp();
+    const item = {
+      date: '2026-12-09',
+      kind: 'meeting',
+      refId: '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b91',
+      memberId: MEMBER,
+      clientId: CLIENT,
+      state: 'scheduled',
+      startsAt: '2026-12-09T09:00:00Z',
+      endsAt: '2026-12-09T09:30:00Z',
+    };
+    ctx.upstream.answers['insights GET /v1/planner'] = {
+      status: 200,
+      body: { weekStart: '2026-12-07', weekEnd: '2026-12-13', items: [item], capacity: [] },
+    };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/planner?week=2026-W50',
+      headers: { cookie, 'accept-language': 'en' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Body>().sections[0]?.items).toEqual([{ ...item, stateLabel: 'Scheduled' }]);
   });
 });
 

@@ -70,7 +70,14 @@ paths:
     get:
       tags: [firm-screens]
       operationId: firmToday
-      summary: 'My work today: waiting for my review, risk, my time this week'
+      summary: 'My work today: waiting for my review, risk, my time this week, my meetings'
+      description: |
+        Sections: `my-work`, `waiting-for-review`, `risk`, `my-time`, `invoices` (only for `invoice.read` holders),
+        `meetings`, `my-jobs`, `my-triage`. `meetings` (AX12) lists the member's meetings that start today, in time
+        order: items `{meetingId, clientId?, start, end?, status, statusLabel?}` (`statusLabel` in the language of
+        `Accept-Language`). No title, place or client name: the app names the client from its own directory. It comes
+        from insights-service with the counts, so it is named in `partial` when that service does not answer; an
+        older insights-service sends none and the section is empty.
       x-permission: firm.read
       x-permission-note: 'Each section is filtered by the services with the caller''s own permissions and client access.'
       parameters:
@@ -108,6 +115,9 @@ paths:
       tags: [firm-screens]
       operationId: firmPlanner
       summary: 'The planner for one week'
+      description: |
+        Section `items`: one row per job due date, deadline, meeting and absence. A `meeting` row carries `startsAt`
+        and `endsAt` (when the event names one) next to `date`, and `stateLabel` (the label of `state`).
       x-permission: job.read
       parameters:
         - name: week
@@ -3193,6 +3203,68 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/proposals/{id}/fee-letter:
+    get:
+      tags: [firm-records]
+      operationId: firmGetProposalFeeLetter
+      summary: 'The newest fee-change letter of a proposal, draft or sent (flag firm.proposals)'
+      description: |
+        practice-service `GET /v1/proposals/{id}/fee-letter` with the caller's token: per changed line the service,
+        entity, period, old fee, new fee and the day the new fee applies from, each in the currency of the line's year.
+        A draft until the proposal is sent, read-only after. No letter (no line changed), the flag off or a client the
+        caller may not see: 404.
+      x-permission: firm.read
+      x-permission-note: 'practice-service decides (`client.read` and client access); the BFF forwards the token and relays a 403 or 404 unchanged.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The letter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmFeeLetter' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/proposals/{id}/fee-change:
+    post:
+      tags: [firm-records]
+      operationId: firmChangeProposalFees
+      summary: 'Apply a percent fee change to a draft proposal and draft the client''s letter (flag firm.proposals)'
+      description: |
+        practice-service `POST /v1/proposals/{id}/fee-change` with the caller's token and `If-Match`. Every line with a
+        previous fee gets it plus the percent (decimal, two places, half up). Refusals come back unchanged: 400
+        `out_of_range` (percent outside -50 to 100), 400 `notice_period` with `errors[].field` `lines[i].from` (the
+        line starts before today plus the notice days; nothing changed), 409 `transition_not_allowed` (not a draft) or
+        `version_conflict`, 428 without `If-Match`. The answer is the proposal with its new fees; read the letter with
+        `GET .../fee-letter`.
+      x-permission: firm.read
+      x-permission-note: 'practice-service decides (`proposal.write`); firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmFeeChangeRequest' }
+      responses:
+        '200':
+          description: The draft with the new fees
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/portal-access/{id}/invite:
     post:
       tags: [firm-records]
@@ -3488,6 +3560,45 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PortalProposal' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/proposals/{id}/fee-letter:
+    get:
+      tags: [portal]
+      operationId: portalGetProposalFeeLetter
+      summary: 'The sent fee-change letter of a proposal (flag firm.proposals)'
+      description: 'Only a sent letter of a proposal the contact may see; reading it marks nothing viewed. No letter or the flag off: 404.'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The letter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmFeeLetter' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/fee-letters:
+    get:
+      tags: [portal]
+      operationId: portalListFeeLetters
+      summary: 'The sent fee-change letters of a client group (flag firm.proposals)'
+      description: 'Newest first. `client` is needed when the contact has more than one client group (400 `client_required`); a group the contact has no access to is 404.'
+      x-permission: portal.read
+      parameters:
+        - { name: client, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The letters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmFeeLetterPage' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5577,6 +5688,45 @@ components:
         open: { type: boolean, description: The client may still accept or decline (out for signature and valid today) }
         signerName: { type: string, description: The name typed when accepted online }
         acceptedAt: { type: string, format: date-time }
+    FirmFeeChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [percent]
+      properties:
+        percent: { type: string, pattern: '^-?[0-9]{1,3}(\.[0-9]{1,2})?$', example: '3.5', description: 'Decimal percent, -50 to 100' }
+    FirmFeeLetterLine:
+      type: object
+      description: What a fee change did to one proposal line; the amounts are decimal strings with their currency
+      required: [serviceKey, periodFrom, previousFee, newFee, effectiveFrom]
+      properties:
+        serviceKey: { type: string }
+        entityId: { type: [string, 'null'], format: uuid }
+        periodFrom: { type: string, format: date }
+        periodTo: { type: [string, 'null'], format: date }
+        previousFee: { $ref: '#/components/schemas/Money' }
+        newFee: { $ref: '#/components/schemas/Money' }
+        effectiveFrom: { type: string, format: date, description: The day the new fee applies from }
+    FirmFeeLetter:
+      type: object
+      description: The notice that goes with a fee-changed proposal; `sent` is read-only
+      required: [id, clientId, proposalId, status, lines, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        status: { type: string, enum: [draft, sent] }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/FirmFeeLetterLine' }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: [string, 'null'], format: date-time }
+    FirmFeeLetterPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FirmFeeLetter' }
     PortalProposalPage:
       type: object
       required: [items]

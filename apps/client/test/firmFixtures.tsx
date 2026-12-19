@@ -67,6 +67,8 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     remove: never(),
     create: never(),
     sendProposal: never(),
+    feeLetter: never(),
+    changeProposalFees: never(),
     invitePortalAccess: never(),
     report: never(),
     exportReport: never(),

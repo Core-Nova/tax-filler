@@ -22,6 +22,7 @@ import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
 import { bookingMessages } from './bookingMessages';
+import { feeLetterMessages } from './feeLetterMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
 import { buttonMessages } from './buttonMessages';
 import { jobRequestMessages } from './jobRequestMessages';
@@ -297,6 +298,7 @@ const core = {
     ...firmMessages.bg,
     ...firmCalendarMessages.bg,
     ...bookingMessages.bg,
+    ...feeLetterMessages.bg,
     ...buttonMessages.bg,
     ...jobRequestMessages.bg,
     ...portalMessages.bg,
@@ -564,6 +566,7 @@ const core = {
     ...firmMessages.en,
     ...firmCalendarMessages.en,
     ...bookingMessages.en,
+    ...feeLetterMessages.en,
     ...buttonMessages.en,
     ...jobRequestMessages.en,
     ...portalMessages.en,

@@ -60,3 +60,25 @@ export function useProposal(id: string) {
     decline: declining,
   };
 }
+
+/** The sent fee-change letter of a proposal; a 404 (no letter, or the firm has the flow off) just shows nothing. */
+export function useProposalFeeLetter(id: string) {
+  const api = useProposalsApi();
+  return useQuery({
+    queryKey: queryKeys.portal.feeLetter(id),
+    queryFn: () => api.feeLetter(id),
+    staleTime: STALE_MS.live,
+    retry: false,
+  });
+}
+
+/** The sent fee-change letters of a client group, for the link in the proposals list. */
+export function useFeeLetterList(client?: string) {
+  const api = useProposalsApi();
+  return useQuery({
+    queryKey: queryKeys.portal.feeLetters(client ?? ''),
+    queryFn: () => api.feeLetters(client),
+    staleTime: STALE_MS.live,
+    retry: false,
+  });
+}

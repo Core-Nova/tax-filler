@@ -305,6 +305,19 @@ variant flags `client.min_version_<platform>` (server-side only, `client: false`
 minimum, override the flag in admin-service with one of the registry's `variants` (add the next version to
 `flags/registry.yaml` first).
 
+## Meetings on Today and the fee-change letter (AX12, AF36)
+
+- **Today** (`FirmScreenService.today`): insights-service's `meetings` (today's meetings of the member: `meetingId`,
+  `clientId?`, `start`, `end?`, `status`) become a `meetings` section next to the counts, each with `statusLabel` from the
+  copy catalogue in the caller's language. No client name is added (the app names the client from its directory). The
+  section is part of the insights call, so a slow insights-service names `meetings` in `partial`; an older one sends none
+  and the section is empty. Planner items of kind `meeting` keep `startsAt`/`endsAt` and get `stateLabel` as before.
+- **Fee-change letter** (practice-service, flag `firm.proposals`, `routes/firmFeeLetter.ts`): `GET /api/firm/v1/proposals/{id}/fee-letter`,
+  `POST /api/firm/v1/proposals/{id}/fee-change` (`If-Match`, `{percent}` decimal text); portal (`routes/portalProposals.ts`):
+  `GET /api/portal/v1/proposals/{id}/fee-letter` and `GET /api/portal/v1/fee-letters?client=` (the contact's own client
+  groups only). The service decides permission, flag and the notice period (400 `notice_period` on `lines[i].from`);
+  its answers come back unchanged. Money stays decimal text with its currency. Tests: `test/feeLetter.test.ts`.
+
 ## Tests
 
 - Consumer contract tests (Q02, no Pact library and no broker: the contracts are the OpenAPI files in

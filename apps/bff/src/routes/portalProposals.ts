@@ -20,7 +20,8 @@ export function addressHash(proposalId: string, ip: string): string {
 
 /**
  * AF32 (flag `firm.proposals`, practice-service answers 404 when off): the proposals sent to the contact's client
- * groups, reading one (the first read marks it viewed), accepting online and declining with a reason. practice-service
+ * groups, reading one (the first read marks it viewed), its fee-change letter and the letters of a client group,
+ * accepting online and declining with a reason. practice-service
  * decides (`portal.read`, `portal.sign`) with the contact's own token; the BFF keeps the client group to the contact's
  * own, bounds the bodies and adds the hash of the caller's address. Registered inside the portal routes.
  */
@@ -33,6 +34,24 @@ export function registerProposalRoutes(app: FastifyInstance, portal: PortalServi
     if (!clientId) return problem(req, reply, 400, 'client_required', 'Choose a client');
     if (!caller.accesses.some((a) => a.clientId === clientId)) return notFound(req, reply);
     return upstreamOr502(req, reply, () => portal.proposals(caller, clientId));
+  });
+
+  app.get('/api/portal/v1/fee-letters', async (req, reply) => {
+    const caller = portalCallerOf(req);
+    const wanted = (req.query as { client?: string } | undefined)?.client;
+    const clientId =
+      wanted ?? (caller.accesses.length === 1 ? caller.accesses[0]?.clientId : undefined);
+    if (!clientId) return problem(req, reply, 400, 'client_required', 'Choose a client');
+    if (!caller.accesses.some((a) => a.clientId === clientId)) return notFound(req, reply);
+    return upstreamOr502(req, reply, () => portal.feeLetters(caller, clientId));
+  });
+
+  app.get('/api/portal/v1/proposals/:id/fee-letter', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return upstreamOr502(req, reply, () =>
+      portal.proposalFeeLetter(portalCallerOf(req), params.data.id),
+    );
   });
 
   app.get('/api/portal/v1/proposals/:id', async (req, reply) => {

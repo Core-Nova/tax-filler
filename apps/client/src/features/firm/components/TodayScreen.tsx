@@ -17,7 +17,15 @@ export function TodayScreen() {
   const copyOf = useCopy();
   const { lang } = useI18n();
   const { state, reload } = useLoad(() => api.today(), lang);
-  useLiveRefresh(reload, ['job', 'triage-item', 'approval', 'deadline', 'timesheet', 'invoice']);
+  useLiveRefresh(reload, [
+    'job',
+    'triage-item',
+    'approval',
+    'deadline',
+    'timesheet',
+    'invoice',
+    'meeting',
+  ]);
   const open = useCallback((type: string, id: string) => openRecord(type, id), [openRecord]);
   const seeAll = useCallback(() => router.push('/firm/hand-back' as Href), [router]);
   return (

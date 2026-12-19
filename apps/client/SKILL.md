@@ -96,6 +96,19 @@ in `JobReviewSection`: preview, make tasks / steps / request, or a draft e-mail)
 (`firm.tplib.*`). The older conversation `TemplatesScreen` (`/firm/templates`) stays. Sending a draft e-mail is not
 reachable from the client yet. Tests: `templateLibraryModels.test.ts`, `templateLibraryScreens.test.tsx`.
 
+## Meetings today and the fee-change letter (AX12, AF36)
+
+- **Today** shows a "Meetings today" block (`MeetingsToday`, after "my work") when the BFF sends the `meetings` section:
+  the time range in Europe/Sofia like every other time, the client's name from `useDirectory().clientName`, the status
+  label; a row opens the meeting record; an empty block says so; a failed one offers "try again" (`partial`). The planner
+  agenda (`CalendarView`) shows a meeting's range and client the same way. Tests: `todayMeetings*.test.ts(x)`.
+- **Fee-change letter**: `features/feeLetter` (public index: `FeeLetterView`, model helpers) is read-only and shared. The
+  firm's proposals tab has a "Fee-change letter" section per proposal (`FeeLetterSection`, read when opened) with, for a
+  draft, the percent form (`api.changeProposalFees`); a 400 `notice_period` on `lines[i].from` shows its message under
+  that line's date. The portal proposal page shows the sent letter and the proposals list links to the letters
+  (`useProposalFeeLetter`, `useFeeLetterList`); a 404 (no letter, flag off) shows nothing. Amounts go through
+  `formatMoney` (decimal text, the line's own currency). Tests: `feeLetter*.test.ts(x)`.
+
 ## Absence cover (AF05)
 
 Both parts show only what the BFF answers (flag `firm.absence_cover` is read by the services). **Today**: `HandBackCard`

@@ -11,7 +11,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My work today: waiting for my review, risk, my time this week */
+        /**
+         * My work today: waiting for my review, risk, my time this week, my meetings
+         * @description Sections: `my-work`, `waiting-for-review`, `risk`, `my-time`, `invoices` (only for `invoice.read` holders),
+         *     `meetings`, `my-jobs`, `my-triage`. `meetings` (AX12) lists the member's meetings that start today, in time
+         *     order: items `{meetingId, clientId?, start, end?, status, statusLabel?}` (`statusLabel` in the language of
+         *     `Accept-Language`). No title, place or client name: the app names the client from its own directory. It comes
+         *     from insights-service with the counts, so it is named in `partial` when that service does not answer; an
+         *     older insights-service sends none and the section is empty.
+         */
         get: operations["firmToday"];
         put?: never;
         post?: never;
@@ -45,7 +53,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The planner for one week */
+        /**
+         * The planner for one week
+         * @description Section `items`: one row per job due date, deadline, meeting and absence. A `meeting` row carries `startsAt`
+         *     and `endsAt` (when the event names one) next to `date`, and `stateLabel` (the label of `state`).
+         */
         get: operations["firmPlanner"];
         put?: never;
         post?: never;
@@ -2021,6 +2033,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/proposals/{id}/fee-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest fee-change letter of a proposal, draft or sent (flag firm.proposals)
+         * @description practice-service `GET /v1/proposals/{id}/fee-letter` with the caller's token: per changed line the service,
+         *     entity, period, old fee, new fee and the day the new fee applies from, each in the currency of the line's year.
+         *     A draft until the proposal is sent, read-only after. No letter (no line changed), the flag off or a client the
+         *     caller may not see: 404.
+         */
+        get: operations["firmGetProposalFeeLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/proposals/{id}/fee-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a percent fee change to a draft proposal and draft the client's letter (flag firm.proposals)
+         * @description practice-service `POST /v1/proposals/{id}/fee-change` with the caller's token and `If-Match`. Every line with a
+         *     previous fee gets it plus the percent (decimal, two places, half up). Refusals come back unchanged: 400
+         *     `out_of_range` (percent outside -50 to 100), 400 `notice_period` with `errors[].field` `lines[i].from` (the
+         *     line starts before today plus the notice days; nothing changed), 409 `transition_not_allowed` (not a draft) or
+         *     `version_conflict`, 428 without `If-Match`. The answer is the proposal with its new fees; read the letter with
+         *     `GET .../fee-letter`.
+         */
+        post: operations["firmChangeProposalFees"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/portal-access/{id}/invite": {
         parameters: {
             query?: never;
@@ -2255,6 +2315,46 @@ export interface paths {
         };
         /** Read a proposal; the first read marks it viewed */
         get: operations["portalGetProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/proposals/{id}/fee-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sent fee-change letter of a proposal (flag firm.proposals)
+         * @description Only a sent letter of a proposal the contact may see; reading it marks nothing viewed. No letter or the flag off: 404.
+         */
+        get: operations["portalGetProposalFeeLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/fee-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sent fee-change letters of a client group (flag firm.proposals)
+         * @description Newest first. `client` is needed when the contact has more than one client group (400 `client_required`); a group the contact has no access to is 404.
+         */
+        get: operations["portalListFeeLetters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3960,6 +4060,49 @@ export interface components {
             /** Format: date-time */
             acceptedAt?: string;
         };
+        FirmFeeChangeRequest: {
+            /**
+             * @description Decimal percent, -50 to 100
+             * @example 3.5
+             */
+            percent: string;
+        };
+        /** @description What a fee change did to one proposal line; the amounts are decimal strings with their currency */
+        FirmFeeLetterLine: {
+            serviceKey: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo?: string | null;
+            previousFee: components["schemas"]["Money"];
+            newFee: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The day the new fee applies from
+             */
+            effectiveFrom: string;
+        };
+        /** @description The notice that goes with a fee-changed proposal; `sent` is read-only */
+        FirmFeeLetter: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            proposalId: string;
+            /** @enum {string} */
+            status: "draft" | "sent";
+            lines: components["schemas"]["FirmFeeLetterLine"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt?: string | null;
+        };
+        FirmFeeLetterPage: {
+            items: components["schemas"]["FirmFeeLetter"][];
+        };
         PortalProposalPage: {
             items: components["schemas"]["PortalProposal"][];
         };
@@ -4234,7 +4377,7 @@ export interface components {
             basis?: "number" | "client_name" | null;
             /**
              * Format: uuid
-             * @description The proposed invoice
+             * @description The proposed invoice, or the one confirmed; null while ambiguous
              */
             invoiceId?: string | null;
             /** @description The invoices with the same evidence (one for `proposed`) */
@@ -8861,6 +9004,74 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    firmGetProposalFeeLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The letter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmFeeLetter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmChangeProposalFees: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmFeeChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft with the new fees */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     invitePortalAccess: {
         parameters: {
             query?: never;
@@ -9259,6 +9470,59 @@ export interface operations {
                     "application/json": components["schemas"]["PortalProposal"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalGetProposalFeeLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The letter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmFeeLetter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListFeeLetters: {
+        parameters: {
+            query?: {
+                client?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The letters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmFeeLetterPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

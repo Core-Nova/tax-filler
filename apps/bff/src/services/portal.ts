@@ -503,6 +503,18 @@ export class PortalService {
     return this.call('practice', caller, { method: 'GET', path, headers: {} });
   }
 
+  /** The sent fee-change letter of a proposal (practice-service, flag `firm.proposals`); marks nothing viewed. */
+  proposalFeeLetter(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/proposals/${encodeURIComponent(id)}/fee-letter`;
+    return this.call('practice', caller, { method: 'GET', path, headers: {} });
+  }
+
+  /** The sent fee-change letters of one client group of the contact, newest first. */
+  feeLetters(caller: PortalCaller, clientId: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/clients/${encodeURIComponent(clientId)}/fee-letters`;
+    return this.call('practice', caller, { method: 'GET', path, headers: {} });
+  }
+
   acceptProposal(
     caller: PortalCaller,
     id: string,

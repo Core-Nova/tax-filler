@@ -20,6 +20,7 @@ import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
 import { registerFirmChatRoutes } from './firmChat.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
 import { registerFirmPartRoutes } from './firmParts.js';
+import { registerFirmFeeLetterRoutes } from './firmFeeLetter.js';
 import { registerFirmRecordRoutes } from './firmRecords.js';
 import { registerFirmServiceRoutes } from './firmServices.js';
 import { registerFirmTemplateRoutes } from './firmTemplates.js';
@@ -164,5 +165,6 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmTemplateRoutes(app, deps.records);
   registerFirmPartRoutes(app, deps.records);
   registerFirmServiceRoutes(app, deps.records, deps.today ?? utcToday);
+  registerFirmFeeLetterRoutes(app, deps.records);
   registerFirmRecordRoutes(app, deps.records);
 }

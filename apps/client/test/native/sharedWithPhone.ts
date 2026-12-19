@@ -30,6 +30,7 @@ export const SHARED_WITH_PHONE: readonly string[] = [
   'test/documentTile.test.tsx',
   'test/downscale.test.ts',
   'test/encryptedQueueStore.test.ts',
+  'test/feeLetterModel.test.ts',
   'test/finishModel.test.ts',
   'test/finishViews.test.tsx',
   'test/fontScale.test.tsx',

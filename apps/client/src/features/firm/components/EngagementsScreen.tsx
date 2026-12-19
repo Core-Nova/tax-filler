@@ -1,3 +1,4 @@
+import type { RecordEnvelope } from '@taxfiller/api-types';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../../../components/ui';
@@ -18,6 +19,7 @@ import { formatDate } from '../../../i18n/dates';
 import { moneyLine, proposalSummary } from '../model/engagements';
 import { nameIn, titleOf } from '../model/rows';
 import { EngagementFormView, ProposalFormView, ServiceFormView } from './EngagementForms';
+import { FeeLetterSection } from './FeeLetterSection';
 import { CallNoticeLine, Caption, ChoiceRow, MoveButtons, Section } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 
@@ -159,6 +161,12 @@ function EngagementsTab() {
   );
 }
 
+/** The name of a catalogue service by its key; the key itself when the firm has no such service. */
+function serviceNameOf(services: RecordEnvelope[], key: string): string {
+  const match = services.find((s) => (s.data as { key?: string }).key === key);
+  return match ? titleOf(match) : key;
+}
+
 function ProposalsTab() {
   const copyOf = useCopy();
   const colors = useColors();
@@ -202,6 +210,11 @@ function ProposalsTab() {
               busy={calls.busy}
               label={moveLabel(copyOf)}
               onMove={(r, a, input) => void writes.move(r, a, input)}
+            />
+            <FeeLetterSection
+              proposal={p}
+              serviceName={(key) => serviceNameOf(itemsOfLoad(services.state), key)}
+              onChanged={list.reload}
             />
           </View>
         );
