@@ -207,6 +207,7 @@ test('a docs-only change runs only the docs check', () => {
     filelint: true,
     semgrep: false,
     docs: true,
+    lint: [],
   });
 });
 
@@ -298,6 +299,7 @@ test('files that no job cares about produce an empty matrix', () => {
     filelint: false,
     semgrep: false,
     docs: false,
+    lint: [],
   });
 });
 
@@ -501,4 +503,18 @@ test('P03: the images to scan are those of the affected projects, derived from t
     dockerfile: 'services/document-service/Dockerfile',
     target: 'worker-bg',
   });
+});
+
+test('CE10: each lint check with ci "lint" is selected by the file type it checks, and by nothing else', () => {
+  assert.deepEqual(affected('contracts/openapi/x.yaml').lint, [
+    'contracts',
+    'api-types',
+    'gateway',
+    'authz',
+  ]);
+  assert.deepEqual(affected('docs/engineering/linting.md').lint, []);
+  assert.ok(
+    affected('.github/workflows/ci.yml').lint.length >= 10,
+    'a workflow change runs all of them',
+  );
 });

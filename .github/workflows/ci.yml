@@ -37,6 +37,7 @@ jobs:
       shell: ${{ steps.affected.outputs.shell }}
       semgrep: ${{ steps.affected.outputs.semgrep }}
       filelint: ${{ steps.affected.outputs.filelint }} # CE08: job filelint
+      lint: ${{ steps.affected.outputs.lint }} # CE10: ids of the repository checks, job lint
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,7 +57,7 @@ jobs:
           esac
           json=$(node scripts/ci-affected.mjs "${args[@]}")
           echo "$json"
-          for key in kotlin ts budget python images deps contracts flags scripts shell filelint semgrep docs; do
+          for key in kotlin ts budget python images deps contracts flags scripts shell filelint semgrep docs lint; do
             echo "$key=$(echo "$json" | jq -c ".$key")" >> "$GITHUB_OUTPUT"
           done
 
@@ -286,6 +287,38 @@ jobs:
       - run: bash scripts/vm-lint-tools-install.sh
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: node scripts/lint-other.mjs --strict
+
+  # CE10: the repository checks of `pnpm lint` that no other job runs (layers, contracts, config, rule packs, authz,
+  # migrations, gateway, legal, api-types, test quality). `ci-affected` lists the ids whose files changed
+  # (scripts/lib/lint-checks.mjs: one path filter per check); --strict makes a missing tool a failure.
+  # SARIF goes to a workflow artifact only: no code-scanning upload, no extra permissions.
+  lint:
+    name: lint (repository checks)
+    needs: changes
+    if: needs.changes.outputs.lint != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm lint --strict --reports
+        env:
+          LINT_IDS: ${{ needs.changes.outputs.lint }}
+        run: node scripts/lint.mjs --strict --reports --only "$(echo "$LINT_IDS" | jq -r 'join(",")')"
+      - name: SARIF reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-sarif
+          path: |
+            build/reports/sarif
+            build/reports/lint-summary.json
+          if-no-files-found: ignore
 
   docs:
     name: docs check

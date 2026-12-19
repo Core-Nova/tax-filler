@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lintChecksFor } from './lib/lint-checks.mjs';
 import { imageTargets } from './scan-targets.mjs';
 
 const ALL_SENTINEL = '.github/workflows/ci.yml';
@@ -43,7 +44,11 @@ const CONTAINER_HINTS = [
 
 /** Files that affect a whole class of projects or one kind of job. Flag names are set on the state. */
 const FILE_RULES = [
-  { re: /^\.github\/workflows\/ci\.yml$|^scripts\/ci-affected/, set: ['all'] },
+  // CE10: the lint entry point and its table decide which checks run, so a change to them reruns everything
+  {
+    re: /^\.github\/workflows\/ci\.yml$|^scripts\/ci-affected|^scripts\/(lint\.mjs|lib\/(lint-checks|sarif)\.mjs)$/,
+    set: ['all'],
+  },
   {
     re: /^(buildSrc|gradle)\/|^(settings|build)\.gradle\.kts$|^gradle\.properties$|^gradlew(\.bat)?$|^config\/detekt\/|^\.editorconfig$/,
     set: ['allKotlin'],
@@ -515,6 +520,10 @@ export function computeAffected(root, files) {
     filelint: everything || state.filelint,
     semgrep: everything || state.semgrep,
     docs: everything || state.docs,
+    lint: lintChecksFor(
+      files.map((f) => f.replaceAll('\\', '/').trim()),
+      everything,
+    ),
   };
 }
 
