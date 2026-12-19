@@ -11,6 +11,7 @@ import {
   bboxToPixels,
   buildConfirmPayload,
   canConfirm,
+  fieldsToConfirm,
   fill,
   initialInputs,
   isCheckbox,
@@ -50,7 +51,7 @@ async function confirmValues(args: ConfirmArgs) {
   const { setErrors, setBusy, setBanner } = args;
   const c = caseRef.current;
   if (!proposal || !c || !id || busy) return;
-  const res = buildConfirmPayload(proposal.fields, inputs);
+  const res = buildConfirmPayload(fieldsToConfirm(proposal.fields, inputs), inputs);
   if ('errors' in res) {
     setErrors(res.errors);
     return;

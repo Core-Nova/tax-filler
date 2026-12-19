@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allFilled,
+  fieldsToConfirm,
   bboxToPixels,
   buildConfirmPayload,
   buildManualPayload,
@@ -239,6 +240,28 @@ describe('box to pixel math', () => {
     expect(pageOf({ page: null })).toBe(0);
     expect(pageOf({ page: -1 })).toBe(0);
     expect(pageOf(undefined)).toBe(0);
+  });
+});
+
+describe('optional proposed fields', () => {
+  const fields: ProposalField[] = [
+    { key: 'income', type: 'money', value: '100', confidence: 1, required: true },
+    { key: 'relief_a', type: 'money', value: null, confidence: 0, required: false },
+    { key: 'income_code', type: 'text', value: null, confidence: 0, required: false },
+  ];
+  const inputs = initialInputs(fields, 'en');
+  it('lets Confirm through with optional fields empty, and not with a required one empty', () => {
+    expect(canConfirm({ fields }, inputs, false)).toBe(true);
+    expect(canConfirm({ fields }, { ...inputs, income: '' }, false)).toBe(false);
+  });
+  it('leaves empty optional fields out of the confirm payload', () => {
+    const sent = fieldsToConfirm(fields, inputs);
+    expect(sent.map((f) => f.key)).toEqual(['income']);
+    expect(buildConfirmPayload(sent, inputs)).toEqual({ ok: { fields: { income: '100.00' } } });
+    expect(fieldsToConfirm(fields, { ...inputs, income_code: '101' }).map((f) => f.key)).toEqual([
+      'income',
+      'income_code',
+    ]);
   });
 });
 

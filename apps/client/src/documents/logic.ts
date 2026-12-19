@@ -416,12 +416,28 @@ export function initialInputs(
   return out;
 }
 
-/** "Looks right" is enabled only when every field has something in it. */
+/** A field the person may leave empty: the contract says `required: false` (a missing flag counts as required). */
+export function isOptionalField(f: Pick<ProposalField, 'required'>): boolean {
+  return f.required === false;
+}
+
+/** "Looks right" is enabled only when every required field has something in it; optional ones may stay empty. */
 export function allFilled(
-  fields: readonly Pick<ProposalField, 'key'>[],
+  fields: readonly Pick<ProposalField, 'key' | 'required'>[],
   inputs: Readonly<Record<string, string>>,
 ): boolean {
-  return fields.length > 0 && fields.every((f) => (inputs[f.key] ?? '').trim() !== '');
+  return (
+    fields.length > 0 &&
+    fields.every((f) => isOptionalField(f) || (inputs[f.key] ?? '').trim() !== '')
+  );
+}
+
+/** The fields that go to confirm: every field except an optional one left empty. */
+export function fieldsToConfirm<T extends Pick<ProposalField, 'key' | 'required'>>(
+  fields: readonly T[],
+  inputs: Readonly<Record<string, string>>,
+): T[] {
+  return fields.filter((f) => !isOptionalField(f) || (inputs[f.key] ?? '').trim() !== '');
 }
 
 export type FieldValue = string | number | boolean;

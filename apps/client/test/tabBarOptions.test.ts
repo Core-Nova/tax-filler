@@ -26,4 +26,11 @@ describe('tabBarOptions', () => {
     expect(tabBarOptions(palette.light, false).tabBarLabelPosition).toBe('beside-icon');
     expect(tabBarOptions(palette.light, true).tabBarLabelPosition).toBe('beside-icon');
   });
+
+  it('gives the label of a bottom bar the whole item (375 px phone: no icon slot, no start margin)', () => {
+    const phone = tabBarOptions(palette.light, false);
+    expect(phone.tabBarIconStyle).toEqual({ display: 'none' });
+    expect(phone.tabBarLabelStyle.marginStart).toBe(0);
+    expect(tabBarOptions(palette.light, true)).not.toHaveProperty('tabBarIconStyle');
+  });
 });

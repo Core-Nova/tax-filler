@@ -100,7 +100,7 @@ function CompanySwitcher({
   return (
     <View
       testID="rail-companies"
-      accessibilityRole="radiogroup"
+      accessibilityRole="tablist"
       accessibilityLabel={copyOf('firm.rail.switchCompany')}
       style={{ gap: space.xs }}
     >
@@ -110,6 +110,7 @@ function CompanySwitcher({
           testID="rail-company-none"
           label={copyOf('firm.file.allEntities')}
           selected={!companyId}
+          role="tab"
           onPress={() => onCompany('')}
         />
         {companies.map((c) => (
@@ -122,6 +123,7 @@ function CompanySwitcher({
               kind: copyOf(`firm.rail.kind.${c.kind}`),
             })}
             selected={companyId === c.id}
+            role="tab"
             onPress={() => onCompany(c.id)}
           />
         ))}

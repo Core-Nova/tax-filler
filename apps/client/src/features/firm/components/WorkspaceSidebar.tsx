@@ -6,6 +6,7 @@ import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { type NavBadges, useNavBadges } from '../hooks/useNavBadges';
 import { type NavItem, hrefOf, isCurrent, navGroups } from '../model/workspaceNav';
+import { selectedProps } from '../../../components/selectedState';
 
 const SIDEBAR_WIDTH = 232;
 
@@ -56,7 +57,7 @@ function SidebarItem({
       testID={`nav-${item.key || 'today'}`}
       accessibilityRole="link"
       accessibilityLabel={spoken}
-      accessibilityState={{ selected: current }}
+      {...selectedProps(current)}
       aria-current={current ? 'page' : undefined}
       onPress={() => onNavigate(hrefOf(item.key))}
       style={{

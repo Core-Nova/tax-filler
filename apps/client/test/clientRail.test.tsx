@@ -83,6 +83,15 @@ describe('rail model (AF50)', () => {
     expect(keys[0]?.href).toBe('/firm/inbox?client=c1');
     expect(railActions(full, CLIENT, 'client').find((a) => a.key === 'person')?.href).toBeNull();
   });
+  it('offers Upload per firm role: those with job.write, not reception, and not document.upload alone', () => {
+    const base = ['firm.read', 'client.read'];
+    const upload = (perms: string[]) =>
+      railActions(me({ permissions: perms }), CLIENT, 'client').some((a) => a.key === 'upload');
+    // partner, accountant and assistant hold job.write in contracts/permissions/catalogue.yaml; reception does not
+    expect(upload([...base, 'job.read', 'job.write'])).toBe(true);
+    expect(upload([...base, 'job.read'])).toBe(false);
+    expect(upload([...base, 'document.upload'])).toBe(false);
+  });
   it('keeps the header to three buttons and one primary', () => {
     for (const status of ['client', 'former', undefined]) {
       const buttons = headerButtons(CLIENT, status);
@@ -143,6 +152,10 @@ describe('company switcher on the rail (AF50)', () => {
     await waitFor(() => expect(style('rail-company-e2')).toBe(allOn));
     expect(style('rail-company-none')).toBe(ivanOff);
     expect(router.push).not.toHaveBeenCalled();
+    // the web gets aria-selected on a tab (react-native-web outputs none from accessibilityState)
+    expect(dom.getByTestId('rail-company-e2').getAttribute('role')).toBe('tab');
+    expect(dom.getByTestId('rail-company-e2').getAttribute('aria-selected')).toBe('true');
+    expect(dom.getByTestId('rail-company-none').getAttribute('aria-selected')).toBe('false');
     click('rail-company-none');
     await waitFor(() => expect(style('rail-company-none')).toBe(allOn));
   });

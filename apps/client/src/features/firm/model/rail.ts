@@ -12,12 +12,12 @@ export interface RailAction {
   href: string | null;
 }
 
-/** The permission each action needs; null: the screen it opens decides. */
+/** The permission each action needs; null: the screen it opens decides. A file goes into a client's folder with job.write (a firm role has no document.upload, that is the taxpayer's). */
 const PERMISSION: Record<RailActionKey, string | null> = {
   mail: null,
   meet: 'meeting.write',
   task: 'job.write',
-  upload: 'document.upload',
+  upload: 'job.write',
   time: 'time.submit',
   invoice: 'invoice.issue',
   person: 'client.write',

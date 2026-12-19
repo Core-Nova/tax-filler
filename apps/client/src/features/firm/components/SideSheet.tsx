@@ -5,6 +5,7 @@ import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
+import { selectedProps } from '../../../components/selectedState';
 
 const WIDTH = 480;
 
@@ -39,7 +40,7 @@ export function SheetTabBar({
           key={tab.key}
           testID={`sheet-tab-${tab.key}`}
           accessibilityRole="tab"
-          accessibilityState={{ selected: selected === tab.key }}
+          {...selectedProps(selected === tab.key)}
           {...(tab.badge ? { accessibilityLabel: `${tab.label}, ${tab.badge.spoken}` } : {})}
           onPress={() => onSelect(tab.key)}
           style={{

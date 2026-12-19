@@ -70,12 +70,20 @@ export const HIDDEN_TABS = [
 /** The workspace frame's own sidebar replaces the tab bar: the navigator keeps its screens and shows no bar. */
 const noTabBar = () => null;
 
-function FirmTabs({ frame }: { frame: boolean }) {
+/**
+ * Back goes to the tab that was open before (AF49). The navigator's default `firstRoute` sends Back to the first tab
+ * (`/firm`) as soon as the history is gone, which is what a reload does: Back on a settings tab then skipped the tab the
+ * person came from.
+ */
+export const FIRM_BACK_BEHAVIOR = 'history' as const;
+
+export function FirmTabs({ frame }: { frame: boolean }) {
   const colors = useColors();
   const copyOf = useCopy();
   const { width } = useWindowDimensions();
   return (
     <Tabs
+      backBehavior={FIRM_BACK_BEHAVIOR}
       screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}
       {...(frame ? { tabBar: noTabBar } : {})}
     >

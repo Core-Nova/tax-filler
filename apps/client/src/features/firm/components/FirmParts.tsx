@@ -8,6 +8,7 @@ import { StatusChip } from '../../records/components/PanelParts';
 import { useCopy } from '../../../i18n/useCopy';
 import type { Load } from '../../../api/query/useLoad';
 import type { RecordRow } from '../model/rows';
+import { selectedProps } from '../../../components/selectedState';
 
 /** Page frame of a firm screen: a heading and the body, full width on a desktop browser. */
 export function FirmFrame({
@@ -93,6 +94,7 @@ export function ChipButton({
   selected,
   disabled,
   accessibilityLabel,
+  role = 'button',
 }: {
   label: string;
   onPress: () => void;
@@ -101,14 +103,16 @@ export function ChipButton({
   disabled?: boolean;
   /** When the spoken name needs more than the chip shows (a grid cell also names its row). */
   accessibilityLabel?: string;
+  /** `tab` or `option` where the chips choose one of a set (they then carry aria-selected on the web). */
+  role?: 'button' | 'tab' | 'option';
 }) {
   const colors = useColors();
   return (
     <Tap
       testID={testID}
-      accessibilityRole="button"
+      accessibilityRole={role}
       {...(accessibilityLabel ? { accessibilityLabel } : {})}
-      accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
+      {...selectedProps(Boolean(selected), disabled)}
       disabled={disabled}
       onPress={onPress}
       {...MARK_SECONDARY_CHIP}

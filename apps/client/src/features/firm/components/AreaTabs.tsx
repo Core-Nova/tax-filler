@@ -8,6 +8,7 @@ import { useCopy } from '../../../i18n/useCopy';
 import { useFlag } from '../../flags/useFlag';
 import { AREA_TABS, type Area, TAB_FLAGS, areaHref, firstTab, tabHref } from '../model/tabAreas';
 import { FirmFrame } from './FirmParts';
+import { selectedProps } from '../../../components/selectedState';
 
 /** Below the tablet width the tabs of an area become a list that opens each page (AF49). */
 export function useIsPhone(): boolean {
@@ -40,7 +41,7 @@ function TabStrip({ area, tab }: { area: Area; tab: string }) {
             key={key}
             testID={`area-tab-${key}`}
             accessibilityRole="link"
-            accessibilityState={{ selected: current }}
+            {...selectedProps(current)}
             aria-current={current ? 'page' : undefined}
             onPress={() => router.push(tabHref(area, key) as Href)}
             style={{

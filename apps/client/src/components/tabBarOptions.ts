@@ -13,8 +13,13 @@ export function tabBarOptions(colors: Colors, wide: boolean) {
     tabBarActiveBackgroundColor: colors.brandTint,
     tabBarInactiveTintColor: colors.textSecondary,
     tabBarStyle: { backgroundColor: colors.surface, borderColor: colors.border },
-    tabBarLabelStyle: { fontSize: typeTokens.caption.fontSize },
+    // on the bottom bar the label gets the whole item: the icon slot (nothing is drawn in it) and the label's start margin
+    // took about 40 px of a 75 px item on a 375 px phone and cut "Днес" to "Д..."
+    tabBarLabelStyle: wide
+      ? { fontSize: typeTokens.caption.fontSize }
+      : { fontSize: typeTokens.caption.fontSize, marginStart: 0 },
     tabBarIcon: () => null,
+    ...(wide ? {} : { tabBarIconStyle: { display: 'none' as const } }),
     // no icons: the label sits in the middle of the item (below-icon left an empty icon slot above it and pushed the label
     // to the bottom edge of the bar on every width)
     tabBarLabelPosition: 'beside-icon' as const,

@@ -8,6 +8,7 @@ import { COUNTRIES, countryName, searchCountries } from './countries';
 import { currencyLabel, localText } from './logic';
 import type { DateParts } from './logic';
 import type { Question } from './types';
+import { selectedProps } from '../components/selectedState';
 
 function useInputStyle(hasError: boolean) {
   const colors = useColors();
@@ -341,7 +342,7 @@ export function CountryField({
                 testID={`country-${c.code}`}
                 accessibilityRole="button"
                 accessibilityLabel={countryName(c.code, lang)}
-                accessibilityState={{ selected }}
+                {...selectedProps(selected)}
                 onPress={() => onChange(c.code)}
                 style={{
                   minHeight: size.touchTarget,

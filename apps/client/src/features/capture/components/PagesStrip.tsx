@@ -5,6 +5,7 @@ import { useI18n } from '../../../providers';
 import { fixed, radius, space } from '../../../theme/tokens';
 import type { ScanPage } from '../model/pages';
 import type { SessionAction } from '../model/session';
+import { selectedProps } from '../../../components/selectedState';
 
 const THUMB = { width: 64, height: 84 } as const;
 
@@ -28,7 +29,7 @@ function Thumb({
       testID={`scan-page-${page.id}`}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      {...selectedProps(selected)}
       onPress={onSelect}
       style={{
         borderRadius: radius.input,
