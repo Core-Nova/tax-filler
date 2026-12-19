@@ -1227,7 +1227,7 @@ export interface components {
             basis?: "number" | "client_name" | null;
             /**
              * Format: uuid
-             * @description The proposed invoice
+             * @description The proposed invoice, or the one confirmed; null while ambiguous
              */
             invoiceId?: string | null;
             /** @description The invoices with the same evidence (one for `proposed`) */
