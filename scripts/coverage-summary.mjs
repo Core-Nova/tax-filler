@@ -1,9 +1,23 @@
 // TP03: prints a Markdown coverage table for the CI job summary.
 //   node scripts/coverage-summary.mjs <name> <report.json>
-// The report is Vitest's `coverage-summary.json` (json-summary reporter) or coverage.py's `coverage.json`. A missing report
+// The report is Vitest's `coverage-summary.json` (json-summary reporter), coverage.py's `coverage.json` or Kover's XML
+// (`koverXmlReport`, JaCoCo format; lines and branches only). A missing report
 // prints a note and exits 0 (the test step is what fails the job).
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+
+/** Percent figures from the report-level counters (the last ones in the file) of a Kover/JaCoCo XML text, or null. */
+export function summariseXml(text) {
+  const counters = [...text.matchAll(/<counter type="(\w+)" missed="(\d+)" covered="(\d+)"\/>/g)];
+  const total = (type) => {
+    const last = counters.filter((c) => c[1] === type).at(-1);
+    if (!last) return null;
+    const all = Number(last[2]) + Number(last[3]);
+    return all === 0 ? null : (100 * Number(last[3])) / all;
+  };
+  const lines = total('LINE');
+  return lines === null ? null : { lines, branches: total('BRANCH') };
+}
 
 /** Percent figures `{ lines, statements, functions, branches }` from either report shape, or null. */
 export function summarise(report) {
@@ -40,5 +54,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(2);
   }
   if (!existsSync(file)) console.log(`### Coverage: ${name}\n\nNo report at ${file}.\n`);
+  else if (file.endsWith('.xml'))
+    console.log(markdown(name, summariseXml(readFileSync(file, 'utf8'))));
   else console.log(markdown(name, summarise(JSON.parse(readFileSync(file, 'utf8')))));
 }

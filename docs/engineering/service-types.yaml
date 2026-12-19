@@ -56,9 +56,18 @@ folders:
 # below its type's minimum fails `pnpm --filter <pkg> test`); document-service's `fail_under` (lines, REST service) in
 # pyproject.toml must equal it (scripts/coverage-thresholds.test.mjs). Set at or just under the figure measured on
 # 2026-12-18 (see skills/design/testing/SKILL.md), so a figure may only be raised. Types without a line have no measured
-# module yet; the Kotlin types follow once Kover is resolvable (TP03 note).
+# module yet. Kotlin: Kover enforces `lines` and `branches` of the type for every module of a folder with that type
+# (buildSrc CoverageMinimums.kt); statements and functions apply to Vitest only.
 coverage:
   library: { lines: 88, statements: 88, functions: 85, branches: 85 }
   client app: { lines: 88, statements: 88, functions: 80, branches: 85 }
   BFF: { lines: 83, statements: 83, functions: 88, branches: 85 }
   REST service: { lines: 70, statements: 70, functions: 60, branches: 55 }
+
+# A module measured below the minimum of its type is listed here with the figures of the day (lines and branches, percent,
+# floor of the measurement) instead of lowering the type: `<folder>: { lines, branches, measured: <date> }`. Kover and the
+# type minimum then use these figures for that module; an entry is raised when the module improves and deleted when it
+# reaches the type. Measured so far: audit-service and the BFF meet their type (2026-12-19). In CI and with -Pcoverage the
+# minimum is enforced (koverVerify); a local check only measures, so a module not yet measured fails CI first, not every run.
+coverage-exceptions:
+  libs/records: { lines: 95, branches: 80, measured: 2026-12-19 }

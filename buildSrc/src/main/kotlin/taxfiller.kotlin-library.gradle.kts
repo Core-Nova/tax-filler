@@ -1,11 +1,15 @@
 // Shared conventions for every Kotlin module: JDK 21, strict compiler, JUnit 5, Kotest, ktlint.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import kotlinx.kover.gradle.plugin.dsl.AggregationType
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
+import taxfiller.CoverageMinimums
 import taxfiller.registerModuleBoundaryCheck
 
 plugins {
     kotlin("jvm")
     id("org.jlleitschuh.gradle.ktlint")
     id("io.gitlab.arturbosch.detekt")
+    id("org.jetbrains.kotlinx.kover")
 }
 
 // Libraries and country adapters may depend on libraries, never on services.
@@ -73,4 +77,24 @@ tasks.withType<Test>().configureEach {
 
 ktlint {
     version.set("1.3.1")
+}
+
+// TP03: Kover. The minimum of a module is the one of its type in docs/engineering/service-types.yaml (`coverage:`), or
+// its entry in `coverage-exceptions:` with the figure measured on the day it was recorded; Kover measures lines and
+// branches (it has no statement or function figure). The minimum is enforced by koverVerify (part of `check`) only in CI
+// or with -Pcoverage, so a module not yet measured does not fail everyone's local check; `koverXmlReport` is what CI publishes.
+val enforceCoverage = providers.environmentVariable("CI").isPresent || providers.gradleProperty("coverage").isPresent
+CoverageMinimums.forProject(rootProject.projectDir, project.path)?.takeIf { enforceCoverage }?.let { minimum ->
+    kover.reports.verify.rule("coverage minimum of the module type") {
+        bound {
+            minValue = minimum.lines
+            coverageUnits = CoverageUnit.LINE
+            aggregationForGroup = AggregationType.COVERED_PERCENTAGE
+        }
+        bound {
+            minValue = minimum.branches
+            coverageUnits = CoverageUnit.BRANCH
+            aggregationForGroup = AggregationType.COVERED_PERCENTAGE
+        }
+    }
 }

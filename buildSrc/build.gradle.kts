@@ -13,4 +13,7 @@ dependencies {
     implementation("org.jlleitschuh.gradle:ktlint-gradle:12.1.1")
     implementation("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:1.23.7")
     implementation("org.springframework.boot:spring-boot-gradle-plugin:3.3.5")
+    // TP03: coverage (Kover) in the convention plugin; the minimums are read from docs/engineering/service-types.yaml
+    implementation("org.jetbrains.kotlinx:kover-gradle-plugin:0.9.1")
+    implementation("org.yaml:snakeyaml:2.2")
 }

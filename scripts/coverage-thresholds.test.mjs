@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
-import { markdown, summarise } from './coverage-summary.mjs';
+import { markdown, summarise, summariseXml } from './coverage-summary.mjs';
 import { thresholdsFor } from './lib/coverage-thresholds.mjs';
 
 const TABLE = `
@@ -65,4 +65,12 @@ test('summarise reads the Vitest and the coverage.py shape', () => {
   assert.equal(summarise(py).branches, 50);
   assert.equal(summarise({}), null);
   assert.match(markdown('x', summarise(vitest)), /\| 90% \| 91% \| 80% \| 70\.56% \|/);
+});
+
+test('summariseXml reads the report-level counters of a Kover XML', () => {
+  const xml = `<report><package><counter type="LINE" missed="50" covered="50"/></package>
+<counter type="INSTRUCTION" missed="1" covered="3"/><counter type="BRANCH" missed="25" covered="75"/>
+<counter type="LINE" missed="20" covered="80"/></report>`;
+  assert.deepEqual(summariseXml(xml), { lines: 80, branches: 75 });
+  assert.equal(summariseXml('<report/>'), null);
 });

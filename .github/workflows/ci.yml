@@ -89,12 +89,26 @@ jobs:
         run: |
           read -ra services <<< "$NEEDS"
           docker compose up -d --wait "${services[@]}"
-      - name: Check ${{ matrix.project }} (compile, ktlint, detekt, tests, module boundaries)
+      # TP03: `check` includes koverVerify (the minimum of the module's type in docs/engineering/service-types.yaml); the
+      # XML report is written even when the check fails (--continue) and goes into the job summary and an artifact.
+      - name: Check ${{ matrix.project }} (compile, ktlint, detekt, tests, coverage, module boundaries)
         env:
           PROJECT: ${{ matrix.project }}
         run: |
           chmod +x gradlew
-          ./gradlew "$PROJECT:check" --stacktrace
+          ./gradlew "$PROJECT:check" "$PROJECT:koverXmlReport" --continue --stacktrace
+      - name: Coverage summary
+        if: always()
+        env:
+          NAME: ${{ matrix.name }}
+        run: node scripts/coverage-summary.mjs "$NAME" "$NAME/build/reports/kover/report.xml" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-kotlin-${{ strategy.job-index }}
+          path: ${{ matrix.name }}/build/reports/kover
+          if-no-files-found: ignore
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v4

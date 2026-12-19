@@ -614,3 +614,31 @@ test('CE10: each lint check with ci "lint" is selected by the file type it check
     'a workflow change runs all of them',
   );
 });
+
+test('TP03: the Kotlin job runs koverVerify through check, writes the XML report, summarises and uploads it, naming no service', () => {
+  const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const job = parse(text).jobs.kotlin;
+  const runs = job.steps.map((step) => step.run ?? '');
+  const gradle = runs.find((r) => r.includes('gradlew'));
+  assert.ok(
+    gradle.includes(':check') && gradle.includes(':koverXmlReport'),
+    'check and the report',
+  );
+  assert.ok(gradle.includes('--continue'), 'the report is written when the check fails');
+  const summary = job.steps.find((step) => (step.run ?? '').includes('coverage-summary.mjs'));
+  assert.equal(summary.if, 'always()');
+  assert.ok(summary.run.includes('GITHUB_STEP_SUMMARY'));
+  const upload = job.steps.find((step) => (step.with?.name ?? '').startsWith('coverage-kotlin'));
+  assert.ok(upload.with.path.includes('build/reports/kover'));
+  assert.ok(!/services\//.test(JSON.stringify(job)), 'no service named in the job');
+  for (const key of ['typescript', 'python']) {
+    const steps = JSON.stringify(parse(text).jobs[key].steps);
+    assert.ok(steps.includes('coverage-summary.mjs') && steps.includes('upload-artifact'), key);
+  }
+  const convention = readFileSync(
+    join(repoRoot, 'buildSrc', 'src', 'main', 'kotlin', 'taxfiller.kotlin-library.gradle.kts'),
+    'utf8',
+  );
+  assert.ok(convention.includes('org.jetbrains.kotlinx.kover'), 'Kover in the shared convention');
+  assert.ok(convention.includes('CoverageMinimums'), 'minimums come from service-types.yaml');
+});

@@ -116,12 +116,13 @@ are good (the rules below and mutation tests do that). The minimum comes from th
 the `coverage:` section of `docs/engineering/service-types.yaml`, in percent, set at or just under what was measured, so
 a figure only goes up.
 
-| Type                                      | lines / statements | functions | branches | Measured 2026-12-18 (lines, functions, branches)                   |
-| ----------------------------------------- | ------------------ | --------- | -------- | ------------------------------------------------------------------ |
-| library (`packages/*`)                    | 88                 | 85        | 85       | flags 91.4/90.0/89.4, test-data 94.0/89.3/89.4, authz 100/100/97.3 |
-| client app (`apps/client`, `apps/admin`)  | 88                 | 80        | 85       | client 91.6/84.0/89.1, admin 96.2/91.6/88.2                        |
-| BFF (`apps/bff`)                          | 83                 | 88        | 85       | 86.1/90.8/88.5                                                     |
-| REST service, Python (`document-service`) | 70                 |           |          | not measured (pytest-cov is not in the offline cache)              |
+| Type                                      | lines / statements | functions | branches | Measured 2026-12-18 (lines, functions, branches)                                         |
+| ----------------------------------------- | ------------------ | --------- | -------- | ---------------------------------------------------------------------------------------- |
+| library (`packages/*`)                    | 88                 | 85        | 85       | flags 91.4/90.0/89.4, test-data 94.0/89.3/89.4, authz 100/100/97.3                       |
+| client app (`apps/client`, `apps/admin`)  | 88                 | 80        | 85       | client 91.6/84.0/89.1, admin 96.2/91.6/88.2                                              |
+| BFF (`apps/bff`)                          | 83                 | 88        | 85       | 94.5/96.6/88.5 (2026-12-19)                                                              |
+| REST service (Kotlin, `audit-service`)    | 70                 |           | 55       | Kover 2026-12-19: lines 91.9, branches 75.9 (no function figure)                         |
+| REST service, Python (`document-service`) | 70                 |           |          | 2026-12-19: 92.0 (49 OCR tests failed for missing tessdata in this worktree, so a floor) |
 
 - **TypeScript:** every Vitest config reads its minimum with `coverageFor()` from `scripts/lib/coverage-thresholds.mjs`
   (v8 provider, `src/**`, reports in `coverage/`). The plain `test` script does not measure; `pnpm --filter
@@ -132,11 +133,16 @@ a figure only goes up.
 - **Python:** `uv run --with pytest-cov pytest --cov` in `services/document-service`; `fail_under` in `pyproject.toml`
   equals the lines minimum of the table (checked by `scripts/coverage-thresholds.test.mjs`). Plain `uv run pytest` does
   not measure.
-- **Kotlin:** not wired yet. The plan is Kover applied once in the `buildSrc` convention plugin with a `koverVerify`
-  rule whose minimum is read from the same table; it waits until the Kover plugin can be resolved (it was not in the
-  Gradle cache when TP03 was built).
-- **CI:** the `typescript` job runs `test:coverage` (where a package has it) and, with the `python` job, prints a table into the job summary (`scripts/coverage-summary.mjs`) and
-  upload the reports as artifacts; the services and packages are not listed by hand.
+- **Kotlin:** Kover (0.9.1) is applied once, in `buildSrc/src/main/kotlin/taxfiller.kotlin-library.gradle.kts`, so every
+  module with a type gets it. `buildSrc/.../CoverageMinimums.kt` reads `service-types.yaml`: the type of the module is its
+  `folders:` line (`:services:x` is `services/x`), the minimum its `coverage:` line, replaced by its `coverage-exceptions:`
+  line when it has one. Kover measures lines and branches only (no statement or function figure), so only those two
+  are enforced; a type without a `coverage:` line (gateway, rules engine, worker) and a module without a type (tools)
+  have no rule yet. `check` includes `koverVerify`, which enforces the minimum in CI or with `-Pcoverage` (locally it only measures); `koverXmlReport` writes `build/reports/kover/report.xml`.
+  `.\gradlew.bat :services:<name>:koverVerify -Pcoverage --max-workers=1` (PostgreSQL connection limit).
+- **CI:** the `kotlin`, `typescript` and `python` jobs (matrices from `scripts/ci-affected.mjs`, no service named) run
+  the coverage with the minimum, print a table into the job summary (`scripts/coverage-summary.mjs`: Vitest json, coverage.py
+  json, Kover XML) and upload the reports as artifacts; a figure below the minimum fails the job.
 - A new package gets a line in `folders:` (already required) and its type needs a `coverage:` line; the config fails
   loudly otherwise.
 
