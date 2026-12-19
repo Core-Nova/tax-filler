@@ -899,9 +899,7 @@ button appears only when something is due and nothing blocks it and needs a seco
   Run by the `budget` CI job (MB09). Do not run it with `CI` set to an empty string.
 - **What stays out of the first load (MB07).** Granular chunking (`app.json` `experiments.chunking`) keeps code used
   only by some routes in their chunks. Text used only in the firm workspace goes in `i18n/firmTables.ts` (registered
-  by `firmCatalog.ts`, imported by `FirmShell`), never in `messages.ts`; urql is reached only through
-  `graphql/runtime.ts` (`import()`), never imported elsewhere. `test/firmCatalog.test.ts` and
-  `test/graphqlLazy.test.tsx` check both. `metro.config.js` keeps Cyrillic as UTF-8 in the minified bundle.
+  by `firmCatalog.ts`, imported by `FirmShell`), never in `messages.ts`. `test/firmCatalog.test.ts` checks it. `metro.config.js` keeps Cyrillic as UTF-8 in the minified bundle.
 - **Hermes budget (MB07).** `pnpm --filter @taxfiller/client budget:hermes` (`scripts/hermes-budget.mjs`, pure parts and
   their test in `scripts/lib/bundleBudget.*`, run by `test:scripts`) exports `--platform android` (the Hermes bytecode
   `.hbc`; no Android SDK needed, 20 s on Windows), and compares its size and gzip with `hermesBytes` and
@@ -969,38 +967,6 @@ sits after the export section. Copy in `i18n/accountMessages.ts`. Tests `account
   (`printHide`, `printOnly`, `printPage`, `printStack`, `printBreak`). The review has a print-only header (year, "draft,
   not filed" unless filed) and a web-only Print button. Checked structurally (`printStyles.test.tsx`); a browser print
   preview is still an owner check.
-
-## GraphQL reads for Home and firm Today (GQ04)
-
-Behind client flag `bff.graphql` (ADR 0003; off by default, the BFF answers 404 for it while off) the taxpayer Home and
-the firm Today screen read through GraphQL instead of REST. The screens do not change: the hooks return the view models
-the REST hooks return (`useHome` the `HomeData`, `useReturns` the cases, `useToday` a `Load<FirmScreen>`). The jurisdictions
-list and every write stay REST.
-
-- **Typed operations.** `pnpm --filter @taxfiller/client graphql:gen` writes `src/graphql/generated.ts` from
-  `contracts/graphql` (result types, the documents as `TypedDocumentNode`, the persisted ids, the tree of type names);
-  `graphql:check` fails when it is out of date, and so does a test. `scripts/graphql-codegen.mjs` is a small script rather
-  than GraphQL Code Generator (two operations without variables; the codegen tree is large). It also fails when its ids
-  differ from `contracts/graphql/persisted-operations.json`: run the BFF's `graphql:gen` first.
-- **Client.** `src/graphql/client.ts`: urql with `@urql/exchange-graphcache` (normalised cache; the types without an id of
-  their own are embedded), `@urql/exchange-persisted` with `enforcePersistedQueries`, and `fetchExchange`. A request is a
-  POST with `extensions.persistedQuery.sha256Hash` and **no query text**; `persistedFetch` throws if a body ever has
-  `query`. The BFF answers without `__typename`, so an exchange puts it in from the generated tree before the cache sees it.
-  Same sessions as REST: cookie with `x-csrf-token` (the token `/me` gave), or the phone's bearer token, renewed once after
-  a 401; `X-Client-*` and `Accept-Language`. `GraphqlProvider` (in `Providers`) makes a new client, so an empty cache, for
-  each person or acting client. urql is loaded on first use (MB07): `graphql/runtime.ts` (client and `watchQuery`) comes
-  through `import()` in `LazyGraphqlClient`, and the screens read with `graphql/useGraphqlQuery.ts` (the shape of urql's
-  `useQuery`: `data`, `error`, `fetching`, `execute('network-only')`); hooks that ask in the same render share one
-  request. If the code cannot be loaded the read is the `network` error.
-- **States.** A refused part is a null field plus an error with `extensions.code`: `home` refused is the error state of
-  `useHome`; `cases` refused leaves the returns empty (as a failed REST read does); `firmToday` refused is the `useLoad`
-  error with that code (`network` when nothing answered); `partial` names pass through as with REST. A failed repeat keeps
-  the data shown. `src/graphql/errors.ts`.
-- **Refreshing.** Home asks again when the screen comes back into focus and after a return is started; writes elsewhere do
-  not invalidate the GraphQL cache (the TanStack keys do not reach it), so a screen that changes the home view relies on that
-  focus refetch. `home.case` in the operation holds only four fields; the full case comes from `cases` of the same answer.
-- Tests: `graphqlClient.test.tsx` (flag off/on, equal view models, refused parts, persisted id and no query text, bearer),
-  `graphqlToday.test.tsx`.
 
 ## Tablet pass (R05)
 

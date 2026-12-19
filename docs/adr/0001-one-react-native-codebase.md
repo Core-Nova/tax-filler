@@ -89,8 +89,8 @@ personal.
 
 ## GraphQL
 
-GraphQL is being evaluated separately (phase GQ). Until that decision is made, the client calls the BFF over
-REST (`contracts/openapi/bff.yaml`). This ADR does not depend on the outcome.
+GraphQL was evaluated separately (phase GQ, [ADR 0003](0003-rest-bff-vs-graphql.md)) and rejected. The client calls the
+BFF over REST (`contracts/openapi/bff.yaml`).
 
 ## Consequences
 

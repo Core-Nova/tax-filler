@@ -51,13 +51,6 @@ export const FLAG_DEFINITIONS = {
       'In the camera screen, find the page edges live and take the picture by itself when steady; needs checking on a real phone',
     removeBy: '2027-06-30',
   },
-  'bff.graphql': {
-    default: false,
-    owner: 'bff',
-    description:
-      'The read-only GraphQL pilot at /api/graphql for the Home and firm Today screens; off, the route answers 404',
-    removeBy: '2027-06-30',
-  },
   'portal.entity_switcher': {
     default: false,
     owner: 'client',

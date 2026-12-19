@@ -791,18 +791,6 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
-  # GraphQL pilot (ADR 0003, GQ02 to GQ05): GraphQL Yoga in the BFF at /api/graphql, read-only, serving the taxpayer Home
-  # and the firm Today screen from contracts/graphql/schema.graphql through the same service functions as the REST
-  # routes. Off, /api/graphql answers 404. Client so the app knows whether to ask it (GQ04). The to-do item named it
-  # `api.graphql`; the ADR's name is used. Removed with the pilot if GQ06 confirms REST.
-  bff.graphql:
-    description: The read-only GraphQL pilot at /api/graphql for the Home and firm Today screens; off, the route answers 404
-    owner: bff
-    type: boolean
-    default: false
-    client: true
-    removeBy: '2027-06-30'
-
   # Phone security (R02, MB11). The privacy screen is on by default and can be switched off if a device misbehaves.
   security.biometric_unlock:
     description: On the phone, offer to lock the app with the fingerprint, face or device code after it was in the background for a minute; sign-in again is always the way out

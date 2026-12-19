@@ -1,9 +1,13 @@
 # ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation
 
-- **Status:** Rejected for GraphQL (GQ06, 2026-12-19, rule below); the REST BFF stays the API of record. Removal of the pilot is a follow-up the owner schedules.
+- **Status:** Rejected for GraphQL (GQ06, 2026-12-19, rule below); the REST BFF stays the API of record. Pilot removed on 2026-12-19.
 - **Date:** 2026-12-18
 - **Deciders:** project owner
 - **Design doc:** phase GQ, items GQ01 to GQ06 ("UI · To-do")
+
+> Pilot removed on 2026-12-19: the `bff.graphql` flag, `apps/bff/src/graphql`, `contracts/graphql`, the client's urql
+> code, the GraphQL dependencies and `scripts/gq06-measure.mjs` are gone. Paths and commands named below describe the
+> pilot as it was measured.
 
 ## Context
 
@@ -254,11 +258,11 @@ If the owner confirms **no-go** (recommended):
    `PortalEntry` to read it: Home from 4 round trips to 2. Worth doing whatever is decided.
 2. Compression: gzip or brotli at Kong or the ingress for JSON answers (the BFF sends none; Kong and the ingress were
    not checked), then re-measure Home with `scripts/gq06-measure.mjs` against the dev stack.
-3. Remove the pilot: the `bff.graphql` flag (packages/flags and the client's flag definition), `apps/bff/src/graphql`
+3. (Done 2026-12-19: pilot removed.) Remove the pilot: the `bff.graphql` flag (packages/flags and the client's flag definition), `apps/bff/src/graphql`
    and its tests, the persisted-operation build step, `contracts/graphql` and its checks (GQ05), the urql client, cache
    and generated files in `apps/client` (GQ04), the Yoga, urql and graphql-codegen dependencies, and the docs that
    describe them. Mark this ADR "Accepted: REST BFF".
-4. Keep `scripts/gq06-measure.mjs` only if the REST arms stay useful for the bootstrap re-measurement; otherwise
+4. (Done 2026-12-19: the script was removed; the numbers above stay.) Keep `scripts/gq06-measure.mjs` only if the REST arms stay useful for the bootstrap re-measurement; otherwise
    remove it with the pilot.
 
 If the owner chooses **go** instead:

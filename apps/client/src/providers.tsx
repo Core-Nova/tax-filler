@@ -18,7 +18,6 @@ import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance
 import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
 import { clientInfo } from './features/update/model/clientInfo';
-import { GraphqlProvider } from './graphql/GraphqlProvider';
 import { createNativeSignIn } from './features/auth/nativeSignIn';
 import type { TokenSession } from './features/auth/model/tokenSession';
 import { loadFlags } from './features/flags/api/loadFlags';
@@ -33,7 +32,6 @@ import { applyDocumentLanguage } from './web/documentLanguage';
 import { AnnouncerProvider } from './components/announcer';
 
 /** The person signed in, or null. */
-const meOf = (state: AuthState): Me | null => (state.status === 'signedIn' ? state.me : null);
 
 // ---- theme -------------------------------------------------------------------------------
 
@@ -306,9 +304,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <I18nContext.Provider value={i18n}>
           <UpdateContext.Provider value={updateRequired}>
             <AuthContext.Provider value={auth}>
-              <GraphqlProvider baseUrl={BFF_URL} bearer={native} me={meOf(state)} lang={i18n.lang}>
-                <AnnouncerProvider>{children}</AnnouncerProvider>
-              </GraphqlProvider>
+              <AnnouncerProvider>{children}</AnnouncerProvider>
             </AuthContext.Provider>
           </UpdateContext.Provider>
         </I18nContext.Provider>

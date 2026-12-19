@@ -454,28 +454,6 @@
       "count": 1
     }
   },
-  "apps/bff/src/graphql/limits.ts": {
-    "@typescript-eslint/no-unsafe-enum-comparison": {
-      "count": 1
-    }
-  },
-  "apps/bff/src/graphql/plugins.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
-    }
-  },
   "apps/bff/src/handoffStore.ts": {
     "@typescript-eslint/require-await": {
       "count": 2
@@ -984,20 +962,6 @@
       "count": 1
     }
   },
-  "apps/bff/test/contract/graphqlContract.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-enum-comparison": {
-      "count": 1
-    }
-  },
   "apps/bff/test/contract/openapi.ts": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
@@ -1383,48 +1347,6 @@
   "apps/bff/test/flags.test.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 11
-    }
-  },
-  "apps/bff/test/graphql.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 30
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 1
-    }
-  },
-  "apps/bff/test/graphqlHarness.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 1
-    }
-  },
-  "apps/bff/test/graphqlLimits.test.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 7
-    },
-    "@typescript-eslint/require-await": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
     }
   },
   "apps/bff/test/handBack.test.ts": {
@@ -3361,11 +3283,6 @@
       "count": 1
     }
   },
-  "apps/client/src/features/firm/hooks/useToday.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "apps/client/src/features/firm/model/aml.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -3618,14 +3535,9 @@
       "count": 7
     }
   },
-  "apps/client/src/features/home/hooks/useHomeScreen.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "apps/client/src/features/home/hooks/useReturns.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/client/src/features/home/model/returns.ts": {
@@ -4057,26 +3969,6 @@
   "apps/client/src/features/workspace/model/workspaces.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    }
-  },
-  "apps/client/src/graphql/errors.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "apps/client/src/graphql/generated.ts": {
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 3
-    }
-  },
-  "apps/client/src/graphql/runtime.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "apps/client/src/graphql/useGraphqlQuery.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
     }
   },
   "apps/client/src/i18n/dates.ts": {
@@ -5155,48 +5047,6 @@
     },
     "@typescript-eslint/require-await": {
       "count": 2
-    }
-  },
-  "apps/client/test/graphqlClient.test.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 13
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 5
-    }
-  },
-  "apps/client/test/graphqlLazy.test.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 1
-    }
-  },
-  "apps/client/test/graphqlToday.test.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 1
     }
   },
   "apps/client/test/handoffPanel.test.ts": {

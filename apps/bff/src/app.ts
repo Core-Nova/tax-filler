@@ -12,7 +12,6 @@ import {
 import { type AppContext, destroySession } from './appShared.js';
 import { sessionCookieName } from './config.js';
 import { registerClientVersionCheck } from './clientVersion.js';
-import { registerGraphqlRoute } from './graphql/route.js';
 import { bearerClients } from './bearerPolicy.js';
 import { registerAccountRoutes } from './routes/account.js';
 import { registerAccountantProfileRoutes } from './routes/accountantProfile.js';
@@ -117,7 +116,6 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.portal) registerPortalRoutes(app, deps.portal, deps.portalLive);
   if (deps.portal) registerPublicBrandingRoute(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
-  if (deps.flags) registerGraphqlRoute(app, deps);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);

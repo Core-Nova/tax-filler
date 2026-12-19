@@ -40,7 +40,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 ## Decisions
 
 - [Architecture decision records](adr/README.md): why the main choices were made, starting with [one React Native codebase for phone and web](adr/0001-one-react-native-codebase.md)
-- [ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation](adr/0003-rest-bff-vs-graphql.md): proposed; keep REST, pilot GraphQL read-only behind a flag, confirmed or reversed by GQ06
+- [ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation](adr/0003-rest-bff-vs-graphql.md): rejected for GraphQL (GQ06); the REST BFF stays the API of record; pilot removed on 2026-12-19
 - [ADR 0004: Server stubs generated from the contracts](adr/0004-generated-server-stubs.md): accepted; in-repo generator, one endpoint interface per operation, pilot in tax-engine (C17)
 - [ADR 0005: Error tracking with a self-hosted GlitchTip, scrubbed at the source](adr/0005-error-tracking.md): accepted; BFF first behind `ops.error_reporting`, minimal sender with the log patterns (OP01)
 - [ADR 0006: No certificate pinning in the phone app](adr/0006-no-certificate-pinning-on-the-phone.md): accepted; TLS, short tokens and keystore rotation instead, with the conditions for revisiting

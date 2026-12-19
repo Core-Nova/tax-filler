@@ -257,9 +257,6 @@ importers:
       '@fastify/cookie':
         specifier: ^11.0.1
         version: 11.1.5
-      '@graphql-yoga/plugin-persisted-operations':
-        specifier: 4.1.1
-        version: 4.1.1(graphql-yoga@6.1.1(graphql@16.15.0)(pino@10.4.0))(graphql@16.15.0)
       '@nats-io/jetstream':
         specifier: ^3.5.0
         version: 3.5.0
@@ -296,12 +293,6 @@ importers:
       fastify:
         specifier: ^5.1.0
         version: 5.12.8
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
-      graphql-yoga:
-        specifier: 6.1.1
-        version: 6.1.1(graphql@16.15.0)(pino@10.4.0)
       ioredis:
         specifier: ^5.4.1
         version: 5.11.1(supports-color@7.2.0)
@@ -357,15 +348,6 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.0)(react@19.3.0)
-      '@urql/core':
-        specifier: 6.0.3
-        version: 6.0.3(graphql@16.15.0)
-      '@urql/exchange-graphcache':
-        specifier: 9.0.2
-        version: 9.0.2(@urql/core@6.0.3(graphql@16.15.0))(graphql@16.15.0)
-      '@urql/exchange-persisted':
-        specifier: 5.0.1
-        version: 5.0.1(@urql/core@6.0.3(graphql@16.15.0))
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -462,9 +444,6 @@ importers:
       toqr:
         specifier: 0.1.1
         version: 0.1.1
-      urql:
-        specifier: 5.0.4
-        version: 5.0.4(@urql/core@6.0.3(graphql@16.15.0))(react@19.3.0)
     devDependencies:
       '@stryker-mutator/core':
         specifier: ^10.1.1
@@ -493,9 +472,6 @@ importers:
       dependency-cruiser:
         specifier: ^18.7.2
         version: 18.7.2
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
       jsdom:
         specifier: ^25.0.1
         version: 25.0.1(supports-color@7.2.0)
@@ -594,14 +570,6 @@ packages:
       typescript: '>=5.8.0'
     peerDependenciesMeta:
       typescript:
-        optional: true
-
-  '@0no-co/graphql.web@1.3.4':
-    resolution: {integrity: sha512-imSwulOeDQodRy/olQmVEo2PiY6ntjkZ9eiGdw6lMYylh/tay9b7MusyJBmEnkL8GiKRKr6ltr+D42mY5bd8Bg==}
-    peerDependencies:
-      graphql: ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
-    peerDependenciesMeta:
-      graphql:
         optional: true
 
   '@ampproject/remapping@2.3.0':
@@ -1237,18 +1205,6 @@ packages:
   '@emotion/memoize@0.9.0':
     resolution: {integrity: sha512-30FAj7/EoJ5mwVPOWhAyCX+FPfMDrVecJAM+Iw9NRoSl4BBAQeqj4cApHHUXOVvIPgLVDsCFoz/hGD+5QQD1GQ==}
 
-  '@envelop/core@6.0.1':
-    resolution: {integrity: sha512-wFH1atHzCeK+iFOpWOdbpybDh9SIujMsLMDxH4WvVGa/SIMZ4ktLxH4/7Zqr9d4pT7O1r6eDQd3j981OfusZtQ==}
-    engines: {node: '>=22.15.0'}
-
-  '@envelop/instrumentation@2.0.1':
-    resolution: {integrity: sha512-BnHXPcYTGl6bskFwaeOwt7G2KwHhATOMfc2ojMno7QMFKBSxkmPs6o092LDJ+PTNHk7wv4pTIWhP4LsJkvHIew==}
-    engines: {node: '>=22.15.0'}
-
-  '@envelop/types@6.0.1':
-    resolution: {integrity: sha512-3XOc8X4FRZdKFMmSVDlHJSBIK4jKtzBpnnoKwI7Qoq1k8aqpYHJg2IXnNKpdOubB9xKsWZvIlqSCOWtAg4td+A==}
-    engines: {node: '>=22.15.0'}
-
   '@esbuild/aix-ppc64@0.21.5':
     resolution: {integrity: sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ==}
     engines: {node: '>=12'}
@@ -1803,9 +1759,6 @@ packages:
   '@fastify/ajv-compiler@4.0.7':
     resolution: {integrity: sha512-VP0yIfwlc1ohj733keYDqyHm1VWeP9VQxYomunhr90jkC4aNNibbkrRiaNgPgqj1ORxUenILR4qzA/ppYBNAtQ==}
 
-  '@fastify/busboy@3.2.7':
-    resolution: {integrity: sha512-IVR+ecpSAJX1VOn0VsDccT8dIqgekrpzxgDrZxdZoz+DCYh3OyYyaBS52zsz+qu6ruPeMrFo2fjZoMvp8SLYnQ==}
-
   '@fastify/cookie@11.1.5':
     resolution: {integrity: sha512-hs7e0otf7n/lJMpt63EFdQb5/u8kO6DeexEtLPVTybSdItC6SwJ1O0vtTyWvKNR70LZcHLlsUr/y3jFpqtyWRA==}
 
@@ -1826,65 +1779,6 @@ packages:
 
   '@fastify/proxy-addr@5.1.2':
     resolution: {integrity: sha512-uqB4QsgVoro0XDC+DIftIMGXHdBPn+lK6Ek3xXAIxPMCJfqxnbtyEoMCm2KPUVOuIosd7Cyw9HawEqMFM/UA+g==}
-
-  '@graphql-hive/logger@1.2.0':
-    resolution: {integrity: sha512-ebU1EVSPbd44EAGgyu7G9x9MgE7Pr4naR05d3kfQBnPal/Myqhx1AQqwZ8/DmYJn+vDuIeETOW5IAArSxPFgXQ==}
-    engines: {node: '>=20.0.0'}
-    peerDependencies:
-      '@logtape/logtape': ^1.2.0 || ^2.0.0
-      pino: ^9.13.0 || ^10.0.0
-      winston: '*'
-    peerDependenciesMeta:
-      '@logtape/logtape':
-        optional: true
-      pino:
-        optional: true
-      winston:
-        optional: true
-
-  '@graphql-tools/executor@4.1.10':
-    resolution: {integrity: sha512-NSkZ4Z5tYy1/UNn9nhGcBZ07KSN5FCEANiVX5dsWWMhB9etsRGJxKs5JRvv5w5TOjFyEJ/E9oGSEPir4E5Zf2A==}
-    engines: {node: '>=22.18.0'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-
-  '@graphql-tools/merge@10.0.10':
-    resolution: {integrity: sha512-xtdL8VCbZGbnn2WsYFitkWi1xrnbVpCysovjaUCnZhR3j8pCiQ1KCMdDn8z9lOk+dzCJZpPlAvHr2kICvJ661Q==}
-    engines: {node: '>=22.18.0'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-
-  '@graphql-tools/schema@11.0.10':
-    resolution: {integrity: sha512-6jzkaird7rhFR9KDjUXFtGOuAGfOfcFdINCSp5X5AnodImEnC3CYj0+YauYBGmo6jW93lCuIxCKy8jDqzH/drg==}
-    engines: {node: '>=22.18.0'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-
-  '@graphql-tools/utils@13.2.3':
-    resolution: {integrity: sha512-QVM62avswur/KjQufsP2XMHw0JxIP60HK0vYOt9XMNzmhyO+QCwuutolivh5LE847blodInrfpIiwkVE4/tigw==}
-    engines: {node: '>=22.18.0'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-
-  '@graphql-typed-document-node/core@3.2.0':
-    resolution: {integrity: sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==}
-    peerDependencies:
-      graphql: ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
-
-  '@graphql-yoga/plugin-persisted-operations@4.1.1':
-    resolution: {integrity: sha512-pnFWY7sQRFrNRFBTwyS8GPyG2+S2959RSq9N4sH/ETY7ULBCoKXmIE5BnE825qhWaiCf8Z4NcVwq/jQjiMh/Tw==}
-    engines: {node: '>=22.15.0'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-      graphql-yoga: ^6.1.1
-
-  '@graphql-yoga/subscription@6.0.0':
-    resolution: {integrity: sha512-7itRaKCigZXL5gbgtKg8+/xCB2NI5T/1p1yIcAx8fht2nEMmu/2RlQ8xtpsa25xKy/u5h4Y9nDSQo7kV/nCcBg==}
-    engines: {node: '>=22.15.0'}
-
-  '@graphql-yoga/typed-event-target@4.0.0':
-    resolution: {integrity: sha512-kqe6SXPi91qe5Ql3tB4mnD8SGXhplv5E0SpBG7JDzxDPYfxbDSVuxz/RKn0uAVLw4URkSy2P84LiMd88YxCJBQ==}
-    engines: {node: '>=22.15.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2700,9 +2594,6 @@ packages:
     resolution: {integrity: sha512-q7j5geK7xs3UJSdm9/iytUNclBnLmYx1EnSeCFXHPeutdqgIMeFeHtUZgS3EhlKxdBEAu8OwtJCwmLrEzpSs7Q==}
     engines: {node: '>=14.0.0'}
 
-  '@repeaterjs/repeater@3.1.0':
-    resolution: {integrity: sha512-TaoVksZRSx2KWYYpyLQtMQXXeS98VsgZImzW65xmiVgbYhXLk+aEsmzPLirqVuE4/XuUapH2iMtxUzaBNDzdSQ==}
-
   '@rollup/rollup-android-arm-eabi@4.68.3':
     resolution: {integrity: sha512-mqfypgH/liYjaSCoPI4erckUcROgZtmFUUmyOJ05oyayi/tVqOEYAzWP7ufqCoCT3xB31Fw4XIVO/jX42hYvKA==}
     cpu: [arm]
@@ -3025,19 +2916,6 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@urql/core@6.0.3':
-    resolution: {integrity: sha512-0F39XWR21+IVLJfsqBvLShvoSzxT6h6wWXwrDhN8j9J+IEVOpQIUNHwpgjsp+2ePzn9aCH+rpDonn3HOAUnn9A==}
-
-  '@urql/exchange-graphcache@9.0.2':
-    resolution: {integrity: sha512-KPwLQpRhnJ5VePbOtDGDyn61P702vGQENL0hW69FtuxMGohJXjW5dRJybPFTkrhxll8AFIMGI0FYe/NqdsGspQ==}
-    peerDependencies:
-      '@urql/core': ^6.0.0
-
-  '@urql/exchange-persisted@5.0.1':
-    resolution: {integrity: sha512-tV8gR2ZdYBocZH6FMGp9vFjXA6lz3yVQfYuBSzmPwaKU38yMNJd+HOxa8u4GFg1cCS6mfhdhkR51HuSaDZFblQ==}
-    peerDependencies:
-      '@urql/core': ^6.0.0
-
   '@vitest/coverage-v8@2.1.9':
     resolution: {integrity: sha512-Z2cOr0ksM00MpEfyVE8KXIYPEcBFxdbLSs56L8PO0QQMxt/6bDj45uQfxoc96v05KW3clk7vvgP0qfDit9DmfQ==}
     peerDependencies:
@@ -3075,30 +2953,6 @@ packages:
 
   '@vitest/utils@2.1.9':
     resolution: {integrity: sha512-v0psaMSkNJ3A2NMrUEHFRzJtDPFn+/VWZ5WxImB21T9fjucJRmS7xCS3ppEnARb9y11OAzaD+P2Ps+b+BGX5iQ==}
-
-  '@whatwg-node/disposablestack@0.1.0':
-    resolution: {integrity: sha512-ok0A9+D+mdeb3w1GNCpVr+2gVVLRWKo9Ywm/whNsoWSNfNg3jNxS0/wUF6NSUYbfOtFGu2wZgJnLjasbaQEfvA==}
-    engines: {node: '>=22.15.0'}
-
-  '@whatwg-node/events@0.1.2':
-    resolution: {integrity: sha512-ApcWxkrs1WmEMS2CaLLFUEem/49erT3sxIVjpzU5f6zmVcnijtDSrhoK2zVobOIikZJdH63jdAXOrvjf6eOUNQ==}
-    engines: {node: '>=18.0.0'}
-
-  '@whatwg-node/fetch@0.12.1':
-    resolution: {integrity: sha512-MjSXerFVxhWwPXZMNp4b4Q3WZMEIqzinHVWuH5tF2LNGy4hHypqPJCNpaR6bEZbaGdlH+r5dRAmQ8bxowcetjQ==}
-    engines: {node: '>=22.15.0'}
-
-  '@whatwg-node/node-fetch@0.9.4':
-    resolution: {integrity: sha512-7jJAjA1HjBXxcIRU6TriphDFKl2X7JajiYTML85oDkKh7dD92H0eypFhzJaOwfERs0ZFjHIL7EeFHnr9TujMIQ==}
-    engines: {node: '>=22.15.0'}
-
-  '@whatwg-node/promise-helpers@2.0.2':
-    resolution: {integrity: sha512-RKVGTBAuYfObHxUFjlTFmlDndmuXBxkN56yj3z6EQpNpT55R/xaMhTi4+9yXZ5UoDXbKLAsZHCP8ycoWHM/Vdg==}
-    engines: {node: '>=22.15.0'}
-
-  '@whatwg-node/server@0.13.3':
-    resolution: {integrity: sha512-Q5rweDuJ+ExmykRqnAFXv+V/hC6Rk4lQUsgaiYdmxrxBJqAv6isQtq7GgQyzbcS2VL09Ab4hwHyg8yI7QYrM3Q==}
-    engines: {node: '>=22.15.0'}
 
   '@xmldom/xmldom@0.8.15':
     resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
@@ -4390,16 +4244,6 @@ packages:
 
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
-
-  graphql-yoga@6.1.1:
-    resolution: {integrity: sha512-N5LXp9W6o0sStOI7ILkhzYr4NSlf1PXgxHFH3/iCqaJDxm+xPT41nYOGtK+3brpUfVmjfDtJk1yd57qLshKj1w==}
-    engines: {node: '>=22.15.0'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-
-  graphql@16.15.0:
-    resolution: {integrity: sha512-32kz9FecohDiC/tgcViwnRXM7HFBVTPiW7pHO+DikKOI5KjhU/jNULOReXsrFqt2WAYbE9xFXsTffJw6iTO8qw==}
-    engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
 
   handlebars@4.7.10:
     resolution: {integrity: sha512-P5VJMVM7qgBn6vjXMw8WG9uVI+ncf2pi72j4de4yz5ZULLj2RGqLYaKOYGsgyrViQ0tePOVlN1tDCCXXtFqXKg==}
@@ -6164,9 +6008,6 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
-  tslib@2.9.1:
-    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
-
   tsx@4.23.15:
     resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
     engines: {node: '>=18.0.0'}
@@ -6280,15 +6121,6 @@ packages:
 
   url-template@2.0.8:
     resolution: {integrity: sha512-XdVKMF4SJ0nP/O7XIPB0JwAEuT9lDIYnNsK8yGVe43y0AWoKeJNdv3ZNWh7ksJ6KqQFjOO6ox/VEitLnaVNufw==}
-
-  urlpattern-polyfill@10.1.0:
-    resolution: {integrity: sha512-IGjKp/o0NL3Bso1PymYURCJxMPNAf/ILOpendP9f5B6e1rTJgdgiOvgfoT8VxCAdY+Wisb9uhGaJJf3yZ2V9nw==}
-
-  urql@5.0.4:
-    resolution: {integrity: sha512-OKNx8hUtt6RPSfsMsTsvas9rvMNN7BPMTvbXCwbiuO/mYa8Y+G4pxTzMJL7Sf1jXwR9gMpQheJ21LQy+nUjMkw==}
-    peerDependencies:
-      '@urql/core': ^6.0.0
-      react: '>= 16.8.0'
 
   use-latest-callback@0.2.6:
     resolution: {integrity: sha512-FvRG9i1HSo0wagmX63Vrm8SnlUU3LMM3WyZkQ76RnslpBrX694AdG4A0zQBx2B3ZifFA0yv/BaEHGBnEax5rZg==}
@@ -6443,9 +6275,6 @@ packages:
     engines: {node: '>=8'}
     hasBin: true
 
-  wonka@6.3.6:
-    resolution: {integrity: sha512-MXH+6mDHAZ2GuMpgKS055FR6v0xVP3XwquxIMYXgiW+FejHQlMGlvVRZT4qMCxR+bEo/FCtIdKxwej9WV3YQag==}
-
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
@@ -6574,10 +6403,6 @@ snapshots:
   2g@1.0.1(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
-
-  '@0no-co/graphql.web@1.3.4(graphql@16.15.0)':
-    optionalDependencies:
-      graphql: 16.15.0
 
   '@ampproject/remapping@2.3.0':
     dependencies:
@@ -7668,23 +7493,6 @@ snapshots:
 
   '@emotion/memoize@0.9.0': {}
 
-  '@envelop/core@6.0.1':
-    dependencies:
-      '@envelop/instrumentation': 2.0.1
-      '@envelop/types': 6.0.1
-      '@whatwg-node/promise-helpers': 2.0.2
-      tslib: 2.9.1
-
-  '@envelop/instrumentation@2.0.1':
-    dependencies:
-      '@whatwg-node/promise-helpers': 2.0.2
-      tslib: 2.9.1
-
-  '@envelop/types@6.0.1':
-    dependencies:
-      '@whatwg-node/promise-helpers': 2.0.2
-      tslib: 2.9.1
-
   '@esbuild/aix-ppc64@0.21.5':
     optional: true
 
@@ -8291,8 +8099,6 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       fast-uri: 4.2.3
 
-  '@fastify/busboy@3.2.7': {}
-
   '@fastify/cookie@11.1.5':
     dependencies:
       cookie: 2.0.2
@@ -8316,62 +8122,6 @@ snapshots:
     dependencies:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
-
-  '@graphql-hive/logger@1.2.0(pino@10.4.0)':
-    optionalDependencies:
-      pino: 10.4.0
-
-  '@graphql-tools/executor@4.1.10(graphql@16.15.0)':
-    dependencies:
-      '@graphql-tools/utils': 13.2.3(graphql@16.15.0)
-      '@graphql-typed-document-node/core': 3.2.0(graphql@16.15.0)
-      '@repeaterjs/repeater': 3.1.0
-      '@whatwg-node/disposablestack': 0.1.0
-      '@whatwg-node/promise-helpers': 2.0.2
-      graphql: 16.15.0
-      tslib: 2.9.1
-
-  '@graphql-tools/merge@10.0.10(graphql@16.15.0)':
-    dependencies:
-      '@graphql-tools/utils': 13.2.3(graphql@16.15.0)
-      graphql: 16.15.0
-      tslib: 2.9.1
-
-  '@graphql-tools/schema@11.0.10(graphql@16.15.0)':
-    dependencies:
-      '@graphql-tools/merge': 10.0.10(graphql@16.15.0)
-      '@graphql-tools/utils': 13.2.3(graphql@16.15.0)
-      graphql: 16.15.0
-      tslib: 2.9.1
-
-  '@graphql-tools/utils@13.2.3(graphql@16.15.0)':
-    dependencies:
-      '@graphql-typed-document-node/core': 3.2.0(graphql@16.15.0)
-      '@whatwg-node/promise-helpers': 2.0.2
-      graphql: 16.15.0
-      tslib: 2.9.1
-
-  '@graphql-typed-document-node/core@3.2.0(graphql@16.15.0)':
-    dependencies:
-      graphql: 16.15.0
-
-  '@graphql-yoga/plugin-persisted-operations@4.1.1(graphql-yoga@6.1.1(graphql@16.15.0)(pino@10.4.0))(graphql@16.15.0)':
-    dependencies:
-      '@whatwg-node/promise-helpers': 2.0.2
-      graphql: 16.15.0
-      graphql-yoga: 6.1.1(graphql@16.15.0)(pino@10.4.0)
-
-  '@graphql-yoga/subscription@6.0.0':
-    dependencies:
-      '@graphql-yoga/typed-event-target': 4.0.0
-      '@repeaterjs/repeater': 3.1.0
-      '@whatwg-node/events': 0.1.2
-      tslib: 2.9.1
-
-  '@graphql-yoga/typed-event-target@4.0.0':
-    dependencies:
-      '@repeaterjs/repeater': 3.1.0
-      tslib: 2.9.1
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -9333,8 +9083,6 @@ snapshots:
 
   '@remix-run/router@1.23.4': {}
 
-  '@repeaterjs/repeater@3.1.0': {}
-
   '@rollup/rollup-android-arm-eabi@4.68.3':
     optional: true
 
@@ -9657,26 +9405,6 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@urql/core@6.0.3(graphql@16.15.0)':
-    dependencies:
-      '@0no-co/graphql.web': 1.3.4(graphql@16.15.0)
-      wonka: 6.3.6
-    transitivePeerDependencies:
-      - graphql
-
-  '@urql/exchange-graphcache@9.0.2(@urql/core@6.0.3(graphql@16.15.0))(graphql@16.15.0)':
-    dependencies:
-      '@0no-co/graphql.web': 1.3.4(graphql@16.15.0)
-      '@urql/core': 6.0.3(graphql@16.15.0)
-      wonka: 6.3.6
-    transitivePeerDependencies:
-      - graphql
-
-  '@urql/exchange-persisted@5.0.1(@urql/core@6.0.3(graphql@16.15.0))':
-    dependencies:
-      '@urql/core': 6.0.3(graphql@16.15.0)
-      wonka: 6.3.6
-
   '@vitest/coverage-v8@2.1.9(supports-color@7.2.0)(vitest@2.1.9(@types/node@22.20.5)(jsdom@25.0.1(supports-color@7.2.0))(lightningcss@1.33.0)(supports-color@7.2.0)(terser@5.51.2))':
     dependencies:
       '@ampproject/remapping': 2.3.0
@@ -9734,39 +9462,6 @@ snapshots:
       '@vitest/pretty-format': 2.1.9
       loupe: 3.2.1
       tinyrainbow: 1.2.0
-
-  '@whatwg-node/disposablestack@0.1.0':
-    dependencies:
-      '@whatwg-node/promise-helpers': 2.0.2
-      tslib: 2.9.1
-
-  '@whatwg-node/events@0.1.2':
-    dependencies:
-      tslib: 2.9.1
-
-  '@whatwg-node/fetch@0.12.1':
-    dependencies:
-      '@whatwg-node/node-fetch': 0.9.4
-      urlpattern-polyfill: 10.1.0
-
-  '@whatwg-node/node-fetch@0.9.4':
-    dependencies:
-      '@fastify/busboy': 3.2.7
-      '@whatwg-node/disposablestack': 0.1.0
-      '@whatwg-node/promise-helpers': 2.0.2
-      tslib: 2.9.1
-
-  '@whatwg-node/promise-helpers@2.0.2':
-    dependencies:
-      tslib: 2.9.1
-
-  '@whatwg-node/server@0.13.3':
-    dependencies:
-      '@envelop/instrumentation': 2.0.1
-      '@whatwg-node/disposablestack': 0.1.0
-      '@whatwg-node/fetch': 0.12.1
-      '@whatwg-node/promise-helpers': 2.0.2
-      tslib: 2.9.1
 
   '@xmldom/xmldom@0.8.15': {}
 
@@ -11237,28 +10932,6 @@ snapshots:
   gopd@1.2.0: {}
 
   graceful-fs@4.2.12: {}
-
-  graphql-yoga@6.1.1(graphql@16.15.0)(pino@10.4.0):
-    dependencies:
-      '@envelop/core': 6.0.1
-      '@envelop/instrumentation': 2.0.1
-      '@graphql-hive/logger': 1.2.0(pino@10.4.0)
-      '@graphql-tools/executor': 4.1.10(graphql@16.15.0)
-      '@graphql-tools/schema': 11.0.10(graphql@16.15.0)
-      '@graphql-tools/utils': 13.2.3(graphql@16.15.0)
-      '@graphql-yoga/subscription': 6.0.0
-      '@whatwg-node/fetch': 0.12.1
-      '@whatwg-node/promise-helpers': 2.0.2
-      '@whatwg-node/server': 0.13.3
-      graphql: 16.15.0
-      lru-cache: 10.4.3
-      tslib: 2.9.1
-    transitivePeerDependencies:
-      - '@logtape/logtape'
-      - pino
-      - winston
-
-  graphql@16.15.0: {}
 
   handlebars@4.7.10:
     dependencies:
@@ -13326,8 +12999,6 @@ snapshots:
 
   tslib@2.8.1: {}
 
-  tslib@2.9.1: {}
-
   tsx@4.23.15:
     dependencies:
       esbuild: 0.28.2
@@ -13414,14 +13085,6 @@ snapshots:
       punycode: 2.3.1
 
   url-template@2.0.8: {}
-
-  urlpattern-polyfill@10.1.0: {}
-
-  urql@5.0.4(@urql/core@6.0.3(graphql@16.15.0))(react@19.3.0):
-    dependencies:
-      '@urql/core': 6.0.3(graphql@16.15.0)
-      react: 19.3.0
-      wonka: 6.3.6
 
   use-latest-callback@0.2.6(react@19.3.0):
     dependencies:
@@ -13612,8 +13275,6 @@ snapshots:
     dependencies:
       siginfo: 2.0.0
       stackback: 0.0.2
-
-  wonka@6.3.6: {}
 
   word-wrap@1.2.5: {}
 

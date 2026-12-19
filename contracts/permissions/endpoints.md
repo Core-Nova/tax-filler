@@ -1143,19 +1143,4 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/portal/booking/meetings/{id}/reschedule` | `portal.message` | @DecidedInService |
 | POST | `/v1/portal/booking/meetings/{id}/cancel` | `portal.message` | @DecidedInService |
 
-## GraphQL operations ([contracts/graphql](../graphql/schema.graphql))
-
-Persisted operations of the BFF (`/api/graphql`, flag `bff.graphql`). Each root field is answered by the REST
-route's service function with the caller's token ([fields.yaml](../graphql/fields.yaml)), so the permission is
-that route's.
-
-| Operation | Field | Reads | REST route behind it | Permission |
-| --- | --- | --- | --- | --- |
-| FirmToday | `me` | `id`, `roles`, `via`, `csrfToken` | `GET /api/v1/me` | none (the caller's own session (who is signed in, CSRF token); no stored user data) |
-| FirmToday | `firmToday` | `sections.key`, `sections.count`, `sections.items`, `partial` | `GET /api/firm/v1/today` | `firm.read`; Each section is filtered by the services with the caller's own permissions and client access. |
-| HomeScreen | `me` | `id`, `roles`, `tier`, `via`, `csrfToken` | `GET /api/v1/me` | none (the caller's own session (who is signed in, CSRF token); no stored user data) |
-| HomeScreen | `home` | `case.id`, `case.taxYear`, `case.status`, `case.version`, `stages.id`, `stages.state`, `progress.answered`, `progress.total`, `missingCount`, `next.screen`, `next.key` | `GET /api/v1/home` | `case.read` |
-| HomeScreen | `cases` | `id`, `taxYear`, `country`, `jurisdiction`, `currency`, `status`, `version`, `kind`, `originalCaseId`, `filedAt` | `GET /api/v1/cases` | `case.read` |
-| HomeScreen | `portalHome` | `todos.kind`, `todos.id`, `todos.title`, `todos.due`, `todos.status`, `todos.actions`, `partial` | `GET /api/portal/v1/home` | `portal.read` |
-
 Back to [permissions](README.md).

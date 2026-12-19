@@ -270,8 +270,6 @@ layout and index chunks and the shared chunks they need) went from 677 KB to 466
   workspace's code now loads with the firm routes. More, smaller files: all JavaScript is 198 files, 925 KB gzip.
 - The firm workspace's text (`i18n/firmTables.ts`, 20 tables) is added to `messages` by `i18n/firmCatalog.ts`, which the
   firm shell imports; `test/firmCatalog.test.ts` checks that no module a non-firm route imports uses one of its keys.
-- The GraphQL pilot (urql and its cache) is in `graphql/runtime.ts`, loaded with `import()` on the first GraphQL read
-  (`graphql/useGraphqlQuery.ts`); with flag `bff.graphql` off it is never downloaded (`test/graphqlLazy.test.tsx`).
 
 Next candidate: the English text (about 25 KB gzip of the first load) could load when someone switches language.
 

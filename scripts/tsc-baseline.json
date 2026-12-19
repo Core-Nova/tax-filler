@@ -1,6 +1,5 @@
 {
   "apps/admin|vite.config.ts|TS7016": 1,
-  "apps/client|src/graphql/client.ts|TS2345": 1,
   "apps/client|test/a11yCookieConsent.test.tsx|TS2488": 1,
   "apps/client|test/accountantWorkspace.test.tsx|TS2488": 1,
   "apps/client|test/consents.test.tsx|TS2322": 1,

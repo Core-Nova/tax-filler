@@ -59,8 +59,6 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/api(/|$)',
     '~/api/(firm|portal)/v1/events$',
     '~/api/(firm|portal)/v1/events$',
-    '~/api/graphql$',
-    '~/api/graphql$',
     '~/login(/|$)',
     '~/v1/email/unsubscribe/(?<token>[A-Za-z0-9_.-]{1,512})$',
     '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
@@ -439,8 +437,8 @@ test('the generated overlays carry their own web origin', () => {
       .filter(Boolean);
     assert.equal(
       cors.length,
-      6,
-      'the six bff routes: /api, /api/graphql and the event stream, bearer and cookie',
+      4,
+      'the four bff routes: /api and the event stream, bearer and cookie',
     );
     for (const c of cors) assert.deepEqual(c.config.origins, [`https://${host}`], env);
   }

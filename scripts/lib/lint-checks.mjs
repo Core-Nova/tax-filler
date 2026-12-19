@@ -182,7 +182,7 @@ export const CHECKS = [
     id: 'contracts',
     run: 'pnpm contracts:check',
     paths:
-      /^(contracts|packages\/api-types)\/|^scripts\/(check-contracts|contract|event|graphql|service-calls|nats|lib\/(nats|service-calls|kotlin))|^(services|apps)\/.*\/(src|test)\//,
+      /^(contracts|packages\/api-types)\/|^scripts\/(check-contracts|contract|event|service-calls|nats|lib\/(nats|service-calls|kotlin))|^(services|apps)\/.*\/(src|test)\//,
     ci: 'lint',
     ciTool: true,
   },

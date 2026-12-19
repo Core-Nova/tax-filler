@@ -18,8 +18,6 @@
     "test:web": "vitest run",
     "test:coverage": "node ../../scripts/run-coverage.mjs",
     "test:native": "vitest run -c vitest.native.config.ts",
-    "graphql:gen": "node scripts/graphql-codegen.mjs",
-    "graphql:check": "node scripts/graphql-codegen.mjs --check",
     "assets:generate": "node scripts/generate-assets.mjs",
     "release:check": "node scripts/check-release.mjs",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs --ignore-known",
@@ -32,9 +30,6 @@
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/netinfo": "12.0.1",
     "@tanstack/react-query": "^5.108.7",
-    "@urql/core": "6.0.3",
-    "@urql/exchange-graphcache": "9.0.2",
-    "@urql/exchange-persisted": "5.0.1",
     "buffer": "^6.0.3",
     "expo": "~58.0.25",
     "expo-auth-session": "~58.0.20",
@@ -66,8 +61,7 @@
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-web": "^0.21.4",
-    "toqr": "0.1.1",
-    "urql": "5.0.4"
+    "toqr": "0.1.1"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
@@ -79,7 +73,6 @@
     "@types/react": "~19.3.0",
     "@vitest/coverage-v8": "2.1.9",
     "dependency-cruiser": "^18.7.2",
-    "graphql": "16.15.0",
     "jsdom": "^25.0.1",
     "typescript": "~6.0.3",
     "vitest": "^2.1.4",

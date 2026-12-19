@@ -195,8 +195,7 @@ export async function firmApp(
 }
 
 /**
- * Builds and closes one BFF so the one-time cold start of the process (first module evaluation and GraphQL schema
- * build, seconds on a loaded machine) is not charged to the first test of a file. Call it from `beforeAll`.
+ * Builds and closes one BFF so the one-time cold start of the process (first module evaluation, seconds on a loaded machine) is not charged to the first test of a file. Call it from `beforeAll`.
  */
 export async function warmUp(): Promise<void> {
   await (await firmApp()).app.close();
