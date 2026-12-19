@@ -119,6 +119,7 @@ class NatsPermissionsProbeTest {
                         ConsumerConfiguration
                             .builder()
                             .deliverPolicy(DeliverPolicy.ByStartTime)
+                            // test-quality: allow-clock the real NATS server judges the start time against its own clock
                             .startTime(ZonedDateTime.now().minusMinutes(10))
                             .build(),
                     ).build()

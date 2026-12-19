@@ -59,6 +59,7 @@ class BgDetailsRulesTest {
         val details =
             mapOf(
                 "egn" to badEgn,
+                // test-quality: synthetic the IBAN registry's published example, a test vector
                 "iban" to "DE89370400440532013000",
                 "taxResidence" to "MARS",
                 "email" to "nope",

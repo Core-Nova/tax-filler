@@ -8,7 +8,9 @@ class RedactorTest {
     @Test
     fun `masks personal numbers, ibans, emails and tokens`() {
         Redactor.redact("egn 8001010008 saved") shouldBe "egn [personal-number] saved"
+        // test-quality: synthetic the published example IBAN of the IBAN registry, a test vector for the redactor
         Redactor.redact("refund to BG80BNBG96611020345678 ok") shouldBe "refund to [iban] ok"
+        // test-quality: synthetic the published example IBAN of the IBAN registry, a test vector for the redactor
         Redactor.redact("refund to BG80 BNBG 9661 1020 3456 78 ok") shouldNotContain "9661"
         Redactor.redact("user test.person@example.com signed in") shouldBe "user [email] signed in"
         Redactor.redact("Authorization: Bearer abcDEF123456.xyz") shouldBe "Authorization: Bearer [token]"

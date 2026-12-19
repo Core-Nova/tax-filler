@@ -73,9 +73,10 @@ class MessagingTest {
         seconds: Long = 10,
         condition: () -> Boolean,
     ): Boolean {
-        val end = System.currentTimeMillis() + seconds * 1000
-        while (System.currentTimeMillis() < end) {
+        val end = System.nanoTime() + seconds * 1_000_000_000
+        while (System.nanoTime() < end) {
             if (condition()) return true
+            // test-quality: allow-sleep polls a real NATS consumer
             Thread.sleep(50)
         }
         return condition()
@@ -152,6 +153,7 @@ class MessagingTest {
         }
         publish("poison", "m3")
         waitFor { gaveUp.get() == 1 } shouldBe true
+        // test-quality: allow-sleep proves a negative: no redelivery after the last attempt
         Thread.sleep(1_000)
         attempts.get() shouldBe 3
         waitFor { pending() == (0L to 0L) } shouldBe true
@@ -175,6 +177,7 @@ class MessagingTest {
         publish("event-a", "n2")
         publish("event-b", "n3")
         waitFor { pending() == (0L to 0L) && handled.get() >= 2 } shouldBe true
+        // test-quality: allow-sleep proves a negative: the duplicate is not handled
         Thread.sleep(500)
         handled.get() shouldBe 2
     }

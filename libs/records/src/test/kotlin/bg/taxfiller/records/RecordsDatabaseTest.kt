@@ -29,6 +29,8 @@ class RecordsDatabaseTest {
         SingleConnectionDataSource("jdbc:postgresql://localhost:5432/filing", "filing_svc", "dev-service", true)
     private val jdbc = JdbcClient.create(dataSource)
     private val tx = TransactionTemplate(DataSourceTransactionManager(dataSource))
+    private val fixedAt = Instant.parse("2026-01-01T00:00:00Z")
+
     private val firmA = UUID.randomUUID()
     private val firmB = UUID.randomUUID()
 
@@ -129,10 +131,10 @@ class RecordsDatabaseTest {
     @Test
     fun `row-level security shows one firm's rows only, and none with no firm bound`() {
         val record = RecordRef(firmA, "job", UUID.randomUUID())
-        inFirm(firmA) { ActivityLog(jdbc).add(record, HistoryLine(Instant.now(), "m-1", HistoryKind.CREATED)) }
+        inFirm(firmA) { ActivityLog(jdbc).add(record, HistoryLine(fixedAt, "m-1", HistoryKind.CREATED)) }
         inFirm(firmB) { ActivityLog(jdbc).page(record, null).items }.shouldContainExactly(emptyList())
         tx.execute { ActivityLog(jdbc).page(record, null).items }!!.shouldContainExactly(emptyList())
-        shouldThrow<Exception> { inFirm(firmB) { ActivityLog(jdbc).add(record, HistoryLine(Instant.now(), "m-9", HistoryKind.EDITED)) } }
+        shouldThrow<Exception> { inFirm(firmB) { ActivityLog(jdbc).add(record, HistoryLine(fixedAt, "m-9", HistoryKind.EDITED)) } }
         inFirm(firmA) { ActivityLog(jdbc).page(record, null).items }.size shouldBe 1
     }
 

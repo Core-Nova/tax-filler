@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BreakGlassSession,
   displayStatus,
@@ -9,14 +9,22 @@ import { CSRF, type Handler, mockFetch, renderApp, signedInAs } from './helpers'
 
 vi.mock('../src/features/session/api/navigation', () => ({ goTo: vi.fn() }));
 
+beforeEach(() => {
+  // only Date is frozen, so timers and waitFor still run; the screens and the model read the same fixed time
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 const USER = '5b0c7a52-3f1e-4d2a-9b8c-1a2b3c4d5e6f';
 const CASE_ID = '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90';
 const REQ = '00000000-0000-4000-8000-000000000001';
-const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+const NOW = Date.parse('2026-06-01T12:00:00Z');
+const minutesFromNow = (m: number) => new Date(NOW + m * 60_000).toISOString();
 
 const session = (over: Partial<BreakGlassSession> = {}): BreakGlassSession => ({
   id: REQ,

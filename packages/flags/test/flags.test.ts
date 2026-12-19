@@ -107,6 +107,7 @@ describe('registry', () => {
   });
 
   it('has no flag past its removal date today', () => {
+    // test-quality: allow-clock guards the real registry against flags kept past their removal date, which only the real date can show
     expect(FlagRegistry.fromFile(REPOSITORY_REGISTRY).expired(new Date())).toEqual([]);
   });
 

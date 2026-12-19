@@ -220,12 +220,15 @@ class NatsMessagingIntegrationTest {
     @Test
     fun `the revoked grant feed follows an ordered consumer and reads a newer payload tolerantly`() {
         publisher().use { pub ->
+            // test-quality: allow-clock the real NATS server's timestamps
             val cache = RevokedGrantCache(Clock.systemUTC())
             val feedSettings =
                 RevokedGrantFeedSettings(stream = names.spec, subject = names.subject("revoked"), replay = Duration.ofMinutes(5))
+            // test-quality: allow-clock the real NATS server's timestamps
             val now = Instant.now()
             val body = """{"grantId":"g-it","occurredAt":"$now","expiresAt":"${now.plusSeconds(600)}","reason":"revoked"}"""
             pub.publish(names.subject("revoked"), "rev-1", FutureEvents.newer(names.subject("revoked"), body))
+            // test-quality: allow-clock the real NATS server's timestamps
             RevokedGrantFeed(server.url, "it-feed", cache, Clock.systemUTC(), feedSettings).start().use {
                 awaitTrue { "g-it" in cache.ids() }
             }
@@ -272,6 +275,7 @@ class NatsMessagingIntegrationTest {
         val end = System.nanoTime() + Duration.ofSeconds(seconds).toNanos()
         while (System.nanoTime() < end) {
             if (runCatching(condition).getOrDefault(false)) return
+            // test-quality: allow-sleep polls a real NATS server
             Thread.sleep(100)
         }
         error("condition not met within $seconds s")

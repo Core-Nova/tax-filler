@@ -6,9 +6,12 @@ import org.junit.jupiter.api.Test
 class IbanTest {
     @Test
     fun `iban validates the published examples of any country`() {
+        // test-quality: synthetic the IBAN registry's published example, a test vector
         Iban.isValid("BG80BNBG96611020345678") shouldBe true
         Iban.isValid("bg80 bnbg 9661 1020 3456 78") shouldBe true
+        // test-quality: synthetic the IBAN registry's published example, a test vector
         Iban.isValid("GB82WEST12345698765432") shouldBe true
+        // test-quality: synthetic the IBAN registry's published example, a test vector
         Iban.isValid("DE89370400440532013000") shouldBe true
         Iban.isValid("BG81BNBG96611020345678") shouldBe false
         Iban.isValid("BG80") shouldBe false
@@ -17,6 +20,7 @@ class IbanTest {
 
     @Test
     fun `normalise removes spaces and upper-cases`() {
+        // test-quality: synthetic the IBAN registry's published example, a test vector
         Iban.normalise("gb82 west 1234 5698 7654 32") shouldBe "GB82WEST12345698765432"
     }
 

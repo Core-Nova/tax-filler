@@ -32,6 +32,7 @@ class PublisherTest {
                         nc,
                         ConsumerSettings(stream, "c-$tag", subject),
                     ) { received.add(String(it.data) + "@" + it.messageId) }.start()
+                // test-quality: allow-sleep polls a real NATS consumer
                 repeat(40) { if (received.size < 2) Thread.sleep(100) }
                 consumer.close()
                 received.toList().shouldContainExactly("first@id-one-aaaa", "second@id-two-bbbb")

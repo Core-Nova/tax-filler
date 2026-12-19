@@ -39,6 +39,7 @@ class TestTokens(
     fun user(
         subject: String,
         roles: Set<Role> = setOf(Role.TAX_USER),
+        // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
         expiresAt: Instant = Instant.now().plusSeconds(600),
         issuer: String = this.issuer,
         audience: String = this.audience,
@@ -56,6 +57,7 @@ class TestTokens(
         roles: Set<Role>,
         azp: String?,
     ): String {
+        // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
         val claims = baseClaims(subject, roles, Instant.now().plusSeconds(600), issuer, audience).claim("amr", defaultAmr(roles))
         if (azp != null) claims.claim("azp", azp)
         return sign(claims.build())
@@ -67,6 +69,7 @@ class TestTokens(
         roles: Set<Role>,
         amr: List<String>,
     ): String {
+        // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
         val claims = baseClaims(subject, roles, Instant.now().plusSeconds(600), issuer, audience).claim("azp", defaultAzp(roles))
         if (amr.isNotEmpty()) claims.claim("amr", amr)
         return sign(claims.build())
@@ -83,6 +86,7 @@ class TestTokens(
         amr: List<String> = listOf("pwd", "otp", "mfa"),
     ): String =
         sign(
+            // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
             baseClaims(subject, setOf(Role.ACCOUNTANT), Instant.now().plusSeconds(600), issuer, audience)
                 .claim("amr", amr)
                 .claim("azp", APP_CLIENT)
@@ -107,7 +111,9 @@ class TestTokens(
                 .subject(subject)
                 .issuer(issuer)
                 .audience(target)
+                // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
                 .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
                 .expirationTime(Date.from(Instant.now().plusSeconds(300)))
                 .claim("azp", subject)
                 .claim("roles", emptyList<String>())
@@ -121,6 +127,7 @@ class TestTokens(
         accountantId: String,
         scopes: Set<String>,
         taxYears: Set<Int>,
+        // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
         expiresAt: Instant = Instant.now().plusSeconds(300),
         grantExpiresAt: Instant? = null,
     ): String =
@@ -143,6 +150,7 @@ class TestTokens(
         scopes: Set<String>,
     ): String =
         sign(
+            // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
             baseClaims(clientId, setOf(Role.TAX_USER), Instant.now().plusSeconds(300), issuer, audience)
                 .claim("act", mapOf("sub" to accountantId))
                 .claim("scope", scopes.joinToString(" "))
@@ -159,6 +167,7 @@ class TestTokens(
         accountantId: String,
     ): String =
         sign(
+            // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
             baseClaims(clientId, setOf(Role.TAX_USER), Instant.now().plusSeconds(300), issuer, audience)
                 .claim("act", mapOf("sub" to accountantId))
                 .claim("scope", "case:read")
@@ -197,6 +206,7 @@ class TestTokens(
             .subject(subject)
             .issuer(issuer)
             .audience(audience)
+            // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
             .issueTime(Date.from(Instant.now().minusSeconds(1)))
             .expirationTime(Date.from(expiresAt))
             .claim("roles", roles.map { it.name })

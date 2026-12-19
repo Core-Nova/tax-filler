@@ -75,6 +75,7 @@ class WebLibraryTest {
             status { isUnauthorized() }
             jsonPath("$.code") { value("invalid_token") }
         }
+        // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
         val expired = tokens.user("u1", expiresAt = Instant.now().minusSeconds(300))
         mvc.get("/me") { header("Authorization", "Bearer $expired") }.andExpect { status { isUnauthorized() } }
     }

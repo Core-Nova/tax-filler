@@ -20,7 +20,7 @@ object PrintSamples {
     const val SECRET_LABEL = "Тайна сума"
 
     /** A synthetic ЕГН with a valid check digit (born 15.01.1990); it is made up, not a person's number. */
-    const val SPOUSE_EGN = "9001150001"
+    const val SPOUSE_EGN = "9001150001" // test-quality: synthetic made up, belongs to no person
     const val DECLARANT_ID = "0000000011"
     const val FIRST_CHILD_ID = "0000000022"
     const val SECOND_CHILD_ID = "0000000033"

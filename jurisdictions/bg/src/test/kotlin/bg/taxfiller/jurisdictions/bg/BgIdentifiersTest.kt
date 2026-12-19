@@ -29,6 +29,7 @@ class BgIdentifiersTest {
     @Test
     fun `egn decodes the century from the month`() {
         Egn.birthDate("8001010008") shouldBe LocalDate.of(1980, 1, 1)
+        // test-quality: synthetic a checksum-valid test id with a made-up birth date, to test the 2000s century code
         Egn.birthDate("0541010000") shouldBe LocalDate.of(2005, 1, 1)
         Egn.birthDate("9921010000") shouldBe LocalDate.of(1899, 1, 1)
     }
@@ -97,6 +98,7 @@ class BgIdentifiersTest {
         bySchema.getValue("egn").check(" 8001 010008 ") shouldBe IdentifierCheck.Valid("8001010008")
         bySchema.getValue("lnch").check("1000000001") shouldBe IdentifierCheck.Valid("1000000001")
         bySchema.getValue("eik").check("831 650 349") shouldBe IdentifierCheck.Valid("831650349")
+        // test-quality: synthetic the IBAN registry's published example, a test vector
         bySchema.getValue("iban").check("bg80 bnbg 9661 1020 3456 78") shouldBe IdentifierCheck.Valid("BG80BNBG96611020345678")
         bySchema.getValue("egn").check("8001010009") shouldBe IdentifierCheck.Invalid(BgIdentifier.INVALID_CHECKSUM)
     }

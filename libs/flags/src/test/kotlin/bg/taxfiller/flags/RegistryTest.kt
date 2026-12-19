@@ -46,6 +46,7 @@ class RegistryTest {
 
     @Test
     fun `no real flag is past its removal date`() {
+        // test-quality: allow-clock guards the real registry against flags kept past their removal date, which only the real date can show
         val today = LocalDate.now(Clock.systemUTC())
         FlagRegistry.fromClasspath().expired(today).map { it.key } shouldBe emptyList()
     }

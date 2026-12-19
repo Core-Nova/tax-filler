@@ -49,6 +49,7 @@ class TokenVerifierTest {
 
     @Test
     fun `expired tokens are rejected`() {
+        // test-quality: allow-clock the verifier checks expiry against the real time (TokenVerifier takes no clock)
         val expired = tokens.user("user-1", expiresAt = Instant.now().minusSeconds(120))
         shouldThrow<InvalidTokenException> { verifier.verify(expired) }
     }

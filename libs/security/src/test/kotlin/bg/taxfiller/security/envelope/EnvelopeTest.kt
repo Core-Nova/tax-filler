@@ -100,7 +100,7 @@ class EnvelopeTest {
 
     @Test
     fun `a cache with no time to live keeps nothing`() {
-        val cache = TtlCache<String, String>(Duration.ZERO, 2, Clock.systemUTC())
+        val cache = TtlCache<String, String>(Duration.ZERO, 2, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC))
         cache.put("a", "1")
         cache.get("a") shouldBe null
         DataKeyWrapper(KeyRing.parse("k1:$k1", "k1", "T")).newDataKey().encoded shouldNotBe ByteArray(32)

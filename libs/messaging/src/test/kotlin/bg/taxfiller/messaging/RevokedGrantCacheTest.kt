@@ -102,11 +102,14 @@ class RevokedGrantFeedTest {
 
     @Test
     fun `a restart replays revocations from the window and follows new ones`() {
+        // test-quality: allow-clock a real NATS server's clock
         val now = Instant.now()
         publish("g-before", now.minusSeconds(30))
+        // test-quality: allow-clock a real NATS server's clock
         val cache = RevokedGrantCache(Clock.systemUTC())
         val feed = feed(cache)
         waitFor { "g-before" in cache.ids() }
+        // test-quality: allow-clock a real NATS server's clock
         publish("g-after", Instant.now())
         waitFor { "g-after" in cache.ids() }
         feed.subscribed shouldBe true
@@ -114,14 +117,18 @@ class RevokedGrantFeedTest {
 
     @Test
     fun `nothing before the replay window is read`() {
+        // test-quality: allow-clock a real NATS server's clock
         publish("g-old", Instant.now())
         // The window is judged by the NATS server's clock against this JVM's, and in the WSL VM the two differ by up to
         // a second in either direction (measured +-0.7 s, changing from minute to minute): the margins (2.5 s each
         // way) absorb that. The old 0.5 s window and 1.5 s sleep did not, which is why the test failed now and then.
+        // test-quality: allow-sleep the replay window is judged against the real NATS server's clock
         Thread.sleep(5000)
+        // test-quality: allow-clock a real NATS server's clock
         val cache = RevokedGrantCache(Clock.systemUTC())
         // No waiting for the subscription: the window counts from start(), so a slow connect cannot lose g-new.
         feed(cache, Duration.ofMillis(2500))
+        // test-quality: allow-clock a real NATS server's clock
         publish("g-new", Instant.now())
         waitFor { "g-new" in cache.ids() }
         cache.ids() shouldContainExactly setOf("g-new")
@@ -129,6 +136,7 @@ class RevokedGrantFeedTest {
 
     @Test
     fun `a revocation published while the connection is still being made is not lost`() {
+        // test-quality: allow-clock a real NATS server's clock
         val cache = RevokedGrantCache(Clock.systemUTC())
         // The first reading of the clock (start) is the real time, every later one an hour on: a feed that counted its
         // window from the moment of subscribing would start an hour after the revocation and never see it.
@@ -142,6 +150,7 @@ class RevokedGrantFeedTest {
                 override fun withZone(zone: java.time.ZoneId?): Clock = this
 
                 override fun instant(): Instant =
+                    // test-quality: allow-clock the real NATS server judges the window against its own clock
                     Instant.now().plus(
                         if (readings.getAndIncrement() ==
                             0
@@ -155,15 +164,18 @@ class RevokedGrantFeedTest {
         RevokedGrantFeed(NATS, "test-$tag", cache, clock, RevokedGrantFeedSettings(spec, subject, Duration.ofSeconds(5)))
             .also { feeds += it }
             .start()
+        // test-quality: allow-clock a real NATS server's clock
         publish("g-early", Instant.now())
         waitFor { "g-early" in cache.ids() }
     }
 
     @Test
     fun `a payload from a newer producer, with fields unknown here, is read like any other`() {
+        // test-quality: allow-clock a real NATS server's clock
         val cache = RevokedGrantCache(Clock.systemUTC())
         val feed = feed(cache)
         waitFor { feed.subscribed }
+        // test-quality: allow-clock a real NATS server's clock
         val now = Instant.now()
         val payload = """{"grantId":"g-newer","occurredAt":"$now","expiresAt":"${now.plus(Duration.ofDays(30))}","reason":"revoked"}"""
         nc.jetStream().publish(subject, FutureEvents.newer(GrantEvents.REVOKED, payload))
@@ -174,6 +186,7 @@ class RevokedGrantFeedTest {
         cache: RevokedGrantCache,
         replay: Duration = Duration.ofMinutes(10),
     ): RevokedGrantFeed =
+        // test-quality: allow-clock the feed's replay window is judged against the real NATS server's clock
         RevokedGrantFeed(NATS, "test-$tag", cache, Clock.systemUTC(), RevokedGrantFeedSettings(spec, subject, replay))
             .also { feeds += it }
             .start()
@@ -194,6 +207,7 @@ class RevokedGrantFeedTest {
         val deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos()
         while (!condition()) {
             check(System.nanoTime() < deadline) { "condition not met in time" }
+            // test-quality: allow-sleep polls a real NATS consumer
             Thread.sleep(50)
         }
     }

@@ -16,6 +16,8 @@ import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** O02: a delegate's read checked twice in one request (the endpoint, then the service) is one decision record. */
@@ -24,7 +26,7 @@ class RequestDecisionsTest {
     private val guard =
         PermissionGuard(
             CataloguePolicyDecider(),
-            Clock.systemUTC(),
+            Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC),
             audit = DecisionAudit(DecisionRecorder { written += it }, "test-service"),
         )
     private val owner = UUID.randomUUID().toString()
