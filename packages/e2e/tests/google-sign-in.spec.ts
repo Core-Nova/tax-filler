@@ -1,4 +1,5 @@
 import { expect as baseExpect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { APP_ORIGIN_RE, IS_CLUSTER, LOGIN_START_URL, SESSION_COOKIE } from './env';
@@ -41,7 +42,7 @@ test.beforeEach(() => {
 });
 
 function randomSubject(): string {
-  return `g${Date.now()}x${Math.random().toString(36).slice(2, 8)}`;
+  return `g${randomUUID().replaceAll('-', '')}`;
 }
 
 const addressOf = (subject: string) => `${subject}@example.test`;

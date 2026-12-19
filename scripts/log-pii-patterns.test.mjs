@@ -43,7 +43,9 @@ test('every kind is caught in a realistic log line and replaced', () => {
   const samples = {
     token: `request failed token=${fakeJwt} status=401`,
     bearer: 'header Authorization: Bearer abcDEF123456xyz.token_value',
+    // test-quality: synthetic documentation IBAN with a valid checksum: the pattern under test must mask it
     iban: 'payment to BG80BNBG96611020345678 failed',
+    // test-quality: synthetic invented address on a real-looking domain on purpose: the pattern under test must mask it
     email: 'reset mail to maria.petrova@gmail.com queued',
     'phone-intl': 'sms to +359 888 123 456 sent',
     egn: `taxpayer ${syntheticEgn(1985, 7, 14, 123)} not found`,
@@ -57,7 +59,9 @@ test('every kind is caught in a realistic log line and replaced', () => {
     for (const secret of [
       fakeJwt,
       'abcDEF123456xyz.token_value',
+      // test-quality: synthetic documentation IBAN with a valid checksum: the pattern under test must mask it
       'BG80BNBG96611020345678',
+      // test-quality: synthetic invented address on a real-looking domain on purpose: the pattern under test must mask it
       'maria.petrova@gmail.com',
       '+359 888 123 456',
       '0888 123 456',
@@ -70,6 +74,7 @@ test('every kind is caught in a realistic log line and replaced', () => {
 
 test('masking keeps the rest of the line and the marker words of the Kotlin redactor', () => {
   const { line, hits } = maskLine(
+    // test-quality: synthetic documentation IBAN with a valid checksum: the pattern under test must mask it
     'user=maria.petrova@gmail.com iban BG80BNBG96611020345678 done',
     patterns,
   );

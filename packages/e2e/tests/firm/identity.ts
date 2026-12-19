@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the services' JSON bodies are read field by field in the journey */
 import type { Page } from '@playwright/test';
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +23,7 @@ const ADMIN = {
   redirect: process.env.ADMIN_REDIRECT_URI ?? 'http://localhost:8080/api/admin/auth/callback',
 };
 
+// test-quality: allow-sleep polling helper: one-time codes tick on the real 30 s clock of the identity service
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // --- TOTP ------------------------------------------------------------------------------------
@@ -57,11 +58,13 @@ const lastStep = new Map<string, number>();
 /** A code the server has not seen yet: a time step is usable once, so this waits for the next one when needed. */
 export async function freshCode(secret: string): Promise<string> {
   for (;;) {
+    // test-quality: allow-clock the one-time-code step is the real time divided by 30 s, as the server computes it
     const step = Math.floor(Date.now() / 30_000);
     if (step > (lastStep.get(secret) ?? 0)) {
       lastStep.set(secret, step);
       return totpAt(secret, step);
     }
+    // test-quality: allow-sleep waits for the next 30 s one-time-code step on the real clock
     await sleep(1000);
   }
 }
@@ -165,6 +168,7 @@ async function signInWith(client: FlowClient, account: Account, scope = 'openid'
       );
     }
     if (here.pathname === '/login/otp' && post.status === 401 && hop < 20) {
+      // test-quality: allow-sleep a one-time code step is used once: the next 30 s step must start on the real clock
       await sleep(31_000); // that time step was used by an earlier process: wait for the next one
       continue;
     }
@@ -257,7 +261,7 @@ export async function api(
 
 /** A verified account with a made-up address and the second factor switched on (self-service API). */
 export async function newAccount(label: string, withMfa = true): Promise<Account> {
-  const email = `e2e-firm-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`;
+  const email = `e2e-firm-${label}-${randomUUID()}@example.test`;
   const account: Account = { email, password: PASSWORD };
   const reg = await fetch(`${IDENTITY}/v1/users`, {
     method: 'POST',
@@ -358,6 +362,7 @@ export async function uiSignIn(page: Page, account: Account, startUrl: string, a
       await page.waitForURL(appOrigin, { timeout: 8000 });
       return;
     } catch {
+      // test-quality: allow-sleep a one-time code step is used once: the next 30 s step must start on the real clock
       await sleep(31_000);
     }
   }

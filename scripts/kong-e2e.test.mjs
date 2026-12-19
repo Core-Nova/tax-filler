@@ -24,6 +24,7 @@ function sign(claims, { key, kid = 'test-1', alg = 'RS256' } = {}) {
   if (alg === 'none') return `${body}.`;
   return `${body}.${createSign('RSA-SHA256').update(body).sign(key).toString('base64url')}`;
 }
+// test-quality: allow-clock token expiry times (iat, exp) are real seconds that the live gateway checks
 const now = () => Math.floor(Date.now() / 1000);
 const claims = (over = {}) => ({
   iss: 'http://localhost:8081',
@@ -269,6 +270,7 @@ function webhookAndStreamTests() {
   test('AX13-C: the event stream is not buffered: the first frame arrives while the upstream still streams', async () => {
     const token = bearer(sign(claims({ sub: 'sse-user' }), { key: good.privateKey }));
     for (const headers of [token, { cookie: 'tf_session=abc' }]) {
+      // test-quality: allow-clock measures real time until the first streamed frame arrives
       const started = Date.now();
       const res = await get('/api/firm/v1/events', { ...headers, accept: 'text/event-stream' });
       assert.equal(res.status, 200);
@@ -278,6 +280,7 @@ function webhookAndStreamTests() {
       assert.match(new TextDecoder().decode(first.value), /^: hb/);
       const second = await reader.read();
       assert.match(new TextDecoder().decode(second.value), /^: hb/);
+      // test-quality: allow-clock asserts on real elapsed time: frames must arrive before the stream ends
       assert.ok(Date.now() - started < 5000, 'frames arrive one by one, not after the stream ends');
       await reader.cancel();
     }

@@ -15,6 +15,7 @@ import {
 
 // All values below are synthetic: a made-up EGN with a correct check digit, a documentation IBAN, a test card number.
 const EGN = '7523169263';
+// test-quality: synthetic documentation IBAN with a valid checksum: the detector under test must flag it
 const IBAN = 'BG80BNBG96611020345678';
 const CARD = '4242424242424242';
 
@@ -30,6 +31,7 @@ test('IBAN with and without spaces, mod 97 decides', () => {
   assert.equal(isIbanLike(IBAN), true);
   assert.equal(isIbanLike('BG80BNBG96611020345679'), false);
   assert.deepEqual(genericKinds(`iban=${IBAN}`), ['iban']);
+  // test-quality: synthetic documentation IBAN with a valid checksum: the detector under test must flag it
   assert.deepEqual(genericKinds('iban=BG80 BNBG 9661 1020 3456 78'), ['iban']);
 });
 
@@ -43,7 +45,9 @@ test('card numbers need issuer prefix and Luhn, decimals and timestamps are not 
 test('e-mail addresses are allowed on reserved test domains only', () => {
   assert.deepEqual(genericKinds('to e2e-1@example.test'), []);
   assert.deepEqual(genericKinds('to a@mail.taxfiller.localhost'), []);
+  // test-quality: synthetic real-looking mail domain on purpose: the detector under test must flag it
   assert.deepEqual(genericKinds('to a@gmail.com'), ['email']);
+  // test-quality: synthetic real-looking mail domain on purpose: the detector under test must flag it
   assert.deepEqual(genericKinds('to a@corp.bg', { allowedDomains: ['corp.bg'] }), []);
   assert.deepEqual(genericKinds('ContextInitializer@163d04ff - done'), []);
 });

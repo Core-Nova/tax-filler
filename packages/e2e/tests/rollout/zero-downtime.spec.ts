@@ -34,7 +34,9 @@ interface Incident {
   what: string;
 }
 
+// test-quality: allow-clock timestamps of probes against the live site, shown in the report
 const now = () => new Date().toISOString();
+// test-quality: allow-sleep probe pacing helper: the walk probes the live site at a fixed rate during a rollout
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Records every response on the app origin that is not 2xx/3xx, and every request that failed at the network level. */
@@ -91,6 +93,7 @@ async function probeLoop(
       counts.probes += 1;
       if (res.status() === 429) {
         counts.throttled += 1; // Kong's per-person limit, hit by the test itself: back off, it is not an outage
+        // test-quality: allow-sleep backs off after Kong answered 429, which is a rate limit of the live gateway, not an outage
         await sleep(1500);
       } else if (res.status() >= 400) {
         const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 140);
@@ -110,6 +113,7 @@ async function probeLoop(
         what: `GET ${target} ${(e as Error).message.split('\n')[0]!.slice(0, 120)}`,
       });
     }
+    // test-quality: allow-sleep probe interval of the rollout walk
     await sleep(PROBE_EVERY_MS);
   }
 }
@@ -152,7 +156,9 @@ function stopFileSeen(): boolean {
 /** True once the longest run has passed, or the shortest has and the driver asked to stop. */
 function finished(t0: number): boolean {
   return (
+    // test-quality: allow-clock the walk has a real maximum duration while the cluster rolls
     Date.now() - t0 >= MAX_MS ||
+    // test-quality: allow-clock the walk has a real minimum duration before the driver may stop it
     (Date.now() - t0 >= MIN_MS && (STOP_FILE === undefined || stopFileSeen()))
   );
 }
@@ -190,6 +196,7 @@ test.describe('@rollout zero downtime', () => {
     }
 
     if (READY_FILE) writeFileSync(READY_FILE, now());
+    // test-quality: allow-clock start of the real-time measurement of the walk
     const t0 = Date.now();
     // probes-only: three loops (about 4 requests a second, under the limit of 5) side by side, since nothing else produces traffic
     const probing = Promise.all(
@@ -216,6 +223,7 @@ test.describe('@rollout zero downtime', () => {
           .waitFor({ timeout: 30_000 })
           .catch(() => undefined);
       }
+      // test-quality: allow-sleep paces the steps of the walk against the live site
       await sleep(150);
     }
     await probing; // in probes-only mode this is the whole run
@@ -223,6 +231,7 @@ test.describe('@rollout zero downtime', () => {
     const report = {
       startedAt,
       endedAt: now(),
+      // test-quality: allow-clock real seconds the walk took, for the report
       seconds: Math.round((Date.now() - t0) / 1000),
       url: page.url(),
       mode: PROBES_ONLY ? 'probes-only' : 'questionnaire',

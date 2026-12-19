@@ -121,17 +121,21 @@ export async function secondsUntilRefused(
   path: string,
   limitSeconds: number,
 ): Promise<number> {
+  // test-quality: allow-clock measures the real seconds a revocation takes to reach the live services
   const started = Date.now();
   for (;;) {
     const reply = await bff(page, 'GET', path);
     if (reply.status !== 200) {
       expect([403, 404], `${path}: ${reply.status}`).toContain(reply.status);
+      // test-quality: allow-clock measures the real seconds a revocation takes to reach the live services
       return Math.round((Date.now() - started) / 1000);
     }
+    // test-quality: allow-clock measures the real seconds a revocation takes to reach the live services
     const waited = (Date.now() - started) / 1000;
     expect(waited, `${path} still answers 200 after ${Math.round(waited)} s`).toBeLessThan(
       limitSeconds,
     );
+    // test-quality: allow-sleep poll interval while a revocation propagates through the live services
     await new Promise((r) => setTimeout(r, 3000));
   }
 }
@@ -291,6 +295,7 @@ export async function makeManaged(accountant: Person, workspaceId: string): Prom
 
 /** The personal client invites the accountant (case, documents, preparing) and the accountant accepts. */
 async function grantAccess(client: Person, accountant: Person): Promise<string> {
+  // test-quality: allow-clock an access end date 30 days from the real today
   const lastDay = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   const invited = await bff(client.page, 'POST', '/api/v1/delegations/invitations', {
     data: {
@@ -334,6 +339,7 @@ async function enableWorkspaceClients(): Promise<void> {
     set.status,
     `flag accountant.workspace_clients: ${JSON.stringify(set.body).slice(0, 160)}`,
   ).toBeLessThan(300);
+  // test-quality: allow-sleep waits for the live flag service to refresh its cache
   await new Promise((done) => setTimeout(done, FLAG_REFRESH_MS));
 }
 

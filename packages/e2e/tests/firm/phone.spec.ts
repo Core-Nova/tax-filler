@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the services' JSON bodies are read field by field */
 import type { Page } from '@playwright/test';
+import { randomInt } from 'node:crypto';
 import { expect, test } from '../base';
 
 import { APP_ORIGIN_RE, APP_URL, LOGIN_START_URL } from '../env';
@@ -40,6 +41,7 @@ function worldOnce(): Promise<World> {
     const firm = await makeFirm();
     const practice = await makePractice(firm);
     const { item } = await inboundMail(firm, practice);
+    // test-quality: allow-clock the calendar day today, as the service shows it
     const day = new Date().toISOString().slice(0, 10);
     const partner = new Caller(SVC.work, firm.members.partner.tokens.accessToken);
     const made = await partner.create('/v1/calendar/meetings', {
@@ -109,7 +111,7 @@ test(
     await expect(page.getByTestId('reply-composer')).toBeVisible(LOADED);
     await fitsThePhone(page, 'the Inbox item');
 
-    const reply = `Благодарим, получихме фактурите ${Date.now() % 10000}.`;
+    const reply = `Благодарим, получихме фактурите ${randomInt(10_000)}.`;
     await page.getByTestId('reply-input').fill(reply);
     await page.getByTestId('reply-send').click();
     await expect(page.getByTestId('reply-input')).toHaveValue('', LOADED);

@@ -72,9 +72,11 @@ function note(key: string, value: unknown): void {
 }
 
 async function timedGet(path_: string): Promise<Timed> {
+  // test-quality: allow-clock measures the real response time of the service under fault
   const t0 = Date.now();
   const res = await page.request.get(path_, { timeout: 30_000, maxRedirects: 0 });
   const body = await res.json().catch(() => ({}));
+  // test-quality: allow-clock measures the real response time of the service under fault
   return { status: res.status(), ms: Date.now() - t0, body };
 }
 
@@ -246,6 +248,7 @@ test('3 a queue backlog: the upload waits as "reading", is not lost, completes w
     await expect(state).toHaveText(STATES.reading, { timeout: 60_000 });
 
     // nothing reads it for a while: it must stay queued, not turn into "could not read"
+    // test-quality: allow-sleep the claim is that nothing changes for 20 s while the workers are down: a fixed real-time wait is the test
     await page.waitForTimeout(20_000);
     await expect(state).not.toHaveText(STATES.failed);
     const queued = await documentsAnswer();

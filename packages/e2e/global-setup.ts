@@ -35,6 +35,7 @@ export default async function globalSetup(): Promise<(() => void) | undefined> {
         linuxSync(['pkill', '-f', `port-forward svc/mailpit ${MAILPIT_PORT}`], { stdio: 'ignore' });
       };
     }
+    // test-quality: allow-sleep polls the Mailpit port-forward until it answers; there is no event to wait for
     await new Promise((r) => setTimeout(r, 500));
   }
   forward.kill();

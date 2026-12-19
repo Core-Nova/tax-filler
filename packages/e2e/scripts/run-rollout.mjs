@@ -38,7 +38,9 @@ walk.on('exit', (code) => {
   walkExit = code ?? 1;
 });
 
+// test-quality: allow-sleep polling helper for the rollout driver (a separate process)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// test-quality: allow-sleep polls for the ready file or the walk exit, written by another process
 for (let i = 0; i < 600 && !existsSync(ready) && walkExit === undefined; i += 1) await sleep(1000);
 if (!existsSync(ready)) {
   console.error('the walk did not start answering questions; not restarting anything');
@@ -55,7 +57,9 @@ const driver = spawnSync('node', ['scripts/lib/linux-host.mjs', 'vm-rollout-test
   stdio: 'inherit',
   env: { ...process.env, WSLENV },
 });
+// test-quality: allow-clock timestamp written to the stop file for the rollout walk to read
 writeFileSync(stop, new Date().toISOString());
+// test-quality: allow-sleep polls for the ready file or the walk exit, written by another process
 for (let i = 0; i < 180 && walkExit === undefined; i += 1) await sleep(1000);
 if (walkExit === undefined) walk.kill();
 process.stdout.write(`driver exit ${driver.status}, walk exit ${walkExit}\n`);

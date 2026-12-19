@@ -1,5 +1,6 @@
 import { expect, test as base } from './base';
 import type { APIRequestContext, Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 
 import {
   API_URL as BFF,
@@ -13,7 +14,7 @@ export { BFF };
 export const PASSWORD = 'correct horse battery';
 
 export function randomEmail(): string {
-  return `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+  return `e2e-${randomUUID()}@example.test`;
 }
 
 function escapeRegExp(text: string): string {
@@ -41,6 +42,7 @@ export async function linkTokenFromMail(
       const token = pattern.exec(msg.Text ?? '')?.[1];
       if (token) return token;
     }
+    // test-quality: allow-sleep polls Mailpit for the mail until it arrives
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`no mail with ${path} for ${email}`);
@@ -61,15 +63,18 @@ export function tokenFromMail(email: string): Promise<string> {
 const LOGIN_BUDGET = 5; // Kong: 5 requests per minute per IP on /login (form GET + POST each count)
 const WINDOW_MS = 61_000;
 const loginHits: number[] = [];
+// test-quality: allow-sleep rate-limit pacing helper: Kong counts requests per real minute
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Cluster only: waits until two more /login requests fit in the rate-limit budget. */
 async function waitForLoginBudget(): Promise<void> {
   if (!IS_CLUSTER) return;
   for (;;) {
+    // test-quality: allow-clock tracks the real login rate-limit window of the gateway
     const now = Date.now();
     while (loginHits.length > 0 && now - loginHits[0]! > WINDOW_MS) loginHits.shift();
     if (loginHits.length + 2 <= LOGIN_BUDGET) return;
+    // test-quality: allow-sleep waits for the real login rate-limit window of the gateway to free up
     await sleep(loginHits[0]! + WINDOW_MS - now + 50);
   }
 }
@@ -85,14 +90,17 @@ export async function signIn(
 ): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     await waitForLoginBudget();
+    // test-quality: allow-clock tracks the real login rate-limit window of the gateway
     loginHits.push(Date.now());
     const form = await page.goto(LOGIN_START_URL);
     if (form?.status() === 429) {
+      // test-quality: allow-sleep waits the Retry-After the rate limiter names, on the real clock
       await sleep(Number(form.headers()['retry-after'] ?? 60) * 1000);
       continue;
     }
     await page.locator('input[name="username"]').fill(email);
     await page.locator('input[name="password"]').fill(password);
+    // test-quality: allow-clock tracks the real login rate-limit window of the gateway
     loginHits.push(Date.now());
     const [submit] = await Promise.all([
       page.waitForResponse(
@@ -103,6 +111,7 @@ export async function signIn(
       page.locator('form button[type="submit"], form input[type="submit"]').first().click(),
     ]);
     if (submit.status() === 429) {
+      // test-quality: allow-sleep waits the Retry-After the rate limiter names, on the real clock
       await sleep(Number(submit.headers()['retry-after'] ?? 60) * 1000);
       continue;
     }

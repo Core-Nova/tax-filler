@@ -41,6 +41,7 @@ test('countTests counts declarations per language', () => {
   const kt =
     '@Test\nfun a() {}\n  @ParameterizedTest\nfun b() {}\n// @Test in a comment\nfun c() {}';
   assert.equal(countTests(describeFile('s/src/test/ATest.kt'), kt), 2);
+  // test-quality: allow-skip sample source text for the counter, never run: the skip is inside a string
   const ts =
     "describe('x', () => {\n  it('a', () => {});\n  test.skip('b', () => {});\n});\nconst t = latest(1);";
   assert.equal(countTests(describeFile('apps/a/x.test.ts'), ts), 2);

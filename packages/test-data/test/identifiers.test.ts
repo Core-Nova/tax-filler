@@ -27,6 +27,7 @@ describe('EGN', () => {
 
   it('decodes the century from the month', () => {
     expect(egnBirthDate('8001010008')).toEqual(new Date(Date.UTC(1980, 0, 1)));
+    // test-quality: synthetic made-up EGN with a valid check digit: the validator under test must accept it
     expect(egnBirthDate('0541010000')).toEqual(new Date(Date.UTC(2005, 0, 1)));
     expect(egnBirthDate('9921010000')).toEqual(new Date(Date.UTC(1899, 0, 1)));
   });
@@ -94,9 +95,13 @@ describe('LNCh', () => {
 
 describe('IBAN', () => {
   it('validates the published examples', () => {
+    // test-quality: synthetic the published example IBAN: the validator under test must accept it
     expect(isValidIban('BG80BNBG96611020345678')).toBe(true);
+    // test-quality: synthetic the published example IBAN: the validator under test must accept it
     expect(isBulgarianIban('BG80 BNBG 9661 1020 3456 78')).toBe(true);
+    // test-quality: synthetic the published example IBAN: the validator under test must accept it
     expect(isValidIban('GB82WEST12345698765432')).toBe(true);
+    // test-quality: synthetic the published example IBAN: the validator under test must accept it
     expect(isBulgarianIban('GB82WEST12345698765432')).toBe(false);
     expect(isValidIban('BG81BNBG96611020345678')).toBe(false);
     expect(isValidIban('BG80')).toBe(false);

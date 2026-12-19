@@ -167,6 +167,7 @@ test.describe('password-reset limits', () => {
 
     await expect.poll(() => resetMails(email), { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
     // give a fourth mail time to show up if the limit were not there
+    // test-quality: allow-sleep proves that no fourth mail arrives: absence can only be shown by waiting
     await new Promise((r) => setTimeout(r, 5000));
     expect(await resetMails(email)).toBe(3);
   });
@@ -244,6 +245,7 @@ test.describe('BFF rate limits', () => {
     expect(((await blocked!.json()) as { code: string }).code).toBe('rate_limited');
 
     // leave nothing behind for the next spec: wait the window out and see the endpoint answer again
+    // test-quality: allow-sleep waits out the real rate-limit window named by Retry-After so the next spec starts clean
     await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
     const again = await request.post(`${BFF}/api/v1/estimate`, { data: body });
     expect(again.status()).not.toBe(429);

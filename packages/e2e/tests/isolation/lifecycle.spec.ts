@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the BFF's JSON bodies are read field by field */
+import { randomUUID } from 'node:crypto';
 import type { Browser } from '@playwright/test';
 
 import { BFF, PASSWORD, expect, linkTokenFromMail, signIn, test } from '../fixtures';
@@ -180,7 +181,7 @@ test('a claimed client sees only their own data; the accountant works under the 
   test.setTimeout(240_000);
   const { accountant, workspaceId, personal, stranger } = world;
   const made = await makeManaged(accountant, workspaceId);
-  const email = `iso-claim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`;
+  const email = `iso-claim-${randomUUID()}@example.test`;
   const claimed = await claim(browser, made, email, workspaceId, accountant);
   try {
     // the claimed client: their case and document, nobody else's

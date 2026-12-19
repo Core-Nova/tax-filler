@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the services' JSON bodies are read field by field in the journey */
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 
 import { MAILPIT_URL } from '../env';
 import {
@@ -45,6 +45,7 @@ export interface Member {
 }
 
 export const idem = () => randomUUID();
+// test-quality: allow-sleep polling helper for mail and eventual-consistency checks against live services
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function must(res: Env, what: string, ok: number[] = [200, 201, 202, 204]): Env {
@@ -92,6 +93,7 @@ export async function mailCode(email: string, param: string): Promise<string> {
       const hit = re.exec(msg.Text ?? '')?.[1];
       if (hit) return hit;
     }
+    // test-quality: allow-sleep polls Mailpit for the mail until it arrives
     await sleep(300);
   }
   throw new Error(`no mail with ${param} for ${email}`);
@@ -147,7 +149,7 @@ export async function makeFirm(): Promise<{
   const partnerAcc = await newAccount('partner');
   await grantAccountant(admin, partnerAcc);
   const t0 = await signInMobile(partnerAcc);
-  const firmName = `Кантора Тест ${Date.now() % 100000}`;
+  const firmName = `Кантора Тест ${randomInt(100_000)}`;
   const created = must(
     await api(IDENTITY, t0.accessToken, 'POST', '/v1/firms', {
       name: firmName,
@@ -180,6 +182,7 @@ export async function makeFirm(): Promise<{
 
 export type Firm = Awaited<ReturnType<typeof makeFirm>>;
 
+// test-quality: allow-clock the real current date: the services judge dates against their own clock
 const today = new Date();
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const inDays = (n: number) => iso(new Date(today.getTime() + n * 86_400_000));
@@ -328,11 +331,14 @@ export async function eventually<T>(
   check: () => Promise<T | undefined | false>,
   ms = 30_000,
 ): Promise<T> {
+  // test-quality: allow-clock deadline of a real-time wait for live services
   const end = Date.now() + ms;
   for (;;) {
     const v = await check();
     if (v) return v;
+    // test-quality: allow-clock deadline of a real-time wait for live services
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    // test-quality: allow-sleep poll interval of eventually(): waits for live services to converge
     await sleep(500);
   }
 }
@@ -353,6 +359,7 @@ export async function signProposal(firm: Firm, practice: Practice): Promise<any[
   const raw = JSON.stringify({
     eventId: `evt-${idem()}`,
     outcome: 'signed',
+    // test-quality: allow-clock event time sent to the live service, which compares it with its own clock
     occurredAt: new Date().toISOString(),
   });
   const res = await fetch(`${SVC.practice}/v1/proposals/${sent.body.id}/sign-callback`, {
@@ -370,6 +377,7 @@ export async function signProposal(firm: Firm, practice: Practice): Promise<any[
 }
 
 /** ISO week of a date, `YYYY-Www`. */
+// test-quality: allow-clock the real current date: the services judge dates against their own clock
 export function isoWeek(d = new Date()): string {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const day = t.getUTCDay() || 7;
@@ -409,6 +417,7 @@ export async function fileJob(firm: Firm, job: any, nraNumber: string): Promise<
   rec = must(
     await boss.move('jobs', rec, 'filed', {
       nraNumber,
+      // test-quality: allow-clock event time sent to the live service, which compares it with its own clock
       filedAt: new Date().toISOString().replace('Z', '+00:00'),
     }),
     'file',
@@ -518,8 +527,10 @@ function paymentNotice(checkoutUrl: string, amount: unknown) {
     type: 'payment.succeeded',
     checkoutId: checkoutUrl.split('/').pop(),
     amount,
+    // test-quality: allow-clock event time sent to the live service, which compares it with its own clock
     paidAt: new Date().toISOString(),
   });
+  // test-quality: allow-clock event time sent to the live service, which compares it with its own clock
   const ts = new Date().toISOString().replace('Z', '+00:00');
   return {
     raw,
@@ -554,7 +565,7 @@ export async function inboundMail(firm: Firm, practice: Practice) {
   const boss = new Caller(SVC.conversation, firm.members.partner.tokens.accessToken);
   const box = must(
     await boss.create('/v1/mailboxes', {
-      address: `kantora-${Date.now() % 100000}@kantora.example`,
+      address: `kantora-${randomInt(100_000)}@kantora.example`,
       kind: 'shared',
       method: 'forwarding',
     }),
@@ -568,8 +579,10 @@ export async function inboundMail(firm: Firm, practice: Practice) {
     to: [box.data.address],
     subject: 'Фактури за ноември',
     text: 'Изпращам фактурите за месеца.',
+    // test-quality: allow-clock event time sent to the live service, which compares it with its own clock
     receivedAt: new Date().toISOString(),
   });
+  // test-quality: allow-clock event time sent to the live service, which compares it with its own clock
   const ts = new Date().toISOString().replace('Z', '+00:00');
   const hook = await fetch(`${SVC.conversation}/v1/inbound/${token}`, {
     method: 'POST',
@@ -686,7 +699,7 @@ export async function inviteOwnerToPortal(firm: Firm, practice: Practice) {
   const own = await signInMobile(account);
   const made = must(
     await api(IDENTITY, own.accessToken, 'POST', '/v1/firms', {
-      name: `Втора кантора ${Date.now() % 100000}`,
+      name: `Втора кантора ${randomInt(100_000)}`,
       mailDomain: 'vtora.example',
     }),
     'create the second firm',

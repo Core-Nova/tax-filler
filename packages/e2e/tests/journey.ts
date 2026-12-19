@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { randomInt } from 'node:crypto';
 import { Synthetic } from '../../test-data/src/index';
 import type { Person } from '../../test-data/src/index';
 import {
@@ -32,7 +33,7 @@ export interface Household {
 }
 
 export function household(salt: number, childYears: [number, number] = [2017, 2021]): Household {
-  const synthetic = new Synthetic((Date.now() + salt) % 1_000_000_007);
+  const synthetic = new Synthetic((randomInt(1_000_000_007) + salt) % 1_000_000_007);
   const person = synthetic.person();
   return {
     synthetic,

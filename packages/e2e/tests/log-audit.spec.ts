@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { randomInt } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +72,7 @@ test('no personal or tax value from a full journey reaches a service log', async
 }) => {
   test.setTimeout(240_000);
   const tag = letters(9);
-  const synthetic = new Synthetic(Date.now() % 1_000_000_007);
+  const synthetic = new Synthetic(randomInt(1_000_000_007));
   const person = synthetic.person();
   const income = `${20000 + Math.floor(Math.random() * 9000)}.${10 + Math.floor(Math.random() * 89)}`;
   const withheld = `${1000 + Math.floor(Math.random() * 900)}.${10 + Math.floor(Math.random() * 89)}`;
@@ -147,6 +148,7 @@ test('no personal or tax value from a full journey reaches a service log', async
   ]);
 
   // the audit
+  // test-quality: allow-sleep lets the services flush their logs before the audit reads them
   await page.waitForTimeout(FLUSH_MS);
   const source = logSource();
   if (!source) {
