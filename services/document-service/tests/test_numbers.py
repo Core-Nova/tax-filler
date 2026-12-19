@@ -39,11 +39,20 @@ def test_parse_amount_without_digits_is_none(raw):
     assert parse_amount(raw) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="found by TP06: the leading decimal mark is stripped with the currency dots, so ',50' "
-    "reads as 50.00 instead of 0.50 (numbers.py strips ',.' from both ends first); reported",
-)
-@pytest.mark.parametrize("raw", [",50", ".50", "лв. ,50"])
-def test_a_leading_decimal_mark_is_read_as_zero_point(raw):
-    assert parse_amount(raw) == "0.50"
+@pytest.mark.parametrize("raw", [",50", ".50", "лв. ,50", "-,50", "- .50", " ,5", "-.5"])
+def test_a_leading_decimal_mark_is_refused_not_read_as_a_whole_number(raw):
+    # a leading mark usually means a digit was lost: never 50.00, never a guessed 0.50
+    assert parse_amount(raw) is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("0,50", "0.50"), ("0.50", "0.50"), ("-0,50", "-0.50"),
+        ("50,", "50.00"), ("50.", "50.00"),  # a trailing mark is dropped with the currency dot
+        ("12 лв.", "12.00"), ("12 лв. .", "12.00"), ("лв.5", "5.00"), (" в.5", "5.00"),
+        ("лв. 5,00", "5.00"),
+    ],
+)  # fmt: skip
+def test_zero_whole_part_and_currency_punctuation_still_read(raw, expected):
+    assert parse_amount(raw) == expected

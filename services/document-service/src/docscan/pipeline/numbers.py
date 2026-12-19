@@ -7,9 +7,23 @@ import re
 from decimal import Decimal, InvalidOperation
 
 
+def _leading_mark(s: str) -> bool:
+    """A decimal mark right before the first digit that no letter explains: a comma, or a dot
+    that does not end a currency abbreviation such as "лв." (so "лв.5" and "лв. 5" still read)."""
+    m = re.search(r"\d", s)
+    if not m or m.start() == 0:
+        return False
+    prev = s[m.start() - 1]
+    if prev == ",":
+        return True
+    return prev == "." and not s[m.start() - 2 : m.start() - 1].isalpha()
+
+
 def parse_amount(text: str) -> str | None:
     s = text.replace(" ", " ").replace("−", "-").strip()
     neg = s.startswith("-")
+    if _leading_mark(s):
+        return None  # ",50": a digit was probably lost; a wrong amount is worse than none
     s = re.sub(r"[^\d,.]", "", s).strip(",.")  # drops currency text such as "лв."
     if not s or not any(c.isdigit() for c in s):
         return None
