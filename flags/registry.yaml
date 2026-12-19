@@ -862,3 +862,13 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # OP03: product analytics with the self-hosted Umami (deploy/platform/umami). admin-service reads aggregates for the
+  # Usage screen only when this is on AND UMAMI_URL and UMAMI_WEBSITE_ID are set. Server side for now (the app's sender is a follow-up).
+  ops.product_analytics:
+    description: admin-service shows cookieless page-view aggregates from the self-hosted Umami on the Usage screen when Umami is configured
+    owner: platform
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

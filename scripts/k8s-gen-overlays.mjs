@@ -172,6 +172,10 @@ export const ENVS = {
     // OP01: the BFF may report unexpected errors to GlitchTip (deploy/platform/glitchtip, runbook 6.8). true only adds the
     // optional Secret key below to the BFF; reports still need that key in app-secrets.env and the flag ops.error_reporting.
     errorTracking: false,
+    // OP03: admin-service reads page-view aggregates from the self-hosted Umami (deploy/platform/umami). true only hands
+    // admin-service the in-cluster address and the optional Secret keys below; nothing is read without them and the flag
+    // ops.product_analytics. Refused while admin-service is not deployed (analyticsPatch).
+    analytics: false,
     adminAllow: ADMIN_ALLOW,
     // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
     // old one until the owner has copied the data (docs/operations/runbook.md, section 7) and sets `cutover: true`:
@@ -721,6 +725,37 @@ export function errorTrackingPatch(env) {
   ].join('');
 }
 
+// OP03: product analytics. admin-service is the only reader; it gets Umami's in-cluster Service as UMAMI_URL and the
+// website id and its view-only account from the optional keys of the Secret app-credentials (app-secrets.env of the
+// environment). Without those keys or with the flag ops.product_analytics off it never calls Umami. umami's NetworkPolicy
+// admits admin-service pods (app: admin-service). The BFF gets nothing yet: the app's sender is a follow-up.
+export const UMAMI_URL = 'http://umami.umami.svc';
+export const UMAMI_SECRET_KEYS = {
+  UMAMI_WEBSITE_ID: 'UMAMI_WEBSITE_ID',
+  UMAMI_USERNAME: 'UMAMI_USERNAME',
+  UMAMI_PASSWORD: 'UMAMI_PASSWORD',
+};
+export const ANALYTICS_READER = 'admin-service';
+/** The patches for an environment with `analytics: true` ('' when off); `deployed`: the Deployments of the base. */
+export function analyticsPatch(env, deployed = DEPLOYMENTS) {
+  if (!env.analytics) return '';
+  if (!(ANALYTICS_READER in deployed)) {
+    throw new Error(
+      `${env.name}: analytics: true needs ${ANALYTICS_READER} deployed (it is not in base/apps yet); keep it false`,
+    );
+  }
+  const secretVars = Object.entries(UMAMI_SECRET_KEYS).map(([name, key]) => ({
+    name,
+    valueFrom: { secretKeyRef: { name: 'app-credentials', key, optional: true } },
+  }));
+  return [
+    jsonPatch({ kind: 'ConfigMap', name: `${ANALYTICS_READER}-config` }, [
+      { op: 'add', path: '/data/UMAMI_URL', value: UMAMI_URL },
+    ]),
+    appendEnv(ANALYTICS_READER, secretVars),
+  ].join('');
+}
+
 function appsKustomization(env, app, data) {
   const extra = [
     ...(env.ha ? ['pdb.yaml', 'hpa.yaml'] : []),
@@ -747,7 +782,7 @@ configMapGenerator:
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${errorTrackingPatch(env)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
+${configPatches(env, app, data)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 /** Resources and patches for the CloudNativePG cluster of an environment (Y09), or empty strings without `env.cnpg`. */
@@ -938,7 +973,7 @@ function contractFiles() {
 // namespace: each source in deploy/platform/kyverno/policy-src becomes an Audit policy for the namespaces that only
 // report and a policy named <name>-enforce (Deny) for the namespaces of the environments with `policyMode: 'Enforce'`.
 // A source with the marker "# @@AUDIT_ONLY@@" (image signatures) stays Audit for all of them. local-vm (namespaces
-// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02), renovate (OP06), argo-rollouts (OP05) and glitchtip (OP01) are platform pieces we own: they only report.
+// taxfiller, taxfiller-data) is not in ENVS, and gitea, headlamp, monitoring (Y12), cnpg-system (Y09), uptime-kuma (OP02), renovate (OP06), argo-rollouts (OP05), glitchtip (OP01) and umami (OP03) are platform pieces we own: they only report.
 // Output: deploy/platform/kyverno/policies (generated, do not edit).
 const KYVERNO_DIR = 'deploy/platform/kyverno';
 const KYVERNO_EXTRA_AUDIT = [
@@ -952,6 +987,7 @@ const KYVERNO_EXTRA_AUDIT = [
   'renovate',
   'argo-rollouts', // OP05
   'glitchtip', // OP01
+  'umami', // OP03
 ];
 
 const envNamespaces = (n) => [`taxfiller-${n}`, `taxfiller-${n}-data`];

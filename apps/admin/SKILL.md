@@ -75,7 +75,8 @@ stored answers, documents list; nothing changes data). The token stays in the BF
 rows, sums, CSV), api (`/api/admin/usage/{summary,daily,funnel}`), hooks (`useRemote`), components. ADMIN and
 ANALYST only; Overview calls the summary only for those roles. Charts are hand-rolled SVG or CSS bars, each with a
 text alternative. The CSV is built in the browser from the daily rows of one month and holds numbers only. Do not
-add a chart library or any per-person data here.
+add a chart library or any per-person data here. `model/analytics.ts` and `components/ProductAnalytics.tsx` (OP03) show the
+summary's `analytics` (types from `AdminApi`, since bff.yaml does not declare the field yet); a missing field counts as off.
 
 ## System (PV22, absorbs the System screen of X18)
 

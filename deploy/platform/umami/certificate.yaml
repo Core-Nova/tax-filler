@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: umami-tls
+spec:
+  secretName: umami-tls
+  commonName: analytics.taxfiller.localhost
+  dnsNames: [analytics.taxfiller.localhost]
+  duration: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

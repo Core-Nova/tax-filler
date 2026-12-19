@@ -1,0 +1,69 @@
+# The umami namespace admits only what OP03 needs today:
+#   - the database only from Umami;
+#   - Umami (port 3000) only from ingress-nginx (the UI at analytics.taxfiller.localhost, admin allow list) and from the
+#     admin-service pods of the app namespaces (the aggregates for the Usage screen).
+# The BFF is NOT admitted yet: nothing sends page views until the app's sender exists (README.md, "Follow-up"); that
+# change adds the BFF here together with the sender.
+# Egress is closed too, so Umami cannot reach any host outside the cluster whatever its settings: DNS and its own
+# database only. The database needs no egress at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-umami-to-postgres
+spec:
+  podSelector:
+    matchLabels: { app: umami-postgres }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: umami } }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-and-admin-service-to-umami
+spec:
+  podSelector:
+    matchLabels: { app: umami }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod]
+          podSelector: { matchLabels: { app: admin-service } }
+      ports:
+        - { protocol: TCP, port: 3000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-umami-egress-dns-and-database
+spec:
+  podSelector:
+    matchLabels: { app: umami }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector: { matchLabels: { app: umami-postgres } }
+      ports:
+        - { protocol: TCP, port: 5432 }

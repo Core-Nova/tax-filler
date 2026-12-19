@@ -47,3 +47,12 @@ keys:
     }
   ERROR_TRACKING_ENVIRONMENT:
     { type: string, default: '', binding: env, reader: libs/web ErrorReportingAutoConfiguration }
+  # OP03: product analytics from the self-hosted Umami (deploy/platform/umami). Empty URL or website id: Umami is never
+  # called; the flag ops.product_analytics must be on as well. Set by the overlay generator only for an environment with
+  # analytics: true (scripts/k8s-gen-overlays.mjs); the website id and the view-only account come from app-credentials.
+  UMAMI_URL: { property: taxfiller.admin.analytics.url, type: string, default: '' }
+  UMAMI_WEBSITE_ID: { property: taxfiller.admin.analytics.website-id, type: string, default: '' }
+  UMAMI_USERNAME: { property: taxfiller.admin.analytics.username, type: string, default: '' }
+  UMAMI_PASSWORD:
+    { property: taxfiller.admin.analytics.password, type: string, default: '', secret: true }
+  UMAMI_TIMEOUT: { property: taxfiller.admin.analytics.timeout, type: duration, default: '3s' }

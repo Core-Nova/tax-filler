@@ -284,6 +284,7 @@ calls:
 
 # Clients of the services that call outside the cluster (providers), not another service: they are not hops of this map.
 external:
+  - services/admin-service/src/main/kotlin/bg/taxfiller/admin/client/UmamiAnalyticsClient.kt # OP03, the umami namespace
   - services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/client/MailpitInboundSource.kt
   - services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/ExpoPushSender.kt
   - services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/TextProviders.kt

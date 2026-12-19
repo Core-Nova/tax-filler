@@ -1,0 +1,27 @@
+# analytics.taxfiller.localhost: the Umami UI and its API, behind the Umami login (the default password is replaced by
+# the installer before this Ingress exists) and the same address allow list as the admin panel (ADMIN_ALLOW in
+# scripts/k8s-gen-overlays.mjs; status-admin. and errors.taxfiller.localhost use it too). Narrow them together.
+# Collection (/api/send) is NOT exposed to browsers here: the app's sender will post through the BFF (README.md,
+# "Follow-up"), and admin-service reads the Service umami.umami.svc inside the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: umami
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/allowlist-source-range: '127.0.0.0/8,10.42.0.0/16,172.16.0.0/12'
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [analytics.taxfiller.localhost]
+      secretName: umami-tls
+  rules:
+    - host: analytics.taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /,
+              pathType: Prefix,
+              backend: { service: { name: umami, port: { number: 80 } } },
+            }

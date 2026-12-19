@@ -55,6 +55,19 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
   `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`).
 - Never log or store a payload, user id, case id, email or field value in the usage path.
 
+## Product analytics (OP03)
+
+- `/usage/summary` adds `analytics` (contract `UsageAnalytics`): aggregates of the self-hosted Umami for `today`, `7d`, `30d`
+  (Sofia days), cached 60 s. `ProductAnalyticsService` asks nothing unless the source is configured (`UMAMI_URL` and a UUID
+  `UMAMI_WEBSITE_ID`) and `ops.product_analytics` is on (`AnalyticsFlags`, OpenFeature over the service's own snapshot);
+  an outage is `unavailable`, never an error of the summary.
+- Umami's API lives only in `client/UmamiAnalyticsClient` behind `model/ProductAnalyticsSource`; never log or rethrow a
+  response body. `RouteTemplateFilter` shows a path only when every segment is a lower-case word or a placeholder;
+  anything else (ids, numbers, addresses, query strings) is counted as `(other)`.
+- Same permission as the counters (`usage.read`); the answer holds counts only, never a user, session or address.
+- Tests: `ProductAnalyticsTest.kt` (client against canned answers, filter, flag off, outage, Sofia windows, cache),
+  `ProductAnalyticsApiTest.kt` (off by default; on with a canned Umami for ANALYST; a taxpayer refused before Umami is asked).
+
 ## Help articles and support inbox (OP08)
 
 Behind the flag `support.help_center` (default off), read through libs/flags: `HelpSupportConfig` builds the service's own

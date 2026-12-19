@@ -1,0 +1,15 @@
+# Umami (OP03): self-hosted, cookieless product analytics for the admin panel's Usage screen. Written and checked offline,
+# NOT installed, and nothing sends to it yet (the app's sender is a follow-up; README.md "Follow-up: the app's sender").
+# This folder is the workload; the Ingress is in ingress/ because the installer replaces Umami's default login before it
+# exposes anything. The Secret `umami-secrets` is made by scripts/vm-k8s-umami.sh from the git-ignored umami.env
+# (template: umami.env.example); nothing secret is in git. README.md in this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: umami
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - postgres.yaml
+  - umami.yaml
+  - certificate.yaml
+  - networkpolicy.yaml

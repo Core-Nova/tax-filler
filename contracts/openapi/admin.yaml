@@ -14,7 +14,8 @@ info:
     - `GET /v1/admin/flags`, `PUT /v1/admin/flags/{key}`, `GET /v1/admin/flags/{key}/history`,
       `GET /v1/admin/flags/{key}/evaluate`: the admin panel's flag screen (staff, `admin.flags.write`).
     - `GET /v1/usage/summary`, `/daily`, `/funnel`: counters fed by usage events
-      ([contracts/events/usage.md](../events/usage.md)), counted in Europe/Sofia days (staff, `usage.read`).
+      ([contracts/events/usage.md](../events/usage.md)), counted in Europe/Sofia days (staff, `usage.read`); the summary
+      also carries the product analytics of the self-hosted Umami (OP03), `off` unless configured and flagged on.
     - `/v1/help/articles*` and `/v1/support/requests*` (OP08): published help articles for every signed-in person and
       the person's own support requests (`account.manage`, in person); `/v1/admin/help/**` (articles, `help.articles.write`,
       ADMIN) and `/v1/admin/support/**` (the inbox, `support.inbox`: SUPPORT and ADMIN) for staff. All of them answer
@@ -717,7 +718,7 @@ components:
         value: { $ref: '#/components/schemas/FlagValue' }
     UsageSummary:
       type: object
-      required: [periods]
+      required: [periods, analytics]
       properties:
         periods:
           type: object
@@ -725,6 +726,38 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: integer, format: int64 }
+        analytics: { $ref: '#/components/schemas/UsageAnalytics' }
+    UsageAnalytics:
+      type: object
+      description: >-
+        OP03: cookieless product analytics read from the self-hosted Umami for the same periods. `off` while Umami is not
+        configured or the flag `ops.product_analytics` is off (Umami is never called), `unavailable` when it did not
+        answer; `periods` is empty unless `available`. Aggregates only: no person, session, address or query string.
+      required: [status, periods]
+      properties:
+        status: { type: string, enum: [available, off, unavailable] }
+        periods:
+          type: object
+          description: 'Keys today, 7d, 30d'
+          additionalProperties: { $ref: '#/components/schemas/PeriodAnalytics' }
+    PeriodAnalytics:
+      type: object
+      required: [pageviews, visitors, topRoutes]
+      properties:
+        pageviews: { type: integer, format: int64 }
+        visitors: { type: integer, format: int64 }
+        topRoutes:
+          type: array
+          description: >-
+            At most 10, most viewed first. Route templates only (`/cases/[id]`); a path that is not a clean template
+            is counted under `(other)`.
+          items: { $ref: '#/components/schemas/RouteViews' }
+    RouteViews:
+      type: object
+      required: [route, views]
+      properties:
+        route: { type: string }
+        views: { type: integer, format: int64 }
     UsageDaily:
       type: object
       required: [days]

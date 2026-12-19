@@ -1,8 +1,26 @@
 package bg.taxfiller.admin.dto
 
-/** `GET /v1/usage/summary`: totals per metric for `today`, `7d`, `30d`. */
+/** `GET /v1/usage/summary`: totals per metric for `today`, `7d`, `30d`, and the product analytics (OP03). */
 data class UsageSummaryDto(
     val periods: Map<String, Map<String, Long>>,
+    val analytics: UsageAnalyticsDto,
+)
+
+data class RouteViewsDto(
+    val route: String,
+    val views: Long,
+)
+
+data class PeriodAnalyticsDto(
+    val pageviews: Long,
+    val visitors: Long,
+    val topRoutes: List<RouteViewsDto>,
+)
+
+/** `status` is `available`, `off` or `unavailable`; `periods` (keys as above) is empty unless available. Aggregates only. */
+data class UsageAnalyticsDto(
+    val status: String,
+    val periods: Map<String, PeriodAnalyticsDto>,
 )
 
 data class UsageDayDto(

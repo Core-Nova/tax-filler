@@ -73,6 +73,18 @@ function start(role: string, path: string) {
   return renderApp(path);
 }
 
+/** One period of product analytics as admin-service sends it (OP03). */
+function period(pageviews: number, visitors: number) {
+  return {
+    pageviews,
+    visitors,
+    topRoutes: [
+      { route: '/cases/[id]', views: 1200 },
+      { route: '(other)', views: 7 },
+    ],
+  };
+}
+
 function usageCalls(): Recorded[] {
   return calls.filter((c) => c.url.startsWith('/api/admin/usage'));
 }
@@ -193,6 +205,42 @@ describe('Usage', () => {
     failWith = 400;
     start('ADMIN', '/usage');
     expect((await screen.findByRole('alert', {}, SLOW)).textContent).toMatch(/at most 366/);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['off', { status: 'off', periods: {} }],
+  ])('says the analytics source is unavailable when analytics are %s', async (_, analytics) => {
+    summary = { ...(summary as object), analytics };
+    start('ANALYST', '/usage');
+    const note = await screen.findByTestId('analytics-unavailable', {}, SLOW);
+    expect(note.textContent).toMatch(/source unavailable: it is not set up or is switched off/);
+    expect(await screen.findByTestId('funnel-bar-signups', {}, SLOW)).toBeTruthy();
+  });
+
+  it('says so when Umami did not answer and keeps the counters', async () => {
+    summary = { ...(summary as object), analytics: { status: 'unavailable', periods: {} } };
+    start('ANALYST', '/usage');
+    const note = await screen.findByTestId('analytics-unavailable', {}, SLOW);
+    expect(note.textContent).toMatch(/did not answer/);
+    expect(await screen.findByTestId('funnel-bar-signups', {}, SLOW)).toBeTruthy();
+  });
+
+  it('shows page views, visitors and top route templates when available', async () => {
+    summary = {
+      ...(summary as object),
+      analytics: {
+        status: 'available',
+        periods: { today: period(12, 5), '7d': period(80, 30), '30d': period(1500, 400) },
+      },
+    };
+    start('ANALYST', '/usage');
+    const views = await screen.findByTestId('analytics-pageviews', {}, SLOW);
+    expect(views.textContent).toBe('Page views12801,500');
+    expect(screen.getByTestId('analytics-visitors').textContent).toBe('Visitors (estimate)530400');
+    expect(screen.getByTestId('route-/cases/[id]').textContent).toBe('/cases/[id]1,200');
+    expect(screen.getByTestId('route-(other)').textContent).toContain('Other pages');
+    expect(screen.queryByTestId('analytics-unavailable')).toBeNull();
   });
 });
 

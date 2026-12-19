@@ -17,6 +17,7 @@ import bg.taxfiller.admin.service.FlagChangeRecorder
 import bg.taxfiller.admin.service.FlagRequestGate
 import bg.taxfiller.admin.service.FlagSnapshotService
 import bg.taxfiller.admin.service.FlagStateLoader
+import bg.taxfiller.admin.service.ProductAnalyticsService
 import bg.taxfiller.admin.service.RuleValidator
 import bg.taxfiller.admin.service.UsageEventHandler
 import bg.taxfiller.admin.service.UsageQueryService
@@ -148,8 +149,9 @@ class AdminConfig {
     @Bean
     fun usageQueryService(
         repository: JdbcUsageRepository,
+        analytics: ProductAnalyticsService,
         clock: Clock,
-    ): UsageQueryService = UsageQueryService(UsageRequestGate(), repository, clock)
+    ): UsageQueryService = UsageQueryService(UsageRequestGate(), repository, analytics, clock)
 
     @Bean
     fun usageConsumerLifecycle(

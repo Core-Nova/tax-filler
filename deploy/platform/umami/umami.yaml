@@ -1,0 +1,86 @@
+# Umami 2 (PostgreSQL image), one pod. Cookieless by design: it sets no cookie and keeps no IP address; a visitor is a
+# salted hash that changes over time. This install also turns off its telemetry and update check (no third-party host;
+# the egress policy in networkpolicy.yaml allows only DNS and its own database anyway). The image runs as uid 1001
+# (user nextjs) and migrates its database on start [verify at install: uid, and that it starts with a read-only root
+# file system; only /tmp and /app/.next/cache are writable here]. The account `admin` with the image's well-known
+# default password exists after the first start: scripts/vm-k8s-umami.sh replaces that password before the Ingress
+# exists. Secrets (APP_SECRET, DATABASE_URL) come from `umami-secrets`, made by that script.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: umami
+  labels: { app: umami }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: umami }
+  template:
+    metadata:
+      labels: { app: umami }
+    spec:
+      priorityClassName: taxfiller-platform
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: umami
+          image: ghcr.io/umami-software/umami:postgresql-v2.19.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PORT, value: '3000' }
+            - { name: HOSTNAME, value: '0.0.0.0' }
+            - { name: HOME, value: /tmp }
+            # no data leaves the cluster: no anonymous usage report to the Umami project, no update check
+            - { name: DISABLE_TELEMETRY, value: '1' }
+            - { name: DISABLE_UPDATES, value: '1' }
+            - { name: REMOVE_TRAILING_SLASH, value: '1' }
+            # no CLIENT_IP_HEADER on purpose: until the owner decides otherwise (README.md "Open decisions") Umami never
+            # sees a visitor's address, only the in-cluster sender's
+            - name: APP_SECRET
+              valueFrom: { secretKeyRef: { name: umami-secrets, key: APP_SECRET } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: umami-secrets, key: DATABASE_URL } }
+          ports:
+            - { name: http, containerPort: 3000 }
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /api/heartbeat, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/heartbeat, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/heartbeat, port: http }
+            periodSeconds: 30
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /app/.next/cache }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }
+        - name: cache
+          emptyDir: { sizeLimit: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: umami
+  labels: { app: umami }
+spec:
+  selector: { app: umami }
+  ports:
+    - { name: http, port: 80, targetPort: http }

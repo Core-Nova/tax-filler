@@ -72,7 +72,8 @@ data class FunnelStep(
     val count: Long,
 )
 
-/** Totals of the periods the Overview screen shows, keyed `today`, `7d`, `30d`. */
+/** Totals of the periods the Overview screen shows, keyed `today`, `7d`, `30d`, and the product analytics (OP03). */
 data class UsageSummary(
     val periods: Map<String, UsageTotals>,
+    val analytics: UsageAnalytics = UsageAnalytics.OFF,
 )

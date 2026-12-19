@@ -16,13 +16,20 @@ import java.time.LocalDate
 class UsageQueryService(
     private val gate: UsageRequestGate,
     private val counters: UsageCounterReader,
+    private val analytics: ProductAnalyticsService,
     private val clock: Clock,
 ) {
-    /** Totals of today, the last 7 and the last 30 days (today included), in Europe/Sofia days. */
+    /**
+     * Totals of today, the last 7 and the last 30 days (today included), in Europe/Sofia days, with the product
+     * analytics of the same periods (OP03; status `off` or `unavailable` leaves the counters untouched).
+     */
     fun summary(principal: Principal): UsageSummary {
         val today = LocalDate.now(clock.withZone(UsageRecorder.SOFIA))
-        val periods = linkedMapOf("today" to 1L, "7d" to 7L, "30d" to 30L)
-        return UsageSummary(periods.mapValues { (_, days) -> total(counters.between(today.minusDays(days - 1), today, null)) })
+        val periods = ProductAnalyticsService.PERIODS
+        return UsageSummary(
+            periods.mapValues { (_, days) -> total(counters.between(today.minusDays(days - 1), today, null)) },
+            analytics.summary(),
+        )
     }
 
     fun daily(

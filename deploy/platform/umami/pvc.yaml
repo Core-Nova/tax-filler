@@ -1,0 +1,9 @@
+# Umami's PostgreSQL data (websites, the view-only account and the aggregated page views). On local-path.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: umami-postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: { requests: { storage: 2Gi } }

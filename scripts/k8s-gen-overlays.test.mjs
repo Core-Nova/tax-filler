@@ -137,7 +137,7 @@ test('a policy source becomes an Audit copy and a Deny copy for the enforced nam
   assert.match(audit, /validationActions: \[Audit\]/);
   assert.match(
     audit,
-    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, argo-rollouts, glitchtip\]/,
+    /values: \[taxfiller-dev, taxfiller-dev-data, taxfiller, taxfiller-data, gitea, headlamp, monitoring, cnpg-system, uptime-kuma, renovate, argo-rollouts, glitchtip, umami\]/,
   );
   assert.match(enforce, /name: tf-example-enforce\n/);
   assert.match(enforce, /validationActions: \[Deny\]/);
@@ -252,4 +252,26 @@ test('OP01: --error-tracking-preview forces errorTracking on in a copy and leave
     assert.equal(e.errorTracking, true);
     assert.notEqual(ENVS[n].errorTracking, true, `${n}: the committed default stays off`);
   }
+});
+
+test('OP03: analytics is off everywhere, refused while admin-service is not deployed, and secret-only when on', async () => {
+  const { ENVS, UMAMI_URL, UMAMI_SECRET_KEYS, analyticsPatch, files } =
+    await import('./k8s-gen-overlays.mjs');
+  for (const [n, env] of Object.entries(ENVS)) {
+    assert.notEqual(env.analytics, true, `${n}: the committed default stays off`);
+    assert.equal(analyticsPatch({ ...env, name: n }), '');
+    assert.doesNotMatch(files(n, env)['apps/kustomization.yaml'], /UMAMI/);
+  }
+  const on = { ...ENVS.prod, name: 'prod', analytics: true };
+  assert.throws(() => analyticsPatch(on, { bff: 2 }), /needs admin-service deployed/);
+  const patch = analyticsPatch(on, { 'admin-service': 1 });
+  assert.match(patch, /target: \{ kind: ConfigMap, name: admin-service-config \}/);
+  assert.match(patch, new RegExp(`"value": "${UMAMI_URL}"`));
+  assert.match(patch, /target: \{ kind: Deployment, name: admin-service \}/);
+  for (const key of Object.values(UMAMI_SECRET_KEYS)) {
+    assert.match(patch, new RegExp(`"key": "${key}",\\s+"optional": true`));
+  }
+  // the website id and the account come only from the Secret; the BFF gets nothing until the app's sender exists
+  assert.doesNotMatch(patch, /"name": "UMAMI_(WEBSITE_ID|USERNAME|PASSWORD)",\s+"value"/);
+  assert.doesNotMatch(patch, /name: bff/);
 });

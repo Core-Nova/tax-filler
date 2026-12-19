@@ -33,3 +33,11 @@ taxfiller:
     nats:
       enabled: ${ADMIN_NATS_ENABLED:true}
       url: ${NATS_URL:nats://localhost:4222}
+    # OP03: product analytics from the self-hosted Umami (deploy/platform/umami). Empty url or website id: never called.
+    # The flag ops.product_analytics must be on as well. The password belongs to a view-only Umami account.
+    analytics:
+      url: ${UMAMI_URL:}
+      website-id: ${UMAMI_WEBSITE_ID:}
+      username: ${UMAMI_USERNAME:}
+      password: ${UMAMI_PASSWORD:}
+      timeout: ${UMAMI_TIMEOUT:3s}

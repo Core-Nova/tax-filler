@@ -3,6 +3,7 @@ import { type RangeData, useRangeData } from '../hooks/useUsageData';
 import { defaultRange, hasActivity, sumDays, toQuery, validateRange } from '../model/usage';
 import { DailyChart } from './DailyChart';
 import { FunnelChart } from './FunnelChart';
+import { ProductAnalytics } from './ProductAnalytics';
 import { type RangeDraft, RangeForm } from './RangeForm';
 import { ScannerResults } from './ScannerResults';
 import { EmptyNote, StateNote } from './StateNote';
@@ -18,6 +19,7 @@ export function UsageScreen() {
       <RangeForm draft={draft} error={error} onChange={setDraft} />
       <StateNote state={state} />
       {state.status === 'ready' ? <Result data={state.data} /> : null}
+      <ProductAnalytics />
     </>
   );
 }

@@ -72,4 +72,7 @@ previous step; hand-rolled SVG lines for sign-ups and returns started with a hid
 scanner results with shares; fields corrected as a share of fields confirmed. Reports: pick a month, totals per
 metric (sum of the daily rows), "Download CSV" built in the browser (`taxfiller-usage-YYYY-MM.csv`, `day` plus
 one numeric column per metric). All three have loading, empty ("No activity in this period") and error states.
-Numbers use the `en-GB` locale. The error rate is not shown: no such metric exists yet.
+Numbers use the `en-GB` locale. The error rate is not shown: no such metric exists yet. The Usage screen also has a
+"Product analytics" card (OP03): page views and visitors for today, 7 and 30 days and the top route templates of 30 days,
+from the summary's `analytics` field (self-hosted Umami through admin-service); when that is off, missing or down it says
+the analytics source is unavailable and the counters above are unaffected.

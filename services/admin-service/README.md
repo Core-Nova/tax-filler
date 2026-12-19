@@ -58,6 +58,13 @@ src/main/kotlin/bg/taxfiller/admin/
 With `taxYear`, metrics that carry a year are limited to it; metrics without a year (signups, scans, emails) stay.
 Counters come from events ([contract](../../contracts/events/usage.md)): counts only, same event id counts once.
 
+**Product analytics (OP03).** The summary also carries `analytics` `{status, periods}`: page views, visitors and the top
+10 route templates per period, read from the self-hosted Umami ([deploy/platform/umami](../../deploy/platform/umami/README.md))
+by `client/UmamiAnalyticsClient` (the only class that knows Umami's API; its unconfirmed details are marked `[verify]`).
+`status` is `off` unless `UMAMI_URL` and `UMAMI_WEBSITE_ID` are set **and** the flag `ops.product_analytics` is on (Umami
+is then never called), `unavailable` when Umami does not answer (the counters still answer), else `available`. Settings:
+`UMAMI_URL`, `UMAMI_WEBSITE_ID`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` (a view-only Umami account), `UMAMI_TIMEOUT` (3s).
+
 `environment` is `dev`, `staging` or `prod` and defaults to `ADMIN_ENVIRONMENT` (default `dev`). Rule
 semantics are in [flags/README.md](../../flags/README.md). After a change the service publishes
 `flags.changed` (flag key, environment, revision, no value) on stream `FLAGS`; readers also poll every 30 s.

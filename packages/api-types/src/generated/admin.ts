@@ -532,6 +532,29 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            analytics: components["schemas"]["UsageAnalytics"];
+        };
+        /** @description OP03: cookieless product analytics read from the self-hosted Umami for the same periods. `off` while Umami is not configured or the flag `ops.product_analytics` is off (Umami is never called), `unavailable` when it did not answer; `periods` is empty unless `available`. Aggregates only: no person, session, address or query string. */
+        UsageAnalytics: {
+            /** @enum {string} */
+            status: "available" | "off" | "unavailable";
+            /** @description Keys today, 7d, 30d */
+            periods: {
+                [key: string]: components["schemas"]["PeriodAnalytics"];
+            };
+        };
+        PeriodAnalytics: {
+            /** Format: int64 */
+            pageviews: number;
+            /** Format: int64 */
+            visitors: number;
+            /** @description At most 10, most viewed first. Route templates only (`/cases/[id]`); a path that is not a clean template is counted under `(other)`. */
+            topRoutes: components["schemas"]["RouteViews"][];
+        };
+        RouteViews: {
+            route: string;
+            /** Format: int64 */
+            views: number;
         };
         UsageDaily: {
             days: {

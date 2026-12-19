@@ -1,8 +1,13 @@
-import { type UsageSummary, usageDaily, usageFunnel, usageSummary } from '../api/usageApi';
+import {
+  type UsageSummaryWithAnalytics,
+  usageDaily,
+  usageFunnel,
+  usageSummary,
+} from '../api/usageApi';
 import type { FunnelStep, UsageDay, UsageQuery } from '../model/usage';
 import { type Remote, useRemote } from './useRemote';
 
-export function useSummary(): Remote<UsageSummary> {
+export function useSummary(): Remote<UsageSummaryWithAnalytics> {
   return useRemote(usageSummary, 'summary');
 }
 
