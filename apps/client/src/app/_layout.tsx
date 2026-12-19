@@ -12,6 +12,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConsentGate } from '../features/account/components/ConsentGate';
 import { CookieConsent } from '../features/cookieConsent';
+import { AppErrorBoundary, RouteTracker, installErrorReporting } from '../features/errorReporting';
 import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { LegalFooter } from '../features/legal/components/LegalFooter';
@@ -20,6 +21,9 @@ import { PlatformProvider } from '../platform';
 import { ShortcutsHost } from '../components/ShortcutsHost';
 import { ThemedStack, ThemedStatusBar } from '../components/ThemedChrome';
 import { Providers, useUpdateRequired } from '../providers';
+
+// OP01: unexpected errors go to GlitchTip only with a public DSN and consent (features/errorReporting)
+installErrorReporting();
 
 /** Sends the person to the update screen as soon as the BFF says this version is too old (426). */
 function UpdateGate() {
@@ -57,11 +61,14 @@ export default function RootLayout() {
             <ConnectionBanner />
             <ActingBanner />
             <View style={{ flex: 1 }}>
-              <ThemedStack />
+              <AppErrorBoundary>
+                <ThemedStack />
+              </AppErrorBoundary>
             </View>
             <CookieConsent />
             <LegalFooter />
           </View>
+          <RouteTracker />
           <UpdateGate />
           <ConsentGate />
           <LinkGate />

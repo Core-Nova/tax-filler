@@ -198,6 +198,16 @@ while there is no date. "Account, Legal" is `LegalSection`; the web footer is `L
 `.native.tsx` twin renders nothing). The consent gate does not redirect away from `/legal/*`. Texts in `i18n/legalMessages.ts`;
 test `test/legal.test.tsx`.
 
+## Help and Contact support (OP08, flag `support.help_center`)
+
+`features/help`: `api/helpQueries.ts` (TanStack Query, keys `queryKeys.help`), `model/help.ts` (types from api-types, the
+subjects, paragraphs, the request check), `hooks/useHelp.ts`, components `HelpScreen` (route `/help`: published articles in the
+person's language, title search, "Write to us"), `HelpArticleScreen` (`/help/[slug]`: title and plain-text paragraphs; a 404 says
+the article is gone), `SupportScreen` (`/support`: subject, message up to 4000 characters, the person's requests with the
+answers from support) and `HelpSection` (two buttons on the account screen). `HelpGate` sends a signed-out person or a flag
+that is off back to the start; the flag only hides, admin-service answers 404 while it is off. The copy asks not to write
+personal numbers or amounts. Texts `i18n/helpMessages.ts`; test `test/help.test.tsx`.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the API the client calls
@@ -1244,3 +1254,7 @@ and bumps the version. The banner links to `/legal/cookies` (V08).
 - **Phone push** for the firm comes from notification-service (`conversation.client_message`, no message text); the
   notification opens the client file.
 - Text: `i18n/chatMessages.ts`. Tests: `test/liveChat.test.ts`, the Messages cases of `test/portalScreens.test.tsx`.
+
+## Error reports (OP01b, ADR 0005)
+
+`features/errorReporting` sends unexpected JavaScript errors to the self-hosted GlitchTip with an own sender (no SDK). Off unless `EXPO_PUBLIC_ERROR_TRACKING_DSN` holds a public DSN (a key, never a secret; a DSN with a password is refused). `ops.error_reporting` is a server-side flag (`client: false`), so the app gates on configuration and on the person's `analytics` cookie consent (assumption, ADR 0005; phones have no consent record and send nothing). `installErrorReporting()` runs in `app/_layout.tsx`: web `error` and `unhandledrejection`, native `ErrorUtils` global handler (the previous handler still runs); `AppErrorBoundary` reports render errors and shows an apology with a retry; `RouteTracker` keeps the route template (`/documents/[id]`, groups left out). Expected errors (`ApiError`, failed or aborted requests) are never reported; one error object is reported once. Scrubbing (`model/scrubber.ts`) mirrors the BFF: the log patterns (generated into `model/patterns.generated.ts` by `node scripts/error-patterns-gen.mjs`, then prettier; a test compares them with the JSON) plus names, Cyrillic, UUIDs and digit runs; an event that still matches is dropped. The event has no URL, user, request, breadcrumbs or component stack. At most 10 a minute, 2 s timeout, no retry, a failed send is dropped, `report` never throws. Tests: `test/errorReporting.test.ts`, `test/errorReportingBoundary.test.tsx`.
