@@ -36,7 +36,10 @@
       "expo-secure-store"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "chunking": {
+        "mode": "granular"
+      }
     },
     "ios": {
       "supportsTablet": true,

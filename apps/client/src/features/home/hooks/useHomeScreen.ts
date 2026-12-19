@@ -1,7 +1,7 @@
 import type { CombinedError } from '@urql/core';
 import { useCallback, useRef } from 'react';
-import { useQuery } from 'urql';
 import { HomeScreenDocument, type HomeScreenQuery } from '../../../graphql/generated';
+import { useGraphqlQuery } from '../../../graphql/useGraphqlQuery';
 
 export interface HomeScreenRead {
   data: HomeScreenQuery | undefined;
@@ -18,8 +18,8 @@ export interface HomeScreenRead {
  * normalised cache. Paused until [active]; the taxpayer Home's two hooks share the one request (same document, same key).
  */
 export function useHomeScreen(active: boolean): HomeScreenRead {
-  const [result, execute] = useQuery({ query: HomeScreenDocument, pause: !active });
-  const refetch = useCallback(() => execute({ requestPolicy: 'network-only' }), [execute]);
+  const [result, execute] = useGraphqlQuery(HomeScreenDocument, !active);
+  const refetch = useCallback(() => execute('network-only'), [execute]);
   const busy = useRef(false);
   busy.current = result.fetching;
   const refresh = useCallback(() => {

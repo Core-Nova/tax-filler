@@ -64,6 +64,39 @@ bound beyond loopback but cannot see the firewall.
 the phone through, and the sign-in round trip on a development build. Verified here: the address selection, the
 environment and Expo's manifest advertising the LAN address (node tests in `scripts/mobile-dev.test.mjs`).
 
+## Maestro flows (Q07, MB08)
+
+Phone flows for an Android emulator or a USB phone, in `apps/client/.maestro/` (Maestro 2.x). **Maestro and the Android SDK are
+not installed on the development machine, so the flows have never run**; what is checked offline is described below.
+
+| Flow                           | Covers                                                                                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flows/01-sign-in.yaml`        | Welcome screen, Sign in opens identity in the system browser (Custom Tabs), e-mail and password, redirect `taxfiller://auth/callback`, Home; restart without clearing state stays signed in; Sign out returns to the welcome. |
+| `flows/02-questionnaire.yaml`  | Start a return, S1 (employment contract) then Continue, S2 yes, E1 one employer; stop the app, start it again: Home says Continue and the questionnaire resumes after the earlier answers (Back is offered).                  |
+| `flows/03-camera-capture.yaml` | Documents, Add something else, Scan with the camera, the permission explanation and the system prompt, one shutter tap, upload, wait for the read, Check the values, Looks right.                                             |
+| `subflows/sign-in.yaml`        | The shared sign-in steps (flows 01 to 03 call it). `config.yaml` sets the order.                                                                                                                                              |
+
+**Needs.** Maestro (`maestro` on the PATH), `adb` (Android SDK platform-tools, or `ANDROID_HOME`), one attached emulator or phone,
+a development build of `bg.taxfiller.client` installed on it (`pnpm mobile:dev -- --dev-client`, the sign-in cannot finish in Expo
+Go, see "Real phone" above), the local stack with identity's issuer set to an address the device reaches (`IDENTITY_ISSUER`, as
+there), `documents.camera_scanner` on and the document-service scan worker for flow 03, an AVD with a back camera
+(VirtualScene or Webcam0), and a synthetic account (an `@example.test` address made through the web sign-up) in
+`E2E_MOBILE_EMAIL` and `E2E_MOBILE_PASSWORD`. The runner passes them as `MAESTRO_EMAIL` and `MAESTRO_PASSWORD`; no credential is in a file.
+
+```bash
+pnpm mobile:e2e                      # checks what is missing and says so (exit 2), else runs all flows
+pnpm mobile:e2e -- --flow 02         # one flow; --device <id> for several devices; --dry-run prints and runs nothing
+pnpm mobile:e2e:check                # offline, no SDK: YAML valid, app id, sub-flow files, every `id:` still in src (CI-safe)
+```
+
+`scripts/maestro-run.mjs` never installs, starts or stops anything. Ids are the app's own `testID` values; the identity page is not
+the app's, so the flows find its fields by their visible text (Bulgarian or English). Not verified: every step on a device (the
+Chrome first-run prompts, the permission dialog texts, the sign-in redirect, the camera shot, the scan read and the check screen),
+and whether Maestro matches `id:` to React Native `testID` on this build (it does on Android through the resource id). Missing
+testIDs that would make the flows sturdier: the e-mail and password fields and the submit button on identity's page (not in
+this app), the shutter result tile, a tile id for the first document in the list, and an id on the Continue button of Home when
+a return exists (today `start-interview` serves both, told apart by its text).
+
 ## Phone and web
 
 One codebase for the phone and the web; no separate native apps. The reasons, the sessions on each target,
@@ -123,7 +156,7 @@ set it to `'ios'` and must set it back) and `Appearance.setColorScheme` exists. 
 - **Add an adapter or a `.native` file.** Its test goes in `test/native/`; `adapterParity` and `platformFiles` already
   fail when the two sides differ.
 
-Not covered here: Maestro flows (Q07, needs the Android SDK and an emulator, not installed) and the phone-size Playwright
+Not covered here: Maestro flows (Q07, see "Maestro flows" below; written, not run) and the phone-size Playwright
 flows (`packages/e2e`, item Z).
 `test/contrast.test.ts` recomputes the WCAG contrast of the design's colour pairs from the tokens.
 Tests that need real click and key events start with `// @vitest-environment jsdom` and render with
@@ -189,7 +222,9 @@ its mark inside the 66 percent safe zone; the splash plugin is added in `release
 ## Performance (R09)
 
 Measured 2026-12-18 with `expo export --platform web` (output outside the repository), gzip level default.
-`pnpm budget:startup` (MB09, `startup-budget.json`) keeps watching the entry size; `pnpm budget:hermes` (MB07) does the same for the Android Hermes bundle.
+`pnpm budget:startup` (MB09, `startup-budget.json`) keeps watching what a first visit downloads, the entry and all
+JavaScript; `pnpm budget:hermes` (MB07) does the same for the Android Hermes bundle. The table below is the R09
+state; the MB07 trim that followed is at the end of this section.
 
 **Start time (web bundle, before any R09 change; no change made to the bundle in R09).**
 
@@ -209,6 +244,21 @@ loading them lazily needs an async catalogue registry (register firm catalogues 
 chunk, `MessageKey` types kept), which touches `messages.ts` and the firm workspace that other work is
 changing. Left as the next step (estimated saving: the firm, records and CRM catalogues, roughly a third of
 the 613 KB). No charts or PDF library is bundled on the client.
+
+**First-load trim (MB07, 2026-12-19).** What a first visit to `/` downloads (the scripts of `index.html`, the root
+layout and index chunks and the shared chunks they need) went from 677 KB to 466 KB gzip:
+
+- `metro.config.js`: the minifier keeps non-ASCII text as UTF-8 (`ascii_only: false`); Metro's default wrote each
+  Cyrillic letter as `\uXXXX` (6 bytes for 2). The page declares UTF-8, which is what browsers use for its scripts.
+- `app.json` `experiments.chunking.mode: "granular"` (Expo SDK 58, web only): code shared by several routes goes in
+  `__shared-*` chunks grouped by the routes that use it, not in one `__common` chunk every page loads. The firm
+  workspace's code now loads with the firm routes. More, smaller files: all JavaScript is 198 files, 925 KB gzip.
+- The firm workspace's text (`i18n/firmTables.ts`, 20 tables) is added to `messages` by `i18n/firmCatalog.ts`, which the
+  firm shell imports; `test/firmCatalog.test.ts` checks that no module a non-firm route imports uses one of its keys.
+- The GraphQL pilot (urql and its cache) is in `graphql/runtime.ts`, loaded with `import()` on the first GraphQL read
+  (`graphql/useGraphqlQuery.ts`); with flag `bff.graphql` off it is never downloaded (`test/graphqlLazy.test.tsx`).
+
+Next candidate: the English text (about 25 KB gzip of the first load) could load when someone switches language.
 
 **Question transition.** The server picks the next question, so the client cannot prefetch it; but the
 answer's own response carries the next step, which `stepMemory` hands to the next address

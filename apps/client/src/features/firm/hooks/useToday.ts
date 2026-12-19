@@ -1,8 +1,8 @@
 import type { FirmScreen } from '@taxfiller/api-types';
 import { useCallback, useEffect, useRef } from 'react';
-import { useQuery } from 'urql';
 import { failureCode } from '../../../graphql/errors';
 import { FirmTodayDocument } from '../../../graphql/generated';
+import { useGraphqlQuery } from '../../../graphql/useGraphqlQuery';
 import { screenFromGraphql } from '../model/todayGraphql';
 import type { Load } from './useLoad';
 
@@ -13,8 +13,8 @@ import type { Load } from './useLoad';
  * labels follow the language, so a switch asks again.
  */
 export function useToday(lang: string): { state: Load<FirmScreen>; reload: () => void } {
-  const [result, execute] = useQuery({ query: FirmTodayDocument });
-  const reload = useCallback(() => execute({ requestPolicy: 'network-only' }), [execute]);
+  const [result, execute] = useGraphqlQuery(FirmTodayDocument, false);
+  const reload = useCallback(() => execute('network-only'), [execute]);
   const first = useRef(lang);
   useEffect(() => {
     if (first.current === lang) return;

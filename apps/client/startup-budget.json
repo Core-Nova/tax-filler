@@ -1,6 +1,7 @@
 {
+  "firstLoadGzipBytes": 514048,
   "entryGzipBytes": 328704,
-  "totalGzipBytes": 844800,
+  "totalGzipBytes": 1042432,
   "hermesBytes": 6420480,
   "hermesGzipBytes": 2809856
 }

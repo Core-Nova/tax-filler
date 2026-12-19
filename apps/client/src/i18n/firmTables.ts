@@ -1,0 +1,74 @@
+/**
+ * The text of the firm workspace (routes under /firm), by language: the tables firmCatalog.ts adds to `messages` when the
+ * firm area loads (MB07). Data only; messages.ts reads its type. The order is the one the tables had in messages.ts (a
+ * later table wins a shared key).
+ */
+import { workspaceFrameMessages } from './workspaceFrameMessages';
+import { areaTabsMessages } from './areaTabsMessages';
+import { authorityMessages } from './authorityMessages';
+import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
+import { crmMessages } from './crmMessages';
+import { dataProtectionMessages } from './dataProtectionMessages';
+import { firmFileMessages } from './firmFileMessages';
+import { firmInboxMessages } from './firmInboxMessages';
+import { firmMailMessages } from './firmMailMessages';
+import { firmPhoneMessages } from './firmPhoneMessages';
+import { firmPlannerMessages } from './firmPlannerMessages';
+import { firmRecordsMessages } from './firmRecordsMessages';
+import { firmStoreMessages } from './firmStoreMessages';
+import { firmTimerMessages } from './firmTimerMessages';
+import { firmWorkMessages } from './firmWorkMessages';
+import { paletteMessages } from './paletteMessages';
+import { recordSheetMessages } from './recordSheetMessages';
+import { recurringWorkMessages } from './recurringWorkMessages';
+import { templateLibraryMessages } from './templateLibraryMessages';
+import { workflowMessages } from './workflowMessages';
+
+export const firmTables = {
+  bg: {
+    ...firmWorkMessages.bg,
+    ...firmPlannerMessages.bg,
+    ...dataProtectionMessages.bg,
+    ...templateLibraryMessages.bg,
+    ...recurringWorkMessages.bg,
+    ...firmInboxMessages.bg,
+    ...firmMailMessages.bg,
+    ...firmStoreMessages.bg,
+    ...bookkeepingBridgeMessages.bg,
+    ...firmTimerMessages.bg,
+    ...workspaceFrameMessages.bg,
+    ...areaTabsMessages.bg,
+    ...workflowMessages.bg,
+    ...paletteMessages.bg,
+    ...recordSheetMessages.bg,
+    ...firmPhoneMessages.bg,
+    ...firmFileMessages.bg,
+    ...crmMessages.bg,
+    ...authorityMessages.bg,
+    ...firmRecordsMessages.bg,
+  },
+  en: {
+    ...firmWorkMessages.en,
+    ...firmPlannerMessages.en,
+    ...dataProtectionMessages.en,
+    ...templateLibraryMessages.en,
+    ...recurringWorkMessages.en,
+    ...firmInboxMessages.en,
+    ...firmMailMessages.en,
+    ...firmStoreMessages.en,
+    ...bookkeepingBridgeMessages.en,
+    ...firmTimerMessages.en,
+    ...workspaceFrameMessages.en,
+    ...areaTabsMessages.en,
+    ...workflowMessages.en,
+    ...paletteMessages.en,
+    ...recordSheetMessages.en,
+    ...firmPhoneMessages.en,
+    ...firmFileMessages.en,
+    ...crmMessages.en,
+    ...authorityMessages.en,
+    ...firmRecordsMessages.en,
+  },
+} as const;
+
+export type FirmTables = typeof firmTables;

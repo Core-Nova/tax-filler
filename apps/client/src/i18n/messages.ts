@@ -21,29 +21,9 @@ import { historyMessages } from './historyMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
-import { authorityMessages } from './authorityMessages';
-import { crmMessages } from './crmMessages';
-import { firmFileMessages } from './firmFileMessages';
-import { firmRecordsMessages } from './firmRecordsMessages';
 import { bookingMessages } from './bookingMessages';
-import { dataProtectionMessages } from './dataProtectionMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
-import { firmPlannerMessages } from './firmPlannerMessages';
-import { firmWorkMessages } from './firmWorkMessages';
-import { firmInboxMessages } from './firmInboxMessages';
-import { firmMailMessages } from './firmMailMessages';
-import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
-import { firmStoreMessages } from './firmStoreMessages';
-import { firmTimerMessages } from './firmTimerMessages';
 import { buttonMessages } from './buttonMessages';
-import { recordSheetMessages } from './recordSheetMessages';
-import { workspaceFrameMessages } from './workspaceFrameMessages';
-import { areaTabsMessages } from './areaTabsMessages';
-import { workflowMessages } from './workflowMessages';
-import { paletteMessages } from './paletteMessages';
-import { firmPhoneMessages } from './firmPhoneMessages';
-import { recurringWorkMessages } from './recurringWorkMessages';
-import { templateLibraryMessages } from './templateLibraryMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
@@ -60,8 +40,10 @@ import { themeMessages } from './themeMessages';
 import { cookieConsentMessages } from './cookieConsentMessages';
 import { shortcutMessages } from './shortcutMessages';
 import { workspaceMessages } from './workspaceMessages';
+import type { FirmTables } from './firmTables';
 
-export const messages = {
+/** Text every visitor downloads. The firm workspace adds its own tables (firmCatalog.ts) when its area loads. */
+const core = {
   bg: {
     'app.name': 'Данък',
     'common.continue': 'Продължи',
@@ -307,30 +289,10 @@ export const messages = {
     ...approvalLinkMessages.bg,
     ...recordMessages.bg,
     ...firmMessages.bg,
-    ...firmWorkMessages.bg,
-    ...firmPlannerMessages.bg,
     ...firmCalendarMessages.bg,
     ...bookingMessages.bg,
-    ...dataProtectionMessages.bg,
-    ...templateLibraryMessages.bg,
-    ...recurringWorkMessages.bg,
-    ...firmInboxMessages.bg,
-    ...firmMailMessages.bg,
-    ...firmStoreMessages.bg,
-    ...bookkeepingBridgeMessages.bg,
-    ...firmTimerMessages.bg,
-    ...workspaceFrameMessages.bg,
-    ...areaTabsMessages.bg,
-    ...workflowMessages.bg,
-    ...paletteMessages.bg,
-    ...recordSheetMessages.bg,
     ...buttonMessages.bg,
-    ...firmPhoneMessages.bg,
     ...jobRequestMessages.bg,
-    ...firmFileMessages.bg,
-    ...crmMessages.bg,
-    ...authorityMessages.bg,
-    ...firmRecordsMessages.bg,
     ...portalMessages.bg,
     ...paymentMethodMessages.bg,
     ...brandingMessages.bg,
@@ -589,30 +551,10 @@ export const messages = {
     ...approvalLinkMessages.en,
     ...recordMessages.en,
     ...firmMessages.en,
-    ...firmWorkMessages.en,
-    ...firmPlannerMessages.en,
     ...firmCalendarMessages.en,
     ...bookingMessages.en,
-    ...dataProtectionMessages.en,
-    ...templateLibraryMessages.en,
-    ...recurringWorkMessages.en,
-    ...firmInboxMessages.en,
-    ...firmMailMessages.en,
-    ...firmStoreMessages.en,
-    ...bookkeepingBridgeMessages.en,
-    ...firmTimerMessages.en,
-    ...workspaceFrameMessages.en,
-    ...areaTabsMessages.en,
-    ...workflowMessages.en,
-    ...paletteMessages.en,
-    ...recordSheetMessages.en,
     ...buttonMessages.en,
-    ...firmPhoneMessages.en,
     ...jobRequestMessages.en,
-    ...firmFileMessages.en,
-    ...crmMessages.en,
-    ...authorityMessages.en,
-    ...firmRecordsMessages.en,
     ...portalMessages.en,
     ...paymentMethodMessages.en,
     ...brandingMessages.en,
@@ -629,8 +571,24 @@ export const messages = {
   },
 } as const;
 
+type Catalogue = { [L in keyof typeof core]: (typeof core)[L] & FirmTables[L] };
+
+/**
+ * All interface text by language. The keys of the firm tables are typed here but present only once firmCatalog.ts has
+ * loaded (the firm shell imports it); every other key is always present.
+ */
+export const messages = core as Catalogue;
+
 export type Language = keyof typeof messages;
 export type MessageKey = keyof (typeof messages)['bg'];
+
+/** Adds tables loaded with an area of the app (firmCatalog.ts). Keys already present keep their text. */
+export function registerMessages(extra: { [L in Language]: Record<string, string> }): void {
+  for (const lang of Object.keys(extra) as Language[]) {
+    const table = messages[lang] as Record<string, string>;
+    for (const [key, text] of Object.entries(extra[lang])) table[key] ??= text;
+  }
+}
 
 export function translate(lang: Language, key: MessageKey): string {
   return messages[lang][key];

@@ -863,9 +863,17 @@ button appears only when something is due and nothing blocks it and needs a seco
   send the original. Used by the drop area, the portal documents screen and the firm documents screen; `FileRowTools`
   and the capture sheet (which caps scans at 2000 px) are not covered. Tests `downscale.test.ts`, `documentDrop.test.tsx`.
 - **Start-up budget.** `pnpm --filter @taxfiller/client budget:startup` (`scripts/startup-budget.mjs`) exports the web
-  build and compares gzipped sizes with `startup-budget.json` (`--no-build`, `--update`). Measured 2026-12-18: entry
-  bundle 1102 KB raw, 291 KB gzip; all JS 749 KB gzip in 81 files; budget = measured + 10% (321 KB, 825 KB). Run by
-  the `budget` CI job (MB09). Do not run it with `CI` set to an empty string.
+  build (with source maps, to find the route chunks; the map comments are not counted) and compares three gzip figures
+  with `startup-budget.json` (`--no-build`, `--out`, `--update`): `firstLoadGzipBytes`, what a first visit to `/`
+  downloads (scripts of `index.html` + the root layout and index chunks + the shared chunks the entry lists for them);
+  `entryGzipBytes`, the entry chunk; `totalGzipBytes`, all JavaScript, so lazily loaded code cannot grow unnoticed.
+  Measured 2026-12-19 after the MB07 trim: first load 466 KB in 34 files, entry 295 KB, all JS 925 KB in 198 files.
+  Run by the `budget` CI job (MB09). Do not run it with `CI` set to an empty string.
+- **What stays out of the first load (MB07).** Granular chunking (`app.json` `experiments.chunking`) keeps code used
+  only by some routes in their chunks. Text used only in the firm workspace goes in `i18n/firmTables.ts` (registered
+  by `firmCatalog.ts`, imported by `FirmShell`), never in `messages.ts`; urql is reached only through
+  `graphql/runtime.ts` (`import()`), never imported elsewhere. `test/firmCatalog.test.ts` and
+  `test/graphqlLazy.test.tsx` check both. `metro.config.js` keeps Cyrillic as UTF-8 in the minified bundle.
 - **Hermes budget (MB07).** `pnpm --filter @taxfiller/client budget:hermes` (`scripts/hermes-budget.mjs`, pure parts and
   their test in `scripts/lib/bundleBudget.*`, run by `test:scripts`) exports `--platform android` (the Hermes bytecode
   `.hbc`; no Android SDK needed, 20 s on Windows), and compares its size and gzip with `hermesBytes` and
@@ -952,7 +960,10 @@ list and every write stay REST.
   `query`. The BFF answers without `__typename`, so an exchange puts it in from the generated tree before the cache sees it.
   Same sessions as REST: cookie with `x-csrf-token` (the token `/me` gave), or the phone's bearer token, renewed once after
   a 401; `X-Client-*` and `Accept-Language`. `GraphqlProvider` (in `Providers`) makes a new client, so an empty cache, for
-  each person or acting client.
+  each person or acting client. urql is loaded on first use (MB07): `graphql/runtime.ts` (client and `watchQuery`) comes
+  through `import()` in `LazyGraphqlClient`, and the screens read with `graphql/useGraphqlQuery.ts` (the shape of urql's
+  `useQuery`: `data`, `error`, `fetching`, `execute('network-only')`); hooks that ask in the same render share one
+  request. If the code cannot be loaded the read is the `network` error.
 - **States.** A refused part is a null field plus an error with `extensions.code`: `home` refused is the error state of
   `useHome`; `cases` refused leaves the returns empty (as a failed REST read does); `firmToday` refused is the `useLoad`
   error with that code (`network` when nothing answered); `partial` names pass through as with REST. A failed repeat keeps
